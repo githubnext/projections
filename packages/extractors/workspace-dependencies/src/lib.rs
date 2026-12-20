@@ -1,5 +1,5 @@
 //! Node workspace package graph with declared ranges and lockfile resolutions, read the way npm, pnpm, Yarn and Bun
-//! read them: the default composition of the [`projections_extractor_node_workspace`] library's passes.
+//! read them: the default pipeline of the [`projections_extractor_node_workspace`] library's stages.
 
 use anyhow::Result;
 use projections_extractor_node_workspace::{defaults, extract};

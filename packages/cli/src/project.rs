@@ -121,6 +121,9 @@ pub fn check(definition: &Value) -> Result<()> {
     if let Some(bundle) = definition["renderer"].get("bundle") {
         paths.push(("/renderer/bundle".into(), bundle));
     }
+    if let Some(source) = definition["renderer"].get("source") {
+        paths.push(("/renderer/source".into(), source));
+    }
     for (index, path) in definition["execution"]["scope"].as_array().into_iter().flatten().enumerate() {
         paths.push((format!("/execution/scope/{index}"), path));
     }

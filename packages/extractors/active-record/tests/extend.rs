@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's schema conventions composed on top
-//! of the built-in's default composition, through the public library alone, without changing the built-in. Its passes
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's schema conventions composed on top
+//! of the built-in's default composition, through the public library alone, without changing the built-in. Its stages
 //! are the examples the README's "Extending" section shows.
 
-use projections_extractor_active_record::{Declaration, ForeignKey, PASS_SCHEMAS, Pass, Passes, defaults, extract};
+use projections_extractor_active_record::{Declaration, ForeignKey, Pipeline, STAGE_SCHEMAS, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -33,8 +33,8 @@ end
 
 /// TimescaleDB's statement: `create_hypertable "table", time_column: "column"` makes the table a hypertable, kept in
 /// the table's data.
-fn timescale() -> Pass {
-    Pass::new("timescale", |database| {
+fn timescale() -> Stage {
+    Stage::new("timescale", |database| {
         database.dsl.define(
             "create_hypertable",
             Declaration::new(|schema, statement| {
@@ -55,8 +55,8 @@ fn timescale() -> Pass {
 }
 
 /// The team's convention: `created_by_id` refers to the user who created the row, without a database constraint.
-fn authors() -> Pass {
-    Pass::new("authors", |database| {
+fn authors() -> Stage {
+    Stage::new("authors", |database| {
         for schema in &mut database.schemas {
             let mut keys = Vec::new();
             for table in schema.tables.iter().filter(|table| !table.view) {
@@ -86,18 +86,18 @@ fn authors() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().before(PASS_SCHEMAS, [timescale()]).after(PASS_SCHEMAS, [authors()])
+fn compose() -> Pipeline {
+    defaults().before(STAGE_SCHEMAS, [timescale()]).after(STAGE_SCHEMAS, [authors()])
 }
 
-/// The extraction `passes` make of an application whose schema is `SCHEMA`.
-fn extraction(passes: Passes) -> Value {
+/// The extraction `pipeline` make of an application whose schema is `SCHEMA`.
+fn extraction(pipeline: Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir_all(root.path().join("db")).unwrap();
     fs::write(root.path().join("db/schema.rb"), SCHEMA).unwrap();
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
 }
 
 /// The entities by ID.
@@ -146,38 +146,41 @@ fn a_teams_schema_conventions_compose_on_the_default() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("tables", [authors()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `tables`") && error.contains("files, schemas, entities"),
+        error.contains("a stage after `tables`") && error.contains("rails-schema/files, rails-schema/schemas, rails-schema/entities"),
         "{error}"
     );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(
         &cx,
         defaults()
-            .before("files", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before(
+                "rails-schema/files",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("tables", [authors()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `tables`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `tables`, which it doesn't have"), "{error}");
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -187,13 +190,13 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }
 
 #[test]
-fn a_missing_pass_fails_before_a_snapshot_is_read() {
+fn a_missing_stage_fails_before_a_snapshot_is_read() {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("snapshot.json"), "not json").unwrap();
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {"snapshot": "snapshot.json"}});
@@ -202,5 +205,5 @@ fn a_missing_pass_fails_before_a_snapshot_is_read() {
     let read = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
     assert!(!read.contains("which it doesn't have"), "{read}");
     let error = format!("{:#}", extract(&cx(), defaults().after("tables", [authors()])).unwrap_err());
-    assert!(error.contains("a pass after `tables`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `tables`, which it doesn't have"), "{error}");
 }

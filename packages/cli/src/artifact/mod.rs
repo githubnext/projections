@@ -3,6 +3,7 @@
 
 mod attribution;
 mod builtin;
+mod builtin_inputs;
 mod comparison;
 mod definition;
 mod execution;

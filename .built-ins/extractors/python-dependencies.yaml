@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/python-dependencies:
     library: [packages/extractors/python-packages]
     entry: [packages/extractors/python-dependencies/src/lib.rs]

@@ -1,3 +1,4 @@
+import {customRendererPath} from '@githubnext/projections-schemas'
 import * as vscode from 'vscode'
 import {
   comparatorTestsPath,
@@ -48,8 +49,8 @@ async function rendererScenarios(folder: vscode.WorkspaceFolder, definition: Par
     typeof definition.renderer === 'string'
       ? {label: definition.renderer}
       : {
-          label: definition.renderer.bundle,
-          bundle: definition.renderer.bundle,
+          label: customRendererPath(definition.renderer),
+          bundle: customRendererPath(definition.renderer),
         }
   const found: ScenariosFile[] = []
   for (const uri of await vscode.workspace.findFiles(
@@ -132,7 +133,7 @@ export class ProjectionSources {
     const tests = comparator === undefined ? undefined : comparatorTestsPath(comparator)
     const bundle =
       definition && typeof definition.renderer !== 'string'
-        ? definition.renderer.bundle.replace(/^\.\//u, '').replace(/\/+$/u, '')
+        ? customRendererPath(definition.renderer).replace(/^\.\//u, '').replace(/\/+$/u, '')
         : undefined
     // A custom renderer's package: its bundle's directory, or the one above a built `dist`/`build`.
     const packageDir = bundle ? bundle.replace(/\/(?:dist|build|out)$/u, '') : undefined

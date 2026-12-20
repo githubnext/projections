@@ -370,11 +370,9 @@ test('endpoints carry no change decoration; the middle states each change as tex
   )
   const single = renderToStaticMarkup(createElement(DatabaseRenderer, props(extractionModel(after), 1, 0)))
   assert.ok(single.includes('Organizations') && !single.includes('class="badge') && !single.includes('pk-status-text'))
-  assert.equal(
-    count(single, /class="pk-change-glyph database-glyph"/gu),
-    count(single, /class="database-column /gu),
-    'unchanged rows keep their status cell',
-  )
+  // A single extraction has no status to show, so it reserves no room for one (the `extraction-status` check, #1333).
+  assert.ok(count(single, /class="database-column /gu) > 0)
+  assert.equal(count(single, /class="pk-change-glyph/gu), 0, 'a single extraction reserves no status glyph cell')
 })
 
 test('views are cards of their columns, labeled as views', () => {
@@ -405,7 +403,11 @@ test('views are cards of their columns, labeled as views', () => {
     /data-projections-identifier=""><span class="pk-icon database-header-icon" data-icon="table" aria-hidden="true"><\/span><span class="database-name pk-label"><span class="database-line">summary<\/span>/u,
   )
   assert.match(markup, /data-projections-identifier=""><span class="pk-label"><span class="database-line">id<\/span>/u)
-  assert.match(markup, /<code class="pk-label" data-projections-identifier=""><span class="database-line">Int<\/span><\/code>/u)
+  // A type declares that it is code (`typeFont`), however its words read.
+  assert.match(
+    markup,
+    /<code class="pk-label" data-projections-identifier=""><span class="database-line" data-projections-font="code">Int<\/span><\/code>/u,
+  )
   assert.doesNotMatch(markup, /class="database-kind"[^>]*data-projections-identifier/u)
 })
 

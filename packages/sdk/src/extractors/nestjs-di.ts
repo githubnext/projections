@@ -1,4 +1,4 @@
-// `@githubnext/projections-sdk/extractors/nestjs-di`: the nestjs-di built-in's public library (its analysis, passes and
+// `@githubnext/projections-sdk/extractors/nestjs-di`: the nestjs-di built-in's public library (its analysis, stages and
 // default composition, ./nestjs-di/library.ts), and `main`, which runs a composition as a custom extractor. Node only.
 // The library loads the examined application with the project's own `typescript` and `@nestjs/core`, from its
 // checkout, as the built-in does.
@@ -12,7 +12,7 @@ import {
   type Analysis,
   type ExtractorContext,
   type Options,
-  type Passes,
+  type Pipeline,
 } from './nestjs-di/library.ts'
 // By its public name, kept external: an extension's own `warn()` then records into the same module, the one the runner
 // preloads for an extractor it runs with `node`, or else the installed SDK's.
@@ -40,14 +40,14 @@ async function exitWritten(): Promise<never> {
 }
 
 /**
- * Run a composition of nestjs-di's passes as a custom extractor: read the request on stdin, extract, and write the
- * extraction to stdout, or the failure report. `compose` gets the definition's options and returns the passes; by
+ * Run a composition of nestjs-di's stages as a custom extractor: read the request on stdin, extract, and write the
+ * extraction to stdout, or the failure report. `compose` gets the definition's options and returns the stages; by
  * default, the built-in's. Like the built-in, it needs a trusted run, and a declared bootstrap file, root module or
  * tsconfig absent from the revision returns an empty extraction with absent presence, without loading the application.
  * The process exits once the extraction or the failure report is written; use `extract` to run a composition in a
  * process that goes on.
  */
-export async function main(compose: (options: Options) => Passes<Analysis> = defaults): Promise<never> {
+export async function main(compose: (options: Options) => Pipeline<Analysis> = defaults): Promise<never> {
   try {
     const request = readRequest()
     if (request.inputs.snapshot !== undefined) {

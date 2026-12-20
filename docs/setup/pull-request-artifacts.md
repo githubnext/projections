@@ -15,33 +15,50 @@ corner of any page, click your profile picture, then **Feature preview**, then
 Projections can publish each projection a pull request changes as an artifact:
 an interactive viewer of what changed, in the **Artifacts** tab, as well as the
 [pull request comment](pull-request-comments.md). It's off by default. Turned
-on, the comment and its images stay as they are, so a reviewer who hasn't turned
-on the preview sees what they saw before.
+on, the comment stays as it is, so a reviewer who hasn't turned on the preview
+sees what they saw before.
+
+Pull request artifacts need no storage in Git: GitHub keeps them with the pull
+request. They are the way to show what changed on the pull request without the
+[images step](pull-request-comments.md#images-in-the-comment), which commits
+every image to a branch that every full clone of the repository downloads.
 
 ## What a reader sees
 
 Each projection the pull request changes gets one artifact, named
 `projections.<id>` (`projections.api-routes`, say). The comment links each one
-under its projection's images: **Open in the Artifacts tab** to explore it
-interactively.
+under its projection: **Open in the Artifacts tab** to explore it interactively.
 
 The artifact is the Projections viewer, in GitHub's look, light or dark with the
 reader's system, with the selected item's details docked beside the view. It's
-drawn with the same built-in renderer as the comment's images. It opens in one
-step: a still of the view, drawn when the comparison was made, holds the place
-where the view will draw and fades into it, with no loading screen between.
-Where the page's scripts can't run, that still and the list of changes show
-instead.
+drawn with the same built-in renderer as the comparison's images. It opens in
+one step: a still of the view, drawn when the comparison was made, holds the
+place where the view will draw and fades into it, with no loading screen
+between. Where the page's scripts can't run, that still and the list of changes
+show instead.
 
-The page presents the comparison as the workflow saved it. It carries no
-comparator and compares nothing again in the browser, so it shows exactly what
-the comment reports. When the pull request changes a projection's definition,
-the page shows the head alone, as the comment does.
+The page presents the comparison as the workflow saved it, made with the
+projection's own comparator: the default one, a built-in one or its comparator
+file. It carries no comparator and compares nothing again in the browser, so it
+shows exactly what the comment reports. It checks the comparison against both
+sides' extractions, and refuses one that names another comparator than the
+projection's definition does. **About this projection** names that comparator
+and says the comparison was made when the page was, never in the reader's
+browser (see the [design decision](../design/pull-request-artifact-pages.md)).
+When the pull request changes a projection's definition, the page shows the head
+alone, as the comment does.
 
 Each artifact is tied to the head commit it compares, so readers can tell which
 version of the pull request it describes. As the pull request changes, each run
 updates the artifacts. Once a projection stops changing, its artifact is
 removed.
+
+A reader who switches an artifact from **Preview** to **Code** sees the page's
+source, which opens on a comment: the Projections mark, drawn in `#` and spaces,
+then what the file is, the projection and commits it compares, and that it makes
+no network requests. To leave the mark out and keep only the words, give the
+pull request workflow (or the compare command) `pr-artifact-art: false`; on the
+command line, `--no-pr-artifact-art` does the same for `--pr-artifact`.
 
 ## Turn it on
 
@@ -65,7 +82,7 @@ jobs:
     uses: githubnext/projections/.github/workflows/pull-request.yml@v0
     permissions:
       actions: read # compare: the runs and their artifacts
-      contents: write # publish: the images, on projections-snapshots
+      contents: read # compare: merge commits; comment: the workflow's own actions
       pull-requests: write # comment and artifacts
     with:
       pr-artifacts: true
@@ -101,7 +118,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: read # the runs and their artifacts
-      contents: read # historical merges and v0/v1 custom comparators
+      contents: read # the merge commit, historical merges and v0/v1 custom comparators
       pull-requests: read # the pull request and its current merge
     outputs:
       skip: ${{ steps.compare.outputs.skip }}
@@ -128,10 +145,10 @@ jobs:
 
 Keep compare in a job of its own, without write permissions, as here: only the
 job that publishes needs `pull-requests: write`. Compare reads commits
-(`contents: read`) to check what an older merge commit, not the pull request's
-current one, merges into, and to read a v0/v1 custom comparator; without it,
-those comparisons fail in a private repository. The artifact command also needs
-`actions: read` when the run it compared isn't the one that triggered the
+(`contents: read`) to find the commit the merge commit it compares merges into,
+the current one included, and to read a v0/v1 custom comparator; without it, a
+private repository's pull requests aren't compared. The artifact command also
+needs `actions: read` when the run it compared isn't the one that triggered the
 workflow (a base branch run's completion, say), to read that run, as the comment
 command does.
 
@@ -146,7 +163,7 @@ input is in the
 
 - **Custom renderers.** A custom renderer is repository code, and code isn't
   published in an artifact, so the page draws each projection with the built-in
-  renderer for its schema, as the comment's images are.
+  renderer for its schema, as the comparison's images are.
 - **Large pages.** GitHub takes an artifact of up to 16 MiB. A page larger than
   that isn't published, and the compare and artifact commands warn which one;
   the comment still shows that projection's images.

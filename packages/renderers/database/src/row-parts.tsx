@@ -6,8 +6,8 @@ import type {ReactNode} from 'react'
 import {Breakable} from './measure.js'
 import {wrapCut} from './wrap.js'
 import {textMetrics} from './text.js'
-import {rowShows, type ChangeLine} from './change-lines.js'
-import {typeChange} from './types.js'
+import {rowShows, showsTypes, type ChangeLine} from './change-lines.js'
+import {typeChange, typeFont} from './types.js'
 import {listChangeLines, listChangeText, type ListFragment} from './list-change.js'
 import type {DatabaseTransition} from './transition.js'
 import {pixelTolerance} from './constants.js'
@@ -19,12 +19,14 @@ export const oneLine = (height: number) => height <= 2 * textMetrics.rowPad + te
 
 /**
  * A column row's status as its icon alone, tinted and faded with emphasis, in
- * a fixed two-character cell reserved on every row so names and types keep
- * nearly all their room. A renamed and changed column shows the change's icon
- * (its new name already shows the rename). The word stays in the DOM for
- * assistive technology, and as the cell's tooltip; table headers show it.
+ * a fixed two-character cell reserved on every row of a comparison so names and
+ * types keep nearly all their room; a single extraction has no status to show,
+ * so it reserves none (`withoutStatus`). A renamed and changed column shows the
+ * change's icon (its new name already shows the rename). The word stays in the
+ * DOM for assistive technology, and as the cell's tooltip; table headers show it.
  */
-export function GlyphStatus({change, emphasis}: {change: EntityChange<Entity>; emphasis: number}) {
+export function GlyphStatus({change, emphasis, comparing}: {change: EntityChange<Entity>; emphasis: number; comparing: boolean}) {
+  if (!comparing) return null
   return <ChangeGlyph className="database-glyph" change={change} emphasis={emphasis} description={describeColumn(change)} />
 }
 
@@ -59,8 +61,9 @@ export function ChangeLines({
   return lines.map((line, index) => {
     const shown = rowShows(line, shows)
     const fits = oneLine(slots[index] ?? 0)
+    const font = showsTypes(line) ? typeFont : undefined
     const value = (text: string | undefined) =>
-      text === undefined ? undefined : <Breakable lines={wrap('type', text, fits, 'pill')} text={text} />
+      text === undefined ? undefined : <Breakable lines={wrap('type', text, fits, 'pill')} text={text} font={font} />
     if (line.list) {
       return (
         <span key={line.key} className={`database-slot database-change-line${fits ? '' : ' wrapped'}`}>

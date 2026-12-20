@@ -2,7 +2,7 @@
 // library and the go command of the examined project's own toolchain, and
 // reports them: a smoke test of loading that the Go support crate's tests run.
 // Every Go built-in is a program of its own in ../../cmd (see
-// docs/design/decomposable-built-ins.md).
+// docs/design/built-ins-from-public-parts.md).
 //
 //	helper <mode> -dir <repository> [mode options...] [patterns...]
 //

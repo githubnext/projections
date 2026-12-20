@@ -155,12 +155,13 @@ impl Runner {
             copy
         };
         let mut compared = artifact::compare_extractions_with(&base, &head, rules.as_deref())?;
-        let mut notices = artifact::notices(&compared);
+        // That the sides are CI artifacts is routine provenance, which each side's `provenance.execution` records and
+        // the text names (`render::comparison`): not a notice a viewer would draw as a band above the stage.
         if changed {
+            let mut notices = artifact::notices(&compared);
             notices.push(format!("The head changes the comparator file for {id}."));
+            artifact::set_notices(&mut compared, &notices);
         }
-        notices.push(format!("Compared CI artifacts with the definition at {reference}."));
-        artifact::set_notices(&mut compared, &notices);
         Ok(Some(Compared::new(compared)))
     }
 

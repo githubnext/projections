@@ -36,3 +36,41 @@ export const domainSchemas = [
   'database/v0.json',
   'architecture/v0.json',
 ]
+
+/** The .NET extractors' facts: their private format (docs/contracts/facts.md), whose types they compile in. */
+export const dotnetFactsDirectory = 'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts'
+
+/** The facts' schemas, which nothing publishes: the helper and the extractors that ship with it agree on them. */
+export const dotnetFactsSchemas = `${dotnetFactsDirectory}/schemas`
+
+/** The `$id` of a facts schema: `facts`, the envelope, or a kind (`source.location`). */
+export const dotnetFactsId = name => `urn:githubnext:projections:dotnet-facts:${name}`
+
+/** The facts envelope: a document the helper writes and an extractor reads, its facts as JSON objects it types. */
+export const factsTypes = [
+  {name: 'FactsDocument', at: `${dotnetFactsId('facts')}#`},
+  {name: 'Gatherer', at: `${dotnetFactsId('facts')}#/properties/gatherer`},
+]
+
+/** What the envelope holds without typing it: each fact, which an extractor's reader types by its kind. */
+export const factsOpaque = [`${dotnetFactsId('facts')}#/$defs/fact`]
+
+/** The fact kinds each extractor reads, by extractor (`shared`: the kinds every one reads). */
+export const factKinds = {
+  shared: ['source.location'],
+  dotnetServices: ['di.registration', 'di.type'],
+  efCore: [
+    'efcore.table',
+    'efcore.column',
+    'efcore.key',
+    'efcore.index',
+    'efcore.check-constraint',
+    'efcore.foreign-key',
+    'efcore.entity',
+    'efcore.property',
+  ],
+  publicApi: ['api.assembly', 'api.symbol'],
+}
+
+/** What a fact kind carries without typing it: a domain schema's record the drawn item's data holds as it is. */
+export const factsKindsOpaque = ['api/v0.json#/$defs/contract']

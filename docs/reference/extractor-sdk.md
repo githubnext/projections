@@ -27,6 +27,406 @@ pub const RETRY_APART: &str = "retry-apart"
 The code of a failure's first diagnostic (`failure.first.code`) asking the runner to run the extractor again,
 reading apart.
 
+### `contract::DEFAULT_SCHEMA`
+
+```rust
+pub const DEFAULT_SCHEMA: &str = "graph/v0"
+```
+
+The domain schema an extraction declares unless it names another: the general one.
+
+### `contract::DEFAULT_STDOUT`
+
+```rust
+pub const DEFAULT_STDOUT: usize = _
+```
+
+What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write.
+
+### `contract::MAX_BASIS_PART_BYTES`
+
+```rust
+pub const MAX_BASIS_PART_BYTES: usize = 256
+```
+
+The longest value of one basis part, in UTF-8 bytes.
+
+### `contract::MAX_BASIS_PARTS`
+
+```rust
+pub const MAX_BASIS_PARTS: usize = 16
+```
+
+The most named parts one generated value's basis may have.
+
+### `contract::MAX_ERROR_BYTES`
+
+```rust
+pub const MAX_ERROR_BYTES: usize = _
+```
+
+The most of an extractor's error its entry point writes to stderr, well inside the runner's 64 KiB bound.
+
+### `contract::MAX_REQUEST_BYTES`
+
+```rust
+pub const MAX_REQUEST_BYTES: usize = _
+```
+
+The largest request an extractor reads, apart from its upstream extractions.
+
+### `contract::MAX_STDERR`
+
+```rust
+pub const MAX_STDERR: usize = _
+```
+
+How much of a tool's stderr is kept: its end, as a build's warnings can run far longer.
+
+### `contract::MAX_STDOUT`
+
+```rust
+pub const MAX_STDOUT: usize = _
+```
+
+The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
+
+### `contract::MAX_UPSTREAM_BYTES`
+
+```rust
+pub const MAX_UPSTREAM_BYTES: usize = _
+```
+
+Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
+
+### `contract::MAX_WARNINGS`
+
+```rust
+pub const MAX_WARNINGS: usize = 20
+```
+
+The most warnings one extraction reports; the rest are dropped.
+
+### `contract::messages::ANCHOR_INVALID`
+
+```rust
+pub const ANCHOR_INVALID: &str = "An anchor of the subject is a nonempty project-relative path or glob, not {anchor}"
+```
+
+Said when a subject anchor is empty or not a path.
+
+### `contract::messages::ANCHOR_OUTSIDE_PROJECT`
+
+```rust
+pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the project; name it relative to the project"
+```
+
+Said when a subject anchor leaves the project.
+
+### `contract::messages::ANCHOR_OUTSIDE_SCOPE`
+
+```rust
+pub const ANCHOR_OUTSIDE_SCOPE: &str = "The anchor {anchor} is outside the declared scope ({scope}); declare it in the definition's scope"
+```
+
+Said when a subject anchor is outside the definition's declared scope.
+
+### `contract::messages::BASIS_PART_COUNT`
+
+```rust
+pub const BASIS_PART_COUNT: &str = "A basis has 1 to {maxBasisParts} parts, not {count}"
+```
+
+Said when a basis has no parts, or too many.
+
+### `contract::messages::BASIS_PART_NAME`
+
+```rust
+pub const BASIS_PART_NAME: &str = "Basis part {name}: a letter, then up to 63 letters, digits, _ or -"
+```
+
+Said when a basis part's name is not a letter, then up to 63 letters, digits, `_` or `-`.
+
+### `contract::messages::BASIS_VERBATIM_PART`
+
+```rust
+pub const BASIS_VERBATIM_PART: &str = "Basis part {name} is kept verbatim, so it must be a nonempty string of at most {maxBasisPartBytes} bytes"
+```
+
+Said when a basis part kept verbatim is not a nonempty string of at most the limit.
+
+### `contract::messages::DIAGNOSTIC_FIELD_NOT_POSITIVE`
+
+```rust
+pub const DIAGNOSTIC_FIELD_NOT_POSITIVE: &str = "{label}'s {field} must be a whole number from 1, not {value}"
+```
+
+Said when a diagnostic's line or column is not a whole number from 1.
+
+### `contract::messages::DIAGNOSTIC_FIELD_NOT_STRING`
+
+```rust
+pub const DIAGNOSTIC_FIELD_NOT_STRING: &str = "{label}'s {field} must be a string, not {value}"
+```
+
+Said when a diagnostic's path or code is not a string.
+
+### `contract::messages::DIAGNOSTIC_NEEDS_MESSAGE`
+
+```rust
+pub const DIAGNOSTIC_NEEDS_MESSAGE: &str = "{label} needs a message, a nonempty string, not {message}"
+```
+
+Said when a diagnostic's message is not a nonempty string.
+
+### `contract::messages::DIAGNOSTIC_NOT_OBJECT`
+
+```rust
+pub const DIAGNOSTIC_NOT_OBJECT: &str = "{label} must be a string or an object with a message, not {kind}"
+```
+
+Said when a warning or failure detail is neither a message nor an object with one.
+
+### `contract::messages::DUPLICATE_ID`
+
+```rust
+pub const DUPLICATE_ID: &str = "Two items have the id {id}; entities and relationships share one set of IDs"
+```
+
+Said when two items share an ID.
+
+### `contract::messages::EXTENSION_AMBIGUOUS_PREVIOUS_ID`
+
+```rust
+pub const EXTENSION_AMBIGUOUS_PREVIOUS_ID: &str = "Ambiguous previous ID {id}"
+```
+
+Said when an extraction the harness reads claims an ID it has as a previous ID, or entities and relationships claim one previous ID.
+
+### `contract::messages::EXTENSION_CHANGED_ITEM`
+
+```rust
+pub const EXTENSION_CHANGED_ITEM: &str = "The extension changed built-in item {id}"
+```
+
+Said when an extension's extraction has an item of the built-in's, changed.
+
+### `contract::messages::EXTENSION_CHANGED_SCHEMA`
+
+```rust
+pub const EXTENSION_CHANGED_SCHEMA: &str = "The extension changed the built-in schema"
+```
+
+Said when an extension's extraction has another schema than the built-in's.
+
+### `contract::messages::EXTENSION_LOST_ITEM`
+
+```rust
+pub const EXTENSION_LOST_ITEM: &str = "The extension lost built-in item {id}"
+```
+
+Said when an extension's extraction lacks an item the built-in's has.
+
+### `contract::messages::EXTENSION_NOT_DETERMINISTIC`
+
+```rust
+pub const EXTENSION_NOT_DETERMINISTIC: &str = "The extension is not deterministic"
+```
+
+Said when an extension draws another extraction when run again on the same input.
+
+### `contract::messages::EXTRACTION_UNKNOWN_FIELD`
+
+```rust
+pub const EXTRACTION_UNKNOWN_FIELD: &str = "An extraction has no field {field}; besides its entities and relationships it may have {fields}"
+```
+
+Said when the extraction has a field the protocol does not define.
+
+### `contract::messages::EXTRACTOR_FAILED`
+
+```rust
+pub const EXTRACTOR_FAILED: &str = "The extractor failed"
+```
+
+Said when an extractor ends with an error that says nothing, which its failure report names.
+
+### `contract::messages::FAIL_NEEDS_SUMMARY`
+
+```rust
+pub const FAIL_NEEDS_SUMMARY: &str = "{function} needs a summary, a nonempty string, not {summary}"
+```
+
+Said when a failure's summary is not a nonempty string.
+
+### `contract::messages::FILE_LIST_NOT_PATHS`
+
+```rust
+pub const FILE_LIST_NOT_PATHS: &str = "The revision's file list {file} is not an array of paths"
+```
+
+Said when the runner's listing of the revision's files is not a JSON array of strings.
+
+### `contract::messages::ITEM_ID_NOT_STRING`
+
+```rust
+pub const ITEM_ID_NOT_STRING: &str = "{item}'s id must be a nonempty string, not {id}"
+```
+
+Said when an item's ID is not a nonempty string.
+
+### `contract::messages::ITEM_KEY_MISMATCH`
+
+```rust
+pub const ITEM_KEY_MISMATCH: &str = "{field}[{key}] has the id {id}; give it its key's, or none"
+```
+
+Said when an item keyed by ID has another ID of its own.
+
+### `contract::messages::ITEM_NEEDS_FIELD`
+
+```rust
+pub const ITEM_NEEDS_FIELD: &str = "The {item} {id} needs {field}, a string"
+```
+
+Said when an item lacks a field its kind of item needs, or has one that is not a string.
+
+### `contract::messages::ITEM_NO_ID`
+
+```rust
+pub const ITEM_NO_ID: &str = "{field}[{index}] has no id"
+```
+
+Said when an item in a list has no ID.
+
+### `contract::messages::ITEM_NOT_OBJECT`
+
+```rust
+pub const ITEM_NOT_OBJECT: &str = "{field}[{key}] is {kind}, not an object"
+```
+
+Said when an item is not an object.
+
+### `contract::messages::ITEMS_NOT_COLLECTION`
+
+```rust
+pub const ITEMS_NOT_COLLECTION: &str = "{field} must be an array of objects, or an object of them keyed by ID, not {kind}"
+```
+
+Said when entities or relationships are neither a list nor a map keyed by ID.
+
+### `contract::messages::NO_REQUEST`
+
+```rust
+pub const NO_REQUEST: &str = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in"
+```
+
+Said when stdin is a terminal, so no runner sent a request.
+
+### `contract::messages::NO_ROOT`
+
+```rust
+pub const NO_ROOT: &str = "This request has no repository.root, so the extractor can't read the examined revision"
+```
+
+Said when the request has no repository root to read files from.
+
+### `contract::messages::NUMBER_NOT_FINITE`
+
+```rust
+pub const NUMBER_NOT_FINITE: &str = "JSON numbers are finite, not {value}"
+```
+
+Said when a value to write as JSON holds a number JSON cannot hold.
+
+### `contract::messages::REQUEST_NO_PROTOCOL_VERSION`
+
+```rust
+pub const REQUEST_NO_PROTOCOL_VERSION: &str = "The extractor request has no protocolVersion; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"
+```
+
+Said when the request has no protocol version.
+
+### `contract::messages::REQUEST_NOT_JSON`
+
+```rust
+pub const REQUEST_NOT_JSON: &str = "The extractor request on stdin is not JSON: {error}"
+```
+
+Said when the request is not JSON.
+
+### `contract::messages::REQUEST_NOT_OBJECT`
+
+```rust
+pub const REQUEST_NOT_OBJECT: &str = "The extractor request on stdin is not a JSON object"
+```
+
+Said when the request is JSON but not an object.
+
+### `contract::messages::REQUEST_PROTOCOL_VERSION`
+
+```rust
+pub const REQUEST_PROTOCOL_VERSION: &str = "The extractor request has protocolVersion {version}; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"
+```
+
+Said when the request speaks another protocol version.
+
+### `contract::messages::RESULT_WRITTEN_TWICE`
+
+```rust
+pub const RESULT_WRITTEN_TWICE: &str = "{function} already wrote this extractor's extraction; call it once, with everything"
+```
+
+Said when the extraction was written a second time.
+
+### `contract::messages::SCHEMA_NOT_DOMAIN`
+
+```rust
+pub const SCHEMA_NOT_DOMAIN: &str = "schema must name a domain schema, such as {defaultSchema}, not {schema}"
+```
+
+Said when the extraction names something other than a domain schema.
+
+### `contract::messages::STAGE_DUPLICATE`
+
+```rust
+pub const STAGE_DUPLICATE: &str = "the pipeline has two stages named `{name}`; its stages are {stages}"
+```
+
+Said when a pipeline has two stages with one name.
+
+### `contract::messages::STAGE_MISSING`
+
+```rust
+pub const STAGE_MISSING: &str = "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}"
+```
+
+Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have.
+
+### `contract::messages::SUBJECT_ABSENT_WITH_ITEMS`
+
+```rust
+pub const SUBJECT_ABSENT_WITH_ITEMS: &str = "None of the extractor's subject exists at the revision ({missing}), but its extraction has items; return none when its subject is absent"
+```
+
+Said when no subject anchor exists, and the extraction has items.
+
+### `contract::messages::TOKENS_NEED_ESTIMATOR`
+
+```rust
+pub const TOKENS_NEED_ESTIMATOR: &str = "{function} needs the definition to name a token estimator: add \"tokens\": {\"estimator\": \"1\"} to it"
+```
+
+Said when tokens were estimated with the definition's estimator, and the definition names none.
+
+### `contract::PROTOCOL_VERSION`
+
+```rust
+pub const PROTOCOL_VERSION: usize = 0
+```
+
+The extractor protocol's version, of requests and extractions.
+
 ### `database::FOREIGN_KEY`
 
 ```rust
@@ -43,22 +443,6 @@ pub const PRIMARY_KEY: &str = "primary-key"
 
 A constraint's `type` for a primary key.
 
-### `DEFAULT_SCHEMA`
-
-```rust
-pub const DEFAULT_SCHEMA: &str = "graph/v0"
-```
-
-The domain schema an extraction declares unless it names another: the general one.
-
-### `DEFAULT_STDOUT`
-
-```rust
-pub const DEFAULT_STDOUT: usize = _
-```
-
-What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write.
-
 ### `EXTRACTOR_CACHE`
 
 ```rust
@@ -68,70 +452,6 @@ pub const EXTRACTOR_CACHE: &str = "PROJECTIONS_EXTRACTOR_CACHE"
 The variable naming a custom extractor's own cache directory for its projection, the request's
 `cache.directory`: kept across runs and revisions for what it builds and downloads, never its extractions.
 
-### `MAX_BASIS_PART_BYTES`
-
-```rust
-pub const MAX_BASIS_PART_BYTES: usize = 256
-```
-
-The longest value of one basis part, in UTF-8 bytes.
-
-### `MAX_BASIS_PARTS`
-
-```rust
-pub const MAX_BASIS_PARTS: usize = 16
-```
-
-The most named parts one generated value's basis may have.
-
-### `MAX_REQUEST_BYTES`
-
-```rust
-pub const MAX_REQUEST_BYTES: usize = _
-```
-
-The largest request an extractor reads, apart from its upstream extractions.
-
-### `MAX_STDERR`
-
-```rust
-pub const MAX_STDERR: usize = _
-```
-
-How much of a tool's stderr is kept: its end, as a build's warnings can run far longer.
-
-### `MAX_STDOUT`
-
-```rust
-pub const MAX_STDOUT: usize = _
-```
-
-The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
-
-### `MAX_UPSTREAM_BYTES`
-
-```rust
-pub const MAX_UPSTREAM_BYTES: usize = _
-```
-
-Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
-
-### `MAX_WARNINGS`
-
-```rust
-pub const MAX_WARNINGS: usize = 20
-```
-
-The most warnings one extraction reports; the rest are dropped.
-
-### `PROTOCOL_VERSION`
-
-```rust
-pub const PROTOCOL_VERSION: usize = 0
-```
-
-The extractor protocol's version, of requests and extractions.
-
 ### `TOOLCHAIN_CACHES`
 
 ```rust
@@ -140,6 +460,18 @@ pub const TOOLCHAIN_CACHES: &str = "PROJECTIONS_TOOLCHAIN_CACHES"
 
 The variable in which the runner lists, comma-separated, the toolchain cache variables it pointed at caches
 Projections keeps (`GOCACHE,GOMODCACHE`), so an extractor can tell them from a cache the user set and granted.
+
+### `WINDOWS_BASE`
+
+```rust
+pub const WINDOWS_BASE: [&str; 18] = _
+```
+
+Windows' machine-wide locations and settings, which the runner gives every
+extractor on Windows as it gives `SystemRoot`, and the empty stand-ins for the
+user's data folders (`APPDATA`, `LOCALAPPDATA`) it gives one unless the
+definition grants the real ones. A tool's base environment passes on those the
+extractor received.
 
 ## Functions
 
@@ -220,6 +552,17 @@ pub fn canonical(path: &Path) -> Result<PathBuf>
 `fs::canonicalize`, without the `\\?\` verbatim prefix Windows adds whenever the
 ordinary spelling denotes the same path. Tools such as MSBuild can't expand
 wildcards under verbatim paths, so every path handed to a tool uses this.
+
+### `canonical_json`
+
+```rust
+pub fn canonical_json(value: &Value) -> Result<String>
+```
+
+`value` as RFC 8785 canonical JSON: object keys in UTF-16 code-unit order,
+numbers and strings as JavaScript's `JSON.stringify` writes them, no
+whitespace. These are the bytes the Engine hashes. (A `Value` holds no
+number JSON can't, so the other SDKs' error for one has no case here.)
 
 ### `database_extraction`
 
@@ -375,6 +718,18 @@ fn main() -> std::process::ExitCode {
 }
 ```
 
+A failure's summary is only the SDK's words unless you report it with `crate::fail`
+(`Summaries::Sdk`); `main_with` can share the error's messages instead.
+
+### `main_with`
+
+```rust
+pub fn main_with(summaries: Summaries, extractor: &str, collect: impl FnOnce(&Context) -> Result<Value>) -> ExitCode
+```
+
+`main`, its failure's summary as `summaries` says: `Summaries::Messages` designates the error's messages for
+output, and you then keep them free of tool output and secrets.
+
 ### `normalize_extraction`
 
 ```rust
@@ -488,6 +843,74 @@ order mark as Node, npm and .NET do.
 ```rust
 pub fn read_source(root: &Path, relative: &str) -> Result<String>
 ```
+
+### `redaction::template_element_end`
+
+```rust
+pub fn template_element_end(text: &str, start: usize) -> Option<usize>
+```
+
+Where the template element (`${…}`, `%{…}`) that opens at `start` in a template language's text ends: just after
+its closing brace, with any quoted strings, comments and elements it holds read whole. `None` when none opens there
+(HCL's `$${` and `%%{` are literal text) or it never closes. For a caller that rewrites a template's literal text
+and must keep its elements as written.
+
+### `redaction::template_url_without_credentials`
+
+```rust
+pub fn template_url_without_credentials(url: &str) -> Cow<'_, str>
+```
+
+`url_without_credentials` for a template language's value that is a single URL, reading interpolations as
+`template_without_credentials` does.
+
+### `redaction::template_value_without_credentials`
+
+```rust
+pub fn template_value_without_credentials(value: &str) -> Cow<'_, str>
+```
+
+`template_without_credentials` for a template language's value that may be one URL, such as an HCL string: when it
+reads as a single URL whose only whitespace outside template elements is in its password (after the user
+information's `:`), the one place a URL parser reads past one, it is cleaned as one
+(`template_url_without_credentials`), so the whole password goes. Otherwise it is running text, so text that only
+starts with a link (`https://docs.example.test contact ops@example.test`) keeps its other words, unless they could
+be that URL's password (after a `:` in its user information): then they go with it, so none of a password is left.
+
+### `redaction::template_without_credentials`
+
+```rust
+pub fn template_without_credentials(text: &str) -> Cow<'_, str>
+```
+
+`without_credentials` for the text of a template language such as HCL, where a URL can hold an interpolation or
+directive (`https://${var.user}:${var.password}@host`): each is read whole, an `@` in it never ends user information,
+and a URL's password after one is removed all the same. A `${` that never closes is plain text.
+
+### `redaction::url_without_credentials`
+
+```rust
+pub fn url_without_credentials(url: &str) -> Cow<'_, str>
+```
+
+`url`, a value that is a single URL (a lockfile's source, a manifest's location), with its credentials removed as
+`without_credentials` removes them. Its authority runs to its first `/`, `?` or `#` (or `\` over HTTP(S)) even
+across whitespace, as a URL parser reads it, so a password with a space in it is removed whole. A value without
+credentials is borrowed.
+
+### `redaction::without_credentials`
+
+```rust
+pub fn without_credentials(text: &str) -> Cow<'_, str>
+```
+
+`text` with the credentials of every URL in it removed: a password (`https://user:password@host`) always, and a
+user alone over HTTP(S), where a token often stands in for one (`https://ghp_…@github.com`). A user alone over
+another scheme only names an account (`ssh://git@github.com`) and stays. An HTTP(S) URL, alone or carried by
+another transport (`git+https:`, `git::https:`), is read as web URL parsers read it, with any slashes or
+backslashes before its authority. In running text whitespace ends a URL; for a value that is one URL, such as a
+lockfile's source, use `url_without_credentials`. `${` and `%{` are plain text here; for a template language's
+text, use `template_without_credentials`. Text without credentials is borrowed.
 
 ### `relationship`
 
@@ -739,6 +1162,14 @@ pub fn serve(context: Result<Context>, collect: impl FnOnce(&Context) -> Result<
 `main` for a context the caller prepared, for example with its helper
 directory.
 
+### `serve_with`
+
+```rust
+pub fn serve_with(summaries: Summaries, context: Result<Context>, collect: impl FnOnce(&Context) -> Result<Value>) -> ExitCode
+```
+
+`serve`, its failure's summary as `summaries` says (`main_with`).
+
 ### `sha256`
 
 ```rust
@@ -876,6 +1307,80 @@ out of time says which part it was reading.
 | `RETRY_APART` | `pub const RETRY_APART: &str = "retry-apart"` | The code of a failure's first diagnostic (`failure.first.code`) asking the runner to run the extractor again, reading apart. |
 | `without_announcements` | `pub fn without_announcements(stderr: &str) -> String` | `stderr` without the lines announcing parts (`announce_part`): progress, never a reason a run failed. |
 
+### `contract`
+
+```rust
+pub mod contract
+```
+
+The extractor SDK contract's constants and limits, which every SDK shares
+(packages/schemas/fixtures/sdk/contract.json).
+
+| Member | Signature | Description |
+|---|---|---|
+| `DEFAULT_SCHEMA` | `pub const DEFAULT_SCHEMA: &str = "graph/v0"` | The domain schema an extraction declares unless it names another: the general one. |
+| `DEFAULT_STDOUT` | `pub const DEFAULT_STDOUT: usize = _` | What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write. |
+| `MAX_BASIS_PART_BYTES` | `pub const MAX_BASIS_PART_BYTES: usize = 256` | The longest value of one basis part, in UTF-8 bytes. |
+| `MAX_BASIS_PARTS` | `pub const MAX_BASIS_PARTS: usize = 16` | The most named parts one generated value's basis may have. |
+| `MAX_ERROR_BYTES` | `pub const MAX_ERROR_BYTES: usize = _` | The most of an extractor's error its entry point writes to stderr, well inside the runner's 64 KiB bound. |
+| `MAX_REQUEST_BYTES` | `pub const MAX_REQUEST_BYTES: usize = _` | The largest request an extractor reads, apart from its upstream extractions. |
+| `MAX_STDERR` | `pub const MAX_STDERR: usize = _` | How much of a tool's stderr is kept: its end, as a build's warnings can run far longer. |
+| `MAX_STDOUT` | `pub const MAX_STDOUT: usize = _` | The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow. |
+| `MAX_UPSTREAM_BYTES` | `pub const MAX_UPSTREAM_BYTES: usize = _` | Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be. |
+| `MAX_WARNINGS` | `pub const MAX_WARNINGS: usize = 20` | The most warnings one extraction reports; the rest are dropped. |
+| `messages` | `pub mod messages` | The shared protocol messages, each with `{placeholder}`s the SDK fills. |
+| `PROTOCOL_VERSION` | `pub const PROTOCOL_VERSION: usize = 0` | The extractor protocol's version, of requests and extractions. |
+
+### `contract::messages`
+
+```rust
+pub mod messages
+```
+
+The shared protocol messages, each with `{placeholder}`s the SDK fills.
+
+| Member | Signature | Description |
+|---|---|---|
+| `ANCHOR_INVALID` | `pub const ANCHOR_INVALID: &str = "An anchor of the subject is a nonempty project-relative path or glob, not {anchor}"` | Said when a subject anchor is empty or not a path. |
+| `ANCHOR_OUTSIDE_PROJECT` | `pub const ANCHOR_OUTSIDE_PROJECT: &str = "The anchor {anchor} isn't within the project; name it relative to the project"` | Said when a subject anchor leaves the project. |
+| `ANCHOR_OUTSIDE_SCOPE` | `pub const ANCHOR_OUTSIDE_SCOPE: &str = "The anchor {anchor} is outside the declared scope ({scope}); declare it in the definition's scope"` | Said when a subject anchor is outside the definition's declared scope. |
+| `BASIS_PART_COUNT` | `pub const BASIS_PART_COUNT: &str = "A basis has 1 to {maxBasisParts} parts, not {count}"` | Said when a basis has no parts, or too many. |
+| `BASIS_PART_NAME` | `pub const BASIS_PART_NAME: &str = "Basis part {name}: a letter, then up to 63 letters, digits, _ or -"` | Said when a basis part's name is not a letter, then up to 63 letters, digits, `_` or `-`. |
+| `BASIS_VERBATIM_PART` | `pub const BASIS_VERBATIM_PART: &str = "Basis part {name} is kept verbatim, so it must be a nonempty string of at most {maxBasisPartBytes} bytes"` | Said when a basis part kept verbatim is not a nonempty string of at most the limit. |
+| `DIAGNOSTIC_FIELD_NOT_POSITIVE` | `pub const DIAGNOSTIC_FIELD_NOT_POSITIVE: &str = "{label}'s {field} must be a whole number from 1, not {value}"` | Said when a diagnostic's line or column is not a whole number from 1. |
+| `DIAGNOSTIC_FIELD_NOT_STRING` | `pub const DIAGNOSTIC_FIELD_NOT_STRING: &str = "{label}'s {field} must be a string, not {value}"` | Said when a diagnostic's path or code is not a string. |
+| `DIAGNOSTIC_NEEDS_MESSAGE` | `pub const DIAGNOSTIC_NEEDS_MESSAGE: &str = "{label} needs a message, a nonempty string, not {message}"` | Said when a diagnostic's message is not a nonempty string. |
+| `DIAGNOSTIC_NOT_OBJECT` | `pub const DIAGNOSTIC_NOT_OBJECT: &str = "{label} must be a string or an object with a message, not {kind}"` | Said when a warning or failure detail is neither a message nor an object with one. |
+| `DUPLICATE_ID` | `pub const DUPLICATE_ID: &str = "Two items have the id {id}; entities and relationships share one set of IDs"` | Said when two items share an ID. |
+| `EXTENSION_AMBIGUOUS_PREVIOUS_ID` | `pub const EXTENSION_AMBIGUOUS_PREVIOUS_ID: &str = "Ambiguous previous ID {id}"` | Said when an extraction the harness reads claims an ID it has as a previous ID, or entities and relationships claim one previous ID. |
+| `EXTENSION_CHANGED_ITEM` | `pub const EXTENSION_CHANGED_ITEM: &str = "The extension changed built-in item {id}"` | Said when an extension's extraction has an item of the built-in's, changed. |
+| `EXTENSION_CHANGED_SCHEMA` | `pub const EXTENSION_CHANGED_SCHEMA: &str = "The extension changed the built-in schema"` | Said when an extension's extraction has another schema than the built-in's. |
+| `EXTENSION_LOST_ITEM` | `pub const EXTENSION_LOST_ITEM: &str = "The extension lost built-in item {id}"` | Said when an extension's extraction lacks an item the built-in's has. |
+| `EXTENSION_NOT_DETERMINISTIC` | `pub const EXTENSION_NOT_DETERMINISTIC: &str = "The extension is not deterministic"` | Said when an extension draws another extraction when run again on the same input. |
+| `EXTRACTION_UNKNOWN_FIELD` | `pub const EXTRACTION_UNKNOWN_FIELD: &str = "An extraction has no field {field}; besides its entities and relationships it may have {fields}"` | Said when the extraction has a field the protocol does not define. |
+| `EXTRACTOR_FAILED` | `pub const EXTRACTOR_FAILED: &str = "The extractor failed"` | Said when an extractor ends with an error that says nothing, which its failure report names. |
+| `FAIL_NEEDS_SUMMARY` | `pub const FAIL_NEEDS_SUMMARY: &str = "{function} needs a summary, a nonempty string, not {summary}"` | Said when a failure's summary is not a nonempty string. |
+| `FILE_LIST_NOT_PATHS` | `pub const FILE_LIST_NOT_PATHS: &str = "The revision's file list {file} is not an array of paths"` | Said when the runner's listing of the revision's files is not a JSON array of strings. |
+| `ITEM_ID_NOT_STRING` | `pub const ITEM_ID_NOT_STRING: &str = "{item}'s id must be a nonempty string, not {id}"` | Said when an item's ID is not a nonempty string. |
+| `ITEM_KEY_MISMATCH` | `pub const ITEM_KEY_MISMATCH: &str = "{field}[{key}] has the id {id}; give it its key's, or none"` | Said when an item keyed by ID has another ID of its own. |
+| `ITEM_NEEDS_FIELD` | `pub const ITEM_NEEDS_FIELD: &str = "The {item} {id} needs {field}, a string"` | Said when an item lacks a field its kind of item needs, or has one that is not a string. |
+| `ITEM_NO_ID` | `pub const ITEM_NO_ID: &str = "{field}[{index}] has no id"` | Said when an item in a list has no ID. |
+| `ITEM_NOT_OBJECT` | `pub const ITEM_NOT_OBJECT: &str = "{field}[{key}] is {kind}, not an object"` | Said when an item is not an object. |
+| `ITEMS_NOT_COLLECTION` | `pub const ITEMS_NOT_COLLECTION: &str = "{field} must be an array of objects, or an object of them keyed by ID, not {kind}"` | Said when entities or relationships are neither a list nor a map keyed by ID. |
+| `NO_REQUEST` | `pub const NO_REQUEST: &str = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in"` | Said when stdin is a terminal, so no runner sent a request. |
+| `NO_ROOT` | `pub const NO_ROOT: &str = "This request has no repository.root, so the extractor can't read the examined revision"` | Said when the request has no repository root to read files from. |
+| `NUMBER_NOT_FINITE` | `pub const NUMBER_NOT_FINITE: &str = "JSON numbers are finite, not {value}"` | Said when a value to write as JSON holds a number JSON cannot hold. |
+| `REQUEST_NO_PROTOCOL_VERSION` | `pub const REQUEST_NO_PROTOCOL_VERSION: &str = "The extractor request has no protocolVersion; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"` | Said when the request has no protocol version. |
+| `REQUEST_NOT_JSON` | `pub const REQUEST_NOT_JSON: &str = "The extractor request on stdin is not JSON: {error}"` | Said when the request is not JSON. |
+| `REQUEST_NOT_OBJECT` | `pub const REQUEST_NOT_OBJECT: &str = "The extractor request on stdin is not a JSON object"` | Said when the request is JSON but not an object. |
+| `REQUEST_PROTOCOL_VERSION` | `pub const REQUEST_PROTOCOL_VERSION: &str = "The extractor request has protocolVersion {version}; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"` | Said when the request speaks another protocol version. |
+| `RESULT_WRITTEN_TWICE` | `pub const RESULT_WRITTEN_TWICE: &str = "{function} already wrote this extractor's extraction; call it once, with everything"` | Said when the extraction was written a second time. |
+| `SCHEMA_NOT_DOMAIN` | `pub const SCHEMA_NOT_DOMAIN: &str = "schema must name a domain schema, such as {defaultSchema}, not {schema}"` | Said when the extraction names something other than a domain schema. |
+| `STAGE_DUPLICATE` | `` pub const STAGE_DUPLICATE: &str = "the pipeline has two stages named `{name}`; its stages are {stages}" `` | Said when a pipeline has two stages with one name. |
+| `STAGE_MISSING` | `` pub const STAGE_MISSING: &str = "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}" `` | Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have. |
+| `SUBJECT_ABSENT_WITH_ITEMS` | `pub const SUBJECT_ABSENT_WITH_ITEMS: &str = "None of the extractor's subject exists at the revision ({missing}), but its extraction has items; return none when its subject is absent"` | Said when no subject anchor exists, and the extraction has items. |
+| `TOKENS_NEED_ESTIMATOR` | `pub const TOKENS_NEED_ESTIMATOR: &str = "{function} needs the definition to name a token estimator: add \"tokens\": {\"estimator\": \"1\"} to it"` | Said when tokens were estimated with the definition's estimator, and the definition names none. |
+
 ### `database`
 
 ```rust
@@ -940,6 +1445,22 @@ assert!(relationships.iter().any(|relationship| relationship["kind"] == "foreign
 | `PRIMARY_KEY` | `pub const PRIMARY_KEY: &str = "primary-key"` | A constraint's `type` for a primary key. |
 | `Table` | `pub trait Table` | A table as its constraints see it: its ID, and whether it has a column. A constraint constrains, and a foreign key links, only the columns their tables have. |
 
+### `DEFAULT_SCHEMA`
+
+```rust
+pub use projections_extractor_sdk::contract::DEFAULT_SCHEMA;
+```
+
+The domain schema an extraction declares unless it names another: the general one.
+
+### `DEFAULT_STDOUT`
+
+```rust
+pub use projections_extractor_sdk::contract::DEFAULT_STDOUT;
+```
+
+What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write.
+
 ### `estimate_tokens`
 
 ```rust
@@ -957,6 +1478,140 @@ pub use projections_tokens::latest;
 
 Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
 the newest of them. `Context::estimate_tokens` takes the version from the definition's `tokens`.
+
+### `MAX_BASIS_PART_BYTES`
+
+```rust
+pub use projections_extractor_sdk::contract::MAX_BASIS_PART_BYTES;
+```
+
+The longest value of one basis part, in UTF-8 bytes.
+
+### `MAX_BASIS_PARTS`
+
+```rust
+pub use projections_extractor_sdk::contract::MAX_BASIS_PARTS;
+```
+
+The most named parts one generated value's basis may have.
+
+### `MAX_REQUEST_BYTES`
+
+```rust
+pub use projections_extractor_sdk::contract::MAX_REQUEST_BYTES;
+```
+
+The largest request an extractor reads, apart from its upstream extractions.
+
+### `MAX_STDERR`
+
+```rust
+pub use projections_extractor_sdk::contract::MAX_STDERR;
+```
+
+How much of a tool's stderr is kept: its end, as a build's warnings can run far longer.
+
+### `MAX_STDOUT`
+
+```rust
+pub use projections_extractor_sdk::contract::MAX_STDOUT;
+```
+
+The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
+
+### `MAX_UPSTREAM_BYTES`
+
+```rust
+pub use projections_extractor_sdk::contract::MAX_UPSTREAM_BYTES;
+```
+
+Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
+
+### `MAX_WARNINGS`
+
+```rust
+pub use projections_extractor_sdk::contract::MAX_WARNINGS;
+```
+
+The most warnings one extraction reports; the rest are dropped.
+
+### `pipeline`
+
+```rust
+pub mod pipeline
+```
+
+Pipelines: the named stages a composable built-in runs over its state, and the operations an extension composes them
+with ([the stage contract](https://github.com/githubnext/projections/blob/main/docs/design/extractor-stages.md)). A
+library names its state's `State` family and its `defaults()`; an extension is the defaults with stages of its own
+put before or after a named one, one replaced or one removed. A state that borrows (the extractor's context, say)
+is a family over that borrow, so one composition runs over any of them:
+
+```rust
+use projections_extractor_sdk::pipeline::{self, State};
+
+pub struct Database<'c> {
+    pub files: &'c [String],
+    pub tables: usize,
+}
+
+/// The family of [`Database`]s, whatever they borrow.
+pub enum Databases {}
+impl State for Databases {
+    type At<'c> = Database<'c>;
+}
+
+pub type Stage = pipeline::Stage<Databases>;
+pub type Pipeline = pipeline::Pipeline<Databases>;
+
+pub fn defaults() -> Pipeline {
+    Pipeline::from(vec![Stage::new("tables", |database| {
+        database.tables = database.files.len();
+        Ok(())
+    })])
+}
+```
+
+A state that borrows nothing is `Plain`: `pipeline::Pipeline<Plain<Schema>>`.
+
+The state is the pipeline's context, as other languages' SDKs call it (TypeScript's and Go's `Context`). Here it is
+each library's own type, and `State` names its family: `Context` is already this crate's extractor context
+([`Context`](crate::Context)), which a library's state usually borrows.
+
+A composition that names a stage it doesn't have, or has two stages with one name, fails when it is checked or run,
+before any stage runs, with the first such failure: so an earlier stage's error can't hide it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Pipeline` | `pub struct Pipeline<S: State>(pub Vec<Stage<S>>)` | An ordered list of stages that share a context. Its stages are public; `Pipeline::check` still finds two stages with one name among them. |
+| `Plain` | `pub struct Plain<T>(_)` | The family of a state that borrows nothing: `T` itself. |
+| `Stage` | `pub struct Stage<S: State> { .. }` | One named step of a pipeline. |
+| `State` | `pub trait State` | The states a composition's stages run over: one type for each lifetime its state borrows for (`At<'c>`), so a stage written once runs over the state of any run. |
+
+### `PROTOCOL_VERSION`
+
+```rust
+pub use projections_extractor_sdk::contract::PROTOCOL_VERSION;
+```
+
+The extractor protocol's version, of requests and extractions.
+
+### `redaction`
+
+```rust
+pub mod redaction
+```
+
+Keeping credentials out of what an extractor writes.
+
+| Member | Signature | Description |
+|---|---|---|
+| `template_element_end` | `pub fn template_element_end(text: &str, start: usize) -> Option<usize>` | Where the template element (`${…}`, `%{…}`) that opens at `start` in a template language's text ends: just after its closing brace, with any quoted strings, comments and elements it holds read whole. `None` when none opens there (HCL's `$${` and `%%{` are literal text) or it never closes. For a caller that rewrites a template's literal text and must keep its elements as written. |
+| `template_url_without_credentials` | `pub fn template_url_without_credentials(url: &str) -> Cow<'_, str>` | `url_without_credentials` for a template language's value that is a single URL, reading interpolations as `template_without_credentials` does. |
+| `template_value_without_credentials` | `pub fn template_value_without_credentials(value: &str) -> Cow<'_, str>` | `template_without_credentials` for a template language's value that may be one URL, such as an HCL string: when it reads as a single URL whose only whitespace outside template elements is in its password (after the user information's `:`), the one place a URL parser reads past one, it is cleaned as one (`template_url_without_credentials`), so the whole password goes. Otherwise it is running text, so text that only starts with a link (`https://docs.example.test contact ops@example.test`) keeps its other words, unless they could be that URL's password (after a `:` in its user information): then they go with it, so none of a password is left. |
+| `template_without_credentials` | `pub fn template_without_credentials(text: &str) -> Cow<'_, str>` | `without_credentials` for the text of a template language such as HCL, where a URL can hold an interpolation or directive (`https://${var.user}:${var.password}@host`): each is read whole, an `@` in it never ends user information, and a URL's password after one is removed all the same. A `${` that never closes is plain text. |
+| `url_without_credentials` | `pub fn url_without_credentials(url: &str) -> Cow<'_, str>` | `url`, a value that is a single URL (a lockfile's source, a manifest's location), with its credentials removed as `without_credentials` removes them. Its authority runs to its first `/`, `?` or `#` (or `\` over HTTP(S)) even across whitespace, as a URL parser reads it, so a password with a space in it is removed whole. A value without credentials is borrowed. |
+| `without_credentials` | `pub fn without_credentials(text: &str) -> Cow<'_, str>` | `text` with the credentials of every URL in it removed: a password (`https://user:password@host`) always, and a user alone over HTTP(S), where a token often stands in for one (`https://ghp_…@github.com`). A user alone over another scheme only names an account (`ssh://git@github.com`) and stays. An HTTP(S) URL, alone or carried by another transport (`git+https:`, `git::https:`), is read as web URL parsers read it, with any slashes or backslashes before its authority. In running text whitespace ends a URL; for a value that is one URL, such as a lockfile's source, use `url_without_credentials`. `${` and `%{` are plain text here; for a template language's text, use `template_without_credentials`. Text without credentials is borrowed. |
 
 ### `relevance`
 
@@ -1113,6 +1768,19 @@ links, only the columns their tables have.
 | `has_column` | `fn has_column(&self, name: &str) -> bool;` | Whether the table has a column named `name`. |
 | `id` | `fn id(&self) -> &str;` | The table's item ID. |
 
+### `pipeline::State`
+
+```rust
+pub trait State
+```
+
+The states a composition's stages run over: one type for each lifetime its state borrows for (`At<'c>`), so a
+stage written once runs over the state of any run.
+
+| Member | Signature | Description |
+|---|---|---|
+| `At` | `type At` | The state, borrowing for `'c`. |
+
 ## Types
 
 ### `Access`
@@ -1179,11 +1847,11 @@ same whoever starts it.
 | `checkout` | `pub fn checkout(&self) -> Result<PathBuf>` | Where the project's dependencies (such as `node_modules`) are installed for this run: the project's directory in the root itself in place or in a prepared workspace, or in the user's working checkout when a materialized revision borrows them. |
 | `compare` | `pub fn compare(&self, request: &ComparisonRequest<'_>) -> Result<Value>` | The comparison of two extractions (normalized, of one domain schema) by the default comparator or a comparator file, validated against them: for an extractor whose data includes comparisons, such as fixture scenarios. The runner computes it in the same sandbox as any comparison, so it runs no repository code and needs no trust. Only runners that provide the service (the `projections` CLI, for its built-in extractors) can; others fail with an error saying so. |
 | `definition` | `pub fn definition(&self) -> &Value` | The projection definition. |
-| `diagnose` | `pub fn diagnose(&self, text: &str)` | Adds text to the diagnostics written to stderr when the extractor finishes. |
+| `diagnose` | `pub fn diagnose(&self, text: &str)` | Adds text to the diagnostics written to stderr when the extractor finishes, without the credentials of its URLs: removed before the diagnostics are cut to their end, which could keep a password without the `scheme://` that marks it as one. |
 | `diagnostics` | `pub fn diagnostics(&self) -> String` | The diagnostics recorded so far: their last 32 KiB. |
 | `directory` | `pub fn directory(&self) -> Option<&Path>` | The project's directory, or `None` when the revision is read from Git objects. |
 | `entry` | `pub fn entry(&self, relative: &str) -> Result<FileEntry>` | One of the revision's files: whether it is a symlink, and its size. |
-| `environment` | `pub fn environment(&self, names: &[String]) -> BTreeMap<String, String>` | The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, and the temporary directory the runner gives the extractor in `TMPDIR`, `TMP` and `TEMP`) plus each of `names` this process received. |
+| `environment` | `pub fn environment(&self, names: &[String]) -> BTreeMap<String, String>` | The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, the temporary directory the runner gives the extractor in `TMPDIR`, `TMP` and `TEMP`, and on Windows the machine's locations and the user folders' stand-ins in `crate::WINDOWS_BASE`) plus each of `names` this process received. |
 | `estimate_tokens` | `pub fn estimate_tokens(&self, text: &str, family: Option<&str>) -> Result<Estimate>` | Estimates how many tokens a language model counts in `text`, with the estimator version and family the definition's `tokens` names (`family` overrides its family). A definition without `tokens` is an error: the version is never implicit, so an extraction's estimates are the same in every release. |
 | `exists` | `pub fn exists(&self, relative: &str) -> Result<bool>` | Whether `relative` is a file or directory of the examined revision: one of its files, or a directory some file is inside. A path Git ignores in a checkout isn't part of the revision. |
 | `extractor` | `pub fn extractor(&self) -> &str` | The name of the extractor this process runs. |
@@ -1215,8 +1883,8 @@ same whoever starts it.
 | `scope` | `pub fn scope(&self) -> Option<&[String]>` | The declared scope, when the runner enforces one: repository-relative files and directories. Files outside it aren't listed and can't be read. |
 | `subject_exists` | `pub fn subject_exists(&self, relative: &str) -> Result<bool>` | Whether `relative`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), exists at the examined revision. One that doesn't is recorded as a missing input, as `Context::input_exists` records it; when every anchor checked is missing, `Context::finish` marks the extraction absent, and present when any exists. Check auxiliary inputs, whose absence leaves the subject in place, with `Context::input_exists`. |
 | `subject_found` | `pub fn subject_found(&self, anchor: &str, exists: bool)` | Records `anchor`, an anchor of the subject the extractor checked itself (with matching rules neither `Context::subject_exists` nor `Context::subject_matches` has, such as Node's subpath patterns), as they record theirs: as a missing input when it doesn't `exist`, and toward the extraction's `presence` (`Context::finish`). Check that `anchor` is one the extractor may read first, as they do. |
-| `subject_matches` | `pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool>` | `Context::subject_exists` for a glob anchor (in the grammar of `crate::glob`): whether it matches one of `files`, as the extractor lists them. One that matches none is recorded as a missing input. |
-| `subject_matches_any` | `pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool>` | `Context::subject_matches` for alternative globs an extractor discovers its subject with when its inputs don't name it, such as `**/*.csproj` and `**/*.fsproj`: whether any matches one of `files`. Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches, every one is. |
+| `subject_matches` | `pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool>` | `Context::subject_exists` for a glob anchor (in the grammar of `crate::glob`): whether it matches one of `files`, as the extractor lists them. One that matches none is recorded as a missing input. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
+| `subject_matches_any` | `pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool>` | `Context::subject_matches` for alternative globs an extractor discovers its subject with when its inputs don't name it, such as `**/*.csproj` and `**/*.fsproj`: whether any matches one of `files`. Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches, every one is. An alternative without a wildcard outside a declared scope isn't one this extractor can check, so it is left out, and it is an error only when every one is. |
 | `trusted` | `pub fn trusted(&self) -> bool` | Whether the invocation explicitly trusts repository code and ecosystem tools. |
 | `upstream` | `pub fn upstream(&self, name: &str) -> Option<&Value>` | The extraction of the upstream built-in the definition's `extractor.upstream` names `name`, normalized, of the same revision. |
 | `warn` | `pub fn warn(&self, warning: Diagnostic)` | Reports `warning` about the examined revision without failing: written with the extraction (or its failure report) as one of its `warnings`, which the runner records among the saved extraction's limitations, and on stderr. At most `crate::MAX_WARNINGS` are kept. |
@@ -1397,9 +2065,12 @@ it knows where. Return it with `fail`; `crate::serve` writes it as the failure r
 
 | Member | Signature | Description |
 |---|---|---|
+| `envelope` | `pub fn envelope(&self) -> String` | What the failure says where others read it (a CI artifact, a pull request comment, a job summary): its summary, and its first error's location and code, never that error's message, which is a tool's own text and stays in the run's log: `The build of App.csproj failed with 2 errors. First: src/App.cs:12 CS0103`. |
 | `first` | `pub first: Option<Diagnostic>` |  |
 | `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. |
 | `json` | `pub fn json(&self) -> Value` | Its JSON, the failure report's `failure`. |
+| `of` | `pub fn of(error: &Error) -> Self` | The failure `error` reports, sharing its messages (`Summaries::Messages`): the `Failed` in its chain, else one whose summary is the chain's own messages, where a tool that failed (`crate::Failure`) says only that it failed, not what it wrote, which stays on stderr. Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words. |
+| `summarized` | `pub fn summarized(error: &Error, summaries: Summaries) -> Self` | The failure `error` reports, its summary as `summaries` says: the `Failed` in its chain whichever it is. |
 | `summary` | `pub summary: String` |  |
 
 ### `Failure`
@@ -1413,7 +2084,7 @@ A tool that failed, with what it wrote.
 | Member | Signature | Description |
 |---|---|---|
 | `message` | `pub message: String` |  |
-| `said` | `pub fn said(&self) -> String` | What the tool said about its failure: the end of its stderr or, for a tool that reports errors on stdout as Maven and `dotnet restore` do, of its stdout. A tool says why it failed last, after its warnings. |
+| `said` | `pub fn said(&self) -> String` | What the tool said about its failure: the end of its stderr or, for a tool that reports errors on stdout as Maven and `dotnet restore` do, of its stdout. A tool says why it failed last, after its warnings. The credentials of its URLs are removed before it is cut, which could keep a password without the `scheme://` that marks it as one. |
 | `stderr` | `pub stderr: Vec<u8>` |  |
 | `stdout` | `pub stdout: Vec<u8>` |  |
 
@@ -1494,6 +2165,48 @@ Captured output of a completed tool process.
 | `stderr` | `pub stderr: String` |  |
 | `stdout` | `pub stdout: String` |  |
 
+### `pipeline::Pipeline`
+
+```rust
+pub struct Pipeline<S: State>(pub Vec<Stage<S>>)
+```
+
+An ordered list of stages that share a context. Its stages are public; `Pipeline::check` still
+finds two stages with one name among them.
+
+| Member | Signature | Description |
+|---|---|---|
+| `0` | `0: Vec<Stage<S>>` |  |
+| `after` | `pub fn after(self, name: &str, add: impl IntoIterator<Item = Stage<S>>) -> Self` | These stages with `add` inserted after the one named `name`. Without one, the composition fails when it runs. |
+| `before` | `pub fn before(self, name: &str, add: impl IntoIterator<Item = Stage<S>>) -> Self` | These stages with `add` inserted before the one named `name`. Without one, the composition fails when it runs, naming the stages it has. |
+| `check` | `pub fn check(&self) -> Result<()>` | Fails, saying what's wrong, when the composition names a stage it doesn't have or has two stages with one name: an extraction checks it before it reads anything, so no other failure comes first. |
+| `names` | `pub fn names(&self) -> Vec<&str>` | The stages' names, in the order they run. |
+| `replace` | `pub fn replace(self, name: &str, with: Stage<S>) -> Self` | These stages with the one named `name` replaced by `with`. Without one, the composition fails when it runs. |
+| `run` | `pub fn run(&self, state: &mut <S as State>::At) -> Result<()>` | Checks the composition (`Pipeline::check`), then runs each stage over `state`, in order. |
+| `without` | `pub fn without(self, name: &str) -> Self` | These stages without the one named `name`. Without one, the composition fails when it runs. Two stages with one name already fail it, whichever this removes. |
+
+### `pipeline::Plain`
+
+```rust
+pub struct Plain<T>(_)
+```
+
+The family of a state that borrows nothing: `T` itself.
+
+### `pipeline::Stage`
+
+```rust
+pub struct Stage<S: State> { .. }
+```
+
+One named step of a pipeline.
+
+| Member | Signature | Description |
+|---|---|---|
+| `name` | `pub name: String` |  |
+| `new` | `pub fn new(name: &str, run: impl Fn(&mut <S as State>::At) -> Result<()> + 'static) -> Self` | A stage named `name` that runs `run`. Name it through the library's alias (`Stage::new`), which fixes the state, so a closure's parameter needs no type. |
+| `run` | `pub fn run(&self, state: &mut <S as State>::At) -> Result<()>` | Runs it over `state`. Its failure is the extraction's, as it is: an option that isn't valid says so. |
+
 ### `Program`
 
 ```rust
@@ -1540,6 +2253,7 @@ One member of a union type.
 
 | Member | Signature | Description |
 |---|---|---|
+| `array` | `pub array: Option<String>` | The language's own array it is, as the compiler recognizes it, when its text writes it as one with its elements: `mutable` (TypeScript's `T[]`, written `Array<T>`) or `readonly` (`readonly T[]`, written `ReadonlyArray<T>`); absent for other types, including an array written by an alias's name and a type of the project's that has an array's name. |
 | `primitive` | `pub primitive: Option<String>` | The primitive it is, or a literal of it widens to, such as `string` or `undefined`; absent for other types. |
 | `text` | `pub text: String` | The constituent as the language writes it, such as `"low"`. |
 
@@ -1936,6 +2650,7 @@ Where the examined revision is and what it is.
 |---|---|---|
 | `build_outputs` | `pub build_outputs: Option<Vec<String>>` | Files under `root` that the definition's `execution.buildOutputs` matched, repository-relative: build output the revision doesn't track (Git may ignore them), which the extractor lists and reads with the revision's own files. Absent when the definition declares none. |
 | `checkout` | `pub checkout: Option<String>` | Where the repository's dependencies (such as `node_modules`) are installed for this run: the root itself in place or in a prepared workspace, or the user's checkout when a materialized revision borrows them; a nested project's are in its `project` directory there. Absent under container isolation and in `git-objects` mode. |
+| `declared_scope` | `pub declared_scope: Option<Vec<String>>` | The scope as the definition declares it (or its built-in's inputs imply it), repository-relative, with its globs as written rather than resolved against this revision: `scope` names only the paths a glob matches here. Present only when it holds a glob; otherwise it is `scope`. The SDKs check a subject anchor against both, so one a glob declares is absent at a revision without it rather than outside the scope. |
 | `files` | `pub files: Option<FileList>` | The examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list. |
 | `git` | `pub git: Option<GitObjects>` | In `git-objects` mode: the Git directory and the examined tree. |
 | `mode` | `pub mode: String` | How the revision is given: the user's checkout read in place, a reused workspace, a temporary materialization, or Git objects with nothing on disk. |
@@ -2025,6 +2740,21 @@ A private build directory, removed on drop.
 | `0` | `0: PathBuf` |  |
 | `new` | `pub fn new(base: &Path, kind: &str) -> Result<Self>` | A new directory in `base`. On Unix only its owner can enter it. |
 | `temporary` | `pub fn temporary(kind: &str) -> Result<Self>` | A new directory in the system's temporary directory, outside the examined revision: build output there never shows in the user's checkout, even when a stopped extraction can't remove it. |
+
+### `Summaries`
+
+```rust
+pub enum Summaries
+```
+
+What a failure report's summary shares of an error the extractor didn't report with `fail`
+(.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log,
+which the runner's summary points to.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Messages` | `Messages` | The error chain's messages, outermost first (`Failed::of`), with a tool's output from the SDK's runner still left out. Choosing it designates your errors' messages for output, shared beyond the run's log (a pull request comment, a CI artifact): you are responsible for none of them holding a tool's output or a secret. |
+| `Sdk` | `Sdk` | Only the SDK's own words: which tool its runner ran failed and how, else that the extractor failed. Report a reason you want shared with `fail`. |
 
 ### `TooMuchOutput`
 

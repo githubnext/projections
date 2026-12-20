@@ -20,10 +20,20 @@ export function createControllerStore(): ControllerStore {
   return {
     set(controller) {
       if (controller === current) return
+      const previous = current
       current = controller
-      // A ref is cleared before each new handle; only the handle is news. An unmounted view is noticed on the
-      // Inspector's next render, which the change that unmounted it causes.
-      if (controller) for (const listener of listeners) listener()
+      const notify = () => {
+        for (const listener of Array.from(listeners)) listener()
+      }
+      if (controller) {
+        notify()
+        return
+      }
+      // A ref is cleared before each new handle, in the same commit: a removal is news only if no handle follows it
+      // before the commit's microtasks run, when the view really went away.
+      queueMicrotask(() => {
+        if (current === null && previous !== null) notify()
+      })
     },
     subscribe(listener) {
       listeners.add(listener)

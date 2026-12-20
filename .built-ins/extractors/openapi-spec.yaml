@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/openapi-spec:
     library: [packages/extractors/openapi]
     entry: [packages/extractors/openapi-spec/src/lib.rs]

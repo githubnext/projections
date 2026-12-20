@@ -13,11 +13,11 @@ it. The built-in is this package's default composition, run as an extractor:
 requestflows.Main(requestflows.Default)
 ```
 
-An extension is the same line with passes of its own:
+An extension is the same line with stages of its own:
 
 ```go
-requestflows.Main(func(options requestflows.Options) requestflows.Passes {
-	return requestflows.Default(options).Before(requestflows.PassReach, myConvention())
+requestflows.Main(func(options requestflows.Options) requestflows.Pipeline {
+	return requestflows.Default(options).Before(requestflows.StageReach, myConvention())
 })
 ```
 
@@ -76,37 +76,40 @@ own `go` command ([`goprogram`](../goprogram)) and returns an `Analysis`:
 Visitors given to `Analyze` see each package's syntax too, for facts of an
 extension's own.
 
-## Passes
+## Stages
 
-A `Pass` is a named step that draws part of the extraction into the `Flow`: its
-`Graph`, its entry points (`Entries`, `AddEntry`) and its metadata.
+A `Stage` is a named step that draws part of the extraction into the `Context`:
+its `Graph`, its entry points (`Entries`, `AddEntry`) and its metadata.
 `Default(options)` is, in order:
 
-| Pass           | What it does                                                                                                    |
-| -------------- | --------------------------------------------------------------------------------------------------------------- |
-| `flag-checks`  | Marks the functions `inputs.flagChecks` names as flag checks (sugar over `Analysis.MarkFlagCheck`).             |
-| `flags`        | Follows flag keys through the module's own wrappers.                                                            |
-| `routes`       | Adds each route as an entry point.                                                                              |
-| `reach`        | Draws each entry point, the functions it reaches (one with a single caller in its package folded in) and calls. |
-| `capabilities` | Draws what each drawn function reads, writes and calls, and the flags it checks.                                |
-| `route-groups` | Groups routes that share their leading path segments, a route alone under its prefix in a group of its own.     |
-| `detail`       | Draws each package as one component when `inputs.detail` is `packages`.                                         |
+| Stage                           | What it does                                                                                                    |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `go-request-flows/flag-checks`  | Marks the functions `inputs.flagChecks` names as flag checks (sugar over `Analysis.MarkFlagCheck`).             |
+| `go-request-flows/flags`        | Follows flag keys through the module's own wrappers.                                                            |
+| `go-request-flows/routes`       | Adds each route as an entry point.                                                                              |
+| `go-request-flows/reach`        | Draws each entry point, the functions it reaches (one with a single caller in its package folded in) and calls. |
+| `go-request-flows/capabilities` | Draws what each drawn function reads, writes and calls, and the flags it checks.                                |
+| `go-request-flows/route-groups` | Groups routes that share their leading path segments, a route alone under its prefix in a group of its own.     |
+| `go-request-flows/detail`       | Draws each package as one component when `inputs.detail` is `packages`.                                         |
 
-`Flow.Component` adds `data.implementationDigest` to each declared function it
-draws, including handlers and middleware. It's the lowercase hexadecimal SHA-256
-of the function body printed without comments or source positions. It excludes
-the signature and stays comparable even when a pass marks line counts volatile.
+`Context.Component` adds `data.implementationDigest` to each declared function
+it draws, including handlers and middleware. It's the lowercase hexadecimal
+SHA-256 of the function body printed without comments or source positions. It
+excludes the signature and stays comparable even when a stage marks line counts
+volatile.
 
-Compose with `Before`, `After`, `Replace` and `Without`, by pass name. A
-composition that names a pass it doesn't have, or a pass that fails or panics,
+Compose with `Before`, `After`, `Replace` and `Without`, by stage name. A
+composition that names a stage it doesn't have, or a stage that fails or panics,
 fails with an error naming it.
 
-Conventions most teams have are a pass each:
+Conventions most teams have are a stage each:
 
 - `Dispatch(ns, subject)` adds an entry point for each constant a dispatcher
   compares a subject against: `ByField("internal/rpc.Request", "Method")` for a
-  field, or `Matching(rule)` for a rule of your own.
-- `Background(ns)` adds an entry point for each goroutine the module starts.
+  field, or `Matching(rule)` for a rule of your own. Its stage is named
+  `<ns>/dispatch`.
+- `Background(ns)` adds an entry point for each goroutine the module starts. Its
+  stage is named `<ns>/background`.
 - `BoundaryReach(classify)` (opt-in, after `reach`) draws, for each entry point,
   a `reaches` relationship to each kind of boundary it reaches through any chain
   of calls: a `Boundary` (a system, and whether it writes) your `Classify`
@@ -148,9 +151,9 @@ a route (`/shop/stores/{}`), and one that passes the segments or a slice of them
 so far. `PathRoute.Runs` is what a route runs, narrowed by a method scope's
 `Runs` for one method's entry point.
 
-## Writing a pass
+## Writing a stage
 
-A pass reads the analysis and draws with typed data:
+A stage reads the analysis and draws with typed data:
 
 ```go
 type capability struct {
@@ -159,24 +162,24 @@ type capability struct {
 
 const tools requestflows.Namespace = "tool"
 
-func capabilities() requestflows.Pass {
-	return requestflows.Pass{Name: "tool capabilities", Run: func(flow *requestflows.Flow) error {
-		readOnly, err := flow.Function("internal/tools.ReadOnly")
+func capabilities() requestflows.Stage {
+	return requestflows.Stage{Name: "tool capabilities", Run: func(cx *requestflows.Context) error {
+		readOnly, err := cx.Function("internal/tools.ReadOnly")
 		if err != nil {
 			return err
 		}
 		store := requestflows.Node[requestflows.NoData]{ID: requestflows.Namespace("service").ID("store"), Kind: "service", Label: "Store"}
-		if err := requestflows.Draw(flow.Graph, store); err != nil {
+		if err := requestflows.Draw(cx.Graph, store); err != nil {
 			return err
 		}
-		for _, test := range flow.Facts().TestsIn(readOnly) {
+		for _, test := range cx.Facts().TestsIn(readOnly) {
 			for _, value := range test.Values {
-				tool, err := flow.AddEntry(tools, value.Text, value.Text, nil)
+				tool, err := cx.AddEntry(tools, value.Text, value.Text, nil)
 				if err != nil {
 					return err
 				}
 				edge := requestflows.Edge[capability]{Kind: "reads", From: tool.ID, To: store.ID, Data: capability{"ReadOnly"}}
-				if err := requestflows.Connect(flow.Graph, edge); err != nil {
+				if err := requestflows.Connect(cx.Graph, edge); err != nil {
 					return err
 				}
 			}
@@ -186,7 +189,7 @@ func capabilities() requestflows.Pass {
 }
 ```
 
-- **IDs.** Every item a pass draws has an ID `<namespace>:<key>`
+- **IDs.** Every item a stage draws has an ID `<namespace>:<key>`
   (`Namespace.ID`): `Draw` and `AddEntry` refuse any other. An entry point's ID
   is `<namespace>:<key>`, keyed by what the convention names (a tool's name, not
   the constant that spells it), so it stays stable when code moves. A
@@ -201,10 +204,10 @@ func capabilities() requestflows.Pass {
   checks before `flags`; either fails, saying so, after it. An `Analysis` serves
   one `Run`.
 - **Determinism.** The first item drawn with an ID is kept, and the extraction
-  is sorted by ID, so passes agree without coordinating. Range over the facts
+  is sorted by ID, so stages agree without coordinating. Range over the facts
   (which are in load order) or sorted keys, never over a map.
 
-## Testing a pass
+## Testing a stage
 
 [`flowstest`](flowstest) runs the built-in and your composition over a small
 synthetic module and fails the test unless the composition keeps every item the

@@ -22,7 +22,7 @@ import {
 import {Breakable, RowText} from './measure.js'
 import {textMetrics} from './text.js'
 import type {ChangeLine} from './change-lines.js'
-import {baseType, columnType, declaredType} from './types.js'
+import {baseType, columnType, declaredType, typeFont} from './types.js'
 import type {FrameColumn, SchemaFrame} from './frame.js'
 import {ChangeLines, describeColumn, GlyphStatus, oneLine, type Wrap} from './row-parts.js'
 import {placeAttributes, rowPlaces, runAttributes, type RowPlace} from './row-edges.js'
@@ -123,7 +123,7 @@ function ValueRow({card, row}: {card: Card; row: FrameColumn}) {
           <Breakable lines={wrap('value', version.label, fits)} text={version.label} />
         </code>
       </RowText>
-      <GlyphStatus change={column} emphasis={valueEmphasis} />
+      <GlyphStatus change={column} emphasis={valueEmphasis} comparing={props.comparing} />
     </div>
   )
 }
@@ -170,7 +170,7 @@ function KeyRow({card, row, keyRow}: {card: Card; row: FrameColumn; keyRow: NonN
               </code>
             )}
           </RowText>
-          <GlyphStatus change={column} emphasis={rowBadges ? emphasis : 0} />
+          <GlyphStatus change={column} emphasis={rowBadges ? emphasis : 0} comparing={props.comparing} />
           {!rowBadges && isAnnounced(emphasis) && isChanged(column) && <span className="sr-only">{describeChange(column)}</span>}
         </>,
         lines,
@@ -287,7 +287,7 @@ function MassFoldRow({card, row}: {card: Card; row: FrameColumn}) {
         <FoldIcon open={open} />
         <span className="pk-label">{version.label}</span>
       </button>
-      <GlyphStatus change={fold} emphasis={rowBadges ? emphasis : 0} />
+      <GlyphStatus change={fold} emphasis={rowBadges ? emphasis : 0} comparing={props.comparing} />
     </div>
   )
 }
@@ -348,10 +348,10 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
               title={declaredType(version) ? `${type} (${declaredType(version)})` : undefined}
               {...identifier}
             >
-              <Breakable lines={wrap('type', type, fits)} text={type} />
+              <Breakable lines={wrap('type', type, fits)} text={type} font={typeFont} />
             </code>
           </RowText>
-          <GlyphStatus change={glyph.change} emphasis={glyph.emphasis} />
+          <GlyphStatus change={glyph.change} emphasis={glyph.emphasis} comparing={props.comparing} />
           {/* A row of a wholly added or removed table shows its table's status; assistive technology still hears its own. */}
           {!rowBadges && isAnnounced(emphasis) && isChanged(shown) && <span className="sr-only">{describeColumn(shown)}</span>}
         </>,

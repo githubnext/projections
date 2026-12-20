@@ -34,6 +34,11 @@ export interface ChangeLine {
   of?: readonly string[]
 }
 
+/** The lines whose values are a column's shown types (`columnType`, `baseType`), drawn in the types' font (`typeFont`). */
+const typeLines = new Set(['type', 'nullable'])
+/** Whether a line's old and new values are types: a column's type or nullability change. */
+export const showsTypes = (line: ChangeLine) => typeLines.has(line.key)
+
 const text = (value: unknown) => (typeof value === 'string' && value.length > 0 ? value : undefined)
 export const both = (row: EntityChange<Entity>) => row.before !== undefined && row.after !== undefined
 

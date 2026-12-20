@@ -1,1 +1,1 @@
-inputs.mainClass com.example.Missing is not on the application's runtime classpath
+spring-di couldn't start the application's context; its diagnosis, with what to do, is in the run's log. First: inputs.mainClass com.example.Missing is not on the application's runtime classpath

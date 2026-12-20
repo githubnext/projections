@@ -1,0 +1,481 @@
+{
+  "version": 0,
+  "description": "The composition family of the extractor SDK conformance suite: a pipeline of named `stages` and `operations` on it, each `[\"before\" or \"after\", name, [names]]`, `[\"replace\", name, name]` or `[\"without\", name]`; the stages' names in order, or with `run`, the names of the stages as they run (each records its name, and a stage named `fails` fails), or the shared message for the first stage the pipeline lacks or has twice, which comes before any stage runs. An SDK says it when the pipeline runs, or, as TypeScript does, when it is composed.",
+  "cases": [
+    {
+      "id": "the-stages-in-order",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [],
+      "expected": [
+        "tables",
+        "uses",
+        "dependencies"
+      ]
+    },
+    {
+      "id": "before",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "before",
+          "uses",
+          [
+            "mine"
+          ]
+        ]
+      ],
+      "expected": [
+        "tables",
+        "mine",
+        "uses",
+        "dependencies"
+      ]
+    },
+    {
+      "id": "after-with-two",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "after",
+          "tables",
+          [
+            "a",
+            "b"
+          ]
+        ]
+      ],
+      "expected": [
+        "tables",
+        "a",
+        "b",
+        "uses",
+        "dependencies"
+      ]
+    },
+    {
+      "id": "after-the-last",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "after",
+          "dependencies",
+          [
+            "mine"
+          ]
+        ]
+      ],
+      "expected": [
+        "tables",
+        "uses",
+        "dependencies",
+        "mine"
+      ]
+    },
+    {
+      "id": "in-place-of",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "replace",
+          "uses",
+          "my-uses"
+        ]
+      ],
+      "expected": [
+        "tables",
+        "my-uses",
+        "dependencies"
+      ]
+    },
+    {
+      "id": "in-place-of-itself",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "replace",
+          "uses",
+          "uses"
+        ]
+      ],
+      "expected": [
+        "tables",
+        "uses",
+        "dependencies"
+      ]
+    },
+    {
+      "id": "without",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "without",
+          "uses"
+        ]
+      ],
+      "expected": [
+        "tables",
+        "dependencies"
+      ]
+    },
+    {
+      "id": "operations-in-turn",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "before",
+          "uses",
+          [
+            "mine"
+          ]
+        ],
+        [
+          "without",
+          "tables"
+        ],
+        [
+          "after",
+          "mine",
+          [
+            "more"
+          ]
+        ]
+      ],
+      "expected": [
+        "mine",
+        "more",
+        "uses",
+        "dependencies"
+      ]
+    },
+    {
+      "id": "before-a-stage-it-lacks",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "before",
+          "flags",
+          [
+            "mine"
+          ]
+        ]
+      ],
+      "error": "the pipeline was to run a stage before `flags`, which it doesn't have; its stages are tables, uses, dependencies"
+    },
+    {
+      "id": "after-a-stage-it-lacks",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "after",
+          "flags",
+          [
+            "mine"
+          ]
+        ]
+      ],
+      "error": "the pipeline was to run a stage after `flags`, which it doesn't have; its stages are tables, uses, dependencies"
+    },
+    {
+      "id": "in-place-of-a-stage-it-lacks",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "replace",
+          "flags",
+          "mine"
+        ]
+      ],
+      "error": "the pipeline was to run a stage in place of `flags`, which it doesn't have; its stages are tables, uses, dependencies"
+    },
+    {
+      "id": "without-a-stage-it-lacks",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "without",
+          "flags"
+        ]
+      ],
+      "error": "the pipeline was to run a stage without `flags`, which it doesn't have; its stages are tables, uses, dependencies"
+    },
+    {
+      "id": "without-a-stage-it-removed",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "without",
+          "uses"
+        ],
+        [
+          "without",
+          "uses"
+        ]
+      ],
+      "error": "the pipeline was to run a stage without `uses`, which it doesn't have; its stages are tables, dependencies"
+    },
+    {
+      "id": "the-first-failure-stands",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "without",
+          "gone"
+        ],
+        [
+          "before",
+          "also-gone",
+          [
+            "mine"
+          ]
+        ]
+      ],
+      "error": "the pipeline was to run a stage without `gone`, which it doesn't have; its stages are tables, uses, dependencies"
+    },
+    {
+      "id": "a-stage-added-twice",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "after",
+          "uses",
+          [
+            "tables"
+          ]
+        ]
+      ],
+      "error": "the pipeline has two stages named `tables`; its stages are tables, uses, tables, dependencies"
+    },
+    {
+      "id": "a-stage-in-place-of-another-with-its-name",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "replace",
+          "uses",
+          "tables"
+        ]
+      ],
+      "error": "the pipeline has two stages named `tables`; its stages are tables, tables, dependencies"
+    },
+    {
+      "id": "stages-with-one-name",
+      "stages": [
+        "a",
+        "b",
+        "a"
+      ],
+      "operations": [],
+      "error": "the pipeline has two stages named `a`; its stages are a, b, a"
+    },
+    {
+      "id": "stages-with-one-name-then-one-removed",
+      "stages": [
+        "a",
+        "b",
+        "a"
+      ],
+      "operations": [
+        [
+          "without",
+          "a"
+        ]
+      ],
+      "error": "the pipeline has two stages named `a`; its stages are a, b, a"
+    },
+    {
+      "id": "stages-with-one-name-then-one-replaced",
+      "stages": [
+        "a",
+        "b",
+        "a"
+      ],
+      "operations": [
+        [
+          "replace",
+          "a",
+          "c"
+        ]
+      ],
+      "error": "the pipeline has two stages named `a`; its stages are a, b, a"
+    },
+    {
+      "id": "stages-with-one-name-then-a-stage-it-lacks",
+      "stages": [
+        "a",
+        "b",
+        "a"
+      ],
+      "operations": [
+        [
+          "without",
+          "gone"
+        ]
+      ],
+      "error": "the pipeline has two stages named `a`; its stages are a, b, a"
+    },
+    {
+      "id": "stages-with-one-name-then-one-added",
+      "stages": [
+        "a",
+        "b",
+        "a"
+      ],
+      "operations": [
+        [
+          "after",
+          "b",
+          [
+            "c"
+          ]
+        ]
+      ],
+      "error": "the pipeline has two stages named `a`; its stages are a, b, a"
+    },
+    {
+      "id": "a-duplicate-before-a-missing-stage",
+      "stages": [
+        "tables",
+        "uses",
+        "dependencies"
+      ],
+      "operations": [
+        [
+          "after",
+          "uses",
+          [
+            "tables"
+          ]
+        ],
+        [
+          "without",
+          "gone"
+        ]
+      ],
+      "error": "the pipeline has two stages named `tables`; its stages are tables, uses, tables, dependencies"
+    },
+    {
+      "id": "the-stages-run-in-order",
+      "stages": [
+        "a",
+        "b",
+        "c"
+      ],
+      "operations": [
+        [
+          "before",
+          "b",
+          [
+            "mine"
+          ]
+        ]
+      ],
+      "run": true,
+      "expected": [
+        "a",
+        "mine",
+        "b",
+        "c"
+      ]
+    },
+    {
+      "id": "a-stage-it-lacks-fails-before-any-stage-runs",
+      "stages": [
+        "fails",
+        "b"
+      ],
+      "operations": [
+        [
+          "before",
+          "gone",
+          [
+            "mine"
+          ]
+        ]
+      ],
+      "run": true,
+      "error": "the pipeline was to run a stage before `gone`, which it doesn't have; its stages are fails, b"
+    },
+    {
+      "id": "a-duplicate-fails-before-any-stage-runs",
+      "stages": [
+        "fails",
+        "b"
+      ],
+      "operations": [
+        [
+          "after",
+          "b",
+          [
+            "fails"
+          ]
+        ]
+      ],
+      "run": true,
+      "error": "the pipeline has two stages named `fails`; its stages are fails, b, fails"
+    }
+  ]
+}

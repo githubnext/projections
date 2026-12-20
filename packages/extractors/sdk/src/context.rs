@@ -1,3 +1,5 @@
+use crate::contract::messages;
+use crate::say::{quoted, say};
 use crate::source::{FileEntry, GitObjects, Reader, listed_files, scope_path, within};
 use crate::{DEFAULT_STDOUT, MAX_STDOUT, Output, PROTOCOL_VERSION, parse_json, strings, tool_failure};
 use anyhow::{Context as _, Result, bail, ensure};
@@ -18,6 +20,7 @@ const MAX_DIAGNOSTIC_BYTES: usize = 32 * 1024;
 /// The variable in which the runner lists, comma-separated, the toolchain cache variables it pointed at caches
 /// Projections keeps (`GOCACHE,GOMODCACHE`), so an extractor can tell them from a cache the user set and granted.
 pub const TOOLCHAIN_CACHES: &str = "PROJECTIONS_TOOLCHAIN_CACHES";
+
 /// The variable naming a custom extractor's own cache directory for its projection, the request's
 /// `cache.directory`: kept across runs and revisions for what it builds and downloads, never its extractions.
 pub const EXTRACTOR_CACHE: &str = "PROJECTIONS_EXTRACTOR_CACHE";
@@ -86,10 +89,16 @@ impl Context {
     /// this process's environment, running tools as child processes and with no
     /// helper directory.
     pub fn new(extractor: &str, mut request: Value) -> Result<Self> {
-        ensure!(
-            request["protocolVersion"] == PROTOCOL_VERSION,
-            "Unsupported extractor request version"
-        );
+        ensure!(request.is_object(), messages::REQUEST_NOT_OBJECT);
+        let version = PROTOCOL_VERSION.to_string();
+        match request.get("protocolVersion") {
+            None => bail!(say(messages::REQUEST_NO_PROTOCOL_VERSION, &[("protocolVersion", &version)])),
+            Some(given) if *given != PROTOCOL_VERSION => bail!(say(
+                messages::REQUEST_PROTOCOL_VERSION,
+                &[("version", &quoted(given)), ("protocolVersion", &version)]
+            )),
+            Some(_) => {}
+        }
         ensure!(
             request["projection"]["definition"].is_object(),
             "Extractor request has no projection definition"
@@ -195,8 +204,9 @@ impl Context {
         let limit = MAX_REQUEST_BYTES + MAX_UPSTREAM_BYTES;
         std::io::stdin().lock().take(limit as u64 + 1).read_to_end(&mut raw)?;
         ensure!(raw.len() <= limit, "Extractor request exceeds {} MiB", limit / (1024 * 1024));
+        let text = std::str::from_utf8(&raw).context("Extractor request is not UTF-8")?;
         let request =
-            parse_json(std::str::from_utf8(&raw).context("Extractor request is not UTF-8")?).context("Invalid extractor request")?;
+            parse_json(text).map_err(|error| anyhow::anyhow!(say(messages::REQUEST_NOT_JSON, &[("error", &format!("{error:#}"))])))?;
         Self::new(extractor, request)
     }
 
@@ -528,32 +538,19 @@ impl Context {
         }
     }
 
-    /// The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, and
-    /// the temporary directory the runner gives the extractor in `TMPDIR`, `TMP`
-    /// and `TEMP`) plus each of `names` this process received.
+    /// The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, the
+    /// temporary directory the runner gives the extractor in `TMPDIR`, `TMP` and
+    /// `TEMP`, and on Windows the machine's locations and the user folders' stand-ins
+    /// in [`crate::WINDOWS_BASE`]) plus each of `names` this process received.
     pub fn environment(&self, names: &[String]) -> BTreeMap<String, String> {
         let mut environment = BTreeMap::from([
             ("LANG".into(), "C.UTF-8".into()),
             ("LC_ALL".into(), "C.UTF-8".into()),
             ("TZ".into(), "UTC".into()),
         ]);
-        // The toolchain caches the runner gives every extractor (Projections' own, kept to
-        // a budget) are part of the base too: Go's build cache, `GOCACHE`, and module cache,
-        // `GOMODCACHE`, Cargo's target directory, `CARGO_TARGET_DIR`, and the list of those
-        // the runner set ([`TOOLCHAIN_CACHES`]).
-        let base = [
-            "PATH",
-            "SystemRoot",
-            "TMPDIR",
-            "TMP",
-            "TEMP",
-            "GOCACHE",
-            "GOMODCACHE",
-            "CARGO_TARGET_DIR",
-        ];
-        for name in base.into_iter().chain([TOOLCHAIN_CACHES]).chain(names.iter().map(String::as_str)) {
-            if let Some(value) = self.environment.get(name) {
-                environment.insert(name.into(), value.clone());
+        for name in crate::environment::base().chain(names.iter().map(String::as_str)) {
+            if let Some((received, value)) = crate::environment::received(&self.environment, name, cfg!(windows)) {
+                environment.insert(received.clone(), value.clone());
             }
         }
         environment
@@ -626,13 +623,16 @@ impl Context {
         })
     }
 
-    /// Adds text to the diagnostics written to stderr when the extractor finishes.
+    /// Adds text to the diagnostics written to stderr when the extractor finishes, without the credentials of its
+    /// URLs: removed before the diagnostics are cut to their end, which could keep a password without the `scheme://`
+    /// that marks it as one.
     pub fn diagnose(&self, text: &str) {
         if text.is_empty() {
             return;
         }
+        let text = crate::redaction::without_credentials(text);
         let mut diagnostics = self.diagnostics.lock().expect("diagnostics lock");
-        diagnostics.push_str(text);
+        diagnostics.push_str(&text);
         if !text.ends_with('\n') {
             diagnostics.push('\n');
         }

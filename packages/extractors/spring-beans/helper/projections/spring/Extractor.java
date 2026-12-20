@@ -34,7 +34,7 @@ import org.springframework.core.env.MapPropertySource;
  * Boot's AOT processing uses) that makes the application non-web and eager, records
  * every dependency the bean factory resolves, and abandons the run once the context
  * is refreshed: no web server starts and no runner is called. It writes the bean model
- * ({@link Composition#model}), which the extractor's passes draw.
+ * ({@link Composition#model}), which the extractor's stages draw.
  */
 public final class Extractor {
     private Extractor() {}

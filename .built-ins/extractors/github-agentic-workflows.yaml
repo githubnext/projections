@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/github-agentic-workflows:
     library: [packages/extractors/agentic-workflows]
     entry: [packages/extractors/github-agentic-workflows/src/lib.rs]

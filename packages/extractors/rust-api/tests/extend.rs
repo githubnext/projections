@@ -1,11 +1,11 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's convention composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its pass is the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's convention composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stage is the
 //! example the README's "Extending" section shows.
 //!
 //! The crate is `tests/fixtures/conventions`, read from the rustdoc JSON nightly-2026-09-17 wrote for it
 //! (`tests/fixtures/conventions.json`), so the test needs no toolchain.
 
-use projections_extractor_rust_api::{Api, PASS_DECLARATIONS, Pass, Passes, defaults, extract};
+use projections_extractor_rust_api::{Api, Pipeline, STAGE_DECLARATIONS, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -20,23 +20,23 @@ fn unstable(api: &Api, entity: &Value) -> bool {
 }
 
 /// The team's convention: API it marks unstable isn't part of its compatibility promise, so it stays out of review.
-fn stable_only() -> Pass {
-    Pass::new("stable-only", |api| {
+fn stable_only() -> Stage {
+    Stage::new("stable-only", |api| {
         api.retain(|api, entity| !unstable(api, entity));
         Ok(())
     })
 }
 
 /// The convention on top of the built-in.
-fn compose() -> Passes {
-    defaults().after(PASS_DECLARATIONS, [stable_only()])
+fn compose() -> Pipeline {
+    defaults().after(STAGE_DECLARATIONS, [stable_only()])
 }
 
-fn collect(passes: Passes) -> anyhow::Result<Value> {
+fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").canonicalize().unwrap();
     let definition = json!({"id": "api", "extractor": "rust-public-api", "inputs": {"rustdocJson": "conventions.json"}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes))
+    testing::extract(&cx, |cx| extract(cx, pipeline))
 }
 
 fn ids(extraction: &Value) -> Vec<&str> {
@@ -88,50 +88,54 @@ fn a_teams_convention_composes_on_the_built_in() {
 /// [`Api::item`] is the rustdoc item an entity is drawn from, with what the extraction doesn't carry.
 #[test]
 fn an_entitys_rustdoc_item_is_the_items_own() {
-    let deprecation = Pass::new("deprecation", |api| {
+    let deprecation = Stage::new("deprecation", |api| {
         let item = api.item("rust:queue_client::LegacyConnection").expect("LegacyConnection's item");
         anyhow::ensure!(item["deprecation"]["note"] == "use `Connection`", "{item}");
         anyhow::ensure!(api.item("rust:queue_client::Missing").is_none(), "an unknown entity has no item");
         Ok(())
     });
-    collect(defaults().after(PASS_DECLARATIONS, [deprecation])).unwrap();
+    collect(defaults().after(STAGE_DECLARATIONS, [deprecation])).unwrap();
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
+fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().after("items", [stable_only()])).unwrap_err();
     assert!(
-        format!("{error:#}").contains("a pass after `items`, which it doesn't have; its passes are rustdoc, declarations"),
+        format!("{error:#}")
+            .contains("a stage after `items`, which it doesn't have; its stages are rust-public-api/rustdoc, rust-public-api/declarations"),
         "{error:#}"
     );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
-            .before("rustdoc", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before(
+                "rust-public-api/rustdoc",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("items", [stable_only()]),
     )
     .unwrap_err();
     assert!(
-        format!("{error:#}").contains("a pass after `items`, which it doesn't have"),
+        format!("{error:#}").contains("a stage after `items`, which it doesn't have"),
         "{error:#}"
     );
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = format!("{:#}", collect(composition()).unwrap_err());
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

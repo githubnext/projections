@@ -51,13 +51,14 @@ internal static class Toolchain
     /// Resolves Roslyn from `$(RoslynTargetsPath)/bincore`: the compiler of the SDK the
     /// repository selected (global.json or the default SDK) that built the project.
     /// </summary>
-    public static void UseRoslyn(string roslynTargetsPath)
+    /// <param name="reader">The public API reader, whose Roslyn reference sets the oldest compiler it accepts.</param>
+    public static void UseRoslyn(string roslynTargetsPath, Assembly reader)
     {
         var directory = Path.Combine(roslynTargetsPath, "bincore");
         var compiler = Path.Combine(directory, "Microsoft.CodeAnalysis.dll");
         if (!File.Exists(compiler) || !File.Exists(Path.Combine(directory, "Microsoft.CodeAnalysis.CSharp.dll")))
             throw new InvalidOperationException($"The selected .NET SDK has no Roslyn compiler at {directory}; .NET SDK 8.0 or newer is required.");
-        var required = typeof(Toolchain).Assembly.GetReferencedAssemblies().Single(name => name.Name == "Microsoft.CodeAnalysis").Version!;
+        var required = reader.GetReferencedAssemblies().Single(name => name.Name == "Microsoft.CodeAnalysis").Version!;
         var available = AssemblyName.GetAssemblyName(compiler).Version!;
         if (available < required)
             throw new InvalidOperationException($"The selected compiler ({compiler}) is Roslyn {available}; Roslyn {required} (.NET SDK 8.0.100) or newer is required.");
@@ -94,7 +95,23 @@ internal static class Toolchain
         // Assemblies loaded by name at run time (Assembly.Load, Type.GetType), even from the runtime's own
         // assemblies, come from the application's context, as they do when the application runs.
         _ = context.EnterContextualReflection();
-        return context.LoadFromAssemblyPath(assemblyPath);
+        var application = context.LoadFromAssemblyPath(assemblyPath);
+        UseAsEntryAssembly(application);
+        return application;
+    }
+
+    /// <summary>
+    /// Makes the application the process's entry assembly, as it is when it runs. Startup code that reads
+    /// `Assembly.GetEntryAssembly()` would otherwise read the helper: the Azure Functions worker registers the
+    /// `IAutoConfigureStartup` types its source generators add to the entry assembly, by reading all its types, which
+    /// for the helper's reference Roslyn and miss the application's own.
+    /// </summary>
+    private static void UseAsEntryAssembly(Assembly application)
+    {
+        // Public in .NET 9 and in .NET 8 runtimes since 8.0.8, but absent from .NET 8's reference assemblies, which the
+        // helper compiles against. An older runtime keeps the helper as the entry assembly.
+        var set = typeof(Assembly).GetMethod(Constants.SetEntryAssembly, BindingFlags.Public | BindingFlags.Static, [typeof(Assembly)]);
+        set?.Invoke(null, [application]);
     }
 
     /// <summary>

@@ -141,6 +141,7 @@ impl Checker<'_> {
                 document: document.clone(),
                 definition_revision: Some("working-tree".into()),
                 renderer_bundle: None,
+                custom_renderer: snapshot::CustomRenderer::Defined,
                 repo: self.root.clone(),
                 trust: self.runner.trust,
                 definition: DefinitionSource::Base,
@@ -272,7 +273,12 @@ pub(crate) fn shell_word(word: &str) -> String {
 
 /// One scenario's renderer checks as a step, its failures as details and the command that reruns just them.
 fn checks_step(titles: &HashMap<String, String>, rerun: &Rerun<'_>, checked: ScenarioChecks) -> Value {
-    let ScenarioChecks { key, checks, ran_out } = checked;
+    let ScenarioChecks {
+        key,
+        checks,
+        ran_out,
+        retried,
+    } = checked;
     let key = key.as_str();
     let mut all = checks.as_array().cloned().unwrap_or_default();
     // Ran out of its budget: the checks that finished keep their results, and the one running fails.
@@ -297,6 +303,9 @@ fn checks_step(titles: &HashMap<String, String>, rerun: &Rerun<'_>, checked: Sce
     if let Some(ran_out) = &ran_out {
         summary.push(' ');
         summary.push_str(&ran_out.summary());
+    }
+    if retried {
+        summary.push_str(" (run again in fresh pages: the first run's browser page crashed)");
     }
     let mut value = step("render", &format!("Renderer checks, {scenario}"), status, summary);
     let details = [failures.as_slice(), unanswered.as_slice(), notes.as_slice()].concat();
@@ -371,6 +380,7 @@ mod tests {
             key: "check/head".into(),
             checks,
             ran_out: None,
+            retried: false,
         };
         let step = checks_step(&HashMap::new(), &rerun, finished(checks));
         assert_eq!(
@@ -430,6 +440,7 @@ mod tests {
                         std::time::Duration::from_secs(41),
                     )),
                 }),
+                retried: false,
             },
         );
         assert_eq!(ran_out["status"], "fail");

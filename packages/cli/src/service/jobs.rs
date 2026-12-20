@@ -345,12 +345,13 @@ fn collect(runner: &Runner, root: &Path, input: &RunRequest) -> Result<(Value, V
             if crate::workspace::settled_inputs(root, &input.id) == read {
                 return Err(error);
             }
-            run().map(|(document, mut notices, rules)| {
-                notices.push(format!(
-                    "The projection's files changed while they were read ({error:#}); extracted again once they settled."
-                ));
-                (document, notices, rules)
-            })
+            // A read that succeeded once the files settled shows what it should: the retry is the service's log's, not
+            // a notice a viewer would draw as a band above the stage.
+            eprintln!(
+                "projections: {}'s files changed while they were read ({error:#}); extracted again once they settled",
+                input.id
+            );
+            run()
         }
         result => result,
     }
@@ -364,6 +365,6 @@ fn verified(input: &RunRequest, rules: Rules, document: &Value) -> Verification 
     match rules.and_then(|source| source.map(|source| verify(id, &source, document, Verify::default())).transpose()) {
         Ok(Some(verification)) => Verification::Enforced(verification),
         Ok(None) => Verification::None,
-        Err(error) => Verification::Failed(vec![crate::runtime::diagnostic(&error)]),
+        Err(error) => Verification::Failed(vec![crate::runtime::logged_diagnostic(&format!("{id}'s rules"), &error)]),
     }
 }

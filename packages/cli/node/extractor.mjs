@@ -3,6 +3,9 @@
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {AsyncLocalStorage} from 'node:async_hooks'
+import {inspect} from 'node:util'
+import {constants} from 'node:os'
+import {isNativeError} from 'node:util/types'
 import {lstatSync, readFileSync, readdirSync, writeSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {join, sep} from 'node:path'
@@ -19,7 +22,7 @@ const MAX_BASIS_PARTS = 16
 /** The longest value of one basis part, in UTF-8 bytes. */
 const MAX_BASIS_PART_BYTES = 256
 /** The shared protocol messages, by name, each with `{placeholder}`s that `fill()` fills. */
-const messages = {
+const messages$1 = {
   /** Said when stdin is a terminal, so no runner sent a request. */
   noRequest:
     'No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in',
@@ -78,6 +81,24 @@ const messages = {
   diagnosticFieldNotPositive: "{label}'s {field} must be a whole number from 1, not {value}",
   /** Said when a failure's summary is not a nonempty string. */
   failNeedsSummary: '{function} needs a summary, a nonempty string, not {summary}',
+  /** Said when an extractor ends with an error that says nothing, which its failure report names. */
+  extractorFailed: 'The extractor failed',
+  /** Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have. */
+  stageMissing: "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}",
+  /** Said when a pipeline has two stages with one name. */
+  stageDuplicate: 'the pipeline has two stages named `{name}`; its stages are {stages}',
+  /** Said when an extension's extraction lacks an item the built-in's has. */
+  extensionLostItem: 'The extension lost built-in item {id}',
+  /** Said when an extension's extraction has an item of the built-in's, changed. */
+  extensionChangedItem: 'The extension changed built-in item {id}',
+  /** Said when an extension's extraction has another schema than the built-in's. */
+  extensionChangedSchema: 'The extension changed the built-in schema',
+  /** Said when an extension draws another extraction when run again on the same input. */
+  extensionNotDeterministic: 'The extension is not deterministic',
+  /** Said when an extraction the harness reads claims an ID it has as a previous ID, or entities and relationships claim one previous ID. */
+  extensionAmbiguousPreviousId: 'Ambiguous previous ID {id}',
+  /** Said when a value to write as JSON holds a number JSON cannot hold. */
+  numberNotFinite: 'JSON numbers are finite, not {value}',
   /** Said when a basis has no parts, or too many. */
   basisPartCount: 'A basis has 1 to {maxBasisParts} parts, not {count}',
   /** Said when a basis part's name is not a letter, then up to 63 letters, digits, `_` or `-`. */
@@ -94,7 +115,7 @@ const isObject = value => typeof value === 'object' && value !== null && !Array.
 const article = noun => `${/^[aeiou]/iu.test(noun) ? 'an' : 'a'} ${noun}`
 /** The shared message `name`, each of its `{placeholder}`s filled from `values`. */
 function say(name, values = {}) {
-  return messages[name].replaceAll(/\{([a-zA-Z]+)\}/gu, (whole, key) => (key in values ? String(values[key]) : whole))
+  return messages$1[name].replaceAll(/\{([a-zA-Z]+)\}/gu, (whole, key) => (key in values ? String(values[key]) : whole))
 }
 /** What `value` is, in JSON's terms: `null`, `a string`, `an array`, `an object`, … */
 function described(value) {
@@ -103,6 +124,313 @@ function described(value) {
   if (typeof value !== 'object') return article(typeof value)
   const made = value.constructor
   return made === Object || !made ? 'an object' : article(made.name)
+}
+// src/extractor/scope-glob-token.ts
+/** Thrown for a glob the runner's matcher doesn't compile, which then matches nothing. */
+var Unparsed = class extends Error {}
+/** `items`' last, which the parser always has: a glob it can't read otherwise doesn't compile. */
+function last(items) {
+  const item = items.at(-1)
+  if (item === void 0) throw new Unparsed()
+  return item
+}
+// src/extractor/scope-glob-parts.ts
+/** Sets `range`'s end to `end`, which mustn't come before its start. */
+function extend(range, end) {
+  range[1] = end
+  if ((end.codePointAt(0) ?? 0) < (range[0].codePointAt(0) ?? 0)) throw new Unparsed()
+}
+/** The class after a `[`, read with the parser's `bump` and `peek`. */
+function characterClass(bump, peek) {
+  const ranges = []
+  let negated = false
+  if (peek() === '!' || peek() === '^') {
+    bump()
+    negated = true
+  }
+  let first = true
+  let inRange = false
+  for (;;) {
+    const character = bump()
+    if (character === void 0) throw new Unparsed()
+    if (character === ']') {
+      if (!first) break
+      ranges.push([']', ']'])
+    } else if (character === '-') {
+      if (first) ranges.push(['-', '-'])
+      else if (inRange) {
+        extend(last(ranges), '-')
+        inRange = false
+      } else inRange = true
+    } else {
+      if (inRange) extend(last(ranges), character)
+      else ranges.push([character, character])
+      inRange = false
+    }
+    first = false
+  }
+  if (inRange) ranges.push(['-', '-'])
+  return {
+    kind: 'class',
+    negated,
+    ranges,
+  }
+}
+/** The tokens of a star the parser just read: `*`, or `**`, a recursive one where it stands for whole folders. */
+function star(parser) {
+  const before = parser.previous()
+  const push = token => parser.branch().push(token)
+  const pair = () => {
+    push({kind: 'zeroOrMore'})
+    push({kind: 'zeroOrMore'})
+  }
+  if (parser.peek() !== '*') {
+    push({kind: 'zeroOrMore'})
+    return
+  }
+  parser.bump()
+  if (parser.branch().length === 0) {
+    if (parser.peek() !== void 0 && parser.peek() !== '/') pair()
+    else {
+      push({kind: 'recursivePrefix'})
+      parser.bump()
+    }
+    return
+  }
+  if (before !== '/' && (parser.depth() <= 1 || (before !== ',' && before !== '{'))) {
+    pair()
+    return
+  }
+  let suffix
+  const next = parser.peek()
+  if (next === void 0) {
+    parser.bump()
+    suffix = true
+  } else if ((next === ',' || next === '}') && parser.depth() >= 2) suffix = true
+  else if (next === '/') {
+    parser.bump()
+    suffix = false
+  } else {
+    pair()
+    return
+  }
+  const popped = parser.branch().pop()
+  if (popped === void 0) throw new Unparsed()
+  if (popped.kind === 'recursivePrefix' || popped.kind === 'recursiveSuffix') push(popped)
+  else push({kind: suffix ? 'recursiveSuffix' : 'recursiveZeroOrMore'})
+}
+// src/extractor/scope-glob-parse.ts
+/** `glob`'s tokens, as globset parses them. */
+function parse(glob) {
+  const characters = Array.from(glob)
+  let index = 0
+  let previous
+  let current
+  const branches = [[]]
+  const alternates = []
+  const bump = () => {
+    previous = current
+    current = characters[index++]
+    return current
+  }
+  const peek = () => characters[index]
+  const branch = () => last(branches)
+  const push = token => branch().push(token)
+  const parser = {
+    bump,
+    peek,
+    previous: () => previous,
+    branch,
+    depth: () => branches.length,
+  }
+  for (let character = bump(); character !== void 0; character = bump())
+    if (character === '?') push({kind: 'any'})
+    else if (character === '*') star(parser)
+    else if (character === '[') push(characterClass(bump, peek))
+    else if (character === '{') {
+      alternates.push(branches.length)
+      branches.push([])
+    } else if (character === '}') {
+      const start = alternates.pop()
+      if (start === void 0) throw new Unparsed()
+      push({
+        kind: 'alternates',
+        branches: branches.splice(start),
+      })
+    } else if (character === ',' && alternates.length > 0) branches.push([])
+    else if (character === '\\') {
+      const escaped = bump()
+      if (escaped === void 0) throw new Unparsed()
+      push({
+        kind: 'literal',
+        character: escaped,
+      })
+    } else
+      push({
+        kind: 'literal',
+        character,
+      })
+  if (branches.length > 1) throw new Unparsed()
+  return last(branches)
+}
+// src/extractor/constants.ts
+/** Token estimates' costs are thousandths of a token, and their ranges per mille of the estimate. */
+const MILLI_PER_TOKEN = 1e3
+/**
+ * A UTF-16 surrogate that isn't half of a pair: in a `u` pattern a pair is one character outside this range. JSON writes
+ * one as an escape the runner's reader refuses.
+ */
+const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
+/** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
+const A_COMMAND = 'A command'
+/** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
+const MAX_SUMMARY_CHARS = 1e3
+/**
+ * Unicode's White_Space characters, where a summary may be cut: what ends a URL in running text for the runner's
+ * credential redaction (Rust's `char::is_whitespace`). JavaScript's `\s` also takes U+FEFF, which can be inside a URL's
+ * password.
+ */
+const WHITE_SPACE = /\p{White_Space}/u
+// src/extractor/scope-glob-nfa.ts
+/** The byte `/`. */
+const SEPARATOR = '/'.charCodeAt(0)
+const ACCEPT = 0
+const isSeparator = byte => byte === SEPARATOR
+const notSeparator = byte => byte !== SEPARATOR
+const anyByte = () => true
+/**
+ * The bytes a class holds, as globset writes it in a byte regular expression: each member's UTF-8 bytes, and a range
+ * from the last byte of its start to the first of its end, with the bytes around those as members of their own.
+ */
+function classBytes(ranges) {
+  const held = Array.from({length: 256}, () => false)
+  for (const [from, to] of ranges) {
+    const start = [...Buffer.from(from)]
+    const end = [...Buffer.from(to)]
+    if (from === to) {
+      for (const byte of start) held[byte] = true
+      continue
+    }
+    for (const byte of [...start.slice(0, -1), ...end.slice(1)]) held[byte] = true
+    for (let byte = start.at(-1) ?? 0; byte <= (end[0] ?? -1); byte++) held[byte] = true
+  }
+  return held
+}
+/** Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out. */
+function empty(tokens) {
+  return tokens.every(token => token.kind === 'alternates' && token.branches.every(empty))
+}
+/** The states of a glob's automaton, with [`ACCEPT`] the state past its end. */
+var Automaton = class {
+  states = [{next: []}]
+  add(state) {
+    this.states.push(state)
+    return this.states.length - 1
+  }
+  byte(test, next) {
+    return this.add({
+      test,
+      next: [next],
+    })
+  }
+  either(next) {
+    return this.add({next})
+  }
+  /** Any number of bytes `test` accepts, then `next`. */
+  repeated(test, next) {
+    const loop = this.either([])
+    const body = this.byte(test, loop)
+    this.states[loop] = {next: [body, next]}
+    return loop
+  }
+  /** `tokens`, then `next`. */
+  sequence(tokens, next) {
+    return tokens.reduceRight((after, token) => this.token(token, after), next)
+  }
+  token(token, next) {
+    if (token.kind === 'literal')
+      return [...Buffer.from(token.character)].reduceRight((after, value) => this.byte(byte => byte === value, after), next)
+    if (token.kind === 'class') {
+      const held = classBytes(token.ranges)
+      return this.byte(byte => held[byte] !== token.negated, next)
+    }
+    if (token.kind === 'alternates') {
+      const branches = token.branches.filter(branch => !empty(branch))
+      return branches.length ? this.either(branches.map(branch => this.sequence(branch, next))) : next
+    }
+    if (token.kind === 'any') return this.byte(notSeparator, next)
+    if (token.kind === 'zeroOrMore') return this.repeated(notSeparator, next)
+    if (token.kind === 'recursiveSuffix') return this.byte(isSeparator, this.repeated(anyByte, next))
+    const slash = this.byte(isSeparator, next)
+    const across = this.repeated(anyByte, this.byte(isSeparator, next))
+    if (token.kind === 'recursivePrefix') return this.either([slash, next, across])
+    return this.either([slash, this.byte(isSeparator, across)])
+  }
+  /** `states` and every state they move to without consuming a byte. */
+  closure(states) {
+    const reached = /* @__PURE__ */ new Set()
+    const pending = [...states]
+    for (let state = pending.pop(); state !== void 0; state = pending.pop()) {
+      if (reached.has(state)) continue
+      reached.add(state)
+      if (!this.states[state]?.test) pending.push(...(this.states[state]?.next ?? []))
+    }
+    return reached
+  }
+  /** Whether `bytes` lead from `start` to [`ACCEPT`]. */
+  matches(start, bytes) {
+    let current = this.closure([start])
+    for (const byte of bytes) {
+      const next = []
+      for (const state of current) {
+        const {test, next: to} = this.states[state] ?? {next: []}
+        if (test?.(byte)) next.push(...to)
+      }
+      current = this.closure(next)
+      if (current.size === 0) return false
+    }
+    return current.has(ACCEPT)
+  }
+}
+/** `tokens` as a matcher of a path's bytes, as globset matches them. */
+function automaton(tokens) {
+  if (tokens.length === 1 && tokens[0]?.kind === 'recursivePrefix') return () => true
+  const states = new Automaton()
+  const start = states.sequence(tokens, ACCEPT)
+  return bytes => states.matches(start, bytes)
+}
+// src/extractor/scope-glob.ts
+/** The characters that make a scope's path a glob rather than a file or directory, as the runner reads them. */
+const GLOB_CHARACTERS = /[*?[{]/u
+/** `glob` as a matcher of a path, or `undefined` when the runner's matcher doesn't compile it. */
+function matcher(glob) {
+  let tokens
+  try {
+    tokens = parse(glob)
+  } catch (error) {
+    if (error instanceof Unparsed) return void 0
+    throw error
+  }
+  const matches = automaton(tokens)
+  return path => matches(Buffer.from(path))
+}
+/** Whether `path` is `entry` or inside it, both taken as the paths they name. */
+function inside(entry, path) {
+  return entry === '' || path === entry || path.startsWith(`${entry}/`)
+}
+/**
+ * Whether `path` (repository-relative) is within `scope` as the runner reads a declared one: it is, or is inside, one
+ * of its files or directories, or it or a directory holding it matches one of its globs.
+ */
+function withinDeclared(scope, path) {
+  return scope.some(entry => {
+    if (inside(entry, path)) return true
+    const matches = GLOB_CHARACTERS.test(entry) ? matcher(entry) : void 0
+    if (!matches) return false
+    if (matches(path)) return true
+    for (let at = path.indexOf('/'); at >= 0; at = path.indexOf('/', at + 1)) if (matches(path.slice(0, at))) return true
+    return false
+  })
 }
 // src/extractor/subject.ts
 /** Whether `value` is an array of strings, as `missingInputs` is: anything else is left for the runner to report. */
@@ -140,6 +468,24 @@ function anchorName(anchor, {glob = false} = {}) {
     return ''
   }
   return name
+}
+/**
+ * Fails when the anchor `name` of the project `project` is outside the request's scope, when one is declared: an error,
+ * not absence, since the revision's files there aren't listed. The anchor is in it when `scope` or `declaredScope`
+ * holds it, the latter matched as the runner matches its globs, so an anchor a glob declares is absent at a revision
+ * that lacks it. A pattern (`glob`) with a wildcard is matched within the listed scope instead.
+ */
+function requireInScope(name, project, {scope, declaredScope}, {glob = false} = {}) {
+  if (!name || !scope || (glob && /[*?]/u.test(name))) return
+  const repositoryPath = project ? `${project}/${name}` : name
+  if (scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`))) return
+  if (declaredScope && withinDeclared(declaredScope, repositoryPath)) return
+  throw new RangeError(
+    say('anchorOutsideScope', {
+      anchor: quoted(repositoryPath),
+      scope: (declaredScope ?? scope).join(', '),
+    }),
+  )
 }
 /** Records that the anchor `name` of the subject exists, or doesn't. */
 function recordAnchor(name, exists) {
@@ -186,9 +532,315 @@ function withSubject(document) {
   }
   return document
 }
-// src/extractor/constants.ts
-/** Token estimates' costs are thousandths of a token, and their ranges per mille of the estimate. */
-const MILLI_PER_TOKEN = 1e3
+// src/extractor/log.ts
+/**
+ * A thrown value as the log shows it, or nothing when showing it throws: whole, every cause however deep and every
+ * string however long, so a URL isn't cut before the `@host` the runner's redaction needs to find its password.
+ */
+function shown(thrown) {
+  try {
+    const text = inspect(thrown, {
+      customInspect: false,
+      depth: Infinity,
+      maxArrayLength: Infinity,
+      maxStringLength: Infinity,
+    })
+    if (text) return messages(thrown).every(message => text.includes(message)) ? text : `${text}\n${said(thrown)}`
+  } catch {}
+  return said(thrown)
+}
+/** What `thrown` and its causes say, each read guarded: its stack, else its message, else its text. */
+function said(thrown) {
+  return chain(thrown).map(textOf).filter(Boolean).join('\n[cause] ')
+}
+/** The readable messages of `thrown` and its causes, each read guarded. */
+function messages(thrown) {
+  return chain(thrown)
+    .map(value => property$1(value, 'message'))
+    .filter(message => typeof message === 'string' && message !== '')
+}
+/** `thrown` and its causes, as deep as the log follows them, each once. */
+function chain(thrown) {
+  const values = []
+  let at = thrown
+  while (at !== void 0 && at !== null && values.length < 16 && !values.includes(at)) {
+    values.push(at)
+    at = property$1(at, 'cause')
+  }
+  return values
+}
+/** `value`'s property `key`, or nothing when reading it throws. */
+function property$1(value, key) {
+  try {
+    return typeof value === 'object' && value !== null ? Reflect.get(value, key) : void 0
+  } catch {
+    return
+  }
+}
+/** What one thrown value says for the log: its stack, else its message, else its text. */
+function textOf(value) {
+  const stack = property$1(value, 'stack')
+  const message = property$1(value, 'message')
+  const read = typeof message === 'string' ? message : ''
+  if (typeof stack === 'string' && stack) return stack.includes(read) ? stack : `${read}\n${stack}`
+  if (read) return read
+  try {
+    return String(value)
+  } catch {
+    return ''
+  }
+}
+// src/extractor/errors.ts
+/** Whether `thrown` is an error, made in this realm or another, such as a `node:vm` context's. */
+const isError = thrown => isNativeError(thrown) || thrown instanceof Error
+/** An error's message, when it's a string: one built by hand can hold anything, or a getter that throws. */
+function errorMessage(error) {
+  try {
+    const message = error.message
+    return typeof message === 'string' ? message : ''
+  } catch {
+    return ''
+  }
+}
+// src/extractor/child-process.ts
+/** What reading a property gives when its getter throws. */
+const UNREADABLE = Symbol('unreadable')
+/** `value`'s property `key`, or `UNREADABLE` when reading it throws. */
+function property(value, key) {
+  try {
+    return Reflect.get(value, key)
+  } catch {
+    return UNREADABLE
+  }
+}
+/** Whether `value` is an array, or `UNREADABLE` when that can't be asked, as of a revoked proxy. */
+function list(value) {
+  try {
+    return Array.isArray(value)
+  } catch {
+    return UNREADABLE
+  }
+}
+/** Whether `value` is an error, or `UNREADABLE` when that can't be asked, as of a revoked proxy. */
+function errorLike(value) {
+  try {
+    return isError(value)
+  } catch {
+    return UNREADABLE
+  }
+}
+/**
+ * What a child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: how it ended,
+ * in the SDK's own words, never its program, its command line or what it wrote. Its program isn't named: Node's error
+ * doesn't say whether a shell ran the command, so its command line can't be told from an argument list, and Projections
+ * never parses one (.decisions/0033-no-shell-string-parsing.md). Undefined for any other value, which a summary gives by
+ * its type alone.
+ */
+function toolFailure(thrown) {
+  if (errorLike(thrown) !== true || !isError(thrown)) return void 0
+  const [output, pid, status, cmd, spawnargs, code, signal] = ['output', 'pid', 'status', 'cmd', 'spawnargs', 'code', 'signal'].map(key =>
+    property(thrown, key),
+  )
+  const [outputs, argv] = [output, spawnargs].map(list)
+  if (!(outputs === true && pid !== void 0 && status !== void 0) && typeof cmd !== 'string' && argv !== true) return void 0
+  const ended = typeof status === 'number' ? status : code
+  if (typeof ended === 'number' && Number.isSafeInteger(ended)) return `${A_COMMAND} exited with exit code ${ended}`
+  if (typeof signal === 'string' && Object.hasOwn(constants.signals, signal)) return `${A_COMMAND} was stopped by ${signal}`
+  return `${A_COMMAND} failed`
+}
+// src/extractor/shared.ts
+/** Where every copy of the SDK finds the process's shared state. */
+const SHARED = Symbol.for('githubnext.projections.extractor.shared')
+/** Whether `value` is the shared state, as another copy of the SDK made it. */
+const isShared = value =>
+  typeof value === 'object' &&
+  value !== null &&
+  'stdout' in value &&
+  'summaries' in value &&
+  (value.summaries === 'sdk' || value.summaries === 'messages')
+/** The process's shared state: another copy's, or a new one. */
+function sharedState() {
+  const found = Reflect.get(globalThis, SHARED)
+  if (isShared(found)) return found
+  const made = {
+    stdout: void 0,
+    summaries: 'sdk',
+  }
+  Object.defineProperty(globalThis, SHARED, {
+    value: made,
+    enumerable: false,
+    writable: false,
+    configurable: false,
+  })
+  return made
+}
+const shared = sharedState()
+// src/extractor/stage-failure.ts
+/** The registry's key on `globalThis`. */
+const REGISTRY = Symbol.for('githubnext.projections.extractor.stageFailures')
+/** Whether `value` is a registry, as another copy of this module made it. */
+const isRegistry = value =>
+  typeof value === 'object' &&
+  value !== null &&
+  'get' in value &&
+  typeof value.get === 'function' &&
+  'set' in value &&
+  typeof value.set === 'function'
+/** The process's registry: another copy of this module's, or a new one. */
+function registry() {
+  const found = Reflect.get(globalThis, REGISTRY)
+  if (isRegistry(found)) return found
+  const raised = /* @__PURE__ */ new WeakMap()
+  const made = Object.freeze({
+    get: failure => raised.get(failure),
+    set: (failure, words) => void raised.set(failure, words),
+  })
+  Object.defineProperty(globalThis, REGISTRY, {
+    value: made,
+    enumerable: false,
+    writable: false,
+    configurable: false,
+  })
+  return made
+}
+const raised = registry()
+/** The error a pipeline raises when the stage `name` fails with `cause`. */
+function stageFailure(name, cause) {
+  const words = `Stage ${JSON.stringify(name)} failed`
+  const failure = new Error(words, {cause})
+  raised.set(failure, words)
+  return failure
+}
+/**
+ * The words a pipeline raised `value` with, for a stage that failed, whatever its `message` says since: undefined for
+ * any other value.
+ */
+function stageWords(value) {
+  if (typeof value !== 'object' || value === null) return void 0
+  const words = raised.get(value)
+  return typeof words === 'string' ? words : void 0
+}
+// src/extractor/failure.ts
+/**
+ * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
+ * the Rust SDK cuts a summary, so a failure report stays well inside the runner's bound. A cut inside a word keeps none
+ * of that word: a URL cut before its `@host` would keep credentials no redaction can recognise. A word ends where the
+ * runner's redaction ends a URL ({@link WHITE_SPACE}).
+ */
+function bounded(text) {
+  const characters = Array.from(text)
+  if (characters.length <= 1e3) return text
+  let end = MAX_SUMMARY_CHARS
+  while (end > 0 && !WHITE_SPACE.test(characters[end] ?? ' ')) end--
+  return `${characters.slice(0, end).join('').trimEnd()}…`
+}
+/** An error's cause, or none when it can't be read: the chain ends there. */
+function causeOf(thrown) {
+  try {
+    return isError(thrown) ? thrown.cause : void 0
+  } catch {
+    return
+  }
+}
+/** The error types JavaScript itself defines, which a failure's summary may name. */
+const BUILT_IN_ERRORS = [TypeError, RangeError, SyntaxError, ReferenceError, EvalError, URIError, AggregateError]
+/**
+ * The type an error is (`TypeError`), as a failure's summary may say it: the nearest of JavaScript's own error types it
+ * inherits from, by identity, else `Error`, never its `name`, which can be anything; nothing for anything else thrown.
+ */
+function typeOf(thrown) {
+  let error
+  try {
+    error = isError(thrown)
+  } catch {
+    return
+  }
+  if (!error) return void 0
+  try {
+    return BUILT_IN_ERRORS.find(type => thrown instanceof type)?.name ?? 'Error'
+  } catch {
+    return 'Error'
+  }
+}
+/** Makes a failure report's summary share what `chosen` says ({@link Summaries}): call it before reading the request. */
+function setSummaries(chosen) {
+  if (!['sdk', 'messages'].includes(chosen)) throw new TypeError(`Summaries are 'sdk' or 'messages', not ${JSON.stringify(chosen)}`)
+  shared.summaries = chosen
+}
+/**
+ * What a thrown value says, for `'messages'` summaries: an error's message, a string itself, a number or the like as
+ * written, anything else as JSON; nothing for a value that can't be read.
+ */
+function messageOf(thrown) {
+  try {
+    if (isError(thrown)) return errorMessage(thrown)
+    if (typeof thrown === 'string') return thrown
+    if (typeof thrown === 'number' || typeof thrown === 'boolean' || typeof thrown === 'bigint') return `${thrown}`
+    if (typeof thrown === 'symbol' || typeof thrown === 'function') return String(thrown)
+    const text = JSON.stringify(thrown)
+    return typeof text === 'string' ? text : ''
+  } catch {
+    return ''
+  }
+}
+/** `message` without its cause's message when it repeats it, alone or after `: `: the chain says it next. */
+function ownWords(message, cause) {
+  const said = cause === void 0 || cause === null ? '' : messageOf(cause).trim()
+  if (!said) return message
+  if (message === said) return ''
+  return message.endsWith(`: ${said}`) ? message.slice(0, -`: ${said}`.length).trimEnd() : message
+}
+/**
+ * A failure's summary, in the SDK's words alone: which stages failed (`stageWords`), outermost first, then how a failed
+ * child process ended (`toolFailure`), else the error's type. Never a message: one could repeat what a tool was given or
+ * wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole error and which the runner's
+ * summary points to. Report a reason you want shared with `fail`.
+ */
+function failureSummary(error, chosen = shared.summaries) {
+  const stages = []
+  const said = []
+  let type
+  let at = error
+  const visited = /* @__PURE__ */ new Set()
+  for (let depth = 0; at !== void 0 && at !== null && depth < 16 && !visited.has(at); depth++) {
+    visited.add(at)
+    const tool = toolFailure(at)
+    if (tool !== void 0) return bounded([...(chosen === 'messages' ? said : stages), tool].join(': '))
+    const stage = stageWords(at)
+    const cause = causeOf(at)
+    if (stage === void 0) type ??= typeOf(at)
+    else if (!stages.includes(stage)) stages.push(stage)
+    const words = stage ?? ownWords(messageOf(at).trim(), visited.has(cause) ? void 0 : cause)
+    if (words && !said.includes(words)) said.push(words)
+    at = cause
+  }
+  if (chosen === 'messages') return said.length ? bounded(said.join(': ')) : say('extractorFailed')
+  const failed = stages.pop() ?? say('extractorFailed')
+  return bounded([...stages, type === void 0 ? failed : `${failed} with ${type}`].join(': '))
+}
+// src/extractor/stdout.ts
+/** Whether `error` says the pipe is full for now and the write should be tried again. */
+const busy = error => error instanceof Error && 'code' in error && error.code === 'EAGAIN'
+/** What a write to a full pipe waits on, which nothing wakes: `Atomics.wait` sleeps without spinning. */
+const pause = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT))
+/**
+ * Writes all of `text` to the file descriptor `fd` before it returns, waiting out a pipe that is full for now: a
+ * little longer each time it is still full, up to a bound, rather than spinning while its reader catches up.
+ */
+function writeAll(fd, text) {
+  const bytes = Buffer.from(text, 'utf8')
+  let offset = 0
+  let wait = 1
+  while (offset < bytes.length)
+    try {
+      offset += writeSync(fd, bytes, offset)
+      wait = 1
+    } catch (error) {
+      if (!busy(error)) throw error
+      Atomics.wait(pause, 0, 0, wait)
+      wait = Math.min(wait * 2, 64)
+    }
+}
 // src/extractor/report.ts
 const reported = []
 /** A diagnostic's optional text field, `name`, checked. */
@@ -267,6 +919,8 @@ function warn(warning) {
 }
 /** The warnings reported so far, for `result()`. */
 const warnings = () => reported
+/** Whether the run is exiting: an error now is an exit listener's, which mustn't keep the process alive. */
+let exiting = false
 /**
  * Ends the extractor because it failed for `summary`, the first error it found being `first` (a string is one without
  * a location): writes the failure report to stdout, with the warnings reported so far, and the failure to stderr, and
@@ -289,10 +943,88 @@ function fail(summary, first) {
     },
     ...(reported.length ? {warnings: reported} : {}),
   }
-  writeSync(1, JSON.stringify(report))
+  if (shared.stdout === void 0) {
+    writeAll(1, reportJson(report))
+    shared.stdout = 'failure'
+  }
   const stop = /[.!?:]$/u.test(summary) ? '' : '.'
-  writeSync(2, `error: ${located ? `${summary}${stop} First: ${diagnosticText(located)}` : summary}\n`)
+  writeAll(2, `error: ${located ? `${summary}${stop} First: ${diagnosticText(located)}` : summary}\n`)
+  exiting = true
   process.exit(1)
+}
+/**
+ * `report` as JSON with every string in it well-formed, a lone surrogate (`'\ud800'`) U+FFFD: JSON writes one as an
+ * escape the runner can't read, so the report would be lost.
+ */
+function reportJson(report) {
+  return JSON.stringify(report, (_key, value) => (typeof value === 'string' ? value.replace(LONE_SURROGATE, '�') : value))
+}
+/** Whether stdout holds its one document: the extraction, or a failure report. */
+const stdoutTaken = () => shared.stdout !== void 0
+/** Whether stdout holds the extraction, which any copy of the SDK wrote. */
+const extractionWritten = () => shared.stdout === 'extraction'
+/** Records that `result()` wrote the extraction. */
+function wroteExtraction() {
+  shared.stdout = 'extraction'
+}
+let reporting = false
+/** Whether an uncaught error is ending the run: the first one's report stands. */
+let ending = false
+/** Exits with status 1 at once, without the exit listeners: one of them threw, or the exit they belong to has. */
+function exitNow() {
+  process.removeAllListeners('exit')
+  process.exit(1)
+}
+/** Reports an uncaught error: a failure report on stdout, unless it holds its one document, and the whole error on stderr. */
+function reportUncaught(error) {
+  const summary = failureSummary(error)
+  if (shared.stdout === void 0) {
+    writeAll(
+      1,
+      reportJson({
+        protocolVersion: 0,
+        failure: {summary},
+        ...(reported.length ? {warnings: reported} : {}),
+      }),
+    )
+    shared.stdout = 'failure'
+  }
+  writeAll(2, `error: ${summary}\n${shown(error)}\n`)
+}
+/**
+ * Makes every error the extractor doesn't catch a failure report, as `fail()` writes one: its summary is only the SDK's
+ * words (`failureSummary`: never a message, so report a reason you want shared with `fail()`), with the warnings reported
+ * so far, on stdout, and the error, its stack and causes on stderr, the run's log, where the runner's summary points; then the extractor exits with status 1. Reading the request from stdin calls it, so the runner never has
+ * to pick a line of stderr.
+ */
+function reportFailures() {
+  if (reporting) return
+  reporting = true
+  const end = error => {
+    if (ending && !exiting) return
+    process.exitCode = 1
+    const first = !ending
+    ending = true
+    if (first) reportUncaught(error)
+    else writeAll(2, `${shown(error)}\n`)
+    if (exiting) exitNow()
+    let ticked = false
+    process.nextTick(() => {
+      ticked = true
+    })
+    setImmediate(() => {
+      if (!ticked) exitNow()
+    })
+    process.stdout.write('', () => {
+      exiting = true
+      process.exit(1)
+    })
+  }
+  process.prependListener('exit', () => {
+    exiting = true
+  })
+  process.on('uncaughtException', end)
+  process.on('unhandledRejection', end)
 }
 // src/extractor/result.ts
 const optionalFields = /* @__PURE__ */ new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile'])
@@ -405,7 +1137,14 @@ function sortedItems(entities, relationships) {
  * exists, which fails if there are items, else `present`.
  */
 function extraction(fields = {}) {
-  const {schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
+  const {protocolVersion = 0, schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
+  if (protocolVersion !== 0)
+    throw new TypeError(
+      say('extractionUnknownField', {
+        field: quoted('protocolVersion'),
+        fields: [...optionalFields].join(', '),
+      }),
+    )
   if (typeof schema !== 'string' || !schema.includes('/'))
     throw new RangeError(
       say('schemaNotDomain', {
@@ -432,12 +1171,13 @@ function extraction(fields = {}) {
 }
 let written = false
 /**
- * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON, with the warnings `warn()` reported
+ * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
+ * is written as it is), with the warnings `warn()` reported
  * beside it. Call it once, with everything. A value
  * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
  */
 function result(fields = {}) {
-  if (written) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
+  if (written || extractionWritten()) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
   const document = extraction(fields)
   const lists = /* @__PURE__ */ new Set([document.entities, document.relationships])
   const warned = warnings()
@@ -457,8 +1197,10 @@ function result(fields = {}) {
       )
     return value
   })
-  process.stdout.write(text)
+  if (stdoutTaken()) return document
+  writeAll(1, text)
   written = true
+  wroteExtraction()
   return document
 }
 // src/extractor/token-classes.ts
@@ -1873,15 +2615,7 @@ var Request = class {
    */
   subjectExists(path) {
     const name = anchorName(path)
-    const scope = this.repository.scope
-    const repositoryPath = this.project ? `${this.project}/${name}` : name
-    if (name && scope && !scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`)))
-      throw new RangeError(
-        say('anchorOutsideScope', {
-          anchor: quoted(repositoryPath),
-          scope: scope.join(', '),
-        }),
-      )
+    requireInScope(name, this.project, this.repository)
     const files = this.#listing()
     const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
     recordAnchor(name, exists)
@@ -1889,10 +2623,13 @@ var Request = class {
   }
   /**
    * `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
-   * character) matches one of the project's `files()`. One that matches none is recorded as a missing input.
+   * character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a
+   * path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
+   * within the scope.
    */
   subjectMatches(pattern) {
     const name = anchorName(pattern, {glob: true})
+    requireInScope(name, this.project, this.repository, {glob: true})
     const files = this.#listing()
     const expression = globExpression(name)
     const matches = files.some(file => expression.test(file))
@@ -1953,6 +2690,7 @@ var Request = class {
  * with a clear message when there is none, it isn't JSON or it speaks another protocol version.
  */
 function readRequest(fd = 0) {
+  if (fd === 0) reportFailures()
   if (isatty(fd)) throw new Error(say('noRequest'))
   let value
   try {
@@ -1975,6 +2713,320 @@ function readRequest(fd = 0) {
 }
 /** The extractor request on stdin, read the first time it is used: `request.root`, `request.inputs`, … */
 const request = new Request()
+// src/extractor/json.ts
+/**
+ * Canonical JSON, rejecting what the extraction protocol can't represent: unpaired surrogates, numbers that aren't
+ * safe integers or finite, cycles, and objects that aren't plain. What the pipeline and its tests check item data with.
+ */
+function checkedJson(value) {
+  const ancestors = /* @__PURE__ */ new Set()
+  function encode(item) {
+    if (typeof item === 'string') {
+      if (/[\uD800-\uDFFF]/u.test(item)) throw new TypeError('JSON strings cannot contain unpaired surrogates')
+      return JSON.stringify(item)
+    }
+    if (item === null || typeof item === 'boolean') return JSON.stringify(item)
+    if (typeof item === 'number') {
+      if (!Number.isFinite(item) || Math.abs(item) > Number.MAX_SAFE_INTEGER) throw new TypeError('JSON numbers must be finite and safe')
+      return JSON.stringify(item)
+    }
+    if (typeof item !== 'object') throw new TypeError(`Not a JSON value: ${typeof item}`)
+    if (ancestors.has(item)) throw new TypeError('JSON cannot contain a cycle')
+    ancestors.add(item)
+    try {
+      if (Array.isArray(item)) return `[${Array.from(item, encode).join(',')}]`
+      if (Object.getPrototypeOf(item) !== Object.prototype && Object.getPrototypeOf(item) !== null)
+        throw new TypeError('JSON objects must be plain objects')
+      if (Object.getOwnPropertySymbols(item).length) throw new TypeError('JSON objects cannot have symbol keys')
+      return `{${Object.entries(item)
+        .toSorted(([left], [right]) => compareText(left, right))
+        .map(([key, child]) => `${encode(key)}:${encode(child)}`)
+        .join(',')}}`
+    } finally {
+      ancestors.delete(item)
+    }
+  }
+  return encode(value)
+}
+function compareText(left, right) {
+  if (left < right) return -1
+  if (left > right) return 1
+  return 0
+}
+// src/extractor/names.ts
+/** A namespace or a stage's own name: lowercase words joined by hyphens, starting with a letter (`soft-delete`). */
+const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u
+/**
+ * An extractor's stage names, to export as constants: each of `keys` under `namespace`, so
+ * `stageNames('prisma', {TABLES: 'tables'})` is `{TABLES: 'prisma/tables'}`, typed as written. Fails on a namespace or
+ * key that isn't lowercase words joined by hyphens.
+ */
+function stageNames(namespace, keys) {
+  if (!NAME.test(namespace)) throw new RangeError(`Invalid stage namespace ${JSON.stringify(namespace)}`)
+  const names = Object.fromEntries(
+    Object.entries(keys).map(([constant, key]) => {
+      if (!NAME.test(key)) throw new RangeError(`Invalid stage name ${JSON.stringify(key)} for ${constant}`)
+      return [constant, `${namespace}/${key}`]
+    }),
+  )
+  return Object.freeze(names)
+}
+/** An extractor's prefix for the IDs it adds; built-ins reserve their own prefixes. */
+var Namespace = class {
+  /** The namespace: lowercase words joined by hyphens. */
+  name
+  /** The namespace `name`; throws when it isn't lowercase words joined by hyphens, or is one of `reserved`. */
+  constructor(name, reserved) {
+    if (!NAME.test(name)) throw new RangeError(`Invalid namespace ${JSON.stringify(name)}`)
+    if (reserved.includes(name)) throw new RangeError(`Namespace ${JSON.stringify(name)} is reserved by the built-in`)
+    this.name = name
+  }
+  /** The ID `<namespace>:<key>`; throws on an empty key. */
+  id(key) {
+    if (typeof key !== 'string' || !key) throw new RangeError(`Namespace ${this.name} needs a nonempty key`)
+    return `${this.name}:${key}`
+  }
+}
+// src/extractor/pipeline.ts
+/** The same relationship ID convention as the Go pilot. */
+function relationshipId(kind, from, to) {
+  return `${kind}:${from}->${to}`
+}
+/** An extraction's items, kept once by ID and returned in ID order. */
+var Graph = class {
+  nodes = /* @__PURE__ */ new Map()
+  edges = /* @__PURE__ */ new Map()
+  /** The namespaces only the extractor's own stages add items in: `draw` rejects them. */
+  reserved
+  /** An empty graph whose `reserved` namespaces are the extractor's own. */
+  constructor(reserved) {
+    this.reserved = Object.freeze([...reserved])
+  }
+  /** Adds an entity in a namespace the extractor doesn't reserve, as a team's stage does; throws on a reserved one. */
+  draw(node) {
+    const colon = node.id.indexOf(':')
+    if (colon < 0) throw new RangeError(`Node ${JSON.stringify(node.id)} needs a namespace`)
+    new Namespace(node.id.slice(0, colon), this.reserved).id(node.id.slice(colon + 1))
+    this.entity(node)
+  }
+  /** Adds an entity in any namespace, reserved ones included: what the extractor's own stages use. */
+  entity(node) {
+    checkNode(node)
+    if (this.edges.has(node.id)) throw new Error(`Entity and relationship share ID ${JSON.stringify(node.id)}`)
+    if (!this.nodes.has(node.id)) this.nodes.set(node.id, copyNode(node))
+  }
+  /** Adds a relationship; its ID is `kind:from->to` unless the edge gives one. */
+  connect(edge) {
+    if ([edge.kind, edge.from, edge.to].some(value => typeof value !== 'string' || !value.trim()))
+      throw new TypeError('An edge needs a kind and both endpoints')
+    const {id = relationshipId(edge.kind, edge.from, edge.to), kind, from, to, label, data, evidence, confidence, previousIds} = edge
+    if (typeof id !== 'string' || !id.trim()) throw new TypeError('A relationship needs a nonempty ID')
+    if (data !== void 0) checkData(data)
+    if (this.nodes.has(id)) throw new Error(`Entity and relationship share ID ${JSON.stringify(id)}`)
+    const existing = this.edges.get(id)
+    if (existing && (existing.kind !== kind || existing.from !== from || existing.to !== to))
+      throw new Error(`Relationship ID ${JSON.stringify(id)} identifies different endpoints or kinds`)
+    if (!existing)
+      this.edges.set(
+        id,
+        structuredClone({
+          id,
+          kind,
+          from,
+          to,
+          ...(label === void 0 ? {} : {label}),
+          ...(data === void 0 ? {} : {data}),
+          ...(evidence === void 0 ? {} : {evidence}),
+          ...(confidence === void 0 ? {} : {confidence}),
+          ...(previousIds === void 0 ? {} : {previousIds}),
+        }),
+      )
+  }
+  /** Its entities, sorted by ID. */
+  entities() {
+    return [...this.nodes.values()].toSorted(compareId).map(node => structuredClone(node))
+  }
+  /** Its relationships, sorted by ID. */
+  relationships() {
+    return [...this.edges.values()].toSorted(compareId).map(edge => structuredClone(edge))
+  }
+}
+function checkData(data) {
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) throw new TypeError('Item data must be a JSON object')
+  checkedJson(data)
+}
+function checkNode(node) {
+  if (
+    typeof node.id !== 'string' ||
+    !node.id.trim() ||
+    typeof node.kind !== 'string' ||
+    !node.kind.trim() ||
+    typeof node.label !== 'string'
+  )
+    throw new TypeError('A node needs an id, kind and label')
+  if (node.data !== void 0) checkData(node.data)
+}
+function copyNode(node) {
+  const {id, kind, label, data, evidence, confidence, previousIds} = node
+  if (data !== void 0) checkData(data)
+  return structuredClone({
+    id,
+    kind,
+    label,
+    ...(data === void 0 ? {} : {data}),
+    ...(evidence === void 0 ? {} : {evidence}),
+    ...(confidence === void 0 ? {} : {confidence}),
+    ...(previousIds === void 0 ? {} : {previousIds}),
+  })
+}
+function compareId(left, right) {
+  return compareText(left.id, right.id)
+}
+/** The state the stages of one run share: the library's analysis, the graph and the entries. */
+var Context = class {
+  /** The model the extractor read the revision into, which its stages read. */
+  analysis
+  /** The items the stages add: the extraction's entities and relationships. */
+  graph
+  /** The extraction's metadata, which stages may add to. */
+  metadata = {}
+  startingPoints = /* @__PURE__ */ new Map()
+  entriesSealed = false
+  /** A context for one run over `analysis`, with a graph whose `reserved` namespaces are the extractor's own. */
+  constructor(analysis, reserved) {
+    this.analysis = analysis
+    this.graph = new Graph(reserved)
+  }
+  /**
+   * Adds an entry point `namespace:key` that runs `steps`, as a team's stage does, in a namespace the extractor doesn't
+   * reserve. An entry added again keeps its first label and data and gains the new steps.
+   */
+  addEntry(namespace, key, label, data, steps) {
+    const id = new Namespace(namespace, this.graph.reserved).id(key)
+    return this.entry(
+      {
+        id,
+        kind: namespace,
+        label,
+        data,
+      },
+      steps,
+    )
+  }
+  /** Adds an entry point in any namespace, reserved ones included: what the extractor's own stages use. */
+  entry(node, steps) {
+    if (this.entriesSealed) throw new Error('Entries cannot be added after reach; put the stage before reach')
+    checkNode(node)
+    const existing = this.startingPoints.get(node.id)
+    if (existing) {
+      for (const step of steps) existing.run(step)
+      return existing
+    }
+    const entrySteps = []
+    const entry = {
+      ...copyNode(node),
+      get steps() {
+        return [...entrySteps]
+      },
+      run: step => {
+        if (this.entriesSealed) throw new Error('Entry steps cannot be added after reach')
+        if (!entrySteps.includes(step)) entrySteps.push(step)
+      },
+    }
+    for (const step of steps) entry.run(step)
+    this.startingPoints.set(node.id, entry)
+    return entry
+  }
+  /** The entries added so far. */
+  entries() {
+    return [...this.startingPoints.values()]
+  }
+  /** Called by a reach stage before consuming entries. */
+  sealEntries() {
+    this.entriesSealed = true
+  }
+  /** Draw entries even when the pipeline has no reach stage. */
+  finish() {
+    this.sealEntries()
+    for (const {steps: _steps, run: _run, ...entry} of this.startingPoints.values()) this.graph.entity(entry)
+  }
+}
+/** Immutable, ordered named stages. */
+var Pipeline = class Pipeline {
+  /** Its stages, in the order they run. */
+  stages
+  /** A pipeline of `stages`, in order; throws when two have one name. */
+  constructor(stages = []) {
+    const names = /* @__PURE__ */ new Set()
+    for (const stage of stages) {
+      const name = stage.name
+      if (typeof name !== 'string' || !name) throw new Error('A stage needs a name')
+      if (names.has(stage.name))
+        throw new Error(
+          say('stageDuplicate', {
+            name: stage.name,
+            stages: stages.map(each => each.name).join(', '),
+          }),
+        )
+      names.add(stage.name)
+    }
+    this.stages = Object.freeze(
+      stages.map(stage => {
+        const {name, run} = stage
+        return Object.freeze({
+          name,
+          run: context => run.call(stage, context),
+        })
+      }),
+    )
+  }
+  /** The position of the stage named `name`; without one, the pipeline fails, saying where (`place`) it was to go. */
+  index(name, place) {
+    const index = this.stages.findIndex(stage => stage.name === name)
+    if (index < 0)
+      throw new Error(
+        say('stageMissing', {
+          place,
+          name,
+          stages: this.stages.map(stage => stage.name).join(', '),
+        }),
+      )
+    return index
+  }
+  /** A new pipeline with `add` before the stage named `name`; throws when it has no such stage, or a name twice. */
+  before(name, ...add) {
+    const index = this.index(name, 'before')
+    return new Pipeline([...this.stages.slice(0, index), ...add, ...this.stages.slice(index)])
+  }
+  /** A new pipeline with `add` after the stage named `name`; throws when it has no such stage, or a name twice. */
+  after(name, ...add) {
+    const index = this.index(name, 'after') + 1
+    return new Pipeline([...this.stages.slice(0, index), ...add, ...this.stages.slice(index)])
+  }
+  /** A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage. */
+  replace(name, stage) {
+    const index = this.index(name, 'in place of')
+    return new Pipeline([...this.stages.slice(0, index), stage, ...this.stages.slice(index + 1)])
+  }
+  /** A new pipeline without the stage named `name`; throws when it has no such stage. */
+  without(name) {
+    const index = this.index(name, 'without')
+    return new Pipeline([...this.stages.slice(0, index), ...this.stages.slice(index + 1)])
+  }
+  /**
+   * Runs each stage over `context`, in order, awaiting each, then draws the context's entries. A stage's failure
+   * rejects with `Stage "<name>" failed`, the stage's error as its `cause`.
+   */
+  async run(context) {
+    for (const stage of this.stages)
+      try {
+        await stage.run(context)
+      } catch (error) {
+        throw stageFailure(stage.name, error)
+      }
+    context.finish()
+  }
+}
 // src/extractor.ts
 const partName = /^[A-Za-z][\w-]{0,63}$/u
 /**
@@ -1983,7 +3035,7 @@ const partName = /^[A-Za-z][\w-]{0,63}$/u
  */
 function canonicalJson(value) {
   if (value === null || typeof value !== 'object') {
-    if (typeof value === 'number' && !Number.isFinite(value)) throw new TypeError('JSON numbers are finite')
+    if (typeof value === 'number' && !Number.isFinite(value)) throw new TypeError(say('numberNotFinite', {value: String(value)}))
     return JSON.stringify(value)
   }
   if (Array.isArray(value)) return `[${value.map(item => canonicalJson(item)).join(',')}]`
@@ -2064,11 +3116,15 @@ async function generations(request) {
   }
 }
 export {
+  Context,
   DEFAULT_SCHEMA,
+  Graph,
   MAX_BASIS_PARTS,
   MAX_BASIS_PART_BYTES,
   MAX_WARNINGS,
+  Namespace,
   PROTOCOL_VERSION,
+  Pipeline,
   Request,
   TOKEN_ESTIMATORS,
   basis,
@@ -2079,8 +3135,11 @@ export {
   fail,
   generations,
   readRequest,
+  relationshipId,
   request,
   result,
+  setSummaries,
   sha256,
+  stageNames,
   warn,
 }

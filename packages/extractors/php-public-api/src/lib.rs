@@ -1,5 +1,5 @@
-//! A PHP package's public API, read statically: the default composition of the [`projections_extractor_php_api`]
-//! library's passes. No PHP is needed and no code of the examined repository runs, so it needs no `--trust`.
+//! A PHP package's public API, read statically: the default pipeline of the [`projections_extractor_php_api`]
+//! library's stages. No PHP is needed and no code of the examined repository runs, so it needs no `--trust`.
 
 use anyhow::Result;
 use projections_extractor_php_api::constants::{COMPOSER_JSON, SCHEMA};

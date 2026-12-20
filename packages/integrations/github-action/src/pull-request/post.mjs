@@ -10,6 +10,7 @@ import {gitHub} from '../github.mjs'
 import {comparedRun, runPullRequest} from '../run-pull-request.mjs'
 import {prArtifactLinks} from './artifacts.mjs'
 import {checkIndex, comparisonComment, comparisonMarker, shownState} from './comment.mjs'
+import {comparisonIdentity, shownIdentity} from './identity.mjs'
 import {baseRunPages, comparisonIndex, notable, stackedRuns} from './lib.mjs'
 
 const environment = process.env
@@ -28,6 +29,9 @@ if (index.repository !== repository) throw new Error(`The comparison is ${index.
 const test = environment.PROJECTIONS_TEST_EVENT_PATH
 const event = JSON.parse(readFileSync(test || environment.GITHUB_EVENT_PATH || '', 'utf8'))
 const images = environment.PROJECTIONS_IMAGES ? JSON.parse(environment.PROJECTIONS_IMAGES) : undefined
+// The images step (pull-request-images.yml): only adds images to the comment this comparison wrote.
+const imagesOnly = environment.PROJECTIONS_IMAGES_ONLY === 'true'
+const workflowRun = /^\d{1,20}$/u.test(environment.GITHUB_RUN_ID ?? '') ? environment.GITHUB_RUN_ID : undefined
 // Testing the comment command: a stand-in for GitHub's API.
 const client = gitHub({api: environment.PROJECTIONS_TEST_API_URL || environment.GITHUB_API_URL, repository, token: environment.GH_TOKEN})
 
@@ -96,8 +100,61 @@ async function existing() {
   return comments.find(comment => comment.user?.type === 'Bot' && comment.body?.startsWith(comparisonMarker))
 }
 
+/**
+ * The links a recorded comment showed, each checked as the comment job would have made it: an artifact of a run of this
+ * repository, and each pull request artifact of this pull request.
+ */
+function recordedLinks(links) {
+  const runs = `${server}/${repository}/actions/runs/`
+  const artifact = value =>
+    typeof value === 'string' && new RegExp(`^${escaped(runs)}\\d+/artifacts/\\d+$`, 'u').test(value) ? value : undefined
+  const pulls = `${server}/${repository}/pull/${index.number}/artifacts/`
+  const prArtifacts = Object.create(null)
+  for (const [id, url] of Object.entries(links.prArtifacts ?? {})) {
+    if (typeof url === 'string' && new RegExp(`^${escaped(pulls)}\\d+$`, 'u').test(url)) prArtifacts[id] = url
+  }
+  return {artifactUrl: artifact(links.artifactUrl), htmlArtifactUrl: artifact(links.htmlArtifactUrl), prArtifacts}
+}
+
+/** `text` matched literally in a regular expression. */
+function escaped(text) {
+  return text.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+}
+
+/**
+ * The images step: shows the comment this comparison wrote again, with the images publish committed. It never creates,
+ * deletes or replaces another comparison's comment: a newer run's, or one this comparison didn't write.
+ */
+async function addImages(comment) {
+  const shown = shownIdentity(comment?.body)
+  if (!comment || !workflowRun || shown?.run !== workflowRun || shown.compared !== String(index.head.run)) {
+    console.log(
+      `The comment on pull request #${index.number} isn't this comparison's (another replaced it, or there is none); left as it is.`,
+    )
+    return
+  }
+  if (!images || !Object.keys(images).length) {
+    console.log(`There are no published images to add to the comment on pull request #${index.number}.`)
+    return
+  }
+  const links = recordedLinks(shown.links)
+  const body = comparisonComment(index, {
+    images,
+    ...links,
+    runUrl: `${server}/${repository}/actions/runs/${workflowRun}`,
+    server,
+    identity: comparisonIdentity({run: workflowRun, compared: index.head.run, links}),
+  })
+  await client.request(`/issues/comments/${comment.id}`, {method: 'PATCH', body: JSON.stringify({body})})
+  console.log(`Added the images to the comment on pull request #${index.number}.`)
+}
+
 try {
   const comment = await existing()
+  if (imagesOnly) {
+    await addImages(comment)
+    process.exit(0)
+  }
   if (!notable(index)) {
     if (comment) await client.request(`/issues/comments/${comment.id}`, {method: 'DELETE'})
     console.log(`Pull request #${index.number} changes no projection${comment ? '; deleted the comment' : ''}.`)
@@ -133,16 +190,16 @@ try {
     process.exit(0)
   }
   const runUrl = `${server}/${repository}/actions/runs/${environment.GITHUB_RUN_ID}`
-  const body = comparisonComment(index, {
-    images,
+  const links = {
     artifactUrl: environment.PROJECTIONS_ARTIFACT_URL || undefined,
     htmlArtifactUrl: environment.PROJECTIONS_HTML_ARTIFACT_URL || undefined,
     prArtifacts: prArtifactLinks(environment.PROJECTIONS_PR_ARTIFACTS, {server, repository, number: index.number}),
-    runUrl,
-    server,
-  })
-  // The job's summary shows it too, so a run that can't comment still shows what it found.
-  if (environment.GITHUB_STEP_SUMMARY) appendFileSync(environment.GITHUB_STEP_SUMMARY, `${body.split('\n').slice(2).join('\n')}\n`)
+  }
+  const identity = workflowRun ? comparisonIdentity({run: workflowRun, compared: index.head.run, links}) : undefined
+  const body = comparisonComment(index, {images, ...links, runUrl, server, identity})
+  // The job's summary shows it too, so a run that can't comment still shows what it found: without its hidden lines.
+  const shownLines = body.split('\n').filter(line => !/^<!-- projections:[\w-]+[ >]/u.test(line))
+  if (environment.GITHUB_STEP_SUMMARY) appendFileSync(environment.GITHUB_STEP_SUMMARY, `${shownLines.join('\n')}\n`)
   const payload = JSON.stringify({body})
   if (comment) await client.request(`/issues/comments/${comment.id}`, {method: 'PATCH', body: payload})
   else await client.request(`/issues/${index.number}/comments`, {method: 'POST', body: payload})

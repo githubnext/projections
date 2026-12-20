@@ -37,7 +37,7 @@ export interface TextChrome {
   rowGap: number
   /** The key marker cell (`PK`, `FK`, `IX`…). */
   marker: number
-  /** The row's status glyph cell. */
+  /** The row's status glyph cell; none (0) in a single extraction, which has no status to show (`withoutStatus`). */
   glyph: number
   /** A value pill's padding and border, across; the gap around a value change's arrow, and the arrow (diff mode). */
   pillPad: number
@@ -50,6 +50,12 @@ export interface TextChrome {
 }
 
 export const defaultChrome: TextChrome = {edge: 1, ...chromeEstimate, smallestText: smallestTextPx}
+
+/**
+ * `chrome` for a single extraction: nothing in it has a change status, so its rows reserve no glyph cell, nor the gap
+ * before one (the view draws none, `GlyphStatus`).
+ */
+export const withoutStatus = (chrome: TextChrome): TextChrome => ({...chrome, glyph: 0})
 
 /** An estimate for when no fonts can be measured (tests, server rendering): monospace data, sans labels. */
 export const estimateText: MeasureText = (role, text) => {
@@ -133,7 +139,9 @@ export function createTextSizer(
   // under it.
   const wrapped = (role: TextRole, text: string, room: number) => wrapText(text, room, piece => width(role, piece))
   const lines = (role: TextRole, text: string, room: number) => wrapped(role, text, room).length
-  const rowChrome = 2 * chrome.edge + chrome.rowPadLeft + chrome.marker + chrome.rowGap + chrome.rowGap + chrome.glyph + chrome.rowPadRight
+  /** The row's status glyph cell and the gap before it, when it has one. */
+  const glyphCell = chrome.glyph ? chrome.rowGap + chrome.glyph : 0
+  const rowChrome = 2 * chrome.edge + chrome.rowPadLeft + chrome.marker + chrome.rowGap + glyphCell + chrome.rowPadRight
   /** A header's padding, its subject icon and the card's edges, across. */
   const headerChrome = 2 * (chrome.edge + chrome.headerPad) + chrome.headerIcon
   const pill = (text: string) => width('type', text) + chrome.pillPad
@@ -144,7 +152,7 @@ export function createTextSizer(
     if (row.kind === 'key') return width('key', row.text) + (row.name ? chrome.rowGap + width('key', row.name) : 0)
     if (row.kind === 'value') return width('value', row.text)
     // A change line has no key marker or glyph cell.
-    const cells = chrome.marker + 2 * chrome.rowGap + chrome.glyph
+    const cells = chrome.marker + chrome.rowGap + glyphCell
     // The field a line is about is code, a space before its word.
     const words = width('kind', row.word) + (row.field === undefined ? 0 : width('type', row.field) + width('kind', ' '))
     if (row.list !== undefined) return words + chrome.rowGap + width('type', row.list) - cells

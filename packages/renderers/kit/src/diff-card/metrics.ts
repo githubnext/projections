@@ -3,7 +3,8 @@ import {cardTextMetrics} from '../card-text.js'
 import type {CardMetrics} from '../card-metrics.js'
 import {changedValueLines, diffCardSpacing} from '../constants.js'
 import type {FieldLine} from '../diff/lines.js'
-import type {StatusPart} from '../emphasis.js'
+import type {StatusFit, StatusPart} from '../emphasis.js'
+import type {StatusChange} from '../svg-status.js'
 
 /**
  * A graph card's text in diff mode, laid out whole. The card is as wide as its
@@ -23,6 +24,8 @@ export interface DiffCardText {
   width: number
   /** The card's height: its kind's own height, or taller for its text, footer included. */
   height: number
+  /** The lines the status footer holds its explanation on, when it fits it (`StatusFit` `fit`). */
+  statusLines?: number
   /**
    * Text the card cut short with an ellipsis, whole, for its tooltip: a word longer than a line, which no line breaks
    * inside (see `wrapText`).
@@ -47,6 +50,15 @@ export interface DiffCardLine {
   identifier: boolean
   /** The line's text in runs, each in its own tone. */
   spans: DiffCardSpan[]
+  /**
+   * A label's line that leads with a request method's pill (`SvgHttpMethod`, `DiffCardInput.method`): the method, the
+   * pill's left edge from the card's left side (the line's text starts `methodRoom` characters on, at `x`), and the
+   * text's scale it is measured in. A method that changed while its path didn't leads one line with its old method
+   * too (`was`), drawn as `HttpMethod` draws a changed one: the old change pill, the change arrow and the new
+   * (`SvgHttpMethodChange`). A relabeled route's old and new lines whose methods differ draw theirs as those change
+   * pills (`replaced`), the old one removed, the new one added.
+   */
+  method?: {name: string; x: number; textScale: number; was?: string; replaced?: 'removed' | 'added'}
   /** The items whose change the line shows, when they aren't its card (see `FieldLine.of`). */
   of?: readonly string[]
   /**
@@ -95,6 +107,8 @@ export interface DiffCardInput {
   metrics?: CardMetrics | undefined
   /** The label is human language, drawn in sans. */
   prose?: boolean
+  /** The request method an entity's label leads with, drawn as a pill (see `GraphCanvasProps.method`). */
+  method?: ((entity: Entity) => string | undefined) | undefined
   /**
    * Most lines the label's width is measured on (see `GraphCanvasProps.labelLines`, `titleLines` by default), by the
    * card label width rule
@@ -107,6 +121,10 @@ export interface DiffCardInput {
   fields?: readonly FieldLine[] | undefined
   /** The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. */
   status?: readonly StatusPart[] | undefined
+  /** How the footer holds an explanation wider than the card (`StatusFit`); cut short by default. */
+  statusFit?: StatusFit | undefined
+  /** The row's change, for the volatile marker a fitting footer makes room for (`markerRoom`). */
+  change?: StatusChange | undefined
   /** The theme's extra-small type size over the default 12 (see `GraphCardText.textScale`). */
   textScale?: number | undefined
   /** Room kept free at the right of the kind line, for an expander (see `EntityCard`). */

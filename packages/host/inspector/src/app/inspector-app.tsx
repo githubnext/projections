@@ -55,6 +55,7 @@ export function InspectorApp({
   banner,
   aside,
   detailsPanel = false,
+  comparisonMade,
   toolbarStart,
   utilityArea = false,
   noticeStorage = 'local',
@@ -297,6 +298,7 @@ export function InspectorApp({
   useInspectorHandle({
     handleRef,
     controllers,
+    engine,
     state: {
       definitions,
       projection,
@@ -465,8 +467,9 @@ export function InspectorApp({
         ...(bare && utilityArea ? {utilityArea} : {}),
         // Its notices are remembered under the shown document's projection, in this repository (`noticeMemoryOf`).
         noticeScope: {repository: repoKey, storage: noticeStorage},
-        // Its notices, less any the surface already says, which About this projection keeps.
-        ...noticesAbout(notices, host.revisionsNamed === true),
+        ...(comparisonMade ? {comparisonMade} : {}),
+        // Its notices, less the routine ones an older CLI saved, which About this projection keeps.
+        ...noticesAbout(notices),
       }}
       empty={{
         Loading,

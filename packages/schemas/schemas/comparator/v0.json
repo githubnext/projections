@@ -199,6 +199,26 @@
         }
       ]
     },
+    "groups": {
+      "description": "Tightens the default comparator's groups of identical changes, never loosens them: every group is one the default rule allows. Without it, the groups are the default rule's. Its variables are evaluated once; `where` and `key` per change that could group, seeing what `classify` sees and `annotation`; `summary` per group, with `members`.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "where": {
+          "$ref": "#/$defs/cel",
+          "description": "Per change: a bool; a change for which it is false groups with none."
+        },
+        "key": {
+          "$ref": "#/$defs/cel",
+          "description": "Per change: any JSON value, compared as canonical JSON; changes group only when it is equal too, on top of the default key."
+        },
+        "summary": {
+          "$ref": "#/$defs/cel",
+          "description": "Per group, with `members` (its changes): a string saying what they share, or null for none."
+        },
+        "variables": {"$ref": "#/$defs/variables"}
+      }
+    },
     "metadata": {
       "description": "Comparison metadata keys, merged over the baseline's; a null value is omitted.",
       "type": "object",

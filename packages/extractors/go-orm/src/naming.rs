@@ -187,7 +187,7 @@ pub fn plural(name: &str) -> String {
     if let Some((singular, plural)) = SUFFIXES.iter().find(|(singular, _)| word.ends_with(singular)) {
         return joined(format!("{}{plural}", &word[..word.len() - singular.len()]));
     }
-    let consonant_y = word.len() > 1 && word.ends_with('y') && !"aeiou".contains(&word[word.len() - 2..word.len() - 1]);
+    let consonant_y = word.ends_with('y') && word.chars().rev().nth(1).is_some_and(|before| !"aeiou".contains(before));
     if consonant_y {
         return joined(format!("{}ies", &word[..word.len() - 1]));
     }
@@ -200,6 +200,13 @@ pub fn plural(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_with_letters_beyond_ascii_pluralizes() {
+        assert_eq!(plural("köy"), "köies");
+        assert_eq!(plural("çay"), "çays");
+        assert_eq!(plural("y"), "ys");
+    }
 
     #[test]
     fn xorm_mappers() {

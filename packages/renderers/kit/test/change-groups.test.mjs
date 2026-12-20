@@ -6,7 +6,9 @@ import {compare} from './engine.mjs'
 const graph = (entities, relationships = []) => ({protocolVersion: 0, schema: 'graph/v0', entities, relationships})
 const item = (id, kind, data) => ({id, kind, label: id, ...(data ? {data} : {})})
 const call = (from, to, data) => ({id: `${from}->${to}`, kind: 'calls', from, to, ...(data ? {data} : {})})
-const modelOf = async (before, after) => comparisonModel(before, after, await compare(before, after))
+// The kit's own rule is for comparisons written before groups, so these models leave the comparison's groups out.
+const withoutGroups = ({groups: _groups, ...comparison}) => comparison
+const modelOf = async (before, after) => comparisonModel(before, after, withoutGroups(await compare(before, after)))
 const members = groups => groups.map(group => group.changes.toSorted())
 
 // Zach's middleware fixture: 40 routes gain the same call to `auth`, one gains a call to another middleware of the same
@@ -103,6 +105,44 @@ test('an item that moves to another container never groups with ones that stay',
   )
   const groups = identicalChangeGroups(await modelOf(before, after))
   assert.deepEqual(members(groups), [jobs.slice(0, -1).toSorted()])
+})
+
+test("the comparison's groups are the kit's own, so a comparison written before groups draws the same", async () => {
+  const containers = (box, data) =>
+    graph(
+      [item(box, 'workflow'), ...jobs.map(id => item(id, 'job', data))],
+      jobs.map(id => ({id: `${box}>${id}`, kind: 'contains', from: box, to: id})),
+    )
+  for (const [before, after] of [
+    [routesBefore, routesAfter],
+    [routesAfter, routesBefore],
+    [ciBefore, ciAfter],
+    [containers('a'), containers('a', {'timeout-minutes': 15})],
+  ]) {
+    const comparison = await compare(before, after)
+    const own = identicalChangeGroups(comparisonModel(before, after, withoutGroups(comparison)))
+    const carried = comparisonModel(before, after, comparison).groups
+    assert.ok(carried?.length, 'the comparison has groups')
+    assert.deepEqual(new Set(carried.map(group => group.changes.join(','))), new Set(own.map(group => group.changes.join(','))))
+    assert.ok(carried.every(group => group.id.startsWith('pk-same:')))
+  }
+})
+
+test("a comparison's groups map onto the model's rows, a split's parts included, and win over the kit's rule", async () => {
+  const services = ['api', 'web']
+  const before = graph([...services.map(id => item(id, 'service')), ...['a', 'b', 'c', 'd'].map(id => item(id, 'route'))])
+  const after = graph([
+    ...services.flatMap(id => [1, 2].map(part => ({...item(`${id}-v${part}`, 'service'), previousIds: [id]}))),
+    ...['a', 'b', 'c', 'd'].map(id => item(id, 'route', {auth: true})),
+  ])
+  const comparison = await compare(before, after)
+  const groups = [{id: 'api-v1', changes: ['api-v1', 'web-v1'], summary: 'Split in two'}]
+  const model = comparisonModel(before, after, {...comparison, groups})
+  assert.deepEqual(model.groups, [{id: 'pk-same:api-v1', changes: ['api-v1', 'api-v2', 'web-v1', 'web-v2'], summary: 'Split in two'}])
+  assert.deepEqual(identicalChangeGroups(model), model.groups)
+  // No groups at all is the comparison's word too: the kit's rule finds none of its own.
+  assert.deepEqual(identicalChangeGroups(comparisonModel(before, after, {...comparison, groups: []})), [])
+  assert.deepEqual(members(identicalChangeGroups(comparisonModel(before, after, withoutGroups(comparison)))), [['a', 'b', 'c', 'd']])
 })
 
 test("a comparison's own groups win over the kit's rule, kept to the members the model draws", async () => {

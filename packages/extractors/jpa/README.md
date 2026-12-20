@@ -13,12 +13,12 @@ this crate's default composition:
 projections_extractor_jpa::extract(cx, projections_extractor_jpa::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_jpa::main(defaults().before(PASS_SCHEMA, [naming()]))
+    projections_extractor_jpa::main(defaults().before(STAGE_SCHEMA, [naming()]))
 }
 ```
 
@@ -37,7 +37,7 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 - `parse(sources)` parses Java and Kotlin sources into `Source`s (a path and its
   `Unit`): the package, `Import`s and `TypeDecl`s, each of a `TypeKind` with its
   `Annotation`s (their `Arg`s and `Expr` values), its `Field`s (with their
-  `TypeRef`s) and its nested types. A pass can read them, or add to them before
+  `TypeRef`s) and its nested types. A stage can read them, or add to them before
   `schema` maps them. A source that names the persistence package and doesn't
   parse fails; any other is skipped.
 - `schema(sources, naming)` maps their JPA annotations, following JPA's defaults
@@ -66,35 +66,35 @@ in Hibernate, the table naming applies to every table: a join table's implicit
 name, built from the owning and other tables' physical names, is then named by
 `tables` too. A quoted name never reaches it: it is kept as written.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Database` passes share: the extractor's
+A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the `naming`, the parsed `sources`, the mapped `schema`, and the
 `entities`, `relationships` and more `metadata`. `defaults()` is, in order:
 
-| Pass       | What it does                                                                                   |
-| ---------- | ---------------------------------------------------------------------------------------------- |
-| `files`    | Selects the naming `inputs.naming` names, and reads and parses the selected sources.           |
-| `schema`   | Maps the sources' annotations to tables, columns, keys and enums, with the naming's names.     |
-| `entities` | Draws each table, its columns, keys and indexes, the foreign keys between them, and the enums. |
+| Stage                 | What it does                                                                                   |
+| --------------------- | ---------------------------------------------------------------------------------------------- |
+| `jpa-schema/files`    | Selects the naming `inputs.naming` names, and reads and parses the selected sources.           |
+| `jpa-schema/schema`   | Maps the sources' annotations to tables, columns, keys and enums, with the naming's names.     |
+| `jpa-schema/entities` | Draws each table, its columns, keys and indexes, the foreign keys between them, and the enums. |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Set the naming before `schema`; change the tables mapped after it, or the
-entities after `entities`. With `inputs.snapshot`, the extraction is the
-pre-exported schema and no pass runs.
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Set the naming before `schema`; change the
+tables mapped after it, or the entities after `entities`. With
+`inputs.snapshot`, the extraction is the pre-exported schema and no stage runs.
 
 ## Extending
 
 A team whose `PhysicalNamingStrategy` prefixes every table (`shop_orders`) draws
-the wrong names with either built-in naming. This pass applies it before
+the wrong names with either built-in naming. This stage applies it before
 `schema`, on top of the naming `inputs.naming` selects:
 
 ```rust
-use projections_extractor_jpa::{PASS_SCHEMA, Pass, defaults};
+use projections_extractor_jpa::{STAGE_SCHEMA, Stage, defaults};
 
-fn naming() -> Pass {
-    Pass::new("shop-naming", |database| {
+fn naming() -> Stage {
+    Stage::new("shop-naming", |database| {
         let base = database.naming.clone();
         database.naming = base
             .clone()
@@ -105,7 +105,7 @@ fn naming() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_jpa::main(defaults().before(PASS_SCHEMA, [naming()]))
+    projections_extractor_jpa::main(defaults().before(STAGE_SCHEMA, [naming()]))
 }
 ```
 
@@ -115,8 +115,9 @@ then prefixed again (`shop_shop_purchase_order_applied_coupons`), as Hibernate
 names it under such a strategy.
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes this pass on top of the default and checks that the extraction
-has the built-in's columns, keys and foreign keys, on the prefixed tables.
+test: it composes this stage on top of the default and checks that the
+extraction has the built-in's columns, keys and foreign keys, on the prefixed
+tables.
 
 ## Tests
 

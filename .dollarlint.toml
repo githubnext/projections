@@ -7,8 +7,8 @@
 exclude = [
   # Third-party formats with no published schema, as the extractor tests read them: Terraform and OpenTofu plans and
   # state, Azure what-if results, Swift symbol graphs and package dumps, `cargo metadata`, rustdoc JSON, NuGet assets,
-  # Rails route tables, `go mod edit -json` output, and npm and pnpm lockfiles. The extractors that parse them are
-  # their check.
+  # Rails route tables, `go mod edit -json` output, drizzle-kit journals and snapshots, and npm and pnpm lockfiles.
+  # The extractors that parse them are their check.
   "packages/extractors/terraform-infrastructure/tests/fixtures/*-plan.json",
   "packages/extractors/terraform-infrastructure/tests/fixtures/*-state.json",
   "packages/extractors/terraform-infrastructure/tests/fixtures/aws/*.plan.json",
@@ -23,6 +23,12 @@ exclude = [
   "packages/extractors/nuget-dependencies/tests/fixtures/nuget/project.assets.json",
   "packages/extractors/rails-routes/tests/fixtures/expected/*.json",
   "packages/extractors/go-dependencies/tests/fixtures/**/go.mod.json",
+  "packages/extractors/drizzle-schema/tests/fixtures/**/drizzle/meta/_journal.json",
+  "packages/extractors/drizzle-schema/tests/fixtures/**/drizzle/meta/*_snapshot.json",
+  "packages/extractors/drizzle-schema/tests/fixtures/**/drizzle/*/snapshot.json",
+  # VS Code's MCP server configuration (JSON with comments), which has no published schema: the mcp-server extractor
+  # reads it in its fixture server's revisions, and its tests are the check.
+  "packages/extractors/mcp-server/tests/fixtures/**/.vscode/mcp.json",
   "package-lock.json",
   "packages.lock.json",
   "pnpm-lock.yaml",
@@ -54,6 +60,12 @@ exclude = [
   # Renderer starter template: its {{name}} interpolation is replaced when the template is copied, so the unrendered
   # renderer name cannot satisfy the scenarios schema.
   "packages/cli/templates/renderer/scenarios.json",
+  # Its renderer.json is a package's source (renderer-source/v0.json, with `build`), not a built manifest, and its
+  # {{name}} interpolation is replaced when the template is copied; scaffold tests parse the copy.
+  "packages/cli/templates/renderer/renderer.json",
+  # Prisma 8 contracts, as Prisma 8.0.0-rc.28 emitted them for @githubnext/projections-prisma's tests: Prisma's own format, which
+  # the extractor's `parseContract` reads; Prisma publishes no JSON Schema for it.
+  "packages/extractors/prisma-typescript/test/fixtures/**/contract.json",
   # effect-di helper output goldens: their test-only status/stdout envelope has no published schema, and the tests
   # verify each complete helper result byte for byte.
   "packages/extractors/typescript-support/test/fixtures/effect-output/*.json",
@@ -71,7 +83,7 @@ exclude = [
   "packages/extractors/dotnet-services/tests/fixtures/*.facts.json",
   # The bean model spring-di's helper writes for its fixture application, beside its extraction goldens: the
   # spring-beans library's `Model` has no published schema, and spring-di's output test reads it into `Model` and
-  # checks that the default passes draw it as gradle.json byte for byte.
+  # checks that the default stages draw it as gradle.json byte for byte.
   "packages/extractors/spring-di/tests/fixtures/goldens/gradle.model.json",
   # Bicep-generated ARM templates. They declare Azure's deployment-template schema, but its Microsoft.Network
   # provider schema takes minutes to compile (dollarlint/dollarlint#238).
@@ -226,6 +238,10 @@ schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 
 [[schemas.associations]]
 file = "examples/polyglot/.projections/*/projection.json"
+schema = "https://schemas.projections.githubnext.com/definition/v0.json"
+
+[[schemas.associations]]
+file = "examples/extractors/*/.github/projections/*/projection.json"
 schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 
 # A saved comparison, as `projections compare --output` writes it: the Mermaid example's fixture.
@@ -383,8 +399,13 @@ file = "packages/schemas/fixtures/conformance.json"
 schema = "./packages/schemas/internal/conformance.json"
 
 [[schemas.associations]]
-file = "packages/schemas/fixtures/extractor-helpers.json"
-schema = "./packages/schemas/internal/extractor-helpers.json"
+file = "packages/schemas/fixtures/sdk/protocol.json"
+schema = "./packages/schemas/internal/sdk-protocol.json"
+
+# The scope-globs family's cases are protocol cases, generated (packages/cli/src/runtime/scope/corpus.rs).
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/scope-globs.json"
+schema = "./packages/schemas/internal/sdk-protocol.json"
 
 [[schemas.associations]]
 file = "packages/schemas/fixtures/attribution-notices.json"
@@ -401,6 +422,30 @@ schema = "./packages/schemas/internal/token-weights.json"
 [[schemas.associations]]
 file = "tools/scripts/tokens/synthetic.json"
 schema = "./packages/schemas/internal/token-corpus.json"
+
+[[schemas.associations]]
+file = ".sdks/*.yaml"
+schema = "./packages/schemas/internal/sdks.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/round-trip.json"
+schema = "./packages/schemas/internal/sdk-round-trip.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/composition.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/preservation.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/failures.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/gaps.json"
+schema = "./packages/schemas/internal/sdk-gaps.json"
 
 [[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/contract.json"

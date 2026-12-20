@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/phoenix-routes:
     library: [packages/extractors/phoenix-routing]
     entry: [packages/extractors/phoenix-routes/src/lib.rs]

@@ -5,19 +5,19 @@ import {affected} from '../lib/affected.ts'
 import {TOOLS} from '../lib/gates.ts'
 import {generatorFor, markedFiles} from '../lib/generated.ts'
 import {changedFiles, gitState, resolveBase} from '../lib/git.ts'
-import {clip, describe, firstParagraph, listItems, section} from '../lib/markdown.ts'
+import {decisionsDirectory} from '../lib/decision-format.ts'
+import {loadSource} from '../lib/decision-records.ts'
+import {clip, describe, firstParagraph} from '../lib/markdown.ts'
 import {findUnit, loadUnits, ownerOf, type Unit} from '../lib/packages.ts'
 import {readText, relativeTo} from '../lib/repo.ts'
 import {toolchains} from '../lib/toolchains.ts'
 import {areaDescriptionLength, contextCommitLength, contextPackagesListed, purposeLength, relatedTestsListed} from '../constants.ts'
 
-/** Where the repository's invariants live: a section of a contributor document, never this CLI. */
-export const INVARIANTS = {file: 'CONTRIBUTING.md', heading: 'Invariants'}
-
+/** The repository's invariants: its accepted `kind: invariant` decision records (.decisions/), never this CLI. */
 export function invariants(root: string): string[] {
-  const text = readText(root, INVARIANTS.file)
-  const body = text && section(text, INVARIANTS.heading)
-  return body ? listItems(body) : []
+  return loadSource({root, directory: decisionsDirectory})
+    .decisions.filter(decision => decision.kind === 'invariant' && decision.status === 'accepted')
+    .map(decision => decision.title)
 }
 
 export interface Area {
@@ -54,6 +54,7 @@ export function contextReport(root: string) {
     `${TOOLS} map  — every workspace and crate`,
     ...(failing.length ? [`${TOOLS} doctor  — ${failing.map(tool => tool.name).join(', ')} not as required`] : []),
     ...(changes.length ? [`${TOOLS} affected  — what this change touches`, `${TOOLS} check --affected`, `${TOOLS} test --affected`] : []),
+    `${TOOLS} decisions --changed  — the decisions to follow for this change`,
     `${TOOLS} docs search <words>`,
   ]
   return {
@@ -78,8 +79,8 @@ export function contextReport(root: string) {
       dependants: change.dependants.length,
       other: change.unowned.length,
     },
-    invariants: rules.length ? rules : [`(no "${INVARIANTS.heading}" section in ${INVARIANTS.file})`],
-    invariantsSource: `${INVARIANTS.file}#${INVARIANTS.heading.toLowerCase()}`,
+    invariants: rules.length ? rules : [`(no kind: invariant records in ${decisionsDirectory}/)`],
+    invariantsSource: `${decisionsDirectory}/ (kind: invariant); ${TOOLS} decisions --changed lists them with the decisions this change touches`,
     next,
   }
 }
@@ -164,7 +165,7 @@ export function explainReport(root: string, target: string) {
   if (unit) {
     if (unit.kinds.includes('npm') && unit.scripts.includes('test')) tests.push(`${TOOLS} test ${unit.path}`)
     if (unit.kinds.includes('crate')) tests.push(`${TOOLS} test ${unit.path} --rust`)
-    if (unit.kinds.includes('go')) tests.push(`${TOOLS} test ${unit.path}`)
+    if (unit.kinds.includes('go') || unit.kinds.includes('dotnet')) tests.push(`${TOOLS} test ${unit.path}`)
     if (unit.scripts.includes('test:browser')) tests.push(`${TOOLS} test ${unit.path} --browser chromium-desktop`)
   }
   return {

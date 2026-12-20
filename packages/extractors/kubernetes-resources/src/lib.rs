@@ -1,7 +1,7 @@
 //! Kubernetes resources: the objects a repository's manifests declare, read statically as `architecture/v0` resources,
 //! and the references between them.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the public
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
 //! `projections-extractor-kubernetes` library, and its extraction is that library's default composition,
 //! `collect(cx, defaults)`, as a custom extractor that composes its own conventions on top runs it. This crate only
 //! describes it.
@@ -54,7 +54,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     if paths.is_empty() { under(".", &DEFAULT_PATHS) } else { paths }
 }
 
-/// The default composition of the `kubernetes` library's passes.
+/// The default pipeline of the `kubernetes` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     compose(cx, defaults)
 }

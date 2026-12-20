@@ -41,6 +41,11 @@ impl Meter {
         self.used.load(Ordering::Relaxed)
     }
 
+    /// The units left before the budget is exceeded.
+    pub fn remaining(&self) -> u64 {
+        self.budget.saturating_sub(self.used())
+    }
+
     pub fn exceeded(&self) -> bool {
         self.used() > self.budget
     }

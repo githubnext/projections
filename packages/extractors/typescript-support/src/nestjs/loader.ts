@@ -55,9 +55,10 @@ export const Module = createRequire(import.meta.url)('node:module') as ModuleCla
 
 /**
  * How Node runs `file`: as a native ES module (an `.mts` file, or one in a package whose `package.json` sets
- * `"type": "module"`), as CommonJS, or as CommonJS when that `package.json` can't be read, with the problem.
+ * `"type": "module"`), as CommonJS, or as CommonJS when that `package.json` (`manifest`) can't be read, with the
+ * problem, which can quote what it holds.
  */
-export type Format = {kind: 'module'; reason: string} | {kind: 'commonjs'} | {kind: 'unread'; problem: string}
+export type Format = {kind: 'module'; reason: string} | {kind: 'commonjs'} | {kind: 'unread'; manifest: string; problem: string}
 export function moduleFormat(root: string, file: string): Format {
   if (file.endsWith('.mts')) return {kind: 'module', reason: 'it is an .mts file'}
   if (file.endsWith('.cts')) return {kind: 'commonjs'}
@@ -68,7 +69,7 @@ export function moduleFormat(root: string, file: string): Format {
   try {
     parsed = JSON.parse(withoutBom(readFileSync(manifest, 'utf8')))
   } catch (error) {
-    return {kind: 'unread', problem: `${relative} cannot be read: ${describe(error)}`}
+    return {kind: 'unread', manifest: relative, problem: `${relative} cannot be read: ${describe(error)}`}
   }
   return typeof parsed === 'object' && parsed !== null && 'type' in parsed && parsed.type === 'module'
     ? {kind: 'module', reason: `${relative} sets "type": "module"`}

@@ -9,18 +9,18 @@
 //! with sqlparser into the same declarations. Reading either statically needs no Ruby, Bundler, gems or database, so
 //! any revision can be extracted, however old its dependencies.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_FILES`] finds the schema
-//! files and the inflections, [`PASS_SCHEMAS`] reads them with [`Database::dsl`], and [`PASS_ENTITIES`] draws them. A
-//! team's conventions are passes of its own: a gem's or its own schema statements are declarations it defines before
-//! [`PASS_SCHEMAS`]; the foreign keys its naming implies are keys it adds after it. [`main`] runs a composition as an
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] finds the schema
+//! files and the inflections, [`STAGE_SCHEMAS`] reads them with [`Database::dsl`], and [`STAGE_ENTITIES`] draws them. A
+//! team's conventions are stages of its own: a gem's or its own schema statements are declarations it defines before
+//! [`STAGE_SCHEMAS`]; the foreign keys its naming implies are keys it adds after it. [`main`] runs a composition as an
 //! extractor.
 //!
 //! ```no_run
-//! use projections_extractor_active_record::{Declaration, PASS_SCHEMAS, Pass, defaults};
+//! use projections_extractor_active_record::{Declaration, STAGE_SCHEMAS, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // TimescaleDB's `create_hypertable "metrics", time_column: "recorded_at"`, kept as the table's data.
-//!     let timescale = Pass::new("timescale", |database| {
+//!     let timescale = Stage::new("timescale", |database| {
 //!         database.dsl.define(
 //!             "create_hypertable",
 //!             Declaration::new(|schema, statement| {
@@ -36,17 +36,17 @@
 //!         );
 //!         Ok(())
 //!     });
-//!     projections_extractor_active_record::main(defaults().before(PASS_SCHEMAS, [timescale]))
+//!     projections_extractor_active_record::main(defaults().before(STAGE_SCHEMAS, [timescale]))
 //! }
 //! ```
 
 mod build;
-mod passes;
+mod pipeline;
 mod read;
 mod sql;
 
 pub use build::{Source, extraction, shown_type};
-pub use passes::{PASS_ENTITIES, PASS_FILES, PASS_SCHEMAS, Pass, Passes, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_SCHEMAS, Stage, defaults};
 pub use projections_extractor_ruby_support::inflect::Inflections;
 pub use projections_extractor_ruby_support::{Arg, Block, Call, Expr, Kind, Stmt, parse};
 pub use read::{
@@ -245,21 +245,21 @@ pub fn read_schema(path: &str, source: &str, inflections: &Inflections, dsl: &Ds
     }
 }
 
-/// What passes share: the revision they read, its schema files and inflections, the schema DSL, the schemas read, and
+/// What stages share: the revision they read, its schema files and inflections, the schema DSL, the schemas read, and
 /// the entities, relationships and metadata they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The schema files, each its path and contents, by [`PASS_FILES`].
+    /// The schema files, each its path and contents, by [`STAGE_FILES`].
     pub sources: Vec<(String, String)>,
-    /// The application's inflections, and the initializer they were read from, by [`PASS_FILES`].
+    /// The application's inflections, and the initializer they were read from, by [`STAGE_FILES`].
     pub inflections: Inflections,
     pub inflections_path: Option<String>,
-    /// The schema DSL `db/schema.rb` files are read with: Active Record's, unless a pass changes it.
+    /// The schema DSL `db/schema.rb` files are read with: Active Record's, unless a stage changes it.
     pub dsl: Dsl,
-    /// Each schema file's declarations, in the order of [`Database::sources`], by [`PASS_SCHEMAS`].
+    /// Each schema file's declarations, in the order of [`Database::sources`], by [`STAGE_SCHEMAS`].
     pub schemas: Vec<Schema>,
-    /// The extraction's entities and relationships, by [`PASS_ENTITIES`].
+    /// The extraction's entities and relationships, by [`STAGE_ENTITIES`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, beside its framework, sources, versions, extensions, skipped statements and
@@ -268,7 +268,7 @@ pub struct Database<'c> {
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
@@ -283,7 +283,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files pass: the schema files `inputs.schema` or `inputs.schemas` names, or the one application's own, and
+    /// The files stage: the schema files `inputs.schema` or `inputs.schemas` names, or the one application's own, and
     /// the inflections its initializer (or `inputs.inflections`) declares.
     pub fn read_files(&mut self) -> Result<()> {
         let (cx, files, definition) = (self.cx, self.cx.files()?, self.cx.definition());
@@ -300,7 +300,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The schemas pass: each schema file's declarations, `db/schema.rb`'s read with [`Database::dsl`].
+    /// The schemas stage: each schema file's declarations, `db/schema.rb`'s read with [`Database::dsl`].
     pub fn read_schemas(&mut self) -> Result<()> {
         for (path, source) in &self.sources {
             self.schemas.push(read_schema(path, source, &self.inflections, &self.dsl)?);
@@ -308,7 +308,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The entities pass: each table and view, its columns, keys and indexes, the foreign keys between them, and the
+    /// The entities stage: each table and view, its columns, keys and indexes, the foreign keys between them, and the
     /// enums.
     pub fn draw(&mut self) -> Result<()> {
         let (entities, relationships) = extraction(&sources(&self.sources, &self.schemas))?;
@@ -411,7 +411,7 @@ fn assemble(
 }
 
 /// Reads schema files, given as repository-relative paths and contents, with the application's inflections and Active
-/// Record's DSL: the default passes' extraction, without a revision to read.
+/// Record's DSL: the default stages' extraction, without a revision to read.
 pub fn extract_sources(files: &[(String, String)], inflections: &Inflections) -> Result<Value> {
     let dsl = Dsl::active_record();
     let schemas = files
@@ -422,23 +422,25 @@ pub fn extract_sources(files: &[(String, String)], inflections: &Inflections) ->
     Ok(assemble(files, &schemas, entities, relationships, Map::new()))
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`]. With
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`]. With
 /// `inputs.snapshot`, it is the pre-exported schema, read without parsing.
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let definition = cx.definition();
     if definition["inputs"].get("snapshot").is_some() {
         return pre_exported_schema(cx, definition);
     }
     let mut database = Database::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     database.extraction()
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }

@@ -143,3 +143,15 @@ pub fn validate_settings(size: Size, scale: f64, progress: Option<f64>, timeout:
     }
     Ok(())
 }
+
+/// Whether a document's custom renderer, when its definition names one, draws it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CustomRenderer {
+    /// The renderer the definition names: [`super::Request::renderer_bundle`], else the repository's at the definition
+    /// revision, under the trust rule.
+    #[default]
+    Defined,
+    /// Left out, as a pull request artifact's page leaves it: the built-in renderer for the extraction's schema draws
+    /// the document, which stays as saved.
+    LeftOut,
+}

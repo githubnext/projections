@@ -8,9 +8,9 @@ import {drawnDifferently, leavesPort} from './keys.js'
  * face's middle, on another's port, where one line hides the other's first leg: a move that does so untangles nothing,
  * since a hidden line is worse than any crossing.
  */
-export function keepsPort(ctx: Pick<RoutingContext, 'all'>, segment: Segment): boolean {
+export function keepsPort(ctx: Pick<RoutingContext, 'state'>, segment: Segment): boolean {
   const first = segment.route?.[0]
   if (!first) return true
-  const apart = ctx.all().some(other => other.from === segment.from && drawnDifferently(other, segment))
+  const apart = ctx.state.all().some(other => other.from === segment.from && drawnDifferently(other, segment))
   return !apart || leavesPort(first, segment.start)
 }

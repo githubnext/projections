@@ -3,44 +3,44 @@
 //! `project.assets.json` each restore writes. It imports the assets files the definition names, or restores each
 //! project with the repository's own `dotnet` (with trust) into a private folder.
 //!
-//! The built-in is [`defaults`], a composition of named passes over [`Dependencies`]: [`PASS_ASSETS`] reads each
-//! project's assets ([`import`] or [`restore`]), [`PASS_GRAPH`] draws the projects, their target frameworks and what
-//! each resolves, from the assets' typed facts ([`Project::name`], [`Project::targets`]), and [`PASS_LIMITATIONS`]
-//! says how they were read and which projects were skipped. A team's conventions are passes of its own: one before
-//! [`PASS_GRAPH`] can leave projects out (its test or sample projects, say); one after it can draw what its
+//! The built-in is [`defaults`], a composition of named stages over [`Dependencies`]: [`STAGE_ASSETS`] reads each
+//! project's assets ([`import`] or [`restore`]), [`STAGE_GRAPH`] draws the projects, their target frameworks and what
+//! each resolves, from the assets' typed facts ([`Project::name`], [`Project::targets`]), and [`STAGE_LIMITATIONS`]
+//! says how they were read and which projects were skipped. A team's conventions are stages of its own: one before
+//! [`STAGE_GRAPH`] can leave projects out (its test or sample projects, say); one after it can draw what its
 //! conventions mean (which team owns a package, a feed of its own) with IDs of its own. [`main`] runs a composition as
 //! an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_nuget::{PASS_GRAPH, Pass, defaults};
+//! use projections_extractor_nuget::{STAGE_GRAPH, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // The repository's test projects aren't part of what it ships.
-//!     let shipped = Pass::new("shipped", |dependencies| {
+//!     let shipped = Stage::new("shipped", |dependencies| {
 //!         dependencies
 //!             .projects
 //!             .retain(|project| !project.name().is_ok_and(|name| name.ends_with(".Tests")));
 //!         Ok(())
 //!     });
-//!     projections_extractor_nuget::main(defaults().before(PASS_GRAPH, [shipped]))
+//!     projections_extractor_nuget::main(defaults().before(STAGE_GRAPH, [shipped]))
 //! }
 //! ```
 
 mod assets;
 mod constants;
 mod graph;
-mod passes;
 mod paths;
+mod pipeline;
 mod restore;
 
 pub use assets::{Library, Project, Target};
 pub use constants::{
-    AUTHORITATIVE, DEPENDS_ON, DIRECT_DEPENDENCY, EXTRACTOR, IMPORTED, LIBRARY_PREFIX, PACKAGE, PASS_ASSETS, PASS_GRAPH, PASS_LIMITATIONS,
-    PROJECT, PROJECT_PREFIX, PROJECT_REFERENCE, REFERENCES_PROJECT, RESOLVED, RESTORED, SCHEMA, SOURCE, TARGET_FRAMEWORK, TARGET_PREFIX,
+    AUTHORITATIVE, DEPENDS_ON, DIRECT_DEPENDENCY, EXTRACTOR, IMPORTED, LIBRARY_PREFIX, PACKAGE, PROJECT, PROJECT_PREFIX, PROJECT_REFERENCE,
+    REFERENCES_PROJECT, RESOLVED, RESTORED, SCHEMA, SOURCE, STAGE_ASSETS, STAGE_GRAPH, STAGE_LIMITATIONS, TARGET_FRAMEWORK, TARGET_PREFIX,
     TARGETS,
 };
 pub use graph::{library_id, project_id, target_id};
-pub use passes::{Pass, Passes, defaults};
+pub use pipeline::{DependenciesFamily, Pipeline, Stage, defaults};
 pub use restore::{Restored, import, restore};
 
 use anyhow::Result;
@@ -54,26 +54,26 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("assetsPaths").is_none()
 }
 
-/// What passes share: the revision they read, each project's assets, and the entities, relationships and limitations
+/// What stages share: the revision they read, each project's assets, and the entities, relationships and limitations
 /// they draw.
 pub struct Dependencies<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// Whether the assets were restored for the revision rather than imported, by [`PASS_ASSETS`].
+    /// Whether the assets were restored for the revision rather than imported, by [`STAGE_ASSETS`].
     pub restored: bool,
-    /// Each project's assets, by [`PASS_ASSETS`]. A pass before [`PASS_GRAPH`] can leave projects out, or add some.
+    /// Each project's assets, by [`STAGE_ASSETS`]. A stage before [`STAGE_GRAPH`] can leave projects out, or add some.
     pub projects: Vec<Project>,
-    /// The limitations naming the projects a restore skipped, with why, by [`PASS_ASSETS`].
+    /// The limitations naming the projects a restore skipped, with why, by [`STAGE_ASSETS`].
     pub skipped: Vec<String>,
-    /// The extraction's entities and relationships, by [`PASS_GRAPH`]. A relationship drawn twice is kept once.
+    /// The extraction's entities and relationships, by [`STAGE_GRAPH`]. A relationship drawn twice is kept once.
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
-    /// `metadata.limitations`, by [`PASS_LIMITATIONS`].
+    /// `metadata.limitations`, by [`STAGE_LIMITATIONS`].
     pub limitations: Vec<String>,
 }
 
 impl<'c> Dependencies<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Dependencies {
             cx,
@@ -86,7 +86,7 @@ impl<'c> Dependencies<'c> {
         }
     }
 
-    /// The assets pass: the assets files `inputs.assetsPaths` names ([`import`]), or each project restored
+    /// The assets stage: the assets files `inputs.assetsPaths` names ([`import`]), or each project restored
     /// ([`restore`], with trust), and the projects the restore skipped.
     pub fn read_assets(&mut self) -> Result<()> {
         self.restored = requires_trust(&self.cx.definition()["inputs"]);
@@ -99,7 +99,7 @@ impl<'c> Dependencies<'c> {
         Ok(())
     }
 
-    /// The limitations pass: how the assets were read ([`RESTORED`] or [`IMPORTED`]), then each project the restore
+    /// The limitations stage: how the assets were read ([`RESTORED`] or [`IMPORTED`]), then each project the restore
     /// skipped, with why.
     pub fn limit(&mut self) {
         self.limitations.push(if self.restored { RESTORED } else { IMPORTED }.to_owned());
@@ -133,18 +133,20 @@ impl<'c> Dependencies<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines.
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines.
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut dependencies = Dependencies::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut dependencies)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut dependencies)?;
     }
     Ok(dependencies.into_extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]). The built-in is `main(defaults())`.
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }

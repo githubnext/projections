@@ -17,6 +17,9 @@ use std::{
     time::Duration,
 };
 
+/// The length of a commit ID in a SHA-256 repository (a SHA-1 one has 40 characters).
+const SHA256_HEX_LENGTH: usize = 64;
+
 pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, ids: &[String], cancel: Arc<AtomicBool>) -> Result<Value> {
     ensure!(
         Regex::new(r"^[a-zA-Z0-9][a-zA-Z0-9-]{0,99}/[a-zA-Z0-9._-]{1,100}$")?.is_match(repository)
@@ -42,6 +45,38 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
     ] {
         environment.insert(key.into(), value.into());
     }
+    // The acquisition's time limit covers reading the metadata too.
+    let start = std::time::Instant::now();
+    let endpoint = format!("repos/{repository}/pulls/{number}");
+    let metadata = artifact::parse(&invoke(
+        &acquisition,
+        &["gh", "api", "--hostname", host, &endpoint],
+        &parent,
+        &environment,
+        None,
+    )?)?;
+    let expected = format!("https://{host}/{repository}/pull/{number}");
+    ensure!(
+        metadata["html_url"].as_str().is_some_and(|url| url.eq_ignore_ascii_case(&expected))
+            && metadata["base"]["repo"]["full_name"]
+                .as_str()
+                .is_some_and(|name| name.eq_ignore_ascii_case(repository)),
+        "PR metadata differs from requested target"
+    );
+    let base = metadata["base"]["sha"].as_str().context("Missing base SHA")?;
+    let head = metadata["head"]["sha"].as_str().context("Missing head SHA")?;
+    let sha = Regex::new(r"^(?:[a-f0-9]{40}|[a-f0-9]{64})$")?;
+    // Both commits are in the repository's object format, which the cache takes.
+    ensure!(
+        sha.is_match(base) && sha.is_match(head) && base.len() == head.len(),
+        "PR requires immutable commits"
+    );
+    ensure!(
+        metadata["base"]["repo"]["id"].as_u64().is_some() && metadata["head"]["repo"]["id"].as_u64().is_some(),
+        "PR requires immutable repository identities"
+    );
+    // A SHA-256 repository's commit IDs are 64 characters; fetching them into a SHA-1 cache fails.
+    let object_format = if base.len() == SHA256_HEX_LENGTH { "sha256" } else { "sha1" };
     // Initialize before monitoring: `git init` briefly creates a probe symlink to test
     // filesystem support, which the cache monitor would otherwise reject as unsafe.
     Runner::new(temporary.path().to_owned(), false).git_text(
@@ -51,6 +86,7 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
             "--bare",
             "--template=",
             "--quiet",
+            &format!("--object-format={object_format}"),
             temporary.path().to_str().context("NonUTF8 cache")?,
         ],
     )?;
@@ -62,7 +98,6 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
     let monitor_reason = reason.clone();
     let monitored = temporary.path().to_owned();
     let monitor = thread::spawn(move || {
-        let start = std::time::Instant::now();
         while monitor_active.load(Ordering::SeqCst) {
             let failure = if start.elapsed() > Duration::from_secs(60) {
                 Some("PR acquisition timed out after60000ms".to_owned())
@@ -78,30 +113,6 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
         }
     });
     let result = (|| -> Result<Value> {
-        let endpoint = format!("repos/{repository}/pulls/{number}");
-        let metadata = artifact::parse(&invoke(
-            &acquisition,
-            &["gh", "api", "--hostname", host, &endpoint],
-            &parent,
-            &environment,
-            None,
-        )?)?;
-        let expected = format!("https://{host}/{repository}/pull/{number}");
-        ensure!(
-            metadata["html_url"].as_str().is_some_and(|url| url.eq_ignore_ascii_case(&expected))
-                && metadata["base"]["repo"]["full_name"]
-                    .as_str()
-                    .is_some_and(|name| name.eq_ignore_ascii_case(repository)),
-            "PR metadata differs from requested target"
-        );
-        let base = metadata["base"]["sha"].as_str().context("Missing base SHA")?;
-        let head = metadata["head"]["sha"].as_str().context("Missing head SHA")?;
-        let sha = Regex::new(r"^(?:[a-f0-9]{40}|[a-f0-9]{64})$")?;
-        ensure!(sha.is_match(base) && sha.is_match(head), "PR requires immutable commits");
-        ensure!(
-            metadata["base"]["repo"]["id"].as_u64().is_some() && metadata["head"]["repo"]["id"].as_u64().is_some(),
-            "PR requires immutable repository identities"
-        );
         let mut runner = Runner::new(temporary.path().to_owned(), false);
         runner.cancel = acquisition.cancel.clone();
         let remote = format!("https://{host}/{repository}.git");

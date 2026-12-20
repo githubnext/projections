@@ -1,6 +1,6 @@
-decomposed:
+parts:
   extractors/effect-di:
-    library: ['@githubnext/projections-sdk/extractors/effect-di', '@githubnext/projections-sdk/decomposition']
+    library: ['@githubnext/projections-sdk/extractors/effect-di', '@githubnext/projections-sdk/extractor']
     entry: [packages/extractors/effect-di/src/lib.rs, packages/extractors/effect-di/src/effect.ts]
     runtime: packages/extractors/typescript-support
     composition: defaults

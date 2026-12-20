@@ -88,12 +88,12 @@ The Action is a set of commands, each its own action in this repository, like
 `actions/cache/restore` and `actions/cache/save`. Each runs in a job with only
 the permissions it needs:
 
-| `uses:`                             | Command | What it does                                                                                                                                                                           | Permissions                                                                                                                  |
-| ----------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `githubnext/projections@v0`         | project | Projects the commit the job checked out, and only that commit, and uploads the artifact (plus, optionally, its attestation, SARIF, snapshots and the job summary). Reads no other ref. | `contents: read`                                                                                                             |
-| `githubnext/projections/publish@v0` | publish | Commits the snapshots a run rendered: [Publishing snapshots](#publishing-snapshots).                                                                                                   | `contents: write`                                                                                                            |
-| `githubnext/projections/compare@v0` | compare | Compares a pull request run's artifact with the base branch's and draws what changed. Never extracts or touches Git.                                                                   | `actions: read`, `pull-requests: read`; `contents: read` for legacy custom comparators, historical merges or `expected-base` |
-| `githubnext/projections/comment@v0` | comment | Keeps one pull request comment with the comparison.                                                                                                                                    | `pull-requests: write`                                                                                                       |
+| `uses:`                             | Command | What it does                                                                                                                                                                           | Permissions                                                                                                           |
+| ----------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `githubnext/projections@v0`         | project | Projects the commit the job checked out, and only that commit, and uploads the artifact (plus, optionally, its attestation, SARIF, snapshots and the job summary). Reads no other ref. | `contents: read`                                                                                                      |
+| `githubnext/projections/publish@v0` | publish | Commits the snapshots a run rendered: [Publishing snapshots](#publishing-snapshots).                                                                                                   | `contents: write`                                                                                                     |
+| `githubnext/projections/compare@v0` | compare | Compares a pull request run's artifact with the base branch's and draws what changed. Never extracts or touches Git.                                                                   | `actions: read`, `pull-requests: read`, `contents: read` (in a private repository, and for legacy custom comparators) |
+| `githubnext/projections/comment@v0` | comment | Keeps one pull request comment with the comparison.                                                                                                                                    | `pull-requests: write`                                                                                                |
 
 Most repositories need only the project step, and, for pull request comments,
 [the pull request workflow](#pull-request-comments), which wires compare,
@@ -410,8 +410,8 @@ repository, just as they do for the code. A pull request run from a fork gets a
 read-only token, so publish commits nothing for it. Run from a `workflow_run`
 event, publish commits only the snapshots of the one pull request GitHub
 associates with the triggering run, which needs `pull-requests: read` too. The
-branch accumulates commits as images change, and you can delete it anytime to
-start fresh.
+branch only grows, every full clone downloads it, and deleting it breaks the
+images ([what it costs](https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-comments.md#images-in-the-comment)).
 
 Its inputs and outputs are in the
 [GitHub Action reference](https://github.com/githubnext/projections/blob/main/docs/reference/github-action.md#publish).
@@ -543,14 +543,15 @@ produced it.
 To show reviewers what a pull request changes on the pull request itself, add a
 second workflow, on `workflow_run`, that calls the pull request workflow,
 `githubnext/projections/.github/workflows/pull-request.yml@v0`. It compares the
-pull request run's artifact with the base branch's, commits images of what
-changed and keeps one comment, each in a job with only the permission it needs,
-and never checks out or extracts the pull request.
-[Pull request comments](https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-comments.md) shows the workflow and what
-each job does, and [Draw a comparison as Mermaid](https://github.com/githubnext/projections/blob/main/docs/guides/mermaid.md) posts a
-Mermaid diagram instead. [Pull request artifacts](https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-artifacts.md)
-adds an interactive viewer of each changed projection to the pull request's
-**Artifacts** tab.
+pull request run's artifact with the base branch's, draws what changed and keeps
+one comment linking the images, each in a job with only the permission it needs,
+and never checks out or extracts the pull request. It needs only
+`contents: read`; an opt-in images step shows the images in the comment by
+committing them to a branch. [Pull request comments](https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-comments.md)
+shows the workflow and what each job does, and
+[Draw a comparison as Mermaid](https://github.com/githubnext/projections/blob/main/docs/guides/mermaid.md) posts a Mermaid diagram
+instead. [Pull request artifacts](https://github.com/githubnext/projections/blob/main/docs/setup/pull-request-artifacts.md) adds an interactive
+viewer of each changed projection to the pull request's **Artifacts** tab.
 
 **Migrating from `comment: true`.** 0.8.0 removed the step's `comment` input,
 which posted the run's own summary, and a step that still sets it fails, showing

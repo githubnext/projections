@@ -223,6 +223,22 @@ export type ProbeCall =
   | 'textCuts'
   | 'viewport'
   | 'frameState'
+  | 'motionStart'
+  | 'motionRead'
+  | 'motionFrames'
+  | 'motionStill'
+
+/**
+ * One animation frame of a recording (the probe's `motionStart` and `motionRead`): when it was drawn, ms from the
+ * recording's start, and each item drawn near the view (`data-entity-id`, a repeat of an ID keyed `id#1`, and so on)
+ * by its box on screen, CSS px: `[x, y, width, height]`.
+ */
+export interface MotionFrame {
+  /** When it was drawn, ms from the recording's start. */
+  ms: number
+  /** Each item's box on screen, CSS px: `[x, y, width, height]`, by its key. */
+  items: Record<string, [number, number, number, number]>
+}
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
 export interface EntitySample {
@@ -279,6 +295,29 @@ export interface RouteMeasurement {
   crossing: {id: string; crosses: string[]}[]
   /** Each link that crowds its arrowhead or a boundary round cards (see `RouteCraft`). */
   craft?: RouteCraft[]
+  /** Each link whose path isn't straight runs across or along the page joined by standard quarter turns (see `RouteShape`). */
+  shape?: RouteShape[]
+}
+
+/**
+ * How a routed link's path breaks the kit's shape (`link-shape`), in its drawing units: only what it breaks is set.
+ */
+export interface RouteShape {
+  /** The link: its `data-entity-id`, or its `data-edge-key`. */
+  id: string
+  /** The length of each straight run that is neither horizontal nor vertical. */
+  diagonal?: number[]
+  /** Each curve that isn't a quarter circle square to the page: how far it turns and its radius. */
+  curves?: {degrees: number; radius: number}[]
+  /** Each quarter turn's radius that is neither the standard one nor a smaller one using up a short leg. */
+  radii?: number[]
+  /**
+   * Each S that shifts sideways by less than two standard turns with bends and a slant, but stretches further along
+   * than a brief S may (two standard turns), slants longer, or bends wider: how far it shifts, reaches and slants.
+   */
+  swoops?: {shift: number; extent: number; slant: number}[]
+  /** How many corners are drawn without a turn: two straight runs meeting at an angle. */
+  kinks?: number
 }
 
 /**
@@ -330,6 +369,9 @@ export interface IdentifierMeasurement {
   /** Each visible identifier whose computed font isn't monospace: the element, its text and its font family. */
   proportional: string[]
 }
+
+/** Each item's labels by ID, as the extractions of a comparison write them: what names it where it is drawn. */
+export type EntityLabels = Readonly<Record<string, readonly string[]>>
 
 /** An entity element's full text for assistive technology and readers: its text, `aria-label` and `title`, visible or not. */
 export interface EntityText {
@@ -747,6 +789,7 @@ export type CheckId =
   | 'card-insets'
   | 'header-counts'
   | 'scope-hidden'
+  | 'scope-switch'
   | 'content-top'
   | 'opens-fitted'
   | 'relationships'
@@ -765,6 +808,7 @@ export type CheckId =
   | 'centred-pixels'
   | 'link-routes'
   | 'link-craft'
+  | 'link-shape'
   | 'touching'
   | 'repeated-headers'
   | 'status-bands'
@@ -808,7 +852,13 @@ export interface CheckProgress {
   /** How long the subject's first load took, once it has (`CheckOptions.onLoaded`). */
   firstRenderMs: number | null
   finished: CheckResult[]
-  running: {id: CheckId; title: string; elapsedMs: number} | null
+  /**
+   * When each finished check (`finished`, in order) started and ended, in milliseconds from the run's start: a caller
+   * that holds the run to a time it reads late can tell what had finished by then.
+   */
+  times: {startMs: number; endMs: number}[]
+  /** The running check, how long it has run, and when it started, in milliseconds from the run's start. */
+  running: {id: CheckId; title: string; elapsedMs: number; startMs: number} | null
   done: boolean
   error: string | null
 }
@@ -846,8 +896,15 @@ export interface StageApi {
    * out in every frame, as a host does.
    */
   runChecks: (scenario: string, options?: {checks?: CheckId[]; shareLayouts?: boolean; builtInRenderer?: boolean}) => Promise<CheckResult[]>
-  /** Starts `runChecks` on a scenario without waiting for it, replacing any earlier run's progress (`checkProgress`). */
-  startChecks: (scenario: string, options?: {checks?: CheckId[]; shareLayouts?: boolean; builtInRenderer?: boolean}) => void
+  /**
+   * Starts `runChecks` on a scenario without waiting for it, replacing any earlier run's progress (`checkProgress`).
+   * With `part`, only every `of`th of the checks it would run, from the `index`th: one of the parts several stages run
+   * at once, whose results, taken in turn, are the whole run's in order.
+   */
+  startChecks: (
+    scenario: string,
+    options?: {checks?: CheckId[]; shareLayouts?: boolean; builtInRenderer?: boolean; part?: {index: number; of: number}},
+  ) => void
   /** How the run `startChecks` started is going. */
   checkProgress: () => CheckProgress
   /** How many layouts the stage's check runs kept, and how many times a frame took one instead of laying out. */

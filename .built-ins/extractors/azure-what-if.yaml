@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/azure-what-if:
     library: [packages/extractors/arm]
     entry: [packages/extractors/azure-what-if/src/lib.rs]

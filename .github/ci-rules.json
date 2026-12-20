@@ -27,7 +27,9 @@
         ".cargo/**",
         ".config/nextest.toml",
         "tools/cli/**",
-        "tools/scripts/**"
+        "tools/scripts/**",
+        "tools/sdkgen/**",
+        ".sdks/**"
       ],
       "class": "full"
     },
@@ -64,6 +66,14 @@
       "include": [
         {
           "kind": "crate"
+        }
+      ]
+    },
+    "dotnet": {
+      "description": "Every .NET solution: the .NET extractor SDK",
+      "include": [
+        {
+          "kind": "dotnet"
         }
       ]
     },
@@ -228,6 +238,12 @@
         }
       ]
     },
+    "dotnet": {
+      "description": "The .NET solutions' build with warnings as errors, dotnet format and tests, on the .NET SDK their global.json pins: a .NET solution",
+      "when": {
+        "touches": "dotnet"
+      }
+    },
     "verus": {
       "description": "Verus proofs of the Engine's verified crate: the Engine's crates",
       "when": {
@@ -331,6 +347,26 @@
       "shards": 6,
       "events": ["pull_request"]
     },
+    "advisories": {
+      "description": "The OSV scan of the locked dependencies (the root npm and Cargo lockfiles, NuGet lockfiles, go.mod files and Python requirements and lockfiles) for known advisories, including ones dependency review lets through: a manifest or lockfile of those ecosystems",
+      "when": {
+        "changes": [
+          "**/package.json",
+          "**/package-lock.json",
+          "**/Cargo.toml",
+          "**/Cargo.lock",
+          "**/*.csproj",
+          "**/packages.lock.json",
+          "**/Directory.Packages.props",
+          "**/go.mod",
+          "**/go.sum",
+          "**/requirements*.txt",
+          "**/pyproject.toml",
+          "**/uv.lock",
+          "**/poetry.lock"
+        ]
+      }
+    },
     "actions-lock": {
       "description": "The workflow dependency lockfile verifies upstream: in full runs only",
       "when": "never"
@@ -365,10 +401,10 @@
           ]
         },
         "shards": {
-          "chromium-desktop": 4,
-          "webkit-desktop": 4,
-          "chromium-mobile": 3,
-          "webkit-mobile": 3,
+          "chromium-desktop": 7,
+          "webkit-desktop": 6,
+          "chromium-mobile": 4,
+          "webkit-mobile": 4,
           "performance": 1
         },
         "macos": {
@@ -377,7 +413,9 @@
         "narrow": {
           "description": "A change to some built-in renderers alone leaves the other renderers' tests out (--grep-invert)",
           "group": "harness-renderers",
-          "projects": {"performance": ["database", "graph"]},
+          "projects": {
+            "performance": ["database", "graph"]
+          },
           "full": ["graph"]
         }
       },

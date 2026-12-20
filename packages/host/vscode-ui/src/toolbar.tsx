@@ -1,5 +1,5 @@
 import {useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject} from 'react'
-import {useFullscreen, type FullscreenState, type ProjectionController} from '@githubnext/projections-host'
+import {useFullscreen, type ComparisonMade, type FullscreenState, type ProjectionController} from '@githubnext/projections-host'
 import type {Diagnostic} from '@githubnext/projections-schemas'
 import type {VscodeToolbarButton} from '@vscode-elements/elements/dist/vscode-toolbar-button/vscode-toolbar-button.js'
 import {vscodeControlIcons} from './controls.js'
@@ -39,7 +39,9 @@ export function MoreMenu({
   fullscreenTarget,
   fullscreenState,
   comparator,
+  comparisonMade,
   diagnostics,
+  aboutNotices,
   items = allMoreItems,
 }: {
   projection: ProjectionController
@@ -56,7 +58,11 @@ export function MoreMenu({
   /** Full screen's state, shared with a `FullscreenButton` (see there); by default the menu keeps its own. */
   fullscreenState?: FullscreenState | undefined
   comparator?: {id: string; digest: string} | undefined
+  /** Where the comparison was made (`ComparisonMade`); `here` by default. */
+  comparisonMade?: ComparisonMade | undefined
   diagnostics?: readonly Diagnostic[] | undefined
+  /** The notices About this projection keeps (`VscodeProjectionViewProps.aboutNotices`). */
+  aboutNotices?: readonly string[] | undefined
 }) {
   const anchor = useRef<HTMLElement>(null)
   const [menu, setMenu] = useState(false)
@@ -200,7 +206,14 @@ export function MoreMenu({
       {has('filter') && on(features, 'search') && <FilterButton projection={p} control={filterControl} />}
       {has('settings') && <SettingsMenu projection={p} features={settingsFeatures} control={settingsControl} {...showAs} />}
       {has('info') && on(features, 'info') && (
-        <InfoButton projection={p} comparator={comparator} diagnostics={diagnostics} control={infoControl} />
+        <InfoButton
+          projection={p}
+          comparator={comparator}
+          comparisonMade={comparisonMade}
+          diagnostics={diagnostics}
+          notices={aboutNotices}
+          control={infoControl}
+        />
       )}
     </>
   )

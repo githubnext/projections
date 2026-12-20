@@ -1,5 +1,6 @@
 // SDK-wide constants: named sizes, thresholds, limits and timings (docs/maintainers/linting.md#rules-of-our-own), grouped
 // by the module that uses them.
+import {maxRendererNests, maxRendererPaceStepMs, minRendererPaceStepMs} from '@githubnext/projections-schemas'
 
 /** Steps per CSS pixel that coordinates and sizes a renderer reports are rounded to: hundredths of a pixel. */
 export const pixelSteps = 100
@@ -38,6 +39,30 @@ export const badgeStrokeWidth = 2.75
 export const outlineIconStrokeWidth = 2.25
 /** The radius of a badge's disc, about the centre of its 24-unit box; an outline variant's ring has its outer edge here. */
 export const badgeDiscRadius = 11
+
+// change-mark.ts
+
+/**
+ * A change mark's box, CSS px: the summary bars draw added, removed and modified before each change count this size,
+ * the bar text's size, so its 7px bars are as long as Lucide's plus, 14 of its 24 units, would be.
+ */
+export const changeMarkBox = 12
+/** The length of a change mark's bars and of its wave, CSS px: whole pixels, odd so they have a middle pixel. */
+export const changeMarkLength = 7
+/** A change mark's stroke, CSS px: one whole pixel, so + and − are solid rows and columns of pixels at any density. */
+export const changeMarkStroke = 1
+/** How far a change mark's wave swings either side of its centre line, CSS px: a wave, not a line, at 1×. */
+export const changeMarkAmplitude = 1.3
+/** The points a change mark's wave is drawn through: enough that its curve shows no corners at its size. */
+export const changeMarkWaveSteps = 24
+/**
+ * How far above the baseline a change mark's bars start, CSS px: whole pixels, so the bars snap to pixel rows exactly
+ * as the text's baseline does and keep their place beside the count at any sub-pixel position of the line. At the
+ * bars' 12px text a 1px bar's centre is then 4.5px up, within 0.15px of the bar font's mid-cap.
+ */
+export const changeMarkRise = 4
+/** The space between a change mark's ink and the count after it, CSS px. */
+export const changeMarkGap = 2
 
 // interactions/anchors.ts
 
@@ -115,7 +140,7 @@ export const stepPhases = {fadeOut: [0, 0.3], move: [0.3, 0.7], fadeIn: [0.7, 1]
 /** Bounds the host enforces on renderer-to-host messages. */
 export const rendererLimits = {
   /** Bounds of a declared `pace.stepMs`. */
-  paceStepMs: {min: 300, max: 5000},
+  paceStepMs: {min: minRendererPaceStepMs, max: maxRendererPaceStepMs},
   /** Largest renderer-to-host message, measured as UTF-16 code units of its JSON. */
   messageBytes: 64 * 1024,
   /** Sustained renderer-to-host messages per second; a burst of this size is allowed. */
@@ -196,7 +221,14 @@ export const READ_RISE = 0.2
 /** Share of a step's motion over which its changes' emphasis rises when travel enters no reading part. */
 export const EMPHASIS_RISE = 0.3
 
-// word-diff.ts
+// text-diff/align.ts
+
+/** Default upper bound on edit distance × items compared, the work aligning two sequences may do (`budget`). */
+export const alignBudget = 40_000_000
+/** Default upper bound on the edit distance aligning two sequences searches (`maxDistance`). */
+export const alignMaxDistance = 2_000
+
+// text-diff/word-diff.ts
 
 /** The most tokens a passage may have to be word-diffed. */
 export const maxTokens = 2000
@@ -243,6 +275,8 @@ export const hexRadix = 16
 
 /** The badges' box, in its own units: 24 square, its disc's centre at (12, 12). */
 export const badgeBox = 24
+/** A computed view box's numbers are rounded to this fraction of a unit, so the SVG stays short and the same everywhere. */
+export const viewBoxPrecision = 10_000
 /** The one arrow, pointing right: a shaft 9 long and a head whose legs reach 3.5 back and out. */
 export const arrowRight: readonly (readonly (readonly [number, number])[])[] = [
   [
@@ -309,6 +343,8 @@ export const protocolLimits = {
   title: 200,
   handles: 100,
   nouns: 256,
+  /** Most built-in renderers one manifest declares it nests (`nests`), as `renderer/v0.json` allows. */
+  nests: maxRendererNests,
   label: 80,
 }
 

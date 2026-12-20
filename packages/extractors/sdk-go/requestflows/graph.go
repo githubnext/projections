@@ -13,7 +13,7 @@ import (
 )
 
 // Graph accumulates an extraction's items, deduplicated by ID: the first entity or relationship with an ID is kept, so
-// passes that draw the same item agree on it without coordinating. Draw and Connect add items with typed data; Entity
+// stages that draw the same item agree on it without coordinating. Draw and Connect add items with typed data; Entity
 // and Relate, with data as a map and no namespace check, are the escape hatch.
 type Graph struct {
 	entities      map[string]*extractor.Entity
@@ -68,7 +68,7 @@ func (g *Graph) Relationships() []*extractor.Relationship {
 	return out
 }
 
-// Replace swaps the graph's items for entities and relationships (as a pass that redraws it, such as Detail, does).
+// Replace swaps the graph's items for entities and relationships (as a stage that redraws it, such as Detail, does).
 func (g *Graph) Replace(entities []*extractor.Entity, relationships []*extractor.Relationship) {
 	g.entities, g.relationships = map[string]*extractor.Entity{}, map[string]*extractor.Relationship{}
 	for _, e := range entities {
@@ -79,7 +79,7 @@ func (g *Graph) Replace(entities []*extractor.Entity, relationships []*extractor
 	}
 }
 
-// Node is an entity a pass draws with typed data: a struct (or a map, as an escape hatch) that encodes to a JSON
+// Node is an entity a stage draws with typed data: a struct (or a map, as an escape hatch) that encodes to a JSON
 // object, serialized as encoding/json would (fields by their json tags, in declaration order; map keys sorted).
 type Node[T any] struct {
 	ID, Kind, Label string
@@ -87,7 +87,7 @@ type Node[T any] struct {
 	Evidence        []extractor.Evidence
 }
 
-// Edge is a relationship a pass draws with typed data (see Node). Its ID is RelationshipID(Kind, From, To).
+// Edge is a relationship a stage draws with typed data (see Node). Its ID is RelationshipID(Kind, From, To).
 type Edge[T any] struct {
 	Kind, From, To string
 	Data           T
@@ -97,7 +97,7 @@ type Edge[T any] struct {
 type NoData struct{}
 
 // Draw adds node to g unless an entity with its ID is drawn already, as Graph.Entity does. Its ID is in a namespace of
-// the convention's own, `<namespace>:<key>` (Namespace.ID), never one of the built-in's (Reserved): a pass can't
+// the convention's own, `<namespace>:<key>` (Namespace.ID), never one of the built-in's (Reserved): a stage can't
 // replace the built-in's items.
 func Draw[T any](g *Graph, node Node[T]) error {
 	namespace, key, ok := strings.Cut(node.ID, ":")
@@ -110,7 +110,7 @@ func Draw[T any](g *Graph, node Node[T]) error {
 	return draw(g, node)
 }
 
-// draw adds node to g, in any namespace: the built-in's own passes draw with it.
+// draw adds node to g, in any namespace: the built-in's own stages draw with it.
 func draw[T any](g *Graph, node Node[T]) error {
 	data, err := dataOf(node.Data)
 	if err != nil {

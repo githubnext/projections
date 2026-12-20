@@ -13,6 +13,8 @@ use crate::history::WORKING_TREE;
 const SHORT_COMMIT: usize = 8;
 /// The length of a full commit hash.
 const FULL_COMMIT: usize = 40;
+/// The length of a full commit hash in a SHA-256 repository.
+const FULL_COMMIT_SHA256: usize = 64;
 /// Seconds in a minute, an hour and a day.
 const MINUTE: i64 = 60;
 const HOUR: i64 = 60 * MINUTE;
@@ -147,9 +149,10 @@ pub fn short(commit: &str) -> String {
     commit.chars().take(SHORT_COMMIT).collect()
 }
 
-/// Whether `reference` is a full commit hash.
+/// Whether `reference` is a full commit hash, from a SHA-1 or a SHA-256 repository.
 pub fn full_commit(reference: &str) -> bool {
-    reference.len() == FULL_COMMIT && reference.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    [FULL_COMMIT, FULL_COMMIT_SHA256].contains(&reference.len())
+        && reference.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 fn now() -> i64 {

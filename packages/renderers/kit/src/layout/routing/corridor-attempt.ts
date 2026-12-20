@@ -44,15 +44,16 @@ export function corridorAttempt(
   start: Point,
   end: Point,
 ) {
-  const {across, at, axis, clear, crossRuns, quickCross} = ctx
+  const {across, at, axis, clear, crossRuns} = ctx
+  const {quickCross} = ctx.state
   // Routes sharing an end with this one, with their routes and ends.
-  const others = ctx
+  const others = ctx.state
     .sharingAnEnd(segment)
     .flatMap(other => (other !== segment && other.route && other.end ? [{segment: other, route: other.route, end: other.end}] : []))
   // Other routes' runs across the layers, which this one's runs keep a track away from; except, before the next layer,
   // those of routes leaving this one's port (drawn alike, as ports are), which leave the same way as one trunk.
   const firstFace = ctx.firstGap(segment.from)
-  const runs = ctx.all().flatMap(other => {
+  const runs = ctx.state.all().flatMap(other => {
     if (other === segment || !other.route) return []
     const mate = samePort(other.start, start)
     return crossRuns(other.route).map(run => ({
@@ -68,7 +69,7 @@ export function corridorAttempt(
         spansOverlap(run, spanBetween(from, to)),
     ).length
   // Lanes along the axis of routes drawn differently: a lane on one of them hides one line under the other.
-  const lanes = ctx.all().flatMap(other =>
+  const lanes = ctx.state.all().flatMap(other =>
     other !== segment && other.route && drawnDifferently(other, segment)
       ? straightRuns(other.route)
           .filter(run => Math.abs(across(run.to) - across(run.from)) < positionTolerance)
@@ -83,7 +84,7 @@ export function corridorAttempt(
     lanes.filter(lane => Math.abs(lane.across - value) < trackSpacing - positionTolerance && spansOverlap(lane, {low: from, high: to}))
       .length
   // Runs across the layers of routes drawn differently: a jog or turn within half a track of one runs on its course.
-  const differentRuns = ctx
+  const differentRuns = ctx.state
     .all()
     .flatMap(other => (other !== segment && other.route && drawnDifferently(other, segment) ? crossRuns(other.route) : []))
   const onRuns = (position: number, from: number, to: number) =>
@@ -105,7 +106,7 @@ export function corridorAttempt(
     let crossings = 0,
       alikeCrossings = 0
     for (let index = 0; index < others.length; index++) {
-      if (loses(crossings, alikeCrossings) || !ctx.polishing()) return undefined
+      if (loses(crossings, alikeCrossings) || !ctx.state.polishing()) return undefined
       const other = others[index]
       if (!other) continue
       const fromHere = other.segment.from === segment.from

@@ -744,6 +744,13 @@ fn every_built_in_extracts_a_missing_declared_input_as_empty_and_names_it() {
                 "web/routes/*.php",
             ],
         ),
+        ("nestjs-routes", json!({}), false, vec!["**/*.cts", "**/*.mts", "**/*.ts"]),
+        (
+            "nestjs-routes",
+            json!({"sources":["api/src","libs/**/*.controller.ts"]}),
+            false,
+            vec!["api/src", "libs/**/*.controller.ts"],
+        ),
         (
             "laravel-schema",
             json!({"application":"web"}),
@@ -754,6 +761,19 @@ fn every_built_in_extracts_a_missing_declared_input_as_empty_and_names_it() {
         ("sql-schema", json!({"schema":"db/schema.sql"}), false, vec!["db/schema.sql"]),
         ("sql-schema", json!({"migrations":"db/migrations"}), false, vec!["db/migrations/*"]),
         ("go-orm-schema", json!({}), false, vec!["**/*.go"]),
+        ("drizzle-schema", json!({"out":"db/migrations"}), false, vec!["db/migrations"]),
+        (
+            "drizzle-schema",
+            json!({}),
+            false,
+            vec!["**/meta/_journal.json", "**/snapshot.json"],
+        ),
+        (
+            "drizzle-schema",
+            json!({"config":"db/drizzle.config.ts"}),
+            false,
+            vec!["db/drizzle.config.ts"],
+        ),
         (
             "openapi-spec",
             json!({"document":"api/openapi.yaml"}),

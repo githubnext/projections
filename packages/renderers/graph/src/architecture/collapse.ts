@@ -27,6 +27,17 @@ const linkPrefix = 'boundary-link:'
  */
 export const architectureBoundaryKinds: readonly string[] = ['module', 'package', 'app-host']
 
+/**
+ * The rows the canvas draws as boundaries round their members (`moduleGroups` over the union it lays out, see
+ * `unionGraph`): a heading with no field body, even in the diff. A module without members, or one others depend on, is
+ * drawn as a card.
+ */
+export function boundaryRows(model: ComparisonModel): (row: {id: string}) => boolean {
+  const union = unionGraph(model)
+  const groups = moduleGroups(union.nodes, union.edges, architectureBoundaryKinds)
+  return row => groups.has(row.id)
+}
+
 /** Which boundaries the person expanded: every one, or these. */
 export type Expansion = 'all' | ReadonlySet<string>
 

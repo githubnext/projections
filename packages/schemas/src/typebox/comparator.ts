@@ -67,6 +67,14 @@ export type ComparatorSteps =
       variables?: ComparatorVariable[]
     }
 
+/** `groups`: tightens the default groups of identical changes. */
+export interface ComparatorGroups {
+  where?: string
+  key?: string
+  summary?: string
+  variables?: ComparatorVariable[]
+}
+
 /** A comparator file (YAML, `comparator.yaml` in a projection's folder or `<name>.comparator.yaml`), as parsed. */
 export interface ComparatorFile {
   $schema?: string
@@ -81,6 +89,7 @@ export interface ComparatorFile {
   classify?: {where?: string; summary?: string; annotation?: string; variables?: ComparatorVariable[]}
   context?: ComparatorContextRule[]
   steps?: ComparatorSteps
+  groups?: ComparatorGroups
   metadata?: {values: Record<string, string>; variables?: ComparatorVariable[]}
 }
 
@@ -377,6 +386,30 @@ export const ComparatorFileSchema = Type.Unsafe<ComparatorFile>({
           },
         },
       ],
+    },
+    groups: {
+      description:
+        "Tightens the default comparator's groups of identical changes, never loosens them: every group is one the default rule allows. Without it, the groups are the default rule's. Its variables are evaluated once; `where` and `key` per change that could group, seeing what `classify` sees and `annotation`; `summary` per group, with `members`.",
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        where: {
+          description: 'Per change: a bool; a change for which it is false groups with none.',
+          $ref: '#/$defs/cel',
+        },
+        key: {
+          description:
+            'Per change: any JSON value, compared as canonical JSON; changes group only when it is equal too, on top of the default key.',
+          $ref: '#/$defs/cel',
+        },
+        summary: {
+          description: 'Per group, with `members` (its changes): a string saying what they share, or null for none.',
+          $ref: '#/$defs/cel',
+        },
+        variables: {
+          $ref: '#/$defs/variables',
+        },
+      },
     },
     metadata: {
       description: "Comparison metadata keys, merged over the baseline's; a null value is omitted.",

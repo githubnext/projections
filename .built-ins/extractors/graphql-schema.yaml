@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/graphql-schema:
     library: [packages/extractors/graphql]
     entry: [packages/extractors/graphql-schema/src/lib.rs]

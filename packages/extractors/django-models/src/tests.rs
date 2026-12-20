@@ -74,13 +74,28 @@ fn two_models_with_one_table_fail_naming_it() {
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails_listing_its_passes() {
-    let passes = defaults().after("views", [Pass::new("noop", |_| Ok(()))]);
-    let error = build(facts(json!([model("shop.Order", "orders")])), &passes).unwrap_err();
+fn a_composition_naming_a_missing_stage_fails_listing_its_stages() {
+    let pipeline = defaults().after("views", [Stage::new("noop", |_| Ok(()))]);
+    let error = build(facts(json!([model("shop.Order", "orders")])), &pipeline).unwrap_err();
     assert_eq!(
         format!("{error:#}"),
-        "the composition was to run a pass after `views`, which it doesn't have; its passes are tables, constraints, relations, metadata"
+        "the pipeline was to run a stage after `views`, which it doesn't have; its stages are django-schema/tables, django-schema/constraints, django-schema/relations, django-schema/metadata"
     );
+}
+
+#[test]
+fn a_missing_stage_fails_before_the_snapshot_loads() {
+    // The snapshot is the crate's manifest, which isn't JSON: loading it fails, but the composition's failure comes first.
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let definition = json!({"id": "schema", "extractor": EXTRACTOR, "inputs": {"snapshot": "Cargo.toml"}});
+    let cx = || testing::context(root, definition.clone());
+    let loaded = format!("{:#}", collect(&cx(), defaults()).unwrap_err());
+    assert!(!loaded.contains("which it doesn't have"), "{loaded}");
+    let error = format!(
+        "{:#}",
+        collect(&cx(), defaults().after("views", [Stage::new("noop", |_| Ok(()))])).unwrap_err()
+    );
+    assert!(error.contains("a stage after `views`, which it doesn't have"), "{error}");
 }
 
 #[test]

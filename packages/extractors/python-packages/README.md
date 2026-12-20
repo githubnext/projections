@@ -13,12 +13,12 @@ The built-in is this crate's default composition:
 projections_extractor_python_packages::extract(cx, projections_extractor_python_packages::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_python_packages::main(defaults().after(PASS_GRAPH, [ownership()]))
+    projections_extractor_python_packages::main(defaults().after(STAGE_GRAPH, [ownership()]))
 }
 ```
 
@@ -54,9 +54,9 @@ serde_json = "1"
   package resolves, and which project or locked package each entity is drawn
   from. `normalize(name)` is a package name as PEP 503 compares it.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Database` passes share: the extractor's
+A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), whether the revision is `present`, the `base`, the root
 `manifest`, the `manager`, the `requirement_files`, the `projects` (each with
 its whole `pyproject.toml` as `document`), the `lockfile`, the `project_ids` and
@@ -65,38 +65,39 @@ its whole `pyproject.toml` as `document`), the `lockfile`, the `project_ids` and
 `database.locked(id)` the `Locked` package behind a package's entity.
 `defaults()` is, in order:
 
-| Pass       | What it does                                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------------------------------ |
-| `projects` | Reads the root's `pyproject.toml` and a uv workspace's members, and chooses the manager.                     |
-| `lockfile` | Reads the manager's lockfile, or the requirements files, and applies what it records the projects declaring. |
-| `graph`    | Draws the projects, the packages and what depends on what, with the metadata.                                |
+| Stage                          | What it does                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `python-dependencies/projects` | Reads the root's `pyproject.toml` and a uv workspace's members, and chooses the manager.                     |
+| `python-dependencies/lockfile` | Reads the manager's lockfile, or the requirements files, and applies what it records the projects declaring. |
+| `python-dependencies/graph`    | Draws the projects, the packages and what depends on what, with the metadata.                                |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Change what was read before `graph`; annotate what it drew after it. `extract`
-sorts the entities and relationships by ID, so a pass may add them in any order.
-A revision without the project isn't `present`, and its extraction is absent.
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Change what was read before `graph`; annotate
+what it drew after it. `extract` sorts the entities and relationships by ID, so
+a stage may add them in any order. A revision without the project isn't
+`present`, and its extraction is absent.
 
 The built-in's IDs are `project:<name>` (`project-root` for an unnamed root,
 `project:./<directory>` for an unnamed member), `package:<name>` (with `@<line>`
 or `@<version>` for the other copies of a name locked at several versions) and
-`dependency:<parts>` for relationships. Items a pass adds use a prefix of their
+`dependency:<parts>` for relationships. Items a stage adds use a prefix of their
 own (`team:`, say), so they never collide with the built-in's.
 
 ## Extending
 
 A uv workspace's members record their owning team in a `[tool.acme]` table of
 their `pyproject.toml`, and the company serves its own packages from a private
-index. The built-in draws neither. This pass draws each member's owner and marks
-the index's packages as internal:
+index. The built-in draws neither. This stage draws each member's owner and
+marks the index's packages as internal:
 
 ```rust
-use projections_extractor_python_packages::{PASS_GRAPH, Pass, defaults};
+use projections_extractor_python_packages::{STAGE_GRAPH, Stage, defaults};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-fn ownership() -> Pass {
-    Pass::new("acme-ownership", |database| {
+fn ownership() -> Stage {
+    Stage::new("acme-ownership", |database| {
         let mut marks: BTreeMap<String, Value> = BTreeMap::new();
         for entity in &database.entities {
             let Some(id) = entity["id"].as_str() else { continue };
@@ -124,12 +125,12 @@ fn ownership() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_python_packages::main(defaults().after(PASS_GRAPH, [ownership()]))
+    projections_extractor_python_packages::main(defaults().after(STAGE_GRAPH, [ownership()]))
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes this pass on top of the default and checks that the members
+test: it composes this stage on top of the default and checks that the members
 carry their owners and the private index's package is internal, while every
 other package, every relationship and the metadata are the built-in's.
 

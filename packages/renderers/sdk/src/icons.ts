@@ -50,6 +50,7 @@ import {
   hexRadix,
   outlineIconStrokeWidth,
   upwardTurns,
+  viewBoxPrecision,
 } from './constants.js'
 export {iconTokenLength} from './constants.js'
 
@@ -68,6 +69,8 @@ export {iconTokenLength} from './constants.js'
  *   `visible`, `hidden`, `expand`, `collapse`, `rescoped` (a scope changed
  *   either way), `settings`, `agent`.
  * - Planned actions: `replace`, `redeploy`, `import`, `read`, `blocked`.
+ * - Marks, plain answers in a table's cells and its legend: `check` (yes: present, offered or passed), `search` (found
+ *   by searching, such as a tool an agent finds through tool search) and `x` (no: absent or not offered).
  * - Volatile data: `varied`, a volatile value (one an extraction declares may
  *   vary between runs) that changed beyond its tolerance. Neutral, never a
  *   change kind: draw it in the text color beside the change's own status.
@@ -94,9 +97,10 @@ export {iconTokenLength} from './constants.js'
  *   (extract), two dots sit either side of a dashed divider (compare),
  *   strokes leave it (render), and three arcs ring it (the rules judge it).
  *
- * The change kinds, the version changes, the planned actions and `breaking`
- * are drawn by Projections in three variants (`iconVariants`, `variantIconNames`):
- * filled (a badge, by default), outline (in a ring) and bare (the glyph alone).
+ * The change kinds, the version changes, the planned actions, `breaking` and
+ * the marks are drawn by Projections in three variants (`iconVariants`,
+ * `variantIconNames`): filled (a badge, by default), outline (in a ring) and
+ * bare (the glyph alone).
  */
 export const iconNames = [
   'added',
@@ -130,6 +134,9 @@ export const iconNames = [
   'import',
   'read',
   'blocked',
+  'check',
+  'search',
+  'x',
   'varied',
   'generated',
   'host',
@@ -254,13 +261,17 @@ const badges = [
   'read',
   'blocked',
   'breaking',
+  'check',
+  'search',
+  'x',
 ] as const
 
 /**
  * How an icon Projections draws itself (`variantIconNames`) is drawn, each from the same glyph:
  *
  * - `filled`: a badge, a solid disc with the glyph cut out of it, so it reads as a mark rather than text;
- * - `outline`: the glyph inside an unfilled ring, both at the outline icons' stroke (`outlineIconStrokeWidth`);
+ * - `outline`: the glyph inside an unfilled ring, both at the outline icons' stroke (`outlineIconStrokeWidth`), the
+ *   glyph its badge's drawn smaller about the centre in an image of its own (`outlineIconValues`);
  * - `bare`: the glyph alone, drawn again on the outline icons' grid (`bareIconValues`) so that it matches them, as
  *   Lucide draws its icons: the same stroke, padding and optical size.
  *
@@ -272,9 +283,9 @@ export type IconVariant = (typeof iconVariants)[number]
 
 /**
  * The icons Projections draws itself, each in every variant (`iconVariants`): the change kinds (`added` to `moved`,
- * and a version's `upgraded`, `downgraded` or `changed`), the planned actions (`replace` to `blocked`) and
- * `breaking`, which sits beside them in a change's status. Each glyph is drawn for its disc at one stroke, so it fits
- * the disc and the ring alike. Every other icon (severity, compatibility levels, the notes a comparator adds after a
+ * and a version's `upgraded`, `downgraded` or `changed`), the planned actions (`replace` to `blocked`),
+ * `breaking`, which sits beside them in a change's status, and the marks (`check`, `search` and `x`). Each glyph is
+ * drawn for its disc at one stroke, so it fits the disc and the ring alike. Every other icon (severity, compatibility levels, the notes a comparator adds after a
  * change's status, `varied`, the subjects and the projection parts) has one form, its glyph alone.
  */
 export const variantIconNames: readonly VariantIconName[] = badges
@@ -309,16 +320,6 @@ export function resolveIconVariant(name: string, variant?: IconVariant): IconVar
  */
 export const badgeIconNames: readonly IconName[] = variantIconNames.filter(name => defaultIconVariant(name) === 'filled')
 
-/**
- * How much icon `name` in `variant` (by default its own) scales its glyph from its token's size, about the centre: the
- * outline variant draws its badge's glyph, drawn at `badgeStrokeWidth`, scaled to `outlineIconStrokeWidth` inside its
- * ring. 1 for every other variant and every other icon: a badge's glyph is its token's size, and a bare glyph its own.
- */
-export function iconGlyphScale(name: string, variant?: IconVariant): number {
-  if (!isVariantIconName(name) || resolveIconVariant(name, variant) !== 'outline') return 1
-  return outlineIconStrokeWidth / badgeStrokeWidth
-}
-
 const centre = badgeBox / 2
 
 /** A badge's disc by default (`--projections-icon-badge`): a solid circle filling the icon's box, as in icons.css. */
@@ -342,12 +343,16 @@ export const iconRingValue = svgIconValue(
  * `changed` its move-vertical, `redeploy` its rotate-cw (whose head ends the ring, where Lucide's padding leaves it room,
  * rather than at twelve), `import` its arrow-down-to-line, `read` its eye and `blocked` the slash of its ban. The rest
  * are the badge's drawings fitted to a Lucide neighbour's box: `modified` to equal's, `renamed` to text-cursor's,
- * `replace` to ellipsis-vertical's (three dashes where it has dots) and `breaking`'s crack to activity's height.
+ * `replace` to ellipsis-vertical's (three dashes where it has dots) and `breaking`'s crack to activity's height. The
+ * marks are Projections' own drawings, derived from no icon library and licensed with this repository (MIT): `check`
+ * (set lower optically, as its badge is) and `x` are their badges' drawings at 1.5 times about the centre, and `search`'s magnifier its badge's in the same
+ * proportions, larger, filling the live area as the outline icons' rounder glyphs do.
  */
 const bareGlyphs: Record<VariantIconName, readonly string[]> = {
   added: ['M5 12h14', 'M12 5v14'],
   removed: ['M5 12h14'],
-  modified: ['M5 13.25C7.5 7.75 10 7.75 12 12S16.5 16.25 19 10.75'],
+  // One period of a sine, its ends level on the centre line: two equal arcs, in equal's box (5 to 19 across, 9 to 15 down).
+  modified: ['M5 12C7.97 8 9.03 8 12 12S16.03 16 19 12'],
   renamed: ['M7 2h10', 'M12 2v20', 'M7 22h10'],
   moved: ['M5 12h14', 'm12 5 7 7-7 7'],
   upgraded: ['m5 12 7-7 7 7', 'M12 19V5'],
@@ -362,6 +367,10 @@ const bareGlyphs: Record<VariantIconName, readonly string[]> = {
   ],
   blocked: ['M4.929 4.929 19.071 19.071'],
   breaking: ['M13.75 2L7.75 7.5L17 10.5L7 13.5L16.25 16.5L10.25 22'],
+  check: ['M4.5 12.1875L9.75 17.4375L19.5 7.6875'],
+  // A lens of radius 6.5 about (10, 10) and its handle out to (20.5, 20.5): the ink's box is centred on the icon's.
+  search: ['M16.5 10A6.5 6.5 0 1 1 3.5 10A6.5 6.5 0 1 1 16.5 10', 'M14.596 14.596L20.5 20.5'],
+  x: ['M5.625 5.625L18.375 18.375', 'M18.375 5.625L5.625 18.375'],
 }
 
 /** A bare glyph's paths as an icon image, drawn as the outline icons are. */
@@ -391,6 +400,102 @@ export const bareIconValues: Readonly<Record<VariantIconName, string>> = {
   read: bareIconValue('read'),
   blocked: bareIconValue('blocked'),
   breaking: bareIconValue('breaking'),
+  check: bareIconValue('check'),
+  search: bareIconValue('search'),
+  x: bareIconValue('x'),
+}
+
+/** The arrow turned a whole number of quarter turns clockwise about the disc's centre, so every arrow is the same shape. */
+function arrow(quarterTurns: number): string[] {
+  return arrowRight.map(line => {
+    const points = line.map(([x, y]) => {
+      let point: [number, number] = [x, y]
+      for (let turn = 0; turn < quarterTurns; turn++) point = [badgeBox - point[1], point[0]]
+      return point
+    })
+    return `M${points.map(([x, y]) => `${x} ${y}`).join('L')}`
+  })
+}
+
+/**
+ * Each badge's glyph, drawn for its badge rather than scaled from an icon set, so every glyph has the same stroke:
+ * strokes (a dot is a stroke of no length) in the badge's own box, no transform, each placed so its ink's bounding
+ * box, round caps and joins included, is centred on the disc's centre, (12, 12): the same margin on opposite sides,
+ * so an arrow's head points the way it goes rather than being pulled back towards the centre by its weight. The
+ * exception is `redeploy`, whose ring is concentric with the disc, its head left where the ring puts it. No glyph's
+ * ink comes further than 8 from the centre. Drawn in Lucide's style.
+ */
+const badgeGlyphs: Record<VariantIconName, readonly string[]> = {
+  added: ['M7.5 12H16.5', 'M12 7.5V16.5'],
+  removed: ['M7.5 12H16.5'],
+  // A tilde: one period of a sine, 11 across and 4.5 from crest to trough, its ends level on the centre line, so its
+  // two arcs are the same and its ink is centred both ways. Each arc is one cubic: control points 4/3 of the swing out
+  // and 4/(3π) of the arc's width along, so the curve meets the sine's crest and its slope at the ends.
+  modified: ['M6.5 12C8.83 9 9.67 9 12 12S15.17 15 17.5 12'],
+  // A text cursor: renamed, a change to an item's name (moved is the arrow).
+  renamed: ['M9.5 7.5H14.5', 'M12 7.5V16.5', 'M9.5 16.5H14.5'],
+  moved: arrow(0),
+  upgraded: arrow(upwardTurns),
+  downgraded: arrow(1),
+  // The arrow with a head at each end: changed either way, beside upgraded and downgraded.
+  changed: ['M12 5.5V18.5', 'M8.5 9L12 5.5L15.5 9', 'M8.5 15L12 18.5L15.5 15'],
+  // A dashed line: replace, one item swapped for another. Three dashes 4 long, caps included, 2 apart, spanning 16.
+  replace: ['M12 5.375V6.625', 'M12 11.375V12.625', 'M12 17.375V18.625'],
+  // A ring arrow, clockwise: an arc of radius 5.25 about the disc's centre and, at twelve, an equilateral head of side
+  // 2.75 pointing along the ring's tangent, filled by its own stroke (so its corners are rounded uniformly).
+  redeploy: ['M17.153 10.995A5.25 5.25 0 1 1 12 6.75', 'M12 5.375L14.382 6.75L12 8.125Z'],
+  import: ['M12 7V13', 'M9 10L12 13L15 10', 'M8 17H16'],
+  read: ['M5.75 12C5.75 12 8 7.5 12 7.5S18.25 12 18.25 12S16 16.5 12 16.5S5.75 12 5.75 12Z', 'M11.995 12h.01'],
+  // A slash: blocked, a no-entry sign whose circle is its badge's disc.
+  blocked: ['M7.75 7.75L16.25 16.25'],
+  // A crack: breaking, the disc split by a jagged line, point-symmetric about the centre.
+  breaking: ['M12.7 3.875L10.3 8.344L14 10.781L10 13.219L13.7 15.656L11.3 20.125'],
+  // A check: yes. Two strokes at right angles, 3.5 and 6.5 across, meeting at its lowest point. Centred optically
+  // rather than by its box: its lower point is light and carries little of its weight, so it is set 0.375 below the
+  // disc's centre (a quarter of a CSS pixel at 16px), which reads level beside `x` and `search`.
+  check: ['M7 12.125L10.5 15.625L17 9.125'],
+  // A magnifier: search. A lens of radius 3.5 about (10.875, 10.875), its handle leaving it at 45° down to the right.
+  search: ['M14.375 10.875A3.5 3.5 0 1 1 7.375 10.875A3.5 3.5 0 1 1 14.375 10.875', 'M13.35 13.35L16.625 16.625'],
+  // A cross: no. Two of blocked's slashes, crossed.
+  x: ['M7.75 7.75L16.25 16.25', 'M16.25 7.75L7.75 16.25'],
+}
+
+/** The outline glyphs' view box, about the badge's centre: the badge's box grown so its glyphs draw at the ring's stroke. */
+const outlineBox = Math.round(((badgeBox * badgeStrokeWidth) / outlineIconStrokeWidth) * viewBoxPrecision) / viewBoxPrecision
+const outlineOrigin = Math.round((centre - outlineBox / 2) * viewBoxPrecision) / viewBoxPrecision
+
+/**
+ * A drawn icon's outline glyph as an icon image: its badge's glyph, at the badge's stroke, in a view box grown about
+ * the centre, so inside its ring it draws smaller, at the ring's stroke (`outlineIconStrokeWidth`), in an image the
+ * icon's own size. Scaled in its image rather than by a mask smaller than the icon, which browsers snap to whole pixels
+ * (Chromium to CSS pixels, a glyph half a pixel off its ring's centre at any density). The default of
+ * `--projections-icon-<name>-outline`, which a host sets to draw its own, as it sets the bare glyph.
+ */
+function outlineIconValue(name: VariantIconName): string {
+  return svgIconValue(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${outlineOrigin} ${outlineOrigin} ${outlineBox} ${outlineBox}" fill="none" stroke="#000" stroke-width="${badgeStrokeWidth}" stroke-linecap="round" stroke-linejoin="round">${badgeGlyphs[name].map(d => `<path d="${d}"/>`).join('')}</svg>`,
+  )
+}
+
+/** Each drawn icon's outline glyph as an icon image (`outlineIconValue`). */
+export const outlineIconValues: Readonly<Record<VariantIconName, string>> = {
+  added: outlineIconValue('added'),
+  removed: outlineIconValue('removed'),
+  modified: outlineIconValue('modified'),
+  renamed: outlineIconValue('renamed'),
+  moved: outlineIconValue('moved'),
+  upgraded: outlineIconValue('upgraded'),
+  downgraded: outlineIconValue('downgraded'),
+  changed: outlineIconValue('changed'),
+  replace: outlineIconValue('replace'),
+  redeploy: outlineIconValue('redeploy'),
+  import: outlineIconValue('import'),
+  read: outlineIconValue('read'),
+  blocked: outlineIconValue('blocked'),
+  breaking: outlineIconValue('breaking'),
+  check: outlineIconValue('check'),
+  search: outlineIconValue('search'),
+  x: outlineIconValue('x'),
 }
 
 /** Mask properties, unprefixed and WebKit's, for a style object. */
@@ -428,58 +533,16 @@ export function iconMaskStyle(name: string, variant?: IconVariant): Record<strin
     return maskStyle(`${glyph}, var(--projections-icon-badge, ${badgeDiscValue})`, 'contain', {standard: 'exclude', webkit: 'xor'})
   }
   if (drawn === 'outline') {
-    const size = `calc(100% * ${outlineIconStrokeWidth} / ${badgeStrokeWidth})`
-    return maskStyle(`${glyph}, var(--projections-icon-ring, ${iconRingValue})`, `${size}, contain`, {
-      standard: 'add',
-      webkit: 'source-over',
-    })
+    return maskStyle(
+      `var(--projections-icon-${name}-outline, ${outlineIconValues[name]}), var(--projections-icon-ring, ${iconRingValue})`,
+      'contain',
+      {
+        standard: 'add',
+        webkit: 'source-over',
+      },
+    )
   }
   return maskStyle(`var(--projections-icon-${name}-bare, ${bareIconValues[name]})`, 'contain')
-}
-
-/** The arrow turned a whole number of quarter turns clockwise about the disc's centre, so every arrow is the same shape. */
-function arrow(quarterTurns: number): string[] {
-  return arrowRight.map(line => {
-    const points = line.map(([x, y]) => {
-      let point: [number, number] = [x, y]
-      for (let turn = 0; turn < quarterTurns; turn++) point = [badgeBox - point[1], point[0]]
-      return point
-    })
-    return `M${points.map(([x, y]) => `${x} ${y}`).join('L')}`
-  })
-}
-
-/**
- * Each badge's glyph, drawn for its badge rather than scaled from an icon set, so every glyph has the same stroke:
- * strokes (a dot is a stroke of no length) in the badge's own box, no transform, each placed so its ink's bounding
- * box, round caps and joins included, is centred on the disc's centre, (12, 12): the same margin on opposite sides,
- * so an arrow's head points the way it goes rather than being pulled back towards the centre by its weight. The
- * exception is `redeploy`, whose ring is concentric with the disc, its head left where the ring puts it. No glyph's
- * ink comes further than 8 from the centre. Drawn in Lucide's style.
- */
-const badgeGlyphs: Record<VariantIconName, readonly string[]> = {
-  added: ['M7.5 12H16.5', 'M12 7.5V16.5'],
-  removed: ['M7.5 12H16.5'],
-  // A tilde: one wave, its ends level and the same distance from the centre, as in the system fonts' tildes.
-  modified: ['M6.5 12.5C8.5 9 10.25 9.5 12 12S15.5 15 17.5 11.5'],
-  // A text cursor: renamed, a change to an item's name (moved is the arrow).
-  renamed: ['M9.5 7.5H14.5', 'M12 7.5V16.5', 'M9.5 16.5H14.5'],
-  moved: arrow(0),
-  upgraded: arrow(upwardTurns),
-  downgraded: arrow(1),
-  // The arrow with a head at each end: changed either way, beside upgraded and downgraded.
-  changed: ['M12 5.5V18.5', 'M8.5 9L12 5.5L15.5 9', 'M8.5 15L12 18.5L15.5 15'],
-  // A dashed line: replace, one item swapped for another. Three dashes 4 long, caps included, 2 apart, spanning 16.
-  replace: ['M12 5.375V6.625', 'M12 11.375V12.625', 'M12 17.375V18.625'],
-  // A ring arrow, clockwise: an arc of radius 5.25 about the disc's centre and, at twelve, an equilateral head of side
-  // 2.75 pointing along the ring's tangent, filled by its own stroke (so its corners are rounded uniformly).
-  redeploy: ['M17.153 10.995A5.25 5.25 0 1 1 12 6.75', 'M12 5.375L14.382 6.75L12 8.125Z'],
-  import: ['M12 7V13', 'M9 10L12 13L15 10', 'M8 17H16'],
-  read: ['M5.75 12C5.75 12 8 7.5 12 7.5S18.25 12 18.25 12S16 16.5 12 16.5S5.75 12 5.75 12Z', 'M11.995 12h.01'],
-  // A slash: blocked, a no-entry sign whose circle is its badge's disc.
-  blocked: ['M7.75 7.75L16.25 16.25'],
-  // A crack: breaking, the disc split by a jagged line, point-symmetric about the centre.
-  breaking: ['M12.7 3.875L10.3 8.344L14 10.781L10 13.219L13.7 15.656L11.3 20.125'],
 }
 
 /**

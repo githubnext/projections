@@ -40,10 +40,12 @@ Register all referenced schemas together when validating.
 | `extraction` | `https://schemas.projections.githubnext.com/extraction/v0.json` | Extractor stdout |
 | `extractor-request` | `https://schemas.projections.githubnext.com/extractor-request/v0.json` | Extractor stdin |
 | `definition` | `https://schemas.projections.githubnext.com/definition/v0.json` | Projection definition |
+| `conventions` | `https://schemas.projections.githubnext.com/conventions/v0.json` | [Conventions](contracts/conventions.md), a built-in's `inputs.conventions` |
 | `extraction-document` | `https://schemas.projections.githubnext.com/extraction-document/v0.json` | Saved extraction |
 | `comparison` | `https://schemas.projections.githubnext.com/comparison/v0.json` | Comparator output |
 | `comparison-document` | `https://schemas.projections.githubnext.com/comparison-document/v0.json` | Saved comparison |
 | `scenarios` | `https://schemas.projections.githubnext.com/scenarios/v0.json` | Authored renderer scenarios (`scenarios.json`) |
+| `renderer-source` | `https://schemas.projections.githubnext.com/renderer-source/v0.json` | A renderer package's own `renderer.json`: its manifest and where its output comes from ([say where a renderer's output comes from](guides/renderer-source.md)) |
 | `artifact` | `https://schemas.projections.githubnext.com/artifact/v2.json` (`v0.json` and `v1.json` still read) | [CI artifact](contracts/saved-documents.md#ci-artifacts) manifest, `projections.artifact.json` |
 | `rules` | `https://schemas.projections.githubnext.com/rules/v0.json` | [Structural rules](contracts/structural-rules.md), `<id>/rules.yaml` |
 | `rule-tests` | `https://schemas.projections.githubnext.com/rule-tests/v0.json` | [Rule tests](contracts/structural-rules.md#rule-tests), `<id>/rules.test.yaml` |
@@ -182,8 +184,13 @@ rules shared across all of them.
 - [Extractor request and execution](contracts/extractors.md) defines what an
   extractor receives, how the runner executes it, and how built-in extractors
   work.
+- [The extractor's environment](contracts/extractor-environment.md) lists the
+  variables an extractor process receives, by default and when granted.
 - [Projection definitions](contracts/definitions.md) documents the definition
   file format.
+- [Conventions](contracts/conventions.md) specifies `inputs.conventions`, the
+  convention options built-ins share: data and, where a built-in offers them,
+  CEL hooks, with the CEL environment those hooks see.
 - [Saved extractions and CI artifacts](contracts/saved-documents.md) covers
   saved extraction documents and CI artifact manifests.
 - [Comparisons](contracts/comparisons.md) specifies the comparison document, the
@@ -195,6 +202,11 @@ rules shared across all of them.
   exceptions and tests, outcomes and enforcement, and the verification document.
 - [Renderer frame protocol](contracts/renderer-frames.md) defines the message
   protocol between a host and a renderer iframe.
+- [Embedding bridge](contracts/embedding-bridge.md) defines the messages a page
+  that frames a self-contained Projections page exchanges with it: comment
+  markers, focus, selection and theme.
+- [Facts](contracts/facts.md) describes the .NET extractors' private format, the
+  facts their helper writes for their own code: not a Projections contract.
 
 ## Text with inline code
 
@@ -239,18 +251,22 @@ head's.
   trust.
 - A **comparator** never needs trust, because comparator files are declarative
   data executed inside a sandboxed interpreter.
-- A **custom renderer** bundle is repository code, so it always requires trust
-  (`rendererRequiresTrust`), whichever revision supplies it—the working tree,
-  `HEAD`, a base, a head, or the default branch—just like an extractor that runs
-  repository code. One grant (`--trust`) covers a projection's extractor and
-  renderer. Without trust, the host draws with the built-in renderer for the
-  extraction's schema and says why. Every host enforces this rule: the Inspector
-  and viewer, VS Code (where a trusted workspace passes `--trust`),
-  `show`/`compare --png`, the `screenshot` tool, and `check`'s renderer checks.
-  Because a renderer development server serves live package sources rather than
-  the committed bundle, the Inspector only connects to one with `--trust`.
-  Bundles referenced by a scenarios document follow
-  [the scenarios rule](contracts/scenarios.md).
+- A **custom renderer**, a bundle or a renderer package (`{source}`), is
+  repository code, so it always requires trust (`rendererRequiresTrust`),
+  whichever revision supplies it—the working tree, `HEAD`, a base, a head, or
+  the default branch—just like an extractor that runs repository code. One grant
+  (`--trust`) covers a projection's extractor and renderer. Without trust, the
+  host draws with the built-in renderer for the extraction's schema and says
+  why. Every host enforces this rule: the Inspector and viewer, VS Code (where a
+  trusted workspace passes `--trust`), `show`/`compare --png`, the `screenshot`
+  tool, and `check`'s renderer checks. Because a renderer development server
+  serves live package sources rather than the committed bundle, the Inspector
+  only connects to one with `--trust`. A renderer package's build command
+  (`renderer.json`'s `build`) runs repository code too, so it runs only with the
+  same grant, and only in the working tree: another revision's built renderer
+  isn't built locally, so the host draws that side with the built-in renderer
+  and says why (`rendererUnavailable`). Bundles referenced by a scenarios
+  document follow [the scenarios rule](contracts/scenarios.md).
 
 Renderer iframes run with `sandbox="allow-scripts"` and a content security
 policy that grants no origin (not even the host's) and sets

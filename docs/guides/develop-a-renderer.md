@@ -168,6 +168,13 @@ with or without React:
   with `rendererConfig({entry: 'src/main.ts', …})`. Nothing on this path imports
   React, keeping it out of your bundle.
 
+### Say where the output comes from in renderer.json
+
+A renderer can keep its manifest's fields in its own `renderer.json`, with the
+command that builds it (`build`) or the output that's already there (`output`),
+and name only the view or entry in `vite.config.ts`: see
+[Say where a renderer's output comes from](renderer-source.md).
+
 ## 1. Describe scenarios
 
 Create a `scenarios.json` file next to your renderer's `package.json`:
@@ -252,6 +259,11 @@ what broke and where), or skipped:
   otherwise with `useDrawnItem` or `useDrawnPart`. A renderer on the SDK alone
   calls `client.drawn({items, changes})` (see the
   [minimal template](../../examples/renderers/minimal/README.md)).
+- **Switching scope moves the picture** — When the host switches between the
+  Changes scope and All, what both draw moves to its new place rather than
+  jumping. Lists folded with the kit glide on their own; a picture the renderer
+  lays out itself moves with `useScopeMorph` (see
+  [scope switches](renderer-kit-scope-switches.md)).
 - **Every change shown in diff mode**, **unchanged items neutral in diff mode**,
   and **nothing clipped in diff mode** — Every changed entity must look
   distinctly different from an unchanged comparison, unchanged items must look
@@ -457,9 +469,10 @@ package; this layout is one you set up by hand from there:
     src/index.ts
   turn-cost/
     package.json          depends on "@my-renderers/shared": "*"
+    renderer.json         its manifest, and build: {command, output}
     vite.config.ts
     src/view.tsx          imports from '@my-renderers/shared'
-    dist/                 the bundle a definition names
+    dist/                 what its build writes, not committed
   blast-radius/
     …
 ```
@@ -493,10 +506,11 @@ comparison says when the other revision changed it.
 
 ```json
 "renderer": {
-  "bundle": ".github/projections/renderers/turn-cost/dist",
+  "source": ".github/projections/renderers/turn-cost",
   "sources": [
     ".github/projections/renderers/turn-cost/src",
     ".github/projections/renderers/turn-cost/package.json",
+    ".github/projections/renderers/turn-cost/renderer.json",
     ".github/projections/renderers/turn-cost/vite.config.ts",
     ".github/projections/renderers/shared/src",
     ".github/projections/renderers/shared/package.json",

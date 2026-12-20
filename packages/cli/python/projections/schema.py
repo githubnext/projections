@@ -70,6 +70,11 @@ Repository = TypedDict(
         # The enforced scope, repository-relative (the definition's own, resolved from its project): files outside it
         # are not listed and reads fail.
         "scope": list[str],
+        # The scope as the definition declares it (or its built-in's inputs imply it), repository-relative, with its
+        # globs as written rather than resolved against this revision: `scope` names only the paths a glob matches here.
+        # Present only when it holds a glob; otherwise it is `scope`. The SDKs check a subject anchor against both, so
+        # one a glob declares is absent at a revision without it rather than outside the scope.
+        "declaredScope": list[str],
         # Files under `root` that the definition's `execution.buildOutputs` matched, repository-relative: build output
         # the revision doesn't track (Git may ignore them), which the extractor lists and reads with the revision's own
         # files. Absent when the definition declares none.
@@ -443,6 +448,11 @@ ApiConstituent = TypedDict(
         "text": str,
         # The primitive it is, or a literal of it widens to, such as `string` or `undefined`; absent for other types.
         "primitive": str,
+        # The language's own array it is, as the compiler recognizes it, when its text writes it as one with its
+        # elements: `mutable` (TypeScript's `T[]`, written `Array<T>`) or `readonly` (`readonly T[]`, written
+        # `ReadonlyArray<T>`); absent for other types, including an array written by an alias's name and a type of the
+        # project's that has an array's name.
+        "array": Literal["mutable", "readonly"],
     },
     total=False,
 )

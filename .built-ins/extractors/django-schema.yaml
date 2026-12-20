@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/django-schema:
     library: [packages/extractors/django-models]
     entry: [packages/extractors/django-schema/src/lib.rs]

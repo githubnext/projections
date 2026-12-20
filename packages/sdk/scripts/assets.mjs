@@ -15,10 +15,10 @@ const faces = await readFile(new URL('fonts.css', sdk), 'utf8')
 if (!faces.includes("url('./vendor/fonts/")) throw new Error("The SDK's fonts.css no longer reads its fonts from ./vendor/fonts/")
 await writeFile(`${root}dist/renderer/fonts.css`, faces.replaceAll("url('./vendor/fonts/", "url('../../vendor/fonts/"))
 
-/** The kit stylesheet `name` with its partials (`styles/*.css`) inlined where it imports them. */
+/** The kit stylesheet `name` with its partials (`styles/*.css`, a generated one among them) inlined where it imports them. */
 async function inlined(name) {
   const entry = await readFile(new URL(name, kit), 'utf8')
-  const partials = /^@import '\.\/(styles\/[a-z-]+\.css)';\n/gmu
+  const partials = /^@import '\.\/(styles\/[a-z][a-z.-]*\.css)';\n/gmu
   const styles = (
     await Promise.all(entry.split(partials).map((part, index) => (index % 2 ? readFile(new URL(part, kit), 'utf8') : part)))
   ).join('')

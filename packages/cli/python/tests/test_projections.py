@@ -136,5 +136,12 @@ class ResultTest(unittest.TestCase):
             self.assertEqual(stdout.buffer.getvalue(), b"", "nothing is written")
 
 
+class CanonicalTest(unittest.TestCase):
+    def test_an_integer_too_large_for_a_float_is_an_infinity(self):
+        for value, named in [(10**400, "Infinity"), (-(10**400), "-Infinity")]:
+            with self.subTest(named=named), self.assertRaisesRegex(ValueError, f"JSON numbers are finite, not {named}$"):
+                projections.canonical_json({"n": value})
+
+
 if __name__ == "__main__":
     unittest.main()

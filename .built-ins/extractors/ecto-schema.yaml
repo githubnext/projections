@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/ecto-schema:
     library: [packages/extractors/ecto]
     entry: [packages/extractors/ecto-schema/src/lib.rs]

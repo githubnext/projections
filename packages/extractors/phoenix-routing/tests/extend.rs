@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's routing macros composed on top of
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's routing macros composed on top of
 //! the built-in's default composition, through the public library alone, without changing the built-in. Its macros
 //! are the example the README's "Extending" section shows.
 
-use projections_extractor_phoenix_routing::{Macro, PASS_EVALUATE, Pass, Passes, arguments, defaults, extract};
+use projections_extractor_phoenix_routing::{Macro, STAGE_EVALUATE, Stage, arguments, defaults, extract, pipeline::Pipeline};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -32,8 +32,8 @@ end
 
 /// The team's macros: `health_check` draws the health route every service has (its scope's `HealthController`), and `admin_scope path do … end` is a
 /// scope of the admin area's controllers that goes through the browser and admin pipelines.
-fn macros() -> Pass {
-    Pass::new("macros", |routing| {
+fn macros() -> Stage {
+    Stage::new("macros", |routing| {
         routing.dsl.define(
             "health_check",
             Macro::new(|evaluator, call, scope| {
@@ -64,18 +64,18 @@ fn macros() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().before(PASS_EVALUATE, [macros()])
+fn compose() -> Pipeline {
+    defaults().before(STAGE_EVALUATE, [macros()])
 }
 
-/// The entities `passes` draw of an application whose router is `ROUTER`, by ID.
-fn entities(passes: Passes) -> Map<String, Value> {
+/// The entities `pipeline` draw of an application whose router is `ROUTER`, by ID.
+fn entities(pipeline: Pipeline) -> Map<String, Value> {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir_all(root.path().join("lib/shop_web")).unwrap();
     fs::write(root.path().join("lib/shop_web/router.ex"), ROUTER).unwrap();
     let definition = json!({"id": "routes", "extractor": "phoenix-routes", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    let extraction = testing::extract(&cx, |cx| extract(cx, passes)).unwrap();
+    let extraction = testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap();
     extraction["entities"]
         .as_array()
         .unwrap()
@@ -121,38 +121,42 @@ fn arguments_are_only_a_macros_arguments() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "routes", "extractor": "phoenix-routes", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("routes", [macros()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `routes`") && error.contains("files, evaluate, entities"),
+        error.contains("a stage after `routes`")
+            && error.contains("phoenix-routes/files, phoenix-routes/evaluate, phoenix-routes/entities"),
         "{error}"
     );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "routes", "extractor": "phoenix-routes", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(
         &cx,
         defaults()
-            .before("files", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before(
+                "phoenix-routes/files",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("routes", [macros()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `routes`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `routes`, which it doesn't have"), "{error}");
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -162,7 +166,7 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

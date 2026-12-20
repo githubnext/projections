@@ -18,7 +18,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import {defineControls, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {FactGraph} from '../fact-graph.js'
 import {drawnKinds, withRelationships} from '../facts.js'
-import {architectureBoundaryKinds, architectureView, foldKey} from './collapse.js'
+import {architectureBoundaryKinds, architectureView, boundaryRows, foldKey} from './collapse.js'
 import {collapseLimit} from './limits.js'
 import {loneAliases, standIn, withoutLoneBoundaries} from './lone-boundaries.js'
 import {aspireSubtitle, conditionFields} from './conditions.js'
@@ -29,6 +29,7 @@ import {graphKindLabel} from '../kind-labels.js'
 import {useDossier, withSource} from './dossier-view.js'
 import {sourceLine} from './dossier-controls.js'
 import {architectureStatus, comparisonOf} from './reasons.js'
+import {routeMethod} from './route-method.js'
 
 const isSource = (entity: Entity, subtitle: string) => sourceLine(entity) === subtitle
 
@@ -164,7 +165,13 @@ export function ArchitectureRenderer(props: RendererProps) {
   const dossier = useDossier(whole, model, props.controls, view.synthetic, noun, locale, props.kindIcons)
   const phrase = use(DefinedFieldPhrases)
   const comparison = comparisonOf(props.init)
-  const describeStatus = useMemo(() => architectureStatus(phrase, comparison), [phrase, comparison])
+  const diffing = props.diff && props.comparing
+  const aspire = useMemo(() => model.entities.some(row => (row.after ?? row.before)?.kind === 'app-host'), [model])
+  const leading = aspire ? conditionFields : undefined
+  const describeStatus = useMemo(
+    () => architectureStatus(phrase, comparison, {diff: diffing, bodyless: boundaryRows(view.model), leading}),
+    [phrase, comparison, diffing, leading, view.model],
+  )
   const extraControls = useMemo(() => {
     const controls = [...(reach ? viewControls : []), ...(view.collapsible ? componentsControls : []), ...dossier.controls]
     return controls.length ? controls : undefined
@@ -218,7 +225,6 @@ export function ArchitectureRenderer(props: RendererProps) {
   )
   // The boundaries the presentation knows lead with their subject (`kindIcon`), and so does a summary card that names one;
   // so do an Aspire app model's resources.
-  const aspire = useMemo(() => model.entities.some(row => (row.after ?? row.before)?.kind === 'app-host'), [model])
   const kindIcon = useMemo(
     () => (entity: Entity) => {
       const card = view.cards.get(entity.id)
@@ -230,7 +236,7 @@ export function ArchitectureRenderer(props: RendererProps) {
     [view.cards, view.model, model, aspire, props.kindIcons],
   )
   // An Aspire resource's card says when it applies, unless the diff lists its condition's change (`aspireSubtitle`).
-  const diff = props.diff && props.comparing
+  const diff = diffing
   const source = props.controls.source === true
   const kindSubtitle = useMemo(
     () => withSource(aspire ? aspireSubtitle(model, diff) : undefined, source, view.synthetic),
@@ -274,9 +280,11 @@ export function ArchitectureRenderer(props: RendererProps) {
         kindSubtitle={kindSubtitle}
         band={dossier.band}
         describeStatus={describeStatus}
+        statusFit="fit"
         sourceSubtitle={source ? isSource : undefined}
-        leadingFields={aspire ? conditionFields : undefined}
+        leadingFields={leading}
         prose={prose}
+        method={routeMethod}
         compact={compact}
         synthetic={synthetic}
         syntheticAction={syntheticAction}

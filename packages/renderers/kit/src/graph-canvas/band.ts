@@ -1,7 +1,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {isCardIconName, type CardIconName} from '../card-icons.js'
-import {cardTextWidth, cardTextMetrics, cutText} from '../card-text.js'
-import {bandMetrics as m} from '../constants.js'
+import {cardTextWidth, cardTextMetrics, cutText, pillMethod, svgMethodWidth} from '../card-text.js'
+import {bandMetrics as m, svgMethodMetrics} from '../constants.js'
 
 /** Glyph and display group for each outside-system category. */
 export const systemCategories = {
@@ -66,10 +66,22 @@ export function architectureIcon(kind: string, icons?: ReadonlyMap<string, strin
   return isCardIconName(override) ? override : byKind.get(kind)
 }
 
+/** A band row's item. */
+export interface CardBandItem {
+  /** Its name, an identifier: what the row compares by, and shows. */
+  name: string
+  /** A muted word after it, such as its kind (`route`). */
+  note?: string
+  /** The glyph that leads its row in place of the row's own, when it is the item the row shows. */
+  icon?: CardIconName
+  /** The request method its name leads with (`GET` of `GET /api/orders/{id}`), drawn as a pill before the rest (`SvgHttpMethod`). */
+  method?: string
+}
+
 /** A band row: a group of named discs, or ordered identifiers with optional notes and glyphs. Supply the complete set on each side. */
 export type CardBandRow = {label: string; icon: CardIconName} & (
   | {discs: readonly GlyphDisc[]; empty: string}
-  | {items: readonly {name: string; note?: string; icon?: CardIconName}[]; more?: {singular: string; plural: string}}
+  | {items: readonly CardBandItem[]; more?: {singular: string; plural: string}}
 )
 
 /** A graph card's recessed section, between its ordinary content and status footer. */
@@ -82,6 +94,14 @@ interface Part {
   mark?: Mark
   note?: boolean
   discs?: (GlyphDisc & {mark: Mark})[]
+  /** The request method the text follows, drawn as a pill before it. */
+  method?: string
+}
+
+/** An item's name without the request method its pill draws (`pillMethod`); a method that stays text stays in it. */
+function withoutMethod(item: CardBandItem): string {
+  const method = pillMethod(item.method)
+  return method !== undefined && item.name.startsWith(`${method} `) ? item.name.slice(method.length + 1) : item.name
 }
 
 /** Compare membership before picking a representative or breaking a group across lines. */
@@ -125,7 +145,8 @@ function rowContent(
   const first = (row.more && items.find(item => item.mark)) ?? items[0]
   if (!first) return {icon, parts: []}
   const details = items.map(item => [item.mark, item.name].filter(Boolean).join(' ')).join(', ')
-  const parts: Part[] = [{text: first.name, mark: first.mark, details}]
+  const pilled = first.method !== undefined && withoutMethod(first) !== first.name
+  const parts: Part[] = [{text: withoutMethod(first), mark: first.mark, details, ...(pilled ? {method: first.method} : {})}]
   const rest = row.items.length - Number(first.mark !== 'removed')
   const notes = [first.note]
   if (rest > 0) {
@@ -134,6 +155,18 @@ function rowContent(
   }
   if (notes.some(Boolean)) parts.push({text: notes.filter(Boolean).join(' '), note: true})
   return {icon: first.icon ?? icon, parts}
+}
+
+/**
+ * A part as its row draws it: with its method's pill where the pill leaves its text some room
+ * (`svgMethodMetrics.pathLeast`), else with its method as part of its text.
+ */
+function pilledPart(part: Part, room: number, scale: number): Part {
+  if (part.method === undefined) return part
+  const pill = svgMethodWidth(part.method, scale) + svgMethodMetrics.gap
+  if (room - pill >= svgMethodMetrics.pathLeast * cardTextWidth('x', 'mono', scale)) return part
+  const {method, ...rest} = part
+  return {...rest, text: `${method} ${part.text}`}
 }
 
 /** Lay out complete bands for a diff or one revision. Each line reserves the same leading icon column. */
@@ -161,11 +194,14 @@ export function layoutBand(
     const content = rowContent(row, prior, compare, locale)
     let x = 0
     let leading = true
-    for (const part of content.parts) {
+    for (const given of content.parts) {
+      const part = pilledPart(given, room, scale)
       const style = part.note || part.discs ? 'prose' : 'mono'
       const advance = cardTextWidth('x', style, scale)
-      const text = cutText(part.text, Math.max(1, Math.floor((room - (part.discs ? m.disc + m.labelGap : 0)) / advance)))
-      const label = cardTextWidth(text, style, scale)
+      // A request method's pill leads its text, and takes its room (`SvgHttpMethod`).
+      const pill = part.method === undefined ? 0 : svgMethodWidth(part.method, scale) + svgMethodMetrics.gap
+      const text = cutText(part.text, Math.max(1, Math.floor((room - pill - (part.discs ? m.disc + m.labelGap : 0)) / advance)))
+      const label = pill + cardTextWidth(text, style, scale)
       const limit = Math.max(1, 1 + Math.floor((room - label - m.labelGap - m.disc) / m.stride))
       const discs = part.discs ?? []
       for (let start = 0; start < Math.max(1, discs.length); start += limit) {

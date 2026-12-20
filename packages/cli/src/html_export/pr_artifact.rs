@@ -5,13 +5,17 @@ use serde_json::Value;
 use super::{html_text, license_comment, title};
 use crate::{artifact, render};
 
+mod constants;
+
+use constants::MARK;
+
 /// Device pixels per CSS pixel of the stills the page shows (`PrArtifact::pictures`), sharp on high-density displays.
 pub const STILL_SCALE: f64 = 2.0;
 /// The stills' width, CSS px: the Artifacts tab's preview frame's, which the page's view spans.
 pub const STILL_WIDTH: u32 = 1066;
 /// The preview frame's height, CSS px, and what the view takes above its stage there: the toolbar, and a one-line
-/// notice band. The page keeps the notice naming the saved files in About this projection, so the one band it can
-/// count on is a custom renderer's, which a pull request artifact leaves out and says so.
+/// notice band. Routine provenance (which files were compared) is never a band, so the one band it can count on is a
+/// custom renderer's, which a pull request artifact leaves out and says so.
 const FRAME_HEIGHT: u32 = 817;
 const TOOLBAR_HEIGHT: u32 = 41;
 const NOTICE_BAND_HEIGHT: u32 = 39;
@@ -58,17 +62,20 @@ pub struct PrArtifact {
     pub pictures: Vec<(&'static str, Vec<u8>)>,
     /// The comparison in words, as the CLI prints it.
     pub summary: String,
+    /// Whether the page's opening comment starts with the Projections mark ([`MARK`]), drawn in text.
+    pub mark: bool,
 }
 
 impl PrArtifact {
-    /// The page for `document` with its still images: the comparison (or extraction) in words, as the CLI prints it.
-    pub fn of(document: &Value, pictures: Vec<(&'static str, Vec<u8>)>) -> Self {
+    /// The page for `document` with its still images: the comparison (or extraction) in words, as the CLI prints it,
+    /// its opening comment starting with the Projections mark when `mark` is set.
+    pub fn of(document: &Value, pictures: Vec<(&'static str, Vec<u8>)>, mark: bool) -> Self {
         let summary = if document["format"] == "projections.comparison" {
             render::comparison(document, &[])
         } else {
             render::extraction(document)
         };
-        Self { pictures, summary }
+        Self { pictures, summary, mark }
     }
 }
 
@@ -97,9 +104,9 @@ fn revision(extraction: &Value) -> Option<String> {
     })
 }
 
-/// The first thing GitHub's Code view shows of a pull request artifact: what the file is, for someone deciding
-/// whether to trust it.
-fn comment(document: &Value) -> String {
+/// The first thing GitHub's Code view shows of a pull request artifact: the Projections mark, when `mark` is set, then
+/// what the file is, for someone deciding whether to trust it.
+fn comment(document: &Value, mark: bool) -> String {
     let comparison = document["format"] == "projections.comparison";
     let projection = if comparison {
         &document["after"]["projection"]
@@ -116,9 +123,10 @@ fn comment(document: &Value) -> String {
     } else {
         revision(document).map(|revision| format!(", at {revision}")).unwrap_or_default()
     };
-    // `html_text` escapes `>`, so no text from the document can end the comment.
+    let mark = if mark { format!("{}\n\n", MARK.join("\n")) } else { String::new() };
+    // `html_text` escapes `>`, so no text from the document can end the comment, and the mark has no `--`.
     format!(
-        "<!--\nA Projections viewer, published as a pull request artifact: {name} (projection {id}){what}.\nMade with Projections {version}. It makes no network requests: everything it shows is in this file.\nMore: {HOMEPAGE}\n-->",
+        "<!--\n{mark}A Projections viewer, published as a pull request artifact: {name} (projection {id}){what}.\nMade with Projections {version}. It makes no network requests: everything it shows is in this file.\nMore: {HOMEPAGE}\n-->",
         name = html_text(name),
         id = html_text(id),
         what = html_text(&what),
@@ -173,7 +181,7 @@ body:has(> .projections-placeholder) .ph-loading {{ animation: projections-revea
 </body>
 </html>
 "#,
-        comment = comment(document),
+        comment = comment(document, artifact.mark),
         version = html_text(crate::VERSION),
         title = html_text(&title(document)),
         summary = html_text(&artifact.summary),
@@ -229,8 +237,9 @@ mod tests {
         let artifact = PrArtifact {
             pictures: vec![("light", vec![1]), ("dark", vec![2])],
             summary: "Added <x>".into(),
+            mark: true,
         };
-        let comment = comment(&document);
+        let comment = comment(&document, true);
         assert!(
             comment.contains("(projection deps), comparing commit aaaaaaaaaaaa with commit bbbbbbbbbbbb."),
             "{comment}"
@@ -245,6 +254,23 @@ mod tests {
         for after in ["<picture>", ".viewer{}", "<script"] {
             assert!(summary < html.find(after).unwrap(), "{after}");
         }
+    }
+
+    #[test]
+    fn the_opening_comment_starts_with_the_mark_unless_it_is_left_out() {
+        for line in MARK {
+            assert!(line.chars().count() <= constants::MARK_COLUMNS, "{line:?}");
+            assert_eq!(line.trim_end(), *line, "trailing spaces: {line:?}");
+            assert!(line.chars().all(|character| character == '#' || character == ' '), "{line:?}");
+        }
+        let document = json!({"projection": {"id": "deps"}, "provenance": {"revision": {"kind": "commit", "commit": "a".repeat(40)}}});
+        let marked = comment(&document, true);
+        let plain = comment(&document, false);
+        let text = plain.strip_prefix("<!--\n").unwrap();
+        assert!(text.starts_with("A Projections viewer"), "{plain}");
+        assert_eq!(marked, format!("<!--\n{}\n\n{text}", MARK.join("\n")));
+        // Only the comment's own delimiters: `--` anywhere else would end it.
+        assert_eq!(marked.matches("--").count(), 2, "{marked}");
     }
 
     #[test]

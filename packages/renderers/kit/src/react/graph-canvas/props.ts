@@ -1,7 +1,7 @@
 // The graph canvas's props, controls, pace and entity limit.
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import type {StatusPart} from '../../emphasis.js'
+import type {StatusFit, StatusPart} from '../../emphasis.js'
 import type {TransitionNode} from '../../graph-transition.js'
 import type {KindLineText} from '../../card-text.js'
 import type {CardMetrics} from '../../card-metrics.js'
@@ -73,6 +73,12 @@ export interface GraphCanvasProps extends RendererProps {
   /** Cards whose label is human language rather than an identifier (for example a summary card), drawn in sans. */
   prose?: ((entity: Entity) => boolean) | undefined
   /**
+   * The request method a card's label leads with (`GET` of `GET /api/orders/{id}`), drawn as the kit's pill
+   * (`SvgHttpMethod`) before the rest of the label; undefined for a card that isn't a route. Its label is measured with
+   * the pill's room (`methodLabel`), so its card is sized and its label wraps and cuts as it is drawn.
+   */
+  method?: ((entity: Entity) => string | undefined) | undefined
+  /**
    * Cards drawn compact (see `compactCard`): one quiet line, the card's icon, its label in the text font and its
    * expander, without a kind line or a status footer. For a card that stands for items with no change of their own,
    * such as a group of unchanged neighbours (`ScopeView.groups`), which can have no status to show. Asked of the row a
@@ -123,6 +129,11 @@ export interface GraphCanvasProps extends RendererProps {
   holdsChanges?: ((id: string) => boolean) | undefined
   /** The domain's wording of a row's change in its status footer and accessible name (see `StatusPart`). */
   describeStatus?: ((node: TransitionNode) => StatusPart[] | undefined) | undefined
+  /**
+   * How a card's status footer holds an explanation (`describeStatus`) wider than the card (`StatusFit`): cut short by
+   * default; `fit` widens the card for it, then breaks it between words onto two lines on a diff card.
+   */
+  statusFit?: StatusFit | undefined
   /**
    * Entity rows to bring forward, for example what depends on the selection:
    * other cards and relationships recede. `label` says what is highlighted,

@@ -32,6 +32,20 @@ test("a custom renderer's package and sources, as init --renderer custom scaffol
   assert.ok(!isRendererSource(whole, 'cards/dist/renderer.json'))
 })
 
+test("a renderer by its package: the package builds it, and its sources are the package's", () => {
+  const packaged = {id: 'c', extractor: 'x', renderer: {source: './cards/'}}
+  assert.equal(rendererPackage(packaged), 'cards')
+  assert.deepEqual(rendererSources(packaged), ['cards'])
+  assert.ok(isRendererSource(packaged, 'cards/renderer.json'))
+  assert.ok(isRendererSource(packaged, 'cards/src/view.tsx'))
+  assert.ok(!isRendererSource(packaged, 'cards/node_modules/react/index.js'))
+  assert.ok(!isRendererSource(packaged, 'elsewhere/view.tsx'))
+  // A package at the repository's root holds every file.
+  const root = {id: 'd', extractor: 'x', renderer: {source: '.'}}
+  assert.equal(rendererPackage(root), '.')
+  assert.ok(isRendererSource(root, 'src/view.tsx'))
+})
+
 test("the Renderer row's words", () => {
   assert.deepEqual(buildRow({phase: 'building', script: 'watch', package: 'cards'}).description, 'building')
   assert.equal(buildRow({phase: 'building'}).icon, 'loading~spin')

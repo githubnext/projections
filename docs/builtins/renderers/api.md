@@ -21,11 +21,13 @@ Use the API renderer to review changes to a public surface—a removed export, a
 new parameter, or a widened return type. Because it uses a compact list rather
 than a diagram, it stays readable even across hundreds of changes. It works the
 same way for TypeScript, Rust, Go, Swift, and .NET public APIs, as well as
-Rails, Phoenix and Laravel routes
+Rails, Phoenix, Laravel and NestJS routes
 ([`rails-routes`](../extractors/rails-routes.md),
 [`phoenix-routes`](../extractors/phoenix-routes.md),
-[`laravel-routes`](../extractors/laravel-routes.md)) and OpenAPI documents
-([`openapi-spec`](../extractors/openapi-spec.md)). Name the built-in
+[`laravel-routes`](../extractors/laravel-routes.md),
+[`nestjs-routes`](../extractors/nestjs-routes.md)), OpenAPI documents
+([`openapi-spec`](../extractors/openapi-spec.md)) and the surface of an MCP
+server ([`mcp-server`](../extractors/mcp-server.md)). Name the built-in
 [`api-compatibility`](../../../packages/comparators/api-compatibility/README.md)
 comparator (`"comparator": "api-compatibility"`) to classify each change using
 that ecosystem's compatibility rules.
@@ -49,8 +51,10 @@ Built-in extractors that use it by default:
 | [`rails-routes`](../extractors/rails-routes.md)                   | `api`                  |
 | [`phoenix-routes`](../extractors/phoenix-routes.md)               | `api`                  |
 | [`laravel-routes`](../extractors/laravel-routes.md)               | `api`                  |
+| [`nestjs-routes`](../extractors/nestjs-routes.md)                 | `api`                  |
 | [`openapi-spec`](../extractors/openapi-spec.md)                   | `api`                  |
 | [`graphql-schema`](../extractors/graphql-schema.md)               | `api`                  |
+| [`mcp-server`](../extractors/mcp-server.md)                       | `api`                  |
 
 <!-- end generated: extractors -->
 
@@ -59,16 +63,17 @@ Built-in extractors that use it by default:
 Declarations are grouped into sections, each a titled panel whose header starts
 with a muted icon for what it holds: **Routes** (a globe) holds an HTTP API's
 operations and webhooks (`openapi-spec`), a Rails application's routes
-(`rails-routes`), a Phoenix router's (`phoenix-routes`) or a Laravel
-application's routes and middleware (`laravel-routes`). The other declarations
-come next, with a code icon, titled **Components** when they are all an OpenAPI
-document's schemas, parameters and responses and **Declarations** otherwise.
-**Security schemes** (a key) come last. A nested declaration stays in its
-outermost container's section, so a schema's properties stay with the schema.
-The header also shows how many declarations the section lists: in the diff that
-includes removed ones, so it matches the rows. Past the 500 the view draws, it
-reads how many it draws of how many there are (`500 of 600`). A view with only
-one kind of declaration, such as a library's public API, has one section.
+(`rails-routes`), a Phoenix router's (`phoenix-routes`), a Laravel application's
+routes and middleware (`laravel-routes`) or a NestJS application's controllers'
+routes (`nestjs-routes`). The other declarations come next, with a code icon,
+titled **Components** when they are all an OpenAPI document's schemas,
+parameters and responses and **Declarations** otherwise. **Security schemes** (a
+key) come last. A nested declaration stays in its outermost container's section,
+so a schema's properties stay with the schema. The header also shows how many
+declarations the section lists: in the diff that includes removed ones, so it
+matches the rows. Past the 500 the view draws, it reads how many it draws of how
+many there are (`500 of 600`). A view with only one kind of declaration, such as
+a library's public API, has one section.
 
 Within a section, each declaration gets one row, sorted by ID. The left side
 shows the declaration's label in bold, with its qualified name underneath when
@@ -115,6 +120,29 @@ in the renderer kit's pill (`HttpMethod`), then its path; a cut name never cuts
 the method. The list caps at 500 declarations with a notice, but always draws
 every change with the declarations containing it, so truncation only drops
 unchanged rows.
+
+### An MCP server's surface
+
+An extraction whose metadata says it is an MCP server's (`ecosystem: "mcp"`, as
+[`mcp-server`](../extractors/mcp-server.md) writes it), or whose declarations
+are all tools, prompts, resources and resource templates, is drawn as a table
+per kind instead: **Tools**, **Prompts**, **Resources** and **Resource
+templates**, in that order, each a titled panel whose header totals the
+estimated tokens of its definitions. A row is a declaration: its name, in
+monospace, with its change at the end of the name's cell (an icon, its words in
+the tooltip, right-aligned so every row's icon forms one column); a tool's
+inputs or a prompt's arguments, one per line as `name?: type`; a resource's or
+template's URI and MIME type; its description; and its **Estimated tokens**. In
+a comparison, a declaration changed in place states every change inline: each
+input or argument added (`+`), removed (`−`) or changed (old struck through, an
+arrow, the new one), a word diff of its description, a line for each other field
+of its definition that changed (its title, annotations or output, old and new)
+and its estimated tokens old and new. With the `api-compatibility` comparator,
+the diff says each change's compatibility under its description: its level, as
+an icon and a word, and the reason. Breaking changes come first, and **Breaking
+only** narrows each table to them. The summary bar counts the tools, prompts,
+resources and templates, and the estimated tokens of every definition, with how
+much they grew or shrank.
 
 ## Options
 

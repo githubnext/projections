@@ -39,21 +39,23 @@
 .node-section text[data-change='removed'] {
   text-decoration: line-through;
 }
+/*
+ * A glyph disc is a chip (surface-chips.css): a fill in the hue of the band under it and a hairline, its glyph muted. A
+ * disc that is itself a change (a system the component newly reaches, or no longer does) is a change pill instead.
+ */
 .node-disc {
   color: var(--muted);
-}
-.node-disc > circle {
-  fill: var(--raised);
-  stroke: var(--border-emphasis);
 }
 .node-disc[data-change] {
   color: var(--pk-change-ink);
 }
-.node-disc[data-change] > circle {
+.node-disc[data-change] > .pk-svg-chip-fill {
   fill: var(--pk-region-fill);
+}
+.node-disc[data-change] > .pk-svg-chip-edge {
   stroke: var(--pk-region-edge);
 }
-.node-disc[data-change='removed'] > circle {
+.node-disc[data-change='removed'] > .pk-svg-chip-edge {
   stroke-dasharray: 3 2;
 }
 .node-disc .node-icon {

@@ -122,6 +122,9 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
     if let Some(inputs) = value.get("inputs") {
         let inputs = parse(&serde_json::to_string(inputs)?)?;
         object(&inputs, "inputs")?;
+        if let Some(id) = result["extractor"].as_str() {
+            super::builtin_inputs::check(id, &inputs, "")?;
+        }
         result["inputs"] = inputs;
     }
     if let Some(correspondence) = value.get("correspondence") {
@@ -138,16 +141,20 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
     Ok(result)
 }
 
-/// A definition's `renderer`: a built-in renderer's name, or a custom renderer bundle.
+/// A definition's `renderer`: a built-in renderer's name, a custom renderer's package (`source`), or its built bundle.
 fn normalized_renderer(value: &Value) -> Result<Value> {
-    Ok(if value["renderer"].is_string() {
-        json!(identifier(&value["renderer"], "projection.renderer")?)
-    } else {
-        fields(&value["renderer"], &["bundle", "sources"], "renderer")?;
-        let mut renderer = json!({"bundle": repository_path(&value["renderer"]["bundle"], "renderer.bundle")?});
-        sources(&value["renderer"], &mut renderer, "renderer")?;
-        renderer
-    })
+    let renderer = &value["renderer"];
+    if renderer.is_string() {
+        return Ok(json!(identifier(renderer, "projection.renderer")?));
+    }
+    let key = ["source", "bundle"]
+        .into_iter()
+        .find(|key| renderer.get(key).is_some())
+        .unwrap_or("bundle");
+    fields(renderer, &[key, "sources"], "renderer")?;
+    let mut normalized = json!({key: repository_path(&renderer[key], &format!("renderer.{key}"))?});
+    sources(renderer, &mut normalized, "renderer")?;
+    Ok(normalized)
 }
 
 /// A definition's `extractor`: a built-in extractor's ID, or a command.

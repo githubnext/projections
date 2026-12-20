@@ -1,4 +1,10 @@
-import {builtinComparator, type Definition, type ExtractionDocument, domainSchemas} from '@githubnext/projections-schemas'
+import {
+  builtinComparator,
+  customRendererPath,
+  type Definition,
+  type ExtractionDocument,
+  domainSchemas,
+} from '@githubnext/projections-schemas'
 import {rendererAccepts, type RendererEntry} from '@githubnext/projections-host'
 import {describeAccepts} from '@githubnext/projections-renderer-sdk/protocol'
 import type {PartOption} from '../parts/model.js'
@@ -109,7 +115,7 @@ export function rendererOptions(
       origin:
         typeof ownRenderer === 'string'
           ? `Built-in · ${ownRenderer}`
-          : `${ownRenderer.bundle}${policy.rendererDevServer ? ' · dev server' : ''}`,
+          : `${customRendererPath(ownRenderer)}${policy.rendererDevServer ? ' · dev server' : ''}`,
       group: 'Definition',
     },
     ...builtins
@@ -145,7 +151,7 @@ export function rendererOptions(
             {
               value: `custom:${item.id}`,
               label: `${item.title ?? item.id}'s renderer`,
-              origin: item.renderer.bundle,
+              origin: customRendererPath(item.renderer),
               group: 'In this repository',
             },
           ],

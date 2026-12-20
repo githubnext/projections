@@ -83,13 +83,14 @@ const MAX_TABLES: usize = 16;
 const LISTED_IMPORTS: usize = 5;
 
 const INPUT_FIELDS: [&str; 5] = ["protocolVersion", "before", "after", "baseline", "options"];
-const COMPARISON_FIELDS: [&str; 7] = [
+const COMPARISON_FIELDS: [&str; 8] = [
     "protocolVersion",
     "changes",
     "steps",
     "order",
     "reverseSteps",
     "variation",
+    "groups",
     "metadata",
 ];
 
@@ -127,6 +128,9 @@ pub const RULES_ENFORCE_EXPORT: &str = "projections_rules_enforce";
 pub const RULES_RECORD_EXPORT: &str = "projections_rules_record";
 /// The rules interpreter's export that runs structural rules' tests.
 pub const RULES_TEST_EXPORT: &str = "projections_rules_test";
+/// The rules interpreter's export that evaluates an extractor's hook, which
+/// extractors run natively: it holds the module to their results.
+pub const RULES_HOOK_EXPORT: &str = "projections_rules_hook";
 
 /// Fuel for a rules comparison. The rules interpreter spends most of its
 /// time allocating, which the interpreter runs slowly; a limit-sized

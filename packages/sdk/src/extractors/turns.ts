@@ -1,6 +1,6 @@
 // The TypeScript helper's sources call one compiler at a time, the one last selected (selectTypeScript), and nestjs-di
 // loads an application into the process (its module hooks and working directory), so each analysis, and each run of
-// effect-di's passes, takes its turn, whichever library starts it: two never interleave, even for projects on
+// effect-di's stages, takes its turn, whichever library starts it: two never interleave, even for projects on
 // different TypeScript releases.
 let queue: Promise<unknown> = Promise.resolve()
 

@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.8.0/docs/agents/install.md.
+1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.10.0/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -707,6 +707,12 @@ missing path in `missingInputs` when the subject doesn't exist.
   extractor puts in `data`, unless the definition reads the field (`sizeBy`)
   or declares it `volatile`; a sweep that marks the projection `noisy` is the
   other sign.
+- **Model the root change.** When one shared helper gains a caller, that is
+  one changed relationship, not a derived "new path" on every route through
+  the helper. Comparisons group genuinely identical changes (the same call
+  added to 40 routes is one group that viewers draw as one card), but grouping
+  only draws repetition compactly: it never makes up for an extraction that
+  repeats one change many times.
 - **Deterministic**: the same revision must give the same extraction. Sort
   output (`result()` does); never read the clock, the network, random numbers or the
   environment. `projections check` reruns it and warns, naming what varied.
@@ -845,7 +851,7 @@ and the kit declares the ones it implements.
 ```sh
 cd .github/projections/<id>/renderer
 npm install
-npm run build        # writes dist/index.html and dist/renderer.json; commit dist/
+npm run build        # writes dist/ (never committed); --trust runs it for you
 npx playwright install chromium   # once
 npm test             # builds, then runs the renderer checks on every scenario; keep them passing
 npm run workbench    # for the person: the scenarios and checks in a browser
@@ -1187,7 +1193,9 @@ and CEL expressions (its comparator rules) over the default comparator, run sand
 randomness). `identity` passes pair items the default matching left
 unmatched (by a `key`, or the IDs items `claims`); `classify` writes a
 `summary` and an `annotation` per change; `steps` ranks steps (`rank`) or
-gathers changes into new ones (`add`); `metadata` adds values. Expressions
+gathers changes into new ones (`add`); `groups` tightens which identical
+changes are drawn as one (`where` keeps a change apart, `key` splits a group,
+`summary` says what a group shares), never loosens it; `metadata` adds values. Expressions
 see `before`, `after`, `options` and `baseline`; `change.varied` lists the
 volatile values that differ (`{path, within, generated, because}`, `[]` when none;
 `generated.only(change, ['model'])` finds model-only regenerations), and changes
@@ -1242,6 +1250,7 @@ cases:
 
 Prefer partial expectations that say what the comparator is for: `order`,
 `steps` (every step, with the `kind`, `summary` and `changes` you list),
+`groups` (every group, with the `summary` and `changes` you list),
 `changes` (each selects one change by `item` or `id`), `count`, a subset of
 `metadata`, or `error`. Add `snapshot: snapshots/<name>.json` for regression
 over the whole comparison; `projections check -p <id> --update` writes it.
@@ -1314,8 +1323,9 @@ https://github.com/githubnext/projections/blob/main/docs/contracts/structural-ru
 }
 ```
 
-A custom renderer is `{"bundle": ".github/projections/<id>/renderer/dist",
-"sources": [...]}`; a custom comparator is the comparator file's path,
+A custom renderer is `{"source": ".github/projections/<id>/renderer",
+"sources": [...]}`, its package, whose `renderer.json` gives its manifest and
+`build: {command, output}` (or `output`, already built); a custom comparator is the comparator file's path,
 `".github/projections/<id>/comparator.yaml"`, or `{"file": ..., "options":
 {...}}` with options (an object without `file` is the default comparator).
 Comparator files are named `comparator.yaml` or end in `.comparator.yaml`.
@@ -1332,8 +1342,11 @@ definition directory is the environment file, never a definition.
 - `requires --trust`: the projection runs repository code; add `--trust`.
 - Extractor errors include its exit status and stderr; run it directly as
   above.
-- `Renderer bundle ... must contain index.html`: build the renderer
-  (`npm run build` in its package).
+- `Renderer bundle ... must contain index.html`, or the renderer `didn't
+  build`: build it (`npm run build` in its package) and fix what it reports;
+  with `--trust` the CLI runs `renderer.json`'s `build` itself.
+- A definition naming `{"bundle": "<dir>/dist"}`: `projections migrate` names
+  the package instead and writes its `renderer.json`.
 - `projections validate FILE` checks a saved extraction or comparison.
 - `projections doctor` lists what this checkout is missing, running nothing.
 - `uses the flat projection layout, which is deprecated`: run

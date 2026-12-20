@@ -13,12 +13,12 @@ built-in is this crate's default composition:
 projections_extractor_bundler::extract(cx, projections_extractor_bundler::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_bundler::main(defaults().after(PASS_GRAPH, [ownership()]))
+    projections_extractor_bundler::main(defaults().after(STAGE_GRAPH, [ownership()]))
 }
 ```
 
@@ -54,46 +54,46 @@ serde_json = "1"
   `manifest(path)` is the Gemfile a lockfile locks, and
   `inside(directory, path)` says whether a `PATH` gem is the project's own.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Database` passes share: the extractor's
+A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the `subject` (`Subject::Lockfile` or `Subject::Gemspec`, with
 its path), the `lockfile` or `gemspec` read, the `gems` drawn, and the
 `entities`, `relationships` and `metadata`. `database.locked(id)` is the `Spec`
 and `Source` a locked gem's entity is drawn from. `defaults()` is, in order:
 
-| Pass    | What it does                                                                                                               |
-| ------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `files` | Chooses the subject: `inputs.lockfile`, the default lockfile, or the gemspec of a gem that tracks none (`inputs.gemspec`). |
-| `read`  | Reads the subject's lockfile or gemspec.                                                                                   |
-| `graph` | Draws the project, each gem and what depends on what.                                                                      |
+| Stage                        | What it does                                                                                                               |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `bundler-dependencies/files` | Chooses the subject: `inputs.lockfile`, the default lockfile, or the gemspec of a gem that tracks none (`inputs.gemspec`). |
+| `bundler-dependencies/read`  | Reads the subject's lockfile or gemspec.                                                                                   |
+| `bundler-dependencies/graph` | Draws the project, each gem and what depends on what.                                                                      |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Change what was read before `graph`; annotate the gems after it. `extract` sorts
-the entities and relationships by ID, so a pass may add them in any order. A
-revision without a lockfile or a gemspec has no subject, and its extraction is
-absent.
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Change what was read before `graph`; annotate
+the gems after it. `extract` sorts the entities and relationships by ID, so a
+stage may add them in any order. A revision without a lockfile or a gemspec has
+no subject, and its extraction is absent.
 
 The built-in's IDs are `project-root`, `package:<name>` (or
 `package:<name>@<version>` for two versions of one name) and
-`<kind>:<from>:<to>` for relationships. Items a pass adds use a prefix of their
+`<kind>:<from>:<to>` for relationships. Items a stage adds use a prefix of their
 own (`team:`, say), so they never collide with the built-in's.
 
 ## Extending
 
 A team that publishes its own gems on a private gem server, and records which
 team owns each one, wants a review to show when a change touches them. The
-built-in draws them like any other gem. This pass marks every gem locked from
+built-in draws them like any other gem. This stage marks every gem locked from
 the team's server as internal, with its owner from a tracked `.gem-owners` file:
 
 ```rust
-use projections_extractor_bundler::{PASS_GRAPH, Pass, defaults};
+use projections_extractor_bundler::{STAGE_GRAPH, Stage, defaults};
 use serde_json::json;
 use std::collections::BTreeMap;
 
-fn ownership() -> Pass {
-    Pass::new("acme-ownership", |database| {
+fn ownership() -> Stage {
+    Stage::new("acme-ownership", |database| {
         // Only a lockfile locks gems from a server; a revision without one (before the project) is left as it is.
         if database.lockfile.is_none() {
             return Ok(());
@@ -125,12 +125,12 @@ fn ownership() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_bundler::main(defaults().after(PASS_GRAPH, [ownership()]))
+    projections_extractor_bundler::main(defaults().after(STAGE_GRAPH, [ownership()]))
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes this pass on top of the default and checks that the team's
+test: it composes this stage on top of the default and checks that the team's
 gems carry their owner while every other gem, relationship and the metadata are
 the built-in's.
 

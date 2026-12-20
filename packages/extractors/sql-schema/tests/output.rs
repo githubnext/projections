@@ -72,6 +72,13 @@ fn every_fixture_and_input_writes_its_golden_output() {
     check("library-v2", &fixtures.join("library/v2"), json!({}));
     check("warehouse", &fixtures.join("warehouse"), json!({}));
     check("renames", &fixtures.join("renames"), json!({}));
+    // A misspelt ADD COLUMN and type, reported as columns of unknown types; then those the database has named.
+    check("orders", &fixtures.join("orders"), json!({}));
+    check(
+        "orders-types",
+        &fixtures.join("orders"),
+        json!({"types": ["varchr", "public.oops"]}),
+    );
     // Chosen rather than discovered: the dialect, the layout and tables left out.
     check(
         "catalog-inputs",
@@ -102,4 +109,50 @@ fn a_repository_without_sql_is_absent_and_one_with_several_schemas_asks_for_one(
         "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: api/schema.sql\n  - engine: mysql\n    schema: worker/schema.sql\n",
     );
     check("sqlc-several", root.path(), json!({}));
+}
+
+/// The unknown columns `schema.sql` with `inputs` has, by `table.column type`.
+fn unknown_types(sql: &str, inputs: Value) -> Vec<String> {
+    let root = tempfile::tempdir().unwrap();
+    write(root.path(), "schema.sql", sql);
+    let files = repository_files(root.path()).unwrap();
+    let definition = json!({"id": "subject", "extractor": EXTRACTOR, "inputs": inputs});
+    let cx = testing::context(root.path(), definition).with_files(files);
+    let extraction = testing::extract(&cx, collect).unwrap();
+    extraction["metadata"]["unknownTypes"]
+        .as_array()
+        .map(|columns| {
+            columns
+                .iter()
+                .map(|u| {
+                    format!(
+                        "{}.{} {}",
+                        u["table"].as_str().unwrap(),
+                        u["column"].as_str().unwrap(),
+                        u["type"].as_str().unwrap()
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[test]
+fn syntax_other_dialects_share_doesnt_turn_the_type_check_on() {
+    // SQL Server's, SQLite's and Redshift's DDL with `DOUBLE PRECISION` is detected as PostgreSQL, but nothing only
+    // PostgreSQL writes shows it, so its types aren't checked.
+    for sql in [
+        "CREATE TABLE t (a sysname, b double precision);",
+        "CREATE TABLE t (a something, b double precision);",
+        "CREATE TABLE `t` (`a` something);",
+    ] {
+        assert_eq!(unknown_types(sql, json!({})), Vec::<String>::new(), "{sql}");
+    }
+    // A signal only PostgreSQL writes, or the dialect chosen, checks them.
+    let typo = "CREATE TABLE t (a varchr(20), b double precision);";
+    assert_eq!(
+        unknown_types(&format!("{typo} CREATE TABLE u (b jsonb);"), json!({})),
+        ["t.a varchr"]
+    );
+    assert_eq!(unknown_types(typo, json!({"dialect": "postgresql"})), ["t.a varchr"]);
 }

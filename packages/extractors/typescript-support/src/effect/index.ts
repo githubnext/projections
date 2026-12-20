@@ -1,5 +1,5 @@
 // The TypeScript loader and the Effect facts effect-di reads, which `@githubnext/projections-sdk/extractors/effect-di`
-// (packages/sdk/src/extractors/effect-di) composes into its passes and publishes. Internal: the SDK bundles it.
+// (packages/sdk/src/extractors/effect-di) composes into its stages and publishes. Internal: the SDK bundles it.
 export {selectTypeScript} from '../compiler.js'
 export {ExtractorFailure, failureOf} from '../report.js'
 export type {Diagnostic, Warned} from '../report.js'

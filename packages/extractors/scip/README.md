@@ -13,12 +13,12 @@ built-in is this crate's default composition:
 projections_extractor_scip::extract(cx, projections_extractor_scip::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_scip::main(defaults().after(PASS_DOCUMENTS, [generated()]))
+    projections_extractor_scip::main(defaults().after(STAGE_DOCUMENTS, [generated()]))
 }
 ```
 
@@ -51,54 +51,55 @@ serde_json = "1"
   IDs the built-in draws them with.
 
 The built-in's entity IDs start with `file:`, and its relationship IDs with
-`references:`. An item a pass adds uses an ID prefix of its own (`component:`),
+`references:`. An item a stage adds uses an ID prefix of its own (`component:`),
 so it never collides with the built-in's.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Database` passes share: the extractor's
+A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), `inputs.root` (`prefix`), the `index`, where it came from
 (`source`) and whether an indexer `generated` it, whether it is `present`, the
 `documents` and those `excluded`, the `definitions`, the `connections` and the
 `external_references`, and the `entities`, `relationships` and `metadata`.
 `defaults()` is, in order:
 
-| Pass          | What it does                                                                                    |
-| ------------- | ----------------------------------------------------------------------------------------------- |
-| `index`       | Reads `inputs.index`, or runs `inputs.indexer` with trust.                                      |
-| `documents`   | Keeps each document of a file the revision has; a committed index naming another file fails.    |
-| `definitions` | Finds the files that define each symbol that isn't local.                                       |
-| `references`  | Connects each file to the files whose definitions it refers to; counts the external references. |
-| `graph`       | Draws each connected file, and its references to each other file.                               |
+| Stage                              | What it does                                                                                    |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `scip-file-references/index`       | Reads `inputs.index`, or runs `inputs.indexer` with trust.                                      |
+| `scip-file-references/documents`   | Keeps each document of a file the revision has; a committed index naming another file fails.    |
+| `scip-file-references/definitions` | Finds the files that define each symbol that isn't local.                                       |
+| `scip-file-references/references`  | Connects each file to the files whose definitions it refers to; counts the external references. |
+| `scip-file-references/graph`       | Draws each connected file, and its references to each other file.                               |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Leave documents out after `documents`; change the connections after
-`references`; annotate or add entities and relationships after `graph`.
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Leave documents out after `documents`; change
+the connections after `references`; annotate or add entities and relationships
+after `graph`.
 
 ## Extending
 
 A team's codegen writes `__generated__/` files, which nobody reviews, and its
-files belong to components under `src/`. These passes leave the generated files
+files belong to components under `src/`. These stages leave the generated files
 out, so their references aren't drawn, and draw each component around its files:
 
 ```rust
-use projections_extractor_scip::{PASS_DOCUMENTS, PASS_GRAPH, Pass, defaults, file_id};
+use projections_extractor_scip::{STAGE_DOCUMENTS, STAGE_GRAPH, Stage, defaults, file_id};
 use projections_extractor_sdk::{key, relationship};
 use serde_json::json;
 use std::collections::BTreeSet;
 
 /// The team's codegen writes `__generated__/` files, which nobody reviews.
-fn generated() -> Pass {
-    Pass::new("generated", |database| {
+fn generated() -> Stage {
+    Stage::new("generated", |database| {
         database.documents.retain(|file, _| !file.contains("/__generated__/"));
         Ok(())
     })
 }
 
 /// Each directory under `src/` is a component, drawn around its files.
-fn components() -> Pass {
-    Pass::new("components", |database| {
+fn components() -> Stage {
+    Stage::new("components", |database| {
         let mut drawn = BTreeSet::new();
         for file in database.connections.keys().flat_map(|(from, to)| [from, to]) {
             let Some((component, _)) = file.strip_prefix("src/").and_then(|rest| rest.split_once('/')) else { continue };
@@ -116,13 +117,13 @@ fn components() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    let passes = defaults().after(PASS_DOCUMENTS, [generated()]).after(PASS_GRAPH, [components()]);
-    projections_extractor_scip::main(passes)
+    let pipeline = defaults().after(STAGE_DOCUMENTS, [generated()]).after(STAGE_GRAPH, [components()]);
+    projections_extractor_scip::main(pipeline)
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes these passes on top of the default and checks that the
+test: it composes these stages on top of the default and checks that the
 generated file and its references are gone (references to what it defines now
 count as external), that each component contains its files, and that the
 extraction is otherwise the built-in's.

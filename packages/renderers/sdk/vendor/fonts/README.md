@@ -40,11 +40,11 @@ are not Mona Sans or Monaspace, and are not endorsed by their authors.
 
 Freezing a stylistic set makes its alternates the font's only forms of the
 characters it covers: each character maps to the alternate, the font's
-substitutions (ligatures such as `fl`, the decomposition of `ﬂ`, Catalan `l·l`)
-read and write the alternate, and the default forms are removed. The alternates
-keep their own spacing and kerning. So they draw everywhere text does, canvas
-measurement included, with no `font-feature-settings`. The chosen sets are
-listed in one place, `DEFAULT_ALTERNATES` in `scripts/fonts.py`.
+substitutions (ligatures such as `fl`, splitting `ﬂ` into `f` `l`, Catalan
+`l·l`) read and write the alternate, and the default forms are removed. The
+alternates keep their own spacing and kerning. So they draw everywhere text
+does, canvas measurement included, with no `font-feature-settings`. The chosen
+sets are listed in one place, `DEFAULT_ALTERNATES` in `scripts/fonts.py`.
 
 `scripts/fonts.py` writes this directory from the pinned upstream files; with
 the fontTools, Brotli and uharfbuzz versions `scripts/fonts-requirements.txt`

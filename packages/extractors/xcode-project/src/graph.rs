@@ -41,7 +41,7 @@ pub fn build(targets: &[Target], pins: &[Pin], projects: &[String], imports: boo
             modules.entry(module.as_str()).or_default().push(target);
         }
     }
-    // Only targets drawn are ends of a relationship: a pass may leave out a target another depends on or links.
+    // Only targets drawn are ends of a relationship: a stage may leave out a target another depends on or links.
     let drawn: BTreeSet<&str> = targets.iter().map(|target| target.id.as_str()).collect();
     let mut entities = Vec::new();
     let mut relationships = Vec::new();

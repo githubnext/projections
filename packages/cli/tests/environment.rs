@@ -320,7 +320,7 @@ fn sweep_proposal(root: &Path, cache: &Path, trust: bool, projections: &[&str]) 
             changes,
             cache: &projections_cli::sweep::Cache::default(),
             concurrency: 1,
-            stop_early: false,
+            stop_early: projections_cli::sweep::StopEarly::Never,
             reuse: None,
             sampling: None,
         },
@@ -821,7 +821,7 @@ fn a_toolchain_on_another_commit_runs_in_a_prepared_reused_worktree() {
     assert_eq!(listed[0]["strategy"], "worktree");
     assert_eq!(listed[0]["prepared"][0]["status"], "succeeded");
     // Cleaning removes it and its Git worktree registration.
-    assert_eq!(projections_cli::workspaces::clean(&runner).unwrap(), ["worktree-0"]);
+    assert_eq!(projections_cli::workspaces::clean(&runner).unwrap().removed, ["worktree-0"]);
     assert!(!root.exists());
     assert!(!git(repository.path(), &["worktree", "list"]).contains("worktree-0"));
 }
@@ -958,8 +958,105 @@ fn concurrent_runs_never_share_a_workspace() {
     assert!(third.root.to_string_lossy().contains("worktree-0"));
     let listed = projections_cli::workspaces::list(&runner).unwrap();
     assert!(listed.iter().all(|workspace| workspace["busy"] == true));
-    // A busy workspace is never removed.
-    assert!(projections_cli::workspaces::clean(&runner).unwrap().is_empty());
+    // A busy workspace is never removed, and clean says why.
+    let cleaned = projections_cli::workspaces::clean(&runner).unwrap();
+    assert!(cleaned.removed.is_empty());
+    assert_eq!(cleaned.kept.len(), 2, "{cleaned:?}");
+    assert!(cleaned.kept.iter().all(|kept| kept.reason.contains("using")), "{cleaned:?}");
+}
+
+#[test]
+fn clean_keeps_a_workspace_whose_recorded_extractor_it_cant_confirm_and_says_why() {
+    use std::os::unix::{fs::PermissionsExt, process::CommandExt};
+    let repository = Repository::new(INSTALL, true);
+    let head = git(repository.path(), &["rev-parse", "HEAD"]);
+    let runner = repository.runner(true);
+    let lease = projections_cli::workspaces::lease(&runner, &head, Strategy::Worktree, None).unwrap();
+    let running = lease.running.clone();
+    drop(lease);
+    // A live group recorded without its leader's start: it can't be confirmed as a killed run's extractor.
+    let mut other = Command::new("sleep").arg("30").process_group(0).spawn().unwrap();
+    fs::create_dir(&running).unwrap();
+    fs::set_permissions(&running, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::write(running.join(other.id().to_string()), "").unwrap();
+    let cleaned = projections_cli::workspaces::clean(&runner).unwrap();
+    let untouched = other.try_wait().unwrap().is_none();
+    other.kill().unwrap();
+    other.wait().unwrap();
+    assert!(untouched);
+    assert!(cleaned.removed.is_empty(), "{cleaned:?}");
+    assert_eq!(cleaned.kept.len(), 1, "{cleaned:?}");
+    assert_eq!(cleaned.kept[0].name, "worktree-0");
+    assert!(cleaned.kept[0].reason.contains("can't confirm"), "{cleaned:?}");
+    assert!(running.exists());
+}
+
+/// A CLI killed with SIGKILL releases its workspace, but its extractor's process group keeps running: the next run
+/// there stops that group before it reuses the workspace.
+#[test]
+fn a_killed_runs_extractor_is_stopped_before_its_workspace_is_reused() {
+    let repository = Repository::new(INSTALL, false);
+    let marks = tempfile::tempdir().unwrap();
+    // The first run's extractor leads a group with a child that beats until stopped; the next says if it still beats.
+    let script = format!(
+        r#"cat > /dev/null
+if [ ! -e "$MARKS/leader" ]; then
+  (while :; do echo beat >> "$MARKS/beats"; sleep 0.05; done) &
+  echo $$ > "$MARKS/leader"
+  wait
+fi
+before=$(wc -l < "$MARKS/beats"); sleep 0.3; after=$(wc -l < "$MARKS/beats")
+if [ "$before" = "$after" ]; then echo gone; else echo alive; fi > "$MARKS/seen"
+printf '%s' '{EXTRACTION}'"#
+    );
+    fs::write(
+        repository.path().join(".projections/orphan.json"),
+        serde_json::to_vec(
+            &json!({"id":"orphan","renderer":"graph","extractor":{"command":["/bin/sh","-c",script]},
+            "execution":{"environment":["MARKS"]}}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let first = commit(repository.path());
+    fs::write(repository.path().join("src.txt"), "second").unwrap();
+    commit(repository.path());
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(["show", &first, "-p", "orphan", "--trust", "--json", "--workspace", "worktree"])
+            .current_dir(repository.path())
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PROJECTIONS_CACHE_DIR", repository.cache.path())
+            .env("MARKS", marks.path())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap()
+    };
+    let beats = || {
+        fs::read_to_string(marks.path().join("beats"))
+            .map(|text| text.lines().count())
+            .unwrap_or(0)
+    };
+    let mut killed = run();
+    let start = Instant::now();
+    while beats() < 3 {
+        assert!(killed.try_wait().unwrap().is_none(), "the run ended before its extractor started");
+        assert!(start.elapsed() < Duration::from_secs(60), "the extractor never started");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(unsafe { libc::kill(killed.id() as i32, libc::SIGKILL) }, 0);
+    killed.wait().unwrap();
+    let leader: i32 = fs::read_to_string(marks.path().join("leader")).unwrap().trim().parse().unwrap();
+    assert_eq!(unsafe { libc::kill(-leader, 0) }, 0, "the extractor's group ended with the run");
+    let output = run().wait_with_output().unwrap();
+    // Never leave the group running, whatever happened.
+    unsafe { libc::kill(-leader, libc::SIGKILL) };
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert_eq!(fs::read_to_string(marks.path().join("seen")).unwrap().trim(), "gone");
+    let after = beats();
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(beats(), after, "the killed run's extractor still beats");
 }
 
 #[test]
@@ -1573,4 +1670,114 @@ fn a_package_manager_missing_from_path_is_named_once_with_how_to_get_it() {
     let (stdout, _) = run(&["doctor"]);
     assert_eq!(stdout.matches(missing).count(), 1, "{stdout}");
     assert!(!stdout.contains("Nothing is missing."), "{stdout}");
+}
+
+/// A leased workspace keeps the packages it installed for one commit between runs. A later commit whose lockfile
+/// matches the working tree's borrows the working tree's packages, so its extractor loads those, not the ones left
+/// from the earlier install, which Node would otherwise resolve first.
+#[test]
+fn a_borrowing_run_loads_the_working_trees_packages_not_another_commits_install() {
+    use std::os::unix::fs::PermissionsExt;
+    let Ok(node) = Command::new("sh").args(["-c", "command -v node"]).output() else {
+        return;
+    };
+    let node = String::from_utf8(node.stdout).unwrap();
+    if node.trim().is_empty() {
+        eprintln!("skipped: node is not on PATH");
+        return;
+    }
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path();
+    git(path, &["init", "--template=", "--quiet"]);
+    fs::create_dir_all(path.join(".github/projections")).unwrap();
+    fs::write(
+        path.join(".github/projections/probe.json"),
+        r#"{"id":"probe","renderer":"graph","extractor":{"command":["node","probe.mjs"]}}"#,
+    )
+    .unwrap();
+    fs::write(
+        path.join(".github/projections/environment.json"),
+        r#"{"format":"projections.environment","version":0,"workspace":{"strategy":"worktree"}}"#,
+    )
+    .unwrap();
+    fs::write(
+        path.join("probe.mjs"),
+        "import {version} from 'dep'\nimport {readFileSync} from 'node:fs'\nreadFileSync(0)\n\
+         process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', \
+         entities: [{id: 'dep', kind: 'package', label: version}], relationships: []}))\n",
+    )
+    .unwrap();
+    fs::write(path.join(".gitignore"), "node_modules/\n").unwrap();
+    fs::write(path.join("package.json"), r#"{"name":"probe","packageManager":"yarn@4.5.0"}"#).unwrap();
+    // Installing a lockfile writes a package `dep` whose version is the lockfile's last line.
+    let install = |directory: &Path| {
+        let dep = directory.join("node_modules/dep");
+        fs::create_dir_all(&dep).unwrap();
+        let version = fs::read_to_string(directory.join("yarn.lock")).unwrap();
+        let version = version.lines().last().unwrap().trim_start_matches("# ");
+        fs::write(dep.join("package.json"), r#"{"name":"dep","type":"module","main":"index.js"}"#).unwrap();
+        fs::write(dep.join("index.js"), format!("export const version = '{version}'\n")).unwrap();
+    };
+    let mut commits = Vec::new();
+    for version in ["installed", "borrowed"] {
+        fs::write(path.join("yarn.lock"), format!("__metadata:\n  version: 8\n# {version}\n")).unwrap();
+        commits.push(commit(path));
+    }
+    // The working tree is a later commit with the same lockfile, its packages installed.
+    fs::write(path.join("README.md"), "later\n").unwrap();
+    commit(path);
+    install(path);
+    let bin = tempfile::tempdir().unwrap();
+    let yarn = bin.path().join("yarn");
+    fs::write(
+        &yarn,
+        "#!/bin/sh\nmkdir -p node_modules/dep\nversion=$(tail -n 1 yarn.lock | sed 's/^# //')\n\
+         printf '%s' '{\"name\":\"dep\",\"type\":\"module\",\"main\":\"index.js\"}' > node_modules/dep/package.json\n\
+         printf \"export const version = '%s'\\n\" \"$version\" > node_modules/dep/index.js\n",
+    )
+    .unwrap();
+    fs::set_permissions(&yarn, fs::Permissions::from_mode(0o755)).unwrap();
+    for program in ["git", "sh", "tail", "sed", "mkdir"] {
+        let found = String::from_utf8(
+            Command::new("sh")
+                .args(["-c", &format!("command -v {program}")])
+                .output()
+                .unwrap()
+                .stdout,
+        )
+        .unwrap();
+        std::os::unix::fs::symlink(found.trim(), bin.path().join(program)).unwrap();
+    }
+    std::os::unix::fs::symlink(node.trim(), bin.path().join("node")).unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let show = |commit: &str| -> Value {
+        let (stdout, stderr) = run_with(
+            path,
+            bin.path(),
+            cache.path(),
+            &["show", commit, "-p", "probe", "--trust", "--no-cache", "--json"],
+        );
+        serde_json::from_str(&stdout).unwrap_or_else(|error| panic!("{error}: {stdout}{stderr}"))
+    };
+    let label = |document: &Value| document["extraction"]["entities"][0]["label"].clone();
+
+    // The first commit's lockfile differs from the working tree's: the workspace installs its own.
+    let document = show(&commits[0]);
+    assert_eq!(label(&document), "installed", "{document}");
+    assert_eq!(document["provenance"]["execution"]["strategy"], "worktree", "{document}");
+    assert!(
+        limitations(&document).contains("installed this commit's own Node packages"),
+        "{document}"
+    );
+
+    // The second's matches it: in the same workspace, it loads the working tree's packages, as it says.
+    let document = show(&commits[1]);
+    assert_eq!(label(&document), "borrowed", "{document}");
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact", "{document}");
+    assert!(limitations(&document).contains("borrowed from the working tree"), "{document}");
+
+    // The first again: what the workspace installed for it was removed, so it installs again rather than skip.
+    let document = show(&commits[0]);
+    assert_eq!(label(&document), "installed", "{document}");
+    assert!(path.join("node_modules/dep/index.js").is_file());
 }

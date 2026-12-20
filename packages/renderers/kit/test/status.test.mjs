@@ -56,6 +56,30 @@ test('a status wider than its band ends in an ellipsis, whole in its tooltip', (
   assert.doesNotMatch(status({change: {status: 'added'}, x: 0, anchor: 'middle', room: 200}), /<title>/u)
 })
 
+test('a fitting status breaks its explanation only between words, its icon on the first line', () => {
+  const ported = [{status: 'modified', glyph: '~', icon: 'modified', label: 'Modified · ported to Go, same API', explainsChange: true}]
+  const baselines = markup => [...markup.matchAll(/<text[^>]* y="([-\d.]+)"/gu)].map(match => Number(match[1]))
+  // Estimated at 6.5 a character: 126 holds 14.5 for the icon and 17 characters a line.
+  const two = status({change: {status: 'modified'}, parts: ported, x: 0, room: 126, lines: 2})
+  assert.deepEqual(words(two), ['Modified · ported', 'to Go, same API'])
+  assert.deepEqual(baselines(two), [16, 30])
+  // Every line starts after the icon.
+  assert.equal(new Set(textX(two)).size, 1)
+  assert.doesNotMatch(two, /<title>/u)
+  // One line where it fits, in the middle of a band laid out for two.
+  assert.deepEqual(baselines(status({change: {status: 'modified'}, parts: ported, x: 0, room: 400, lines: 2})), [23])
+  // Out of lines, the last keeps whole words before an ellipsis; a word wider than a line ends the text before it.
+  const flag = [{...ported[0], label: 'Modified · behind flag enable_experimental_bulk_processing'}]
+  const cut = status({change: {status: 'modified'}, parts: flag, x: 0, room: 170, lines: 2})
+  assert.deepEqual(words(cut), ['Modified · behind flag…'])
+  assert.match(cut, /<title>Modified · behind flag enable_experimental_bulk_processing<\/title>/u)
+  // A last word that fits but leaves no room for the ellipsis isn't cut inside: the line before it ends instead.
+  const alphabet = [{...ported[0], label: 'Modified · abcdefghijklmnopqrstuvwxyz more'}]
+  assert.deepEqual(words(status({change: {status: 'modified'}, parts: alphabet, x: 0, room: 184.5, lines: 2})), ['Modified…'])
+  const one = status({change: {status: 'modified'}, parts: ported, x: 0, room: 140, lines: 1})
+  assert.deepEqual(words(one), ['Modified · ported…'])
+})
+
 test('a held pane of side by side or swipe emphasizes every change it shows by the host highlighting, unscheduled', async () => {
   const {stepEmphasis} = await import('../dist/index.js')
   const schedule = [{id: 's', entities: ['gone', 'new'], relationships: [], time: 0.5, radius: 0.2, hold: 0.1, travel: 1}]

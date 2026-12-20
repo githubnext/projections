@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's schema macros composed on top of
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's schema macros composed on top of
 //! the built-in's default composition, through the public library alone, without changing the built-in. Its macros
 //! are the example the README's "Extending" section shows.
 
-use projections_extractor_ecto::{Arg, Macro, PASS_SCHEMAS, Pass, Passes, defaults, extract};
+use projections_extractor_ecto::{Arg, Macro, Pipeline, STAGE_SCHEMAS, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -22,8 +22,8 @@ end
 
 /// The team's macros: `money :name` stores an amount and its currency in two columns, and `soft_delete()` adds the
 /// column every soft-deleted table has.
-fn macros() -> Pass {
-    Pass::new("macros", |database| {
+fn macros() -> Stage {
+    Stage::new("macros", |database| {
         database.dsl.define(
             "money",
             Macro::new(|reader, schema, call, within| {
@@ -51,23 +51,23 @@ fn macros() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().before(PASS_SCHEMAS, [macros()])
+fn compose() -> Pipeline {
+    defaults().before(STAGE_SCHEMAS, [macros()])
 }
 
-/// The entities `passes` draw of an application whose schema is `SCHEMA`, by ID.
-fn entities(passes: Passes) -> Map<String, Value> {
-    entities_of(SCHEMA, passes)
+/// The entities `pipeline` draw of an application whose schema is `SCHEMA`, by ID.
+fn entities(pipeline: Pipeline) -> Map<String, Value> {
+    entities_of(SCHEMA, pipeline)
 }
 
-/// The entities `passes` draw of an application whose only schema is `source`, by ID.
-fn entities_of(source: &str, passes: Passes) -> Map<String, Value> {
+/// The entities `pipeline` draw of an application whose only schema is `source`, by ID.
+fn entities_of(source: &str, pipeline: Pipeline) -> Map<String, Value> {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir_all(root.path().join("lib/shop/accounts")).unwrap();
     fs::write(root.path().join("lib/shop/accounts/user.ex"), source).unwrap();
     let definition = json!({"id": "database", "extractor": "ecto-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    let extraction = testing::extract(&cx, |cx| extract(cx, passes)).unwrap();
+    let extraction = testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap();
     extraction["entities"]
         .as_array()
         .unwrap()
@@ -130,13 +130,13 @@ fn a_teams_schema_macros_compose_on_the_default() {
 #[test]
 fn an_ecto_macro_under_a_house_name_means_the_same() {
     let schema = SCHEMA.replace("    money :balance\n    soft_delete()\n", "    references :owner, Shop.Owner\n");
-    let alias = Pass::new("alias", |database| {
+    let alias = Stage::new("alias", |database| {
         let belongs_to = database.dsl.get("belongs_to").cloned().unwrap();
         database.dsl.define("references", belongs_to);
         Ok(())
     });
     let original = entities_of(&schema.replace("references", "belongs_to"), defaults());
-    let aliased = entities_of(&schema, defaults().before(PASS_SCHEMAS, [alias]));
+    let aliased = entities_of(&schema, defaults().before(STAGE_SCHEMAS, [alias]));
 
     let owner_id = column(&aliased, "owner_id").unwrap_or_else(|| panic!("no owner_id in {:?}", aliased.keys()));
     assert_eq!(owner_id["data"], column(&original, "owner_id").unwrap()["data"]);
@@ -145,38 +145,42 @@ fn an_ecto_macro_under_a_house_name_means_the_same() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "database", "extractor": "ecto-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("tables", [macros()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `tables`") && error.contains("files, schemas, migrations, entities"),
+        error.contains("a stage after `tables`")
+            && error.contains("ecto-schema/files, ecto-schema/schemas, ecto-schema/migrations, ecto-schema/entities"),
         "{error}"
     );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "database", "extractor": "ecto-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(
         &cx,
         defaults()
-            .before("files", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before(
+                "ecto-schema/files",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("tables", [macros()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `tables`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `tables`, which it doesn't have"), "{error}");
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -186,7 +190,7 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = extract(&cx, composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

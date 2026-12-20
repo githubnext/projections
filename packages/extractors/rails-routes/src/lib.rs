@@ -1,7 +1,7 @@
 //! Rails routes: the route table a Rails application's `config/routes.rb`
 //! declares, read without running Ruby or booting the application.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md):
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md):
 //! everything it extracts is the public `projections-extractor-rails-routing`
 //! library, and its extraction is that library's default composition,
 //! `extract(cx, defaults())`, as a custom extractor that composes its own
@@ -70,7 +70,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     hints
 }
 
-/// The default composition of the `rails-routing` library's passes.
+/// The default pipeline of the `rails-routing` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

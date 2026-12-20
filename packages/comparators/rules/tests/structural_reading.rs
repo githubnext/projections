@@ -389,6 +389,12 @@ fn expressions_call_only_known_functions() {
     expect(&must("math.nope(1) == 1"), &[(at, "Unknown function `math.nope`")]);
     expect(&must("geo.greatest(1, 2) == 2"), &[(at, "Unknown function `geo.greatest`")]);
     loads(&must("math.greatest(1, 2) == 2 && item.id.size() > 0"));
+    // `matches` is standard CEL, but the interpreter is built without regular expressions: a call to it, as a method or
+    // a function, fails when the file loads rather than when the rule runs.
+    let matches = "`matches()` is not available: rules have no regular expressions; test text with `startsWith`, \
+                   `endsWith`, `contains`, `charAt`, `substring`, `size` or `in` a list";
+    expect(&must("item.id.matches(\"^a\")"), &[(at, matches)]);
+    expect(&must("matches(item.id, \"^a\")"), &[(at, matches)]);
     expect(
         &must("tables.owners.row(item).hasValue()"),
         &[(at, "Unknown table `owners`; the file declares none")],

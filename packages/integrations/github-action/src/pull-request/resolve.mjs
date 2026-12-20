@@ -125,21 +125,13 @@ const {pull, problem: unbound} = await runPullRequest(client.request, run, numbe
 if (unbound) skip(unbound, 'warning')
 if (pull.head?.sha !== run.head_sha) skip(`pull request #${number} has moved on from ${run.head_sha.slice(0, 7)}`)
 
-// The base: the base branch commit the merge commit merges into, as GitHub's API (never the artifact) records it.
+// The base: the base branch commit the merge commit merges into, its first parent as GitHub's API (never the artifact)
+// records it. Never the pull request's base.sha, nor the event's: GitHub moves those only when the pull request is
+// updated, while it remakes the merge commit on the base branch's newest commit, so they can name an older commit.
 const notes = []
 let base
 try {
-  // For the current merge GitHub already gives us both sides in the pull request response.
-  if (
-    pull.merge_commit_sha === revision &&
-    pull.state !== 'closed' &&
-    commitSha.test(pull.base?.sha ?? '') &&
-    pull.base.sha === headManifest.subject.base
-  ) {
-    base = pull.base.sha
-  } else {
-    base = mergeParents(await client.request(`/commits/${revision}`), run.head_sha)
-  }
+  base = mergeParents(await client.request(`/commits/${revision}`), run.head_sha)
 } catch (error) {
   if (![404, 422].includes(error.status)) throw error
   // GitHub has since replaced the merge commit: what it merged into can't be verified, so nothing is compared.

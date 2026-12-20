@@ -342,6 +342,23 @@ test("a renderer that doesn't declare annotation shapes is sent its markers with
   assert.equal(sent.items[0].shape, undefined)
 })
 
+test("a renderer that doesn't declare groups is sent the comparison without them, and one that does with them", async () => {
+  const {initMessage} = await import('../dist/frame/replay.js')
+  const change = id => ({id, collection: 'entities', before: [], after: [id], status: 'added', correspondence: 'none'})
+  const context = {before: [], after: ['root']}
+  const groups = [{id: 'a', changes: ['a', 'b']}]
+  const comparison = {protocolVersion: 0, changes: [{...change('a'), context}, change('b')], steps: [{changes: ['a', 'b']}], groups}
+  const init = {mode: 'comparison', before: extraction, after: extraction, comparison}
+  const older = {changeHighlighting: 'none'}
+  const sent = capabilities => initMessage(init, capabilities, 1).comparison
+  assert.equal('groups' in sent(older), false)
+  assert.equal('groups' in sent({...older, context: true}), false)
+  assert.equal(sent({...older, context: true}).changes[0].context, context)
+  assert.deepEqual(sent({...older, groups: true}).groups, groups)
+  assert.equal(sent({...older, groups: true}).changes[0].context, undefined)
+  assert.equal(sent({...older, context: true, groups: true}), comparison)
+})
+
 test("a property's JSON value wraps between its values, never inside a word", () => {
   const data = {members: ['ObjectRegistry', 'ServiceManager'], note: 'two words'}
   const one = {...extraction, entities: [{...entity('registry'), data}]}

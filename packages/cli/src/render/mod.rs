@@ -4,12 +4,15 @@
 
 pub mod labels;
 mod no_changes;
+mod sides;
 
 pub use no_changes::{NoChangesWords, document_no_changes, no_changes_words};
 
 use crate::runtime::short;
 use labels::{Labels, describe};
 use serde_json::Value;
+pub use sides::revision;
+use sides::sourced;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 
@@ -23,21 +26,6 @@ fn text(value: &Value) -> &str {
 
 fn plural(count: usize, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
-}
-
-/// Describes a saved extraction's revision, such as "commit 1a2b3c4d5e6f".
-pub fn revision(document: &Value) -> String {
-    let revision = &document["provenance"]["revision"];
-    let commit = short(text(&revision["commit"]));
-    if revision["kind"] == "working-tree" {
-        if revision["dirty"] == true {
-            format!("the working tree (uncommitted changes on {commit})")
-        } else {
-            format!("the working tree (no changes from {commit})")
-        }
-    } else {
-        format!("commit {commit}")
-    }
 }
 
 pub(crate) fn heading(document: &Value) -> String {
@@ -182,7 +170,7 @@ pub fn comparison_of(document: &Value, notices: &[String], sides: Option<(&str, 
             let _ = writeln!(out, "Comparing {was} with {now}.");
         }
         None => {
-            let _ = writeln!(out, "Comparing {} with {}.", revision(before), revision(after));
+            let _ = writeln!(out, "Comparing {} with {}.", sourced(before), sourced(after));
         }
     }
     let comparator = &document["comparator"];

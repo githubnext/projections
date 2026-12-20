@@ -218,10 +218,9 @@ fn the_environment_needs_a_prepare_step_that_installs_the_project_s_python_packa
     let needs = prepare(&mut definition, "django-schema", root, &files(&["uv.lock", "pyproject.toml"]), &[]);
     let environment = needs.iter().find(|need| need["kind"] == "environment").unwrap();
     assert_eq!(environment["blocking"], true);
-    assert_eq!(
-        environment["prepare"],
-        json!({"id": "python", "run": ["uv", "sync", "--frozen"], "key": ["uv.lock", "pyproject.toml"]})
-    );
+    let step = json!({"id": "python", "run": ["uv", "sync", "--frozen"], "key": ["uv.lock", "pyproject.toml"]});
+    assert_eq!(environment["prepare"], step);
+    assert_eq!(environment["steps"], json!([step]));
     assert_eq!(definition["inputs"]["python"], interpreter(".venv"));
     let needs = prepare(
         &mut schema(),
@@ -231,20 +230,21 @@ fn the_environment_needs_a_prepare_step_that_installs_the_project_s_python_packa
         &[],
     );
     let environment = needs.iter().find(|need| need["kind"] == "environment").unwrap();
-    let expected = if cfg!(windows) {
-        json!([
-            "cmd",
-            "/c",
-            "python -m venv .venv && .venv\\Scripts\\pip install -r requirements/base.txt"
-        ])
+    let (python, venv) = if cfg!(windows) {
+        ("python", ".venv\\Scripts\\python.exe")
     } else {
-        json!([
-            "sh",
-            "-c",
-            "python3 -m venv .venv && .venv/bin/pip install -r requirements/base.txt"
-        ])
+        ("python3", ".venv/bin/python")
     };
-    assert_eq!(environment["prepare"]["run"], expected);
+    let key = json!(["requirements*.txt", "requirements/**", "constraints*.txt"]);
+    assert_eq!(
+        environment["steps"],
+        json!([
+            {"id": "venv", "run": [python, "-m", "venv", ".venv"], "key": key},
+            {"id": "python", "run": [venv, "-m", "pip", "install", "-r", "requirements/base.txt"], "key": key}
+        ])
+    );
+    // Two steps, so there's no one `prepare` step.
+    assert!(environment["prepare"].is_null(), "{environment}");
     // Once the environment file installs them, nothing is needed.
     write(
         root,

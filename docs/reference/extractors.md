@@ -56,6 +56,7 @@ timeout that applies.
 | [`django-schema`](#django-schema) | `database/v0` | `database` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`code-statistics`](#code-statistics) | `metrics/v0` | `code-statistics` | No (`none`) |
 | [`prisma-schema`](#prisma-schema) | `database/v0` | `database` | No (`none`) |
+| [`drizzle-schema`](#drizzle-schema) | `database/v0` | `database` | No (`none`) |
 | [`jpa-schema`](#jpa-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-schema`](#rails-schema) | `database/v0` | `database` | No (`none`) |
 | [`rails-routes`](#rails-routes) | `api/v0` | `api` | No (`none`) |
@@ -63,6 +64,7 @@ timeout that applies.
 | [`phoenix-routes`](#phoenix-routes) | `api/v0` | `api` | No (`none`) |
 | [`laravel-schema`](#laravel-schema) | `database/v0` | `database` | No (`none`) |
 | [`laravel-routes`](#laravel-routes) | `api/v0` | `api` | No (`none`) |
+| [`nestjs-routes`](#nestjs-routes) | `api/v0` | `api` | No (`none`) |
 | [`go-orm-schema`](#go-orm-schema) | `database/v0` | `database` | No (`none`) |
 | [`sql-schema`](#sql-schema) | `database/v0` | `database` | No (`none`) |
 | [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
@@ -70,6 +72,7 @@ timeout that applies.
 | [`renderer-scenarios`](#renderer-scenarios) | `graph/v0` | `gallery` | No (`none`) |
 | [`scip-file-references`](#scip-file-references) | `graph/v0` | `graph` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`command-output`](#command-output) | `graph/v0` | `text-diff` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`mcp-server`](#mcp-server) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 
 ## `workspace-dependencies`
 
@@ -1278,6 +1281,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
+| `conventions` | Data fields from documentation tags or CEL hooks (fields). |
 | `schema` | Prisma schema file or folder; otherwise discovers .prisma files. |
 | `schemas` | Multiple schema files or folders. |
 | `snapshot` | Pre-exported effective schema. |
@@ -1290,6 +1294,31 @@ A definition to start from:
   "id": "prisma-schema",
   "renderer": "database",
   "title": "Prisma schema"
+}
+```
+
+## `drizzle-schema`
+
+**Drizzle schema.** Database schema from Drizzle ORM migration snapshots for PostgreSQL, MySQL and SQLite. See [its page](../builtins/extractors/drizzle-schema.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `config` | Config file relative to the project root. By default, look for `drizzle.config.*`. |
+| `out` | Migrations folder relative to the project root. Overrides `config`. By default, look for migrations and read the config's `out`. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "drizzle-schema",
+  "id": "drizzle-schema",
+  "renderer": "database",
+  "title": "Drizzle schema"
 }
 ```
 
@@ -1471,6 +1500,31 @@ A definition to start from:
 }
 ```
 
+## `nestjs-routes`
+
+**NestJS routes.** A NestJS application's controllers: each route's method, path, controller handler, version and guards. See [its page](../builtins/extractors/nestjs-routes.md).
+
+- Schema: `api/v0`
+- Default renderer: `api`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `globalPrefix` | The global prefix every route has, in place of what setGlobalPrefix sets ("" for none); otherwise read from each application's setGlobalPrefix call. |
+| `sources` | TypeScript files, folders or globs to read; otherwise every .ts file outside node_modules, build output and tests. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "nestjs-routes",
+  "id": "nestjs-routes",
+  "renderer": "api",
+  "title": "NestJS routes"
+}
+```
+
 ## `go-orm-schema`
 
 **Go ORM schema.** Tables, columns, keys and indexes of the xorm and GORM models a Go application registers, read from their struct tags. See [its page](../builtins/extractors/go-orm-schema.md).
@@ -1482,6 +1536,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
+| `conventions` | How the ORM names the tables it derives, such as a prefix (naming.tables). |
 | `exclude` | Directories or files of Go source not to read, such as migrations that sync snapshots of tables the models already declare. |
 | `inferForeignKeys` | Set false to draw only the foreign keys GORM associations declare, without those inferred from <table>_id column names; default true. |
 | `paths` | Directories or files of Go source to read models from; otherwise every .go file but tests, vendor and testdata. |
@@ -1513,6 +1568,7 @@ A definition to start from:
 | `layout` | How the migrations are named and run: flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup or numbered; otherwise detected from the files. |
 | `migrations` | Migration directories to replay in order; otherwise the repository's one migrations or migration directory. |
 | `schema` | Schema files to read, or globs of them; otherwise an SSDT project's files, or the repository's one schema.sql when it has no migration directory. |
+| `types` | Type names the database has that the files don't declare (an extension's, say), so columns of them aren't reported as of an unknown type. |
 
 A definition to start from:
 
@@ -1659,5 +1715,41 @@ A definition to start from:
   "id": "command-output",
   "renderer": "text-diff",
   "title": "Command output"
+}
+```
+
+## `mcp-server`
+
+**MCP server.** The tools, resources, resource templates and prompts a Model Context Protocol server lists, with each definition's estimated tokens, read by starting the server over stdio as the repository configures it. See [its page](../builtins/extractors/mcp-server.md).
+
+- Schema: `api/v0`
+- Default renderer: `api`
+- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
+
+| Input | Meaning |
+|---|---|
+| `command` | Instead of a configuration, the server's argv, run without a shell (requires --trust). |
+| `configuration` | The stdio server an MCP client configuration in the project starts, as {file, server}: .vscode/mcp.json, .mcp.json or .cursor/mcp.json and the server's name there (requires --trust). |
+| `directory` | Where inputs.command runs, relative to the project; default the project's root. |
+
+A definition to start from:
+
+```json
+{
+  "comparator": "api-compatibility",
+  "extractor": "mcp-server",
+  "id": "mcp-server",
+  "inputs": {
+    "configuration": {
+      "file": ".vscode/mcp.json",
+      "server": "my-server"
+    }
+  },
+  "renderer": "api",
+  "title": "MCP server",
+  "tokens": {
+    "estimator": "1"
+  }
 }
 ```

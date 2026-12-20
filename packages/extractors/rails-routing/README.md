@@ -13,12 +13,12 @@ built-in is this crate's default composition:
 projections_extractor_rails_routing::extract(cx, projections_extractor_rails_routing::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_rails_routing::main(defaults().before(PASS_EVALUATE, [helpers()]))
+    projections_extractor_rails_routing::main(defaults().before(STAGE_EVALUATE, [helpers()]))
 }
 ```
 
@@ -63,37 +63,38 @@ what Rails' own methods are built from:
 `Options::from_ruby("path: \"v2\", module: \"v2\"")` reads keyword options
 written in Ruby.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Routing` passes share: the extractor's
+A `Stage` is a named step over the `Routing` stages share: the extractor's
 context (`cx`), the `dsl`, each application's routes file (`files`), what each
 evaluates to (`evaluated`), the `entities` and more `metadata`. `defaults()` is,
 in order:
 
-| Pass       | What it does                                                                                                |
-| ---------- | ----------------------------------------------------------------------------------------------------------- |
-| `files`    | Finds each application's routes file (`inputs.routes`, else every `config/routes.rb` outside test folders). |
-| `evaluate` | Evaluates each with `Routing::dsl`, reading the files it draws.                                             |
-| `entities` | Draws each application's constrained scopes, routes and unresolved declarations.                            |
+| Stage                   | What it does                                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `rails-routes/files`    | Finds each application's routes file (`inputs.routes`, else every `config/routes.rb` outside test folders). |
+| `rails-routes/evaluate` | Evaluates each with `Routing::dsl`, reading the files it draws.                                             |
+| `rails-routes/entities` | Draws each application's constrained scopes, routes and unresolved declarations.                            |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Define routing helpers before `evaluate`; change or add to entities after
-`entities`. Items an extension adds use an ID prefix of its own, never the
-built-in's (`route:`, `mount:`, `scope:`, `unresolved:`).
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Define routing helpers before `evaluate`;
+change or add to entities after `entities`. Items an extension adds use an ID
+prefix of its own, never the built-in's (`route:`, `mount:`, `scope:`,
+`unresolved:`).
 
 ## Extending
 
-A team's routing helpers are methods of its own in the DSL. This pass teaches
+A team's routing helpers are methods of its own in the DSL. This stage teaches
 the reader two: `api_version N do … end` scopes its routes under `vN` (path,
 controller module and route names), and `health_check` draws the health route
 every service has. Without them both are listed as unresolved:
 
 ```rust
-use projections_extractor_rails_routing::{Method, Options, PASS_EVALUATE, Pass, defaults};
+use projections_extractor_rails_routing::{Method, Options, STAGE_EVALUATE, Stage, defaults};
 
-fn helpers() -> Pass {
-    Pass::new("helpers", |routing| {
+fn helpers() -> Stage {
+    Stage::new("helpers", |routing| {
         routing.dsl.define(
             "api_version",
             Method::new(|mapper, expr, call, _| {
@@ -112,7 +113,7 @@ fn helpers() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_rails_routing::main(defaults().before(PASS_EVALUATE, [helpers()]))
+    projections_extractor_rails_routing::main(defaults().before(STAGE_EVALUATE, [helpers()]))
 }
 ```
 

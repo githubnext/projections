@@ -1,13 +1,28 @@
 # Dependency advisories
 
-`npm run check:advisories` checks the root `package-lock.json` and `Cargo.lock`
-against [OSV](https://osv.dev), which covers GitHub advisories for npm and
-RustSec advisories for Rust crates. The script sends only package names and
-versions to `api.osv.dev` and never touches npm's audit endpoint. CI runs this
-check nightly and on every push to `main` via the `advisories` job in
-`.github/workflows/ci.yml`, while pull requests rely on dependency review (see
+`npm run check:advisories` checks the repository's locked dependencies against
+[OSV](https://osv.dev), which covers GitHub advisories and RustSec advisories
+for Rust crates:
+
+- npm and Cargo: the root `package-lock.json` and `Cargo.lock`.
+- NuGet: every `packages.lock.json`. A .NET project keeps one by setting
+  `RestorePackagesWithLockFile`; without it, its packages aren't checked.
+- Go: every `go.mod`'s required modules, after its `replace` directives. Since
+  Go 1.17 these are every module the build uses; `go.sum` also lists modules the
+  build only consulted, so it isn't read.
+- Python: exact pins (`name==version`) in every `requirements*.txt`, and every
+  `uv.lock` and `poetry.lock`. A range such as `Django>=4.2,<6` names no one
+  version, so it isn't checked.
+
+The script sends only package names and versions to `api.osv.dev` and never
+touches npm's audit endpoint. CI runs this check nightly, on every push to
+`main` and on pull requests that change one of those ecosystems' manifests or
+lockfiles, via the `advisories` job in `.github/workflows/ci.yml`;
+[`.github/ci-rules.json`](../../.github/ci-rules.json) says which. Other pull
+requests rely on dependency review alone, so an advisory published upstream
+doesn't block a change that can't fix it (see
 [Vulnerabilities in dependencies](../../CONTRIBUTING.md#vulnerabilities-in-dependencies)).
-Fixture lockfiles are test data and aren't scanned.
+Files under `fixtures/` and `testdata/` are test data and aren't scanned.
 
 When an advisory can't be fixed right away, allow it by ID (`--allow`) in the
 `check:advisories` script and document it below with the rationale and exit
@@ -34,34 +49,6 @@ plan. Remove both the flag and the entry once the fix lands.
   Cargo doesn't let us disable default features on a transitive build
   dependency. **Exit plan:** wait for a tokei release whose build script drops
   tera or disables its default features. Don't fork tokei for this.
-- [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) is a
-  ReDoS issue in `picomatch` through 4.0.7 involving single-branch repeated
-  extglobs like `+(*)`. Because 4.0.7 is currently the latest release, no
-  version bump or override fixes it yet. It is only used by dev build tooling
-  (`vite`, `tsdown`, `tinyglobby`, `fdir`, and `@rollup/pluginutils`) against
-  globs in our own config files rather than user input, and no published package
-  depends on it. **Exit plan:** update once a picomatch release after 4.0.7
-  ships, using `npm update picomatch` (adding a scoped override only if a
-  dependant's range blocks that version).
-- [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w) is a
-  cache-poisoning issue in `minimatch` 11.0.6 through 11.0.9: an `options`
-  object with an own `__proto__` key (for example, one produced by `JSON.parse`)
-  is cached by the `minimatch()` function under the same key as default options,
-  so later callers matching the same pattern string can receive a matcher with
-  the wrong case sensitivity. It does not affect us. Only dev tooling depends on
-  minimatch 11 (`eslint`, `@eslint/config-array`,
-  `@typescript-eslint/typescript-estree`, `eslint-plugin-import-x`, and `glob`
-  through the Storybook docgen plugin), and no published package depends on it.
-  Of these, only `typescript-estree` and `eslint-plugin-import-x` call the
-  cached `minimatch()` function, and both pass option objects written as
-  literals in their own source; the others construct `Minimatch` directly, which
-  bypasses the shared cache. The patterns come from our own configuration rather
-  than user input, and none of these callers passes parsed or untrusted options.
-  The fix is in minimatch 11.0.10, but the npm feed we install from
-  (packagefeedproxy; see
-  [Package sources](../../CONTRIBUTING.md#package-sources)) offers only up to
-  11.0.9 so far. **Exit plan:** once the feed offers 11.0.10, run
-  `npm update minimatch` and remove the allow.
 
 ## Overrides
 

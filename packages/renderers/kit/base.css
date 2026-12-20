@@ -16,6 +16,7 @@
  * partials into one file.
  */
 @import './styles/root.css';
+@import './styles/layers.generated.css';
 @import './styles/regions.css';
 @import './styles/changes.css';
 @import './styles/controls.css';

@@ -2,7 +2,7 @@
 
 use super::{Env, unsupported};
 use crate::manifest::Unsupported;
-use crate::manifest::{Dependency, Manifest, Product, Requirement, Source, identity};
+use crate::manifest::{Dependency, Manifest, Product, Requirement, Source, identity, identity_alias};
 use crate::syntax::{Arg, Expr, argument};
 
 pub(super) fn package(env: &Env, args: &[Arg]) -> Result<Manifest, Unsupported> {
@@ -88,12 +88,12 @@ fn dependency(env: &Env, expr: &Expr) -> Result<Dependency, Unsupported> {
         ));
     }
     let name = env.optional_string(&args, "name", "a package's `name`")?;
-    let (source, identity) = if let Some(url) = env.optional_string(&args, "url", "a package's `url`")? {
-        (Source::Repository(url.clone()), identity(&url))
+    let (source, identity, alias) = if let Some(url) = env.optional_string(&args, "url", "a package's `url`")? {
+        (Source::Repository(url.clone()), identity(&url), identity_alias(&url))
     } else if let Some(path) = env.optional_string(&args, "path", "a package's `path`")? {
-        (Source::Local(normalized(&path)), identity(&path))
+        (Source::Local(normalized(&path)), identity(&path), None)
     } else if let Some(id) = env.optional_string(&args, "id", "a package's `id`")? {
-        (Source::Registry(id.clone()), id.to_lowercase())
+        (Source::Registry(id.clone()), id.to_lowercase(), None)
     } else {
         return Err(unsupported(expr.line(), "a package dependency has no `url`, `path` or `id`".into()));
     };
@@ -103,6 +103,7 @@ fn dependency(env: &Env, expr: &Expr) -> Result<Dependency, Unsupported> {
     };
     Ok(Dependency {
         identity,
+        alias,
         name,
         source,
         requirement,

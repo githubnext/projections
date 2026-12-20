@@ -67,6 +67,82 @@ fn ids_leave_out_git_revisions_and_keep_the_compatible_line_whatever_else_resolv
 }
 
 #[test]
+fn a_git_sources_credentials_are_in_neither_its_id_nor_its_data() {
+    let scratch = tempfile::tempdir().unwrap();
+    let source = "git+https://x-access-token:canary-cargo-token@example.test/o/tool?rev=1#0123456789";
+    let id = format!("{source}#tool@0.1.0");
+    let metadata = json!({
+        "version": 1,
+        "workspace_root": "/checkout",
+        "workspace_members": [],
+        "packages": [{"id": id, "name": "tool", "version": "0.1.0", "source": source}],
+        "resolve": {"nodes": [{"id": id, "deps": []}]}
+    });
+    std::fs::write(scratch.path().join("metadata.json"), metadata.to_string()).unwrap();
+    let definition = json!({"id": "deps", "extractor": "cargo-dependencies", "inputs": {"metadataPath": "metadata.json"}});
+    let cx = projections_extractor_sdk::testing::context(scratch.path(), definition);
+    let extraction = extract(&cx, defaults()).unwrap();
+    assert!(!extraction.to_string().contains("canary-cargo-token"), "{extraction}");
+    let entity = &extraction["entities"][0];
+    assert_eq!(entity["data"]["source"], "git+https://example.test/o/tool?rev=1#0123456789");
+    assert_eq!(
+        entity["id"],
+        format!("cargo:tool:{}@0.1", percent("git+https://example.test/o/tool"))
+    );
+}
+
+#[test]
+fn copies_whose_sources_differ_only_in_credentials_are_one_package() {
+    let scratch = tempfile::tempdir().unwrap();
+    let source = |token: &str| format!("git+https://{token}@example.test/o/tool?rev=1#0123456789");
+    let (one, two) = (
+        format!("{}#tool@0.1.0", source("canary-one")),
+        format!("{}#tool@0.1.0", source("canary-two")),
+    );
+    let metadata = json!({
+        "version": 1,
+        "workspace_root": "/checkout",
+        "workspace_members": ["path+file:///checkout#app@0.1.0"],
+        "packages": [
+            {"id": "path+file:///checkout#app@0.1.0", "name": "app", "version": "0.1.0", "source": null, "manifest_path": "/checkout/Cargo.toml"},
+            {"id": one, "name": "tool", "version": "0.1.0", "source": source("canary-one")},
+            {"id": two, "name": "tool", "version": "0.1.0", "source": source("canary-two")}
+        ],
+        "resolve": {"nodes": [
+            {"id": "path+file:///checkout#app@0.1.0", "deps": [
+                {"name": "tool", "pkg": one, "dep_kinds": [{"kind": null, "target": null}]},
+                {"name": "tool", "pkg": two, "dep_kinds": [{"kind": "dev", "target": null}]}
+            ]},
+            {"id": one, "deps": []},
+            {"id": two, "deps": []}
+        ]}
+    });
+    std::fs::write(scratch.path().join("metadata.json"), metadata.to_string()).unwrap();
+    let definition = json!({"id": "deps", "extractor": "cargo-dependencies", "inputs": {"metadataPath": "metadata.json"}});
+    let cx = projections_extractor_sdk::testing::context(scratch.path(), definition);
+    let extraction = extract(&cx, defaults()).unwrap();
+    assert!(!extraction.to_string().contains("canary-"), "{extraction}");
+    let tool = format!("cargo:tool:{}@0.1", percent("git+https://example.test/o/tool"));
+    let entities: Vec<&str> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(entities, ["cargo:app:local", tool.as_str()]);
+    let edges = extraction["relationships"].as_array().unwrap();
+    assert!(
+        edges.len() == 1 && edges.iter().all(|edge| edge["to"] == tool.as_str()),
+        "{edges:?}"
+    );
+    // The one dependency both of Cargo's names make keeps the kinds of each.
+    assert_eq!(
+        edges[0]["data"]["kinds"],
+        json!([{"kind": "dev", "target": null}, {"kind": "normal", "target": null}])
+    );
+}
+
+#[test]
 fn local_packages_sharing_a_name_are_told_apart_by_their_directory() {
     let ids = package_ids(&[local("util", "crates/a/util"), local("util", "crates/b/util"), local("app", ".")]).unwrap();
     assert_eq!(

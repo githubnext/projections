@@ -6,11 +6,14 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {finishedJob, pullRequestTools, startBackend} from './process.mjs'
-import {helperFiles} from '../../extractors/dotnet-support/scripts/publish.mjs'
+import {helperFiles, programFiles} from '../../extractors/dotnet-support/scripts/publish.mjs'
 
 const source = fileURLToPath(new URL('../../../', import.meta.url))
 const windows = process.platform === 'win32'
 const exe = windows ? '.exe' : ''
+/** How many times, and how many milliseconds apart (growing linearly), fs.rm retries a file Windows still holds. */
+const removeRetries = 10
+const removeRetryMs = 200
 const ghExtension = process.argv[2] === '--gh-extension'
 if (process.argv.length > 3 || (process.argv[2] && !ghExtension)) throw new Error('Supported installed-proof option: --gh-extension')
 const license = await readFile(path.join(source, 'LICENSE'), 'utf8')
@@ -19,11 +22,33 @@ const root = await mkdtemp(path.join(tmpdir(), 'projections-installed-proof-'))
 // Windows, which also needs SystemRoot to start any process.
 const home = path.join(root, 'home')
 const localAppData = path.join(home, 'AppData', 'Local')
+// Windows' machine-wide locations and settings, which the runner passes on to every extractor (WINDOWS_MACHINE in
+// packages/cli/src/runtime/mod.rs): a machine's, never the user's, so the proof keeps them as they are.
+const windowsMachine = [
+  'SystemDrive',
+  'windir',
+  'ProgramFiles',
+  'ProgramFiles(x86)',
+  'ProgramW6432',
+  'CommonProgramFiles',
+  'CommonProgramFiles(x86)',
+  'CommonProgramW6432',
+  'ProgramData',
+  'ALLUSERSPROFILE',
+  'PROCESSOR_ARCHITECTURE',
+  'PROCESSOR_ARCHITEW6432',
+  'PATHEXT',
+  'ComSpec',
+  'NUMBER_OF_PROCESSORS',
+  'OS',
+]
+const machine = windows ? Object.fromEntries(windowsMachine.flatMap(name => (process.env[name] ? [[name, process.env[name]]] : []))) : {}
 const isolated = {
   HOME: home,
   XDG_CACHE_HOME: path.join(home, '.cache'),
   ...(windows ? {USERPROFILE: home, LOCALAPPDATA: localAppData, APPDATA: path.join(home, 'AppData', 'Roaming')} : {}),
   ...(process.env.SystemRoot ? {SystemRoot: process.env.SystemRoot} : {}),
+  ...machine,
 }
 // npm is a .cmd shim on Windows, which can't run without a shell: run the npm running this proof, as node and its script.
 const npm = (args, options) =>
@@ -254,15 +279,28 @@ try {
     .find(existsSync)
   const dotnetPackaged = dotnetHelper !== undefined
   if (process.env.PROJECTIONS_REQUIRE_HELPERS === '1') assert.ok(dotnetPackaged, 'The executable must embed the .NET helper')
-  // On Windows, dotnet fails in the extractor's environment (PATH, SystemRoot and its own variables): "An issue was
-  // encountered verifying workloads". Open: whether extractors should get Windows' machine locations (ProgramData,
-  // ProgramFiles). The helper's embedding and size are still checked.
-  const dotnetRuns = dotnetPackaged && !windows
+  // On Windows too: extractors get the machine's locations that dotnet and NuGet read (ProgramFiles, ProgramData and
+  // the like) and empty APPDATA and LOCALAPPDATA stand-ins (.decisions/0032-extractors-get-the-machine.md).
+  const dotnetRuns = dotnetPackaged
   if (dotnetPackaged) {
     assert.deepEqual((await readdir(dotnetHelper)).toSorted(), helperFiles)
     let bytes = 0
     for (const file of helperFiles) bytes += (await stat(path.join(dotnetHelper, file))).size
     assert.ok(bytes < 512 * 1024, `The .NET helper ships ${bytes} bytes; it must borrow Roslyn, DI and EF Core rather than bundle them`)
+    // Beside it, the .NET built-ins' programs: the SDK, the libraries and each program, first-party code only.
+    // A build without the SDK sdk-dotnet pins leaves them out, unless every helper is required.
+    const programs = path.join(dotnetHelper, '..', 'dotnet-programs')
+    const programsShipped = await readdir(programs).then(
+      () => true,
+      () => false,
+    )
+    if (process.env.PROJECTIONS_REQUIRE_HELPERS === '1') assert.ok(programsShipped, `${programs} is missing, and every helper is required`)
+    if (programsShipped) {
+      assert.deepEqual((await readdir(programs)).toSorted(), programFiles)
+      let programBytes = 0
+      for (const file of programFiles) programBytes += (await stat(path.join(programs, file))).size
+      assert.ok(programBytes < 1024 * 1024, `The .NET built-ins' programs ship ${programBytes} bytes; they must hold only first-party code`)
+    }
   }
   if (dotnetRuns) {
     const sdk = invoke('dotnet', ['--version'], repo).trim()
@@ -371,5 +409,33 @@ try {
     }),
   )
 } finally {
-  await rm(root, {recursive: true, force: true})
+  await removeProof(root)
+}
+
+/**
+ * Removes the proof's directory. On Windows a file can stay locked for a moment after the process that ran it has exited
+ * (Defender's real-time scan or the indexer opening the freshly run projections.exe), and deleting it then fails with
+ * EBUSY or EPERM after every assertion has passed: it failed windows-node so in December 2026. fs.rm retries just those
+ * errors (maxRetries), which deletes this temporary directory again and runs no test twice. If it still can't, a
+ * process may really be running an executable from here, a leak the proof must not hide, so it fails naming them.
+ */
+async function removeProof(directory) {
+  const long = await realpath(directory).catch(() => directory)
+  try {
+    await rm(directory, {recursive: true, force: true, ...(windows ? {maxRetries: removeRetries, retryDelay: removeRetryMs} : {})})
+  } catch (error) {
+    if (!windows) throw error
+    throw new Error(`${error.message}\nProcesses still running an executable from ${long}:\n${runningFrom(long)}`, {cause: error})
+  }
+}
+
+/** The processes running an executable under `directory` (Windows): each one's ID and path, or `(none)`. */
+function runningFrom(directory) {
+  const quoted = `'${directory.replaceAll("'", "''")}'`
+  const script = `Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith(${quoted}, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { "$($_.Id) $($_.Path)" }`
+  try {
+    return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {encoding: 'utf8'}).trim() || '(none)'
+  } catch (error) {
+    return `(couldn't list them: ${error.message})`
+  }
 }

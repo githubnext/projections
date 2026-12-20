@@ -114,7 +114,15 @@ export function ViewToolbar({
     />
   )
   const settings = hasSettings(p, features, showAs) && <SettingsMenu projection={p} features={features} showAs={showAs} />
-  const info = on('info') && <InfoButton projection={p} comparator={props.comparator} diagnostics={props.diagnostics} notices={notices} />
+  const info = on('info') && (
+    <InfoButton
+      projection={p}
+      comparator={props.comparator}
+      comparisonMade={props.comparisonMade}
+      diagnostics={props.diagnostics}
+      notices={notices}
+    />
+  )
   const fullscreenState = useViewFullscreen(root)
   // The filter's open state outlives the toolbar's re-plans, which move the Filter block.
   const [filterOpen, setFilterOpen] = useState(false)

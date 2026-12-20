@@ -283,6 +283,10 @@ Build the bundle before the tests. The checks:
   a boundary that holds neither of its ends. Lengths are in the route's drawing
   units. Checked in the diff and at the end of the animation; skipped for a
   renderer that routes no links.
+- `link-shape` (advice): Every routed link is square runs and quarter turns of
+  `routeRadius` (20 px) with no kink, smaller only to meet a turn, its start or
+  lead-in, or a brief S. Checked where `link-routes` is. The built-in renderers'
+  harness holds them to it, with today's routes listed as known issues.
 - `touching`: No two boxed values in a unit (chips, pills and tags: a box about
   a line tall around text, with an edge on all four sides or a rounded fill) sit
   less than 1.5 px apart or overlap. The two pills of a value change and word

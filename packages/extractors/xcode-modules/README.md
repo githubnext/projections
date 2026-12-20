@@ -80,24 +80,24 @@ Relationships: `depends-on` between targets (`explicit`, `linked`, `imported`,
 
 A convention of your own, such as leaving out test bundles, naming the feature
 each `<Feature>Kit` framework implements or marking your organization's own
-Swift packages, is a pass over the targets or the graph the built-in reads. The
+Swift packages, is a stage over the targets or the graph the built-in reads. The
 extension is a custom extractor: a small Rust program that runs the
 [`xcode-project`](../xcode-project/README.md) library's `main` with the default
-composition and your pass. It draws every target and package the built-in draws,
-under the same IDs, with what your pass changes:
+composition and your stage. It draws every target and package the built-in
+draws, under the same IDs, with what your stage changes:
 
 ```rust
-use projections_extractor_xcode_project::{PASS_TARGETS, Pass, defaults};
+use projections_extractor_xcode_project::{STAGE_TARGETS, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
     // Test bundles aren't drawn: the team's reviews are about what ships.
-    let without_tests = Pass::new("without-tests", |xcode| {
+    let without_tests = Stage::new("without-tests", |xcode| {
         xcode
             .targets
             .retain(|target| !matches!(target.kind.as_str(), "bundle.unit-test" | "bundle.ui-testing"));
         Ok(())
     });
-    projections_extractor_xcode_project::main(defaults().after(PASS_TARGETS, [without_tests]))
+    projections_extractor_xcode_project::main(defaults().after(STAGE_TARGETS, [without_tests]))
 }
 ```
 
@@ -113,7 +113,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`xcode-project` README](../xcode-project/README.md) describes the project
-model, the passes and the complete example its extension conformance test runs.
+model, the stages and the complete example its extension conformance test runs.
 
 ## Tests
 

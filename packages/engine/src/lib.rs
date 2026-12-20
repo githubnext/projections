@@ -23,8 +23,8 @@ use std::cmp::Ordering;
 pub use change_counts::{ChangeCounts, CountedChange, change_counts};
 pub use data_rules::{DATA_RULES, DataRule, Field, FieldType, Record, VOCABULARIES};
 pub use model::{
-    Change, Collection, Comparison, Context, Correspondence, Counts, Datum, Entity, Extraction, Fields, ItemRef, Number, Relationship,
-    Reverse, Side, Status, Step, StepKind,
+    Change, Collection, Comparison, Context, Correspondence, Counts, Datum, Entity, Extraction, Fields, Group, ItemRef, Number,
+    Relationship, Reverse, Side, Status, Step, StepKind,
 };
 pub use pairing::{Pairing, extraction_definition, pairing};
 pub use parse::{

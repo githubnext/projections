@@ -15,6 +15,7 @@ import {changeMark} from '../diff/model.js'
 import {surfaceMark} from '../surfaces.js'
 import {listedMark} from '../counts.js'
 import {GroupCountLabel, groupCountAttributes, type GroupCount} from './group-count.js'
+import {GroupMeta, metaDescription} from './group-meta.js'
 import {Icon} from './icons.js'
 import {cardMemberMark} from './changed-value.js'
 import {statusRoomFor, useComparing, useHeldPane, useSelectable} from './shell/frame.js'
@@ -69,12 +70,14 @@ export interface GroupProps {
    */
   icon?: IconName | undefined
   /**
-   * Secondary text after the title, muted: a qualifier such as a source or a kind. Text wraps between its words beside
-   * the title where the band is too narrow for it on one line (the wrap-before-truncating rule), never cut short.
+   * Secondary text, muted: a qualifier such as a source, a kind or how a figure was worked out. It is a line of its own
+   * under the title, from the start, in every group, and wraps between its words there (the wrap-before-truncating
+   * rule), never cut short. The `count` stays beside the title, and any `actions` and the status at the end of the
+   * title's line.
    */
   meta?: ReactNode
   /**
-   * How many items the group lists, shown muted after the title (before any `meta`), counted from the entries its rows
+   * How many items the group lists, shown muted beside the title (`meta` takes the line under it), counted from the entries its rows
    * are drawn from (`listedCount`): each item once and each closed fold's items, so the count always matches the rows.
    * `noun` words it (`6 workflows`); without one, or when it gives nothing, the count stands alone. Mark each row drawn
    * from them `listedMark()` (the kit's `EntityCard` and `Fold` mark themselves): the `header-counts` check holds the
@@ -83,8 +86,8 @@ export interface GroupProps {
    */
   count?: GroupCount | undefined
   /**
-   * In a comparison, the change of the item the group presents: stated in words at the header's end, in a cell of
-   * `--pk-status-width` that every group reserves, so status fading in or out never moves the title.
+   * In a comparison, the change of the item the group presents: stated in words at the end of the title's line, in a
+   * cell of `--pk-status-width` that every group reserves, so status fading in or out never moves the title.
    */
   change?: {status: Status; renamed?: boolean | undefined; varied?: EntityChange<unknown>['varied'] | undefined}
   /** The host's emphasis for `change` (`props.emphasis(row)`): 0 at both endpoints and before its step. */
@@ -127,8 +130,8 @@ export interface GroupProps {
 
 /**
  * A titled panel: a raised, edged unit whose header band, inside its edge, names what it holds, then its body. The
- * band holds the subject's `icon`, if any, the title (`titleFont="code"` when the title is code), muted `meta`, any
- * `actions` and, in a comparison, the item's `change` in words at its end; a group marked removed in the diff strikes
+ * band holds the subject's `icon`, if any, the title (`titleFont="code"` when the title is code), muted `meta` on a line
+ * of its own under it, and at the end of the title's line any `actions` and, in a comparison, the item's `change` in words; a group marked removed in the diff strikes
  * its title through. With `id` the group presents a selectable item, ringed by the SDK over its own edge, and its title
  * is the button that selects it.
  * A table in the body is flush with the group's sides, so its rows run edge to edge, under the group's paint so its
@@ -161,6 +164,7 @@ export function Group({
 }: GroupProps) {
   const change = statusRoomFor(given, useComparing())
   const heading = useId()
+  const described = useId()
   const Heading: ElementType = `h${level}`
   const code = titleFont === 'code' ? identifierAttributes : {}
   const marks = mark !== undefined ? changeMark(mark) : {}
@@ -175,6 +179,7 @@ export function Group({
     <section
       className={join('pk-group', flushClass(flush), holdsChanges && 'pk-holds-changes', className)}
       aria-labelledby={heading}
+      aria-describedby={metaDescription(meta, described)}
       data-entity-id={id}
       {...groupCountAttributes(count)}
       {...surfaceMark('group')}
@@ -202,8 +207,8 @@ export function Group({
             )}
           </span>
           <GroupCountLabel count={count} />
-          {meta !== undefined && <span className="pk-group-meta pk-label">{breakable(meta)}</span>}
         </Heading>
+        <GroupMeta meta={meta} id={described} />
         {actions !== undefined && <div className="pk-group-actions">{actions}</div>}
         {change && <ChangeStatus className="pk-group-status" change={change} emphasis={emphasis} />}
       </header>

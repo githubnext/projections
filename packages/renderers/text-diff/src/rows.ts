@@ -1,3 +1,4 @@
+import {wordTokens} from '@githubnext/projections-renderer-sdk/presentation'
 import {diffLines, type Line, type LineDiff} from './diff.js'
 import {wordLimit, markedWordShare} from './constants.js'
 
@@ -48,9 +49,8 @@ export interface OutputDiff extends LineDiff {
  */
 export function wordDiff(before: string, after: string): [Word[], Word[]] | undefined {
   if (before === after || before.length > wordLimit || after.length > wordLimit) return undefined
-  const tokens = (text: string) => text.match(/\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu) ?? []
-  const a = tokens(before),
-    b = tokens(after)
+  const a = wordTokens(before),
+    b = wordTokens(after)
   // Tokens hold no line breaks, so the line diff compares them one per line.
   const diff = diffLines(a.join('\n'), b.join('\n'))
   if (!diff.minimal) return undefined

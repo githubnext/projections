@@ -28,6 +28,9 @@ teams whose schema is SQL rather than an ORM's models.
   (or `mssql`) or `oracle`; otherwise sqlc's `engine`, or the dialect the files'
   syntax shows.
 - `inputs.exclude`: globs of more table names to leave out.
+- `inputs.types`: type names the database has that the files don't declare (an
+  extension's, say), so columns of them aren't reported as of an unknown type
+  (below).
 - Without `schema` or `migrations`: what the repository's one sqlc configuration
   (`sqlc.yaml`, `sqlc.yml` or `sqlc.json`) names as its `schema`, its files and
   directories ordered and read as migrations; else the `.sql` files of its one
@@ -76,6 +79,15 @@ most of, outside comments and strings and as whole words (a column named
 When none or more than one dialect's syntax shows, it reads the files as
 PostgreSQL (or the one with the most), says so in a diagnostic, and records the
 assumption in `metadata.dialect.assumed`. Configure `dialect` to settle it.
+
+`projections explore` (and `adopt`) sets `dialect` in the definition it proposes
+when the application names exactly one database family. It reads the family from
+a database driver in `package.json` dependencies, a `Gemfile`, requirements,
+`pyproject.toml`, `go.mod`, a Maven or Gradle build, or a .NET project, or from
+a Prisma datasource's `provider`. npm's `devDependencies`, and manifests in
+test, fixture, example and vendored directories, don't count. A second database
+(SQLite for tests in a `Gemfile`), or one it doesn't read (H2, CockroachDB),
+leaves the dialect to the files' syntax.
 
 Each dialect's own rules apply:
 
@@ -137,6 +149,35 @@ files after it are still applied. A change to something that doesn't exist
 (dropping a missing table, adding a column twice) is a note in `metadata.notes`
 and a diagnostic, never a failure.
 
+**Unknown column types.** A column whose type the dialect doesn't have and
+nothing declares is a diagnostic, and is listed in `metadata.unknownTypes` with
+its `table`, `column`, `type`, `source` and `line` (`metadata.unknownTypeCount`
+counts them). It's most often a typo that still parses: PostgreSQL's
+`ALTER TABLE orders ADD COLUM oops` adds a column named `colum` of type `oops`,
+since `COLUMN` is optional there. The check is built to stay quiet on real
+schemas:
+
+- It runs only for PostgreSQL and MySQL, and only when the dialect is chosen or
+  the files show syntax only it writes, never when it's assumed:
+  `DOUBLE PRECISION`, `SERIAL` and backtick-quoted names, which other dialects
+  write too, don't count. SQLite takes any name as a type, and SQL Server and
+  Oracle aren't checked.
+- Only a type the parser keeps by name is checked; a schema-qualified or quoted
+  name is taken as declared elsewhere.
+- Declared types are those any file's text creates (`CREATE TYPE`,
+  `CREATE DOMAIN`, in a `DO` block or a string of dynamic SQL too) or renames to
+  (`ALTER TYPE ... RENAME TO`), a range type's multirange type, enums, tables
+  and views, the column types of widely used PostgreSQL extensions (`citext`,
+  `hstore`, `ltree`, PostGIS, pgvector and others) whether or not the files
+  create them, and `inputs.types`.
+- A file that creates a PostgreSQL extension whose types it doesn't know turns
+  the check off.
+
+One diagnostic names each unknown type, its first column and how many more have
+it, up to 20 types, and a line in `metadata.limitations` (which the viewer shows
+in About this projection) counts the columns. The column is still drawn as
+written; it's a warning and never fails the extraction.
+
 Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
 `schema_version`, `schema_migrations`, `goose_db_version`,
 `atlas_schema_revisions`, `databasechangelog`, `databasechangeloglock`,
@@ -176,18 +217,18 @@ Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
 
 Teams often encode conventions in their SQL that no database knows: an owner in
 a comment above each table, a tag beside each column that holds personal data, a
-helper function their migrations call. Read them with a pass of your own on top
+helper function their migrations call. Read them with a stage of your own on top
 of the built-in. The extension is a custom extractor: a small Rust program that
-runs the library's `main` with the default composition and your passes. It draws
+runs the library's `main` with the default composition and your stages. It draws
 every table, column and key the built-in draws, under the same IDs, plus what
-your passes add:
+your stages add:
 
 ```rust
-use projections_extractor_sql_ddl::{PASS_APPLY, Pass, defaults};
+use projections_extractor_sql_ddl::{STAGE_APPLY, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
     // `-- @owner growth` above a CREATE TABLE, and `-- @pii` beside a column.
-    let tags = Pass::new("tags", |database| {
+    let tags = Stage::new("tags", |database| {
         for table in &mut database.schema.tables {
             let owner = table.comments.iter().find_map(|c| c.strip_prefix("@owner ")).map(str::to_owned);
             if let Some(owner) = owner {
@@ -201,7 +242,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_sql_ddl::main(defaults().after(PASS_APPLY, [tags]))
+    projections_extractor_sql_ddl::main(defaults().after(STAGE_APPLY, [tags]))
 }
 ```
 
@@ -217,7 +258,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`sql-ddl` README](../sql-ddl/README.md) describes the library (parse,
-order, apply and model), the passes, statement handlers, and the complete
+order, apply and model), the stages, statement handlers, and the complete
 example its extension conformance test runs.
 
 ## Tests
@@ -231,9 +272,11 @@ PostgreSQL) at two revisions, `catalog` (Flyway, MySQL), `notes` (dbmate,
 SQLite), `inventory` (a hand-written PostgreSQL `schema.sql`), `sqlc` (goose
 migrations an sqlc configuration names), `crm` (Flyway, SQL Server) and
 `library` (Liquibase formatted SQL, Oracle) at two revisions each, `warehouse`
-(an SSDT project) and `renames` (constraint and index renames that share a
-name). The `database` renderer's `sql-billing` scenario fixtures are the billing
-extractions; regenerate them with
+(an SSDT project), `renames` (constraint and index renames that share a name)
+and `circulation` (a hand-written PostgreSQL `schema.sql` in two schemas, whose
+keys reach across them) at two revisions. The `database` renderer's
+`sql-billing` and `sql-circulation` scenario fixtures are the billing and
+circulation extractions; regenerate them with
 `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-sql-schema`.
 `tests/output.rs` pins the extraction (or failure) and diagnostics for each
 fixture and input in `tests/fixtures/goldens`, byte for byte.

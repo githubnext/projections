@@ -106,7 +106,11 @@ fn defined_text(value: &Value, defaults: bool, invalid: &[Value]) -> String {
         let renderer = &projection["renderer"];
         let mut notes = vec![format!(
             "renderer {}",
-            renderer.as_str().or(renderer["bundle"].as_str()).unwrap_or_default()
+            renderer
+                .as_str()
+                .or(renderer["bundle"].as_str())
+                .or(renderer["source"].as_str())
+                .unwrap_or_default()
         )];
         if projection["source"] == "default" {
             notes.push("built-in default".to_owned());

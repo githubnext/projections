@@ -21,18 +21,20 @@
   mask: var(--projections-icon) center / contain no-repeat;
 }
 /*
- * The icons Projections draws (`variantIconNames`: the change kinds, the planned actions and `breaking` beside them)
- * come in three variants (`iconVariants`), chosen with `data-icon-variant` beside `data-icon`:
+ * The icons Projections draws (`variantIconNames`: the change kinds, the planned actions, `breaking` beside them and the
+ * marks `check`, `search` and `x`) come in three variants (`iconVariants`), chosen with `data-icon-variant` beside
+ * `data-icon`:
  *
  * - filled, the default: a badge, a solid disc with the glyph cut out;
- * - `outline`: the glyph inside a ring, both at the outline icons' stroke (the glyph scaled from 2.75 to 2.25);
+ * - `outline`: the glyph inside a ring, both at the outline icons' stroke (`--projections-icon-<name>-outline`, by
+ *   default the SDK's `outlineIconValues`: the glyph drawn smaller, from 2.75 to 2.25, in an image the icon's size);
  * - `bare`: its own glyph alone (`--projections-icon-<name>-bare`, by default the SDK's `bareIconValues`), drawn on the
  *   outline icons' grid at their stroke so it matches them.
  *
  * Every other icon, a note after a change's status included, has one form, its glyph alone, whatever its variant. The
- * glyph token is one mask layer and the variant's frame another: the disc (`--projections-icon-badge`, a circle by
- * default) excluded, the ring (`--projections-icon-ring`) added, or nothing. Mask layers keep every variant a vector,
- * as crisp as any icon. The glyphs are the SDK's (`variantIconNames` in icons.ts): one stroke in the badge's 24-unit
+ * variant's glyph is one mask layer and its frame another: the disc (`--projections-icon-badge`, a circle by default)
+ * excluded, the ring (`--projections-icon-ring`) added, or nothing. Every layer is the icon's size: a smaller one would
+ * be snapped to whole pixels, off centre. Mask layers keep every variant a vector, as crisp as any icon. The glyphs are the SDK's (`variantIconNames` in icons.ts): one stroke in the badge's 24-unit
  * box, each glyph's ink box centred on the disc (`redeploy`'s ring concentric with it); a host overriding these tokens
  * keeps to that.
  */
@@ -50,40 +52,45 @@
   [data-icon='import'],
   [data-icon='read'],
   [data-icon='blocked'],
-  [data-icon='breaking']
+  [data-icon='breaking'],
+  [data-icon='check'],
+  [data-icon='search'],
+  [data-icon='x']
 ) {
   --projections-icon-badge-default: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%2211%22%2F%3E%3C%2Fsvg%3E');
   --projections-icon-ring-default: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229.875%22%2F%3E%3C%2Fsvg%3E');
   --projections-icon-variant-glyph: var(--projections-icon);
-  --projections-icon-variant-size: contain;
   --projections-icon-variant-frame: var(--projections-icon-badge, var(--projections-icon-badge-default));
   --projections-icon-variant-composite: exclude;
   --projections-icon-variant-webkit-composite: xor;
   -webkit-mask:
-    var(--projections-icon-variant-glyph) center / var(--projections-icon-variant-size) no-repeat,
+    var(--projections-icon-variant-glyph) center / contain no-repeat,
     var(--projections-icon-variant-frame) center / contain no-repeat;
   -webkit-mask-composite: var(--projections-icon-variant-webkit-composite);
   mask:
-    var(--projections-icon-variant-glyph) center / var(--projections-icon-variant-size) no-repeat,
+    var(--projections-icon-variant-glyph) center / contain no-repeat,
     var(--projections-icon-variant-frame) center / contain no-repeat;
   mask-composite: var(--projections-icon-variant-composite);
 }
 /* After the default above, so a variant overrides it on the same element. */
 [data-icon-variant='outline'] {
-  --projections-icon-variant-size: calc(100% * 2.25 / 2.75);
+  --projections-icon-variant-glyph: var(--projections-icon-outline);
   --projections-icon-variant-frame: var(--projections-icon-ring, var(--projections-icon-ring-default));
   --projections-icon-variant-composite: add;
   --projections-icon-variant-webkit-composite: source-over;
 }
 [data-icon-variant='bare'] {
   --projections-icon-variant-glyph: var(--projections-icon-bare);
-  --projections-icon-variant-size: contain;
   --projections-icon-variant-frame: linear-gradient(transparent, transparent);
   --projections-icon-variant-composite: add;
   --projections-icon-variant-webkit-composite: source-over;
 }
 [data-icon='added'] {
   --projections-icon: var(--projections-icon-added);
+  --projections-icon-outline: var(
+    --projections-icon-added-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7.5%2012H16.5%22%2F%3E%3Cpath%20d%3D%22M12%207.5V16.5%22%2F%3E%3C%2Fsvg%3E')
+  );
   --projections-icon-bare: var(
     --projections-icon-added-bare,
     url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h14%22%2F%3E%3Cpath%20d%3D%22M12%205v14%22%2F%3E%3C%2Fsvg%3E')
@@ -91,6 +98,10 @@
 }
 [data-icon='removed'] {
   --projections-icon: var(--projections-icon-removed);
+  --projections-icon-outline: var(
+    --projections-icon-removed-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7.5%2012H16.5%22%2F%3E%3C%2Fsvg%3E')
+  );
   --projections-icon-bare: var(
     --projections-icon-removed-bare,
     url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h14%22%2F%3E%3C%2Fsvg%3E')
@@ -98,13 +109,21 @@
 }
 [data-icon='modified'] {
   --projections-icon: var(--projections-icon-modified);
+  --projections-icon-outline: var(
+    --projections-icon-modified-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6.5%2012C8.83%209%209.67%209%2012%2012S15.17%2015%2017.5%2012%22%2F%3E%3C%2Fsvg%3E')
+  );
   --projections-icon-bare: var(
     --projections-icon-modified-bare,
-    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2013.25C7.5%207.75%2010%207.75%2012%2012S16.5%2016.25%2019%2010.75%22%2F%3E%3C%2Fsvg%3E')
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012C7.97%208%209.03%208%2012%2012S16.03%2016%2019%2012%22%2F%3E%3C%2Fsvg%3E')
   );
 }
 [data-icon='renamed'] {
   --projections-icon: var(--projections-icon-renamed);
+  --projections-icon-outline: var(
+    --projections-icon-renamed-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M9.5%207.5H14.5%22%2F%3E%3Cpath%20d%3D%22M12%207.5V16.5%22%2F%3E%3Cpath%20d%3D%22M9.5%2016.5H14.5%22%2F%3E%3C%2Fsvg%3E')
+  );
   --projections-icon-bare: var(
     --projections-icon-renamed-bare,
     url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%202h10%22%2F%3E%3Cpath%20d%3D%22M12%202v20%22%2F%3E%3Cpath%20d%3D%22M7%2022h10%22%2F%3E%3C%2Fsvg%3E')
@@ -112,6 +131,10 @@
 }
 [data-icon='moved'] {
   --projections-icon: var(--projections-icon-moved);
+  --projections-icon-outline: var(
+    --projections-icon-moved-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7.5%2012L16.5%2012%22%2F%3E%3Cpath%20d%3D%22M13%208.5L16.5%2012L13%2015.5%22%2F%3E%3C%2Fsvg%3E')
+  );
   --projections-icon-bare: var(
     --projections-icon-moved-bare,
     url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h14%22%2F%3E%3Cpath%20d%3D%22m12%205%207%207-7%207%22%2F%3E%3C%2Fsvg%3E')
@@ -125,6 +148,10 @@
 }
 [data-icon='breaking'] {
   --projections-icon: var(--projections-icon-breaking);
+  --projections-icon-outline: var(
+    --projections-icon-breaking-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12.7%203.875L10.3%208.344L14%2010.781L10%2013.219L13.7%2015.656L11.3%2020.125%22%2F%3E%3C%2Fsvg%3E')
+  );
   --projections-icon-bare: var(
     --projections-icon-breaking-bare,
     url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M13.75%202L7.75%207.5L17%2010.5L7%2013.5L16.25%2016.5L10.25%2022%22%2F%3E%3C%2Fsvg%3E')
@@ -144,6 +171,10 @@
 }
 [data-icon='upgraded'] {
   --projections-icon: var(--projections-icon-upgraded);
+  --projections-icon-outline: var(
+    --projections-icon-upgraded-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%2016.5L12%207.5%22%2F%3E%3Cpath%20d%3D%22M8.5%2011L12%207.5L15.5%2011%22%2F%3E%3C%2Fsvg%3E')
+  );
   --projections-icon-bare: var(
     --projections-icon-upgraded-bare,
     url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m5%2012%207-7%207%207%22%2F%3E%3Cpath%20d%3D%22M12%2019V5%22%2F%3E%3C%2Fsvg%3E')
@@ -151,6 +182,10 @@
 }
 [data-icon='downgraded'] {
   --projections-icon: var(--projections-icon-downgraded);
+  --projections-icon-outline: var(
+    --projections-icon-downgraded-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%207.5L12%2016.5%22%2F%3E%3Cpath%20d%3D%22M15.5%2013L12%2016.5L8.5%2013%22%2F%3E%3C%2Fsvg%3E')
+  );
   --projections-icon-bare: var(
     --projections-icon-downgraded-bare,
     url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%205v14%22%2F%3E%3Cpath%20d%3D%22m19%2012-7%207-7-7%22%2F%3E%3C%2Fsvg%3E')
@@ -158,6 +193,10 @@
 }
 [data-icon='changed'] {
   --projections-icon: var(--projections-icon-changed);
+  --projections-icon-outline: var(
+    --projections-icon-changed-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%205.5V18.5%22%2F%3E%3Cpath%20d%3D%22M8.5%209L12%205.5L15.5%209%22%2F%3E%3Cpath%20d%3D%22M8.5%2015L12%2018.5L15.5%2015%22%2F%3E%3C%2Fsvg%3E')
+  );
   --projections-icon-bare: var(
     --projections-icon-changed-bare,
     url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%202v20%22%2F%3E%3Cpath%20d%3D%22m8%2018%204%204%204-4%22%2F%3E%3Cpath%20d%3D%22m8%206%204-4%204%204%22%2F%3E%3C%2Fsvg%3E')
@@ -198,6 +237,10 @@
 }
 [data-icon='replace'] {
   --projections-icon: var(--projections-icon-replace);
+  --projections-icon-outline: var(
+    --projections-icon-replace-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%205.375V6.625%22%2F%3E%3Cpath%20d%3D%22M12%2011.375V12.625%22%2F%3E%3Cpath%20d%3D%22M12%2017.375V18.625%22%2F%3E%3C%2Fsvg%3E')
+  );
   --projections-icon-bare: var(
     --projections-icon-replace-bare,
     url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203.75v2.5%22%2F%3E%3Cpath%20d%3D%22M12%2010.75v2.5%22%2F%3E%3Cpath%20d%3D%22M12%2017.75v2.5%22%2F%3E%3C%2Fsvg%3E')
@@ -205,6 +248,10 @@
 }
 [data-icon='redeploy'] {
   --projections-icon: var(--projections-icon-redeploy);
+  --projections-icon-outline: var(
+    --projections-icon-redeploy-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M17.153%2010.995A5.25%205.25%200%201%201%2012%206.75%22%2F%3E%3Cpath%20d%3D%22M12%205.375L14.382%206.75L12%208.125Z%22%2F%3E%3C%2Fsvg%3E')
+  );
   --projections-icon-bare: var(
     --projections-icon-redeploy-bare,
     url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21%2012a9%209%200%201%201-9-9c2.52%200%204.93%201%206.74%202.74L21%208%22%2F%3E%3Cpath%20d%3D%22M21%203v5h-5%22%2F%3E%3C%2Fsvg%3E')
@@ -212,6 +259,10 @@
 }
 [data-icon='import'] {
   --projections-icon: var(--projections-icon-import);
+  --projections-icon-outline: var(
+    --projections-icon-import-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%207V13%22%2F%3E%3Cpath%20d%3D%22M9%2010L12%2013L15%2010%22%2F%3E%3Cpath%20d%3D%22M8%2017H16%22%2F%3E%3C%2Fsvg%3E')
+  );
   --projections-icon-bare: var(
     --projections-icon-import-bare,
     url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%2017V3%22%2F%3E%3Cpath%20d%3D%22m6%2011%206%206%206-6%22%2F%3E%3Cpath%20d%3D%22M19%2021H5%22%2F%3E%3C%2Fsvg%3E')
@@ -219,6 +270,10 @@
 }
 [data-icon='read'] {
   --projections-icon: var(--projections-icon-read);
+  --projections-icon-outline: var(
+    --projections-icon-read-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5.75%2012C5.75%2012%208%207.5%2012%207.5S18.25%2012%2018.25%2012S16%2016.5%2012%2016.5S5.75%2012%205.75%2012Z%22%2F%3E%3Cpath%20d%3D%22M11.995%2012h.01%22%2F%3E%3C%2Fsvg%3E')
+  );
   --projections-icon-bare: var(
     --projections-icon-read-bare,
     url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2.062%2012.348a1%201%200%200%201%200-.696%2010.75%2010.75%200%200%201%2019.876%200%201%201%200%200%201%200%20.696%2010.75%2010.75%200%200%201-19.876%200%22%2F%3E%3Cpath%20d%3D%22M9%2012a3%203%200%201%200%206%200a3%203%200%201%200-6%200%22%2F%3E%3C%2Fsvg%3E')
@@ -226,9 +281,46 @@
 }
 [data-icon='blocked'] {
   --projections-icon: var(--projections-icon-blocked);
+  --projections-icon-outline: var(
+    --projections-icon-blocked-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7.75%207.75L16.25%2016.25%22%2F%3E%3C%2Fsvg%3E')
+  );
   --projections-icon-bare: var(
     --projections-icon-blocked-bare,
     url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4.929%204.929%2019.071%2019.071%22%2F%3E%3C%2Fsvg%3E')
+  );
+}
+[data-icon='check'] {
+  --projections-icon: var(--projections-icon-check);
+  --projections-icon-outline: var(
+    --projections-icon-check-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%2012.125L10.5%2015.625L17%209.125%22%2F%3E%3C%2Fsvg%3E')
+  );
+  --projections-icon-bare: var(
+    --projections-icon-check-bare,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4.5%2012.1875L9.75%2017.4375L19.5%207.6875%22%2F%3E%3C%2Fsvg%3E')
+  );
+}
+[data-icon='search'] {
+  --projections-icon: var(--projections-icon-search);
+  --projections-icon-outline: var(
+    --projections-icon-search-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14.375%2010.875A3.5%203.5%200%201%201%207.375%2010.875A3.5%203.5%200%201%201%2014.375%2010.875%22%2F%3E%3Cpath%20d%3D%22M13.35%2013.35L16.625%2016.625%22%2F%3E%3C%2Fsvg%3E')
+  );
+  --projections-icon-bare: var(
+    --projections-icon-search-bare,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M16.5%2010A6.5%206.5%200%201%201%203.5%2010A6.5%206.5%200%201%201%2016.5%2010%22%2F%3E%3Cpath%20d%3D%22M14.596%2014.596L20.5%2020.5%22%2F%3E%3C%2Fsvg%3E')
+  );
+}
+[data-icon='x'] {
+  --projections-icon: var(--projections-icon-x);
+  --projections-icon-outline: var(
+    --projections-icon-x-outline,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-2.6667%20-2.6667%2029.3333%2029.3333%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.75%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7.75%207.75L16.25%2016.25%22%2F%3E%3Cpath%20d%3D%22M16.25%207.75L7.75%2016.25%22%2F%3E%3C%2Fsvg%3E')
+  );
+  --projections-icon-bare: var(
+    --projections-icon-x-bare,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5.625%205.625L18.375%2018.375%22%2F%3E%3Cpath%20d%3D%22M18.375%205.625L5.625%2018.375%22%2F%3E%3C%2Fsvg%3E')
   );
 }
 [data-icon='varied'] {

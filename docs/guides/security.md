@@ -32,6 +32,14 @@ in your repository's own workflow via the GitHub Action. They use the toolchain
 your project already provides, never one Projections installs, and a hosted view
 never runs them.
 
+Projections doesn't download things onto your machine. You and your CI jobs
+install your projects' toolchains and dependencies, as you would for a build;
+Projections runs last, after them, and uses what's there. The only things it
+downloads are its own CI artifacts (`--ci`,
+[Layer 5](#layer-5-artifacts-are-verified-before-theyre-shown)). The browser it
+draws images with is one already installed, and a toolchain an extractor runs
+may still fetch what it's configured to, as it would in your own build.
+
 Every extractor run is closely supervised. Projections materializes the exact
 Git revision into a disposable directory rather than touching your checkout. It
 launches the extractor directly from an argv array—never through a shell—with
@@ -43,6 +51,12 @@ The extractor and every child process it spawns are terminated together if it
 hits its timeout (at most an hour), and its output size is capped. When you want
 stronger isolation, you can run extractors inside a pinned container image with
 no network access, a read-only filesystem, and dropped capabilities.
+
+When an extractor fails, what others read (the CI artifact, pull request
+comments, job summaries and annotations) says what failed and where: the
+extractor's own summary, and its first error's file, line and code. What a tool
+or the application said, which can quote a connection string or a value read
+from configuration, stays in the run's log, with URL credentials removed.
 
 Learn more: [the extractor process](../contracts/extractors.md#process) and
 [container isolation](../runner/environments.md#optional-container-isolation).
@@ -58,8 +72,12 @@ executes repository code, so it only runs when you pass `--trust` (or
 A comparison evaluates both revisions using one definition, defaulting to the
 base revision's, so a pull request author can't rewrite how their own diff is
 explained. Custom renderers count as repository code too and always require the
-same trust (Layer 4). For extra safety when reviewing someone else's PR locally,
-`projections pr` offers no way to grant trust at all.
+same trust (Layer 4), and so does the command a renderer package's
+`renderer.json` declares to build it (`build`): the CLI runs it in the working
+tree, as it runs a custom extractor, from its argv and never through a shell,
+with `PATH`, a fixed locale and the variables the definition grants. It installs
+nothing; the command uses what you installed. For extra safety when reviewing
+someone else's PR locally, `projections pr` offers no way to grant trust at all.
 
 When you do trust a pull request's head in CI, trigger the workflow on the plain
 `pull_request` event (never `pull_request_target`) with no secrets, read-only
@@ -115,18 +133,21 @@ draw, and it can't read local files, call APIs, or fetch network resources.
 
 Even so, browsers can't stop a sandboxed frame from navigating itself, which
 could leak the extraction data it was handed. That makes choosing which renderer
-to run a trust decision. A custom renderer bundle is treated as repository code
-and requires `--trust` (a trusted workspace in VS Code, or `trust: true` in the
-Action), just like a custom extractor. That holds for every revision, including
-a bundle already merged on the default branch: a renderer added or modified in a
-pull request and the one maintainers merged follow the same rule. Without trust,
-viewers fall back to the built-in renderer for the extraction's schema with a
-notice, and `check` reports that the renderer checks need `--trust`.
+to run a trust decision. A custom renderer, a bundle or a package's output, is
+treated as repository code and requires `--trust` (a trusted workspace in VS
+Code, or `trust: true` in the Action), just like a custom extractor. That holds
+for every revision, including a bundle already merged on the default branch: a
+renderer added or modified in a pull request and the one maintainers merged
+follow the same rule. Without trust, viewers fall back to the built-in renderer
+for the extraction's schema with a notice, and `check` reports that the renderer
+checks need `--trust`.
 
 When the CLI draws images or runs renderer checks, it starts a headless browser
 with the browser's own sandbox on, which also isolates the renderer's process
-from the machine. Chrome won't start as root with it, so a root container can
-turn it off explicitly with `--browser-no-sandbox`,
+from the machine. That browser uses no proxy and reaches no host but
+`127.0.0.1`, an address included, and sends no WebRTC UDP, so a renderer's
+WebRTC reaches nothing beyond it. Chrome won't start as root with it, so a root
+container can turn it off explicitly with `--browser-no-sandbox`,
 `PROJECTIONS_BROWSER_NO_SANDBOX=1`, or the Action's `browser-no-sandbox` input.
 The CLI never does so on its own and warns when it's off. With it off, the frame
 sandbox and content security policy above still apply, but a renderer that

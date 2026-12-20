@@ -105,7 +105,15 @@ export function ViewToolbar(toolbarProps: ViewToolbarProps) {
           <ShowAsChip view={view} rendererTitle={p.renderer?.title} onDismiss={dismissChip} />
           {!inMore('filter') && on('search') && <FilterButton projection={p} />}
           <SettingsMenu projection={p} features={settingsFeatures} {...showAs} />
-          {!inMore('info') && on('info') && <InfoButton projection={p} comparator={props.comparator} diagnostics={props.diagnostics} />}
+          {!inMore('info') && on('info') && (
+            <InfoButton
+              projection={p}
+              comparator={props.comparator}
+              comparisonMade={props.comparisonMade}
+              diagnostics={props.diagnostics}
+              notices={props.aboutNotices}
+            />
+          )}
           {!inMore('fullscreen') && on('fullscreen') && <FullscreenButton target={root} state={fullscreen} />}
           {moreItems.length > 0 && (
             <MoreMenu
@@ -116,7 +124,9 @@ export function ViewToolbar(toolbarProps: ViewToolbarProps) {
               fullscreenTarget={root}
               fullscreenState={fullscreen}
               comparator={props.comparator}
+              comparisonMade={props.comparisonMade}
               diagnostics={props.diagnostics}
+              aboutNotices={props.aboutNotices}
             />
           )}
           {Boolean(props.actions) && <div className="phv-actions">{props.actions}</div>}

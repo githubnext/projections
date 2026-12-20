@@ -8,19 +8,19 @@
 //! runner. It writes the bean model ([`Model`]): each [`Bean`] with its registration facts, the [`Annotation`]s on its
 //! class and `@Bean` method, and its [`Dependency`]s.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Container`]: [`PASS_SELECT`] keeps the
-//! application's beans and the beans they inject, [`PASS_REGISTRATIONS`] draws each one's service, registration and
-//! implementation, [`PASS_DEPENDENCIES`] its dependencies and [`PASS_METADATA`] the metadata. A team's convention is a
-//! pass of its own that reads the same facts: a custom stereotype annotation, or a company's `@Bean` factory
+//! The built-in is [`defaults`], a composition of named stages over a [`Container`]: [`STAGE_SELECT`] keeps the
+//! application's beans and the beans they inject, [`STAGE_REGISTRATIONS`] draws each one's service, registration and
+//! implementation, [`STAGE_DEPENDENCIES`] its dependencies and [`STAGE_METADATA`] the metadata. A team's convention is a
+//! stage of its own that reads the same facts: a custom stereotype annotation, or a company's `@Bean` factory
 //! annotation. [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_spring_beans::{PASS_REGISTRATIONS, Pass, defaults, registration_id};
+//! use projections_extractor_spring_beans::{STAGE_REGISTRATIONS, Stage, defaults, registration_id};
 //! use serde_json::json;
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `@UseCase(context = "billing")` is the team's stereotype: its beans belong to a bounded context.
-//!     let contexts = Pass::new("contexts", |container| {
+//!     let contexts = Stage::new("contexts", |container| {
 //!         let modules: Vec<(String, String)> = container
 //!             .model
 //!             .beans
@@ -37,7 +37,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_spring_beans::main(defaults().after(PASS_REGISTRATIONS, [contexts]))
+//!     projections_extractor_spring_beans::main(defaults().after(STAGE_REGISTRATIONS, [contexts]))
 //! }
 //! ```
 
@@ -48,7 +48,7 @@ mod failure;
 mod helper;
 mod model;
 mod options;
-mod passes;
+mod pipeline;
 mod toolchain;
 
 pub use constants::{DEFAULT_TIMEOUT_MS, WITHOUT_SERVICES};
@@ -60,7 +60,7 @@ pub use extract::{EXTRACTOR, SCHEMA, VOCABULARY, compose, extract, main};
 pub use helper::analyze;
 pub use model::{Annotation, Bean, Definition, Dependency, FactoryMethod, Implementation, Model, lifetime};
 pub use options::{Include, Options, without_services};
-pub use passes::{PASS_DEPENDENCIES, PASS_METADATA, PASS_REGISTRATIONS, PASS_SELECT, Pass, Passes, defaults};
+pub use pipeline::{Pipeline, STAGE_DEPENDENCIES, STAGE_METADATA, STAGE_REGISTRATIONS, STAGE_SELECT, Stage, defaults};
 pub use toolchain::{Build, argument_file, detect, jdk_tool, launcher};
 
 #[cfg(test)]

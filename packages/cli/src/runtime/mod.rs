@@ -11,6 +11,7 @@ mod capture;
 mod compare;
 mod components;
 mod configuration;
+mod constants;
 mod container;
 mod definitions;
 mod diagnostics;
@@ -27,6 +28,7 @@ mod identity;
 mod in_place;
 mod install;
 mod install_report;
+pub(crate) mod lending;
 pub mod limits;
 mod listing;
 mod output;
@@ -39,6 +41,7 @@ mod reasons;
 mod remedies;
 mod revision;
 pub mod scope;
+mod shared;
 pub mod sizes;
 mod stale_outputs;
 mod supplied;
@@ -52,7 +55,9 @@ pub use build_outputs::matching as build_output_files;
 pub use capture::UnmaterializablePaths;
 pub use compare::{Compared, DefinitionSource, Sides, changed, parse_range, short};
 pub use definitions::{InvalidDefinition, invalid_summary};
-pub use diagnostics::{StartFailure, TrustRequired, WorkingTreeChanged, code, diagnostic, diagnostic_code};
+pub use diagnostics::{
+    StartFailure, TrustRequired, WorkingTreeChanged, code, detail, diagnostic, diagnostic_code, logged, logged_diagnostic, write_untrusted,
+};
 pub(crate) use extract::MAX_TIMEOUT_MS;
 pub use extract::{definition_scope, determinism, effective_scope, timeout_ms, timeout_text};
 pub(crate) use install::{LOCKFILES as JAVASCRIPT_LOCKFILES, reads_node_packages};
@@ -62,9 +67,13 @@ pub use partial::{CloneShape, Partial};
 pub use process::{ProcessFailure, which, which_in};
 pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, with_circumstances};
 pub use revision::read_regular;
+pub use shared::shortened;
 pub use supplied::{Accepted, Edited, INVALID_INPUT_STATUS, InvalidInput};
+#[cfg(test)]
+pub(crate) use temporary::WINDOWS_USER_FOLDERS;
 /// Removes a directory tree, read-only directories (Go's module cache) included.
 pub(crate) use temporary::remove as remove_tree;
+pub(crate) use temporary::stand_in_for_user_folders;
 pub use verify::{
     InvalidRules, RulesSource, UnreadableRules, Verify, canonical_inputs, may_hold_rules, record, rules_paths, test as test_rules, verify,
 };
@@ -104,6 +113,75 @@ const MAX_BYTES: usize = 256 * 1024 * 1024;
 /// lazy fetch fails with "'remote-https' is not a git command". They are
 /// passed to Git, never to an extractor's own environment.
 pub const GIT_INSTALLATION: [&str; 2] = ["GIT_EXEC_PATH", "GIT_TEMPLATE_DIR"];
+
+/// The variables every process the runner starts receives from this process, as
+/// they are: the program search path, and on Windows the Windows directory.
+const BASE: [&str; 2] = ["PATH", "SystemRoot"];
+
+/// Windows' machine-wide locations and settings, which every process the runner
+/// starts on Windows receives from this process, as it receives `SystemRoot`:
+/// each is the same for every user of the machine and says nothing about any of
+/// them (decision 0032, `.decisions/0032-extractors-get-the-machine.md`).
+/// Windows toolchains read them from the environment rather than from the
+/// system, and fail without them:
+///
+/// - `SystemDrive` and `windir` locate Windows itself, as `SystemRoot` does.
+/// - `ProgramFiles`, `ProgramFiles(x86)` and `ProgramW6432` locate installed
+///   programs: NuGet on .NET reads its machine-wide configuration under
+///   `%ProgramFiles(x86)%` (else `%ProgramFiles%`) and fails every restore
+///   without them, the .NET host finds its default installation under
+///   `%ProgramFiles%`, and the SDK finds reference assemblies there.
+/// - `CommonProgramFiles`, `CommonProgramFiles(x86)` and `CommonProgramW6432`
+///   locate shared components; with `ProgramW6432` and the processor variables
+///   they are the set Windows adjusts for a 32-bit process, which MSBuild
+///   compares between its nodes.
+/// - `ProgramData` and `ALLUSERSPROFILE` locate data shared by every user:
+///   NuGet's machine-wide data, which falls back from one to the other.
+/// - `PROCESSOR_ARCHITECTURE` and `PROCESSOR_ARCHITEW6432` name the machine's
+///   architecture: MSBuild's default `ProcessorArchitecture` and the .NET SDK's
+///   installers read them.
+/// - `PATHEXT` lists the extensions a command on `PATH` may have, so `npm`
+///   finds `npm.cmd`; `ComSpec` locates `cmd.exe`, which Node and npm run
+///   scripts and `.cmd` programs with.
+/// - `NUMBER_OF_PROCESSORS` and `OS` (`Windows_NT`) describe the machine: build
+///   scripts read them to choose how many jobs to run and to tell Windows apart.
+pub const WINDOWS_MACHINE: [&str; 16] = [
+    "SystemDrive",
+    "windir",
+    "ProgramFiles",
+    "ProgramFiles(x86)",
+    "ProgramW6432",
+    "CommonProgramFiles",
+    "CommonProgramFiles(x86)",
+    "CommonProgramW6432",
+    "ProgramData",
+    "ALLUSERSPROFILE",
+    "PROCESSOR_ARCHITECTURE",
+    "PROCESSOR_ARCHITEW6432",
+    "PATHEXT",
+    "ComSpec",
+    "NUMBER_OF_PROCESSORS",
+    "OS",
+];
+
+/// The variables every process the runner starts receives from this process:
+/// [`BASE`], and on Windows [`WINDOWS_MACHINE`].
+fn machine() -> impl Iterator<Item = &'static str> {
+    BASE.into_iter().chain(WINDOWS_MACHINE.into_iter().filter(|_| cfg!(windows)))
+}
+
+/// Whether `name` can name an environment variable a definition grants: a
+/// letter or underscore, then letters, digits and underscores, optionally
+/// followed by a parenthesized suffix as in Windows' `ProgramFiles(x86)`.
+pub fn environment_name(name: &str) -> bool {
+    static NAME: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(ENVIRONMENT_NAME).expect("environment name pattern"));
+    NAME.is_match(name)
+}
+
+/// The pattern of a grantable environment variable's name ([`environment_name`]),
+/// as the definition and environment schemas write it.
+pub const ENVIRONMENT_NAME: &str = r"^[A-Za-z_][A-Za-z0-9_]*(\([A-Za-z0-9_]+\))?$";
 
 /// Receives progress events, such as prepare steps starting and finishing.
 pub type Listener = Arc<dyn Fn(&Value) + Send + Sync>;
@@ -405,8 +483,9 @@ impl Runner {
         }
     }
 
-    /// Reads extractor environment variables other than `PATH` and `SystemRoot`
-    /// from `variables` instead of this process, for embedders and tests that
+    /// Reads extractor environment variables other than `PATH`, `SystemRoot`
+    /// and Windows' machine-wide ones ([`WINDOWS_MACHINE`]) from `variables`
+    /// instead of this process, for embedders and tests that
     /// supply an extractor's environment explicitly. Absent names are unset.
     pub fn with_variables(mut self, variables: BTreeMap<String, String>) -> Self {
         self.variables = Some(Arc::new(variables));
@@ -475,17 +554,11 @@ impl Runner {
             ("LC_ALL".into(), "C.UTF-8".into()),
             ("TZ".into(), "UTC".into()),
         ]);
-        for name in ["PATH", "SystemRoot"].into_iter().chain(names.iter().map(String::as_str)) {
-            ensure!(
-                !name.is_empty()
-                    && name
-                        .bytes()
-                        .enumerate()
-                        .all(|(i, byte)| byte == b'_' || byte.is_ascii_alphabetic() || (i > 0 && byte.is_ascii_digit())),
-                "Invalid environment name"
-            );
+        let machine = machine().collect::<Vec<_>>();
+        for name in machine.iter().copied().chain(names.iter().map(String::as_str)) {
+            ensure!(environment_name(name), "Invalid environment name");
             let value = match &self.variables {
-                Some(variables) if !["PATH", "SystemRoot"].contains(&name) => variables.get(name).cloned(),
+                Some(variables) if !machine.contains(&name) => variables.get(name).cloned(),
                 _ => std::env::var(name).ok(),
             };
             if let Some(value) = value {
@@ -566,4 +639,24 @@ pub fn utc(seconds: i64) -> String {
         time % 3600 / 60,
         time % 60
     )
+}
+
+#[cfg(test)]
+mod environment_tests {
+    use super::{Runner, environment_name};
+
+    #[test]
+    fn a_definition_can_grant_windows_names_with_a_parenthesized_suffix() {
+        for name in ["PATH", "_X", "ProgramFiles(x86)", "CommonProgramFiles(x86)", "A1"] {
+            assert!(environment_name(name), "{name}");
+        }
+        for name in ["", "1A", "A-B", "(x86)", "A()", "A(x86", "A(x86)B", "A(x 86)", "A=B"] {
+            assert!(!environment_name(name), "{name}");
+        }
+        let runner =
+            Runner::new(std::env::temp_dir(), false).with_variables([("ToolFiles(x86)".to_owned(), r"C:\Tools (x86)".to_owned())].into());
+        let granted = runner.environment(&["ToolFiles(x86)".to_owned()]).unwrap();
+        assert_eq!(granted["ToolFiles(x86)"], r"C:\Tools (x86)");
+        assert!(runner.environment(&["A-B".to_owned()]).is_err());
+    }
 }

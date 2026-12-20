@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's convention composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its pass is the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's convention composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stage is the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_openrewrite::{PASS_USES, Pass, Passes, comments, defaults, extract, parse, project_source, source_id};
+use projections_extractor_openrewrite::{Pipeline, STAGE_USES, Stage, comments, defaults, extract, parse, project_source, source_id};
 use projections_extractor_sdk::{key, relationship, repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -13,8 +13,8 @@ const FLAG_CHECKS: &str = "com.example.table.FeatureFlagChecks";
 
 /// The team's convention: its `FindFeatureFlags` recipe exports which feature flags each source file checks, a table
 /// the built-in ignores. Each flag a drawn source checks is drawn, and the source checks it.
-fn flags() -> Pass {
-    Pass::new("feature-flags", |database| {
+fn flags() -> Stage {
+    Stage::new("feature-flags", |database| {
         for path in &database.beside {
             let text = database.cx.read_source(path)?;
             if !comments(&text).0.iter().any(|comment| comment == &format!("@name {FLAG_CHECKS}")) {
@@ -47,8 +47,8 @@ fn flags() -> Pass {
 }
 
 /// The convention on top of the built-in.
-fn compose() -> Passes {
-    defaults().after(PASS_USES, [flags()])
+fn compose() -> Pipeline {
+    defaults().after(STAGE_USES, [flags()])
 }
 
 const CACHE: &str = "larkspur-core/src/test/java/com/example/larkspur/forecast/ForecastCacheTest.java";
@@ -66,8 +66,8 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
-/// The extraction `passes` make of the fixture's head with `inputs`, with the team's table beside OpenRewrite's.
-fn extraction(passes: Passes, inputs: &Value) -> Value {
+/// The extraction `pipeline` make of the fixture's head with `inputs`, with the team's table beside OpenRewrite's.
+fn extraction(pipeline: Pipeline, inputs: &Value) -> Value {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../openrewrite-data-tables/tests/fixtures/junit5-migration/after");
     let scratch = tempfile::tempdir().unwrap();
     let root = scratch.path().canonicalize().unwrap();
@@ -79,7 +79,7 @@ fn extraction(passes: Passes, inputs: &Value) -> Value {
     .unwrap();
     let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": inputs});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
 }
 
 #[test]
@@ -167,38 +167,42 @@ fn a_nested_project_reads_the_teams_table_beside_a_table_outside_it() {
 }
 
 #[test]
-fn a_composition_naming_a_pass_it_lacks_fails() {
+fn a_composition_naming_a_stage_it_lacks_fails() {
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {"tables": "rewrite"}});
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
     let error = extract(&cx, defaults().after("graph", [flags()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `graph`") && error.contains("tables, uses, dependencies"),
+        error.contains("a stage after `graph`")
+            && error.contains("openrewrite-data-tables/tables, openrewrite-data-tables/uses, openrewrite-data-tables/dependencies"),
         "{error}"
     );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {"tables": "rewrite"}});
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
     let error = extract(
         &cx,
         defaults()
-            .before("tables", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before(
+                "openrewrite-data-tables/tables",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("graph", [flags()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `graph`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `graph`, which it doesn't have"), "{error}");
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -208,13 +212,13 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
     let error = extract(&cx, composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }
 
 #[test]
-fn a_missing_pass_fails_before_the_inputs_are_read() {
+fn a_missing_stage_fails_before_the_inputs_are_read() {
     let scratch = tempfile::tempdir().unwrap();
     let definition =
         json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {"tables": "rewrite", "detail": "nope"}});
@@ -223,5 +227,5 @@ fn a_missing_pass_fails_before_the_inputs_are_read() {
     let read = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
     assert!(read.contains("inputs.detail"), "{read}");
     let error = format!("{:#}", extract(&cx(), defaults().after("graph", [flags()])).unwrap_err());
-    assert!(error.contains("a pass after `graph`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `graph`, which it doesn't have"), "{error}");
 }

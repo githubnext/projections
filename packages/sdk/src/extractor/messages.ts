@@ -1,5 +1,5 @@
 // How the extractor helpers name values in their messages: in JSON's terms, as the Python module's do, so both say
-// the same (packages/schemas/fixtures/extractor-helpers.json), in the shared messages the SDK contract gives.
+// the same (packages/schemas/fixtures/sdk/protocol.json), in the shared messages the SDK contract gives.
 import {messages} from './constants/contract.generated.ts'
 
 /** `value` as JSON, for messages. */

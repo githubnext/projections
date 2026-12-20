@@ -43,7 +43,7 @@ impl ViewDefaults {
 pub const VIEW_DEFAULTED: [&str; 5] = ["compare", "check", "set_part", "describe_part", "screenshot"];
 
 pub(super) fn short_revision(reference: &str) -> &str {
-    if reference.len() == 40 && reference.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+    if [40, 64].contains(&reference.len()) && reference.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         &reference[..8]
     } else {
         reference

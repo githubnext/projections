@@ -13,12 +13,12 @@ this crate's default composition:
 projections_extractor_command_results::extract(cx, projections_extractor_command_results::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_command_results::main(defaults().after(PASS_RUN, [without_build_stamp()]))
+    projections_extractor_command_results::main(defaults().after(STAGE_RUN, [without_build_stamp()]))
 }
 ```
 
@@ -49,39 +49,40 @@ serde_json = "1"
   characters that aren't (C0 controls other than tabs and line breaks, DEL and
   C1 controls).
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Results` passes share: the extractor's
+A `Stage` is a named step over the `Results` stages share: the extractor's
 context (`cx`), the `commands` to run, what each printed in `captured` (each a
 `Captured`: its `command`, its `text` and more `data` for its entity), and the
 `entities`, `limitations` and more `metadata` drawn. `defaults()` is, in order:
 
-| Pass       | What it does                                                                                                   |
-| ---------- | -------------------------------------------------------------------------------------------------------------- |
-| `commands` | Reads the commands the definition names.                                                                       |
-| `run`      | Fails unless trusted, then runs each command in order and checks what it prints; the first failure stops them. |
-| `entities` | Draws an entity for each output, `output:<id>`, with its text, presentation and data.                          |
+| Stage                     | What it does                                                                                                   |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `command-output/commands` | Reads the commands the definition names.                                                                       |
+| `command-output/run`      | Fails unless trusted, then runs each command in order and checks what it prints; the first failure stops them. |
+| `command-output/entities` | Draws an entity for each output, `output:<id>`, with its text, presentation and data.                          |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have fails, naming the passes it has.
-Add, leave out or change commands after `commands`; change what an output's text
-is (`Captured::text`) or add to what its entity shows (`Captured::data`) after
-`run`. An output a pass leaves out isn't drawn. Items an extension adds use an
-ID prefix of its own, never the built-in's (`output:`).
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Add, leave out or change commands after
+`commands`; change what an output's text is (`Captured::text`) or add to what
+its entity shows (`Captured::data`) after `run`. An output a stage leaves out
+isn't drawn. Items an extension adds use an ID prefix of its own, never the
+built-in's (`output:`).
 
 ## Extending
 
-A team's conventions are passes of its own. This one, after `run`, takes out the
+A team's conventions are stages of its own. This one, after `run`, takes out the
 build stamp the team's CLI prints with its version (a `built:` line that changes
 on every build and isn't the change a reviewer looks for), and shows how many
 lines each output has:
 
 ```rust
-use projections_extractor_command_results::{PASS_RUN, Pass, defaults};
+use projections_extractor_command_results::{STAGE_RUN, Stage, defaults};
 use serde_json::json;
 
-fn without_build_stamp() -> Pass {
-    Pass::new("without-build-stamp", |results| {
+fn without_build_stamp() -> Stage {
+    Stage::new("without-build-stamp", |results| {
         for captured in &mut results.captured {
             let kept: Vec<&str> = captured.text.split_inclusive('\n').filter(|line| !line.starts_with("built: ")).collect();
             captured.text = kept.concat();
@@ -90,8 +91,8 @@ fn without_build_stamp() -> Pass {
     })
 }
 
-fn line_count() -> Pass {
-    Pass::new("line-count", |results| {
+fn line_count() -> Stage {
+    Stage::new("line-count", |results| {
         for captured in &mut results.captured {
             captured.data.insert("lines".into(), json!(captured.text.lines().count()));
         }
@@ -100,12 +101,12 @@ fn line_count() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_command_results::main(defaults().after(PASS_RUN, [without_build_stamp(), line_count()]))
+    projections_extractor_command_results::main(defaults().after(STAGE_RUN, [without_build_stamp(), line_count()]))
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes these passes on top of the default, with a stand-in for the
+test: it composes these stages on top of the default, with a stand-in for the
 team's CLI, and checks that the version's output is without its stamp, that each
 output shows its lines, and that every output the built-in draws is there,
 unchanged but for those, with the same metadata.

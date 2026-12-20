@@ -82,6 +82,19 @@ pub(crate) fn build(cx: &Context, project: &str, error: anyhow::Error) -> anyhow
     fail(summary, Some(located))
 }
 
+/// The distinct errors the failed `dotnet` command in `error`'s chain reported, in order, from all it said
+/// ([`crate::said_in_full`]): each `CODE: message`, or its message when it has no code, without the paths MSBuild puts
+/// around it or a URL's credentials. A warning is none, even one that quotes an error.
+pub fn reported_errors(error: &anyhow::Error) -> Vec<String> {
+    errors(&crate::said_in_full(error))
+        .into_iter()
+        .map(|error| match error.code {
+            Some(code) => format!("{code}: {}", error.message),
+            None => error.message,
+        })
+        .collect()
+}
+
 /// The distinct error lines of what a build said, parsed, in order.
 fn errors(said: &str) -> Vec<Error> {
     let mut seen = BTreeSet::new();
@@ -127,12 +140,19 @@ fn parse(line: &str) -> Option<Error> {
 }
 
 /// The project MSBuild names at the end of a line (`… [/w/src/App [test]/App.csproj]`), and the line before it: the
-/// first ` [` opening an absolute path to a project or solution file that runs to the line's closing `]`, so brackets
-/// in the message or in the project's own path are neither taken for it nor cut it short. A multi-targeted project's
-/// build context after it (`App.csproj::TargetFramework=net8.0`) isn't its path.
+/// first ` [` opening an absolute path to a project or solution file that runs to the line's closing `]` without
+/// closing a field before it (`] [` and another absolute path), so a bracketed path the message ends with
+/// (`[/w/lib/A.dll]`) stays the message's, and brackets in the project's own path (`[/w/App [test]/App.csproj]`,
+/// `[/w/App [/src/App.csproj]`, `[/w/Lib [test] [net8]/Lib.csproj]`) don't cut it short. A multi-targeted project's build context after it (`App.csproj::TargetFramework=net8.0`) isn't its path.
 fn project_suffix(line: &str) -> Option<(&str, &str)> {
     let inner_end = line.strip_suffix(']')?.len();
-    line.match_indices(" [").find_map(|(at, _)| {
+    // The project's field opens at or after the last place a field closes and another absolute path opens (`] [/…`).
+    let from = line[..inner_end]
+        .rmatch_indices("] [")
+        .find(|(end, _)| absolute(&line[end + 3..inner_end]))
+        .map_or(0, |(end, _)| end + 1);
+    line[from..].match_indices(" [").find_map(|(at, _)| {
+        let at = from + at;
         let suffix = line.get(at + 2..inner_end)?;
         let project = suffix.split_once(BUILD_CONTEXT).map_or(suffix, |(project, _)| project);
         (absolute(project) && project_file(project)).then(|| (&line[..at], project))
@@ -248,6 +268,17 @@ error MSB1009: Project file does not exist.
             parse("/w/src/App [test]/X.cs(1,2): error CS0103: The name 'a[0]' does not exist [/w/src/App [test]/App.csproj]").unwrap();
         assert_eq!(bracketed.project.as_deref(), Some("/w/src/App [test]/App.csproj"));
         assert_eq!(bracketed.message, "The name 'a[0]' does not exist");
+        // A bracketed path the message ends with stays the message's.
+        let referenced = parse("error MSB3245: Could not resolve the reference [/w/lib/A.dll] [/w/app/App.csproj]").unwrap();
+        assert_eq!(referenced.project.as_deref(), Some("/w/app/App.csproj"));
+        assert_eq!(referenced.message, "Could not resolve the reference [/w/lib/A.dll]");
+        // A ` [` inside the project's path is the path's.
+        let opened = parse("error MSB4018: Failed [/work/App [/src/App.csproj]").unwrap();
+        assert_eq!(opened.project.as_deref(), Some("/work/App [/src/App.csproj"));
+        assert_eq!(opened.message, "Failed");
+        // Adjacent bracketed folders are the path's too.
+        let adjacent = parse("error MSB4018: Failed [/w/Lib [test] [net8]/Lib.csproj]").unwrap();
+        assert_eq!(adjacent.project.as_deref(), Some("/w/Lib [test] [net8]/Lib.csproj"));
         // A multi-targeted dependency's suffix names it with the target framework it was built for.
         let targeted = parse(
             "Lib.cs(3,1): error CS0246: The type 'Gen' could not be found [/w/src/Dependency/Dependency.csproj::TargetFramework=net8.0]",

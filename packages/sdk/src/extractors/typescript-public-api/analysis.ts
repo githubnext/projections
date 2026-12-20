@@ -33,7 +33,7 @@ export function apiOptions(context: ExtractorContext): Options {
   return Object.fromEntries(OPTIONS.flatMap(name => (given[name] === undefined ? [] : [[name, given[name]]])))
 }
 
-/** What typescript-public-api reads from a project once per run, before any pass draws its API. */
+/** What typescript-public-api reads from a project once per run, before any stage draws its API. */
 export interface Analysis {
   /** The project's own TypeScript compiler, which every node, type and checker here comes from. */
   readonly compiler: typeof TypeScript
@@ -55,7 +55,7 @@ function configured(context: ExtractorContext, options: Options): ExtractorConte
 /**
  * Load the project's programs with its own compiler, from the directory owning the selected configuration, as the
  * project's own build resolves it. Analyses and runs take turns, each with its project's own compiler (`compiler`):
- * use the facts in a pass, and don't start another analysis from one.
+ * use the facts in a stage, and don't start another analysis from one.
  */
 export function analyze(context: ExtractorContext, options: Options = apiOptions(context)): Promise<Analysis> {
   return inTurn(() => analyzeNow(configured(context, options)))

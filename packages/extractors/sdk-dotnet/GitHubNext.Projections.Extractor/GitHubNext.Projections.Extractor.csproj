@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The extractor SDK's core: the protocol, its contract and the runtime an extractor's entry point needs, with the
+       base class library alone. -->
+  <PropertyGroup>
+    <RootNamespace>GitHubNext.Projections.Extractor</RootNamespace>
+    <!-- Paths/NoFollow.cs opens files without following a symlink, which the base class library can't. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GitHubNext.Projections.Extractor.Tests" />
+    <InternalsVisibleTo Include="GitHubNext.Projections.Extractor.Testing" />
+    <InternalsVisibleTo Include="GitHubNext.Projections.Extractor.Conformance" />
+    <InternalsVisibleTo Include="GitHubNext.Projections.Extractors.Dotnet.Tests" />
+  </ItemGroup>
+</Project>

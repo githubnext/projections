@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/aspire-app-model:
     library: [packages/extractors/aspire]
     entry: [packages/extractors/aspire-app-model/src/lib.rs]

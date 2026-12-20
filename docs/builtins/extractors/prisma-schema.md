@@ -74,24 +74,51 @@ so every compared revision needs its own.
 
 <!-- generated: inputs -->
 
-| Input      | Meaning                                                          |
-| ---------- | ---------------------------------------------------------------- |
-| `schema`   | Prisma schema file or folder; otherwise discovers .prisma files. |
-| `schemas`  | Multiple schema files or folders.                                |
-| `snapshot` | Pre-exported effective schema.                                   |
+| Input         | Meaning                                                          |
+| ------------- | ---------------------------------------------------------------- |
+| `conventions` | Data fields from documentation tags or CEL hooks (fields).       |
+| `schema`      | Prisma schema file or folder; otherwise discovers .prisma files. |
+| `schemas`     | Multiple schema files or folders.                                |
+| `snapshot`    | Pre-exported effective schema.                                   |
 
 <!-- end generated: inputs -->
 
 ## Extending it with your conventions
 
-The built-in is composable: it is composed from the public
-[`prisma`](../../../packages/extractors/prisma/README.md) library. Prisma
-accepts no attributes of your own, so teams write conventions in documentation
-comments: `/// @pii` above a field that holds personal data, `/// @audited`
-above a model whose changes are audited. The library keeps each model's, field's
-and enum value's comments, so a small typed program, run as a custom extractor,
-can read them and mark the tables and columns they describe. It doesn't fork the
-built-in and keeps every table, column and key it draws, under the same IDs. See
+Prisma accepts no attributes of your own, so teams write conventions in
+documentation comments: `/// @pii` above a field that holds personal data,
+`/// @owner payments` above a model. `inputs.conventions` turns them into data
+on the tables, views, columns and enums they document, with no code and no
+`--trust`:
+
+```json
+{
+  "conventions": {
+    "fields": {
+      "pii": { "on": ["column"], "tag": "pii" },
+      "owner": { "on": ["table", "view"], "tag": "owner" },
+      "retentionDays": {
+        "on": ["column"],
+        "value": "has(field.tags.retention) ? int(field.tags.retention) : null"
+      }
+    }
+  }
+}
+```
+
+A `tag` is the field's value as data: `true` for the tag alone, its text
+otherwise. A `value` is a CEL hook for what a tag alone can't say, checked when
+the definition loads. See
+[Conventions](../../../packages/extractors/prisma-schema/README.md#conventions)
+for what a hook sees, and [the contract](../../contracts/conventions.md) for the
+shape every built-in shares.
+
+For what neither can say, the built-in is composable: it is composed from the
+public [`prisma`](../../../packages/extractors/prisma/README.md) library, which
+keeps each model's, field's and enum value's comments, so a small typed program,
+run as a custom extractor, can read them and mark the tables and columns they
+describe. It doesn't fork the built-in and keeps every table, column and key it
+draws, under the same IDs. See
 [Extending](../../../packages/extractors/prisma-schema/README.md#extending).
 
 ## What a comparison shows
@@ -162,6 +189,7 @@ Because IDs come from database names, changing a table's or column's mapped name
   schemas.
 - [`efcore-schema`](efcore-schema.md) and [`django-schema`](django-schema.md)
   provide the same model for EF Core and Django.
+- [`drizzle-schema`](drizzle-schema.md) reads Drizzle ORM migration snapshots.
 - [The default comparator](../comparators/default.md) determines what changed
   between revisions.
 
@@ -175,18 +203,20 @@ for details on the parser, supported syntax, and extraction model.
 Consider writing a custom extractor when a Prisma schema is not the model you
 want to review:
 
-- **Another TypeScript data layer**, such as Drizzle, TypeORM, Sequelize,
-  MikroORM, or hand-written SQL migrations.
+- **Another TypeScript data layer**, such as TypeORM, Sequelize, MikroORM, or
+  hand-written SQL migrations.
 - **The live database instead of the schema**, including deployed state, schema
   drift, or the migration files added under `prisma/migrations`.
-- **Facts the schema does not track**, like model ownership by team, fields
-  holding personal data, or row counts from an internal inventory.
+- **Facts the schema does not track**, like row counts from an internal
+  inventory. Ownership or personal data written in documentation comments are
+  conventions, which need no code.
 
 Try the lighter options first: `schema` or `schemas` picks one schema out of
-several, and `snapshot` reads a schema exported by your own tooling. To change
-the visual layout, keep this extractor and write a custom renderer; to flag
-destructive changes (such as a dropped column or a field made required without a
-default), add a comparator file.
+several, `snapshot` reads a schema exported by your own tooling, and
+`conventions` draws documentation tags as data. To change the visual layout,
+keep this extractor and write a custom renderer; to flag destructive changes
+(such as a dropped column or a field made required without a default), add a
+comparator file.
 
 **In VS Code**, open the Projections view, choose **+ New Projection…**, and
 select **Write a custom extractor, renderer or comparator** › **Custom

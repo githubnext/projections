@@ -35,6 +35,10 @@ export interface DrawnRoute {
  * One ELK edge's stretch of a relationship's route: who it joins, its plan (`RoutePlan`) and the route drawn from it
  * (`DrawnRoute`). Its other fields read through to those two.
  */
+/** Sets a segment's plan (see `replan`), and its drawn route (see `keepDrawing`): only this module holds them. */
+let setPlan: (segment: Segment, plan: RoutePlan) => void
+let setDrawn: (segment: Segment, drawn: DrawnRoute) => void
+
 export class Segment {
   /** The ELK edge's ID. */
   readonly key: string
@@ -44,8 +48,17 @@ export class Segment {
   readonly lead: boolean
   /** How its relationship's route is drawn (`LayoutEdge.bundle`): only routes of one bundle share a port. */
   readonly bundle: string | undefined
-  plan: RoutePlan
-  drawn: DrawnRoute | undefined = undefined
+  #plan: RoutePlan
+  #drawn: DrawnRoute | undefined = undefined
+
+  static {
+    setPlan = (segment, plan) => {
+      segment.#plan = plan
+    }
+    setDrawn = (segment, drawn) => {
+      segment.#drawn = drawn
+    }
+  }
 
   constructor(key: string, from: string, to: string, lead: boolean, bundle: string | undefined, plan: RoutePlan) {
     this.key = key
@@ -53,9 +66,22 @@ export class Segment {
     this.to = to
     this.lead = lead
     this.bundle = bundle
-    this.plan = plan
+    this.#plan = plan
   }
 
+  /** What the passes decided for it: changed only through `replan`. */
+  get plan(): RoutePlan {
+    return this.#plan
+  }
+  /** The route drawn from its plan: kept only by `build` (`keepDrawing`), none before it is first built. */
+  get drawn(): DrawnRoute | undefined {
+    return this.#drawn
+  }
+
+  /** Where its plan says it leaves (a card's only route out may be drawn leaving elsewhere; see `RoutePlan.slides`). */
+  get plannedStart(): Point {
+    return this.plan.start
+  }
   /** Where it leaves: where its drawn route leaves, or its plan's start. */
   get start(): Point {
     return this.drawn?.start ?? this.plan.start
@@ -91,5 +117,18 @@ export class Segment {
 
 /** Gives a segment a new plan: its plan with `change`. */
 export function replan(segment: Segment, change: Partial<RoutePlan>): void {
-  segment.plan = {...segment.plan, ...change}
+  setPlan(segment, {...segment.plan, ...change})
+}
+
+/** Puts back a plan a segment had before (a move undone; see `trial`). */
+export function resetPlan(segment: Segment, plan: RoutePlan): void {
+  setPlan(segment, plan)
+}
+
+/**
+ * Keeps a segment's drawn route. Only `build.ts`, which draws routes from their plans, may call it (lint holds every
+ * other module to that), so a drawn route is always one `draw` made.
+ */
+export function keepDrawing(segment: Segment, drawn: DrawnRoute): void {
+  setDrawn(segment, drawn)
 }

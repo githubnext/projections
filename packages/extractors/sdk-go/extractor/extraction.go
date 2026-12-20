@@ -132,8 +132,8 @@ func Normalize(e Extraction) (Extraction, error) {
 	}
 	slices.SortStableFunc(e.Entities, func(a, b Entity) int { return CompareUTF16(a.ID, b.ID) })
 	slices.SortStableFunc(e.Relationships, func(a, b Relationship) int { return CompareUTF16(a.ID, b.ID) })
-	seen := make(map[string]bool, len(e.Entities)+len(e.Relationships))
-	ids := make([]string, 0, len(e.Entities)+len(e.Relationships))
+	seen := map[string]bool{}
+	var ids []string
 	for _, entity := range e.Entities {
 		ids = append(ids, entity.ID)
 	}

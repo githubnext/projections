@@ -1,6 +1,12 @@
 import type {ComponentProps, ComponentType, ReactNode} from 'react'
-import type {Definition, ExtractionDocument, Verification} from '@githubnext/projections-schemas'
-import {ComparisonError, type ComparisonPair, type LoadingStatusProps, type ViewSubject} from '@githubnext/projections-host'
+import {customRendererPath, type Definition, type ExtractionDocument, type Verification} from '@githubnext/projections-schemas'
+import {
+  ComparisonError,
+  type ComparisonMade,
+  type ComparisonPair,
+  type LoadingStatusProps,
+  type ViewSubject,
+} from '@githubnext/projections-host'
 import type {ProjectionView} from '@githubnext/projections-host/ui'
 import {Alert, AlertDescription, AlertTitle, Button, cn} from '@githubnext/projections-host/ui/components'
 import {CircleAlert, Inbox, Info, Square, X} from 'lucide-react'
@@ -14,6 +20,7 @@ import {TrustPrompt} from './cards.js'
 import {partPath} from './definitions.js'
 import {refName} from './revisions.js'
 import {noticeMemoryOf} from '../notices.js'
+import {useEmbedderAnnotations} from './use-embedder-annotations.js'
 import {keyed, presenceLabel, type SubjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 
 const pathStart = /(?:^|[\s("'\x60])(?:\/|~\/|\.{1,2}\/|[A-Za-z]:\\)/u
@@ -191,6 +198,7 @@ export function PresentedView({
   notices,
   aboutNotices,
   noticeScope = pageOnly,
+  comparisonMade,
   banner,
   rendererNotice,
   onOpen,
@@ -219,6 +227,8 @@ export function PresentedView({
   aboutNotices?: readonly string[]
   /** The repository the view remembers dismissed notices in, and how long (`noticeMemoryOf`); by default none. */
   noticeScope?: {repository: string; storage: 'local' | 'page'}
+  /** Where a saved artifact's comparison was made (`InspectorAppProps.comparisonMade`); a live pair's is made here. */
+  comparisonMade?: ComparisonMade | undefined
   /** A panel under the view's toolbar, such as a side that didn't extract while the other is shown. */
   banner?: ReactNode
   rendererNotice: ComparisonPair['resolution']['notice']
@@ -238,6 +248,7 @@ export function PresentedView({
   evidence: boolean
 }) {
   const paneLabels = presentedPaneLabels(bare)
+  const embedded = useEmbedderAnnotations()
   return (
     <div
       className={cn(
@@ -253,7 +264,10 @@ export function PresentedView({
         projection={{
           id: document.projection.id,
           title: document.projection.title,
-          renderer: typeof document.projection.renderer === 'string' ? document.projection.renderer : document.projection.renderer.bundle,
+          renderer:
+            typeof document.projection.renderer === 'string'
+              ? document.projection.renderer
+              : customRendererPath(document.projection.renderer),
         }}
         renderer={pair.resolution.renderer}
         rendererNotice={rendererNotice}
@@ -270,10 +284,12 @@ export function PresentedView({
         noticeMemory={noticeMemoryOf(noticeScope.repository, document.projection.id, noticeScope.storage)}
         {...(banner !== undefined ? {banner} : {})}
         {...(pair.outcome.status === 'compared' ? {comparator: pair.outcome.result.comparator} : {})}
+        {...(comparisonMade && showing === 'artifact' ? {comparisonMade} : {})}
         {...(onOpen ? {onOpen} : {})}
         {...(verification ? {verification} : {})}
         details={details}
         evidence={evidence}
+        {...embedded}
         controllerRef={controllers.set}
         {...(running !== undefined ? {running} : {})}
         {...(toolbarStart !== undefined && subject.mode !== 'comparison' ? {toolbarStart} : {})}

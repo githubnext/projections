@@ -11,11 +11,12 @@ repository root (`githubnext/projections@v0`), and the
 [publish](../../../publish/README.md), [compare](../../../compare/README.md) and
 [comment](../../../comment/README.md) commands, each `<command>/action.yml`
 (`githubnext/projections/<command>@v0`). The pull request workflow,
-`.github/workflows/pull-request.yml`, wires compare, publish and comment
-together on `workflow_run`, each in a job with only the permissions it needs.
-These are their dependency-free Node scripts. Usage, inputs, permissions, trust
-and retention are in the [setup guide](../../../docs/setup/ci.md); the artifact
-format is in the
+`.github/workflows/pull-request.yml`, wires compare and comment together on
+`workflow_run`, each in a job with only the permissions it needs, and the opt-in
+images step, `.github/workflows/pull-request-images.yml`, wires publish and
+comment to show the images in the comment. These are their dependency-free Node
+scripts. Usage, inputs, permissions, trust and retention are in the
+[setup guide](../../../docs/setup/ci.md); the artifact format is in the
 [contracts](../../../docs/contracts/saved-documents.md#ci-artifacts).
 
 ```yaml

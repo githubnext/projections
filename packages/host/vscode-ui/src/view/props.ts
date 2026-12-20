@@ -1,6 +1,7 @@
 import type {ReactNode, Ref} from 'react'
 import type {
   AnnotationActivation,
+  ComparisonMade,
   ComparisonMode,
   ControlValue,
   EvidenceLink,
@@ -37,6 +38,11 @@ export interface VscodeProjectionViewProps {
   rendererNotice?: string | undefined
   /** Informational notices, for example how the compared revisions define the projection differently. */
   notices?: readonly string[]
+  /**
+   * Notices About this projection keeps from the start rather than above the stage (`ProjectionViewProps.aboutNotices`),
+   * such as the routine one a document saved by an earlier release holds naming the files it compared.
+   */
+  aboutNotices?: readonly string[]
   /**
    * A host's own panel for the whole view, such as a revision that failed to extract while the other is shown: drawn
    * under the toolbar, above the notices and the stage, in the view's flow.
@@ -158,6 +164,8 @@ export interface VscodeProjectionViewProps {
   running?: Running | null | undefined
   /** The comparator that produced the comparison, for About this projection (`.ph-comparator`). */
   comparator?: {id: string; digest: string} | undefined
+  /** Where the comparison was made, for the comparator's sentence (`ComparisonMade`); `here` by default. */
+  comparisonMade?: ComparisonMade | undefined
   /**
    * Fill the container's height (default true; give the container a definite height): the toolbar row and notices
    * keep theirs, the stage takes the rest at full width, and frames fill their pane so renderers scroll inside. The

@@ -13,6 +13,7 @@ import {buildReport} from './build.ts'
 import {changeSet, UsageError} from './change-set.ts'
 import {failedStepTailLines, lowMemoryBytes, millisecondsPerSecond, testFailureLimit, testNextCommands} from '../../constants.ts'
 import {present} from '../../lib/guards.ts'
+import {solutionIn} from '../../lib/dotnet.ts'
 
 export interface TestOptions {
   target?: string | undefined
@@ -75,6 +76,12 @@ export function counts(output: string): {passed?: number; failed?: number} {
     if (match[2] === 'passed') passed += Number(match[1])
     else if (match[2] === 'failed') failed += Number(match[1])
   }
+  // Microsoft.Testing.Platform's summary (dotnet test): `  succeeded: 4` and `  failed: 0`.
+  for (const match of output.matchAll(/^\s+(succeeded|failed): (\d+)$/gmu)) {
+    seen = true
+    if (match[1] === 'succeeded') passed += Number(match[2])
+    else failed += Number(match[2])
+  }
   return seen ? {passed, failed} : {}
 }
 
@@ -96,6 +103,31 @@ function goTest(unit: Unit, filter: string | undefined): Run {
   }
 }
 
+/** The target that runs the extractor SDKs' conformance suite (tools/scripts/sdk-conformance.mjs). */
+export const SDK_CONFORMANCE = 'sdk-conformance'
+
+/**
+ * A .NET solution's tests (dotnet test on Microsoft.Testing.Platform, which its global.json selects), restored with its
+ * lock files enforced, the test methods whose name contains `filter` when there is one.
+ */
+function dotnetTest(root: string, unit: Unit, filter: string | undefined): Run {
+  const solution = solutionIn(root, unit.path)
+  return {
+    target: unit.path,
+    command: {
+      argv: [
+        'dotnet',
+        'test',
+        '--solution',
+        solution,
+        '-p:RestoreLockedMode=true',
+        ...(filter === undefined ? [] : ['--filter-method', `*${filter}*`]),
+      ],
+      cwd: unit.path,
+    },
+  }
+}
+
 /** The test commands for the options: workspace suites, Rust crates and, only when asked, one browser project. */
 export function testPlan(root: string, options: TestOptions): {runs: Run[]; notes: string[]} {
   const units = loadUnits(root)
@@ -111,6 +143,19 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
   let targets: Unit[] | undefined
   if (options.coverage && !options.target && !options.affected && options.since === undefined) {
     targets = units.filter(unit => unit.path.startsWith(COVERED_BY_DEFAULT))
+  }
+  if (options.target === SDK_CONFORMANCE) {
+    // The extractor SDKs' shared conformance suite: one runner, a driver per SDK (.sdks/).
+    // The runner's own tests first, then the runner.
+    const tests = ['node', '--test', 'tools/scripts/sdk-conformance/ratchet.test.mjs', 'tools/scripts/sdk-conformance/filter.test.mjs']
+    const argv = ['node', 'tools/scripts/sdk-conformance.mjs', ...(filter === undefined ? [] : ['--filter', filter])]
+    return {
+      runs: [
+        {target: SDK_CONFORMANCE, command: {argv: tests}},
+        {target: SDK_CONFORMANCE, command: {argv}},
+      ],
+      notes,
+    }
   }
   if (options.target) {
     const unit = findUnit(units, options.target)
@@ -159,11 +204,13 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     runs.push({target: 'all workspaces', command: {argv: ['npm', 'test']}})
     if (options.rust) runs.push({target: 'all crates', command: {argv: ['cargo', 'test', '--locked', '--workspace']}})
     runs.push(...units.filter(unit => unit.kinds.includes('go')).map(unit => goTest(unit, filter)))
+    runs.push(...units.filter(unit => unit.kinds.includes('dotnet')).map(unit => dotnetTest(root, unit, filter)))
     return {runs, notes}
   }
   const crates: string[] = []
   for (const unit of targets) {
     if (unit.kinds.includes('go') && !options.coverage) runs.push(goTest(unit, filter))
+    if (unit.kinds.includes('dotnet') && !options.coverage) runs.push(dotnetTest(root, unit, filter))
     if (unit.kinds.includes('npm') && unit.scripts.includes('test')) {
       runs.push({
         target: unit.path,
@@ -187,8 +234,8 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
       command: {argv: ['cargo', 'test', '--locked', ...crates.flatMap(crate => ['-p', crate]), ...(filter === undefined ? [] : [filter])]},
     })
   }
-  if (options.coverage && targets.some(unit => unit.kinds.includes('crate') || unit.kinds.includes('go'))) {
-    notes.push('--coverage measures Node tests alone: Go and Rust tests did not run.')
+  if (options.coverage && targets.some(unit => unit.kinds.some(kind => kind === 'crate' || kind === 'go' || kind === 'dotnet'))) {
+    notes.push('--coverage measures Node tests alone: Go, Rust and .NET tests did not run.')
   }
   if (!runs.length && targets.length) notes.push('The selected targets have no test script; pass --rust for their crates.')
   return {runs, notes}

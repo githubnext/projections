@@ -1043,7 +1043,7 @@ for (const colorMode of ['light', 'dark'] as const) {
         await expect(sink.locator('.node-kind')).toHaveCSS('text-decoration-line', 'none')
         await expect(sink.locator('.node-label')).toHaveCSS('text-decoration-line', 'line-through')
         const lost = renderer.frame.locator('.node-disc[data-change="removed"]').first()
-        await expect(lost.locator(':scope > circle')).not.toHaveCSS('stroke-dasharray', 'none')
+        await expect(lost.locator(':scope > .pk-svg-chip-edge')).not.toHaveCSS('stroke-dasharray', 'none')
       }
     }
   })
@@ -1184,7 +1184,9 @@ test("a label its card holds stays on one line in the diff when another card's m
       options: {reaches: true, metrics},
     })
     const route = renderer.frame.locator('.graph-node[data-entity-id="route:GET /api/forecast"]')
-    await expect(route.locator('.node-label')).toHaveText(label)
+    // The route's method is its pill (`SvgHttpMethod`), its path the label's text.
+    await expect(route.locator('.pk-svg-http-verb')).toHaveText('GET')
+    await expect(route.locator('.node-label')).toHaveText(label.slice('GET '.length))
     // One line however it is drawn (a diff card's line per element, a playback label's wrapped lines as tspans): the
     // label's text spans the height of one line, in card units, well under two lines apart (16).
     const height = await route.evaluate(card => {
@@ -1224,7 +1226,8 @@ test('a long request flow verdict fits without changing the implementation-only 
     await expect(card.locator('.node-emphasis').first()).toHaveCSS('fill', 'none')
     if (withReach) await expect(card.locator('.node-disc[data-change="added"]')).toHaveCount(1)
     if (annotated) {
-      await expect(card.locator('.node-status text')).toHaveText(/^Modified · behind new flag .*…$/u)
+      // The flag's name is wider than the widest card's band: the reason ends before it, never inside a word.
+      await expect(card.locator('.node-status text')).toHaveText(['Modified · behind new flag…'])
       await expect(card.locator('.node-status title')).toHaveText(`Modified · ${reason}`)
       await expect(card).toHaveAttribute('aria-label', new RegExp(reason, 'u'))
     }
@@ -1303,7 +1306,7 @@ test("a request flow's card facts say what runs a component and what it reaches,
   await expect(middleware.locator('.node-section text[data-change="added"]')).toContainText('GET /api/orders/{id}')
   await expect(middleware).not.toContainText(/Facts changed|Measurements changed/u)
   await expect(middleware.locator('.node-status')).toHaveCount(0)
-  await expect(card.locator('.node-status')).toContainText('Implementation modified')
+  await expect(card.locator('.node-status')).toContainText('Code changed')
   await expect(card).not.toContainText('implementation digest')
   await expect(card.locator('[data-card-icon="webhook"]')).toHaveCount(1)
   const bottomGap = await middleware.evaluate(node => {
@@ -1314,7 +1317,7 @@ test("a request flow's card facts say what runs a component and what it reaches,
   })
   expect(Math.abs(bottomGap)).toBeLessThan(1)
   const padding = await middleware.evaluate(node => {
-    const disc = node.querySelector('.node-disc circle')
+    const disc = node.querySelector('.node-disc > .pk-svg-chip-fill')
     const surface = node.querySelector('.node-surface')
     if (!disc || !surface) throw new Error('Missing last fact or card')
     return (surface.getBoundingClientRect().bottom - disc.getBoundingClientRect().bottom) / disc.getBoundingClientRect().height
@@ -1353,4 +1356,46 @@ test("a request flow's card facts say what runs a component and what it reaches,
       expect(apart, 'band text overlaps').toBe(true)
     }
   }
+})
+
+test("a modified card's status says only Modified when its body lists the change, and fits its own words whole", async ({page}) => {
+  const service = (id: string, data: Record<string, string>) => ({id: `service:${id}`, kind: 'service', label: id, data})
+  const before = schemaExtraction('architecture/v0', [service('api', {language: 'Python'}), service('web', {language: 'TypeScript'})])
+  const after = schemaExtraction('architecture/v0', [service('api', {language: 'Go'}), service('web', {language: 'TypeScript'})])
+  const card = (renderer: Awaited<ReturnType<typeof openRenderer>>) => renderer.frame.locator('.graph-node[data-entity-id="service:api"]')
+  // The body shows `language Python → Go`: the band doesn't repeat it, and isn't cut short (#1192).
+  const plain = await openRenderer(page, {renderer: 'architecture', before, after, comparisonMode: 'diff'})
+  await expect(card(plain).locator('.node-status text')).toHaveText(['Modified'])
+  // A comparator's words are kept, widening the card to the widest a label makes one, then broken between words.
+  const comparison = await compare(before, after)
+  const change = comparison.changes.find(entry => entry.id === 'service:api')
+  if (!change) throw new Error('Expected the modified api service')
+  change.summary = 'ported to Go, same API'
+  const explained = await openRenderer(page, {renderer: 'architecture', before, after, comparison, comparisonMode: 'diff'})
+  const status = card(explained).locator('.node-status')
+  await expect(status.locator('text')).toHaveCount(2)
+  const lines = await status.locator('text').allTextContents()
+  expect(lines.join(' ')).toBe('Modified · ported to Go, same API')
+  // The icon sits on the first line, its foot 2 below that line's baseline, as on a one-line status.
+  const [iconY, firstBaseline] = await status.evaluate(node => [
+    Number(node.querySelector('.pk-svg-icon rect')?.getAttribute('y')),
+    Number(node.querySelector('text')?.getAttribute('y')),
+  ])
+  expect(iconY).toBe(firstBaseline - 12 + 2)
+  // Played, the body lists no fields: the reason stays, and the card grows for its second line rather than cutting it.
+  const region = (value: string) =>
+    schemaExtraction('architecture/v0', [service('api', {deploymentRegion: value}), service('web', {language: 'TypeScript'})])
+  const played = await openRenderer(page, {
+    renderer: 'architecture',
+    before: region('us-east-1'),
+    after: region('eu-west-1'),
+    comparisonMode: 'animated',
+    progress: 1,
+    highlighting: 1,
+  })
+  // Two lines are reserved; a narrower font than the estimate (WebKit, mobile) may fit it on one.
+  const band = card(played).locator('.node-status text')
+  await expect(band.first()).toBeVisible()
+  expect((await band.allTextContents()).join(' ')).toBe('Field deployment region changed')
+  await expect(card(played).locator('.node-status title')).toHaveCount(0)
 })

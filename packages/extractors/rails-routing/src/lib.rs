@@ -7,18 +7,18 @@
 //! needs the running application (routes added by gems, computed arguments, loops) is listed as unresolved rather than
 //! guessed.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Routing`]: [`PASS_FILES`] finds each
-//! application's routes file, [`PASS_EVALUATE`] evaluates it with the routing [`Dsl`] and [`PASS_ENTITIES`] draws its
+//! The built-in is [`defaults`], a composition of named stages over a [`Routing`]: [`STAGE_FILES`] finds each
+//! application's routes file, [`STAGE_EVALUATE`] evaluates it with the routing [`Dsl`] and [`STAGE_ENTITIES`] draws its
 //! routes. A team's routing helpers are methods of its own in that DSL ([`Dsl::define`], with [`Mapper::expand`],
-//! [`Mapper::scope_block`] and [`Mapper::constraints_block`]), defined by a pass before [`PASS_EVALUATE`]; [`main`]
+//! [`Mapper::scope_block`] and [`Mapper::constraints_block`]), defined by a stage before [`STAGE_EVALUATE`]; [`main`]
 //! runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_rails_routing::{Method, Options, PASS_EVALUATE, Pass, defaults};
+//! use projections_extractor_rails_routing::{Method, Options, STAGE_EVALUATE, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `api_version 2 do … end` is the team's helper for a versioned scope.
-//!     let helpers = Pass::new("helpers", |routing| {
+//!     let helpers = Stage::new("helpers", |routing| {
 //!         routing.dsl.define(
 //!             "api_version",
 //!             Method::new(|mapper, expr, call, _| {
@@ -30,21 +30,21 @@
 //!         );
 //!         Ok(())
 //!     });
-//!     projections_extractor_rails_routing::main(defaults().before(PASS_EVALUATE, [helpers]))
+//!     projections_extractor_rails_routing::main(defaults().before(STAGE_EVALUATE, [helpers]))
 //! }
 //! ```
 
 mod build;
 mod extract;
 mod mapper;
-mod passes;
+mod pipeline;
 mod resource;
 mod scope;
 
 pub use build::{entities as route_entities, signature};
 pub use extract::{EXTRACTOR, Evaluated, LIMITATIONS, RoutesFile, Routing, api_only, application_root, extract, main};
 pub use mapper::{Dsl, Mapper, Method, Options, Route, Scope, Unresolved};
-pub use passes::{PASS_ENTITIES, PASS_EVALUATE, PASS_FILES, Pass, Passes, defaults};
+pub use pipeline::{Pipeline, Routings, STAGE_ENTITIES, STAGE_EVALUATE, STAGE_FILES, Stage, defaults};
 pub use projections_extractor_ruby_support::{Arg, Block, Call, Expr, Kind, Stmt, inflect::Inflections, parse};
 
 use anyhow::{Result, bail};

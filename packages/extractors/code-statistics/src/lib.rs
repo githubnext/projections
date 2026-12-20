@@ -1,4 +1,4 @@
-//! The `code-statistics` built-in: [`projections_extractor_code_counts`]'s default composition of passes, which a team
+//! The `code-statistics` built-in: [`projections_extractor_code_counts`]'s default pipeline of stages, which a team
 //! composes its own conventions on top of (see that library).
 
 use anyhow::Result;

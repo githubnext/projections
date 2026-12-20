@@ -146,6 +146,103 @@ impl std::fmt::Display for Failed {
 
 impl std::error::Error for Failed {}
 
+impl Failed {
+    /// What the failure says where others read it (a CI artifact, a pull request comment, a job summary): its summary,
+    /// and its first error's location and code, never that error's message, which is a tool's own text and stays in
+    /// the run's log: `The build of App.csproj failed with 2 errors. First: src/App.cs:12 CS0103`.
+    pub fn envelope(&self) -> String {
+        let Some(first) = &self.first else {
+            return self.summary.clone();
+        };
+        let at = match (first.location(), &first.code) {
+            (Some(location), Some(code)) => format!("{location} {code}"),
+            (Some(location), None) => location,
+            (None, Some(code)) => code.clone(),
+            (None, None) => return self.summary.clone(),
+        };
+        let stop = if self.summary.ends_with(['.', '!', '?', ':']) { "" } else { "." };
+        format!("{}{stop} First: {at}", self.summary)
+    }
+
+    /// The failure `error` reports, sharing its messages ([`Summaries::Messages`]): the [`Failed`] in its chain, else
+    /// one whose summary is the chain's own messages, where a tool that failed ([`crate::Failure`]) says only that it
+    /// failed, not what it wrote, which stays on stderr.
+    /// Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says
+    /// only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words.
+    pub fn of(error: &anyhow::Error) -> Self {
+        // A failure added as context is found by the error, not by its chain.
+        if let Some(failed) = error
+            .downcast_ref::<Failed>()
+            .or_else(|| error.chain().find_map(|cause| cause.downcast_ref::<Failed>()))
+        {
+            return failed.clone();
+        }
+        let mut parts: Vec<String> = vec![];
+        for cause in error.chain() {
+            let part = match cause.downcast_ref::<crate::Failure>() {
+                Some(failure) => failure.message.clone(),
+                None => cause.to_string(),
+            };
+            if !part.is_empty() && !parts.contains(&part) {
+                parts.push(part);
+            }
+            if cause.is::<crate::Failure>() {
+                break;
+            }
+        }
+        let summary = parts.join(": ");
+        Self {
+            summary: bounded(if summary.trim().is_empty() {
+                crate::contract::messages::EXTRACTOR_FAILED
+            } else {
+                summary.trim()
+            }),
+            first: None,
+        }
+    }
+}
+
+/// What a failure report's summary shares of an error the extractor didn't report with [`fail`]
+/// (.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log,
+/// which the runner's summary points to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Summaries {
+    /// Only the SDK's own words: which tool its runner ran failed and how, else that the extractor failed. Report a
+    /// reason you want shared with [`fail`].
+    #[default]
+    Sdk,
+    /// The error chain's messages, outermost first ([`Failed::of`]), with a tool's output from the SDK's runner still
+    /// left out. Choosing it designates your errors' messages for output, shared beyond the run's log (a pull request
+    /// comment, a CI artifact): you are responsible for none of them holding a tool's output or a secret.
+    Messages,
+}
+
+impl Failed {
+    /// The failure `error` reports, its summary as `summaries` says: the [`Failed`] in its chain whichever it is.
+    pub fn summarized(error: &anyhow::Error, summaries: Summaries) -> Self {
+        match summaries {
+            Summaries::Messages => Self::of(error),
+            Summaries::Sdk => Self::in_sdk_words(error),
+        }
+    }
+
+    /// [`Summaries::Sdk`]: the [`Failed`] in `error`'s chain, else the SDK's words for a tool its runner ran
+    /// ([`crate::Failure`] and the like), else the shared words. No other message is shared.
+    fn in_sdk_words(error: &anyhow::Error) -> Self {
+        if let Some(failed) = error
+            .downcast_ref::<Failed>()
+            .or_else(|| error.chain().find_map(|cause| cause.downcast_ref::<Failed>()))
+        {
+            return failed.clone();
+        }
+        let said = error.chain().find_map(crate::process::tool_said);
+        Self {
+            summary: bounded(said.as_deref().unwrap_or(crate::contract::messages::EXTRACTOR_FAILED)),
+            first: None,
+        }
+    }
+}
+
 /// The error for an extractor that failed for `summary`, the first error being `first`: written as its failure report
 /// when it ends the extractor, so the runner names that error rather than a line of stderr.
 ///
@@ -240,11 +337,14 @@ pub(crate) fn reported_by_tool(cx: &crate::Context, error: anyhow::Error) -> any
     failed.into()
 }
 
-/// `text`, cut to [`MAX_TEXT_CHARS`] characters with an ellipsis.
+/// `text` without credentials ([`crate::redaction::without_credentials`]), then cut to [`MAX_TEXT_CHARS`] characters
+/// with an ellipsis: removed from the whole of it first, since a cut can keep a URL's password and drop the `@host`
+/// that marks it as one.
 fn bounded(text: &str) -> String {
+    let text = crate::redaction::without_credentials(text);
     match text.char_indices().nth(MAX_TEXT_CHARS) {
         Some((at, _)) => format!("{}…", &text[..at]),
-        None => text.to_owned(),
+        None => text.into_owned(),
     }
 }
 
@@ -257,6 +357,29 @@ const MAX_REPORT_BYTES: usize = 256 * 1024;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn by_default_a_summary_is_only_the_sdks_words() {
+        let error = anyhow::anyhow!("the file is empty").context("Cannot read s3cr3t.yaml");
+        assert_eq!(Failed::summarized(&error, Summaries::Sdk).summary, "The extractor failed");
+        assert_eq!(
+            Failed::summarized(&error, Summaries::Messages).summary,
+            "Cannot read s3cr3t.yaml: the file is empty"
+        );
+        let said = fail("Nothing to read", None).context("Cannot read s3cr3t.yaml");
+        assert_eq!(Failed::summarized(&said, Summaries::Sdk).summary, "Nothing to read");
+    }
+
+    #[test]
+    fn a_tool_that_never_started_says_only_which() {
+        let argv = ["/nonexistent/tool".to_owned()];
+        let missing = crate::spawn_bounded(&argv, std::path::Path::new("/"), None, &Default::default(), 10).unwrap_err();
+        let error = missing.context("Token s3cr3t-wrapper failed");
+        assert_eq!(
+            Failed::summarized(&error, Summaries::Sdk).summary,
+            "Could not start /nonexistent/tool"
+        );
+    }
 
     #[test]
     fn a_failure_reads_as_its_summary_then_its_first_located_error() {
@@ -277,6 +400,51 @@ mod tests {
     }
 
     #[test]
+    fn the_envelope_keeps_the_summary_location_and_code_and_leaves_the_tool_s_message() {
+        let failed = Failed {
+            summary: "The build of App.csproj failed with 2 errors".into(),
+            first: Some(Diagnostic::new("pj-canary-message").at("src/App.cs", Some(12)).code("CS0103")),
+        };
+        assert_eq!(
+            failed.envelope(),
+            "The build of App.csproj failed with 2 errors. First: src/App.cs:12 CS0103"
+        );
+        let unlocated = Failed {
+            summary: "It failed.".into(),
+            first: Some(Diagnostic::new("pj-canary-message")),
+        };
+        assert_eq!(unlocated.envelope(), "It failed.");
+    }
+
+    #[test]
+    fn a_failed_tool_s_output_is_no_part_of_the_failure_an_error_reports() {
+        let tool = crate::Failure {
+            message: "dotnet exited with exit status: 1".into(),
+            stdout: b"pj-canary-stdout".to_vec(),
+            stderr: b"Unhandled exception: pj-canary-stderr".to_vec(),
+        };
+        let error = anyhow::Error::new(tool).context("Extractor tool dotnet failed");
+        assert!(format!("{error:#}").contains("pj-canary-stderr"), "the run's log keeps it");
+        // Sharing its messages, the error says the context's words and the tool's, never what the tool wrote.
+        let failed = Failed::of(&error);
+        assert_eq!(failed.summary, "Extractor tool dotnet failed: dotnet exited with exit status: 1");
+        assert!(!failed.to_string().contains("pj-canary"), "{failed}");
+        // In the SDK's words, only the tool's.
+        assert_eq!(
+            Failed::summarized(&error, Summaries::Sdk).summary,
+            "dotnet exited with exit status: 1"
+        );
+        // A failure the extractor reported is reported as it is, the context around it aside.
+        let reported = fail("It failed", Some(Diagnostic::new("why"))).context("outer");
+        assert_eq!(Failed::of(&reported).to_string(), "It failed. First: why");
+        let added = anyhow::anyhow!("pj-canary-inner").context(Failed {
+            summary: "It failed".into(),
+            first: None,
+        });
+        assert_eq!(Failed::of(&added).to_string(), "It failed");
+    }
+
+    #[test]
     fn what_isnt_a_failure_report_is_none_and_bad_fields_are_left_out() {
         assert_eq!(read_failure_report(b"not json"), None);
         assert_eq!(read_failure_report(br#"{"protocolVersion":0,"schema":"graph/v0"}"#), None);
@@ -286,6 +454,19 @@ mod tests {
                 .expect("a report");
         assert_eq!(failed.first, Some(Diagnostic::new("x")));
         assert_eq!(failed.to_string(), "It failed. First: x");
+    }
+
+    #[test]
+    fn a_field_s_credentials_are_removed_before_it_is_cut() {
+        // Cut first, the field would keep the start of the password and lose the `@host` that marks it as one.
+        let text = format!("{} https://user:pj-canary-password@example.test/x", "x".repeat(MAX_TEXT_CHARS - 24));
+        let report = json!({"protocolVersion": 0, "failure": {"summary": text, "first": {"message": text}}});
+        let (failed, _) = read_failure_report(report.to_string().as_bytes()).expect("a report");
+        for field in [&failed.summary, &failed.first.as_ref().expect("a first error").message] {
+            assert!(!field.contains("pj-canary") && !field.contains("user:"), "{field}");
+        }
+        let error = anyhow::anyhow!(text);
+        assert!(!Failed::of(&error).summary.contains("pj-canary"));
     }
 
     #[test]

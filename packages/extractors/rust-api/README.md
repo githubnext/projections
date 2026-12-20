@@ -13,12 +13,12 @@ this crate's default composition:
 projections_extractor_rust_api::extract(cx, projections_extractor_rust_api::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_rust_api::main(defaults().after(PASS_DECLARATIONS, [stable_only()]))
+    projections_extractor_rust_api::main(defaults().after(STAGE_DECLARATIONS, [stable_only()]))
 }
 ```
 
@@ -35,10 +35,10 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 ## The core
 
 The [`rust-public-api` README](../rust-public-api/README.md) describes what is
-read and how: the model, re-exports and the contract facts. What a pass works
+read and how: the model, re-exports and the contract facts. What a stage works
 with is public:
 
-- `Api` is what the passes build: the `documentation` (the crate's rustdoc JSON,
+- `Api` is what the stages build: the `documentation` (the crate's rustdoc JSON,
   `dependencies` for the crates its re-exports expand, what couldn't be
   documented, and the directory span paths are relative to), then the
   `entities`, `relationships` and `metadata` of the extraction. A revision
@@ -55,39 +55,40 @@ with is public:
 - `rustdoc(root, definition, cx)` documents a package with `cargo rustdoc`, as
   the built-in does, into a `Documentation`.
 
-## Passes
+## Stages
 
-`defaults()` runs these passes over an `Api`, in order:
+`defaults()` runs these stages over an `Api`, in order:
 
-| Pass                                 | What it does                                                                                                                                                                                                                                                                   |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `rustdoc` (`PASS_RUSTDOC`)           | Imports `inputs.rustdocJson`, or runs `cargo rustdoc` for the package's library, then for each crate its glob re-exports, or named re-exports of a workspace crate, read from. A revision without the manifest, the file or the package is absent, and later passes do nothing |
-| `declarations` (`PASS_DECLARATIONS`) | Converts the rustdoc JSON into the crate's public declarations and the `contains` relationships between them, with what couldn't be documented among its limitations                                                                                                           |
+| Stage                                                 | What it does                                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `rust-public-api/rustdoc` (`STAGE_RUSTDOC`)           | Imports `inputs.rustdocJson`, or runs `cargo rustdoc` for the package's library, then for each crate its glob re-exports, or named re-exports of a workspace crate, read from. A revision without the manifest, the file or the package is absent, and later stages do nothing |
+| `rust-public-api/declarations` (`STAGE_DECLARATIONS`) | Converts the rustdoc JSON into the crate's public declarations and the `contains` relationships between them, with what couldn't be documented among its limitations                                                                                                           |
 
-`Passes` puts a pass of a team's own `before` or `after` a named one, `replace`s
-one or runs `without` one; a composition naming a pass it lacks fails, listing
-the passes it has. `extract(cx, passes)` runs a composition and writes the
-extraction, `main(passes)` runs it as an extractor process.
+`Pipeline` puts a stage of a team's own `before` or `after` a named one,
+`replace`s one or runs `without` one; a composition naming a stage it lacks, or
+with two stages of one name, fails, listing the stages it has.
+`extract(cx, pipeline)` runs the pipeline and writes the extraction,
+`main(pipeline)` runs it as an extractor process.
 
 ## Extending
 
-A team's conventions are passes after `declarations`. They read each
+A team's conventions are stages after `declarations`. They read each
 declaration's rustdoc item (`Api::item`) for what the team marks it with, and
 keep, drop or annotate it. This one hides what a team documents as unstable,
 with everything it contains:
 
 ```rust
-use projections_extractor_rust_api::{PASS_DECLARATIONS, Pass, defaults};
+use projections_extractor_rust_api::{STAGE_DECLARATIONS, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let stable_only = Pass::new("stable-only", |api| {
+    let stable_only = Stage::new("stable-only", |api| {
         api.retain(|api, entity| {
             let docs = entity["id"].as_str().and_then(|id| api.item(id)).and_then(|item| item["docs"].as_str());
             !docs.is_some_and(|docs| docs.starts_with("**Unstable:**"))
         });
         Ok(())
     });
-    projections_extractor_rust_api::main(defaults().after(PASS_DECLARATIONS, [stable_only]))
+    projections_extractor_rust_api::main(defaults().after(STAGE_DECLARATIONS, [stable_only]))
 }
 ```
 
@@ -97,7 +98,7 @@ conformance test, on `tests/fixtures/conventions` (a queue client with an
 unstable module and method and a deprecated type) read from the rustdoc JSON
 nightly-2026-09-17 wrote for it: it checks what it hides and that the rest is
 unchanged, that `Api::item` is the entity's own item, and that a composition
-naming a pass it lacks fails.
+naming a stage it lacks fails.
 
 ## Tests
 

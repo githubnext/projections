@@ -14,7 +14,7 @@ export interface RepositorySchema {
 export const repositorySchemas: RepositorySchema[] = [
   {name: 'portability', title: 'Portability exceptions', files: '.portability.yaml', schema: tooling.PortabilitySchema},
   {name: 'change-hues', title: 'Change hue exceptions', files: '.change-hues.yaml', schema: tooling.ChangeHuesSchema},
-  {name: 'built-ins', title: 'Decomposable built-ins', files: '.built-ins/*/*.yaml', schema: tooling.BuiltInsSchema},
+  {name: 'built-ins', title: 'Built-ins from public parts', files: '.built-ins/*/*.yaml', schema: tooling.BuiltInsSchema},
   {name: 'silent-failures', title: 'Silent failure probes', files: '.silent-failures.yaml', schema: tooling.SilentFailuresSchema},
   {name: 'clippy', title: 'Clippy configuration', files: 'packages/cli/clippy.toml', schema: tooling.ClippySchema},
   {name: 'verus', title: 'Verus pins', files: 'packages/engine/verified/verus.toml', schema: tooling.VerusSchema},
@@ -63,9 +63,9 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: fixtures.ConformanceSchema,
   },
   {
-    name: 'extractor-helpers',
-    title: 'Extractor helper cases',
-    files: 'packages/schemas/fixtures/extractor-helpers.json',
+    name: 'sdk-protocol',
+    title: 'Extractor SDK protocol cases',
+    files: 'packages/schemas/fixtures/sdk/protocol.json',
     schema: fixtures.ExtractorHelpersSchema,
   },
   {
@@ -91,6 +91,25 @@ export const repositorySchemas: RepositorySchema[] = [
     title: 'Token estimate cases',
     files: 'packages/schemas/fixtures/token-estimates.json',
     schema: fixtures.TokenEstimatesSchema,
+  },
+  {name: 'sdks', title: 'Extractor SDKs', files: '.sdks/*.yaml', schema: tooling.SdkSchema},
+  {
+    name: 'sdk-round-trip',
+    title: 'Extractor SDK round-trip cases',
+    files: 'packages/schemas/fixtures/sdk/round-trip.json',
+    schema: fixtures.SdkRoundTripSchema,
+  },
+  {
+    name: 'sdk-cases',
+    title: 'Extractor SDK conformance cases',
+    files: 'packages/schemas/fixtures/sdk/{composition,preservation,failures}.json',
+    schema: fixtures.SdkCasesSchema,
+  },
+  {
+    name: 'sdk-gaps',
+    title: 'Extractor SDK conformance gaps',
+    files: 'packages/schemas/fixtures/sdk/gaps.json',
+    schema: fixtures.SdkGapsSchema,
   },
   {
     name: 'sdk-contract',

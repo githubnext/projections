@@ -86,6 +86,9 @@ internal static partial class Messages
     /// <summary>Said when a failure's summary is not a nonempty string.</summary>
     internal const string FailNeedsSummary = "{function} needs a summary, a nonempty string, not {summary}";
 
+    /// <summary>Said when an extractor ends with an error that says nothing, which its failure report names.</summary>
+    internal const string ExtractorFailed = "The extractor failed";
+
     /// <summary>Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have.</summary>
     internal const string StageMissing = "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}";
 

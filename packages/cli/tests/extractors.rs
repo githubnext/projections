@@ -744,6 +744,13 @@ fn every_built_in_extracts_a_missing_declared_input_as_empty_and_names_it() {
                 "web/routes/*.php",
             ],
         ),
+        ("nestjs-routes", json!({}), false, vec!["**/*.cts", "**/*.mts", "**/*.ts"]),
+        (
+            "nestjs-routes",
+            json!({"sources":["api/src","libs/**/*.controller.ts"]}),
+            false,
+            vec!["api/src", "libs/**/*.controller.ts"],
+        ),
         (
             "laravel-schema",
             json!({"application":"web"}),

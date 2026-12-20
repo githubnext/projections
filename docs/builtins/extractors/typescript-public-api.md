@@ -84,24 +84,32 @@ prepare step that builds it in `.github/projections/environment.json` (see
 workspace with `--trust`, or map the package to its sources with
 `compilerOptions.paths`. Once a declared prepare step builds the package, the
 need is met for every revision and explore no longer lists it. A step builds it
-when one of its commands runs `tsc` without `--noEmit`, or runs a `build` or
+when its argument list runs `tsc` without `--noEmit`, or runs a `build` or
 `compile` task through npm, pnpm, Yarn, Bun, Turborepo, Nx or Lerna, either from
 the package's directory or above it, or for a selection (`--filter`,
 `--workspace`, `--scope`, `--projects`) that names the package or a pattern
 matching it. A selection by dependency (`pkg...`) or by change isn't resolved,
-so the need stays listed.
+and explore doesn't read a shell script (`sh -c`, `cmd /c`), so for those the
+need stays listed.
 
 Likewise, when a package's public API imports a file Git doesn't list, such as
 generated code that `.gitignore` leaves out (a Prisma client from
 `prisma generate`), the proposal needs it generated: no revision a sweep or
 comparison reads has it, however long your working tree has. Declare a prepare
-step that generates it; the need names the package's script that does, when it
-has one. Without that step, the extraction's failure says so instead of saying
-to install dependencies: it names the generating step for a known generated
-client whose generated output isn't there (`prisma generate` for
-`@prisma/client`), and a prepare step for a module the sources import by path
-that's missing. A JavaScript module without type declarations needs those
-instead.
+step that generates it. The need suggests one as an argument list: the package's
+script named `generate`, `prisma:generate`, `codegen` or `graphql:codegen`, run
+by name with the package manager the repository uses (`pnpm run generate`), else
+the command of a generator the package depends on and has the files of
+(`npx prisma generate` for `prisma` with a schema, `graphql-codegen` with a
+`codegen` config, or `openapi-generator-cli generate` with generators in
+`openapitools.json`), and for a workspace member with neither, its workspace
+root's. It never reads what a script runs: Projections doesn't parse shell
+command lines (decision record 0033). Without that step, the extraction's
+failure says so instead of saying to install dependencies: it names the
+generating step for a known generated client whose generated output isn't there
+(`prisma generate` for `@prisma/client`), and a prepare step for a module the
+sources import by path that's missing. A JavaScript module without type
+declarations needs those instead.
 
 Several packages that all extract are proposed together, as one definition
 listing each package's entry points. A package that needs a build or

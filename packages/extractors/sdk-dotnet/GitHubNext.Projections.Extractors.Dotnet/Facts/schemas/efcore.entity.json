@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:githubnext:projections:dotnet-facts:efcore.entity",
+  "title": "The .NET extractors' fact: efcore.entity",
+  "description": "An entity type of the application's EF Core model, and the tables it maps to. Its ID is `entity:` and its name in the model, which a shared-type entity's CLR type wouldn't make unique.",
+  "type": "object",
+  "required": ["kind", "id", "clrType", "name", "tables"],
+  "properties": {
+    "kind": {
+      "description": "The fact's kind.",
+      "type": "string",
+      "const": "efcore.entity"
+    },
+    "id": {
+      "$ref": "urn:githubnext:projections:dotnet-facts:facts#/$defs/id"
+    },
+    "clrType": {
+      "description": "The entity's CLR type, by its full name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "description": "The entity type's name in the model.",
+      "type": "string",
+      "minLength": 1
+    },
+    "tables": {
+      "description": "The tables it maps to, by their IDs, in ID order: more than one when it is split or inherits a table, none when it maps to a view or nothing.",
+      "type": "array",
+      "items": {
+        "$ref": "urn:githubnext:projections:dotnet-facts:facts#/$defs/id",
+        "description": "A table, by its `efcore.table`'s ID."
+      }
+    }
+  }
+}

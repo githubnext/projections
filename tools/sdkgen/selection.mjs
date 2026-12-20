@@ -58,4 +58,19 @@ export const factsOpaque = [`${dotnetFactsId('facts')}#/$defs/fact`]
 /** The fact kinds each extractor reads, by extractor (`shared`: the kinds every one reads). */
 export const factKinds = {
   shared: ['source.location'],
+  dotnetServices: ['di.registration', 'di.type'],
+  efCore: [
+    'efcore.table',
+    'efcore.column',
+    'efcore.key',
+    'efcore.index',
+    'efcore.check-constraint',
+    'efcore.foreign-key',
+    'efcore.entity',
+    'efcore.property',
+  ],
+  publicApi: ['api.assembly', 'api.symbol'],
 }
+
+/** What a fact kind carries without typing it: a domain schema's record the drawn item's data holds as it is. */
+export const factsKindsOpaque = ['api/v0.json#/$defs/contract']

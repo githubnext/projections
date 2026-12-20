@@ -1,0 +1,7 @@
+parts:
+  extractors/nestjs-routes:
+    library: [packages/extractors/nestjs-routing]
+    entry: [packages/extractors/nestjs-routes/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/nestjs-routing/tests/extend.rs
+pending: []

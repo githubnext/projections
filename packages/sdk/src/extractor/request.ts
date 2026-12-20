@@ -8,6 +8,7 @@ import {join, sep} from 'node:path'
 import {isatty} from 'node:tty'
 import type {Definition, Extraction, ExtractorRequest} from '@githubnext/projections-schemas'
 import {quoted, say} from './messages.ts'
+import {reportFailures} from './report.ts'
 import {PROTOCOL_VERSION} from './result.ts'
 import {anchorName, byBytes, globExpression, recordAnchor, requireInScope} from './subject.ts'
 import {type TokenEstimate, estimateTokens} from './tokens.ts'
@@ -253,6 +254,8 @@ export class Request {
  * with a clear message when there is none, it isn't JSON or it speaks another protocol version.
  */
 export function readRequest(fd = 0): Request {
+  // An extractor reads its request from stdin; from there on, an error it doesn't catch is its failure report.
+  if (fd === 0) reportFailures()
   if (isatty(fd)) {
     throw new Error(say('noRequest'))
   }

@@ -153,7 +153,7 @@ pub fn collect(cx: &Context, compose: impl FnOnce() -> Pipeline) -> Result<Value
 /// Runs `compose()` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce() -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| collect(cx, compose))
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| collect(cx, compose))
 }
 
 /// An `architecture/v0` extraction in the infrastructure vocabulary, of configuration rather than a plan.

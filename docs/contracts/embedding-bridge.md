@@ -126,8 +126,51 @@ design token names such as `fgColor-default`, with or without a leading `--`:
 | `focus-outlineColor`  | the focus ring                                                            |
 
 Other names are ignored, so an embedder may send its whole palette (up to the
-cap). Values must be colors as `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()` or
-`rgba()`; named colors, `var()`, `url()` and anything else refuse the message.
+cap). Each value must be one CSS color in any
+[CSS Color 4](https://www.w3.org/TR/css-color-4/) form the reader's browser
+supports: `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, `rgb()`/`rgba()`,
+`hsl()`/`hsla()`, `hwb()`, `lab()`/`lch()`, `oklab()`/`oklch()`,
+`color(<space> …)`, or a named color. Anything else refuses the message: a value
+with `var()`, `url()`, `attr()`, `env()`, `calc()` or `currentcolor`, a function
+nested in another (`color-mix()`, `light-dark()`), or more than one value. The
+artifact resolves each color to sRGB numbers in the browser (painting it and
+reading it back, which maps a color outside sRGB, such as a wide-gamut
+`oklch()`, into range) and uses only those numbers.
+
+So a host whose palette is shadcn-style `oklch()` tokens sends them as they are.
+For example, a page in Orca might map its `--orca-*` tokens:
+
+| Token                 | Orca's                    |
+| --------------------- | ------------------------- |
+| `bgColor-default`     | `--orca-background`       |
+| `fgColor-default`     | `--orca-foreground`       |
+| `fgColor-muted`       | `--orca-muted-foreground` |
+| `borderColor-default` | `--orca-border`           |
+| `fgColor-accent`      | `--orca-ring`             |
+| `focus-outlineColor`  | `--orca-ring`             |
+
+```js
+const style = getComputedStyle(document.documentElement)
+const read = name => style.getPropertyValue(name).trim()
+frame.contentWindow.postMessage(
+  {
+    protocol: 'projections-embed',
+    version: 1,
+    type: 'theme',
+    colorMode: 'dark',
+    tokens: {
+      'bgColor-default': read('--orca-background'), // oklch(0.145 0 0)
+      'fgColor-default': read('--orca-foreground'),
+      'fgColor-muted': read('--orca-muted-foreground'),
+      'borderColor-default': read('--orca-border'),
+      'fgColor-accent': read('--orca-ring'),
+      'focus-outlineColor': read('--orca-ring'),
+    },
+  },
+  '*',
+)
+```
+
 The artifact derives its whole theme from these colors as it does for a
 [theme seed](../runner/agent-tools.md#a-theme-seed-for-another-apps-browser-pane),
 keeping its change colors and their contrast, so a theme can only ever recolor
@@ -177,10 +220,11 @@ that neither has to.
 - **Nothing runs.** No message carries code, HTML, CSS text, URLs or paths. The
   artifact acts only through its view's own operations: select an item, draw a
   marker (a count and a tone; the label is an accessible name set as text), and
-  theme. Colors are parsed into numbers and written back as colors the theme
-  derives (never as the text sent), so `url()`, `var()`, `;` or an arbitrary
-  property can't reach a style sheet. Token names select from a fixed list and
-  are never used as property names.
+  theme. Colors are resolved to sRGB numbers (parsed, or painted by the browser
+  and read back) and written back as colors the theme derives (never as the text
+  sent), so `url()`, `var()`, `;` or an arbitrary property can't reach a style
+  sheet. Token names select from a fixed list and are never used as property
+  names.
 - **No weaker artifact.** The bridge adds no permission: the artifact still
   works under `sandbox="allow-scripts"` alone, and its content security policy,
   renderer sandboxes and network refusal are unchanged. The embedder can't read

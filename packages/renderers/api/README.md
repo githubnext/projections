@@ -14,17 +14,18 @@ holds, by the kind of each declaration's outermost container (`contains`):
 **Routes** (`route`) for `openapi-spec`'s `operation` and `webhook` and
 `rails-routes`' `route`, `mount`, `scope` and `unresolved`, and
 `phoenix-routes`' `route`, `forward`, `pipeline`, `live_session` and
-`unresolved`, and `laravel-routes`' `route`, `middleware` and `unresolved`; then
-every other declaration (`symbol`), titled **Components** when they are all
-OpenAPI `schema`, `property`, `value`, `parameter` and `response` entities and
-**Declarations** otherwise; then **Security schemes** (`credential`) for
-`security-scheme`. Each header counts the declarations it lists, folded or not:
-a pane's revision's, or in the diff both revisions' (a removed declaration too),
-with the definition's noun for them when it has one. It counts the rows it is
-drawn from (the kit's `Group` `count`); past the 500-row limit it reads how many
-it draws of how many the section holds (`500 of 600`). A section exists only
-when it has declarations. The Changes scope folds within a section, never across
-two, and the 500-row limit and the compact density apply to the whole list.
+`unresolved`, `laravel-routes`' `route`, `middleware` and `unresolved`, and
+`nestjs-routes`' `route` and `unresolved`; then every other declaration
+(`symbol`), titled **Components** when they are all OpenAPI `schema`,
+`property`, `value`, `parameter` and `response` entities and **Declarations**
+otherwise; then **Security schemes** (`credential`) for `security-scheme`. Each
+header counts the declarations it lists, folded or not: a pane's revision's, or
+in the diff both revisions' (a removed declaration too), with the definition's
+noun for them when it has one. It counts the rows it is drawn from (the kit's
+`Group` `count`); past the 500-row limit it reads how many it draws of how many
+the section holds (`500 of 600`). A section exists only when it has
+declarations. The Changes scope folds within a section, never across two, and
+the 500-row limit and the compact density apply to the whole list.
 
 An MCP server's surface (`metadata.ecosystem: "mcp"`, from `mcp-server`, or
 declarations that are all `tool`, `prompt`, `resource` and `resource-template`
@@ -172,7 +173,10 @@ and
 `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-phoenix-routes`
 regenerates them. The Laravel scenario's `fixtures/laravel-{before,after}.json`
 are `laravel-routes`'s extractions of its `tests/fixtures/helpdesk/{v1,v2}`,
-regenerated the same way with `-p projections-extractor-laravel-routes`.
+regenerated the same way with `-p projections-extractor-laravel-routes`, and the
+NestJS scenario's `fixtures/nestjs-{before,after}.json` are `nestjs-routes`'s
+extractions of its `tests/fixtures/orders/{v1,v2}`, with
+`-p projections-extractor-nestjs-routes`.
 
 ## Accessibility
 

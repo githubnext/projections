@@ -1,0 +1,236 @@
+{
+  "protocolVersion": 0,
+  "schema": "api/v0",
+  "metadata": {
+    "ecosystem": "typescript"
+  },
+  "entities": [
+    {
+      "id": "Handler",
+      "kind": "alias",
+      "label": "Handler",
+      "data": {
+        "signature": "type Handler<T = string> = (value: T) => void",
+        "contract": {
+          "declaration": "alias",
+          "term": "alias",
+          "visibility": "public",
+          "type": {
+            "text": "(value: T) => void",
+            "union": [
+              {
+                "text": "(value: T) => void"
+              }
+            ]
+          },
+          "typeParameters": [
+            {
+              "name": "T",
+              "constraints": [],
+              "default": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Box",
+      "kind": "interface",
+      "label": "Box",
+      "data": {
+        "signature": "interface Box<T = string>",
+        "contract": {
+          "declaration": "interface",
+          "term": "interface",
+          "visibility": "public",
+          "typeParameters": [
+            {
+              "name": "T",
+              "constraints": [],
+              "default": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Pair",
+      "kind": "interface",
+      "label": "Pair",
+      "data": {
+        "signature": "interface Pair<T>",
+        "contract": {
+          "declaration": "interface",
+          "term": "interface",
+          "visibility": "public",
+          "typeParameters": [
+            {
+              "name": "T",
+              "constraints": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Registry",
+      "kind": "class",
+      "label": "Registry",
+      "data": {
+        "signature": "class Registry<K>",
+        "contract": {
+          "declaration": "class",
+          "term": "class",
+          "visibility": "public",
+          "typeParameters": [
+            {
+              "name": "K",
+              "constraints": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "List",
+      "kind": "alias",
+      "label": "List",
+      "data": {
+        "signature": "type List<T> = T[]",
+        "contract": {
+          "declaration": "alias",
+          "term": "alias",
+          "visibility": "public",
+          "type": {
+            "text": "T[]",
+            "union": [
+              {
+                "text": "T[]"
+              }
+            ]
+          },
+          "typeParameters": [
+            {
+              "name": "T",
+              "constraints": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Legacy",
+      "kind": "class",
+      "label": "Legacy",
+      "data": {
+        "signature": "class Legacy<T, U>",
+        "contract": {
+          "declaration": "class",
+          "term": "class",
+          "visibility": "public",
+          "typeParameters": [
+            {
+              "name": "T",
+              "constraints": []
+            },
+            {
+              "name": "U",
+              "constraints": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Renamed",
+      "kind": "interface",
+      "label": "Renamed",
+      "data": {
+        "signature": "interface Renamed<T = string>",
+        "contract": {
+          "declaration": "interface",
+          "term": "interface",
+          "visibility": "public",
+          "typeParameters": [
+            {
+              "name": "T",
+              "constraints": [],
+              "default": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Bounded",
+      "kind": "interface",
+      "label": "Bounded",
+      "data": {
+        "signature": "interface Bounded<T extends object>",
+        "contract": {
+          "declaration": "interface",
+          "term": "interface",
+          "visibility": "public",
+          "typeParameters": [
+            {
+              "name": "T",
+              "constraints": [
+                "object"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Same",
+      "kind": "alias",
+      "label": "Same",
+      "data": {
+        "signature": "type Same<T = string> = (value: T) => void",
+        "contract": {
+          "declaration": "alias",
+          "term": "alias",
+          "visibility": "public",
+          "type": {
+            "text": "(value: T) => void",
+            "union": [
+              {
+                "text": "(value: T) => void"
+              }
+            ]
+          },
+          "typeParameters": [
+            {
+              "name": "T",
+              "constraints": [],
+              "default": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Loosened",
+      "kind": "interface",
+      "label": "Loosened",
+      "data": {
+        "signature": "interface Loosened<T extends object>",
+        "contract": {
+          "declaration": "interface",
+          "term": "interface",
+          "visibility": "public",
+          "typeParameters": [
+            {
+              "name": "T",
+              "constraints": [
+                "object"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "relationships": []
+}

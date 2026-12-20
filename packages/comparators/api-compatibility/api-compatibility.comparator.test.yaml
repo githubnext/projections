@@ -260,48 +260,41 @@ cases:
           summary: 'Compatible: Is no longer `readonly`.'
     snapshot: snapshots/typescript-printed.json
 
+  - name: TypeScript type parameters of classes, interfaces and aliases
+    # Code naming a type passes its arguments by position, and code that leaves one out gets
+    # its default: a default that changes or goes breaks that code, and so does a parameter
+    # added without one or removed. A rename alone is compatible; a constraint is undecided.
+    before: fixtures/typescript-type-parameters-before.json
+    after: fixtures/typescript-type-parameters-after.json
+    expect:
+      metadata:
+        compatibility:
+          counts: {breaking: 4, additive: 2, compatible: 1, unknown: 2}
+      changes:
+        - id: Handler
+          summary: "Breaking: Type parameter `T`'s default changed from `string` to `number`; code that leaves it out gets the new one."
+        - id: Box
+          summary: 'Breaking: Type parameter `T` lost its default `string`; code that leaves it out fails.'
+        - id: Pair
+          summary: 'Additive: Type parameter `T` gained the default `unknown`; code may leave it out.'
+        - id: Registry
+          summary: 'Additive: Type parameter `V` was added with the default `string`; code may leave it out.'
+        - id: List
+          summary: 'Breaking: Type parameter `U` was added without a default; code naming the type without it fails.'
+        - id: Legacy
+          summary: 'Breaking: Type parameter `U` was removed; code passing it fails.'
+        - id: Renamed
+          summary: 'Compatible: Type parameter `T` was renamed to `U`; arguments are passed by position.'
+        - id: Bounded
+          summary: "Unknown: Type parameter `T`'s constraint changed from `object` to `string`."
+        - id: Loosened
+          summary: "Unknown: Type parameter `T`'s constraint changed from `object` to none."
+    snapshot: snapshots/typescript-type-parameters.json
+
   - name: Rust parameter names
     # Rust has no named arguments: a rename alone is compatible, as in TypeScript and Go.
-    before:
-      extraction:
-        protocolVersion: 0
-        schema: api/v0
-        metadata: {ecosystem: rust}
-        entities:
-          - id: rust:throttle::wait
-            kind: function
-            label: wait
-            data:
-              signature: 'pub fn wait(millis: u64)'
-              contract:
-                declaration: function
-                term: function
-                visibility: public
-                signatures:
-                  - parameters:
-                      - {name: millis, optional: false, variadic: false, passing: value, type: {text: u64}}
-                    returns: {text: ()}
-        relationships: []
-    after:
-      extraction:
-        protocolVersion: 0
-        schema: api/v0
-        metadata: {ecosystem: rust}
-        entities:
-          - id: rust:throttle::wait
-            kind: function
-            label: wait
-            data:
-              signature: 'pub fn wait(duration_ms: u64)'
-              contract:
-                declaration: function
-                term: function
-                visibility: public
-                signatures:
-                  - parameters:
-                      - {name: duration_ms, optional: false, variadic: false, passing: value, type: {text: u64}}
-                    returns: {text: ()}
-        relationships: []
+    before: fixtures/rust-parameter-names-before.json
+    after: fixtures/rust-parameter-names-after.json
     expect:
       metadata:
         compatibility:

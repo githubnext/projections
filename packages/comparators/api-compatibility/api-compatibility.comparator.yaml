@@ -1832,10 +1832,72 @@ functions:
         declaration in ['function', 'method', 'constructor', 'call', 'construct']:
           typescriptSignatures(fact(before, 'signatures'), fact(after, 'signatures')),
         declaration == 'variable': typescriptVariable(fact(before, 'type'), fact(after, 'type')),
-        declaration == 'alias': typescriptAlias(fact(before, 'type'), fact(after, 'type')),
+        declaration == 'alias': typescriptAlias(fact(before, 'type'), fact(after, 'type'))
+          + typescriptTypeParameters(before, after),
         declaration in ['property', 'index']: typescriptProperty(before, after, owner),
-        declaration in ['class', 'interface']: supertypeChanges('typescript', before, after),
+        declaration in ['class', 'interface']: supertypeChanges('typescript', before, after)
+          + typescriptTypeParameters(before, after),
       }, [])
+  typescriptTypeParameters:
+    description: >-
+      A class's, interface's or alias's own generic parameters, by position: code naming the type
+      passes its arguments by position, and code that leaves one out gets its default.
+    params: ['before', 'after']
+    variables:
+      - name: olds
+        expression: listed(before, 'typeParameters')
+      - name: news
+        expression: listed(after, 'typeParameters')
+    body: |-
+      lists.zip(variables.olds, variables.news).map(pair, typescriptTypeParameter(pair[0], pair[1])).flatten()
+      + (size(variables.olds) > size(variables.news) ? typescriptSkip(variables.olds, size(variables.news)) : [])
+        .map(p, breaking('type-parameter-removed',
+          template('Type parameter {name} was removed; code passing it fails', {'name': prose.code(p.name)})))
+      + (size(variables.news) > size(variables.olds) ? typescriptSkip(variables.news, size(variables.olds)) : [])
+        .map(p, typescriptTypeParameterAdded(p))
+  typescriptTypeParameterAdded:
+    description: A generic parameter added at the end, which code naming the type may leave out only when it has a default.
+    params: ['p']
+    body: |-
+      p.?default.orValue(null) != null
+        ? additive('type-parameter-added', template('Type parameter {name} was added with the default {default}; code may leave it out',
+          {'name': prose.code(p.name), 'default': prose.code(p.default)}))
+        : breaking('type-parameter-added', template('Type parameter {name} was added without a default; code naming the type without it fails',
+          {'name': prose.code(p.name)}))
+  typescriptTypeParameter:
+    description: >-
+      One generic parameter, as `old` and `new` at the same position. A changed or lost default
+      changes or fails the code that leaves it out; a changed constraint may admit more or fewer
+      arguments, which the rules can't tell apart.
+    params: ['old', 'new']
+    variables:
+      - name: name
+        expression: prose.code(new.name)
+      - name: was
+        expression: old.?default.orValue(null)
+      - name: now
+        expression: new.?default.orValue(null)
+    body: |-
+      collect({
+        old.name != new.name: compatible('type-parameter-renamed', template(
+          'Type parameter {old} was renamed to {new}; arguments are passed by position',
+          {'old': prose.code(old.name), 'new': variables.name})),
+        old.constraints != new.constraints: unknown('type-parameter-constraint', template(
+          "Type parameter {name}'s constraint changed from {old} to {new}",
+          {'name': variables.name, 'old': typescriptConstraints(old.constraints), 'new': typescriptConstraints(new.constraints)})),
+        variables.was != null && variables.now != null && variables.was != variables.now: breaking('type-parameter-default', template(
+          "Type parameter {name}'s default changed from {old} to {new}; code that leaves it out gets the new one",
+          {'name': variables.name, 'old': prose.code(variables.was), 'new': prose.code(variables.now)})),
+        variables.was != null && variables.now == null: breaking('type-parameter-default', template(
+          'Type parameter {name} lost its default {old}; code that leaves it out fails',
+          {'name': variables.name, 'old': prose.code(variables.was)})),
+        variables.was == null && variables.now != null: additive('type-parameter-default', template(
+          'Type parameter {name} gained the default {new}; code may leave it out',
+          {'name': variables.name, 'new': prose.code(variables.now)})),
+      })
+  typescriptConstraints:
+    params: ['constraints']
+    body: "size(constraints) == 0 ? 'none' : codes(constraints)"
   typescriptIsRequired:
     params: ['parameter']
     body: '!parameter.optional && !parameter.variadic'

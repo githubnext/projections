@@ -2626,7 +2626,12 @@ test('contract facts record checker-resolved types for API compatibility', async
       },
     ],
   })
-  assert.deepEqual(contract('Job'), {declaration: 'interface', term: 'interface', visibility: 'public'})
+  assert.deepEqual(contract('Job'), {
+    declaration: 'interface',
+    term: 'interface',
+    visibility: 'public',
+    typeParameters: [{name: 'T', constraints: []}],
+  })
   assert.equal(contract('Status').declaration, 'alias')
   assert.deepEqual(
     (contract('priority').type as {union: Json[]}).union.map(item => (item as {text: string}).text),

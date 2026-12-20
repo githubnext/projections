@@ -134,7 +134,7 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
     const declaration = signatureDeclaration(value)
     return text.within(declaration, () => declaredSignatureFact(value, declaration))
   }
-  return {fact, textFact, signatureFact}
+  return {fact, textFact, signatureFact, typeParameterFacts}
 }
 
 /**

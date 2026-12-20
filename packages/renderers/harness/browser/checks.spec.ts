@@ -109,6 +109,8 @@ const unsettledScopeJumps: Record<string, string> = {
   'graph/module-graph-layered': graphScopeJump,
   'graph/composer-monorepo-update':
     "Switching from All to the Changes scope, the graph canvas draws a dependency at its new place at once in the frame it lays out the new scope in, read on a slow machine only (Chromium's phone view in CI).",
+  'graph/npm-bundler-migration':
+    'Switching from the Changes scope to All, the graph canvas draws a changed dependency (webpack, drawn as its Before and After) 283 px further on in one 33 ms frame, read on Linux Chromium in CI only (two runs of many; never in 52 local runs): not yet investigated.',
 }
 
 /** Whether a known issue applies on the platform the checks run on. */

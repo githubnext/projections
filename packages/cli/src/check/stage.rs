@@ -279,15 +279,23 @@ fn run_scenario(browser: &mut browser::Browser, stages: &Stages<'_>, key: &str, 
         // `Page.crash` never answers: the page is gone.
         let _ = browser.call("Page.crash", json!({}), Some(sessions[0]), Instant::now() + Duration::from_secs(1));
     }
-    let mut read = |index: usize, by: Instant| match evaluate(
+    // A page whose renderer process crashed never answers again: a read of it stops as soon as the crash is known, and
+    // its scenario with it, rather than waiting out the read or the budget.
+    let crashed = |session: &str| {
+        stages
+            .host
+            .crashed(session)
+            .then(|| "A check page's renderer process crashed".to_owned())
+    };
+    let mut read = |index: usize, by: Instant| match evaluate_until(
         browser,
         sessions[index],
         by,
         "JSON.stringify(window.projectionsStage.checkProgress())",
+        &|| crashed(sessions[index]),
     ) {
         Ok(read) => Ok(Some(serde_json::from_str(read.as_str().unwrap_or("{}"))?)),
-        // A page whose renderer process crashed never answers again: no waiting out the budget for it.
-        Err(_) if stages.host.crashed(sessions[index]) => bail!("A check page's renderer process crashed"),
+        Err(error) if crashed(sessions[index]).is_some() => Err(error),
         // A page too busy to answer in time is still running its checks. Anything else (a cancellation, a browser that
         // went away) ends the run.
         Err(_) if Instant::now() >= by => Ok(None),
@@ -447,11 +455,23 @@ fn measured(parts: &[Value]) -> Option<Measured> {
 }
 
 fn evaluate(browser: &mut browser::Browser, session: &str, deadline: Instant, expression: &str) -> Result<Value> {
-    let result = browser.call(
+    evaluate_until(browser, session, deadline, expression, &|| None)
+}
+
+/// [`evaluate`], which stops waiting with the reason `stop` gives, once it gives one ([`browser::Browser::call_until`]).
+fn evaluate_until(
+    browser: &mut browser::Browser,
+    session: &str,
+    deadline: Instant,
+    expression: &str,
+    stop: &dyn Fn() -> Option<String>,
+) -> Result<Value> {
+    let result = browser.call_until(
         "Runtime.evaluate",
         json!({"expression": expression, "awaitPromise": true, "returnByValue": true}),
         Some(session),
         deadline,
+        stop,
     )?;
     if let Some(exception) = result.get("exceptionDetails") {
         bail!(

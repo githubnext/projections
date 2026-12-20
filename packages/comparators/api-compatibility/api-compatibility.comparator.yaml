@@ -740,7 +740,9 @@ functions:
       - name: found
         expression: changed(ecosystem, before, after)
       - name: facts
-        expression: "changedFacts(facts(before), facts(after)).filter(name, name != 'printed')"
+        expression: >-
+          changedFacts(facts(before), facts(after)).filter(name, name != 'printed'
+          && !(name == 'typeParameters' && unrecordedTypeParameters(before, after)))
       - name: printed
         expression: printedChanged(before, after)
     body: |-
@@ -756,6 +758,16 @@ functions:
         size(variables.facts) == 0: [presentation(ecosystem, before, after)],
       }, [unknown('unclassified', template("Its contract changed ({facts}) in a way the rules don't classify",
         {'facts': codes(variables.facts)}))])
+  unrecordedTypeParameters:
+    description: >-
+      Whether one side has no `typeParameters` while its signature writes generic parameters
+      (`interface Job<T>`): an extraction from before declarations recorded them, which says
+      nothing about them.
+    params: ['before', 'after']
+    body: |-
+      [[before, after], [after, before]].exists(sides, size(listed(sides[0], 'typeParameters')) == 0
+        && size(listed(sides[1], 'typeParameters')) > 0
+        && sides[0].item.data.?signature.orValue('').contains(' ' + sides[0].item.label + '<'))
   printedChanged:
     description: >-
       Whether the declaration as its toolchain prints it (`contract.printed`) changed: both
@@ -1849,6 +1861,7 @@ functions:
       - name: news
         expression: listed(after, 'typeParameters')
     body: |-
+      unrecordedTypeParameters(before, after) ? [] :
       lists.zip(variables.olds, variables.news).map(pair, typescriptTypeParameter(pair[0], pair[1])).flatten()
       + (size(variables.olds) > size(variables.news) ? typescriptSkip(variables.olds, size(variables.news)) : [])
         .map(p, breaking('type-parameter-removed',

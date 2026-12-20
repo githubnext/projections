@@ -264,12 +264,13 @@ cases:
     # Code naming a type passes its arguments by position, and code that leaves one out gets
     # its default: a default that changes or goes breaks that code, and so does a parameter
     # added without one or removed. A rename alone is compatible; a constraint is undecided.
+    # An extraction from before declarations recorded them (`Unrecorded`) says nothing.
     before: fixtures/typescript-type-parameters-before.json
     after: fixtures/typescript-type-parameters-after.json
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 4, additive: 2, compatible: 1, unknown: 2}
+          counts: {breaking: 4, additive: 2, compatible: 2, unknown: 2}
       changes:
         - id: Handler
           summary: "Breaking: Type parameter `T`'s default changed from `string` to `number`; code that leaves it out gets the new one."
@@ -289,6 +290,8 @@ cases:
           summary: "Unknown: Type parameter `T`'s constraint changed from `object` to `string`."
         - id: Loosened
           summary: "Unknown: Type parameter `T`'s constraint changed from `object` to none."
+        - id: Unrecorded
+          summary: 'Compatible: Only the presentation of the signature changed.'
     snapshot: snapshots/typescript-type-parameters.json
 
   - name: Rust parameter names

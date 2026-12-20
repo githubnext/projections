@@ -116,6 +116,19 @@
       "id": "Renamed",
       "status": "modified",
       "summary": "Compatible: Type parameter `T` was renamed to `U`; arguments are passed by position."
+    },
+    {
+      "after": [
+        "Unrecorded"
+      ],
+      "before": [
+        "Unrecorded"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Unrecorded",
+      "status": "modified",
+      "summary": "Compatible: Only the presentation of the signature changed."
     }
   ],
   "groups": [],
@@ -220,12 +233,23 @@
           ],
           "level": "compatible",
           "reason": "Type parameter `T` was renamed to `U`; arguments are passed by position"
+        },
+        "Unrecorded": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only the presentation of the signature changed",
+              "rule": "presentation"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only the presentation of the signature changed"
         }
       },
       "counts": {
         "additive": 2,
         "breaking": 4,
-        "compatible": 1,
+        "compatible": 2,
         "unknown": 2
       },
       "ecosystem": "typescript",
@@ -249,7 +273,8 @@
         "Loosened",
         "Pair",
         "Registry",
-        "Renamed"
+        "Renamed",
+        "Unrecorded"
       ],
       "kind": "restructure"
     }

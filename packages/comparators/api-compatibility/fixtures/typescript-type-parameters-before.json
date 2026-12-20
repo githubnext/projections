@@ -230,6 +230,19 @@
           ]
         }
       }
+    },
+    {
+      "id": "Unrecorded",
+      "kind": "interface",
+      "label": "Unrecorded",
+      "data": {
+        "signature": "interface Unrecorded<T>",
+        "contract": {
+          "declaration": "interface",
+          "term": "interface",
+          "visibility": "public"
+        }
+      }
     }
   ],
   "relationships": []

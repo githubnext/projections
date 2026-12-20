@@ -252,7 +252,7 @@ public static class Extractor
         return failed switch
         {
             ToolFailedException exited when named => string.Create(CultureInfo.InvariantCulture, $"{tool} exited with exit code {exited.ExitCode}"),
-            ToolOutputTooLargeException over when named => ToolOutputTooLargeException.Described(tool!, over.Limit, over.Written),
+            ToolOutputTooLargeException over when named => ToolOutputTooLargeException.Described(tool!, over.Limit, over.Written, over.ExtractionLimit),
             ToolOutputTooLargeException => ToolOutputTooLargeException.Unnamed,
             ToolNotStartedException when named => string.Create(CultureInfo.InvariantCulture, $"Could not start {tool}"),
             ToolNotStartedException => ToolNotStartedException.Unnamed,

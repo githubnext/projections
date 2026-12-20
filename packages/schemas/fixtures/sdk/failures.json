@@ -448,6 +448,65 @@
       }
     },
     {
+      "id": "a-tool-over-its-run-s-own-stdout-cap",
+      "maxOutputBytes": 1000,
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-cap-argument"
+          ],
+          "prints": "ab",
+          "writes": "Authorization: Bearer s3cr3t-cap-written",
+          "exit": 0,
+          "runner": true,
+          "maxStdout": 1
+        }
+      ],
+      "secrets": [
+        "s3cr3t-cap-argument",
+        "s3cr3t-cap-written"
+      ],
+      "summaryIncludes": [
+        "wrote 2 bytes (2 bytes) to stdout, more than the command's limit of 1 bytes (1 bytes), which its ",
+        "to at least 2 (it may be up to the extraction's limit of 1000 bytes"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "summaryExcludes": [
+        "execution.maxOutputBytes"
+      ]
+    },
+    {
+      "id": "a-tool-over-its-run-s-own-stdout-cap-and-the-extraction-s",
+      "maxOutputBytes": 2,
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-both-argument"
+          ],
+          "prints": "abc",
+          "writes": "Authorization: Bearer s3cr3t-both-written",
+          "exit": 0,
+          "runner": true,
+          "maxStdout": 1
+        }
+      ],
+      "secrets": [
+        "s3cr3t-both-argument",
+        "s3cr3t-both-written"
+      ],
+      "summaryIncludes": [
+        "wrote 3 bytes (3 bytes) to stdout, more than the command's limit of 1 bytes (1 bytes), which its ",
+        "and execution.maxOutputBytes to at least 3 (execution.maxOutputBytes may be up to 134217728, 128 MiB)"
+      ],
+      "expected": {
+        "exit": 1
+      }
+    },
+    {
       "id": "a-tool-the-sdk-ran-that-a-signal-stopped",
       "tools": [
         {

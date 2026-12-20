@@ -63,7 +63,11 @@ internal static class FailuresFamily
             : ["sh", "-c", tool["shell"]!.GetValue<string>()];
         try
         {
-            request.Run(new ToolCommand(command[0], command.Skip(1)) { Purpose = tool["purpose"]?.GetValue<string>() });
+            request.Run(new ToolCommand(command[0], command.Skip(1))
+            {
+                Purpose = tool["purpose"]?.GetValue<string>(),
+                MaxStdout = tool["maxStdout"]?.GetValue<int>(),
+            });
         }
         catch (ToolException failed)
         {

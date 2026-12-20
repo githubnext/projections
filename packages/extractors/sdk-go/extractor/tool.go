@@ -144,16 +144,17 @@ func (r *Request) Run(command ToolCommand) (ToolOutput, error) {
 	for name, value := range command.Env {
 		environment[name] = value
 	}
-	limit := r.MaxToolOutput()
-	if command.MaxStdout > 0 {
-		limit = min(command.MaxStdout, limit)
+	limit, extraction := r.MaxToolOutput(), 0
+	// The command's own cap, when it is lower than the extraction's and so the limit the tool is held to.
+	if command.MaxStdout > 0 && command.MaxStdout < limit {
+		limit, extraction = command.MaxStdout, limit
 	}
 	if command.Dir == "" {
 		if command.Dir, err = r.Root(); err != nil {
 			return ToolOutput{}, err
 		}
 	}
-	return runTool(command, environment, limit)
+	return runTool(command, environment, limit, extraction)
 }
 
 // oneLine is purpose on one line, its whitespace runs made single spaces.

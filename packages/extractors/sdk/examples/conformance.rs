@@ -261,6 +261,9 @@ fn tool_error(cx: &Context, tool: &Value) -> Result<anyhow::Error> {
     if let Some(purpose) = tool["purpose"].as_str() {
         command = command.purpose(purpose);
     }
+    if let Some(bytes) = tool["maxStdout"].as_u64() {
+        command = command.max_stdout(usize::try_from(bytes)?);
+    }
     match command.run_reporting() {
         Ok(_) => bail!("the tool {tool} succeeded"),
         Err(error) => Ok(error),

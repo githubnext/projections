@@ -35,6 +35,8 @@ type tool struct {
 	Shell   string   `json:"shell"`
 	Runner  bool     `json:"runner"`
 	Purpose string   `json:"purpose"`
+	// MaxStdout is the run's own stdout cap, 0 for none.
+	MaxStdout int `json:"maxStdout"`
 }
 
 // wrap is one way a failures case wraps its tools' error, as its one set field says.
@@ -55,7 +57,7 @@ type wrap struct {
 // which says how it exited.
 func toolError(request *extractor.Request, t tool) error {
 	if t.Runner {
-		if _, err := request.Run(extractor.ToolCommand{Tool: t.Command[0], Args: t.Command[1:], Purpose: t.Purpose}); err != nil {
+		if _, err := request.Run(extractor.ToolCommand{Tool: t.Command[0], Args: t.Command[1:], Purpose: t.Purpose, MaxStdout: t.MaxStdout}); err != nil {
 			return err
 		}
 		return fmt.Errorf("the tool %q succeeded", t.Command)

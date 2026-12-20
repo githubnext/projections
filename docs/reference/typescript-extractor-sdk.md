@@ -693,14 +693,16 @@ What a tool wrote, when it ran to a usable result.
 class ToolOutputTooLargeError extends ToolError<ToolOutputTooLargeError>
 ```
 
-A tool that wrote more to stdout than the extraction may read: not a missing or broken tool, so its message says which
-setting (the definition's `execution.maxOutputBytes`) raises the limit, or that none can.
+A tool that wrote more to stdout than the extraction may read, or than its run allowed (`maxStdout`): not a missing
+or broken tool, so its message says which setting (the run's `maxStdout` or the definition's
+`execution.maxOutputBytes`) raises the limit, or that none can.
 
 | Member | Signature | Description |
 |---|---|---|
 | `captureStackTrace` | `static captureStackTrace(targetObject: object, constructorOpt?: Function): void` |  |
 | `cause` | `cause?: unknown` |  |
-| `constructor` | `new (tool: string, limit: number, written: number \| undefined, options?: { purpose?: string \| undefined }): ToolOutputTooLargeError` |  |
+| `constructor` | `new (tool: string, limit: number, written: number \| undefined, options?: { extractionLimit?: number \| undefined; purpose?: string \| undefined }): ToolOutputTooLargeError` |  |
+| `extractionLimit` | `readonly extractionLimit: number \| undefined` | The extraction's limit when the run's own, lower `maxStdout` was `limit`; undefined when `limit` is the extraction's. |
 | `limit` | `readonly limit: number` | The limit it was held to, in bytes. |
 | `message` | `message: string` |  |
 | `name` | `name: string` |  |

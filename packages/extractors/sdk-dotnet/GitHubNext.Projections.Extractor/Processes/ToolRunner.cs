@@ -36,7 +36,8 @@ internal static class ToolRunner
     /// Runs <paramref name="tool" /> with <paramref name="arguments" /> in <paramref name="workingDirectory" /> with
     /// exactly <paramref name="environment" />, writing <paramref name="stdin" /> (UTF-8) to it. Stdout is bounded to
     /// <paramref name="limit" /> bytes (at most <see cref="Contract.MaxStdout" />): a tool that writes more fails, saying
-    /// how much it wrote, counted up to <see cref="Contract.MaxStdout" />. Only the last <see cref="Contract.MaxStderr" />
+    /// how much it wrote, counted up to <see cref="Contract.MaxStdout" />, and that its command's own limit was
+    /// <paramref name="limit" /> when <paramref name="extractionLimit" /> is set. Only the last <see cref="Contract.MaxStderr" />
     /// bytes of stderr are kept.
     /// </summary>
     internal static ToolOutput Run(
@@ -45,7 +46,8 @@ internal static class ToolRunner
         string workingDirectory,
         ReadOnlyMemory<byte> stdin,
         IReadOnlyDictionary<string, string> environment,
-        int limit)
+        int limit,
+        int? extractionLimit = null)
     {
         limit = Math.Clamp(limit, 0, Contract.MaxStdout);
         if (tool.Length == 0 || tool.Contains('\0', StringComparison.Ordinal) || arguments.Any(argument => argument.Contains('\0', StringComparison.Ordinal)))
@@ -90,7 +92,7 @@ internal static class ToolRunner
         writer.GetAwaiter().GetResult();
         if (written > limit)
         {
-            throw new ToolOutputTooLargeException(tool, limit, written <= Contract.MaxStdout ? written : null);
+            throw new ToolOutputTooLargeException(tool, limit, written <= Contract.MaxStdout ? written : null, extractionLimit);
         }
 
         if (process.ExitCode != 0)

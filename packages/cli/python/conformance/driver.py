@@ -116,7 +116,9 @@ def _tool_error(tool):
 
     if tool.get("runner"):
         try:
-            projections.request.run(tool["command"][0], tool["command"][1:], purpose=tool.get("purpose"))
+            projections.request.run(
+                tool["command"][0], tool["command"][1:], purpose=tool.get("purpose"), max_stdout=tool.get("maxStdout")
+            )
         except projections.ToolError as error:
             return error
         raise AssertionError(f"the tool {tool!r} succeeded")

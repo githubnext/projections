@@ -184,27 +184,49 @@ class ToolFailedError(ToolError):
         self.said = said
 
 
-class ToolOutputTooLargeError(ToolError):
-    """A tool that wrote more to stdout than the extraction may read: its message says which setting (the definition's
-    `execution.maxOutputBytes`) raises the `limit`, or that none can. `written` is how much it wrote, `None` when that
-    was more than `MAX_STDOUT`."""
+def _over_words(tool, limit, written, extraction_limit):
+    """What `tool` writing `written` bytes (`None`: more than `MAX_STDOUT`) past `limit` says: the run's own `max_stdout`
+    when that was `limit`, below the extraction's (`extraction_limit`), else the definition's
+    `execution.maxOutputBytes`."""
+    most = _size(MAX_STDOUT)
+    if written is None:
+        return (
+            f"{tool} wrote more than {MAX_STDOUT} bytes ({most}) to stdout, the most execution.maxOutputBytes may "
+            "allow: narrow what the projection extracts (its inputs or execution.scope) or split it into several"
+        )
+    if extraction_limit is None:
+        return (
+            f"{tool} wrote {written} bytes ({_size(written)}) to stdout, more than the extraction's limit of {limit} "
+            f"bytes ({_size(limit)}), which execution.maxOutputBytes sets: set execution.maxOutputBytes to at least "
+            f"{written} (it may be up to {MAX_STDOUT}, {most})"
+        )
+    over = (
+        f"{tool} wrote {written} bytes ({_size(written)}) to stdout, more than the command's limit of {limit} bytes "
+        f"({_size(limit)}), which its max_stdout sets"
+    )
+    if written <= extraction_limit:
+        return (
+            f"{over}: set max_stdout to at least {written} (it may be up to the extraction's limit of "
+            f"{extraction_limit} bytes, {_size(extraction_limit)})"
+        )
+    return (
+        f"{over}: set max_stdout and execution.maxOutputBytes to at least {written} (execution.maxOutputBytes may be up "
+        f"to {MAX_STDOUT}, {most})"
+    )
 
-    def __init__(self, tool, limit, written, purpose=None):
-        most = _size(MAX_STDOUT)
-        if written is None:
-            words = (
-                f"{tool} wrote more than {MAX_STDOUT} bytes ({most}) to stdout, the most execution.maxOutputBytes may "
-                "allow: narrow what the projection extracts (its inputs or execution.scope) or split it into several"
-            )
-        else:
-            words = (
-                f"{tool} wrote {written} bytes ({_size(written)}) to stdout, more than the extraction's limit of {limit} "
-                f"bytes ({_size(limit)}), which execution.maxOutputBytes sets: set execution.maxOutputBytes to at least "
-                f"{written} (it may be up to {MAX_STDOUT}, {most})"
-            )
+
+class ToolOutputTooLargeError(ToolError):
+    """A tool that wrote more to stdout than the extraction may read, or than its run allowed (`max_stdout`): its message
+    says which setting (the run's `max_stdout` or the definition's `execution.maxOutputBytes`) raises the `limit`, or
+    that none can. `written` is how much it wrote, `None` when that was more than `MAX_STDOUT`; `extraction_limit` is the
+    extraction's limit when the run's own, lower `max_stdout` was `limit`, else `None`."""
+
+    def __init__(self, tool, limit, written, purpose=None, extraction_limit=None):
+        words = _over_words(tool, limit, written, extraction_limit)
         super().__init__(words, tool, words, purpose)
         self.limit = limit
         self.written = written
+        self.extraction_limit = extraction_limit
 
 
 def _tail(data, maximum):
@@ -265,10 +287,11 @@ def _write(pipe, data):
             pass
 
 
-def _run_tool(tool, arguments, cwd, stdin, environment, limit, purpose):
+def _run_tool(tool, arguments, cwd, stdin, environment, limit, purpose, extraction_limit=None):
     """Runs `tool` with `arguments` in `cwd` with exactly `environment`, writing `stdin` to it, and waits for it. Stdout is
     bounded to `limit` bytes (at most `MAX_STDOUT`): a tool that writes more fails, saying how much it wrote, counted up
-    to `MAX_STDOUT`. Only the end of stderr is kept."""
+    to `MAX_STDOUT`. Only the end of stderr is kept. `extraction_limit` is the extraction's limit when `limit` is the
+    run's own, lower `max_stdout`."""
     argv = [tool, *arguments]
     if not tool or not all(isinstance(part, str) and "\0" not in part for part in argv):
         raise ValueError("Extractor command must be a nonempty argv without NULs")
@@ -296,7 +319,8 @@ def _run_tool(tool, arguments, cwd, stdin, environment, limit, purpose):
     process.stderr.close()
     stderr = _tail(ending[0] if ending else b"", MAX_STDERR)
     if counted[0] > limit:
-        raise ToolOutputTooLargeError(tool, limit, counted[0] if counted[0] <= MAX_STDOUT else None, purpose)
+        written = counted[0] if counted[0] <= MAX_STDOUT else None
+        raise ToolOutputTooLargeError(tool, limit, written, purpose, extraction_limit)
     if process.returncode != 0:
         raise ToolFailedError(tool, process.returncode, output.decode("utf-8", "replace"), stderr, purpose)
     try:

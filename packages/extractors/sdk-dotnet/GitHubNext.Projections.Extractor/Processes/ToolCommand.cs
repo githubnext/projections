@@ -87,7 +87,8 @@ public sealed class ToolCommand
             WorkingDirectory ?? Directory.GetCurrentDirectory(),
             Input(),
             Environment,
-            MaxStdout ?? Contract.DefaultStdout));
+            MaxStdout ?? Contract.DefaultStdout,
+            MaxStdout < Contract.MaxStdout ? Contract.MaxStdout : null));
 
     /// <summary>
     /// What <paramref name="run" /> returns; a <see cref="ToolException" /> it throws says this command's

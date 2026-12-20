@@ -88,6 +88,36 @@ func TestAToolsStdoutIsBoundedByTheDefinitionsLimitAndItsOwn(t *testing.T) {
 	}
 }
 
+func TestAToolOverItsRunsOwnMaxStdoutIsToldToRaiseThatAndTheDefinitionsLimitOnlyWhenItMust(t *testing.T) {
+	needsShell(t)
+	wide := requestFor(t, map[string]any{"maxOutputBytes": 1000}, true)
+	writes := func(bytes, cap int) ToolCommand {
+		command := shell(fmt.Sprintf("head -c %d /dev/zero", bytes))
+		command.MaxStdout = cap
+		return command
+	}
+	own := toolErr(t, wide, writes(11, 10))
+	if own.Limit != 10 || own.Written != 11 || own.ExtractionLimit != 1000 {
+		t.Fatalf("got %+v", own)
+	}
+	want := "/bin/sh wrote 11 bytes (11 bytes) to stdout, more than the command's limit of 10 bytes (10 bytes), which its MaxStdout sets: set MaxStdout to at least 11 (it may be up to the extraction's limit of 1000 bytes, 1000 bytes)"
+	if got := failedOf(own).Summary; got != want {
+		t.Fatalf("summary %q", got)
+	}
+	both := failedOf(toolErr(t, wide, writes(2000, 10))).Summary
+	if !strings.HasSuffix(both, "which its MaxStdout sets: set MaxStdout and execution.maxOutputBytes to at least 2000 (execution.maxOutputBytes may be up to 134217728, 128 MiB)") {
+		t.Fatalf("summary %q", both)
+	}
+	// A cap above the definition's limit doesn't bind.
+	definition := toolErr(t, wide, writes(2000, 5000))
+	if definition.Limit != 1000 || definition.ExtractionLimit != 0 {
+		t.Fatalf("got %+v", definition)
+	}
+	if got := failedOf(definition).Summary; !strings.Contains(got, "set execution.maxOutputBytes to at least 2000") {
+		t.Fatalf("summary %q", got)
+	}
+}
+
 func TestAToolThatDoesNotStartSaysWhichAndOnlyThat(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "no-such-tool")
 	failed := toolErr(t, requestFor(t, nil, true), ToolCommand{Tool: missing, Args: []string{"--token=s3cr3t"}})

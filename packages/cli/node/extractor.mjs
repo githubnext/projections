@@ -722,28 +722,41 @@ var ToolFailedError = class extends ToolError {
     this.said = ending.said
   }
 }
-/** What `tool` writing `written` bytes (undefined: more than `MAX_STDOUT`) past `limit` says. */
-function overWords(tool, limit, written) {
+/**
+ * What `tool` writing `written` bytes (undefined: more than `MAX_STDOUT`) past `limit` says: the run's own `maxStdout`
+ * when that was `limit`, below the extraction's (`extractionLimit`), else the definition's `execution.maxOutputBytes`.
+ */
+function overWords(tool, limit, written, extractionLimit) {
   const max = sizeText(MAX_STDOUT)
+  if (written !== void 0 && extractionLimit !== void 0) {
+    const over = `${tool} wrote ${written} bytes (${sizeText(written)}) to stdout, more than the command's limit of ${limit} bytes (${sizeText(limit)}), which its maxStdout sets`
+    if (written <= extractionLimit)
+      return `${over}: set maxStdout to at least ${written} (it may be up to the extraction's limit of ${extractionLimit} bytes, ${sizeText(extractionLimit)})`
+    return `${over}: set maxStdout and execution.maxOutputBytes to at least ${written} (execution.maxOutputBytes may be up to ${MAX_STDOUT}, ${max})`
+  }
   if (written === void 0)
     return `${tool} wrote more than ${MAX_STDOUT} bytes (${max}) to stdout, the most execution.maxOutputBytes may allow: narrow what the projection extracts (its inputs or execution.scope) or split it into several`
   return `${tool} wrote ${written} bytes (${sizeText(written)}) to stdout, more than the extraction's limit of ${limit} bytes (${sizeText(limit)}), which execution.maxOutputBytes sets: set execution.maxOutputBytes to at least ${written} (it may be up to ${MAX_STDOUT}, ${max})`
 }
 /**
- * A tool that wrote more to stdout than the extraction may read: not a missing or broken tool, so its message says which
- * setting (the definition's `execution.maxOutputBytes`) raises the limit, or that none can.
+ * A tool that wrote more to stdout than the extraction may read, or than its run allowed (`maxStdout`): not a missing
+ * or broken tool, so its message says which setting (the run's `maxStdout` or the definition's
+ * `execution.maxOutputBytes`) raises the limit, or that none can.
  */
 var ToolOutputTooLargeError = class extends ToolError {
   /** The limit it was held to, in bytes. */
   limit
   /** How much it wrote, in bytes, or undefined when that was more than `MAX_STDOUT`. */
   written
+  /** The extraction's limit when the run's own, lower `maxStdout` was `limit`; undefined when `limit` is the extraction's. */
+  extractionLimit
   /** The tool `tool`, which wrote `written` bytes (undefined: more than `MAX_STDOUT`) past `limit`. */
   constructor(tool, limit, written, options = {}) {
-    const words = overWords(tool, limit, written)
+    const words = overWords(tool, limit, written, options.extractionLimit)
     super(words, tool, words, options)
     this.limit = limit
     this.written = written
+    this.extractionLimit = options.extractionLimit
   }
 }
 // src/extractor/child-process.ts
@@ -2854,7 +2867,10 @@ function runTool(tool, args, run) {
     })
   const overflowed = ran.error?.code === 'ENOBUFS' && ran.stdout.length > 134217728
   if (overflowed || ran.stdout.length > limit)
-    throw new ToolOutputTooLargeError(tool, limit, overflowed ? void 0 : ran.stdout.length, {purpose})
+    throw new ToolOutputTooLargeError(tool, limit, overflowed ? void 0 : ran.stdout.length, {
+      purpose,
+      extractionLimit: run.extractionLimit,
+    })
   const stderr = tail(ending, MAX_STDERR)
   if (ran.status !== 0) {
     const stdout = Buffer.from(ran.stdout).toString('utf8')
@@ -3094,7 +3110,10 @@ var Request = class {
    */
   run(tool, args = [], options = {}) {
     if (options.requireTrust ?? true) this.requireTrust()
-    const limit = Math.min(options.maxStdout ?? this.maxToolOutput, this.maxToolOutput)
+    const extraction = this.maxToolOutput
+    const capped = options.maxStdout !== void 0 && options.maxStdout < extraction
+    const limit = capped ? options.maxStdout : extraction
+    const extractionLimit = capped ? extraction : void 0
     const environment = {
       ...this.toolEnvironment(),
       ...options.environment,
@@ -3104,6 +3123,7 @@ var Request = class {
       stdin: options.stdin,
       environment,
       limit,
+      extractionLimit,
       purpose: options.purpose,
     })
   }

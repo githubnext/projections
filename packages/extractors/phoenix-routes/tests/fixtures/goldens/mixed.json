@@ -145,7 +145,17 @@
       ],
       "id": "route:ShopWeb.Router:/catch ANY",
       "kind": "route",
-      "label": "ANY /catch"
+      "label": "ANY /catch",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "ANY "
+        },
+        {
+          "format": "code",
+          "text": "/catch"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -182,7 +192,17 @@
       ],
       "id": "route:ShopWeb.Router:/cache PURGE",
       "kind": "route",
-      "label": "PURGE /cache"
+      "label": "PURGE /cache",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PURGE "
+        },
+        {
+          "format": "code",
+          "text": "/cache"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -221,7 +241,17 @@
       ],
       "id": "route:ShopWeb.Router:/users/:id GET",
       "kind": "route",
-      "label": "GET /users/:id"
+      "label": "GET /users/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/users/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -260,7 +290,17 @@
       ],
       "id": "route:ShopWeb.Router:/users/:user_id/avatar GET",
       "kind": "route",
-      "label": "GET /users/:user_id/avatar"
+      "label": "GET /users/:user_id/avatar",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/users/:user_id/avatar"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -299,7 +339,17 @@
       ],
       "id": "route:ShopWeb.Router:/users/:user_id/posts GET",
       "kind": "route",
-      "label": "GET /users/:user_id/posts"
+      "label": "GET /users/:user_id/posts",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/users/:user_id/posts"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -338,7 +388,17 @@
       ],
       "id": "route:ShopWeb.Router:/users/:user_id/posts/:id/edit GET",
       "kind": "route",
-      "label": "GET /users/:user_id/posts/:id/edit"
+      "label": "GET /users/:user_id/posts/:id/edit",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/users/:user_id/posts/:id/edit"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -377,7 +437,17 @@
       ],
       "id": "route:ShopWeb.Router:/users/:user_id/posts/new GET",
       "kind": "route",
-      "label": "GET /users/:user_id/posts/new"
+      "label": "GET /users/:user_id/posts/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/users/:user_id/posts/new"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -416,7 +486,17 @@
       ],
       "id": "route:ShopWeb.Router:/users/:user_id/posts/:id GET",
       "kind": "route",
-      "label": "GET /users/:user_id/posts/:id"
+      "label": "GET /users/:user_id/posts/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/users/:user_id/posts/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -455,7 +535,17 @@
       ],
       "id": "route:ShopWeb.Router:/users/:user_id/posts POST",
       "kind": "route",
-      "label": "POST /users/:user_id/posts"
+      "label": "POST /users/:user_id/posts",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/users/:user_id/posts"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -494,7 +584,17 @@
       ],
       "id": "route:ShopWeb.Router:/users/:user_id/posts/:id PATCH",
       "kind": "route",
-      "label": "PATCH /users/:user_id/posts/:id"
+      "label": "PATCH /users/:user_id/posts/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/users/:user_id/posts/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -533,7 +633,17 @@
       ],
       "id": "route:ShopWeb.Router:/users/:user_id/posts/:id PUT",
       "kind": "route",
-      "label": "PUT /users/:user_id/posts/:id"
+      "label": "PUT /users/:user_id/posts/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/users/:user_id/posts/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -570,7 +680,17 @@
       ],
       "id": "route:ShopWeb.Router:/account/edit GET",
       "kind": "route",
-      "label": "GET /account/edit"
+      "label": "GET /account/edit",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/account/edit"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -607,7 +727,17 @@
       ],
       "id": "route:ShopWeb.Router:/account/new GET",
       "kind": "route",
-      "label": "GET /account/new"
+      "label": "GET /account/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/account/new"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -644,7 +774,17 @@
       ],
       "id": "route:ShopWeb.Router:/account GET",
       "kind": "route",
-      "label": "GET /account"
+      "label": "GET /account",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/account"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -681,7 +821,17 @@
       ],
       "id": "route:ShopWeb.Router:/account POST",
       "kind": "route",
-      "label": "POST /account"
+      "label": "POST /account",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/account"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -718,7 +868,17 @@
       ],
       "id": "route:ShopWeb.Router:/account PATCH",
       "kind": "route",
-      "label": "PATCH /account"
+      "label": "PATCH /account",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/account"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -755,7 +915,17 @@
       ],
       "id": "route:ShopWeb.Router:/account PUT",
       "kind": "route",
-      "label": "PUT /account"
+      "label": "PUT /account",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/account"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -792,7 +962,17 @@
       ],
       "id": "route:ShopWeb.Router:/account DELETE",
       "kind": "route",
-      "label": "DELETE /account"
+      "label": "DELETE /account",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/account"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -829,7 +1009,17 @@
       ],
       "id": "route:ShopWeb.Router:/dashboard GET",
       "kind": "route",
-      "label": "GET /dashboard"
+      "label": "GET /dashboard",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/dashboard"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -866,7 +1056,17 @@
       ],
       "id": "route:ShopWeb.Router:/dashboard/:id GET",
       "kind": "route",
-      "label": "GET /dashboard/:id"
+      "label": "GET /dashboard/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/dashboard/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -900,7 +1100,17 @@
       ],
       "id": "route:ShopWeb.Router:/api/publish POST",
       "kind": "route",
-      "label": "POST /api/publish"
+      "label": "POST /api/publish",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/api/publish"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -934,7 +1144,17 @@
       ],
       "id": "route:ShopWeb.Router:/api/repos/:repository/publish POST",
       "kind": "route",
-      "label": "POST /api/repos/:repository/publish"
+      "label": "POST /api/repos/:repository/publish",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/api/repos/:repository/publish"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -970,7 +1190,17 @@
       ],
       "id": "route:ShopWeb.Router:/api/beta GET",
       "kind": "route",
-      "label": "GET /api/beta"
+      "label": "GET /api/beta",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/api/beta"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1006,7 +1236,17 @@
       ],
       "id": "route:ShopWeb.Router:/api/beta GET #2",
       "kind": "route",
-      "label": "GET /api/beta"
+      "label": "GET /api/beta",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/api/beta"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1042,7 +1282,17 @@
       ],
       "id": "route:ShopWeb.Router:/api/reviews GET",
       "kind": "route",
-      "label": "GET /api/reviews"
+      "label": "GET /api/reviews",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/api/reviews"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1078,7 +1328,17 @@
       ],
       "id": "route:ShopWeb.Router:/api/reviews GET #2",
       "kind": "route",
-      "label": "GET /api/reviews"
+      "label": "GET /api/reviews",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/api/reviews"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1282,7 +1542,17 @@
       ],
       "id": "route:ShopWeb.AdminRouter:/health GET",
       "kind": "route",
-      "label": "GET /health"
+      "label": "GET /health",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/health"
+        }
+      ]
     }
   ],
   "metadata": {

@@ -3,8 +3,10 @@
 // two packages (`@sveltejs/adapter-bun · AdapterOptions.envPrefix`). Only names that collide get the extra part, and
 // a declaration's readable ID is the last resort.
 import type {Entity, Extraction} from '@githubnext/projections-schemas'
+import {labelRuns, normalizedRuns, type LabelRun} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {mostIdDecodings} from './constants.js'
+import {runsText, runsWithin} from './label-slices.js'
 
 /** What goes between a declaration's package and its name, when its package tells it apart. */
 export const PACKAGE_SEPARATOR = ' · '
@@ -28,18 +30,21 @@ export const NO_FACTS: Facts = {signatures: []}
 
 /** How a declaration is named once its parts are chosen. */
 export interface Spelling {
-  /** Its name spelled from its containers' labels (`Response.headers`). */
-  base: string
+  /** Its name spelled from its containers' labels (`Response.headers`), as runs (`spelledNames`). */
+  base: readonly LabelRun[]
   facts: Facts
   /** Its readable ID, the last resort. */
   readable: string
 }
 
-/** A declaration's name with `parts`: package first, then its parameters, or its readable ID alone. */
-export function spell({base, facts, readable}: Spelling, parts: readonly Part[]): string {
-  if (parts.includes('id')) return readable
+/**
+ * A declaration's name with `parts`, as runs: package first, then its name, then its parameters, or its readable ID
+ * alone. Its package, its parameters and its ID are code; its name keeps its runs (`spelledNames`).
+ */
+export function spell({base, facts, readable}: Spelling, parts: readonly Part[]): LabelRun[] {
+  if (parts.includes('id')) return [{text: readable, format: 'code'}]
   const owner = parts.includes('package') && facts.package ? `${facts.package}${PACKAGE_SEPARATOR}` : ''
-  return `${owner}${base}${parameterList(facts, parts)}`
+  return normalizedRuns([{text: owner, format: 'code'}, ...base, {text: parameterList(facts, parts), format: 'code'}])
 }
 
 /** A declaration's parameter types, as a call lists them (`(IResourceBuilder<T>, Int32?)`), one list per signature. */
@@ -232,6 +237,8 @@ export function comparisonNames(
 ): {
   before: Map<string, string>
   after: Map<string, string>
+  /** The same names as runs: each declaration's own label in its declared runs, what names it apart in code. */
+  runs: {before: Map<string, LabelRun[]>; after: Map<string, LabelRun[]>}
 } {
   const revisions = [model.before, model.after].map(extraction => {
     const {names, parent} = spelledNames(extraction)
@@ -245,7 +252,7 @@ export function comparisonNames(
     id: string | undefined,
     parts: readonly Part[],
     names = revision.names,
-  ): string | undefined => {
+  ): LabelRun[] | undefined => {
     const base = id === undefined ? undefined : names.get(id)
     return base === undefined || id === undefined
       ? undefined
@@ -257,19 +264,27 @@ export function comparisonNames(
     revisions.map(revision => [...revision.names.keys()]),
   )
   const parts = partsApart([...declarations.keys()], (key, tried) =>
-    revisions.map((revision, side) => spelled(revision, declarations.get(key)?.[side], tried)),
+    revisions.map((revision, side) => {
+      const runs = spelled(revision, declarations.get(key)?.[side], tried)
+      return runs && runsText(runs)
+    }),
   )
-  const named = (revision: (typeof revisions)[number], side: number): Map<string, string> => {
+  const named = (revision: (typeof revisions)[number], side: number): Map<string, LabelRun[]> => {
     const keys = new Map([...declarations].flatMap(([key, ids]) => (ids[side] === undefined ? [] : [[ids[side], key] as const])))
     return new Map(
-      [...revision.names.keys()].map(id => [id, spelled(revision, id, parts.get(keys.get(id) ?? id) ?? [], revision.shown) ?? id]),
+      [...revision.names.keys()].map(id => [
+        id,
+        spelled(revision, id, parts.get(keys.get(id) ?? id) ?? [], revision.shown) ?? [{text: id, format: 'code' as const}],
+      ]),
     )
   }
   const [before, after] = revisions
-  return {
-    before: before ? named(before, 0) : new Map<string, string>(),
-    after: after ? named(after, 1) : new Map<string, string>(),
+  const runs = {
+    before: before ? named(before, 0) : new Map<string, LabelRun[]>(),
+    after: after ? named(after, 1) : new Map<string, LabelRun[]>(),
   }
+  const texts = (names: Map<string, LabelRun[]>) => new Map([...names].map(([id, name]) => [id, runsText(name)]))
+  return {before: texts(runs.before), after: texts(runs.after), runs}
 }
 
 /**
@@ -301,16 +316,17 @@ function pairs(model: {entities?: ComparisonModel['entities']}, ids: readonly (r
  * each declaration's container. `relative` names a nested declaration from its package down (see `packageName`), as
  * a compact list does under its package's row.
  */
-function spelledNames(extraction: Extraction, relative = false): {names: Map<string, string>; parent: Map<string, string>} {
+function spelledNames(extraction: Extraction, relative = false): {names: Map<string, LabelRun[]>; parent: Map<string, string>} {
   const labels = new Map(extraction.entities.map(entity => [entity.id, entity.label]))
   const packages = new Set(extraction.entities.filter(isPackage).map(entity => entity.id))
   const parent = new Map<string, string>()
   for (const relationship of extraction.relationships) {
     if (relationship.kind === 'contains' && labels.has(relationship.from)) parent.set(relationship.to, relationship.from)
   }
-  const names = new Map<string, string>()
+  const names = new Map<string, LabelRun[]>()
   const written = packageNames(extraction.entities.filter(entity => packages.has(entity.id)).map(entity => entity.label))
-  for (const {id, label} of extraction.entities) {
+  for (const entity of extraction.entities) {
+    const {id, label} = entity
     const chain = [label]
     const seen = new Set([id])
     let root = id
@@ -319,16 +335,22 @@ function spelledNames(extraction: Extraction, relative = false): {names: Map<str
       chain.unshift(labels.get(up) ?? up)
       root = up
     }
-    let [name, outer] = ['', '']
-    for (const inner of chain) {
-      if (name === '') name = inner
-      else name = spellsPath(inner, outer) ? name.slice(0, name.length - outer.length) + inner : `${name}.${inner}`
+    // Its containers' labels name it as code does; its own label keeps the runs its extractor declares.
+    const runsOf = (index: number, text: string): LabelRun[] =>
+      index === chain.length - 1 ? labelRuns(entity, extraction) : [{text, format: 'code'}]
+    let [name, outer]: [LabelRun[], string] = [[], '']
+    for (const [index, inner] of chain.entries()) {
+      const length = runsText(name).length
+      if (length === 0) name = runsOf(index, inner)
+      else if (spellsPath(inner, outer)) name = [...runsWithin(name, 0, length - outer.length), ...runsOf(index, inner)]
+      else name = [...name, {text: '.', format: 'code'}, ...runsOf(index, inner)]
       outer = inner
     }
     // Relative to its package, the name starts with the package's own name, however its labels spell the path.
     const [rootLabel = ''] = chain
-    const shortened = relative && root !== id && packages.has(root) && name.startsWith(rootLabel)
-    names.set(id, shortened ? `${written.get(rootLabel) ?? packageName(rootLabel)}${name.slice(rootLabel.length)}` : name)
+    const shortened = relative && root !== id && packages.has(root) && runsText(name).startsWith(rootLabel)
+    const pkg = written.get(rootLabel) ?? packageName(rootLabel)
+    names.set(id, normalizedRuns(shortened ? [{text: pkg, format: 'code'}, ...runsWithin(name, rootLabel.length)] : name))
   }
   return {names, parent}
 }

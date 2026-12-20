@@ -199,6 +199,16 @@ public static class Api
         public List<string>? Constraints { get; set; }
 
         /// <summary>
+        /// The declaration as its language's own toolchain prints it (TypeScript's declaration emit), normalized: a
+        /// container's text leaves out the members drawn as declarations of their own. A change only this fact shows is
+        /// still a change, classified <c>unknown</c>; a <c>printed</c> present on only one side of a comparison is
+        /// ignored.
+        /// </summary>
+        [JsonPropertyName("printed")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Printed { get; set; }
+
+        /// <summary>
         /// Ecosystem-specific facts, read only by that ecosystem's compatibility rules. Each public API extractor
         /// documents its own.
         /// </summary>

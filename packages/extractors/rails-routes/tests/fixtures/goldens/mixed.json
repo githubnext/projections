@@ -179,7 +179,17 @@
       ],
       "id": "route:mixed:/up GET",
       "kind": "route",
-      "label": "GET /up"
+      "label": "GET /up",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/up"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -210,7 +220,17 @@
       ],
       "id": "route:mixed:/admin/audits GET",
       "kind": "route",
-      "label": "GET /admin/audits"
+      "label": "GET /admin/audits",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/audits"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -241,7 +261,17 @@
       ],
       "id": "route:mixed:/admin/audits/:id GET",
       "kind": "route",
-      "label": "GET /admin/audits/:id"
+      "label": "GET /admin/audits/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/audits/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -274,7 +304,17 @@
       ],
       "id": "route:mixed:/photos GET",
       "kind": "route",
-      "label": "GET /photos"
+      "label": "GET /photos",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/photos"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -307,7 +347,17 @@
       ],
       "id": "route:mixed:/ GET",
       "kind": "route",
-      "label": "GET /"
+      "label": "GET /",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -338,7 +388,17 @@
       ],
       "id": "route:mixed:/d GET",
       "kind": "route",
-      "label": "GET /d"
+      "label": "GET /d",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/d"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -369,7 +429,17 @@
       ],
       "id": "route:mixed:/old/*rest GET",
       "kind": "route",
-      "label": "GET /old/*rest"
+      "label": "GET /old/*rest",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/old/*rest"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -402,7 +472,17 @@
       ],
       "id": "route:mixed:/reports/:id/preview GET",
       "kind": "route",
-      "label": "GET /reports/:id/preview"
+      "label": "GET /reports/:id/preview",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/reports/:id/preview"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -433,7 +513,17 @@
       ],
       "id": "route:mixed:/reports GET",
       "kind": "route",
-      "label": "GET /reports"
+      "label": "GET /reports",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/reports"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -466,7 +556,17 @@
       ],
       "id": "route:mixed:/reports/:id GET",
       "kind": "route",
-      "label": "GET /reports/:id"
+      "label": "GET /reports/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/reports/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -497,7 +597,17 @@
       ],
       "id": "route:mixed:/admin/users GET",
       "kind": "route",
-      "label": "GET /admin/users"
+      "label": "GET /admin/users",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/users"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -530,7 +640,17 @@
       ],
       "id": "route:mixed:/posts/:post_id/tags GET",
       "kind": "route",
-      "label": "GET /posts/:post_id/tags"
+      "label": "GET /posts/:post_id/tags",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/posts/:post_id/tags"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -563,7 +683,17 @@
       ],
       "id": "route:mixed:/posts/:post_id/comments GET",
       "kind": "route",
-      "label": "GET /posts/:post_id/comments"
+      "label": "GET /posts/:post_id/comments",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/posts/:post_id/comments"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -596,7 +726,17 @@
       ],
       "id": "route:mixed:/posts/:post_id/comments POST",
       "kind": "route",
-      "label": "POST /posts/:post_id/comments"
+      "label": "POST /posts/:post_id/comments",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/posts/:post_id/comments"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -627,7 +767,17 @@
       ],
       "id": "route:mixed:/posts GET",
       "kind": "route",
-      "label": "GET /posts"
+      "label": "GET /posts",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/posts"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -658,7 +808,17 @@
       ],
       "id": "route:mixed:/posts POST",
       "kind": "route",
-      "label": "POST /posts"
+      "label": "POST /posts",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/posts"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -691,7 +851,17 @@
       ],
       "id": "route:mixed:/posts/:id GET",
       "kind": "route",
-      "label": "GET /posts/:id"
+      "label": "GET /posts/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/posts/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -724,7 +894,17 @@
       ],
       "id": "route:mixed:/posts/:id PATCH",
       "kind": "route",
-      "label": "PATCH /posts/:id"
+      "label": "PATCH /posts/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/posts/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -757,7 +937,17 @@
       ],
       "id": "route:mixed:/posts/:id PUT",
       "kind": "route",
-      "label": "PUT /posts/:id"
+      "label": "PUT /posts/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/posts/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -790,7 +980,17 @@
       ],
       "id": "route:mixed:/posts/:id DELETE",
       "kind": "route",
-      "label": "DELETE /posts/:id"
+      "label": "DELETE /posts/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/posts/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -821,7 +1021,17 @@
       ],
       "id": "route:mixed:/help GET",
       "kind": "route",
-      "label": "GET /help"
+      "label": "GET /help",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/help"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -852,7 +1062,17 @@
       ],
       "id": "route:mixed:/faq GET",
       "kind": "route",
-      "label": "GET /faq"
+      "label": "GET /faq",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/faq"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -885,7 +1105,17 @@
       ],
       "id": "route:mixed:/:locale/people GET",
       "kind": "route",
-      "label": "GET /:locale/people"
+      "label": "GET /:locale/people",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/:locale/people"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -918,7 +1148,17 @@
       ],
       "id": "route:mixed:/:locale/people POST",
       "kind": "route",
-      "label": "POST /:locale/people"
+      "label": "POST /:locale/people",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/:locale/people"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -951,7 +1191,17 @@
       ],
       "id": "route:mixed:/:locale/people/:id GET",
       "kind": "route",
-      "label": "GET /:locale/people/:id"
+      "label": "GET /:locale/people/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/:locale/people/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -984,7 +1234,17 @@
       ],
       "id": "route:mixed:/:locale/people/:id PATCH",
       "kind": "route",
-      "label": "PATCH /:locale/people/:id"
+      "label": "PATCH /:locale/people/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/:locale/people/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1017,7 +1277,17 @@
       ],
       "id": "route:mixed:/:locale/people/:id PUT",
       "kind": "route",
-      "label": "PUT /:locale/people/:id"
+      "label": "PUT /:locale/people/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/:locale/people/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1050,7 +1320,17 @@
       ],
       "id": "route:mixed:/:locale/people/:id DELETE",
       "kind": "route",
-      "label": "DELETE /:locale/people/:id"
+      "label": "DELETE /:locale/people/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/:locale/people/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1082,7 +1362,17 @@
       ],
       "id": "route:mixed:/photos/:id GET|POST",
       "kind": "route",
-      "label": "GET|POST /photos/:id"
+      "label": "GET|POST /photos/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET|POST "
+        },
+        {
+          "format": "code",
+          "text": "/photos/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1113,7 +1403,17 @@
       ],
       "id": "route:mixed:/~:user GET",
       "kind": "route",
-      "label": "GET /~:user"
+      "label": "GET /~:user",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/~:user"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1144,7 +1444,17 @@
       ],
       "id": "route:mixed:/~:user GET #2",
       "kind": "route",
-      "label": "GET /~:user"
+      "label": "GET /~:user",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/~:user"
+        }
+      ]
     },
     {
       "confidence": "authoritative",

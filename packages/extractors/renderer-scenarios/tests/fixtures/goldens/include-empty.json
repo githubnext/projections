@@ -100,7 +100,8 @@
       ],
       "id": "scenarios:renderers%2Fgraph%2Fscenarios.json",
       "kind": "scenarios",
-      "label": "Graph"
+      "label": "Graph",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",

@@ -187,11 +187,6 @@ class Request(dict):
         return self.definition.get("inputs") or {}
 
     @property
-    def upstream(self):
-        """The upstream built-in extractions the definition names, by name, or `{}`."""
-        return self.get("upstream") or {}
-
-    @property
     def trusted(self):
         """Whether the run is trusted (`--trust`)."""
         return (self.get("capabilities") or {}).get("trusted") is True

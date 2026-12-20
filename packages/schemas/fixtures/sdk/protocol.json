@@ -15,10 +15,9 @@
           "checkout": "/repo"
         },
         "capabilities": {"trusted":true,"network":false},
-        "upstream": {"crates":{"protocolVersion":0,"schema":"graph/v0","entities":[],"relationships":[]}},
         "cache": {"directory":"/cache/flags"}
       },
-      "accessors": ["project","repositoryRoot","root","checkout","cacheDirectory","id","definition","inputs","upstream","trusted"],
+      "accessors": ["project","repositoryRoot","root","checkout","cacheDirectory","id","definition","inputs","trusted"],
       "expected": {
         "project": "",
         "repositoryRoot": "/repo",
@@ -28,7 +27,6 @@
         "id": "flags",
         "definition": {"id":"flags","inputs":{"file":"flags.yaml"}},
         "inputs": {"file":"flags.yaml"},
-        "upstream": {"crates":{"protocolVersion":0,"schema":"graph/v0","entities":[],"relationships":[]}},
         "trusted": true
       }
     },
@@ -46,7 +44,7 @@
         },
         "capabilities": {"trusted":true,"network":false}
       },
-      "accessors": ["project","repositoryRoot","root","checkout","cacheDirectory","id","definition","inputs","upstream","trusted"],
+      "accessors": ["project","repositoryRoot","root","checkout","cacheDirectory","id","definition","inputs","trusted"],
       "expected": {
         "project": "packages/app",
         "repositoryRoot": "/tmp/revision",
@@ -56,7 +54,6 @@
         "id": "flags",
         "definition": {"id":"flags","inputs":{"file":"flags.yaml"}},
         "inputs": {"file":"flags.yaml"},
-        "upstream": {},
         "trusted": true
       }
     },
@@ -72,7 +69,7 @@
         },
         "capabilities": {"trusted":false,"network":false}
       },
-      "accessors": ["project","repositoryRoot","root","checkout","cacheDirectory","id","definition","inputs","upstream","trusted"],
+      "accessors": ["project","repositoryRoot","root","checkout","cacheDirectory","id","definition","inputs","trusted"],
       "expected": {
         "project": "",
         "repositoryRoot": "/repo",
@@ -82,7 +79,6 @@
         "id": "flags",
         "definition": {"id":"flags"},
         "inputs": {},
-        "upstream": {},
         "trusted": false
       }
     },

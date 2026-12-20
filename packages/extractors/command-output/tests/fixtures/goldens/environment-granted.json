@@ -8,7 +8,8 @@
       },
       "id": "output:granted",
       "kind": "output",
-      "label": "granted"
+      "label": "granted",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

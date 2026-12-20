@@ -10,10 +10,8 @@ export const MAX_WARNINGS = 20
 export const MAX_BASIS_PARTS = 16
 /** The longest value of one basis part, in UTF-8 bytes. */
 export const MAX_BASIS_PART_BYTES = 256
-/** The largest request an extractor reads, apart from its upstream extractions. */
-export const MAX_REQUEST_BYTES = 2 * 1024 * 1024
-/** Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be. */
-export const MAX_UPSTREAM_BYTES = 256 * 1024 * 1024
+/** The largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`. */
+export const MAX_REQUEST_BYTES = 256 * 1024 * 1024
 /** What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write. */
 export const DEFAULT_STDOUT = 64 * 1024 * 1024
 /** The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow. */

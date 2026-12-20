@@ -260,6 +260,7 @@
                 "required": false
               },
               {"name":"constraints","type":"strings","required":false},
+              {"name":"printed","type":"string","required":false},
               {"name":"native","type":"object","required":false}
             ]
           },

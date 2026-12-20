@@ -76,7 +76,8 @@
       ],
       "id": "job:build",
       "kind": "job",
-      "label": "Build packages"
+      "label": "Build packages",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",

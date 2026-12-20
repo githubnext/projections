@@ -28,7 +28,7 @@ mod pipeline;
 pub use pipeline::{Pipeline, ResultsFamily, STAGE_COMMANDS, STAGE_ENTITIES, STAGE_RUN, Stage, defaults};
 
 use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{Context, array, execute, extraction, object, text};
+use projections_extractor_sdk::{Context, LabelFormat, array, execute, extraction, label_format, object, text};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -267,9 +267,12 @@ impl<'c> Results<'c> {
             for (field, value) in data {
                 shown[field] = value.clone();
             }
-            self.entities
-                .push(json!({"id":format!("{KIND}:{}", command.id),"kind":KIND,"label":command.label,
-                "data":shown,"confidence":"authoritative"}));
+            // The definition names each command for people to read.
+            self.entities.push(label_format(
+                json!({"id":format!("{KIND}:{}", command.id),"kind":KIND,"label":command.label,
+                    "data":shown,"confidence":"authoritative"}),
+                LabelFormat::Text,
+            ));
         }
         Ok(())
     }

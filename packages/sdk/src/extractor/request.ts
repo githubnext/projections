@@ -6,7 +6,7 @@ import {execFileSync} from 'node:child_process'
 import {lstatSync, readFileSync, readdirSync} from 'node:fs'
 import {join, sep} from 'node:path'
 import {isatty} from 'node:tty'
-import type {Definition, Extraction, ExtractorRequest} from '@githubnext/projections-schemas'
+import type {Definition, ExtractorRequest} from '@githubnext/projections-schemas'
 import {quoted, say} from './messages.ts'
 import {reportFailures} from './report.ts'
 import {PROTOCOL_VERSION} from './result.ts'
@@ -223,11 +223,6 @@ export class Request {
   /** The definition's `inputs`, or `{}`. */
   get inputs(): NonNullable<Definition['inputs']> {
     return this.definition.inputs ?? {}
-  }
-
-  /** The upstream built-in extractions the definition names, by name, or `{}`. */
-  get upstream(): Readonly<Record<string, Extraction>> {
-    return (this.toJSON().upstream as Record<string, Extraction> | undefined) ?? {}
   }
 
   /** Whether the run is trusted (`--trust`). */

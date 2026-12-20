@@ -38,6 +38,38 @@ type Extraction struct {
 	Warnings []Diagnostic
 }
 
+// LabelFormat is what a label, or a run of one, is.
+type LabelFormat string
+
+// The formats a label or a run may have.
+const (
+	// Code is an identifier, a path, a route or a package ID, set in the code font. A label that declares no format
+	// is code.
+	Code LabelFormat = "code"
+	// Text is words people wrote, such as a display name, a task name or a schedule, set in the UI font.
+	Text LabelFormat = "text"
+)
+
+// Parts joins runs of code and text into a label and its parts: empty runs are dropped and neighbours in one format
+// joined. A label of one format comes back as that format with no parts, and an empty one as neither.
+func Parts(runs ...LabelPart) (label string, format LabelFormat, parts []LabelPart) {
+	for _, run := range runs {
+		if run.Text == "" {
+			continue
+		}
+		label += run.Text
+		if last := len(parts) - 1; last >= 0 && parts[last].Format == run.Format {
+			parts[last].Text += run.Text
+		} else {
+			parts = append(parts, run)
+		}
+	}
+	if len(parts) == 1 {
+		return label, parts[0].Format, nil
+	}
+	return label, "", parts
+}
+
 // Confidence is how an item is known.
 type Confidence string
 
@@ -87,7 +119,7 @@ func (e Extraction) MarshalJSON() ([]byte, error) {
 	return marshal(e.document())
 }
 
-// UnmarshalJSON reads an extraction, such as an upstream one in a request, ignoring its protocolVersion.
+// UnmarshalJSON reads an extraction, ignoring its protocolVersion.
 // Numbers in its data and metadata are json.Number, so an integer beyond float64's precision is kept as written.
 func (e *Extraction) UnmarshalJSON(text []byte) error {
 	var d document

@@ -73,7 +73,7 @@ The most of an extractor's error its entry point writes to stderr, well inside t
 pub const MAX_REQUEST_BYTES: usize = _
 ```
 
-The largest request an extractor reads, apart from its upstream extractions.
+The largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.
 
 ### `contract::MAX_STDERR`
 
@@ -90,14 +90,6 @@ pub const MAX_STDOUT: usize = _
 ```
 
 The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
-
-### `contract::MAX_UPSTREAM_BYTES`
-
-```rust
-pub const MAX_UPSTREAM_BYTES: usize = _
-```
-
-Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
 
 ### `contract::MAX_WARNINGS`
 
@@ -687,6 +679,27 @@ The JSON pointer of the value `keys` lead to from a document's top: `["dependenc
 ```rust
 pub fn key(parts: &[&str]) -> String
 ```
+
+### `label_format`
+
+```rust
+pub fn label_format(item: Value, format: LabelFormat) -> Value
+```
+
+Declares what an item's whole label is (`labelFormat`), and returns it.
+Any runs it declared (`labelParts`, which take precedence) go, so the
+whole label is that format.
+
+### `label_parts`
+
+```rust
+pub fn label_parts(item: Value, parts: &[(LabelFormat, &str)]) -> Value
+```
+
+Sets an item's label from runs of code and text (`labelParts`), and
+returns it: the label is the runs joined. Empty runs are dropped and
+neighbours in one format joined; a label of one format is declared whole
+(`labelFormat`) instead, and an empty one not at all.
 
 ### `main`
 
@@ -1324,10 +1337,9 @@ The extractor SDK contract's constants and limits, which every SDK shares
 | `MAX_BASIS_PART_BYTES` | `pub const MAX_BASIS_PART_BYTES: usize = 256` | The longest value of one basis part, in UTF-8 bytes. |
 | `MAX_BASIS_PARTS` | `pub const MAX_BASIS_PARTS: usize = 16` | The most named parts one generated value's basis may have. |
 | `MAX_ERROR_BYTES` | `pub const MAX_ERROR_BYTES: usize = _` | The most of an extractor's error its entry point writes to stderr, well inside the runner's 64 KiB bound. |
-| `MAX_REQUEST_BYTES` | `pub const MAX_REQUEST_BYTES: usize = _` | The largest request an extractor reads, apart from its upstream extractions. |
+| `MAX_REQUEST_BYTES` | `pub const MAX_REQUEST_BYTES: usize = _` | The largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`. |
 | `MAX_STDERR` | `pub const MAX_STDERR: usize = _` | How much of a tool's stderr is kept: its end, as a build's warnings can run far longer. |
 | `MAX_STDOUT` | `pub const MAX_STDOUT: usize = _` | The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow. |
-| `MAX_UPSTREAM_BYTES` | `pub const MAX_UPSTREAM_BYTES: usize = _` | Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be. |
 | `MAX_WARNINGS` | `pub const MAX_WARNINGS: usize = 20` | The most warnings one extraction reports; the rest are dropped. |
 | `messages` | `pub mod messages` | The shared protocol messages, each with `{placeholder}`s the SDK fills. |
 | `PROTOCOL_VERSION` | `pub const PROTOCOL_VERSION: usize = 0` | The extractor protocol's version, of requests and extractions. |
@@ -1502,7 +1514,7 @@ The most named parts one generated value's basis may have.
 pub use projections_extractor_sdk::contract::MAX_REQUEST_BYTES;
 ```
 
-The largest request an extractor reads, apart from its upstream extractions.
+The largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.
 
 ### `MAX_STDERR`
 
@@ -1519,14 +1531,6 @@ pub use projections_extractor_sdk::contract::MAX_STDOUT;
 ```
 
 The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
-
-### `MAX_UPSTREAM_BYTES`
-
-```rust
-pub use projections_extractor_sdk::contract::MAX_UPSTREAM_BYTES;
-```
-
-Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
 
 ### `MAX_WARNINGS`
 
@@ -1667,6 +1671,8 @@ so a document read and written back is unchanged.
 | `FileList` | `pub struct FileList { .. }` | The examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list. |
 | `GenerationSnapshot` | `pub struct GenerationSnapshot { .. }` | Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates. |
 | `GitObjects` | `pub struct GitObjects { .. }` | In `git-objects` mode: the Git directory and the examined tree. |
+| `LabelFormat` | `pub enum LabelFormat` | `code`: an identifier, a path, a route, a package ID, set in the code font. `text`: words people wrote (a display name, a task name, a schedule), set in the UI font. |
+| `LabelPart` | `pub struct LabelPart { .. }` | One run of a label, in one format. |
 | `Location` | `pub struct Location { .. }` | The place in the source, when known. |
 | `Presence` | `pub enum Presence` | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
 | `Projection` | `pub struct Projection { .. }` | The projection's ID and definition. |
@@ -1887,7 +1893,6 @@ same whoever starts it.
 | `subject_matches` | `pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool>` | `Context::subject_exists` for a glob anchor (in the grammar of `crate::glob`): whether it matches one of `files`, as the extractor lists them. One that matches none is recorded as a missing input. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `subject_matches_any` | `pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool>` | `Context::subject_matches` for alternative globs an extractor discovers its subject with when its inputs don't name it, such as `**/*.csproj` and `**/*.fsproj`: whether any matches one of `files`. Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches, every one is. An alternative without a wildcard outside a declared scope isn't one this extractor can check, so it is left out, and it is an error only when every one is. |
 | `trusted` | `pub fn trusted(&self) -> bool` | Whether the invocation explicitly trusts repository code and ecosystem tools. |
-| `upstream` | `pub fn upstream(&self, name: &str) -> Option<&Value>` | The extraction of the upstream built-in the definition's `extractor.upstream` names `name`, normalized, of the same revision. |
 | `warn` | `pub fn warn(&self, warning: Diagnostic)` | Reports `warning` about the examined revision without failing: written with the extraction (or its failure report) as one of its `warnings`, which the runner records among the saved extraction's limitations, and on stderr. At most `crate::MAX_WARNINGS` are kept. |
 | `warnings` | `pub fn warnings(&self) -> Vec<Diagnostic>` | The warnings reported so far, in order. |
 | `with_comparisons` | `pub fn with_comparisons(self, comparisons: impl Fn(&ComparisonRequest<'_>) -> Result<Value> + Send + Sync + 'static) -> Self` | Compares extractions with `comparisons`, the runner's comparator sandbox, for `Context::compare`. Without it, `compare` fails. |
@@ -2153,6 +2158,23 @@ replays have no line of their own, and neither do array items.
 | `nearest` | `pub fn nearest(&self, pointer: &str) -> Option<usize>` | The line of the nearest key on `pointer`: its own, else its closest enclosing key's. For a value the document doesn't write where the pointer says (one a `$ref` or a merge brings in), the line of what holds it. |
 | `yaml` | `pub fn yaml(source: &str) -> Self` | The keys of a YAML document (the first, of a stream with several). |
 
+### `LabelFormat`
+
+```rust
+pub enum LabelFormat
+```
+
+What a label, or a run of one, is: code (an identifier, a path, a route),
+which renderers set in the code font, or text (words people wrote: a
+display name, a task name, a schedule), set in the UI font. A label that
+declares neither is code.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Code` | `Code` |  |
+| `name` | `pub fn name(self) -> &'static str` | The format as an extraction writes it. |
+| `Text` | `Text` |  |
+
 ### `Output`
 
 ```rust
@@ -2278,6 +2300,7 @@ Facts only one ecosystem's rules read are in `native`.
 | `native` | `pub native: Option<Map<String, Value>>` | Ecosystem-specific facts, read only by that ecosystem's compatibility rules. Each public API extractor documents its own. |
 | `non_exhaustive` | `pub non_exhaustive: Option<bool>` | It may gain members without a breaking change, so consumers may not match every variant or name every field in literals and patterns: Rust `#[non_exhaustive]`. |
 | `optional` | `pub optional: Option<bool>` | It may be absent: a TypeScript optional (`?`) member. |
+| `printed` | `pub printed: Option<String>` | The declaration as its language's own toolchain prints it (TypeScript's declaration emit), normalized: a container's text leaves out the members drawn as declarations of their own. A change only this fact shows is still a change, classified `unknown`; a `printed` present on only one side of a comparison is ignored. |
 | `readonly` | `pub readonly: Option<bool>` | Consumers can read it but not assign it: .NET `readonly` fields, TypeScript `readonly` properties, Rust statics that aren't `mut`. |
 | `required` | `pub required: Option<bool>` | Code creating an instance must set it: .NET `required` members. |
 | `sealed` | `pub sealed: Option<bool>` | Consumers can't inherit or implement it: a .NET type that is sealed, static or has no accessible constructor; a Rust trait with a supertrait outside the public API; a Go interface with unexported methods. |
@@ -2486,6 +2509,8 @@ One thing an extraction describes.
 | `id` | `pub id: String` | Identifies the item across revisions; entities and relationships share one set of IDs. |
 | `kind` | `pub kind: String` | What the entity is, such as `package`, `service` or `flag`; renderers and comparators key on it. |
 | `label` | `pub label: String` | The entity's name as people read it. |
+| `label_format` | `pub label_format: Option<LabelFormat>` | What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`. |
+| `label_parts` | `pub label_parts: Option<Vec<LabelPart>>` | The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. |
 | `previous_ids` | `pub previous_ids: Option<Vec<String>>` | IDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 
 ### `schema::Evidence`
@@ -2577,6 +2602,33 @@ In `git-objects` mode: the Git directory and the examined tree.
 | `directory` | `pub directory: String` | The Git directory. |
 | `tree` | `pub tree: String` | The examined tree's object ID. |
 
+### `schema::LabelFormat`
+
+```rust
+pub enum LabelFormat
+```
+
+`code`: an identifier, a path, a route, a package ID, set in the code font. `text`: words people wrote (a display
+name, a task name, a schedule), set in the UI font.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Code` | `Code` |  |
+| `Text` | `Text` |  |
+
+### `schema::LabelPart`
+
+```rust
+pub struct LabelPart { .. }
+```
+
+One run of a label, in one format.
+
+| Member | Signature | Description |
+|---|---|---|
+| `format` | `pub format: LabelFormat` | What the run is. |
+| `text` | `pub text: String` | The run's text; never empty. |
+
 ### `schema::Location`
 
 ```rust
@@ -2636,6 +2688,8 @@ A directed link between two entities, by their IDs.
 | `id` | `pub id: String` | Identifies the item across revisions; entities and relationships share one set of IDs. |
 | `kind` | `pub kind: String` | What the link is, such as `depends-on` or `contains`. |
 | `label` | `pub label: Option<String>` | The link's name as people read it, if it has one. |
+| `label_format` | `pub label_format: Option<LabelFormat>` | What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`. |
+| `label_parts` | `pub label_parts: Option<Vec<LabelPart>>` | The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. |
 | `previous_ids` | `pub previous_ids: Option<Vec<String>>` | IDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 | `to` | `pub to: String` | The ID of the entity the link ends at. |
 
@@ -2676,7 +2730,6 @@ The document an extractor receives on stdin.
 | `projection` | `pub projection: Projection` | The projection's ID and definition. |
 | `protocol_version` | `pub protocol_version: i64` | The extractor protocol's version. |
 | `repository` | `pub repository: Repository` | Where the examined revision is and what it is. |
-| `upstream` | `pub upstream: Option<BTreeMap<String, Extraction>>` | The normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition gives them. Present only when it declares some. |
 
 ### `schema::Revision`
 

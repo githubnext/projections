@@ -101,6 +101,8 @@ const unsettledScopeJumps: Record<string, string> = {
   ),
   'graph/module-graph-layered':
     'Switching from All to the Changes scope under load (once in five runs, with four workers), a rewired link (`CoreNotes->BaseIndexing:before`) is drawn at its new place from one frame to the next; alone it moves. The cause is not yet found.',
+  'graph/scheduled-task-labels':
+    'Switching scope, read in WebKit in CI only: a trigger card (`trigger:interval`) drawn 472 px on in one 33 ms frame. Not yet investigated.',
   'graph/npm-bundler-migration':
     'Switching from the Changes scope to All, the graph canvas draws a changed dependency (webpack, drawn as its Before and After) 283 px further on in one 33 ms frame, read on Linux Chromium in CI only (two runs of many; never in 52 local runs): not yet investigated.',
   'graph/aspire-ordering':

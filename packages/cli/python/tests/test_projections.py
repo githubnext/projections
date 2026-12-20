@@ -49,7 +49,7 @@ class RequestTest(unittest.TestCase):
         self.assertEqual(request.repository_root, "/work/repo")
         self.assertEqual(request.project, "services/api")
         self.assertEqual(request.checkout, os.path.join("/work/checkout", "services", "api"))
-        self.assertEqual((request.id, request.inputs, request.upstream, request.trusted), ("flags", {"file": "flags.yaml"}, {}, True))
+        self.assertEqual((request.id, request.inputs, request.trusted), ("flags", {"file": "flags.yaml"}, True))
         self.assertEqual(request["repository"]["root"], "/work/repo", "it is still the protocol's dict")
 
     def test_the_repository_root_is_the_root_without_a_project(self):

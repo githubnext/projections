@@ -246,7 +246,20 @@ top in a custom extractor, without forking or patching the built-in.
   `typescript-public-api/members` (`TYPESCRIPT_PUBLIC_API.MEMBERS`, each class's
   and interface's public members). Put a stage of your own before or after one
   of them, or replace or remove one, with `before`, `after`, `replace` and
-  `without`.
+  `without`. A stage that sets `context.metadata.limitations` adds to the
+  built-in's.
+- **The printed declaration.** `printed(options)`, after `members`
+  (`defaults().after(TYPESCRIPT_PUBLIC_API.MEMBERS, printed())`), records each
+  entity's declaration as TypeScript's declaration emit prints it, as
+  `contract.printed`: the re-export hops from its entry point (a hop to one of
+  the package's own modules written `"<module>"`), then every declaration merged
+  into it, without comments or the members drawn as entities of their own. A
+  change no other fact shows, such as a re-export made `export type` or a merged
+  namespace's value side, changes it, and `api-compatibility` reports it as
+  `unknown` ([decision 0043](../../../.decisions/0043-public-api-fidelity.md)).
+  Its options `unions` and `members` (both on) order union members and members
+  by name, so a reordering doesn't change the text. `defaults()` doesn't include
+  it yet: a release that reads the fact comes first.
 - **Changing the API.** A stage after `exports` can filter `api.exports`: an
   export left out there is never read, so an unresolved type or an error in its
   file no longer fails the extraction (an error outside the API's declarations
@@ -313,3 +326,12 @@ Every item the extension keeps is the built-in's, under the same ID, so
 same set of conventions as separate stages, and
 [`typescript-public-api.test.ts`](../../sdk/test/typescript-public-api.test.ts)
 checks that they hide only what they mean to, on a sample package.
+
+[`typescript-public-api-oracle.test.ts`](../../sdk/test/typescript-public-api-oracle.test.ts)
+checks the built-in against the compiler: for each mutation in its
+[catalogue](../../sdk/test/typescript-public-api/catalogue.ts), a consumer
+generated from the compiler's view of the package is type-checked against both
+revisions, one program per entry point, and wherever it breaks,
+`api-compatibility` must show the change as `breaking` or `unknown`. A
+compatible control must never be `breaking`. Add a mutation there when a
+breaking change goes unreported.

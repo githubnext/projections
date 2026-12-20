@@ -691,6 +691,39 @@ or an opening bracket (see `wrapText`), onto at most `max` lines (`titleLines` b
 more, or a word longer than a line, is cut, keeping its end (`cutKeepingEnd`), where names that share a start tell
 themselves apart. With `max` 1 (a file's path) a longer label is cut on its one line the same way.
 
+### `cardLabelRunLines`
+
+```ts
+cardLabelRunLines(runs: ReadonlyArray<LabelRun>, room: number, widest: number, max?: number, textScale?: number): Array<Array<LabelRun>>
+```
+
+A graph card's label runs on lines `room` card units wide, on a graph whose widest card's label lines are `widest`
+units. Runs of one format break by the card label wrap rule (`cardLabelWrapRoom`), by characters of their font, as
+an undeclared label always has; mixed runs as `labelRunLines` lays them out in `room`.
+
+### `cardLabelRuns`
+
+```ts
+cardLabelRuns(text: CardLabelText): (entity: Entity) => ReadonlyArray<LabelRun>
+```
+
+The card label runs rule: a card the renderer marks as prose (`prose`, its own summary card) is text whole; any
+other has the runs the renderer gives (`labelRuns`, by default as the extraction declares them, `rowLabelRuns`), or
+is code whole.
+
+### `CardLabelText`
+
+```ts
+interface CardLabelText
+```
+
+What decides a card label's runs: the renderer's prose cards, and each entity's runs (see `GraphCanvasProps`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `labelRuns` | `labelRuns?: ((entity: Entity) => ReadonlyArray<LabelRun>) \| undefined` | Each other card's label as runs; absent, the label is code whole. |
+| `prose` | `prose?: ((entity: Entity) => boolean) \| undefined` | Whether a card's label is the renderer's own words (a summary card), drawn as text whole. |
+
 ### `cardLabelWidth`
 
 ```ts
@@ -1680,6 +1713,15 @@ opportunity (`textBreaks`) and takes at most `keptEndShare` of the room, and the
 a break (one long word), the text is cut at its end inside the word, as `wrapText` cuts one. Show the whole text
 where the reader can find it: a tooltip, the details.
 
+### `cutRuns`
+
+```ts
+cutRuns(runs: ReadonlyArray<LabelRun>, room: number, textScale?: number, cut?: LabelCut): Array<LabelRun>
+```
+
+`runs` cut to fit `room` card units on one line, from the `end` (keeping the start) or the `start` (keeping the
+end), with an ellipsis in the font of the run the cut lands in (`runCut`). Runs that fit come back whole.
+
 ### `cutText`
 
 ```ts
@@ -1832,9 +1874,10 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `icon` | `icon?: boolean \| undefined` | Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. |
 | `kind` | `kind?: undefined \| { context?: boolean; identifier?: boolean; note?: string; text: string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
 | `labelLines` | `labelLines?: number \| undefined` | Most lines the label's width is measured on (see `GraphCanvasProps.labelLines`, `titleLines` by default), by the card label width rule (`cardLabelWidth`): a label longer than the widest card holds on one line needs only the widest line of the block it wraps onto, so long dotted names don't widen the card to the widest. It still wraps whole, however many lines it takes. |
+| `labelRuns` | `labelRuns?: ((entity: Entity) => ReadonlyArray<LabelRun>) \| undefined` | Each revision's label as runs (see `GraphCanvasProps.labelRuns`), each drawn in its own font, as a card in the other comparison modes draws it. Absent, a label is one run: text when `prose`, else code. |
 | `method` | `method?: ((entity: Entity) => string \| undefined) \| undefined` | The request method an entity's label leads with, drawn as a pill (see `GraphCanvasProps.method`). |
 | `metrics` | `metrics?: CardMetrics \| undefined` | Header metrics, measured including their value transitions (see `GraphCanvasProps.metrics`). |
-| `prose` | `prose?: boolean` | The label is human language, drawn in sans. |
+| `prose` | `prose?: boolean` | The label is human language, drawn in sans; read only without `labelRuns`. |
 | `reserve` | `reserve?: number \| undefined` | Room kept free at the right of the kind line, for an expander (see `EntityCard`). |
 | `status` | `status?: ReadonlyArray<StatusPart> \| undefined` | The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. |
 | `statusFit` | `statusFit?: StatusFit \| undefined` | How the footer holds an explanation wider than the card (`StatusFit`); cut short by default. |
@@ -1865,7 +1908,7 @@ One line of a diff card's text: an SVG `<text>` at (`x`, `y`) made of styled spa
 ### `diffCardMetrics`
 
 ```ts
-diffCardMetrics: { bottom: 15; changedValueLines: 12; charWidth: 7.5; fieldGap: 2; fieldLineLimit: 3; fieldsGap: 6; fileTextLeft: 40; firstBaseline: 21; labelGap: 6; line: 14; proseCharWidth: 6.6; textInset: 16; textLeft: 16; valueLineLimit: 6 }
+diffCardMetrics: { bottom: 15; changedValueLines: 12; charWidth: 7.5; fieldGap: 2; fieldLineLimit: 3; fieldsGap: 6; fileTextLeft: 40; firstBaseline: 21; labelGap: 6; labelLines: number; line: 14; proseCharWidth: 6.6; textInset: 16; textLeft: 16; valueLineLimit: 6 }
 ```
 
 Card geometry in card units: text runs from `textLeft` (`fileTextLeft` on a file card, after its icon) to
@@ -1893,6 +1936,7 @@ A run of a diff card line's text in one tone.
 | `changed` | `changed?: boolean` | A note that names what changed in a value (a summary's changed paths, `FieldLine.details`): a changed value. |
 | `context` | `context?: boolean` | A note that describes the view around the card rather than the card (see `KindLineText.context`). |
 | `font` | `font?: "code"` | `code` sets this run in the code font on a line that isn't (a data key a summary line names, see `FieldLine.field`): one line of text and code runs. |
+| `format` | `format?: "code" \| "text"` | The format of the label run the span is part of, on a label line that mixes code and text (see `DiffCardInput.labelRuns`): the span sets that run's font. Absent, the span is in its line's font. |
 | `text` | `text: string` | The text, verbatim. |
 | `tone` | `tone?: "arrow" \| "note" \| "now" \| "was"` | `was` (struck, removed hue), `now` (added hue), `arrow` or `note` (muted sans). |
 
@@ -2395,12 +2439,13 @@ The emphasis a change needs to be drawn (`isDrawn`, above `drawn`) and to be sai
 ### `Entity`
 
 ```ts
-interface Entity extends { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; previousIds?: string[]; }
+interface Entity extends { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }
 ```
 
 A thing an extraction describes: a unique nonblank `id`, its `kind`, a `label` (required, may be empty) and optional
-`data`, `previousIds` (identity continuity, never fuzzy matching), `evidence` and `confidence`. IDs are unique
-across entities and relationships.
+`labelFormat` or `labelParts` (whether the label is code or text, which renderers set it by), `data`, `previousIds`
+(identity continuity, never fuzzy matching), `evidence` and `confidence`. IDs are unique across entities and
+relationships.
 
 | Member | Signature | Description |
 |---|---|---|
@@ -2410,6 +2455,8 @@ across entities and relationships.
 | `id` | `id: string` |  |
 | `kind` | `kind: string` |  |
 | `label` | `label: string` |  |
+| `labelFormat` | `labelFormat?: "code" \| "text"` |  |
+| `labelParts` | `labelParts?: Array<{ format: "code" \| "text"; text: string; }>` |  |
 | `previousIds` | `previousIds?: Array<string>` |  |
 
 ### `entityKindLine`
@@ -2452,7 +2499,7 @@ that starts where the two differ), which `wrap-before-cut` passes by.
 ### `Extraction`
 
 ```ts
-interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
+interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
 ```
 
 One aspect of the code at one revision, as an extractor writes it to stdout.
@@ -3106,9 +3153,10 @@ What decides a graph card's width, besides its entity: the renderer's card text 
 | `kindLabel` | `kindLabel?: ((kind: string) => string \| undefined) \| undefined` | The renderer's declared word for a kind's kind line (`GraphCanvasProps.kindLabel`), which `entityKindLine` shows. |
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | The renderer's kind line for an entity (`GraphCanvasProps.kindLine`); `entityKindLine` of its kind otherwise. |
 | `labelLines` | `labelLines?: number \| undefined` | Most lines a label wraps onto (`GraphCanvasProps.labelLines`, `titleLines` by default): the card then needs only its widest line's width. |
+| `labelRuns` | `labelRuns?: ((entity: Entity) => ReadonlyArray<LabelRun>) \| undefined` | Each entity's label as runs of code and text, each measured in its font; code whole when absent. |
 | `method` | `method?: ((entity: Entity) => string \| undefined) \| undefined` | The request method an entity's label leads with, drawn as a pill (`GraphCanvasProps.method`), which it makes room for. |
 | `metrics` | `metrics?: CardMetrics \| undefined` | The card's header metrics in reading order (see `GraphCanvasProps.metrics`). |
-| `prose` | `prose?: ((entity: Entity) => boolean) \| undefined` | Whether an entity's label is human language, measured in semibold sans; otherwise it is measured as code. |
+| `prose` | `prose?: ((entity: Entity) => boolean) \| undefined` | Whether an entity's label is human language, measured in semibold sans whole (`cardLabelRuns`). |
 | `status` | `status?: ((row: EntityChange<Entity>) => ReadonlyArray<StatusPart> \| undefined) \| undefined` | In a comparison, the parts of a row's status footer (the domain's wording, else the comparison's own), which the card makes room for; leave it out for one revision, which has no status. |
 | `statusFit` | `statusFit?: StatusFit \| undefined` | How the status footer holds an explanation wider than the card (`StatusFit`): `fit` widens the card for it. |
 | `textScale` | `textScale?: number` | The theme's extra-small type size over the default 12: text, and the cards that hold it, scale with it. |
@@ -3751,6 +3799,14 @@ A box in layout units.
 | `x` | `x: number` | Its left edge. |
 | `y` | `y: number` | Its top edge. |
 
+### `LabelCut`
+
+```ts
+type LabelCut = "end" | "start"
+```
+
+Which end of a label gives way when it doesn't fit: its `end` (a name, read from its start) or its `start` (a path).
+
 ### `LabelledEdge`
 
 ```ts
@@ -3805,6 +3861,49 @@ labelRoom(width: number, prose: boolean, textScale?: number, reserve?: number): 
 ```
 
 How many characters of a card's label fit on a line of a card `width` wide, with `reserve` kept free at its right.
+
+### `LabelRun`
+
+```ts
+interface LabelRun
+```
+
+One run of a label in one format: `code` is set in the code font, `text` in the UI font.
+
+| Member | Signature | Description |
+|---|---|---|
+| `format` | `format: "code" \| "text"` | What the run is, which decides its font. |
+| `text` | `text: string` | The run's text: the runs of a label, in order, join to it. |
+
+### `labelRunLines`
+
+```ts
+labelRunLines(runs: ReadonlyArray<LabelRun>, room: number, max?: number, textScale?: number, cut?: LabelCut): Array<Array<LabelRun>>
+```
+
+A label's runs on lines `room` card units wide, each run in its own font. Runs of one format are laid out as a card
+label of that font always was (`cardLabelLines`, by characters of its advance), so declaring a format never moves a
+line break. Mixed runs fill each line with whole pieces (`pieces`: between runs and at each run's break
+opportunities), and a label needing more than `max` lines, or a piece wider than a line, has its last line cut
+(`cutRuns`, at its `end` or `start`). An empty label is one empty line.
+
+### `labelRunsCardWidth`
+
+```ts
+labelRunsCardWidth(runs: ReadonlyArray<LabelRun>, room: number, lines?: number, textScale?: number): number
+```
+
+The width a card's label needs, as `cardLabelWidth` measures one in a single font: runs of one format exactly as it
+does; mixed runs their widest line when they wrap onto at most `lines` lines in `room` card units (the widest
+card's label room), else their whole width.
+
+### `labelRunsWidth`
+
+```ts
+labelRunsWidth(runs: ReadonlyArray<LabelRun>, textScale?: number): number
+```
+
+How wide `runs` are on a card, each in its own font, in card units.
 
 ### `labelText`
 
@@ -4288,6 +4387,18 @@ the path after the room is cut. On a line with too little room for the pill and 
 (`svgMethodMetrics.pathLeast`), the label is laid out as text, its method too, and no method is drawn as a pill.
 Given `widest` (a line of the widest card), it breaks by the card label wrap rule, as a diff card's label does.
 
+### `methodLabelRunLines`
+
+```ts
+methodLabelRunLines(runs: ReadonlyArray<LabelRun>, label: string, method: string | undefined, room: number, widest: number, max?: number, textScale?: number): { lines: Array<Array<LabelRun>>; method: string | undefined }
+```
+
+A label's runs on their lines, as `methodLabelLines` lays out its text: with its method's pill room kept whole
+(`methodRuns`) and the method its first line leads with as a pill, on lines `room` card units wide that break by the
+card label wrap rule on a card whose label lines are `widest` units (`cardLabelRunLines`). Where it is cut on its
+first line, only what follows the room is cut, keeping its end; on a line with too little room for the pill and some
+of its path (`svgMethodMetrics.pathLeast`), the label is laid out as written, its method too, and draws no pill.
+
 ### `methodLeast`
 
 ```ts
@@ -4315,6 +4426,16 @@ methodRoom(method: string, textScale?: number): number
 
 How many characters of code a request method's pill and the gap after it take in a card's text (`SvgHttpMethod`):
 a route's label is measured, wrapped and cut with that room in place of its method and space (`methodLabel`).
+
+### `methodRuns`
+
+```ts
+methodRuns(runs: ReadonlyArray<LabelRun>, label: string, method: string | undefined, textScale?: number): Array<LabelRun>
+```
+
+A label's runs as a card measures them where it draws `method` as a pill (`methodLabel`): a code run of the pill's
+room (`methodRoom`) in place of the method and its space, then the rest of the label in its own runs. Any other
+label's runs are themselves.
 
 ### `mixedChange`
 
@@ -5194,7 +5315,7 @@ refinedNouns(base: SummaryNouns | undefined, refined: SummaryNouns | undefined):
 ### `Relationship`
 
 ```ts
-interface Relationship extends { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; previousIds?: string[]; to: string; }
+interface Relationship extends { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }
 ```
 
 A directed connection `from` one entity `to` another, both of which must exist in the extraction, with a unique
@@ -5210,6 +5331,8 @@ entity.
 | `id` | `id: string` |  |
 | `kind` | `kind: string` |  |
 | `label` | `label?: string` |  |
+| `labelFormat` | `labelFormat?: "code" \| "text"` |  |
+| `labelParts` | `labelParts?: Array<{ format: "code" \| "text"; text: string; }>` |  |
 | `previousIds` | `previousIds?: Array<string>` |  |
 | `to` | `to: string` |  |
 
@@ -5502,6 +5625,26 @@ rowIcons(row: { after?: Entity | undefined; before?: Entity | undefined }, icon:
 
 A row's card icon in each revision, or undefined where it names none in `cardIconNames`.
 
+### `rowLabelRuns`
+
+```ts
+rowLabelRuns(model: Pick<ComparisonModel, "after" | "before" | "entities" | "entityRow">): (entity: Entity) => Array<LabelRun>
+```
+
+The comparison row label rule. A card is one row of both revisions, so its label keeps one font per run across them:
+each revision's runs as declared when both revisions' runs have the same formats in the same order (a rename within
+a task name in words stays in words, `GET /users` to `GET /orders` keeps its two fonts); otherwise both are drawn as
+code, so a crossfade or a diff card's two names never switch font mid-animation. A row with one revision, or an
+entity the model has no row for, has its own runs.
+
+### `runAdvance`
+
+```ts
+runAdvance(format: LabelRun["format"], textScale?: number): number
+```
+
+The advance of one character of a run of `format` on a card, at `textScale` times the default size.
+
 ### `RunGlyph`
 
 ```ts
@@ -5517,6 +5660,14 @@ One character of a rolled version's run (see `versionRollRuns`).
 | `rise` | `rise: number` | How far it is from the baseline, in card units, as `RolledGlyph.rise`. |
 | `role` | `role: "arriving" \| "held" \| "leaving" \| "still"` | `still`, `leaving` or `arriving` as in `RolledGlyph`; `held` for a character the run carries only for its layout. |
 | `text` | `text: string` | The character: its revision's, or the other revision's where it has none, drawn transparent to keep the run's layout. |
+
+### `runStyle`
+
+```ts
+runStyle(format: LabelRun["format"]): "label" | "mono"
+```
+
+The card text style a run of `format` is drawn in: code in monospace, text in the semibold sans of a label.
 
 ### `sameValue`
 
@@ -8053,6 +8204,7 @@ and lays out again only when that changes.
 | `kindLabel` | `kindLabel?: ((kind: string) => string \| undefined) \| undefined` | A kind's word on its cards' kind line where `kindLine` gives none, exactly as declared ("Workspace", "Data source"): the renderer's own literal, since no casing is derived from a kind. The definition's declared singular for the kind (`presentation.kinds.<kind>.noun`) comes first, and without either the kind line is the kind as written (`entityKindLine`): the order counts and folds take (`useKindLabel`). |
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font. `note` follows it in the text font (`aws_db_instance · Replace`). The kind is the more important label: where the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end. |
 | `labelLines` | `labelLines?: number \| undefined` | Most lines a card's label takes (`titleLines`, 3, by default), by the wrap-before-truncating rule. A label longer than its card holds on one line wraps between its words, after its dots, slashes and other separators, onto a balanced block of up to this many lines (see `cardLabelWrapRoom`, `cardLabelLines`), and only a label that needs more is cut, keeping its end (`cutKeepingEnd`); the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the layout places it at that height. The graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but its width likewise holds only the widest line of the block it wraps onto in this many lines. Pass 1 only where a card has no room to grow. |
+| `labelRuns` | `labelRuns?: ((entity: Entity) => ReadonlyArray<LabelRun>) \| undefined` | Each card's label as runs of code and text, each drawn, measured, wrapped and cut short in its own font. By default as the extraction declares them (`labelFormat`, `labelParts`, a vocabulary's kind default, else code), one font per run across a row's revisions (`rowLabelRuns`). The label's words are never read to choose a font. |
 | `locale` | `locale: string` | BCP 47 locale for formatting numbers and dates, for example `en-US`. |
 | `method` | `method?: ((entity: Entity) => string \| undefined) \| undefined` | The request method a card's label leads with (`GET` of `GET /api/orders/{id}`), drawn as the kit's pill (`SvgHttpMethod`) before the rest of the label; undefined for a card that isn't a route. Its label is measured with the pill's room (`methodLabel`), so its card is sized and its label wraps and cuts as it is drawn. |
 | `metrics` | `metrics?: CardMetrics \| undefined` | Muted, right-aligned values with units and optional card icons, after the kind and any detail. The diff shows changed values as `was → now unit`; during playback each slot keeps its wider value's width. |
@@ -8065,7 +8217,7 @@ and lays out again only when that changes.
 | `pane` | `pane: "after" \| "before" \| undefined` | Set while this frame is one held pane of side by side or swipe (`RendererEnvironment.pane`): it shows only that revision, which the host labels, so leave out narration of the transition such as step captions. A pane is a static comparison that marks only its side's changes (`paneShows`); the kit's components read it (`useHeldPane`). |
 | `presence` | `presence: SubjectPresence` | Where what the projection describes exists: in the extraction, or on each side of the comparison and how the comparison changes it (`added`, `removed`, `absent` on both sides, or `present`), with the missing inputs that say so (`subjectPresence`). In a held pane or an extraction the shell draws an absent side itself (`AbsentDomain`) unless `MountOptions.absent` is `renderer`; a renderer that draws its sides through a transition draws `AbsentDomain` for an absent side where it would say it is empty. |
 | `progress` | `progress: number` | 0 (before) to 1 (after); always 1 for an extraction. |
-| `prose` | `prose?: ((entity: Entity) => boolean) \| undefined` | Cards whose label is human language rather than an identifier (for example a summary card), drawn in sans. |
+| `prose` | `prose?: ((entity: Entity) => boolean) \| undefined` | Cards whose label is the renderer's own words rather than an extracted label (for example a summary card), drawn in sans whole. It takes precedence over `labelRuns`. |
 | `reducedMotion` | `reducedMotion: boolean` | Whether the person prefers reduced motion: present each frame without decorative movement. |
 | `relationshipColor` | `relationshipColor?: ((relationship: Relationship) => string \| undefined) \| undefined` | A relationship's paint while its change isn't emphasized, such as a color per relationship kind. |
 | `rendererName` | `rendererName: string` | Definition renderer name the host matched, for example `graph-horizontal`. |
@@ -8301,6 +8453,20 @@ KitRenderer({ component: Renderer, options }: { component: ComponentType<Rendere
 ```
 
 Connects a kit renderer component to its host through the renderer frame protocol.
+
+### `LabelText`
+
+```ts
+LabelText({ runs, truncate, removed, className }: { className?: string; removed?: boolean; runs: ReadonlyArray<LabelRun>; truncate?: LabelCut | false }): Element
+```
+
+An item's label as its runs (`labelRuns`, or a row's `rowLabelRuns`): code runs in monospace, marked as identifiers,
+text runs in the UI font, each marked as its run (`labelRun`) for the `code-font` check. Whole, it wraps between
+runs and at each code run's break opportunities (`BreakableText`); with `truncate` it stays on one line and the
+browser cuts its `end` (a name) or its `start` (a path) with an ellipsis, each run keeping its font. `title` is the
+whole label for a cut one. A `removed` label (a renamed item's previous name) is struck through: its runs are a
+`<del>` inside the box that cuts them, as a line through text never reaches into an inline block, so the strike
+reaches the cut runs and the label's outer box is what shrinks in a flex row.
 
 ### `LineLimitedText`
 

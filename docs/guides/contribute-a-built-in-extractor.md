@@ -133,7 +133,7 @@ contract:
 Teams customize a built-in with the first of these that can say what they mean.
 [Built-ins from public parts](../design/built-ins-from-public-parts.md) is the
 rule, and the
-[extractor SDKs proposal](../design/proposals/extractor-sdks.md#conventions-in-three-tiers)
+[extractor SDKs proposal](../design/proposals/extractor-sdks.md#conventions-options-then-code)
 plans the tiers in full:
 
 <!-- prettier-ignore -->
@@ -155,10 +155,10 @@ For a contributor, that means:
 - **A team that needs facts you already gathered shouldn't have to parse
   again.** Expose them from the library, so a convention reads them instead.
 
-A custom extractor can also add facts to a built-in's finished items without its
-library, by declaring that built-in under `extractor.upstream`
-([extractor composition](../design/extractor-composition.md)). That suits
-enrichment; a convention that changes what the built-in finds needs the library.
+The library is the only way in: a custom extractor never receives a built-in's
+finished extraction ([extractor composition](../design/extractor-composition.md)
+says why), so a team that wants to add facts to your items composes your stages
+too.
 
 ## Language and layout
 

@@ -326,3 +326,12 @@ Every item the extension keeps is the built-in's, under the same ID, so
 same set of conventions as separate stages, and
 [`typescript-public-api.test.ts`](../../sdk/test/typescript-public-api.test.ts)
 checks that they hide only what they mean to, on a sample package.
+
+[`typescript-public-api-oracle.test.ts`](../../sdk/test/typescript-public-api-oracle.test.ts)
+checks the built-in against the compiler: for each mutation in its
+[catalogue](../../sdk/test/typescript-public-api/catalogue.ts), a consumer
+generated from the compiler's view of the package is type-checked against both
+revisions, one program per entry point, and wherever it breaks,
+`api-compatibility` must show the change as `breaking` or `unknown`. A
+compatible control must never be `breaking`. Add a mutation there when a
+breaking change goes unreported.

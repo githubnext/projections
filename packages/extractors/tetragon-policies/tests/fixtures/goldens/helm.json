@@ -40,7 +40,8 @@
       ],
       "id": "selector:tetragon:TracingPolicy:rendered/kprobe:sys_ptrace/*",
       "kind": "selector",
-      "label": "every call"
+      "label": "every call",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -97,7 +98,8 @@
       },
       "id": "subject:workloads:all%20host%20and%20pod%20workloads",
       "kind": "subject",
-      "label": "all host and pod workloads"
+      "label": "all host and pod workloads",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

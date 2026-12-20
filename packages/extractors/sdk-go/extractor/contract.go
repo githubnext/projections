@@ -17,11 +17,8 @@ const MaxBasisParts = 16
 // MaxBasisPartBytes is the longest value of one basis part, in UTF-8 bytes.
 const MaxBasisPartBytes = 256
 
-// MaxRequestBytes is the largest request an extractor reads, apart from its upstream extractions.
-const MaxRequestBytes = 2 * 1024 * 1024
-
-// MaxUpstreamBytes is room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
-const MaxUpstreamBytes = 256 * 1024 * 1024
+// MaxRequestBytes is the largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.
+const MaxRequestBytes = 256 * 1024 * 1024
 
 // DefaultStdout is what a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write.
 const DefaultStdout = 64 * 1024 * 1024

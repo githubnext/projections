@@ -5,32 +5,38 @@
     {
       "id": "trigger:daily-at-300",
       "kind": "trigger",
-      "label": "Daily at 3:00"
+      "label": "Daily at 3:00",
+      "labelFormat": "text"
     },
     {
       "id": "trigger:every-24-hours",
       "kind": "trigger",
-      "label": "Every 24 hours"
+      "label": "Every 24 hours",
+      "labelFormat": "text"
     },
     {
       "id": "trigger:every-6-hours",
       "kind": "trigger",
-      "label": "Every 6 hours"
+      "label": "Every 6 hours",
+      "labelFormat": "text"
     },
     {
       "id": "task:refresh-episodes",
       "kind": "task",
-      "label": "Refresh upcoming and missing episodes"
+      "label": "Refresh upcoming and missing episodes",
+      "labelFormat": "text"
     },
     {
       "id": "task:optimize-db",
       "kind": "task",
-      "label": "Optimize the media library database"
+      "label": "Optimize the media library database",
+      "labelFormat": "text"
     },
     {
       "id": "task:download-subtitles",
       "kind": "task",
-      "label": "Download missing subtitles for movies and episodes from every configured subtitle provider"
+      "label": "Download missing subtitles for movies and episodes from every configured subtitle provider",
+      "labelFormat": "text"
     }
   ],
   "relationships": [

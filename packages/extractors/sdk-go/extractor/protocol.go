@@ -12,9 +12,6 @@ type Request struct {
 	Repository Repository `json:"repository"`
 	// Capabilities is whether the run is trusted and may use the network.
 	Capabilities Capabilities `json:"capabilities"`
-	// Upstream is the normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the
-	// definition gives them. Present only when it declares some.
-	Upstream map[string]Extraction `json:"upstream,omitempty"`
 	// Generations is earlier generated values to reuse for an equal basis. Absent when the store is empty or the run
 	// regenerates.
 	Generations *GenerationSnapshot `json:"generations,omitempty"`

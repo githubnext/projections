@@ -27,6 +27,7 @@ import {fieldIsCode} from '../node_modules/.cache/test/data-changes-view.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
 import {declarationSections, rowSection} from '../node_modules/.cache/test/sections.js'
 import {nameFit} from '../node_modules/.cache/test/name-fit.js'
+import {compactRows} from '../node_modules/.cache/test/constants.js'
 import {DeclarationName} from '../node_modules/.cache/test/name-view.js'
 import {packageName, packageNames} from '../node_modules/.cache/test/names.js'
 import {routeMethod, sharedRoutePrefix, withoutRoutePrefix} from '../node_modules/.cache/test/routes.js'
@@ -707,6 +708,123 @@ test('declarations sharing a name in either revision are told apart in both', ()
   )
 })
 
+test('an overload named apart keeps its label in words, in a full list and a compact one', async () => {
+  // Three `Run cleanup`s, its label in words: two in one package, told apart by their parameters too.
+  const cleanup = (id, pkgName, type) => ({
+    ...declaration(id, `cleanup(p: ${type}): void`),
+    label: 'Run cleanup',
+    labelFormat: 'text',
+    data: {
+      signature: `cleanup(p: ${type}): void`,
+      package: pkgName,
+      contract: {
+        declaration: 'function',
+        term: 'function',
+        visibility: 'public',
+        signatures: [
+          {parameters: [{name: 'p', type: {text: type}, optional: false, variadic: false, passing: 'value'}], returns: {text: 'void'}},
+        ],
+      },
+    },
+  })
+  const list = count =>
+    api([
+      cleanup('a', 'pkg-a', 'Handle'),
+      cleanup('b', 'pkg-a', 'Token'),
+      cleanup('c', 'pkg-b', 'Handle'),
+      ...Array.from({length: count - 3}, (_, index) => declaration(`other${index}`, `other${index}(): void`)),
+    ])
+  const button = html => /<button[^>]*>.*?<\/button>/u.exec(rowsOf(html).a)?.[0] ?? ''
+  // Thirty rows: the row's label, in words, with its qualified name under it.
+  const full = button(render(props(await comparison(list(compactRows), list(compactRows)), {diff: true})))
+  assert.match(full, /data-projections-label-run="text"[^>]*>Run cleanup</u)
+  // Thirty-one: the row is named by its qualified name alone, its package and parameters in code around its label,
+  // which is still in words.
+  const compact = render(props(await comparison(list(compactRows + 1), list(compactRows + 1)), {diff: true}))
+  assert.match(compact, /data-density="compact"/u)
+  const name = button(compact)
+  assert.equal(plain(name), 'pkg-a · Run cleanup(Handle)')
+  assert.match(name, /<span data-projections-label-run="text">Run cleanup<\/span>/u)
+  assert.equal(name.match(/data-projections-label-run="code"/gu)?.length, 2)
+  // The names carry the runs they are built from.
+  const names = comparisonNames({before: list(compactRows + 1), after: list(compactRows + 1)}, true)
+  assert.deepEqual(names.runs.after.get('a'), [
+    {text: 'pkg-a · ', format: 'code'},
+    {text: 'Run cleanup', format: 'text'},
+    {text: '(Handle)', format: 'code'},
+  ])
+})
+
+test('a long list keeps declared label formats: words stay in words past thirty rows', async () => {
+  const tasks = count =>
+    api(
+      Array.from({length: count}, (_, index) =>
+        index % 2 === 0
+          ? {...declaration(`task${index}`, `task${index}(): void`), label: `Clean up ${index}`, labelFormat: 'text'}
+          : {
+              ...declaration(`task${index}`, `task${index}(): void`),
+              label: `Run cleanup${index}`,
+              labelParts: [
+                {text: 'Run ', format: 'text'},
+                {text: `cleanup${index}`, format: 'code'},
+              ],
+            },
+      ),
+    )
+  const named = html => {
+    const rows = rowsOf(html)
+    return [rows.task2, rows.task3].map(row => /<button[^>]*>.*?<\/button>/u.exec(row)?.[0] ?? '')
+  }
+  // The same names in a short list and a compact one: a label in words is set in words, a mixed one run by run.
+  for (const count of [29, 31]) {
+    const html = render(props(await comparison(tasks(count), tasks(count)), {diff: true}))
+    assert.equal(/data-density="compact"/u.test(html), count > compactRows, `${count} rows`)
+    const [words, mixed] = named(html)
+    assert.doesNotMatch(words, /data-projections-identifier/u, `${count} rows`)
+    assert.match(words, /data-projections-label-run="text"[^>]*>Clean up 2</u, `${count} rows`)
+    assert.match(mixed, /data-projections-label-run="text"[^>]*>Run </u, `${count} rows`)
+    assert.match(mixed, /data-projections-label-run="code"><span class="pk-breakable">cleanup3</u, `${count} rows`)
+  }
+  // A compact name's containers, added before its label, are code; its label keeps its runs, after a route's method
+  // pill and without its section's prefix too.
+  const nested = renderToStaticMarkup(
+    createElement(DeclarationName, {
+      entity: {id: 'run', kind: 'method', label: 'Run cleanup', labelFormat: 'text'},
+      qualified: 'Tasks.Run cleanup',
+      select: {},
+      onClick: noop,
+    }),
+  )
+  assert.match(
+    nested,
+    /label-run="code"><span class="pk-breakable">Tasks\.<span class="pk-wbr"><\/span><\/span><\/span><span data-projections-label-run="text">Run cleanup</u,
+  )
+  const route = renderToStaticMarkup(
+    createElement(DeclarationName, {
+      entity: {
+        id: 'hook',
+        kind: 'operation',
+        label: 'POST /api/pets (webhook)',
+        labelParts: [
+          {text: 'POST ', format: 'text'},
+          {text: '/api/pets', format: 'code'},
+          {text: ' (webhook)', format: 'text'},
+        ],
+      },
+      qualified: 'POST /api/pets (webhook)',
+      shown: 'POST /pets (webhook)',
+      method: 'POST',
+      select: {},
+      onClick: noop,
+    }),
+  )
+  assert.equal(plain(route), 'POST /pets (webhook)')
+  assert.match(
+    route,
+    /label-run="code"><span class="pk-breakable">\/<span class="pk-wbr"><\/span>pets<\/span><\/span><span data-projections-label-run="text"> \(webhook\)</u,
+  )
+})
+
 test('a compact name is cut only where wrapping would make a one-line row taller', () => {
   const line = 20
   const row = (signatureTop, signatureHeight) => ({name: {top: 100, line}, signature: {top: signatureTop, height: signatureHeight, line}})
@@ -719,7 +837,10 @@ test('a compact name is cut only where wrapping would make a one-line row taller
   assert.equal(nameFit(row(124, 20)), 'wrap')
   // A compact name is the same markup wrapped or cut (the cut is a mark the list sets on it after measuring); a label is
   // cut at its end, and isn't a density cut.
-  const name = qualified => renderToStaticMarkup(createElement(DeclarationName, {label: 'field3', qualified, select: {}, onClick: noop}))
+  const name = qualified =>
+    renderToStaticMarkup(
+      createElement(DeclarationName, {entity: {id: 'field3', kind: 'field', label: 'field3'}, qualified, select: {}, onClick: noop}),
+    )
   assert.match(name('Pet.field3'), /class="entity-link api-compact-name"[^>]*title="Pet\.field3"[^>]*><span class="pk-breakable">/u)
   assert.match(name(undefined), /class="entity-link pk-truncate"[^>]*title="field3"[^>]*>field3</u)
   assert.doesNotMatch(name(undefined), /data-projections-cut/u)
@@ -727,7 +848,7 @@ test('a compact name is cut only where wrapping would make a one-line row taller
   // accessible name, which the cut (drawn by CSS at its start) leaves alone; the whole name is its title.
   const route = renderToStaticMarkup(
     createElement(DeclarationName, {
-      label: 'GET (/locale/:locale)/notifications',
+      entity: {id: 'route', kind: 'operation', label: 'GET (/locale/:locale)/notifications'},
       qualified: 'GET (/locale/:locale)/notifications',
       shown: 'GET /notifications',
       select: {},
@@ -745,7 +866,7 @@ test('a compact name is cut only where wrapping would make a one-line row taller
   // A route's method is the kit's pill beside the button, which shows the rest: its text reads the same.
   const request = renderToStaticMarkup(
     createElement(DeclarationName, {
-      label: 'GET (/locale/:locale)/notifications',
+      entity: {id: 'route', kind: 'operation', label: 'GET (/locale/:locale)/notifications'},
       qualified: 'GET (/locale/:locale)/notifications',
       shown: 'GET /notifications',
       method: 'GET',
@@ -764,15 +885,43 @@ test('a compact name is cut only where wrapping would make a one-line row taller
   const [, pathId, labelledBy] = /<button[^>]* id="([^"]+)" aria-labelledby="([^"]+)"/u.exec(request) ?? []
   assert.equal(labelledBy, `${methodId} ${pathId}`)
   const whole = renderToStaticMarkup(
-    createElement(DeclarationName, {label: 'DELETE /pets/{id}', method: 'DELETE', select: {}, onClick: noop}),
+    createElement(DeclarationName, {
+      entity: {id: 'route', kind: 'operation', label: 'DELETE /pets/{id}'},
+      method: 'DELETE',
+      select: {},
+      onClick: noop,
+    }),
   )
   assert.match(
     whole,
     /<button type="button" class="entity-link pk-truncate"[^>]*title="DELETE \/pets\/\{id\}"[^>]*>\/pets\/\{id\}<\/button>/u,
   )
+  // After its method's pill, a route's name keeps its declared runs: a suffix in words isn't set as code.
+  const webhook = renderToStaticMarkup(
+    createElement(DeclarationName, {
+      entity: {
+        id: 'webhook',
+        kind: 'operation',
+        label: 'POST newPet (webhook)',
+        labelParts: [
+          {text: 'POST ', format: 'text'},
+          {text: 'newPet', format: 'code'},
+          {text: ' (webhook)', format: 'text'},
+        ],
+      },
+      method: 'POST',
+      select: {},
+      onClick: noop,
+    }),
+  )
+  assert.equal(plain(webhook), 'POST newPet (webhook)')
+  assert.match(webhook, /data-projections-label-run="code"><span class="pk-breakable">new/u)
+  assert.match(webhook, /data-projections-label-run="text"[^>]*> \(webhook\)</u)
   // A method its name doesn't start with draws no pill.
   assert.doesNotMatch(
-    renderToStaticMarkup(createElement(DeclarationName, {label: 'pets', method: 'GET', select: {}, onClick: noop})),
+    renderToStaticMarkup(
+      createElement(DeclarationName, {entity: {id: 'route', kind: 'operation', label: 'pets'}, method: 'GET', select: {}, onClick: noop}),
+    ),
     /pk-http-verb/u,
   )
 })

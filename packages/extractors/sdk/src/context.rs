@@ -14,7 +14,7 @@ mod missing;
 mod subject;
 mod tokens;
 
-pub use crate::contract::{MAX_REQUEST_BYTES, MAX_UPSTREAM_BYTES};
+pub use crate::contract::MAX_REQUEST_BYTES;
 /// Diagnostics stay short: the runner shows the start and end of a longer stderr.
 const MAX_DIAGNOSTIC_BYTES: usize = 32 * 1024;
 /// The variable in which the runner lists, comma-separated, the toolchain cache variables it pointed at caches
@@ -203,9 +203,12 @@ impl Context {
     /// The context for the request on stdin.
     pub fn read(extractor: &str) -> Result<Self> {
         let mut raw = Vec::new();
-        let limit = MAX_REQUEST_BYTES + MAX_UPSTREAM_BYTES;
-        std::io::stdin().lock().take(limit as u64 + 1).read_to_end(&mut raw)?;
-        ensure!(raw.len() <= limit, "Extractor request exceeds {} MiB", limit / (1024 * 1024));
+        std::io::stdin().lock().take(MAX_REQUEST_BYTES as u64 + 1).read_to_end(&mut raw)?;
+        ensure!(
+            raw.len() <= MAX_REQUEST_BYTES,
+            "Extractor request exceeds {} MiB",
+            MAX_REQUEST_BYTES / (1024 * 1024)
+        );
         let text = std::str::from_utf8(&raw).context("Extractor request is not UTF-8")?;
         let request =
             parse_json(text).map_err(|error| anyhow::anyhow!(say(messages::REQUEST_NOT_JSON, &[("error", &format!("{error:#}"))])))?;
@@ -259,12 +262,6 @@ impl Context {
     pub fn with_files(self, files: Vec<String>) -> Self {
         let _ = self.repository_files.set(files);
         self
-    }
-
-    /// The extraction of the upstream built-in the definition's
-    /// `extractor.upstream` names `name`, normalized, of the same revision.
-    pub fn upstream(&self, name: &str) -> Option<&Value> {
-        self.request["upstream"].get(name)
     }
 
     /// The name of the extractor this process runs.

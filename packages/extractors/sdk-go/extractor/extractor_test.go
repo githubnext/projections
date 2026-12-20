@@ -305,9 +305,7 @@ func TestCanonicalJSONIsWhatEncodingJSONWrites(t *testing.T) {
 func TestNumbersKeepTheirPrecision(t *testing.T) {
 	request, err := ReadRequest(strings.NewReader(`{"protocolVersion":0,"projection":{"id":"p","definition":` +
 		`{"id":"p","inputs":{"big":9007199254740993}}},"repository":{"mode":"in-place","root":"/repo",` +
-		`"revision":{"kind":"working-tree","ref":"WORKTREE","commit":"","dirty":true}},"capabilities":{"trusted":false,"network":false},` +
-		`"upstream":{"u":{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A",` +
-		`"data":{"n":9007199254740993}}],"relationships":[],"metadata":{"n":9007199254740993}}}}`))
+		`"revision":{"kind":"working-tree","ref":"WORKTREE","commit":"","dirty":true}},"capabilities":{"trusted":false,"network":false}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,8 +315,13 @@ func TestNumbersKeepTheirPrecision(t *testing.T) {
 	if err := request.DecodeInputs(&inputs); err != nil || inputs.Big != 9007199254740993 {
 		t.Fatalf("inputs: %d (%v)", inputs.Big, err)
 	}
+	var read Extraction
+	if err := json.Unmarshal([]byte(`{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A",`+
+		`"data":{"n":9007199254740993}}],"relationships":[],"metadata":{"n":9007199254740993}}`), &read); err != nil {
+		t.Fatal(err)
+	}
 	var out bytes.Buffer
-	if _, err := Write(&out, request.Upstream["u"]); err != nil {
+	if _, err := Write(&out, read); err != nil {
 		t.Fatal(err)
 	}
 	want := `{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A","data":{"n":9007199254740993}}],` +

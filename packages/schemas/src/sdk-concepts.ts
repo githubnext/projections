@@ -121,16 +121,6 @@ export const sdkConcepts: readonly SdkConcept[] = [
     },
   },
   {
-    concept: 'Upstream extractions',
-    cells: {
-      typescript: ['Request.upstream'],
-      python: ['Request.upstream'],
-      rust: ['Context::upstream'],
-      go: ['Request.Upstream'],
-      dotnet: ['Request.UpstreamExtractions'],
-    },
-  },
-  {
     concept: 'A subject anchor, a path',
     cells: {
       typescript: ['Request.subjectExists()'],

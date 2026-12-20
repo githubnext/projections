@@ -94,10 +94,10 @@ MaxErrorBytes is the most of an extractor's error its entry point writes to stde
 ### `MaxRequestBytes`
 
 ```go
-const MaxRequestBytes = 2097152
+const MaxRequestBytes = 268435456
 ```
 
-MaxRequestBytes is the largest request an extractor reads, apart from its upstream extractions.
+MaxRequestBytes is the largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.
 
 ### `MaxStderr`
 
@@ -114,14 +114,6 @@ const MaxStdout = 134217728
 ```
 
 MaxStdout is the most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
-
-### `MaxUpstreamBytes`
-
-```go
-const MaxUpstreamBytes = 268435456
-```
-
-MaxUpstreamBytes is room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
 
 ### `MaxWarnings`
 
@@ -515,7 +507,7 @@ write it with `Result` or `Write`, which check it and sort its items in the Engi
 | `Presence` | `Presence Presence` | Presence is whether the projection's subject exists at the revision; empty is unknown. `Request.Finish` fills it in from the subject checks. |
 | `Relationships` | `Relationships []Relationship` | Relationships are the extraction's relationships, in any order. |
 | `Schema` | `Schema string` | Schema is the domain schema, such as graph/v0 or architecture/v0; empty means DefaultSchema. |
-| `UnmarshalJSON` | `func (*Extraction) UnmarshalJSON(text []byte) error` | UnmarshalJSON reads an extraction, such as an upstream one in a request, ignoring its protocolVersion. Numbers in its data and metadata are json.Number, so an integer beyond float64's precision is kept as written. |
+| `UnmarshalJSON` | `func (*Extraction) UnmarshalJSON(text []byte) error` | UnmarshalJSON reads an extraction, ignoring its protocolVersion. Numbers in its data and metadata are json.Number, so an integer beyond float64's precision is kept as written. |
 | `Vocabularies` | `Vocabularies []string` | Vocabularies are typed conventions the extraction follows over its schema, such as dependency-injection/v0. |
 | `Volatile` | `Volatile []Volatile` | Volatile declares data that may vary between runs at the same revision, and how much. |
 | `Warnings` | `Warnings []Diagnostic` | Warnings are what the extractor reported about the revision without failing (`Request.Warn`), written beside the extraction; the runner takes them off before it reads it. `Request.Finish` fills them in. |
@@ -738,7 +730,6 @@ Request is the document an extractor receives on stdin.
 | `SubjectExists` | `func (*Request) SubjectExists(path string) (bool, error)` | SubjectExists is whether path, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `Request.Files` or a folder holding some. One that isn't is recorded as a missing input, and `Request.Finish` reports the subject's presence: `Absent` when no anchor checked exists (the extraction must then have no items), else `Present`. Don't check inputs whose absence leaves the subject in place this way. |
 | `SubjectMatches` | `func (*Request) SubjectMatches(pattern string) (bool, error)` | SubjectMatches is `Request.SubjectExists` for a glob anchor: whether pattern (* within a folder, ** across folders, ? one character) matches one of the project's `Request.Files`. One that matches none is recorded as a missing input. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `Trusted` | `func (*Request) Trusted() bool` | Trusted is whether the run is trusted (--trust): call it before running repository code or ecosystem tools. |
-| `Upstream` | `Upstream map[string]Extraction` | Upstream is the normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition gives them. Present only when it declares some. |
 | `Warn` | `func (*Request) Warn(warning Diagnostic) error` | Warn reports warning about the examined revision without failing: `Request.Finish` puts it beside the extraction, among its warnings, which the runner records with the saved extraction's limitations, and it is written to stderr. At most `MaxWarnings` are kept. |
 
 ### `Revision`

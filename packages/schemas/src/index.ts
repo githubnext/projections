@@ -301,8 +301,8 @@ export interface DefaultComparatorOptions extends Static<typeof DefaultComparato
 /**
  * A custom extractor: `command`, a program and its arguments run directly (never through a shell), which reads an
  * `ExtractorRequest` on stdin and writes an extraction to stdout, run from the definition's project; `sources`, the
- * files and directories its code lives in, part of the definition digest; and `upstream`, built-in extractions it
- * builds on. Its paths are relative to the definition's project.
+ * files and directories its code lives in, part of the definition digest. Its paths are relative to the definition's
+ * project.
  */
 export interface CommandExtractor extends Static<typeof CommandExtractorSchema> {}
 /**

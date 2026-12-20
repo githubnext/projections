@@ -129,19 +129,9 @@ impl Runner {
         if files_only || !examined.is_commit() {
             return Ok(Value::Null);
         }
-        // A command that only reads files depends on nothing prepared; an upstream it builds on that reads a
-        // checkout depends on what is prepared or installed for it, as its own run does.
+        // A command that only reads files depends on nothing prepared.
         if crate::environment::reads_files(definition) {
-            let mut upstream = Vec::new();
-            for (name, entry) in crate::environment::checkout_upstreams(definition) {
-                let built_in = json!({"extractor": entry["extractor"], "inputs": entry["inputs"], "execution": definition["execution"]});
-                upstream.push(json!([name, self.dependencies(examined, program, &built_in, false)?]));
-            }
-            return Ok(if upstream.is_empty() {
-                Value::Null
-            } else {
-                json!({"upstream": upstream})
-            });
+            return Ok(Value::Null);
         }
         if let Some(environment) = self.environment_of(program)?
             && let selected = crate::environment::selected(definition, &environment.prepare)
@@ -264,8 +254,6 @@ impl Runner {
         // Only the scope, as the working tree holds it, materialized; the definition's program from the working tree.
         let held = working.scope(&definition).unwrap_or_else(|| scope.clone());
         let copy = self.materialize_paths("working-tree", Some(&held))?;
-        // The upstream built-ins read the same scoped copy.
-        let upstream = runner.upstream(&copy, &definition, &working)?;
         let digest = self.definition_digest(&definition, &working)?;
         let key = digest.clone();
         *self.current.lock().expect("revision lock") = working.repository.clone();
@@ -314,10 +302,7 @@ impl Runner {
             scope: Some(held),
         };
         let argv = self.extractor_argv(&definition, &working, &placement)?;
-        let mut request = self.placed_request(&definition, &placement);
-        if let Some(upstream) = upstream {
-            request["upstream"] = upstream;
-        }
+        let request = self.placed_request(&definition, &placement);
         let extraction = self.run_request(&definition, &argv, request, &placement)?;
         let scoped = self.extraction_document(&copy, &working, &definition, digest, extraction, Origin::Ran(&placement))?;
         let variation = crate::determinism::variation(&full, &scoped)?;

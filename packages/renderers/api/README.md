@@ -83,7 +83,9 @@ another value. A comparison without a compatibility classification puts each
 row's status in a column after the signature.
 
 Labels, IDs and signatures are code identifiers, drawn in the theme's monospace
-font; status words stay in the text font. A long or renamed label ends in an
+font, except a label its extractor declares in words or as runs of words and
+code (`labelFormat`, `labelParts`), which keeps those fonts in a list of any
+length; status words stay in the text font. A long or renamed label ends in an
 ellipsis (the full label is its tooltip) only when its column can't fit it.
 
 The host's summary bar counts every declaration, whatever its kind, as one

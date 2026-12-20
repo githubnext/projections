@@ -151,18 +151,6 @@ fn accessor(cx: &Context, name: &str) -> Result<Value> {
         "id" => cx.request()["projection"]["id"].clone(),
         "definition" => cx.definition().clone(),
         "inputs" => cx.definition().get("inputs").cloned().unwrap_or_else(|| json!({})),
-        "upstream" => {
-            let names = cx.request()["upstream"]
-                .as_object()
-                .map(|upstream| upstream.keys().cloned().collect::<Vec<_>>());
-            Value::Object(
-                names
-                    .unwrap_or_default()
-                    .into_iter()
-                    .filter_map(|name| Some((name.clone(), cx.upstream(&name)?.clone())))
-                    .collect(),
-            )
-        }
         "trusted" => Value::from(cx.trusted()),
         other => bail!("no accessor {other}"),
     })
@@ -385,7 +373,6 @@ fn contract_value(name: &str) -> Result<Value> {
         "maxBasisParts" => Value::from(contract::MAX_BASIS_PARTS),
         "maxBasisPartBytes" => Value::from(contract::MAX_BASIS_PART_BYTES),
         "maxRequestBytes" => Value::from(contract::MAX_REQUEST_BYTES),
-        "maxUpstreamBytes" => Value::from(contract::MAX_UPSTREAM_BYTES),
         "defaultStdout" => Value::from(contract::DEFAULT_STDOUT),
         "maxStdout" => Value::from(contract::MAX_STDOUT),
         "maxStderr" => Value::from(contract::MAX_STDERR),

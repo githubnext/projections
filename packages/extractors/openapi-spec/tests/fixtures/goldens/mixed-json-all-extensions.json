@@ -33,7 +33,17 @@
       ],
       "id": "operation:GET /a",
       "kind": "operation",
-      "label": "GET /a"
+      "label": "GET /a",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/a"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -60,7 +70,17 @@
       ],
       "id": "operation:GET /b",
       "kind": "operation",
-      "label": "GET /b"
+      "label": "GET /b",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/b"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -91,7 +111,17 @@
       ],
       "id": "operation:getC",
       "kind": "operation",
-      "label": "GET /c"
+      "label": "GET /c",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/c"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -117,7 +147,17 @@
       ],
       "id": "operation:DELETE /d",
       "kind": "operation",
-      "label": "DELETE /d"
+      "label": "DELETE /d",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/d"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -157,7 +197,17 @@
       ],
       "id": "operation:create",
       "kind": "operation",
-      "label": "POST /e"
+      "label": "POST /e",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/e"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -230,7 +280,21 @@
       ],
       "id": "webhook:newPet POST",
       "kind": "webhook",
-      "label": "POST newPet (webhook)"
+      "label": "POST newPet (webhook)",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "newPet"
+        },
+        {
+          "format": "text",
+          "text": " (webhook)"
+        }
+      ]
     },
     {
       "confidence": "authoritative",

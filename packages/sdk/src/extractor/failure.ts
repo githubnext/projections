@@ -98,6 +98,8 @@ function messageOf(thrown: unknown): string {
 
 /** What may separate a message's own words from its cause's message it repeats: white space and these marks. */
 const SEPARATOR = /[\s:;,-]/u
+/** The separators, and an opening parenthesis, that end a message's own words before a tool's whole message. */
+const TRAILING_BEFORE_TOOL = /[\s:;,(-]+$/u
 /** The separators that end a message's own words. */
 const TRAILING_SEPARATORS = /[\s:;,-]+$/u
 
@@ -113,6 +115,30 @@ function ownWords(message: string, cause: unknown): string {
   return before === '' || SEPARATOR.test(before.at(-1) ?? '') ? before.replace(TRAILING_SEPARATORS, '') : message
 }
 
+/** The whole message of the first tool the SDK's runner ran in `error`'s chain of causes, which ends with what it wrote. */
+function toolMessageIn(error: unknown): string {
+  const visited = new Set<unknown>()
+  for (let at = error, depth = 0; at !== undefined && at !== null && depth < MAX_FAILURE_CAUSES && !visited.has(at); depth++) {
+    visited.add(at)
+    if (toolWords(at) !== undefined) return messageOf(at).trim()
+    at = causeOf(at)
+  }
+  return ''
+}
+
+/**
+ * `message` without `whole`, a failed tool's whole message: cut back to where it starts, at the message's start or after
+ * `: ` or `(`, wherever it does, then without trailing separators. A message that quotes only part of what the tool
+ * wrote is the author's own text.
+ */
+function withoutTool(message: string, whole: string): string {
+  for (let at = whole ? message.indexOf(whole) : -1; at >= 0; at = message.indexOf(whole, at + 1)) {
+    const before = message.slice(0, at)
+    if (before === '' || before.endsWith(': ') || before.endsWith('(')) return before.replace(TRAILING_BEFORE_TOOL, '')
+  }
+  return message
+}
+
 /**
  * A failure's summary, in the SDK's words alone: which stages failed (`stageWords`), outermost first, then how a failed
  * child process ended (`toolFailure`), else the error's type. Never a message: one could repeat what a tool was given or
@@ -120,6 +146,8 @@ function ownWords(message: string, cause: unknown): string {
  * summary points to. Report a reason you want shared with `fail`.
  */
 export function failureSummary(error: unknown, chosen: Summaries = shared.summaries): string {
+  // What a failed tool wrote, in its whole message, which no other message may share.
+  const whole = chosen === 'messages' ? toolMessageIn(error) : ''
   const stages: string[] = []
   const said: string[] = []
   let type: string | undefined
@@ -135,7 +163,7 @@ export function failureSummary(error: unknown, chosen: Summaries = shared.summar
     const cause = causeOf(at)
     if (stage === undefined) type ??= typeOf(at)
     else if (!stages.includes(stage)) stages.push(stage)
-    const words = stage ?? ownWords(messageOf(at).trim(), visited.has(cause) ? undefined : cause)
+    const words = stage ?? withoutTool(ownWords(messageOf(at).trim(), visited.has(cause) ? undefined : cause), whole)
     if (words && !said.includes(words)) said.push(words)
     at = cause
   }

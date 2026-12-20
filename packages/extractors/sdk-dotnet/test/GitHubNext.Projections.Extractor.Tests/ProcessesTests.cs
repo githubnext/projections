@@ -80,6 +80,24 @@ public sealed class ProcessesTests
         Assert.Equal($"Reading the packages failed: Cannot restore: Could not start {missing}", Extractor.Summary(new InvalidOperationException("Cannot restore", held), Summaries.Messages));
     }
 
+    [Fact]
+    public void AMessageThatHoldsAFailedToolsWholeMessageKeepsOnlyTheWordsBeforeIt()
+    {
+        var failed = Assert.Throws<ToolFailedException>(() => Shell("echo token=s3cr3t 1>&2", "exit 3").Run());
+        var ended = $"{failed.Tool} exited with exit code 3";
+        var whole = failed.Message;
+
+        foreach (var wrapper in new[] { $"Building failed ({whole})", $"Building failed: {whole}; retrying", $"Building failed ({whole}) again" })
+        {
+            Assert.Equal($"Building failed: {ended}", Extractor.Summary(new InvalidOperationException(wrapper, failed), Summaries.Messages));
+        }
+
+        Assert.Equal($"Building failed: {ended}", Extractor.Summary(new InvalidOperationException(whole, new InvalidOperationException("Building failed", failed)), Summaries.Messages));
+
+        // Words that only quote part of what the tool wrote are the author's own.
+        Assert.Equal($"Building failed (token): {ended}", Extractor.Summary(new InvalidOperationException("Building failed (token)", failed), Summaries.Messages));
+    }
+
     [Theory]
     [InlineData(" - ")]
     [InlineData("\n")]

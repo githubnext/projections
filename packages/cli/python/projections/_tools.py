@@ -106,13 +106,31 @@ def _one_line(purpose):
     return " ".join(words) or None
 
 
+# The signals whose numbers every POSIX system shares, by name: a platform whose signal module names fewer (Windows
+# names neither SIGKILL nor SIGTERM's peers) still says them, as every SDK does.
+_STANDARD_SIGNALS = {
+    1: "SIGHUP",
+    2: "SIGINT",
+    3: "SIGQUIT",
+    4: "SIGILL",
+    5: "SIGTRAP",
+    6: "SIGABRT",
+    8: "SIGFPE",
+    9: "SIGKILL",
+    11: "SIGSEGV",
+    13: "SIGPIPE",
+    14: "SIGALRM",
+    15: "SIGTERM",
+}
+
+
 def _stopped_by(number):
     """What stopped a process, said after `was stopped by`: the signal `number`'s name when the platform knows it
-    (`SIGKILL`), else `signal` and its number."""
+    (`SIGKILL`), else its POSIX-standard name, else `signal` and its number."""
     try:
         return signal.Signals(number).name
     except ValueError:
-        return f"signal {number}"
+        return _STANDARD_SIGNALS.get(number, f"signal {number}")
 
 
 def _size(count):

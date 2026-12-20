@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from ._contract import MAX_WARNINGS, PROTOCOL_VERSION
 from ._failed_tools import _next, _stored, _tool_failure, _tool_purpose
 from ._messages import _described, _quoted, _say
+from ._tools import ToolError
 
 _warnings = []
 
@@ -173,8 +174,12 @@ def _failure_summary(error):
             # The purpose a tool's run was given leads either way.
             if _SUMMARIES[0] != "messages":
                 return _led(_tool_purpose(at), said)
-            # With messages shared, a failed subprocess follows the words around it, its own message never.
-            return _led(_tool_purpose(at), ": ".join([*_own_words(messages, _message_of(at)), said]))
+            # With messages shared, a failed subprocess follows the words around it, its own message never: nor does a
+            # message holding the whole message of a tool the SDK's runner ran, which ends with what the tool wrote.
+            whole = _message_of(at) if issubclass(type(at), ToolError) else ""
+            own = [_without_tool(message, whole) for message in _own_words(messages, _message_of(at))]
+            own = [message for message in own if message]
+            return _led(_tool_purpose(at), ": ".join([*own, said]))
         # An exception's text is asked for only when it may be shared: a `__str__` can write or wait.
         message = _message_of(at) if _SUMMARIES[0] == "messages" else ""
         if message and message not in messages:
@@ -210,6 +215,19 @@ def _without_repeat(message, said):
     if before and not (before[-1] in _WHITE_SPACE or before[-1] in _SEPARATORS):
         return message
     return before.rstrip(_SEPARATORS + "".join(_WHITE_SPACE))
+
+
+def _without_tool(message, whole):
+    """`message` without `whole`, a failed tool's whole message: cut back to where it starts, at the message's start or
+    after `: ` or `(`, wherever it does, then without trailing separators. A message that quotes only part of what the
+    tool wrote is the author's own text."""
+    at = message.find(whole) if whole else -1
+    while at >= 0:
+        before = message[:at]
+        if not before or before.endswith((": ", "(")):
+            return before.rstrip(_SEPARATORS + "(" + "".join(_WHITE_SPACE))
+        at = message.find(whole, at + 1)
+    return message
 
 
 def _own_words(messages, last=""):

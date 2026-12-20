@@ -209,6 +209,37 @@
       }
     },
     {
+      "id": "a-message-that-embeds-a-failed-tool-the-sdk-ran-with-messages-shared",
+      "summaries": "messages",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-embedded-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-embedded-written",
+          "exit": 3,
+          "runner": true
+        }
+      ],
+      "wrap": [
+        {
+          "embed": "Building failed"
+        }
+      ],
+      "named": true,
+      "endsWithTool": true,
+      "ended": "exited with exit code 3",
+      "summaryStartsWith": "Building failed: ",
+      "secrets": [
+        "s3cr3t-embedded-argument",
+        "s3cr3t-embedded-written"
+      ],
+      "expected": {
+        "exit": 1
+      }
+    },
+    {
       "id": "a-failure-the-extractor-said",
       "fail": [
         "Nothing to read"

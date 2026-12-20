@@ -149,3 +149,18 @@ test("a message that ends with its cause's whole message says only its own words
   const wroteE = thrown(() => requestFor().run(...node("process.stderr.write('e\\n'); process.exit(3)")))
   assert.equal(failureSummary(new Error('Reading the schema', {cause: wroteE}), 'messages'), `Reading the schema: ${ended}`)
 })
+
+test("a message that holds a failed tool's whole message keeps only the words before it", () => {
+  const failed = thrown(() => requestFor().run(...node("process.stderr.write('token=s3cr3t\\n'); process.exit(3)")))
+  const message = failed instanceof Error ? failed.message : ''
+  const ended = `${process.execPath} exited with exit code 3`
+  for (const wrapper of [`Building failed (${message})`, `Building failed: ${message}; retrying`, `Building failed (${message}) again`]) {
+    assert.equal(failureSummary(new Error(wrapper, {cause: failed}), 'messages'), `Building failed: ${ended}`)
+  }
+  assert.equal(
+    failureSummary(new Error(message, {cause: new Error('Building failed', {cause: failed})}), 'messages'),
+    `Building failed: ${ended}`,
+  )
+  // Words that only quote part of what the tool wrote are the author's own.
+  assert.equal(failureSummary(new Error('Building failed (token)', {cause: failed}), 'messages'), `Building failed (token): ${ended}`)
+})

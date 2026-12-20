@@ -237,7 +237,14 @@ func runTool(command ToolCommand, environment map[string]string, limit int) (Too
 		return ToolOutput{}, err
 	}
 	failed := &ToolError{Tool: command.Tool, Purpose: oneLine(command.Purpose), Limit: min(max(limit, 0), MaxStdout)}
-	process := exec.Command(command.Tool, command.Args...)
+	program, err := resolved(command.Tool, environment)
+	if err != nil {
+		failed.Failure, failed.Err = ToolNotStarted, err
+		return ToolOutput{}, failed
+	}
+	process := exec.Command(program, command.Args...)
+	// The program as it was named, as a shell would give it.
+	process.Args[0] = command.Tool
 	process.Dir = command.Dir
 	process.Env = []string{}
 	for name, value := range environment {

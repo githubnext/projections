@@ -121,6 +121,8 @@ public static class Extractor
     /// </summary>
     private static (string Summary, ToolException? Tool) Unpurposed(Exception error, Summaries summaries)
     {
+        // A failed tool's whole message, which ends with what it wrote: no other message may share it.
+        var toolMessage = summaries == Summaries.Messages ? ToolText.WholeMessageIn(error) : "";
         var stages = new List<string>();
         var said = new List<string>();
         string? type = null;
@@ -155,7 +157,7 @@ public static class Extractor
                     type ??= TypeOf(at);
 
                     // A message is read only when it may be shared: an override of Message can do anything.
-                    var own = summaries == Summaries.Messages ? OwnWords(MessageOf(at).Trim(), at.InnerException) : "";
+                    var own = summaries == Summaries.Messages ? ToolText.Without(OwnWords(MessageOf(at).Trim(), at.InnerException), toolMessage) : "";
                     if (own.Length > 0 && !said.Contains(own, StringComparer.Ordinal))
                     {
                         said.Add(own);
@@ -286,7 +288,7 @@ public static class Extractor
     /// <paramref name="error"/>'s message; nothing when reading it throws, as an override of <see cref="Exception.Message"/>
     /// can, so the failure is still reported.
     /// </summary>
-    private static string MessageOf(Exception error)
+    internal static string MessageOf(Exception error)
     {
         try
         {

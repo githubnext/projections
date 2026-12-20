@@ -265,3 +265,20 @@ func TestAMessageThatEndsWithItsCausesWholeMessageSaysOnlyItsOwnWords(t *testing
 		t.Fatalf("summary %q", got)
 	}
 }
+
+func TestAToolNamedWithoutAPathIsFoundOnTheToolsOwnPath(t *testing.T) {
+	needsShell(t)
+	directory := t.TempDir()
+	if err := os.WriteFile(filepath.Join(directory, "only-here"), []byte("#!/bin/sh\nprintf found\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	request := requestFor(t, nil, true)
+	output, err := request.Run(ToolCommand{Tool: "only-here", Env: map[string]string{"PATH": directory}})
+	if err != nil || output.Stdout != "found" {
+		t.Fatalf("got %q, %v", output.Stdout, err)
+	}
+	missing := toolErr(t, request, ToolCommand{Tool: "not-anywhere", Env: map[string]string{"PATH": directory}})
+	if got := failedOf(missing).Summary; missing.Failure != ToolNotStarted || got != "Could not start not-anywhere" {
+		t.Fatalf("got %+v: %q", missing, got)
+	}
+}

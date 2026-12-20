@@ -46,7 +46,7 @@ export function layoutGraph(
 ): Promise<GraphLayout> {
   const key = JSON.stringify([
     nodes.map(node => [node.id, node.kind, node.height, node.width]),
-    edges.map(edge => [edge.id, edge.from, edge.to, edge.kind, edge.bundle]),
+    edges.map(edge => [edge.id, edge.from, edge.to, edge.kind, edge.bundle, edge.merge]),
     options.orientation,
     options.layering,
     options.compound,

@@ -137,3 +137,40 @@ export function edgeLabels(edges: readonly LabelledEdge[], context: EdgeLabelCon
   }
   return {labels, merged}
 }
+
+/** What `mergeGroups` reads of a layout's edge: its key, its cards, its kind and how it is drawn. */
+export interface MergeableEdge {
+  id: string
+  from: string
+  to: string
+  kind: string
+  /** How its route is drawn (`LayoutEdge.bundle`). */
+  bundle?: string | undefined
+}
+
+/**
+ * Which of a layout's edges `edgeLabels` will draw as one labelled arrow, by edge ID: those joining one card to another,
+ * of more than one kind (`kindsAmbiguous`) every one of which a declared vocabulary names, and drawn alike (one
+ * `bundle`). Each such group's members share one key, so the router gives them one port and lays them out as the one
+ * arrow they are drawn as, entering their target where a lone route would. Edges drawn as an arrow of their own have
+ * none.
+ */
+export function mergeGroups(edges: readonly MergeableEdge[], kindLabel: (kind: string) => string | undefined): Map<string, string> {
+  const pairs = new Map<string, MergeableEdge[]>()
+  for (const edge of edges) {
+    const pair = JSON.stringify([edge.from, edge.to])
+    pairs.set(pair, [...(pairs.get(pair) ?? []), edge])
+  }
+  const groups = new Map<string, string>()
+  for (const [pair, members] of pairs) {
+    if (!kindsAmbiguous(new Set(members.map(member => member.kind)).size)) continue
+    if (members.some(member => kindLabel(member.kind) === undefined)) continue
+    const alike = new Map<string, MergeableEdge[]>()
+    for (const member of members) alike.set(member.bundle ?? '', [...(alike.get(member.bundle ?? '') ?? []), member])
+    for (const [bundle, group] of alike) {
+      if (group.length < ambiguousKinds) continue
+      for (const member of group) groups.set(member.id, `${pair}${bundle}`)
+    }
+  }
+  return groups
+}

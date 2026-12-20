@@ -2,6 +2,7 @@
 //! renames.
 
 use super::Applier;
+use super::options::{ByColumn, once};
 use super::tables::primary;
 use crate::dialect::Dialect;
 use crate::schema::{Constraint, ForeignKey, Table, same};
@@ -75,45 +76,40 @@ pub(super) fn declare(table: &mut Table, foreign_keys: &mut Vec<ForeignKey>, dec
 
 impl<'x, 's, 'a> Applier<'x, 's, 'a> {
     /// A column list's columns, or its expression, with each column's `order`, `collation`, `opclass` and `length`, by
-    /// column.
+    /// column. A column listed twice with collations is an expression too, as SQLite reads it.
     pub(super) fn index_columns(&self, columns: &[IndexColumn], open: Option<usize>) -> (Vec<String>, Map<String, Value>) {
+        let case_insensitive = self.dialect.case_insensitive_columns();
+        match self.key_columns(columns) {
+            Some((names, data)) if !(data.contains_key("collation") && repeats(&names, case_insensitive)) => (names, data),
+            _ => self.index_expression(columns, open),
+        }
+    }
+
+    /// A column list's columns, each as often as it's listed, with each column's `order`, `collation`, `opclass` and
+    /// `length`, by column (each occurrence's, for a column listed more than once); `None` when a part of it names no
+    /// column.
+    fn key_columns(&self, columns: &[IndexColumn]) -> Option<(Vec<String>, Map<String, Value>)> {
         let mut names = Vec::new();
-        let (mut orders, mut collations, mut opclasses, mut lengths) = (Map::new(), Map::new(), Map::new(), Map::new());
+        let (mut orders, mut collations, mut opclasses, mut lengths) = Default::default();
         for column in columns {
-            let name = match (named(&column.column.expr), &column.column.expr) {
-                (Some((ident, collation)), _) => {
-                    if let Some(collation) = collation {
-                        collations.insert(ident.value.clone(), json!(collation));
-                    }
-                    ident.value.clone()
-                }
+            let (name, collation, length) = match (named(&column.column.expr), &column.column.expr) {
+                (Some((ident, collation)), _) => (ident.value.clone(), collation.map(|c| json!(c)), None),
                 // MySQL's prefix index: `name(20)`.
                 (None, Expr::Function(function)) if self.dialect == Dialect::Mysql => {
                     let arguments = function.args.to_string();
-                    let length = arguments.trim_matches(['(', ')']);
-                    match length.parse::<i64>() {
-                        Ok(length) => {
-                            let name = object(&function.name);
-                            lengths.insert(name.clone(), json!(length));
-                            name
-                        }
-                        Err(_) => return self.index_expression(columns, open),
-                    }
+                    let length = arguments.trim_matches(['(', ')']).parse::<i64>().ok()?;
+                    (object(&function.name), None, Some(json!(length)))
                 }
-                _ => return self.index_expression(columns, open),
+                _ => return None,
             };
-            if let Some(order) = order(column) {
-                orders.insert(name.clone(), json!(order));
-            }
-            if let Some(opclass) = &column.operator_class {
-                opclasses.insert(name.clone(), json!(object(opclass)));
-            }
+            let opclass = column.operator_class.as_ref().map(|opclass| json!(object(opclass)));
+            ByColumn::push(&mut orders, &name, order(column).map(|order| json!(order)));
+            ByColumn::push(&mut collations, &name, collation);
+            ByColumn::push(&mut opclasses, &name, opclass);
+            ByColumn::push(&mut lengths, &name, length);
             names.push(name);
         }
-        // Options by column can't tell a column listed twice with collations apart: such a list is an expression.
-        if !collations.is_empty() && repeats(&names, self.dialect.case_insensitive_columns()) {
-            return self.index_expression(columns, open);
-        }
+        let case_insensitive = self.dialect.case_insensitive_columns();
         let mut data = Map::new();
         for (key, values) in [
             ("order", orders),
@@ -121,11 +117,12 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             ("opclass", opclasses),
             ("length", lengths),
         ] {
+            let values = values.into_map(case_insensitive);
             if !values.is_empty() {
                 data.insert(key.into(), Value::Object(values));
             }
         }
-        (names, data)
+        Some((names, data))
     }
 
     /// An expression index: the text inside its column list, as written.
@@ -189,11 +186,9 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         let mut data = Map::new();
         let (kind, name, columns) = match constraint {
             TableConstraint::PrimaryKey(key) => {
-                let (columns, data) = self.index_columns(&key.columns, open(Keyword::PRIMARY));
-                if data.contains_key("expression") {
-                    return None;
-                }
-                let mut key_constraint = primary(columns, origin);
+                // A column listed twice is still that column, once in the key.
+                let (columns, data) = self.key_columns(&key.columns)?;
+                let mut key_constraint = primary(once(columns, self.dialect.case_insensitive_columns()), origin);
                 key_constraint.name = key.name.as_ref().map(|name| name.value.clone());
                 key_constraint.data = data;
                 return Some(Declaration::PrimaryKey(key_constraint));

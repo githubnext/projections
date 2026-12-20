@@ -6,7 +6,9 @@ mod alter;
 mod columns;
 mod constraints;
 mod indexes;
+mod lookup;
 mod objects;
+mod options;
 mod tables;
 mod tsql;
 

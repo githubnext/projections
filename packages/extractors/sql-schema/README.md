@@ -98,8 +98,9 @@ Each dialect's own rules apply:
   PostgreSQL's `public.`, and SQL Server's `dbo.` and SQLite's `main.` in any
   case; another schema is kept, `dbo.` in PostgreSQL among them. A quoted name
   with a dot in it (`"main.users"`, `[dbo.x]`) is one name. An index is in its
-  table's schema. A key, index or foreign key names its tables and columns as
-  they were declared, however a statement spells them.
+  table's schema, but an Oracle index is its owner's, named with it (`s1.ix`)
+  when the statement names one. A key, index or foreign key names its tables and
+  columns as they were declared, however a statement spells them.
 - **Batches.** A T-SQL `GO` line ends a batch, and a batch's statements need no
   semicolons; a procedure, function, trigger or view is its batch's one
   statement. An Oracle PL/SQL unit (package, procedure, function, trigger, type)

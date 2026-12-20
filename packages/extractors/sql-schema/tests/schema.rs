@@ -713,6 +713,28 @@ COMMENT ON INDEX audit.ix IS 'audit''s';\n",
 }
 
 #[test]
+fn an_oracle_index_is_its_owner_s() {
+    // Oracle's index is its owner's, whatever its table's: s1.ix and s2.ix are two, and ix a third.
+    let (oracle, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t (a NUMBER, b NUMBER);\nCREATE INDEX s1.ix ON t (a);\nCREATE INDEX s2.ix ON t (b);
+CREATE INDEX ix ON t (a);\nDROP INDEX s2.ix;\nALTER INDEX s1.ix RENAME TO iy;\n",
+        )],
+        json!({"dialect": "oracle"}),
+    );
+    let mut names: Vec<String> = entities(&oracle)
+        .values()
+        .filter(|e| e["data"]["type"] == "index")
+        .map(|e| e["data"]["databaseName"].as_str().unwrap().to_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["IX", "S1.IY"]);
+    assert_eq!(oracle["metadata"]["notes"], json!([]));
+    assert_eq!(oracle["metadata"]["skippedCount"], 0, "{}", oracle["metadata"]["skipped"]);
+}
+
+#[test]
 fn a_statement_not_read_changes_nothing() {
     // #1483: a collated and a descending key column are a key's columns.
     let (sqlite, diagnostics) = extract(
@@ -803,6 +825,20 @@ ALTER TABLE t RENAME COLUMN a TO name;\n",
         assert!(data.contains(&expected), "{expected} in {data:?}");
     }
     assert_eq!(dangling(&postgres), Vec::<String>::new());
+    // A key on a column listed twice is a key on that column, with each occurrence's collation.
+    let (key, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE k (a TEXT, b INT, PRIMARY KEY (a COLLATE NOCASE, A COLLATE BINARY, b));\n",
+        )],
+        json!({"dialect": "sqlite"}),
+    );
+    let tables = entities(&key);
+    let primary = &tables["constraint:table%3Ak/primary-key/%5B%22a%22%2C%22b%22%5D"]["data"];
+    assert_eq!(primary["collation"], json!({"a": ["NOCASE", "BINARY"]}));
+    assert_eq!(tables["column:table%3Ak/a"]["data"]["primaryKey"], true);
+    assert_eq!(key["metadata"]["skippedCount"], 0, "{}", key["metadata"]["skipped"]);
+    assert_eq!(dangling(&key), Vec::<String>::new());
     // A column listed twice with collations, in any case where the dialect matches names so, is an expression.
     let (sqlite, _) = extract(
         &[(

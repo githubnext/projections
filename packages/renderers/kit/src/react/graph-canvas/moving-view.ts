@@ -70,6 +70,15 @@ export function keptCard(inView: readonly string[], previous: GraphFrame, target
   return inView.find(id => was.has(id))
 }
 
+/**
+ * What was drawn last as a move under way leaves it to the move that replaces it (the scope laid out again mid-move):
+ * with the cards that move's folds stand for (`folds`), which the frame drawn may not show yet, so they still open out
+ * of their fold rather than fading in where they land.
+ */
+export function drawnMidMove(last: Drawn, folds: ReadonlyMap<string, string>): Drawn {
+  return {...last, folds: new Map([...folds, ...last.folds])}
+}
+
 /** A move from one view's frame to another's: the frame it starts from, the layout it ends on, how far along it is. */
 interface Morph {
   from: GraphFrame
@@ -163,9 +172,10 @@ export function useViewChange(
   // than the move ending in a frame with the new layout drawn at rest.
   const retargeted = relaid && !anchored && !scope.rescoped && scope.key === scopeKey && morph?.to === last.transition && morph.mix < 1
   if (retargeted) {
+    const drawn = drawnMidMove(last, morph.folds)
     const stays = change?.to
-    const kept = stays !== undefined && keep(last, previous, stays, stays)
-    if (!kept) setMorph(moveFrom(previous, last))
+    const kept = stays !== undefined && keep(drawn, previous, stays, stays)
+    if (!kept) setMorph(reducedMotion ? undefined : moveFrom(previous, drawn))
   }
   if (scoped !== scope) setScope(scoped)
   const moving = morph?.to === transition && morph.mix < 1

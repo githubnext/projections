@@ -10,7 +10,7 @@ import {
 } from '../dist/graph-canvas/view-change.js'
 import {viewChangeLongestMs, viewChangeShortestMs} from '../dist/constants.js'
 import {clampZoom, heldZoom, stepZoom} from '../dist/zoom.js'
-import {foldsOf, keptCard} from '../dist/react/graph-canvas/moving-view.js'
+import {drawnMidMove, foldsOf, keptCard} from '../dist/react/graph-canvas/moving-view.js'
 
 // A change of view (a group opened, the Changes scope and All): every frame between the two views, on one clock.
 
@@ -75,6 +75,20 @@ test('the cards a fold stands for open out of its card and fold back into it on 
   }
   assert.equal(openingPresence(0), 0)
   assert.equal(openingPresence(1), 1)
+})
+
+test('laid out again before a fold has opened, the move that replaces it still opens the fold’s cards out of it', () => {
+  // Early in Changes→All, the frame drawn shows the fold but none of its cards yet; All is then laid out again.
+  const early = 0.05
+  const drawn = morphFrames(changes, all, early, folds)
+  assert.ok(!byId(drawn).has('one'), 'the fold has not opened')
+  const relaid = frame([changed, card('one', 420, -900), card('two', 420, -800)])
+  const last = {transition: undefined, target: all, bounds: {minX: 0, minY: 0}, scale: 1, folds: new Map()}
+  const moving = byId(morphFrames(drawn, relaid, 0.12, drawnMidMove(last, folds).folds))
+  for (const id of ['one', 'two']) {
+    const member = moving.get(id)
+    assert.ok(member && Math.abs(member.y - fold.y) < 200, `${id} opens out of the fold, at ${member?.y}`)
+  }
 })
 
 test('no card moves, resizes or fades in a step more than its whole change spread over the step', () => {

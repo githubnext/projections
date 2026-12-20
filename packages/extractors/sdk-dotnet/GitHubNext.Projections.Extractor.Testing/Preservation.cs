@@ -143,7 +143,7 @@ public static class Preservation
     private static JsonObject Normalize(JsonObject snapshot)
     {
         var json = snapshot.DeepClone().AsObject();
-        var ids = new Dictionary<string, string>(StringComparer.Ordinal);
+        var ids = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
         foreach (var collection in new[] { Entities, Relationships })
         {
             List<JsonObject> sorted = [.. Items(json, collection).Select(item => item.DeepClone().AsObject())];
@@ -155,11 +155,11 @@ public static class Preservation
                     throw new PreservationException(Messages.Say(
                         Messages.DuplicateId,
                         ("id", JsonSerializer.Serialize(Id(item))),
-                        ("first", first),
+                        ("first", Named(first)),
                         ("second", Named(item))));
                 }
 
-                ids[Id(item)] = Named(item);
+                ids[Id(item)] = item;
             }
 
             json[collection] = new JsonArray([.. sorted]);
@@ -175,7 +175,7 @@ public static class Preservation
             }
         }
 
-        CheckPreviousIds(json, ids);
+        CheckPreviousIds(json, new HashSet<string>(ids.Keys, StringComparer.Ordinal));
         return json;
     }
 
@@ -223,13 +223,16 @@ public static class Preservation
         var name = item["label"] is null && item["from"] is not null
             ? $"{JsonSerializer.Serialize(Text(item, "from"))} \u2192 {JsonSerializer.Serialize(Text(item, "to"))}"
             : JsonSerializer.Serialize(Text(item, "label"));
-        if (item["evidence"] is not JsonArray [JsonObject first, ..])
+        // Evidence is checked elsewhere: a malformed one names nothing, rather than failing here.
+        if (item["evidence"] is not JsonArray { Count: > 0 } evidence || evidence[0] is not JsonObject first
+            || first["source"] is not JsonValue sourceValue || !sourceValue.TryGetValue<string>(out var source))
         {
             return name;
         }
 
-        var line = first["location"]?["line"];
-        return line is null ? $"{name} ({Text(first, "source")})" : $"{name} ({Text(first, "source")}:{line.ToJsonString()})";
+        return first["location"] is JsonObject location && location["line"] is JsonValue line
+            ? $"{name} ({source}:{line.ToJsonString()})"
+            : $"{name} ({source})";
     }
 
     private static string Text(JsonObject item, string field) => item[field]?.GetValue<string>() ?? "";

@@ -76,11 +76,13 @@ export function sortedItems(entities: Items<Entity>, relationships: Items<Relati
     entities: listed(entities, 'entities') as unknown as Entity[],
     relationships: listed(relationships, 'relationships') as unknown as Relationship[],
   }
-  const seen = new Map<string, string>()
+  const seen = new Map<string, Entity | Relationship>()
   for (const item of [...sorted.entities, ...sorted.relationships]) {
     const first = seen.get(item.id)
-    if (first !== undefined) throw new RangeError(say('duplicateId', {id: quoted(item.id), first, second: itemNamed(item)}))
-    seen.set(item.id, itemNamed(item))
+    if (first !== undefined) {
+      throw new RangeError(say('duplicateId', {id: quoted(item.id), first: itemNamed(first), second: itemNamed(item)}))
+    }
+    seen.set(item.id, item)
   }
   return sorted
 }
@@ -91,10 +93,11 @@ export function sortedItems(entities: Items<Entity>, relationships: Items<Relati
  */
 function itemNamed(item: Entity | Relationship): string {
   const name = item.label === undefined && 'from' in item ? `${quoted(item.from)} \u2192 ${quoted(item.to)}` : quoted(item.label)
-  const [evidence] = item.evidence ?? []
-  if (evidence === undefined) return name
-  const line = evidence.location?.line
-  return `${name} (${evidence.source}${line === undefined ? '' : `:${line}`})`
+  // Evidence is the runner's to check: a malformed one names nothing, rather than failing here.
+  const evidence: unknown = Array.isArray(item.evidence) ? item.evidence[0] : undefined
+  if (!isObject(evidence) || typeof evidence.source !== 'string') return name
+  const line = isObject(evidence.location) ? evidence.location.line : undefined
+  return `${name} (${evidence.source}${typeof line === 'number' ? `:${line}` : ''})`
 }
 
 /**

@@ -56,12 +56,14 @@ def _named(item):
         name = "{} \u2192 {}".format(_quoted(item["from"]), _quoted(item.get("to")))
     else:
         name = _quoted(item.get("label"))
-    evidence = item.get("evidence") or []
-    if not evidence or not isinstance(evidence[0], dict):
+    # Evidence is the runner's to check: a malformed one names nothing, rather than failing here.
+    evidence = item.get("evidence")
+    first = evidence[0] if isinstance(evidence, list) and evidence else None
+    if not isinstance(first, dict) or not isinstance(first.get("source"), str):
         return name
-    first = evidence[0]
-    line = (first.get("location") or {}).get("line")
-    return "{} ({}{})".format(name, first.get("source"), "" if line is None else ":{}".format(line))
+    location = first.get("location")
+    line = location.get("line") if isinstance(location, dict) else None
+    return "{} ({}{})".format(name, first["source"], ":{}".format(line) if isinstance(line, int) else "")
 
 def extraction(entities=(), relationships=(), *, schema=None, **fields):
     """The extraction `result()` writes, without writing it.
@@ -88,8 +90,9 @@ def extraction(entities=(), relationships=(), *, schema=None, **fields):
     seen = {}
     for item in document["entities"] + document["relationships"]:
         if item["id"] in seen:
-            raise ValueError(_say("duplicate_id", id=_quoted(item["id"]), first=seen[item["id"]], second=_named(item)))
-        seen[item["id"]] = _named(item)
+            first = _named(seen[item["id"]])
+            raise ValueError(_say("duplicate_id", id=_quoted(item["id"]), first=first, second=_named(item)))
+        seen[item["id"]] = item
     for name, value in fields.items():
         name = _PYTHONIC.get(name, name)
         if name not in _OPTIONAL:

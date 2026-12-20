@@ -115,6 +115,9 @@ class ExtractionTest(unittest.TestCase):
                 call()
         # A duplicate ID names both items, so a reader can find the two declarations.
         located = {**entity, "evidence": [{"kind": "source", "source": "src/a.ts", "location": {"line": 3}}]}
+        # Malformed evidence is the runner's to report: with unique IDs, nothing here reads it.
+        for evidence in [{}, [None], [{"kind": "source", "source": "a.py", "location": 3}]]:
+            extraction(entities=[{**entity, "evidence": evidence}])
         with self.assertRaises(ValueError) as raised:
             extraction(entities=[located], relationships=[{"id": "a", "kind": "k", "from": "a", "to": "a"}])
         self.assertEqual(

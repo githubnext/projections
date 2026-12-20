@@ -132,6 +132,10 @@ test('an extraction explains what is wrong with its items', () => {
   // A duplicate ID names both items, so a reader can find the two declarations: by label, or a relationship's
   // endpoints, and where their first evidence is.
   const located = {...entity, evidence: [{kind: 'source', source: 'src/a.ts', location: {line: 3}}]}
+  // Malformed evidence is the runner's to report: with unique IDs, nothing here reads it.
+  for (const evidence of [{}, [null], [{kind: 'source', source: 'a.ts', location: 3}]]) {
+    assert.doesNotThrow(() => Reflect.apply(extraction, undefined, [{entities: [{...entity, evidence}]}]))
+  }
   assert.throws(() => extraction({entities: [located], relationships: [{id: 'a', kind: 'k', from: 'a', to: 'a'}]}), {
     message: 'Two items have the id "a": "A" (src/a.ts:3) and "a" \u2192 "a"; entities and relationships share one set of IDs',
   })

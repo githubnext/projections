@@ -1128,11 +1128,11 @@ function sortedItems(entities, relationships) {
       throw new RangeError(
         say('duplicateId', {
           id: quoted(item.id),
-          first,
+          first: itemNamed(first),
           second: itemNamed(item),
         }),
       )
-    seen.set(item.id, itemNamed(item))
+    seen.set(item.id, item)
   }
   return sorted
 }
@@ -1142,10 +1142,10 @@ function sortedItems(entities, relationships) {
  */
 function itemNamed(item) {
   const name = item.label === void 0 && 'from' in item ? `${quoted(item.from)} \u2192 ${quoted(item.to)}` : quoted(item.label)
-  const [evidence] = item.evidence ?? []
-  if (evidence === void 0) return name
-  const line = evidence.location?.line
-  return `${name} (${evidence.source}${line === void 0 ? '' : `:${line}`})`
+  const evidence = Array.isArray(item.evidence) ? item.evidence[0] : void 0
+  if (!isObject(evidence) || typeof evidence.source !== 'string') return name
+  const line = isObject(evidence.location) ? evidence.location.line : void 0
+  return `${name} (${evidence.source}${typeof line === 'number' ? `:${line}` : ''})`
 }
 /**
  * The extraction `result()` writes, without writing it: `protocolVersion` and `schema` (default `graph/v0`) filled

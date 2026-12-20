@@ -36,10 +36,11 @@ internal static class Program
             var root = Path.GetFullPath(Path.Combine(repository.GetProperty("root").GetString()!, project));
             // What to read: the built-in the extractor names, whatever the ID of the definition that runs it.
             var extractor = Environment.GetEnvironmentVariable(Constants.ExtractorVariable) ?? definition.GetProperty("extractor").GetString();
+            var gather = Environment.GetEnvironmentVariable(Constants.OutputVariable) == Constants.FactsOutput;
             var read = extractor switch
             {
                 "dotnet-public-api" => PublicApi(root, options),
-                "dotnet-di" or "efcore-schema" => await Composition.Collect(extractor, root, options, input),
+                "dotnet-di" or "efcore-schema" => await Composition.Collect(extractor, root, options, input, gather),
                 _ => throw new InvalidOperationException($"Unsupported extractor: {extractor}"),
             };
             if (read is Graph graph)

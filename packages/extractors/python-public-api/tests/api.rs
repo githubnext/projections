@@ -272,14 +272,21 @@ fn a_computed_all_is_reported_and_the_naming_rule_applies() {
     fs::write(root.join(PYPROJECT), "[project]\nname = \"dyn\"\n").unwrap();
     fs::write(
         root.join("dyn.py"),
-        "__all__ = [name for name in ('a',)]\n\ndef a():\n    pass\n\ndef _b():\n    pass\n",
+        "def a():\n    pass\n\ndef _b():\n    pass\n\n__all__ = [name for name in ('a',) if 'not-a-token']\n",
     )
     .unwrap();
     let cx = context(&root, json!({}));
     let extraction = testing::extract(&cx, collect).unwrap();
     assert_eq!(ids(&extraction), ["python:dyn", "python:dyn.a"]);
+    // Warnings reach shared summaries, so the module's own source never does: the words are the extractor's, and the
+    // path and line say where.
     let warnings = cx.warnings();
-    assert!(warnings[0].message.contains("`__all__` is computed"), "{warnings:?}");
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert_eq!(
+        warnings[0].message,
+        "`__all__` is computed, so it can't be read without running the module; its public names follow the naming rule instead"
+    );
+    assert_eq!((warnings[0].path.as_deref(), warnings[0].line), (Some("dyn.py"), Some(7)));
     fs::remove_dir_all(&root).unwrap();
 }
 

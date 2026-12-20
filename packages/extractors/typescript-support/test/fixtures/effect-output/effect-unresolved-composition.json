@@ -90,10 +90,10 @@
     ],
     "warnings": [
       {
+        "message": "The services of the value `MissingLayer` composed into a Layer didn't resolve, so the graph leaves out what it provides or requires. TypeScript reported TS2304 here",
         "path": "app.ts",
         "line": 13,
-        "code": "TS2304",
-        "message": "The services of the value `MissingLayer` composed into a Layer didn't resolve, so the graph leaves out what it provides or requires. First: Cannot find name 'MissingLayer'."
+        "code": "TS2304"
       }
     ]
   }

@@ -28,7 +28,8 @@ around one flat array of facts:
   "factsVersion": 0,
   "gatherer": {"name": "dotnet-helper", "version": "0.8.0"},
   "facts": [
-    {"kind": "efcore.entity", "id": "entity:Billing.Invoice", "clrType": "Billing.Invoice", "table": "invoices"},
+    {"kind": "efcore.table", "id": "table:[null,\"invoices\"]", "name": "invoices"},
+    {"kind": "efcore.entity", "id": "entity:Billing.Invoice", "clrType": "Billing.Invoice", "name": "Billing.Invoice", "tables": ["table:[null,\"invoices\"]"]},
     {"kind": "source.location", "of": "entity:Billing.Invoice", "path": "src/Billing/Invoice.cs", "line": 12}
   ]
 }
@@ -43,6 +44,24 @@ around one flat array of facts:
 - A reader skips kinds and keeps fields it doesn't know, so facts read and
   written back are unchanged.
 
+## Kinds
+
+| Kind                                                                                                           | What the helper reads                | Read by             |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------- |
+| `source.location`                                                                                              | where a fact's subject is written    | every extractor     |
+| `di.registration`, `di.type`                                                                                   | the application's service collection | `dotnet-di`         |
+| `efcore.table`, `efcore.column`, `efcore.key`, `efcore.index`, `efcore.check-constraint`, `efcore.foreign-key` | EF Core's relational model           | `efcore-schema`     |
+| `efcore.entity`, `efcore.property`                                                                             | EF Core's entity model               | `efcore-schema`     |
+| `api.assembly`, `api.symbol`                                                                                   | the C# compilation's public API      | `dotnet-public-api` |
+
+The relational model's kinds and the entity model's are linked by ID (an
+`efcore.property` names its `efcore.column`s), and an attribute's arguments
+(`di.type`) are typed constants, `{"type", "value"}`. `tools/sdkgen` generates
+the helper's writer types (`dotnet-support/helper/FactKinds.cs`) from the same
+schemas as the extractors' reader, and a test of the .NET SDK holds the two to
+the same kinds and fields, which is all the compatibility the format needs: the
+helper and its readers ship together.
+
 ## Reading facts in .NET
 
 The reader is `internal` source in
@@ -53,7 +72,7 @@ read. Code looks facts up by kind or by ID, and `Write` gives every fact back as
 JSON, unchanged:
 
 ```csharp
-var facts = Facts.Read(json, SharedFacts.Kinds);
+var facts = Facts.Read(json, EfCoreFacts.Kinds);
 foreach (var location in facts.OfKind<SourceLocation>())
 {
     var subject = facts.ById(location.Of);

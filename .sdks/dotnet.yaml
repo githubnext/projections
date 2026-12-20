@@ -25,3 +25,5 @@ driver:
     cwd: packages/extractors/sdk-dotnet
   run: {argv: [dotnet, '{out}/driver/GitHubNext.Projections.Extractor.Conformance.dll'], cwd: packages/extractors/sdk-dotnet}
 tiers: [core, paths-and-processes, generated-values, tokens, pipeline]
+# The built-ins check reads a library, an entry and a conformance test in this language with this.
+gate: tools/scripts/check-built-ins/languages/csharp.mjs

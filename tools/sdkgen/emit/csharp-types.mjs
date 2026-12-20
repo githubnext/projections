@@ -24,7 +24,7 @@ const xml = text =>
 export const summary = (text, indent) => [`${indent}/// <summary>`, ...commented(xml(text), `${indent}/// `), `${indent}/// </summary>`]
 
 /** A type's C# spelling, without the `?` an absent field adds: a named enum is a string, as every enum is. */
-function csharpType(type, enums) {
+export function csharpType(type, enums) {
   switch (type.kind) {
     case 'string':
     case 'enum':

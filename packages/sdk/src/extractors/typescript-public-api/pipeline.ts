@@ -19,6 +19,7 @@ import {
   slash,
   sort,
   toleratedErrors,
+  toleratedErrorsText,
   toleratedWarning,
   apiEntries,
   wildcardReporters,
@@ -261,9 +262,9 @@ function judged(api: Api, context: ApiContext): Warned<Extraction> {
   }
   const warnings: Diagnostic[] = []
   if (project.errors.length) {
-    const limitation = toleratedErrors(project.root, project.errors)
-    process.stderr.write(`Warning: ${limitation}\n`)
-    limitations.push(limitation)
+    // The run's log has TypeScript's messages; what may be shared names only where each error is and its code.
+    process.stderr.write(`Warning: ${toleratedErrorsText(project.root, project.errors)}\n`)
+    limitations.push(toleratedErrors(project.root, project.errors))
     warnings.push(toleratedWarning(project.root, project.errors))
   }
   const metadata: Record<string, Json> = {

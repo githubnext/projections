@@ -211,7 +211,7 @@ export const gates: Gate[] = [
     // The base revision is what pending may only shrink from.
     plan: context => ({
       commands: [
-        {argv: ['node', '--test', 'tools/scripts/check-built-ins.test.mjs']},
+        {argv: ['node', '--test', 'tools/scripts/check-built-ins.test.mjs', 'tools/scripts/check-built-ins-csharp.test.mjs']},
         {argv: ['node', 'tools/scripts/check-built-ins.mjs', ...(context.base ? ['--base', context.base] : [])]},
       ],
     }),

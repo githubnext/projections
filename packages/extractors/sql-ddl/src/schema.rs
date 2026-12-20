@@ -56,6 +56,9 @@ pub struct Column {
     pub origin: Origin,
     /// Its type, as the parser reads it.
     pub data_type: DataType,
+    /// Where its type was last set, when a statement after the one that declared it changed it (`ALTER COLUMN ...
+    /// TYPE`, MySQL's `MODIFY` and `CHANGE`).
+    pub retyped: Option<Origin>,
     pub nullable: bool,
     pub primary_key: bool,
     pub default: Option<Default>,
@@ -65,6 +68,13 @@ pub struct Column {
     pub options: Map<String, Value>,
     /// The comments beside it in its table's list: on the lines above it, and after it on its own line.
     pub comments: Vec<String>,
+}
+
+impl Column {
+    /// Where its current type was set: where it was last changed, else where the column was declared.
+    pub fn type_origin(&self) -> &Origin {
+        self.retyped.as_ref().unwrap_or(&self.origin)
+    }
 }
 
 /// A key, index or check: `primary-key`, `unique`, `index`, `check` or `exclusion`.

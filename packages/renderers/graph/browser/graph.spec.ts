@@ -341,3 +341,32 @@ test('a label cut short carries its whole text, the text its font was chosen by'
     expect(await text.textContent()).toContain('…')
   }
 })
+
+test("identical changes are drawn as the comparison groups them, each group's card with what its members share", async ({page}) => {
+  const cards = (renderer: Awaited<ReturnType<typeof openStage>>) => renderer.frame.locator('.graph-node[data-entity-id^="pk-same:"]')
+  const jobs = (renderer: Awaited<ReturnType<typeof openStage>>, prefix: string) =>
+    renderer.frame.locator(`.graph-node[data-entity-id^="${prefix}"]`)
+  // In the Changes scope, the default comparator's group of the twelve jobs that gain the same timeout is one card that
+  // counts them and opens in place.
+  const changes = {query: '', changesOnly: true, ids: null}
+  const grouped = await openStage(page, harnessInspector(), {scenario: 'graph/identical-timeouts', comparisonMode: 'diff'})
+  await grouped.filter(changes)
+  await expect(cards(grouped)).toHaveCount(1)
+  await expect(cards(grouped)).toContainText('12 jobs modified')
+  await expect(jobs(grouped, 'job:lint-')).toHaveCount(0)
+  // A job that gains another timeout, and two whose timeouts move from different values, stay changes of their own.
+  await expect(jobs(grouped, 'job:e2e')).toHaveCount(1)
+  await expect(jobs(grouped, 'job:deploy-')).toHaveCount(2)
+  await cards(grouped).click()
+  await expect(jobs(grouped, 'job:lint-')).toHaveCount(6)
+
+  // A comparator file splits them by what they run: the kit's own rule would draw one card, so two are the comparison's.
+  const split = await openStage(page, harnessInspector(), {scenario: 'graph/identical-timeouts-by-task', comparisonMode: 'diff'})
+  await split.filter(changes)
+  await expect(cards(split)).toHaveCount(2)
+  for (const task of ['lint', 'test']) {
+    const group = cards(split).filter({hasText: `The ${task} jobs now time out after 15 minutes.`})
+    await expect(group).toHaveCount(1)
+    await expect(group).toContainText('6 jobs modified')
+  }
+})

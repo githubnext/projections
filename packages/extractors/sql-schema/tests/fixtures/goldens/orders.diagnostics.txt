@@ -1,0 +1,3 @@
+migrations/002_add_notes.sql:9: columns customers.tier and 1 more have type varchr, which PostgreSQL doesn't have and the files don't declare: a typo, or a type the database has from elsewhere (name it in inputs.types)
+migrations/002_add_notes.sql:7: column orders.colum has type oops, which PostgreSQL doesn't have and the files don't declare: a typo, or a type the database has from elsewhere (name it in inputs.types)
+migrations/002_add_notes.sql:1: not a schema statement Projections reads (DO): DO $$ BEGIN

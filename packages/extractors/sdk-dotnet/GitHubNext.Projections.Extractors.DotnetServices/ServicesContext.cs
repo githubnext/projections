@@ -160,9 +160,11 @@ public sealed class ServicesContext
     /// <param name="id">The entity's ID.</param>
     public void Remove(string id)
     {
-        foreach (var registration in _registered.Where(registered => registered.Service == id).Select(registered => registered.Id).ToList())
+        // The entity, and, for a service, its registrations: each collection is filtered once.
+        var removed = new HashSet<string>(StringComparer.Ordinal) { id };
+        foreach (var registered in _registered.Where(registered => registered.Service == id))
         {
-            Remove(registration);
+            removed.Add(registered.Id);
         }
 
         if (_ordinals.Remove(id))
@@ -173,12 +175,11 @@ public sealed class ServicesContext
             }
         }
 
-        _drawn.Remove(id);
-        _entities.RemoveAll(entity => entity.Id == id);
-        _relationships.RemoveAll(relationship => relationship.From == id || relationship.To == id);
-        foreach (var registered in _registered.Where(registered => registered.Id == id).ToList())
+        _drawn.ExceptWith(removed);
+        _entities.RemoveAll(entity => removed.Contains(entity.Id));
+        _relationships.RemoveAll(relationship => removed.Contains(relationship.From) || removed.Contains(relationship.To));
+        foreach (var registered in _registered.Where(registered => removed.Contains(registered.Id)))
         {
-            _registered.Remove(registered);
             if (_served.TryGetValue(registered.Service, out var count) && --count == 0)
             {
                 _served.Remove(registered.Service);
@@ -188,6 +189,8 @@ public sealed class ServicesContext
                 _served[registered.Service] = count;
             }
         }
+
+        _registered.RemoveAll(registered => removed.Contains(registered.Id));
     }
 
     /// <summary>

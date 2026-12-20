@@ -169,7 +169,14 @@ pub fn dumped(cx: &Context, top: &str, dir: &str, swift: &str) -> Result<Manifes
         ])
         .chain(["dump-package".to_owned()])
         .collect();
-    let document = run(cx, &package, argv, None, BTreeMap::new())?;
+    let document = run(
+        cx,
+        &package,
+        argv,
+        None,
+        BTreeMap::new(),
+        Some("Evaluating the Swift package's manifest"),
+    )?;
     dump::read(&document).with_context(|| format!("`swift package dump-package` for {}", join(dir, MANIFEST)))
 }
 

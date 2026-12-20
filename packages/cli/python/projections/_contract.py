@@ -55,7 +55,7 @@ MESSAGES = {
     # Said when an item lacks a field its kind of item needs, or has one that is not a string.
     "item_needs_field": "The {item} {id} needs {field}, a string",
     # Said when two items share an ID.
-    "duplicate_id": "Two items have the id {id}; entities and relationships share one set of IDs",
+    "duplicate_id": "Two items have the id {id}: {first} and {second}; entities and relationships share one set of IDs",
     # Said when the extraction names something other than a domain schema.
     "schema_not_domain": "schema must name a domain schema, such as {defaultSchema}, not {schema}",
     # Said when the extraction has a field the protocol does not define.

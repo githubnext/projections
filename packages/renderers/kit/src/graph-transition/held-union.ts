@@ -3,7 +3,7 @@
 import type {Point} from '../edge-arrows.js'
 import type {GraphLayout} from '../layout.js'
 import type {GraphFrame} from '../graph-transition.js'
-import {followEndpoints} from '../splines.js'
+import {followEndpoints} from '../follow-endpoints.js'
 import {heldUnionAttempts, heldUnionMost} from '../constants.js'
 import {heldCrossings, heldRoutesCross, heldRoutesOverlap, heldSamples, type MoveWindow} from './held-crossings.js'
 import {heldLinesClash, heldLinesDrawn, heldLinesSettled, heldRoutes, mergeLines} from './held-routes.js'

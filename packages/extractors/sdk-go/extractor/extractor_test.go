@@ -483,3 +483,18 @@ func TestAnErrorHoldingANilFailureHasTheSharedSummary(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeNamesBothItemsThatShareAnID(t *testing.T) {
+	// A duplicate ID names both items, so a reader can find the two declarations: by label, or a relationship's
+	// endpoints, and where their first evidence is.
+	_, err := Normalize(Extraction{
+		Schema: "graph/v0",
+		Entities: []Entity{{ID: "a", Kind: "k", Label: "A",
+			Evidence: []Evidence{{Kind: "source", Source: "src/a.ts", Location: &Location{Line: 3}}}}},
+		Relationships: []Relationship{{ID: "a", Kind: "k", From: "a", To: "a"}},
+	})
+	want := "Two items have the id \"a\": \"A\" (src/a.ts:3) and \"a\" \u2192 \"a\"; entities and relationships share one set of IDs"
+	if err == nil || err.Error() != want {
+		t.Fatalf("got %v, want %q", err, want)
+	}
+}

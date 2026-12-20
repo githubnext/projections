@@ -300,7 +300,8 @@ export const checkDescriptions: Record<CheckId, string> = {
   'link-routes':
     'Every link a renderer routes between cards (marked data-projections-route, as the kit\'s graph canvas marks every relationship it draws) goes around the cards in its way. When no route around them exists, the renderer draws the one that overlaps them least and marks it data-projections-route="crossing", naming the cards in data-projections-route-crosses, and this check reports it. Checked at full width in the diff and at the end of the animation; skipped for a renderer that routes no links.',
   'link-shape':
-    'Advice: every link a renderer routes between cards (data-projections-route) is drawn square, read ' +
+    'Advice, failing for a renderer that routes square: every link a renderer routes between cards ' +
+    '(data-projections-route) is drawn square, read ' +
     "from its path data: horizontal and vertical runs joined by quarter turns of 20px (the kit's `routeRadius`), " +
     "smaller only where a turn meets the next, the route's start or its straight lead-in. A sideways shift under two " +
     'turns is a brief S: two matching bends and a slant of at most 10px, no longer than two turns (`briefSpline`). ' +
@@ -308,7 +309,11 @@ export const checkDescriptions: Record<CheckId, string> = {
     'the page, a turn of any other radius and a kink (a join where the tangents either side differ: a corner without ' +
     'a turn, or a turn entered or left across its tangent). A jog under a pixel across, which path data rounded to ' +
     'hundredths draws as short straight pieces, passes. Checked at full width in the diff and at the end of the ' +
-    'animation; skipped for a renderer that routes no links.',
+    'animation, and in every frame drawn while a switch between the Changes scope and All moves the picture, both ' +
+    'ways, where the renderer takes the scope; skipped for a renderer that routes no links. A renderer whose links ' +
+    'are all square at rest routes square, so a link that leaves its shape while it moves (a route blended point by ' +
+    "point into a diagonal) fails rather than advises: the kit's `morphRoute` and `followEndpoints` keep square " +
+    'routes square, and `routesMorph` says when one must be redrawn instead (`redrawPresence`).',
   'link-craft':
     'Every link a renderer routes between cards (data-projections-route) runs straight for at least 8px into its ' +
     'arrowhead, so it never bends right behind the head, and keeps clear of the boundaries round cards ' +

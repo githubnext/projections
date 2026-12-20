@@ -78,6 +78,15 @@ whole error is, and `fail` shares a reason.
 - The built-ins (Rust, the Go helpers and the C# .NET built-ins) opt into
   sharing their messages, which are Projections' own; turning their user-facing
   errors into `fail` summaries is gradual work per built-in.
+- A `purpose` is authored text too: every SDK's tool runner takes an optional
+  one, what the extractor was doing, in its author's words, and the summary
+  leads with it in either mode, once
+  (`Building the application failed: npm exited with exit code 1`). Its author
+  keeps tool output and secrets out of it.
+- Every SDK has that tool runner (TypeScript's and Python's `Request.run`,
+  Rust's `Context::run`, Go's `Request.Run`, .NET's `Request.Run`): an argument
+  list, never a shell, with the same environment, trust and output bounds, whose
+  failure the summary names in the SDK's words.
 
 ## Rejected alternatives
 

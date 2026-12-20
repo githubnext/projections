@@ -85,17 +85,55 @@ when the application names exactly one database family. It reads the family from
 a database driver in `package.json` dependencies, a `Gemfile`, requirements,
 `pyproject.toml`, `go.mod`, a Maven or Gradle build, or a .NET project, or from
 a Prisma datasource's `provider`. npm's `devDependencies`, and manifests in
-test, fixture, example and vendored directories, don't count. A second database
-(SQLite for tests in a `Gemfile`), or one it doesn't read (H2, CockroachDB),
-leaves the dialect to the files' syntax.
+test, fixture, example and vendored directories (named in any case, so `Tests/`
+as well as `tests/`), don't count. A second database (SQLite for tests in a
+`Gemfile`), or one it doesn't read (H2, CockroachDB), leaves the dialect to the
+files' syntax. It reads each manifest past a UTF-8 byte order mark, and
+evaluates nothing a build tool would:
+
+- **.NET.** Each `<PackageReference>` element's `Include` attribute (found by
+  its exact name, wherever it is, so `IncludeAssets` isn't it) names each of its
+  `;`-separated packages. A package ID counts in any case, as a driver's ID or
+  one under it (`Npgsql` and `Npgsql.EntityFrameworkCore.PostgreSQL`, not
+  `NpgsqlFakeTool`). A later `Remove` in the same project file removes a
+  package. An item, or its `ItemGroup`, whose `Condition` is literally false
+  (`false` or `'false'`, XML references such as `&apos;` decoded) doesn't count;
+  any other condition isn't evaluated, so the item counts. `Update` items and
+  central `PackageVersion` pins reference nothing.
+- **Maven.** Only direct dependencies count: each `<dependency>` directly under
+  the project's `<dependencies>`. `dependencyManagement`, the build's plugins
+  and their dependencies, and profiles don't count, neither for a family nor
+  against one, since whether a profile is active isn't known. Comments and CDATA
+  sections are left out. A coordinate counts only when its group and artifact
+  are exactly a driver's (`org.postgresql:postgresql`, Oracle's `ojdbc11`), so a
+  BOM such as `postgresql-bom` isn't one. Gradle coordinates match the same way,
+  and its `buildscript` block and `classpath` declarations (the build's own
+  tooling) don't count.
+- **Python.** Names are compared as PyPI normalizes them (`psycopg2__binary` is
+  `psycopg2-binary`), and a line names a package only when the name ends at the
+  line's end, a space, extras, a version, markers or `@`, so options, URLs and
+  paths (`psycopg/`) name none. Poetry dependencies marked `optional = true`
+  don't count. A requirements file (`requirements*.txt`, or a `.txt` under a
+  `requirements` directory) counts unless its name, or a directory between it
+  and its `requirements` directory, marks it as something other than the
+  application's runtime: one of its `-`, `_` and `.`-separated words is `dev`,
+  `develop`, `development`, `test`, `tests`, `testing`, `ci`, `docs`, `doc`,
+  `lint`, `typing`, `types`, `constraints` or `local`. So `requirements.txt`,
+  `requirements-prod.txt` and `requirements/base.txt` count, and
+  `requirements-dev.txt`, `requirements/test.txt` and `constraints.txt` don't.
 
 Each dialect's own rules apply:
 
 - **Names.** PostgreSQL folds an unquoted name to lower case and Oracle to upper
   case, as they store them; a quoted name keeps its case. SQL Server and SQLite
   match table names in any case, and they and MySQL match column and constraint
-  names in any case. PostgreSQL's `public.` and SQL Server's `dbo.` are left out
-  of names; another schema's are kept.
+  names in any case. Each dialect's own default schema is left out of names:
+  PostgreSQL's `public.`, and SQL Server's `dbo.` and SQLite's `main.` in any
+  case; another schema is kept, `dbo.` in PostgreSQL among them. A quoted name
+  with a dot in it (`"main.users"`, `[dbo.x]`) is one name. An index is in its
+  table's schema, but an Oracle index is its owner's, named with it (`s1.ix`)
+  when the statement names one. A key, index or foreign key names its tables and
+  columns as they were declared, however a statement spells them.
 - **Batches.** A T-SQL `GO` line ends a batch, and a batch's statements need no
   semicolons; a procedure, function, trigger or view is its batch's one
   statement. An Oracle PL/SQL unit (package, procedure, function, trigger, type)
@@ -115,7 +153,9 @@ Each dialect's own rules apply:
 
 ## What it applies
 
-Each statement is parsed on its own and applied to the schema so far:
+Each statement is parsed on its own and applied to the schema so far, whole or
+not at all: a statement with a part it doesn't read is listed as not read and
+changes nothing.
 
 - `CREATE TABLE` with its columns (type, `NULL`/`NOT NULL`, `DEFAULT`,
   `PRIMARY KEY`, `UNIQUE`, `REFERENCES`, `CHECK`, `COLLATE`, `COMMENT`,
@@ -130,7 +170,8 @@ Each statement is parsed on its own and applied to the schema so far:
   key, rename constraints and the table. Keys to a renamed table or column
   follow it, and a dropped column takes its indexes and keys with it.
 - `CREATE INDEX` (unique, partial, expression, `USING`, `INCLUDE`, per-column
-  order), `ALTER INDEX ... RENAME`, `DROP INDEX`.
+  order and collation), `ALTER INDEX ... RENAME`, `DROP INDEX`. A key's columns
+  may have an order and a collation too.
 - `CREATE VIEW` and `CREATE MATERIALIZED VIEW` as `view` entities with their
   `definition`; `DROP VIEW`.
 - `CREATE TYPE ... AS ENUM`, `ALTER TYPE ... ADD VALUE` (with `BEFORE`/`AFTER`),
@@ -187,8 +228,9 @@ Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
 ## What the extraction contains
 
 - `table` and `view`: `table:customers`, `view:active_products`, a name in
-  another schema kept whole (`table:audit.events`); PostgreSQL's `public.` is
-  left out. Data: the table's `comment`, `charset`, `collation`, `temporary`,
+  another schema kept whole (`table:audit.events`); the dialect's own default
+  schema (PostgreSQL's `public.`, SQL Server's `dbo.`, SQLite's `main.`) is left
+  out. Data: the table's `comment`, `charset`, `collation`, `temporary`,
   `unlogged`, `withoutRowid`, `strict` and other `options` as written; a view's
   `definition` and `materialized`.
 - `column`: `column:table%3Acustomers/email`. Data: `table`, `type` (the SQL
@@ -202,9 +244,10 @@ Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
   unnamed one by its expression or columns. Data: `table`, `type`
   (`primary-key`, `unique`, `index`, `check`, `exclusion` or `foreign-key`),
   `columns`, `databaseName`, and `expression`, `where`, `using`, `include`,
-  `order`, `opclass`, `length`, `indexType`, `nullsNotDistinct`, `deferrable`
-  and `notValid` as declared; a foreign key's `target`, `references`, `onDelete`
-  and `onUpdate` (`cascade`, `set null`, `restrict`, ...).
+  `order`, `collation`, `opclass`, `length`, `indexType`, `nullsNotDistinct`,
+  `deferrable` and `notValid` as declared; a foreign key's `target`,
+  `references`, `onDelete` and `onUpdate` (`cascade`, `set null`, `restrict`,
+  ...).
 - Relationships: `contains`, `constrains`, `references`, `foreign-key` and
   `enum-type`.
 - `metadata`: `authority`, `dialect` (its `name`, whether it was `detected`, the

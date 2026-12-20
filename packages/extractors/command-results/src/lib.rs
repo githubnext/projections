@@ -193,7 +193,7 @@ pub fn check_output(id: &str, output: &str) -> Result<()> {
 /// a command that exits nonzero or can't start is an error, and its stderr is a diagnostic.
 pub fn run(cx: &Context, command: &Command) -> Result<String> {
     let environment = ENVIRONMENT.map(|(name, value)| (name.to_owned(), value.to_owned()));
-    let output = execute(cx, cx.root(), command.argv.clone(), None, BTreeMap::from(environment), true)?;
+    let output = execute(cx, cx.root(), command.argv.clone(), None, BTreeMap::from(environment), true, None)?;
     check_output(&command.id, &output)?;
     Ok(output)
 }

@@ -190,7 +190,7 @@ Said when a warning or failure detail is neither a message nor an object with on
 ### `contract::messages::DUPLICATE_ID`
 
 ```rust
-pub const DUPLICATE_ID: &str = "Two items have the id {id}; entities and relationships share one set of IDs"
+pub const DUPLICATE_ID: &str = "Two items have the id {id}: {first} and {second}; entities and relationships share one set of IDs"
 ```
 
 Said when two items share an ID.
@@ -589,16 +589,17 @@ The ID of an item of `kind`: `<kind>:` and its percent-encoded `parts`, joined w
 ### `execute`
 
 ```rust
-pub fn execute(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>, overrides: BTreeMap<String, String>, requires_trust: bool) -> Result<String>
+pub fn execute(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>, overrides: BTreeMap<String, String>, requires_trust: bool, purpose: Option<&str>) -> Result<String>
 ```
 
 Runs a tool with the base environment, the definition's granted variables and
 `overrides`, after checking trust when `requires_trust`, and returns its stdout.
+A failure's summary leads with `purpose`, as `Context::run`'s does.
 
 ### `execute_reporting`
 
 ```rust
-pub fn execute_reporting(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>, overrides: BTreeMap<String, String>, requires_trust: bool) -> Result<String>
+pub fn execute_reporting(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>, overrides: BTreeMap<String, String>, requires_trust: bool, purpose: Option<&str>) -> Result<String>
 ```
 
 `execute` without its generic tool-installation advice, for helpers whose own
@@ -1057,7 +1058,7 @@ valid `status`, `correspondence` or `varied`.
 ### `run`
 
 ```rust
-pub fn run(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>, environment: BTreeMap<String, String>) -> Result<Value>
+pub fn run(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>, environment: BTreeMap<String, String>, purpose: Option<&str>) -> Result<Value>
 ```
 
 `execute` for a tool that writes JSON, parsed by the Engine.
@@ -1372,7 +1373,7 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | `DIAGNOSTIC_FIELD_NOT_STRING` | `pub const DIAGNOSTIC_FIELD_NOT_STRING: &str = "{label}'s {field} must be a string, not {value}"` | Said when a diagnostic's path or code is not a string. |
 | `DIAGNOSTIC_NEEDS_MESSAGE` | `pub const DIAGNOSTIC_NEEDS_MESSAGE: &str = "{label} needs a message, a nonempty string, not {message}"` | Said when a diagnostic's message is not a nonempty string. |
 | `DIAGNOSTIC_NOT_OBJECT` | `pub const DIAGNOSTIC_NOT_OBJECT: &str = "{label} must be a string or an object with a message, not {kind}"` | Said when a warning or failure detail is neither a message nor an object with one. |
-| `DUPLICATE_ID` | `pub const DUPLICATE_ID: &str = "Two items have the id {id}; entities and relationships share one set of IDs"` | Said when two items share an ID. |
+| `DUPLICATE_ID` | `pub const DUPLICATE_ID: &str = "Two items have the id {id}: {first} and {second}; entities and relationships share one set of IDs"` | Said when two items share an ID. |
 | `EXTENSION_AMBIGUOUS_PREVIOUS_ID` | `pub const EXTENSION_AMBIGUOUS_PREVIOUS_ID: &str = "Ambiguous previous ID {id}"` | Said when an extraction the harness reads claims an ID it has as a previous ID, or entities and relationships claim one previous ID. |
 | `EXTENSION_CHANGED_ITEM` | `pub const EXTENSION_CHANGED_ITEM: &str = "The extension changed built-in item {id}"` | Said when an extension's extraction has an item of the built-in's, changed. |
 | `EXTENSION_CHANGED_SCHEMA` | `pub const EXTENSION_CHANGED_SCHEMA: &str = "The extension changed the built-in schema"` | Said when an extension's extraction has another schema than the built-in's. |
@@ -1902,7 +1903,7 @@ same whoever starts it.
 | `request` | `pub fn request(&self) -> &Value` | The request, with its repository root canonicalized. |
 | `require_trust` | `pub fn require_trust(&self) -> Result<()>` | Fails unless the invocation is trusted; call it immediately before running ecosystem tools or repository code. |
 | `root` | `pub fn root(&self) -> &Path` | The project's directory in the examined revision, canonicalized: in a temporary materialization, a workspace or the user's checkout read in place. It is the revision's root unless the definition belongs to a nested project (`repository.project`). |
-| `run` | `pub fn run(&self, cwd: &Path, argv: &[String], stdin: Option<&str>, environment: &BTreeMap<String, String>) -> Result<Output>` | Runs a tool without a shell and records its stderr as a diagnostic. Its stdout is bounded by `Context::max_tool_output`. |
+| `run` | `pub fn run(&self, cwd: &Path, argv: &[String], stdin: Option<&str>, environment: &BTreeMap<String, String>, purpose: Option<&str>) -> Result<Output>` | Runs a tool without a shell and records its stderr as a diagnostic. Its stdout is bounded by `Context::max_tool_output`. When it fails, the failure's summary leads with `purpose`, what the extractor was doing, in your words, in either `crate::Summaries` mode (`Some("Reading the project's packages")` gives `Reading the project's packages failed: npm exited with exit code 1`; a blank one is none). You are responsible for it holding no tool output and no secret: the summary is shared beyond the run's log. The error is still the tool's (`crate::Failure`, `crate::TooMuchOutput`), with the purpose as its context. |
 | `scope` | `pub fn scope(&self) -> Option<&[String]>` | The declared scope, when the runner enforces one: repository-relative files and directories. Files outside it aren't listed and can't be read. |
 | `subject_exists` | `pub fn subject_exists(&self, relative: &str) -> Result<bool>` | Whether `relative`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), exists at the examined revision. One that doesn't is recorded as a missing input, as `Context::input_exists` records it; when every anchor checked is missing, `Context::finish` marks the extraction absent, and present when any exists. Check auxiliary inputs, whose absence leaves the subject in place, with `Context::input_exists`. |
 | `subject_found` | `pub fn subject_found(&self, anchor: &str, exists: bool)` | Records `anchor`, an anchor of the subject the extractor checked itself (with matching rules neither `Context::subject_exists` nor `Context::subject_matches` has, such as Node's subpath patterns), as they record theirs: as a missing input when it doesn't `exist`, and toward the extraction's `presence` (`Context::finish`). Check that `anchor` is one the extractor may read first, as they do. |
@@ -2092,8 +2093,8 @@ it knows where. Return it with `fail`; `crate::serve` writes it as the failure r
 | `first` | `pub first: Option<Diagnostic>` |  |
 | `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. |
 | `json` | `pub fn json(&self) -> Value` | Its JSON, the failure report's `failure`. |
-| `of` | `pub fn of(error: &Error) -> Self` | The failure `error` reports, sharing its messages (`Summaries::Messages`): the `Failed` in its chain, else one whose summary is the chain's own messages, where a tool that failed (`crate::Failure`) says only that it failed, not what it wrote, which stays on stderr. Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words. |
-| `summarized` | `pub fn summarized(error: &Error, summaries: Summaries) -> Self` | The failure `error` reports, its summary as `summaries` says: the `Failed` in its chain whichever it is. |
+| `of` | `pub fn of(error: &Error) -> Self` | The failure `error` reports, sharing its messages (`Summaries::Messages`): the `Failed` in its chain, else one whose summary is the chain's own messages, where a tool that failed (`crate::Failure`) says only that it failed, not what it wrote, which stays on stderr. Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words. The `purpose` a failed tool's runner was given leads it (`Failed::summarized`). |
+| `summarized` | `pub fn summarized(error: &Error, summaries: Summaries) -> Self` | The failure `error` reports, its summary as `summaries` says: the `Failed` in its chain whichever it is. Either way, the `purpose` a failed tool's runner was given (`crate::Context::run`) leads it, once: `Reading the packages failed: npm exited with exit code 1`. |
 | `summary` | `pub summary: String` |  |
 
 ### `Failure`

@@ -378,7 +378,7 @@ pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Valu
         program.to_string_lossy().into_owned(),
     ];
     let output = cx
-        .run(cx.root(), &argv, Some(&request), &environment)
+        .run(cx.root(), &argv, Some(&request), &environment, None)
         .map_err(|error| program_failure(cx, contract.id, &executable, error))?;
     let mut value = parse_json(&output.stdout).with_context(|| format!("The {} program did not write an extraction", contract.id))?;
     if let Some(object) = value.as_object_mut() {

@@ -164,21 +164,39 @@ func Normalize(e Extraction) (Extraction, error) {
 	}
 	slices.SortStableFunc(e.Entities, func(a, b Entity) int { return CompareUTF16(a.ID, b.ID) })
 	slices.SortStableFunc(e.Relationships, func(a, b Relationship) int { return CompareUTF16(a.ID, b.ID) })
-	seen := map[string]bool{}
-	var ids []string
+	seen := map[string]string{}
+	type named struct{ id, name string }
+	var items []named
 	for _, entity := range e.Entities {
-		ids = append(ids, entity.ID)
+		items = append(items, named{entity.ID, itemNamed(quoted(entity.Label), entity.Evidence)})
 	}
 	for _, relationship := range e.Relationships {
-		ids = append(ids, relationship.ID)
-	}
-	for _, id := range ids {
-		if seen[id] {
-			return e, errors.New(say(messageDuplicateId, "id", quoted(id)))
+		name := quoted(relationship.Label)
+		if relationship.Label == "" {
+			name = quoted(relationship.From) + " \u2192 " + quoted(relationship.To)
 		}
-		seen[id] = true
+		items = append(items, named{relationship.ID, itemNamed(name, relationship.Evidence)})
+	}
+	for _, item := range items {
+		if first, ok := seen[item.id]; ok {
+			return e, errors.New(say(messageDuplicateId, "id", quoted(item.id), "first", first, "second", item.name))
+		}
+		seen[item.id] = item.name
 	}
 	return e, nil
+}
+
+// itemNamed is an item as a duplicate ID's message names it, as the Engine does: its name, and where its first
+// evidence is.
+func itemNamed(name string, evidence []Evidence) string {
+	if len(evidence) == 0 {
+		return name
+	}
+	first := evidence[0]
+	if first.Location == nil {
+		return fmt.Sprintf("%s (%s)", name, first.Source)
+	}
+	return fmt.Sprintf("%s (%s:%d)", name, first.Source, first.Location.Line)
 }
 
 // Write writes the normalized extraction to w as JSON, and returns it. A value JSON can't hold (a non-finite number,

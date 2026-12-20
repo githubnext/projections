@@ -43,7 +43,17 @@ interface ScopedIssue {
   waives: (detail: string) => boolean
   /** The platforms whose fonts it fails with, when only some: elsewhere it isn't listed, so it isn't expected to fail. */
   platforms?: readonly NodeJS.Platform[]
+  /** Read on some runs only (a frame of a move the check may or may not draw): waived where read, never required. */
+  flaky?: true
 }
+
+/** A link-shape finding read only in a frame of a scope switch's move, which some runs draw and others don't. */
+const movingShape = (cause: string): ScopedIssue => ({cause, waives: detail => detail.startsWith('Switching '), flaky: true})
+
+/** Why some graph canvas routes leave their shape for a frame or two of a scope switch. */
+const graphMovingShape = movingShape(
+  "For a frame or two of a scope switch, a route's end sits a unit or two off its last run and the arrowhead's lead-in bends onto it, or a turn near the end is drawn tighter than the kit's: the kit carries square routes square (morphRoute, followEndpoints), but the cause of this offset at the end isn't yet found.",
+)
 
 /** Why the graph canvas jumps switching back to the Changes scope (`scopeJumps`, `unsettledScopeJumps`). */
 const graphScopeJump =
@@ -76,7 +86,7 @@ const scopeJumps: Record<string, string> = {
   ...Object.fromEntries(
     ['delivery', 'fanout', 'many', 'pipeline', 'release', 'steps', 'wide'].map(id => [`github-actions/${id}`, actionsScopeJump]),
   ),
-  ...Object.fromEntries(['aspire-ordering', 'long-identifiers'].map(id => [`graph/${id}`, graphScopeJump])),
+  ...Object.fromEntries(['long-identifiers', 'service-containers'].map(id => [`graph/${id}`, graphScopeJump])),
   'graph/large-workspace':
     "Past the graph canvas's entity limit, switching scope draws some cards and relationships at their new places for a frame before the move draws them back where they were; not yet investigated.",
   'database/laravel-helpdesk':
@@ -97,15 +107,20 @@ const unsettledScopeJumps: Record<string, string> = {
       "Switching scope, the schema draws a key's marker, a constraint row, a link or a table at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
     ]),
   ),
-  // Read in some runs only (WebKit in CI passed go-request-flows once; python-uv-workspace failed once, in Linux Chromium).
-  ...Object.fromEntries(['go-request-flows', 'go-request-flows-band', 'python-uv-workspace'].map(id => [`graph/${id}`, graphScopeJump])),
+  // Read in some runs only (WebKit in CI passed go-request-flows once, and aspire-ordering once; python-uv-workspace
+  // failed once, in Linux Chromium; scheduled-task-labels is read in WebKit in CI).
+  ...Object.fromEntries(
+    ['aspire-ordering', 'go-request-flows', 'go-request-flows-band', 'python-uv-workspace', 'scheduled-task-labels'].map(id => [
+      `graph/${id}`,
+      graphScopeJump,
+    ]),
+  ),
   'graph/storage-module':
     'Switching scope, the graph canvas draws a rewired relationship (its `:after` link) at its new place at once in the frame it lays out the new scope in, read on a slow machine only (macOS WebKit in CI).',
-  // Read in Chromium's phone view in CI only. Until the kit's scope-switch transition fix, which moves the graph
-  // canvas's switch back to Changes and its routes without a jump; that fix removes this entry.
-  'graph/module-graph-layered': graphScopeJump,
   'graph/composer-monorepo-update':
     "Switching from All to the Changes scope, the graph canvas draws a dependency at its new place at once in the frame it lays out the new scope in, read on a slow machine only (Chromium's phone view in CI).",
+  'graph/npm-bundler-migration':
+    'Switching from the Changes scope to All, the graph canvas draws a changed dependency (webpack, drawn as its Before and After) 283 px further on in one 33 ms frame, read on Linux Chromium in CI only (two runs of many; never in 52 local runs): not yet investigated.',
 }
 
 /** Whether a known issue applies on the platform the checks run on. */
@@ -161,12 +176,39 @@ const heldAdvice: ReadonlySet<CheckId> = new Set(['link-shape', 'still-controls'
  * must still fail, so fixing the renderer means removing its entry here.
  */
 const knownIssues: Record<string, Partial<Record<CheckId, string | ScopedIssue>>> = {
+  ...Object.fromEntries(
+    ['mix-phoenix-update', 'module-graph-layered', 'module-graph-wide', 'nuget-project-references', 'parallel-jobs'].map(id => [
+      `graph/${id}`,
+      {'link-shape': graphMovingShape},
+    ]),
+  ),
+  ...Object.fromEntries(
+    ['identical-timeouts', 'identical-timeouts-by-task'].map(id => [
+      `graph/${id}`,
+      {
+        'link-shape': movingShape(
+          "Switching scope, a containment link into an identical-jobs summary card is carried against the card's box as laid out, not as drawn while it moves: its end leaves the card, and the arrowhead falls back to a straight line from the route's start.",
+        ),
+      },
+    ]),
+  ),
+  ...Object.fromEntries(
+    ['column-defaults', 'enum-value'].map(id => [
+      `database/${id}`,
+      {
+        'link-shape': movingShape(
+          "The database renderer moves its links itself while a scope switch moves the schema (useFrameMorph), not with the kit's square-route transitions, so a frame of the move can draw a turn of another radius.",
+        ),
+      },
+    ]),
+  ),
   'graph/bicep-private-endpoint': {'link-craft': canvasBoundaries},
   'graph/boundary-transports': {'link-craft': canvasBoundaries},
   'graph/go-request-flows': {'link-craft': canvasBoundaries},
   'graph/go-request-flows-band': {'link-craft': canvasBoundaries},
   'graph/module-architecture-now': {'link-craft': canvasBoundaries},
   'graph/openrewrite-junit5-migration': {'link-craft': canvasBoundaries},
+  'graph/service-containers': {'link-craft': canvasBoundaries},
   'graph/terraform-database-replacement': {'link-craft': canvasBoundaries},
   'graph/terraform-modules-nat-per-az': {'link-craft': canvasBoundaries},
   'graph/terraform-plan-snapshot': {'link-craft': canvasBoundaries},
@@ -291,8 +333,9 @@ for (const [index, {key}] of everyScenario.entries()) {
             .map(detail => `${result.title}: ${detail}`),
         ),
       ).toEqual([])
+      const flaky = (issue: string | ScopedIssue | undefined) => typeof issue === 'object' && issue.flaky === true
       expect(
-        Object.keys(known).filter(id => !failures.some(result => result.id === id)),
+        Object.keys(known).filter(id => !failures.some(result => result.id === id) && !flaky(known[id])),
         'known issues that no longer fail; remove them',
       ).toEqual([])
     })

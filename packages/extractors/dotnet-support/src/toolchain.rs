@@ -143,7 +143,7 @@ impl Dotnet {
     pub fn run_unabridged(&self, cx: &Context, cwd: &Path, args: Vec<String>, stdin: Option<&str>) -> Result<String> {
         let mut argv = vec![self.executable.clone()];
         argv.extend(args);
-        execute(cx, cwd, argv, stdin, self.env.clone(), true).map_err(|error| sdk_not_found(unavailable(error, &self.executable)))
+        execute(cx, cwd, argv, stdin, self.env.clone(), true, None).map_err(|error| sdk_not_found(unavailable(error, &self.executable)))
     }
 }
 
@@ -251,6 +251,7 @@ fn repository_packages(cx: &Context, directory: &Path, executable: &str, env: &B
         None,
         env.clone(),
         true,
+        Some("Finding the repository's NuGet packages folder"),
     )
     .map_err(|error| sdk_not_found(unavailable(error, executable)))?;
     let folder = reported_folder(&output).context("`dotnet nuget locals global-packages --list` did not report a folder")?;

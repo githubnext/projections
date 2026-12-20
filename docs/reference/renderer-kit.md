@@ -828,6 +828,17 @@ The narrowest and widest graph card, in card units (the widest grows by an icon'
 `graphCardWidth`), so a graph of short names packs densely and its layers stay aligned;
 text longer than the widest card holds is cut short with an ellipsis, and the card's tooltip has it whole.
 
+### `carrySquare`
+
+```ts
+carrySquare(square: SquareRoute, source: Point, target: Point): Spline
+```
+
+A square route carried with its cards, `source` and `target` away from where it was drawn: every run moves square to
+itself, the first with its source and the last with its target and those between by their place along the course, so
+every corner stays where its two runs meet and the route stays square, attached to both cards. A course of one
+straight run whose ends move apart across it jogs halfway along.
+
 ### `Categories`
 
 ```ts
@@ -2888,9 +2899,9 @@ probe, the probe's policy and the hook it attaches to.
 followEndpoints(points: Spline, source: Point, target: Point): Spline
 ```
 
-Moves a chain with its endpoints: each control point follows the source
-and target displacement in proportion to its place along the chain, so the
-route stays attached while its cards move.
+Moves a chain with its endpoints, so the route stays attached while its cards move. A square route (`squareRoute`)
+moves run by run and is drawn again as the kit drew it (`carrySquare`), so it stays square; any other has each
+control point follow the source and target displacement in proportion to its place along the chain.
 
 ### `FontSizeStep`
 
@@ -4469,6 +4480,18 @@ A card a morphing route must keep clear of.
 | `swept` | `swept: FaceBox` | The box its box sweeps over the whole move (moving and resizing steadily, the box around its two ends). |
 | `travel` | `travel: number` | How far any of its edges moves over the whole move, both axes together (`boxTravel`). |
 
+### `morphRoute`
+
+```ts
+morphRoute(a: Spline, b: Spline, mix: number): Spline
+```
+
+Morphs one route into another. A square route (`squareRoute`) is never blended point by point: it moves corner by
+corner (`squareMorph`), or, where it can't, is drawn as `a` until halfway and as `b` after (a caller that can fade
+redraws it instead; see `routesMorph`). Two routes that both end with the arrowhead's straight lead-in morph their
+bodies by position along them and the lead-ins separately, so the route still runs straight into its arrowhead in
+every frame.
+
 ### `MorphSlot`
 
 ```ts
@@ -4875,6 +4898,15 @@ type PassagePart = { after: string; before: string; op: "changed"; rewrite: bool
 ```
 
 One part of a passage diff's hunk: unchanged sentences drawn for context, or a change.
+
+### `pathSpline`
+
+```ts
+pathSpline(d: string): Spline | undefined
+```
+
+A chain read back from path data as `splinePath` writes it: an absolute `M`, then absolute `C` segments, a straight
+`L` taken as one straight cubic (`lineSpline`). Undefined for path data with any other command.
 
 ### `pillMethod`
 
@@ -5454,6 +5486,19 @@ A route's marker for the `link-routes` check: `around` the cards, or `crossing` 
 renderer that routes its own links spreads it onto each link's element, with `surfaceMark('route')` on copies drawn
 again over the others.
 
+### `RouteMorphing`
+
+```ts
+interface RouteMorphing
+```
+
+A morph from one layout's route to the next's: its drawing at any mix of the move.
+
+| Member | Signature | Description |
+|---|---|---|
+| `at` | `at: (mix: number) => Spline` | Its drawing `mix` of the way through the move; exactly either layout's route at either end. |
+| `travel` | `travel: number` | How far any of its control points moves over the whole move, both axes together (see `morphStaysClear`). |
+
 ### `RouteObstacle`
 
 ```ts
@@ -5521,6 +5566,17 @@ routesCross(a: Spline, b: Spline, ignore?: ReadonlyArray<Point>, radius?: number
 ```
 
 Whether two routes cross (see `routeCrossings`).
+
+### `routesMorph`
+
+```ts
+routesMorph(a: Spline, b: Spline): boolean
+```
+
+Whether `morphRoute` morphs `a` into `b` keeping its shape: always, unless either is square (`squareRoute`); then
+only corner by corner (`squareMorph`), since blending a square route point by point cuts its corners into
+diagonals. Where it doesn't, draw the route again: out on `a`'s course and in on `b`'s, each carried with its cards
+(`followEndpoints`), at `redrawPresence`.
 
 ### `routeTail`
 
@@ -5915,7 +5971,7 @@ smoothJoins(route: Spline): Spline
 
 A route with every join made tangent-continuous: at each join between
 segments, the two handles are turned onto one line (their lengths kept), so
-interpolated routes never show a kink.
+interpolated routes never show a kink. A square route's frame (`isDrawnSquare`) is already, and is left as it is.
 
 ### `smoothRoute`
 
@@ -6039,6 +6095,41 @@ Where `count` routes meet one side of a card (or a row), as offsets from
 the side's middle, in order: spread evenly over a band centred on the side,
 `spacing` apart at most and never closer than `inset` to its ends. One
 route meets the middle.
+
+### `squareMorph`
+
+```ts
+squareMorph(a: Spline, b: Spline): RouteMorphing | undefined
+```
+
+The morph from one square route to another (see `squareRoute`) that carries them corner by corner (`cornerMorphs`),
+moving their corners least: square in every frame, attached to cards whose boxes move steadily between the two
+layouts. Undefined when either isn't square, or they aren't drawn alike or their courses don't line up.
+
+### `squareRoute`
+
+```ts
+squareRoute(route: Spline): SquareRoute | undefined
+```
+
+A route as its square course (see `SquareRoute`), when it is one the kit draws that way: its corners read back from
+its segments, and the first of the kit's drawings of them that draws the route itself, both ways within
+`cornerFidelity`. Undefined for any other route, such as a flowing curve. Worked out once per route.
+
+### `SquareRoute`
+
+```ts
+interface SquareRoute
+```
+
+A square route as its course: the corners it rounds (its start and end first and last), and how the kit draws them.
+
+| Member | Signature | Description |
+|---|---|---|
+| `corners` | `corners: ReadonlyArray<Point>` | Its start, where each pair of runs meets (a jog's two corners), and its end; runs alternate across and along. |
+| `draw` | `draw: (corners: ReadonlyArray<Point>, lead?: number) => Spline` | Draws a course with these corners the kit's standard way (`squareSpline`), its arrowhead's lead-in `lead` long (this route's own, unless given): how a moving route is drawn in every frame between where it rests. |
+| `drawing` | `drawing: string` | Which of the kit's drawings (`smoothRoute` or `roundedSpline`) draws the route itself at rest. |
+| `lead` | `lead: number` | How long the arrowhead's straight lead-in at its end is: the kit's `arrowHeadReach`, or none. |
 
 ### `Stage`
 

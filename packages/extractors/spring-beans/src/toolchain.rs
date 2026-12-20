@@ -166,7 +166,15 @@ pub(crate) fn gradle(
         format!("-Pprojections.project={}", project.display()),
         "projectionsClasspath".into(),
     ];
-    execute(cx, project, argv, None, env.clone(), true)
+    execute(
+        cx,
+        project,
+        argv,
+        None,
+        env.clone(),
+        true,
+        None,
+    )
         .map_err(|error| {
             unavailable(
                 error,
@@ -209,7 +217,7 @@ pub(crate) fn maven(
         "process-classes".into(),
         "dependency:build-classpath".into(),
     ];
-    execute(cx, project, argv, None, env.clone(), true)
+    execute(cx, project, argv, None, env.clone(), true, None)
         .map_err(|error| {
             unavailable(
                 error,

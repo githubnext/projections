@@ -78,7 +78,7 @@ const messageItemIdNotString = "{item}'s id must be a nonempty string, not {id}"
 const messageItemNeedsField = "The {item} {id} needs {field}, a string"
 
 // messageDuplicateId is said when two items share an ID.
-const messageDuplicateId = "Two items have the id {id}; entities and relationships share one set of IDs"
+const messageDuplicateId = "Two items have the id {id}: {first} and {second}; entities and relationships share one set of IDs"
 
 // messageSchemaNotDomain is said when the extraction names something other than a domain schema.
 const messageSchemaNotDomain = "schema must name a domain schema, such as {defaultSchema}, not {schema}"

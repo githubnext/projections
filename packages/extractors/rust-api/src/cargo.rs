@@ -31,8 +31,9 @@ pub(crate) struct Cargo<'a> {
 }
 
 impl Cargo<'_> {
-    pub(crate) fn run(&self, argv: Vec<String>) -> Result<String> {
-        execute(self.cx, self.root, argv, None, self.overrides.clone(), true)
+    /// Runs `argv` with the overrides, its failure's summary led by `purpose`.
+    pub(crate) fn run(&self, argv: Vec<String>, purpose: Option<&str>) -> Result<String> {
+        execute(self.cx, self.root, argv, None, self.overrides.clone(), true, purpose)
     }
 
     /// `cargo rustdoc` for `package`'s library, with `selection`'s feature flags.
@@ -57,7 +58,8 @@ impl Cargo<'_> {
             "--output-format".into(),
             "json".into(),
         ]);
-        self.run(argv)
+        // A failure's toolchain advice already says what it was doing.
+        self.run(argv, None)
     }
 
     /// The documented package's feature flags; `qualified` names its features
@@ -125,7 +127,7 @@ pub(crate) fn dependencies(cargo: &Cargo, document: &Value, workspace: &Value) -
         cargo.manifest.clone(),
     ];
     argv.extend(cargo.selection(true));
-    let Some(metadata) = cargo.run(argv).ok().and_then(|stdout| parse_json(&stdout).ok()) else {
+    let Some(metadata) = cargo.run(argv, None).ok().and_then(|stdout| parse_json(&stdout).ok()) else {
         for (name, _) in first {
             limitations.insert(format!("crate `{name}` was not documented: `cargo metadata` failed"));
         }

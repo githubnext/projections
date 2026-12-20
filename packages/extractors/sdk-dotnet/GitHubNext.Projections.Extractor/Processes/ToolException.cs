@@ -36,6 +36,12 @@ public class ToolException : Exception
 
     /// <summary>The tool, as the command named it; <see langword="null" /> when not known.</summary>
     public string? Tool { get; }
+
+    /// <summary>
+    /// What the extractor was doing when the tool failed, as its <see cref="ToolCommand.Purpose" /> said it, on one line;
+    /// <see langword="null" /> when it said nothing. A failure's summary leads with it.
+    /// </summary>
+    public string? Purpose { get; internal set; }
 }
 
 /// <summary>A tool that didn't start: it doesn't exist, isn't executable, or its working directory is missing.</summary>

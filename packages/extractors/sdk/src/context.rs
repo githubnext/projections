@@ -1,7 +1,7 @@
 use crate::contract::messages;
 use crate::say::{quoted, say};
 use crate::source::{FileEntry, GitObjects, Reader, listed_files, scope_path, within};
-use crate::{DEFAULT_STDOUT, MAX_STDOUT, Output, PROTOCOL_VERSION, parse_json, strings, tool_failure};
+use crate::{DEFAULT_STDOUT, MAX_STDOUT, Output, PROTOCOL_VERSION, parse_json, strings};
 use anyhow::{Context as _, Result, bail, ensure};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -579,8 +579,19 @@ impl Context {
     }
 
     /// Runs a tool without a shell and records its stderr as a diagnostic. Its
-    /// stdout is bounded by [`Context::max_tool_output`].
-    pub fn run(&self, cwd: &Path, argv: &[String], stdin: Option<&str>, environment: &BTreeMap<String, String>) -> Result<Output> {
+    /// stdout is bounded by [`Context::max_tool_output`]. When it fails, the failure's summary leads with `purpose`,
+    /// what the extractor was doing, in your words, in either [`crate::Summaries`] mode (`Some("Reading the project's
+    /// packages")` gives `Reading the project's packages failed: npm exited with exit code 1`; a blank one is none).
+    /// You are responsible for it holding no tool output and no secret: the summary is shared beyond the run's log. The
+    /// error is still the tool's ([`crate::Failure`], [`crate::TooMuchOutput`]), with the purpose as its context.
+    pub fn run(
+        &self,
+        cwd: &Path,
+        argv: &[String],
+        stdin: Option<&str>,
+        environment: &BTreeMap<String, String>,
+        purpose: Option<&str>,
+    ) -> Result<Output> {
         ensure!(
             !argv.is_empty() && !argv[0].is_empty() && argv.iter().all(|part| !part.contains('\0')),
             "Extractor command must be a nonempty argv without NULs"
@@ -592,7 +603,7 @@ impl Context {
             environment,
             max_stdout: self.max_tool_output(),
         })
-        .map_err(|error| crate::report::reported_by_tool(self, error))?;
+        .map_err(|error| crate::report::purposed(purpose, crate::report::reported_by_tool(self, error)))?;
         self.diagnose(&output.stderr);
         Ok(output)
     }
@@ -657,42 +668,4 @@ fn project_directory(root: &Path, project: &str) -> PathBuf {
     } else {
         root.join(project)
     }
-}
-
-/// Runs a tool with the base environment, the definition's granted variables and
-/// `overrides`, after checking trust when `requires_trust`, and returns its stdout.
-pub fn execute(
-    cx: &Context,
-    cwd: &Path,
-    argv: Vec<String>,
-    stdin: Option<&str>,
-    overrides: BTreeMap<String, String>,
-    requires_trust: bool,
-) -> Result<String> {
-    let tool = argv.first().cloned().unwrap_or_default();
-    execute_reporting(cx, cwd, argv, stdin, overrides, requires_trust).map_err(|error| tool_failure(&tool, error))
-}
-
-/// [`execute`] without its generic tool-installation advice, for helpers whose own
-/// error output already says what is missing.
-pub fn execute_reporting(
-    cx: &Context,
-    cwd: &Path,
-    argv: Vec<String>,
-    stdin: Option<&str>,
-    overrides: BTreeMap<String, String>,
-    requires_trust: bool,
-) -> Result<String> {
-    if requires_trust {
-        cx.require_trust()?;
-    }
-    let mut environment = cx.environment(&cx.granted()?);
-    environment.extend(overrides);
-    Ok(cx.run(cwd, &argv, stdin, &environment)?.stdout)
-}
-
-/// [`execute`] for a tool that writes JSON, parsed by the Engine.
-pub fn run(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>, environment: BTreeMap<String, String>) -> Result<Value> {
-    let output = execute(cx, cwd, argv, stdin, environment, true)?;
-    parse_json(&output).context("Extractor tool did not produce valid JSON")
 }

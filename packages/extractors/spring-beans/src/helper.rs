@@ -99,6 +99,7 @@ pub fn analyze(cx: &Context, options: &Options) -> Result<Model> {
         None,
         env.clone(),
         true,
+        None,
     )
     .map_err(|error| unavailable(error, &javac, JDK))
     .map_err(|error| {
@@ -138,9 +139,17 @@ pub fn analyze(cx: &Context, options: &Options) -> Result<Model> {
     arguments.extend(["--without-services".into(), defaults.to_string_lossy().into_owned()]);
     let launch = scratch.0.join("java.args");
     fs::write(&launch, argument_file(&arguments))?;
-    let state = execute(cx, project, vec![java.clone(), format!("@{}", launch.display())], None, env, true)
-        .map_err(|error| unavailable(error, &java, JDK))
-        .map_err(failure::diagnosed)?;
+    let state = execute(
+        cx,
+        project,
+        vec![java.clone(), format!("@{}", launch.display())],
+        None,
+        env,
+        true,
+        Some("Starting the application's Spring context"),
+    )
+    .map_err(|error| unavailable(error, &java, JDK))
+    .map_err(failure::diagnosed)?;
     let model = parse_json(&state).context("The Spring helper did not produce valid JSON")?;
     serde_json::from_value(model).context("The Spring helper's bean model doesn't match this library's")
 }

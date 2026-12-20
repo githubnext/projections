@@ -166,7 +166,7 @@ fn orchestrated(name: &str, inputs: Value, tools: Tools) {
                 stderr: stderr.into(),
             }),
             Answer::Fails(stdout, stderr) => Err(Failure {
-                message: format!("{} exited with exit status: 1", argv[0]),
+                message: format!("{} exited with exit code 1", argv[0]),
                 stdout: stdout.into(),
                 stderr: stderr.into(),
             }

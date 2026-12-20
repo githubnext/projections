@@ -258,7 +258,14 @@ fn dumped(
         argv.extend(command.iter().map(|part| (*part).to_owned()));
         argv
     };
-    let manifest = dump::read(&run(cx, directory, package(&["dump-package"]), None, BTreeMap::new())?)?;
+    let manifest = dump::read(&run(
+        cx,
+        directory,
+        package(&["dump-package"]),
+        None,
+        BTreeMap::new(),
+        Some("Evaluating the Swift package's manifest"),
+    )?)?;
     let libraries: BTreeSet<String> = manifest
         .products
         .iter()
@@ -278,6 +285,7 @@ fn dumped(
         None,
         BTreeMap::new(),
         true,
+        Some("Building the package's symbol graphs"),
     );
     // Only a private build directory is fresh, so only its graphs are this run's.
     let (output, failure) = match dumped {

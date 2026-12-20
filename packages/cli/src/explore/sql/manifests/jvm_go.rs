@@ -1,7 +1,7 @@
-//! Go, Maven and Gradle manifests, by the dependencies they declare: `go.mod`'s `require` directives, and Maven's and
-//! Gradle's dependency coordinates, outside comments, exclusions and other directives.
+//! Go modules and Maven coordinates: `go.mod`'s `require` directives, outside comments and other directives, and the
+//! database drivers Maven and Gradle builds name by their coordinates.
 
-use super::{OTHER, without_blocks, without_line_comments};
+use super::{OTHER, without_line_comments};
 
 /// Go modules that are database drivers, by the start of their paths, and their families.
 const GO_MODULES: &[(&str, &str)] = &[
@@ -19,26 +19,39 @@ const GO_MODULES: &[(&str, &str)] = &[
     ("github.com/godror/godror", "oracle"),
 ];
 
-/// Maven coordinates that are database drivers: a group, the start of an artifact (empty for any), and the family.
+/// Maven coordinates that are database drivers, each a group and an artifact exactly (a BOM such as
+/// `org.postgresql:postgresql-bom` is no driver), and their families. Oracle's are matched by [`ORACLE_GROUPS`].
 const COORDINATES: &[(&str, &str, &str)] = &[
     ("org.postgresql", "postgresql", "postgresql"),
-    ("com.mysql", "mysql-connector", "mysql"),
-    ("mysql", "mysql-connector", "mysql"),
+    ("com.mysql", "mysql-connector-j", "mysql"),
+    ("mysql", "mysql-connector-java", "mysql"),
     ("org.mariadb.jdbc", "mariadb-java-client", "mysql"),
     ("org.xerial", "sqlite-jdbc", "sqlite"),
     ("com.microsoft.sqlserver", "mssql-jdbc", "sqlserver"),
-    ("com.oracle.database.jdbc", "ojdbc", "oracle"),
-    ("com.oracle.ojdbc", "ojdbc", "oracle"),
     ("com.h2database", "h2", OTHER),
     ("org.hsqldb", "hsqldb", OTHER),
-    ("org.apache.derby", "", OTHER),
+    ("org.apache.derby", "derby", OTHER),
 ];
 
+/// The groups of Oracle's JDBC driver, whose artifact is [`ORACLE_ARTIFACT`] and the Java version it targets
+/// (`ojdbc11`).
+const ORACLE_GROUPS: [&str; 2] = ["com.oracle.database.jdbc", "com.oracle.ojdbc"];
+
+/// The start of Oracle's JDBC driver artifacts, which only digits follow.
+const ORACLE_ARTIFACT: &str = "ojdbc";
+
 /// The family of the Maven coordinate `group`:`artifact`.
-fn coordinate(group: &str, artifact: &str) -> Option<&'static str> {
+pub(super) fn coordinate(group: &str, artifact: &str) -> Option<&'static str> {
+    let (group, artifact) = (group.trim(), artifact.trim());
+    let oracle = artifact
+        .strip_prefix(ORACLE_ARTIFACT)
+        .is_some_and(|version| !version.is_empty() && version.bytes().all(|byte| byte.is_ascii_digit()));
+    if oracle && ORACLE_GROUPS.contains(&group) {
+        return Some("oracle");
+    }
     COORDINATES
         .iter()
-        .find(|(known, prefix, _)| *known == group.trim() && artifact.trim().starts_with(prefix))
+        .find(|(known, name, _)| *known == group && *name == artifact)
         .map(|(_, _, family)| *family)
 }
 
@@ -76,89 +89,5 @@ pub(super) fn go_mod(text: &str) -> Vec<&'static str> {
     found
 }
 
-/// The text of the first `<name>` element in `xml`.
-fn element<'a>(xml: &'a str, name: &str) -> Option<&'a str> {
-    let open = format!("<{name}>");
-    let start = xml.find(&open)? + open.len();
-    let end = xml[start..].find("</")?;
-    Some(&xml[start..start + end])
-}
-
-/// A Maven POM's `<dependency>` coordinates, outside comments and `<exclusions>`.
-pub(super) fn maven(text: &str) -> Vec<&'static str> {
-    let text = without_blocks(&without_blocks(text, "<!--", "-->"), "<exclusions>", "</exclusions>");
-    text.split("<dependency>")
-        .skip(1)
-        .filter_map(|dependency| {
-            let dependency = &dependency[..dependency.find("</dependency>").unwrap_or(dependency.len())];
-            coordinate(element(dependency, "groupId")?, element(dependency, "artifactId")?)
-        })
-        .collect()
-}
-
-/// A Gradle build's dependency coordinates, outside comments and `exclude` clauses: each quoted `group:artifact[:version]`,
-/// and `group: '...', name: '...'` maps.
-pub(super) fn gradle(text: &str) -> Vec<&'static str> {
-    let text = without_line_comments(&without_blocks(text, "/*", "*/"), "//");
-    let quoted = |line: &str| -> Vec<String> { line.split(['"', '\'']).skip(1).step_by(2).map(str::to_owned).collect() };
-    let mut found = Vec::new();
-    // A declaration's inline exclusions follow it: only what comes before `exclude` on a line is declared.
-    for line in text.lines().map(|line| line.split("exclude").next().unwrap_or(line)) {
-        let strings = quoted(line);
-        if let (Some(group), Some(name)) = (named(line, "group"), named(line, "name")) {
-            found.extend(coordinate(&group, &name));
-            continue;
-        }
-        for string in strings {
-            let mut parts = string.split(':');
-            if let (Some(group), Some(artifact)) = (parts.next(), parts.next()) {
-                found.extend(coordinate(group, artifact));
-            }
-        }
-    }
-    found
-}
-
-/// The quoted value of `key:` (or `key =`) on a Gradle `line`: `group: 'org.postgresql'`.
-fn named(line: &str, key: &str) -> Option<String> {
-    let at = line.find(&format!("{key}:")).or_else(|| line.find(&format!("{key} =")))?;
-    let rest = &line[at + key.len() + 1..];
-    let start = rest.find(['"', '\''])?;
-    let quote = rest[start..].chars().next()?;
-    let value = rest[start + 1..].split(quote).next()?;
-    Some(value.to_owned())
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn go_requirements_count_and_other_directives_dont() {
-        let module = "module x\n\nrequire github.com/lib/pq v1.10.9\n\nrequire (\n\tgithub.com/jackc/pgx/v5 v5.5.0 // indirect\n)\n\nexclude github.com/go-sql-driver/mysql v1.0.0\n\nreplace (\n\tgithub.com/mattn/go-sqlite3 => ../sqlite\n)\n";
-        assert_eq!(go_mod(module), ["postgresql", "postgresql"]);
-    }
-
-    #[test]
-    fn maven_dependencies_count_and_exclusions_and_prose_dont() {
-        let pom = "<project><description>Uses org.postgresql elsewhere</description><dependencies>\
-            <dependency><groupId>com.mysql</groupId><artifactId>mysql-connector-j</artifactId>\
-            <exclusions><exclusion><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></exclusion></exclusions>\
-            </dependency></dependencies></project>";
-        assert_eq!(maven(pom), ["mysql"]);
-    }
-
-    #[test]
-    fn gradle_coordinates_count_and_exclusions_and_prose_dont() {
-        let build = "description = 'Talks to org.postgresql someday'\n\
-            dependencies {\n\
-              runtimeOnly(\"com.mysql:mysql-connector-j:8.4.0\") {\n\
-                exclude group: 'org.postgresql', module: 'postgresql'\n\
-              }\n\
-              implementation group: 'org.mariadb.jdbc', name: 'mariadb-java-client', version: '3'\n\
-            }\n";
-        assert_eq!(gradle(build), ["mysql", "mysql"]);
-        let inline = "runtimeOnly('org.postgresql:postgresql:42.7.3') { exclude group: 'com.h2database', module: 'h2' }\n";
-        assert_eq!(gradle(inline), ["postgresql"]);
-    }
-}
+mod tests;

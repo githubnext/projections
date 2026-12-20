@@ -2,10 +2,13 @@
 //! types, `COMMENT ON` and `CREATE EXTENSION` are applied as the database would apply them; any other statement, or a
 //! part of one that isn't known, is reported as not read, for the caller to list.
 
+mod alter;
 mod columns;
 mod constraints;
 mod indexes;
+mod lookup;
 mod objects;
+mod options;
 mod tables;
 mod tsql;
 
@@ -27,8 +30,8 @@ pub struct Rules {
     pub excluded: Predicate<str>,
     /// Whether a statement is applied; one that isn't is not read.
     pub statements: Predicate<ast::Statement>,
-    /// Whether an `ALTER TABLE` operation is applied; a statement with one that isn't is not read, though its others
-    /// are applied.
+    /// Whether an `ALTER TABLE` operation is applied; a statement with one that isn't is not read, and changes
+    /// nothing.
     pub operations: Predicate<AlterTableOperation>,
 }
 
@@ -139,6 +142,11 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         Origin::new(self.source, line)
     }
 
+    /// A table's, view's or index's name as the dialect reads it ([`crate::names::name`]).
+    fn name(&self, name: &ast::ObjectName) -> String {
+        crate::names::name(self.dialect, name)
+    }
+
     fn excluded(&self, table: &str) -> bool {
         (self.rules.excluded)(table)
     }
@@ -150,8 +158,19 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
 
 /// Applies `statement`, from the file `source`, read in `dialect`, to `schema` by `rules`; whether it was read. One
 /// that wasn't (the parser doesn't know it, the rules don't apply it, or it changes something the schema doesn't
-/// have) is the caller's to list ([`Schema::skip`]). A statement on an excluded table is read and changes nothing.
+/// have) changes nothing, and is the caller's to list ([`Schema::skip`]). A statement on an excluded table is read
+/// and changes nothing.
 pub fn apply(schema: &mut Schema, statement: &Statement, source: &str, dialect: Dialect, rules: &Rules) -> bool {
+    let notes = schema.notes.len();
+    let read = apply_statement(schema, statement, source, dialect, rules);
+    if !read {
+        schema.notes.truncate(notes);
+    }
+    read
+}
+
+fn apply_statement(schema: &mut Schema, statement: &Statement, source: &str, dialect: Dialect, rules: &Rules) -> bool {
+    schema.case_insensitive = dialect.case_insensitive_tables();
     // T-SQL a parser doesn't read: a default constraint added to a column, and a description.
     if dialect == Dialect::MsSql
         && let Some(read) = tsql::apply(schema, statement, rules)
@@ -164,7 +183,6 @@ pub fn apply(schema: &mut Schema, statement: &Statement, source: &str, dialect: 
     if !(rules.statements)(ast) {
         return false;
     }
-    schema.case_insensitive = dialect.case_insensitive_tables();
     let mut applier = Applier {
         schema,
         dialect,
@@ -182,10 +200,13 @@ impl Applier<'_, '_, '_> {
             ast::Statement::CreateIndex(index) => self.create_index(index),
             ast::Statement::AlterTable(alter) => self.alter_table(alter),
             ast::Statement::AlterIndex { name, operation } => self.alter_index(name, operation),
-            ast::Statement::RenameTable(renames) => renames.iter().all(|rename| {
-                let (from, to) = (crate::values::object(&rename.old_name), crate::values::object(&rename.new_name));
-                self.rename_table(&from, &to)
-            }),
+            ast::Statement::RenameTable(renames) => {
+                let renames: Vec<(String, String)> = renames
+                    .iter()
+                    .map(|rename| (self.name(&rename.old_name), self.name(&rename.new_name)))
+                    .collect();
+                self.rename_tables(&renames)
+            }
             ast::Statement::Drop {
                 object_type,
                 if_exists,

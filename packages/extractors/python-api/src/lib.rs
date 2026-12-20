@@ -321,21 +321,25 @@ fn run_helper(cx: &Context, request: &Value) -> Result<Value> {
     let directory = helper.parent().map(Path::to_path_buf).unwrap_or_default();
     let path = cx.environment(&cx.granted()?).get("PATH").cloned();
     let repositories = repositories(cx);
-    let run = |launcher: &[&str]| -> Result<String> {
+    let run = |launcher: &[&str], purpose: Option<&str>| -> Result<String> {
         let interpreter = interpreter::resolve(launcher[0], path.as_deref(), &repositories)?;
         let mut argv = vec![interpreter.to_string_lossy().into_owned()];
         argv.extend(launcher[1..].iter().map(|part| (*part).to_owned()));
         argv.extend(PYTHON_OPTIONS.map(str::to_owned));
         argv.push(helper.to_string_lossy().into_owned());
-        execute(cx, &directory, argv, Some(&stdin), Default::default(), false)
+        execute(cx, &directory, argv, Some(&stdin), Default::default(), false, purpose)
     };
     let output = match d["inputs"].get("python") {
-        Some(value) => run(&[projections_extractor_sdk::text(value, "inputs.python")?])?,
+        Some(value) => run(
+            &[projections_extractor_sdk::text(value, "inputs.python")?],
+            Some("Parsing the package's Python sources"),
+        )?,
         None => {
             let mut failures = Vec::new();
             let mut output = None;
             for launcher in DEFAULT_LAUNCHERS {
-                match run(launcher) {
+                // A launcher's failure is one reason in the message below, which already says what was being done.
+                match run(launcher, None) {
                     Ok(written) if runs_python(&written) => {
                         output = Some(written);
                         break;

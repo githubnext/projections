@@ -473,10 +473,10 @@
         "capabilities": {"trusted":true,"network":false}
       },
       "result": {
-        "entities": [{"id":"a","kind":"k","label":"A"}],
+        "entities": [{"id":"a","kind":"k","label":"A","evidence":[{"kind":"file","source":"flags.yaml","location":{"line":3}}]}],
         "relationships": [{"id":"a","kind":"k","from":"a","to":"a"}]
       },
-      "error": "Two items have the id \"a\"; entities and relationships share one set of IDs"
+      "error": "Two items have the id \"a\": \"A\" (flags.yaml:3) and \"a\" \u2192 \"a\"; entities and relationships share one set of IDs"
     },
     {
       "id": "a-schema-that-is-not-a-domain-schema",

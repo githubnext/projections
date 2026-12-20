@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // bounded is text when it has at most maxSummaryChars characters, else at most that many of them followed by an
@@ -76,10 +77,10 @@ func failedWith(err error, summaries Summaries) (failed *Failed) {
 	}
 	program, _ := held(err, isProgram)
 	if summaries == SummariesMessages {
-		return &Failed{Summary: messagesOf(err, program)}
+		return &Failed{Summary: led(program, messagesOf(err, program))}
 	}
 	if program != nil {
-		return &Failed{Summary: ended(program)}
+		return &Failed{Summary: led(program, ended(program))}
 	}
 	if kind := typeOf(err); kind != "" {
 		return &Failed{Summary: messageExtractorFailed + " with " + kind}
@@ -109,8 +110,9 @@ func messagesOf(err error, program error) string {
 			next = wrapper.Unwrap()
 		}
 		if next != nil {
-			message = strings.TrimSpace(strings.TrimSuffix(message, ": "+next.Error()))
+			message = withoutRepeat(message, strings.TrimSpace(next.Error()))
 		}
+		message = withoutTool(message, program)
 		if message != "" && !slices.Contains(said, message) {
 			said = append(said, message)
 		}
@@ -122,8 +124,65 @@ func messagesOf(err error, program error) string {
 	return ended(program)
 }
 
-// ended is how program, an error [isProgram] holds, ended.
+// led is summary led by the purpose of program, a tool [Request.Run] ran, when it has one: the author's words for what
+// the extractor was doing, cut as [bounded] cuts a summary.
+func led(program error, summary string) string {
+	ran, ok := program.(*ToolError)
+	if !ok || oneLine(ran.Purpose) == "" {
+		return summary
+	}
+	return bounded(oneLine(ran.Purpose) + " failed: " + summary)
+}
+
+// separators are the marks besides white space that may separate a message's own words from its cause's message.
+const separators = ":;,-"
+
+// withoutRepeat is message without said, its cause's message, when it ends with it whole, after nothing or a separator
+// (white space, ":", ";", "," or "-"): the chain says it next. What's left loses its trailing separators. Words that only
+// end as the cause's message does are the author's own.
+func withoutRepeat(message, said string) string {
+	before, repeats := strings.CutSuffix(message, said)
+	if said == "" || !repeats {
+		return message
+	}
+	last, _ := utf8.DecodeLastRuneInString(before)
+	if before != "" && !unicode.IsSpace(last) && !strings.ContainsRune(separators, last) {
+		return message
+	}
+	return strings.TrimRightFunc(before, func(character rune) bool {
+		return unicode.IsSpace(character) || strings.ContainsRune(separators, character)
+	})
+}
+
+// withoutTool is message without the whole message of program, a tool [Request.Run] ran, which ends with what it
+// wrote: cut back to where that message starts, at message's start or after a ": " or "(", wherever it does. A message
+// that quotes only part of what the tool wrote is the author's own text, as in every SDK.
+func withoutTool(message string, program error) string {
+	ran, ok := program.(*ToolError)
+	if !ok {
+		return message
+	}
+	whole := strings.TrimSpace(ran.Error())
+	for from := 0; whole != "" && from <= len(message); {
+		at := strings.Index(message[from:], whole)
+		if at < 0 {
+			break
+		}
+		at += from
+		before := message[:at]
+		if before == "" || strings.HasSuffix(before, ": ") || strings.HasSuffix(before, "(") {
+			return strings.TrimRight(before, " \t\n:(")
+		}
+		from = at + 1
+	}
+	return message
+}
+
+// ended is how program, an error [isProgram] holds, ended: for a tool [Request.Run] ran, which tool and how.
 func ended(program error) string {
+	if ran, ok := program.(*ToolError); ok {
+		return ran.Summary()
+	}
 	exited, ok := program.(*exec.ExitError)
 	if !ok {
 		return commandFailed
@@ -131,5 +190,5 @@ func ended(program error) string {
 	if code := exited.ExitCode(); code >= 0 {
 		return fmt.Sprintf(commandExited, code)
 	}
-	return commandStopped
+	return commandStopped + stoppedBy(exited.ProcessState)
 }

@@ -100,7 +100,8 @@ export function Arriving({presence, children}: {presence: number | undefined; ch
 /**
  * A card as a scope switch moves it: fading in if only the new layout draws it (`presence`, as `Arriving`), and, drawn
  * shorter or narrower than it will be (`size`), as the switch grows it or its module: what it holds (a listing's new
- * rows) is shown only as room opens, inside the card as drawn, never past its edges. At its full size, as it is.
+ * rows) is shown only as room opens, inside the card as drawn, never past its edges; a card leaving (no `size`) is held
+ * inside the card as drawn too, as its module shrinks. At its full size, as it is.
  */
 export function Growing({
   unit,
@@ -117,7 +118,8 @@ export function Growing({
   id: string
   children: ReactNode
 }) {
-  const grows = size !== undefined && (unit.height < size.height || unit.width < size.width)
+  // A card leaving has no size to grow to, but may shrink with its module: it too is clipped to the card as drawn.
+  const grows = size === undefined || unit.height < size.height || unit.width < size.width
   const top = unit.y - diMetrics.height / 2
   return (
     <g opacity={presence} clipPath={grows ? `url(#${id})` : undefined}>

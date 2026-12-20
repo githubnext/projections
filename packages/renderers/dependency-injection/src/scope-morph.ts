@@ -2,11 +2,9 @@
 // one does, each module's frame with its cards, each arrow's route with them, and what only the new layout draws fading
 // in, on the kit's view change clock (`useScopeMorph`).
 import {
-  arrivalPresence,
   followEndpoints,
   morphRoute,
   pathSpline,
-  redrawPresence,
   routesMorph,
   splinePath,
   type Point,
@@ -20,6 +18,7 @@ import type {DiLinkFrame} from './transition.js'
 import type {DiFold} from './modules.js'
 import {carriedStillPx, moduleFrameMetrics, routeSplineCache} from './constants.js'
 import {diMetrics} from './geometry.js'
+import {scopePresence} from './scope-presence.js'
 import {samePath, translatedPath} from './route-paths.js'
 
 /** A box, layout units. */
@@ -144,17 +143,7 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
   // sit in them where it sat in its own.
   const from = rebased(given, to.bounds)
   const arriving = new Map<string, number>()
-  const comes = arrivalPresence(mix, false)
-  // What only the old layout draws leaves as what only the new one draws arrives, mirrored: it fades out where it was.
-  const goes = arrivalPresence(1 - mix, false)
-  // Each fade starts from how present the item was drawn as this move began (one turned back mid-way): one leaving
-  // fades out from there, and one both layouts draw comes back to whole from there.
-  const last = from.arriving
-  const stays = (key: string) => {
-    const present = last.get(key)
-    if (present !== undefined) arriving.set(key, present + (1 - present) * comes)
-  }
-  const leaves = (key: string) => arriving.set(key, (last.get(key) ?? 1) * goes)
+  const {comes, stays, leaves, redrawn} = scopePresence(from.arriving, arriving, mix)
   const oldFrames = new Map(from.frames.map(frame => [frame.module, frame]))
   const newModules = new Set(to.frames.map(frame => frame.module))
   const frames = to.frames.map(frame => {
@@ -233,7 +222,7 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
         return [key, routeBetween(old, route, mix)]
       }
       if (old && joined) {
-        arriving.set(key, redrawPresence(mix))
+        redrawn(key)
         return [
           key,
           showsAfter(mix)

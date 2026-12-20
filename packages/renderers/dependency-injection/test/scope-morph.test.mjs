@@ -278,4 +278,24 @@ test('a move turned back mid-way fades each card on from how present it was draw
   const again = morphPicture(given, picture([unit('api', 150, 100), unit('cache', 500, 100)]), 0, new Map())
   assert.ok(Math.abs((again.arriving.get('cache') ?? 1) - 1 / 3) < 1e-9, 'shared again, from a third present')
   assert.equal(morphPicture(given, picture([unit('api', 150, 100), unit('cache', 500, 100)]), 1, new Map()).arriving.get('cache'), 1)
+  // An arrow fading back in on a new course, turned back: its old course fades out from as present as it was drawn.
+  const fading = {
+    ...picture([unit('api', 100, 100), unit('db', 100, 300)], {'api>db': route({x: 100, y: 130}, {x: 100, y: 270})}),
+    arriving: new Map([['api>db', 0.4]]),
+  }
+  const turned = picture([unit('api', 100, 300), unit('db', 100, 100)], {'api>db': route({x: 100, y: 270}, {x: 100, y: 130})})
+  const reversed = morphPicture(fading, turned, 0, new Map([['api>db', {from: 'api', to: 'db'}]]))
+  assert.ok(Math.abs(reversed.arriving.get('api>db') - 0.4) < 1e-9, 'its old course from 0.4, not whole')
+})
+
+test('a card leaving is drawn inside its box as drawn, so nothing it holds spills past it as its module shrinks', async () => {
+  const {createElement} = await import('react')
+  const {renderToStaticMarkup} = await import('react-dom/server')
+  const {Growing} = await import('../node_modules/.cache/test/scope-move.js')
+  const drawn = size =>
+    renderToStaticMarkup(
+      createElement('svg', null, createElement(Growing, {unit: unit('legacy', 100, 100), size, presence: 0.5, id: 'clip-legacy'}, 'rows')),
+    )
+  assert.match(drawn(undefined), /clip-path="url\(#clip-legacy\)"/u)
+  assert.doesNotMatch(drawn({width: 200, height: 60}), /clip-path/u, 'a card at its full size is drawn as it is')
 })

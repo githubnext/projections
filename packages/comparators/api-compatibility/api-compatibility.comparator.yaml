@@ -1741,12 +1741,13 @@ functions:
       Whether a target constituent accepts the source constituent: the same text, a literal
       widening to its primitive, `undefined` to `void`, or an array to a readonly array of the
       same elements (`Array<T>` to `ReadonlyArray<T>`), as the extractor marks the language's
-      own arrays (`array`).
+      own arrays (`array`). Text spells an alias by its name, so the same text with different
+      array facts is a different type, and only the arrays' own spellings name their elements.
     params: ['targets', 'c']
     body: |-
-      targets.exists(t, t.t == c.t || (c.p != null && t.p == t.t
+      targets.exists(t, (t.t == c.t && t.a == c.a) || (c.p != null && t.p == t.t
           && c.p == t.t) || (c.t == 'undefined' && t.t == 'void')
-          || (c.a == 'mutable' && t.a == 'readonly' && t.t == 'Readonly' + c.t))
+          || (c.a == 'mutable' && t.a == 'readonly' && c.t.startsWith('Array<') && t.t == 'Readonly' + c.t))
   typescriptRejected:
     description: >-
       The verdict from the source constituents no target accepts: only closed sets of
@@ -1771,8 +1772,14 @@ functions:
     body: |-
       cond({
         source == null || target == null: 'undecided',
-        textOf(source) == textOf(target): 'yes',
+        textOf(source) == textOf(target) && typescriptArrays(source) == typescriptArrays(target): 'yes',
       }, typescriptVerdict(textOf(source), typescriptConstituents(source), typescriptConstituents(target)))
+  typescriptArrays:
+    description: >-
+      The kinds of the language's own arrays among a type's constituents: two types named the
+      same are the same unless these differ.
+    params: ['t']
+    body: 'typescriptConstituents(t).filter(c, c.a != null).map(c, c.a)'
   typescriptAdded:
     description: >-
       What adding a member to an existing type obliges: implementations and object literals of
@@ -1882,8 +1889,7 @@ functions:
             : 'Rest parameter ' + codes(variables.olds.filter(p, p.variadic).map(p, p.name))
               + ' was removed; calls passing more arguments fail')),
       })
-      + variables.pairs
-        .map(pair, typescriptParameter(pair[0].type, pair[1].type, pair[1].name, overload)).flatten()
+      + variables.pairs.map(pair, typescriptParameterPair(pair[0], pair[1], overload)).flatten()
       + collect({
         size(variables.news) > size(variables.olds) && typescriptRequired(variables.news) <= typescriptRequired(variables.olds):
           additive('parameter-added', typescriptAt(overload,
@@ -1895,19 +1901,65 @@ functions:
         template('Parameter {old} was renamed to {new}; arguments are passed by position',
           {'old': prose.code(pair[0].name), 'new': prose.code(pair[1].name)}))))
       + typescriptReturn(oldSignature.returns, newSignature.returns, overload)
-  typescriptParameter:
-    params: ['oldType', 'newType', 'label', 'overload']
+  typescriptParameterPair:
+    description: >-
+      A parameter's type compared for callers. A rest parameter collects its arguments into a
+      new array, so whether that array is readonly never reaches a caller: its type is compared
+      as a mutable array.
+    params: ['old', 'new', 'overload']
+    variables:
+      - name: oldType
+        expression: typescriptCollected(old)
+      - name: newType
+        expression: typescriptCollected(new)
     body: |-
-      oldType == newType ? [] : typescriptParameterVerdict(typescriptAssignable(oldType, newType), oldType, newType, label, overload)
+      old.type != new.type && variables.oldType == variables.newType
+        ? [compatible('parameter-type', typescriptAt(overload, template(
+          'Rest parameter {name} changed from {old} to {new}; its arguments are collected into a new array either way',
+          {'name': prose.code(new.name), 'old': typeCode(old.type), 'new': typeCode(new.type)})))]
+        : typescriptParameterShown(variables.oldType, variables.newType, old.type, new.type, new.name, overload)
+  typescriptCollected:
+    description: A parameter's type, a rest parameter's readonly arrays as mutable ones.
+    params: ['p']
+    body: |-
+      p.variadic
+        ? {'text': typescriptMutableText(textOf(p.type)), 'union': p.type.?union.orValue([]).map(c, typescriptMutable(c))}
+        : p.type
+  typescriptMutable:
+    params: ['c']
+    body: "c.?array.orValue('') == 'readonly' ? {'text': typescriptMutableText(c.text), 'array': 'mutable'} : c"
+  typescriptMutableText:
+    params: ['text']
+    body: "text.startsWith('ReadonlyArray<') ? text.substring(size('Readonly')) : text"
+  typescriptParameterShown:
+    description: >-
+      A parameter's type compared for callers (`oldType`, `newType`), each finding naming the
+      types as declared (`oldShown`, `newShown`).
+    params: ['oldType', 'newType', 'oldShown', 'newShown', 'label', 'overload']
+    body: |-
+      oldType == newType ? [] : typescriptParameterVerdict(typescriptAssignable(oldType, newType), oldType, newType,
+        typescriptShown(oldShown, newShown), label, overload)
+  typescriptShown:
+    description: >-
+      Two types as a finding names them: a type named the same on both sides whose arrays
+      changed says which kinds of array it holds now.
+    params: ['old', 'new']
+    variables:
+      - name: arrays
+        expression: typescriptArrays(new)
+    body: |-
+      textOf(old) == textOf(new) && typescriptArrays(old) != variables.arrays
+        ? [typeCode(old), typeCode(new) + ', whose arrays are now ' + variables.arrays.distinct().join(' and ')]
+        : [typeCode(old), typeCode(new)]
   typescriptParameterVerdict:
-    params: ['verdict', 'oldType', 'newType', 'label', 'overload']
+    params: ['verdict', 'oldType', 'newType', 'shown', 'label', 'overload']
     variables:
       - name: parameter
         expression: prose.code(label)
       - name: old
-        expression: typeCode(oldType)
+        expression: shown[0]
       - name: new
-        expression: typeCode(newType)
+        expression: shown[1]
     body: |-
       match(verdict, {
         'no': [breaking('parameter-narrowed',

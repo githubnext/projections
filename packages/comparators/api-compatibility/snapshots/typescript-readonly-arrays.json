@@ -51,6 +51,32 @@
     },
     {
       "after": [
+        "alias"
+      ],
+      "before": [
+        "alias"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "alias",
+      "status": "modified",
+      "summary": "Breaking: Parameter `items` no longer accepts `Items` (now `Items`, whose arrays are now mutable)."
+    },
+    {
+      "after": [
+        "aliasIn"
+      ],
+      "before": [
+        "aliasIn"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "aliasIn",
+      "status": "modified",
+      "summary": "Unknown: Parameter `items` changed from `Items` to `Items`, whose arrays are now readonly."
+    },
+    {
+      "after": [
         "either"
       ],
       "before": [
@@ -77,6 +103,19 @@
     },
     {
       "after": [
+        "iterable"
+      ],
+      "before": [
+        "iterable"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "iterable",
+      "status": "modified",
+      "summary": "Unknown: Parameter `items` changed from `ReadonlyArray<string>` to `Iterable<string>`."
+    },
+    {
+      "after": [
         "list"
       ],
       "before": [
@@ -90,6 +129,32 @@
     },
     {
       "after": [
+        "named"
+      ],
+      "before": [
+        "named"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "named",
+      "status": "modified",
+      "summary": "Compatible: Parameter `items` changed from `Mode` to `Mode`, which are mutually assignable."
+    },
+    {
+      "after": [
+        "other"
+      ],
+      "before": [
+        "other"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "other",
+      "status": "modified",
+      "summary": "Unknown: Parameter `items` changed from `Array<string>` to `ReadonlyArray<number>`."
+    },
+    {
+      "after": [
         "own"
       ],
       "before": [
@@ -100,6 +165,71 @@
       "id": "own",
       "status": "modified",
       "summary": "Unknown: Parameter `items` changed from `Array<string>` to `ReadonlyArray<string>`."
+    },
+    {
+      "after": [
+        "renamed"
+      ],
+      "before": [
+        "renamed"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "renamed",
+      "status": "modified",
+      "summary": "Unknown: Parameter `items` changed from `Items` to `ReadonlyItems`."
+    },
+    {
+      "after": [
+        "rest"
+      ],
+      "before": [
+        "rest"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "rest",
+      "status": "modified",
+      "summary": "Compatible: Rest parameter `items` changed from `ReadonlyArray<string>` to `Array<string>`; its arguments are collected into a new array either way."
+    },
+    {
+      "after": [
+        "restElement"
+      ],
+      "before": [
+        "restElement"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "restElement",
+      "status": "modified",
+      "summary": "Unknown: Parameter `items` changed from `ReadonlyArray<string>` to `Array<number>`."
+    },
+    {
+      "after": [
+        "restOut"
+      ],
+      "before": [
+        "restOut"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "restOut",
+      "status": "modified",
+      "summary": "Compatible: Rest parameter `items` changed from `Array<string>` to `ReadonlyArray<string>`; its arguments are collected into a new array either way."
+    },
+    {
+      "after": [
+        "scalar"
+      ],
+      "before": [
+        "scalar"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "scalar",
+      "status": "modified",
+      "summary": "Breaking: Parameter `items` no longer accepts `ReadonlyArray<string>` (now `string`)."
     }
   ],
   "groups": [],
@@ -139,6 +269,28 @@
           "level": "additive",
           "reason": "Parameter `urls` now also accepts `ReadonlyArray<string>`"
         },
+        "alias": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Parameter `items` no longer accepts `Items` (now `Items`, whose arrays are now mutable)",
+              "rule": "parameter-narrowed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Parameter `items` no longer accepts `Items` (now `Items`, whose arrays are now mutable)"
+        },
+        "aliasIn": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Parameter `items` changed from `Items` to `Items`, whose arrays are now readonly",
+              "rule": "parameter-type"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Parameter `items` changed from `Items` to `Items`, whose arrays are now readonly"
+        },
         "either": {
           "findings": [
             {
@@ -161,6 +313,17 @@
           "level": "breaking",
           "reason": "Parameter `urls` no longer accepts `ReadonlyArray<string>` (now `Array<string>`)"
         },
+        "iterable": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Parameter `items` changed from `ReadonlyArray<string>` to `Iterable<string>`",
+              "rule": "parameter-type"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Parameter `items` changed from `ReadonlyArray<string>` to `Iterable<string>`"
+        },
         "list": {
           "findings": [
             {
@@ -172,6 +335,28 @@
           "level": "breaking",
           "reason": "Returns `ReadonlyArray<string>` instead of `Array<string>`"
         },
+        "named": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Parameter `items` changed from `Mode` to `Mode`, which are mutually assignable",
+              "rule": "parameter-type"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Parameter `items` changed from `Mode` to `Mode`, which are mutually assignable"
+        },
+        "other": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Parameter `items` changed from `Array<string>` to `ReadonlyArray<number>`",
+              "rule": "parameter-type"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Parameter `items` changed from `Array<string>` to `ReadonlyArray<number>`"
+        },
         "own": {
           "findings": [
             {
@@ -182,13 +367,68 @@
           ],
           "level": "unknown",
           "reason": "Parameter `items` changed from `Array<string>` to `ReadonlyArray<string>`"
+        },
+        "renamed": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Parameter `items` changed from `Items` to `ReadonlyItems`",
+              "rule": "parameter-type"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Parameter `items` changed from `Items` to `ReadonlyItems`"
+        },
+        "rest": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Rest parameter `items` changed from `ReadonlyArray<string>` to `Array<string>`; its arguments are collected into a new array either way",
+              "rule": "parameter-type"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Rest parameter `items` changed from `ReadonlyArray<string>` to `Array<string>`; its arguments are collected into a new array either way"
+        },
+        "restElement": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Parameter `items` changed from `ReadonlyArray<string>` to `Array<number>`",
+              "rule": "parameter-type"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Parameter `items` changed from `ReadonlyArray<string>` to `Array<number>`"
+        },
+        "restOut": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Rest parameter `items` changed from `Array<string>` to `ReadonlyArray<string>`; its arguments are collected into a new array either way",
+              "rule": "parameter-type"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Rest parameter `items` changed from `Array<string>` to `ReadonlyArray<string>`; its arguments are collected into a new array either way"
+        },
+        "scalar": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Parameter `items` no longer accepts `ReadonlyArray<string>` (now `string`)",
+              "rule": "parameter-narrowed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Parameter `items` no longer accepts `ReadonlyArray<string>` (now `string`)"
         }
       },
       "counts": {
         "additive": 1,
-        "breaking": 3,
-        "compatible": 0,
-        "unknown": 3
+        "breaking": 5,
+        "compatible": 3,
+        "unknown": 8
       },
       "ecosystem": "typescript",
       "notices": [],
@@ -206,10 +446,20 @@
         "Hooks",
         "Options:statusCodes",
         "accept",
+        "alias",
+        "aliasIn",
         "either",
         "filter",
+        "iterable",
         "list",
-        "own"
+        "named",
+        "other",
+        "own",
+        "renamed",
+        "rest",
+        "restElement",
+        "restOut",
+        "scalar"
       ],
       "kind": "restructure"
     }

@@ -199,7 +199,7 @@ cases:
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 3, additive: 1, compatible: 0, unknown: 3}
+          counts: {breaking: 5, additive: 1, compatible: 3, unknown: 8}
       changes:
         - id: accept
           summary: 'Additive: Parameter `urls` now also accepts `ReadonlyArray<string>`.'
@@ -218,6 +218,17 @@ cases:
           summary: 'Unknown: Parameter `items` changed from `Array<string>` to `ReadonlyArray<string>`.'
         - id: either
           summary: 'Unknown: Parameter `items` changed from `ReadonlyArray<string>` to `Array<string> | ReadonlyArray<string>`.'
+        # An alias named the same on both sides whose array changed, and two aliases whose names
+        # differ only by `Readonly`: names decide nothing, the array facts do.
+        - id: alias
+          summary: 'Breaking: Parameter `items` no longer accepts `Items` (now `Items`, whose arrays are now mutable).'
+        - id: renamed
+          summary: 'Unknown: Parameter `items` changed from `Items` to `ReadonlyItems`.'
+        # A rest parameter collects its arguments into a new array, readonly or not.
+        - id: rest
+          summary: 'Compatible: Rest parameter `items` changed from `ReadonlyArray<string>` to `Array<string>`; its arguments are collected into a new array either way.'
+        - id: restOut
+          summary: 'Compatible: Rest parameter `items` changed from `Array<string>` to `ReadonlyArray<string>`; its arguments are collected into a new array either way.'
     snapshot: snapshots/typescript-readonly-arrays.json
 
   - name: Rust parameter names

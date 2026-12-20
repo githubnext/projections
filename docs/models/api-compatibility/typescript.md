@@ -38,14 +38,18 @@ change to it changes its constituent too.
 
 Assignability (`S ⊑ T`) holds when the texts match, `T` contains `any` or
 `unknown`, `S` is `never`, or every constituent of `S` either matches a
-constituent of `T`, is a literal of a primitive in `T`, or is a mutable array
-whose readonly array of the same elements is in `T`. It fails **provably** when
-a constituent of `S` is a primitive or literal and every constituent of `T` is
-too, with none accepting it, or when a constituent of `S` is a readonly array
-and every constituent of `T` is a primitive, a literal or a mutable array, which
-has methods that write (`push`) a readonly array lacks. So a parameter may
-become readonly, but not stop being readonly, and a return type or a written
-property may not become readonly. Everything else stays undecided.
+constituent of `T` (the same text and the same `array` fact: an alias spelled by
+name may change which array it is), is a literal of a primitive in `T`, or is a
+mutable array (`Array<E>`) whose readonly array of the same elements
+(`ReadonlyArray<E>`) is in `T`. It fails **provably** when a constituent of `S`
+is a primitive or literal and every constituent of `T` is too, with none
+accepting it, or when a constituent of `S` is a readonly array and every
+constituent of `T` is a primitive, a literal or a mutable array, which has
+methods that write (`push`) a readonly array lacks. So a parameter may become
+readonly, but not stop being readonly, and a return type or a written property
+may not become readonly. A rest parameter collects its arguments into a new
+array, so whether that array is readonly never reaches a caller: it is compared
+as a mutable array. Everything else stays undecided.
 
 <!-- prettier-ignore -->
 | Rule | Change | Level |

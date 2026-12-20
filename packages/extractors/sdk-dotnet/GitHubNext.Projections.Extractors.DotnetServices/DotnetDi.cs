@@ -236,11 +236,7 @@ public static class DotnetDi
     public static ServicesRead ReadModel(Request request)
     {
         ArgumentNullException.ThrowIfNull(request);
-        // A present null is checked too: it isn't an object.
-        if (request.Inputs.TryGetPropertyValue(AppConfiguration, out var configuration))
-        {
-            CheckAppConfiguration(configuration);
-        }
+        DotnetDiOptions.Check(request);
 
         var (helper, installed) = DotnetHelper.Locate();
         var read = DotnetHelper.Read(request, Contract, helper, facts: true, installed);

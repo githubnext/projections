@@ -44,6 +44,11 @@ fn order(column: &IndexColumn) -> Option<String> {
     }
 }
 
+/// Whether a name is in `names` more than once.
+fn repeats(names: &[String]) -> bool {
+    names.iter().enumerate().any(|(at, name)| names[..at].contains(name))
+}
+
 /// Adds what `declaration` declares to `table`, the foreign key to `foreign_keys`. A primary key makes its columns
 /// NOT NULL, but in SQLite (see `tables::sqlite_keys`), and replaces the table's other one.
 pub(super) fn declare(table: &mut Table, foreign_keys: &mut Vec<ForeignKey>, declaration: Declaration, dialect: Dialect) {
@@ -101,6 +106,10 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                 opclasses.insert(name.clone(), json!(object(opclass)));
             }
             names.push(name);
+        }
+        // Options by column can't tell a column listed twice with collations apart: such a list is an expression.
+        if !collations.is_empty() && repeats(&names) {
+            return self.index_expression(columns, open);
         }
         let mut data = Map::new();
         for (key, values) in [

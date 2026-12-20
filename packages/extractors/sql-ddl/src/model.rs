@@ -7,7 +7,7 @@
 //! `constraint:<table ID>/<kind>/<name, else expression, else columns>`, with a foreign key's
 //! `constraint:<table ID>/foreign-key/<columns>/<target ID>`. Items an extension adds use prefixes of their own.
 
-use crate::schema::{Column, Constraint, ForeignKey, Identity, Schema, Table};
+use crate::schema::{BY_COLUMN, Column, Constraint, ForeignKey, Identity, Schema, Table};
 use crate::values::object;
 use projections_extractor_sdk::database::{self as db, Emitter, Origin, item_id};
 use projections_extractor_sdk::stable;
@@ -153,13 +153,17 @@ pub fn constraint(item: &Constraint) -> db::Constraint<'_> {
     drawn
 }
 
-/// What tells an unnamed key or index on columns apart: its columns, and their collations when it has any (`a COLLATE
-/// "C"` and `a COLLATE "POSIX"` are two indexes).
+/// What tells an unnamed key or index on columns apart: its columns, and, when they have collations, each column's
+/// options ([`BY_COLUMN`]): `a COLLATE "C"`, `a COLLATE "POSIX"` and `a COLLATE "C" DESC` are three indexes.
 fn columns_discriminator(item: &Constraint) -> String {
-    match item.data.get("collation") {
-        Some(collation) => stable(&json!([item.columns, collation])),
-        None => stable(&json!(item.columns)),
+    if !item.data.contains_key("collation") {
+        return stable(&json!(item.columns));
     }
+    let options: Map<String, Value> = BY_COLUMN
+        .iter()
+        .filter_map(|key| item.data.get(*key).map(|value| ((*key).to_owned(), value.clone())))
+        .collect();
+    stable(&json!([item.columns, options]))
 }
 
 /// A foreign key's data, beside its `table`, `type`, `columns`, `target` and `references`: `databaseName`,

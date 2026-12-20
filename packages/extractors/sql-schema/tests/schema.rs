@@ -783,7 +783,7 @@ fn key_and_index_columns_keep_their_collation_and_order() {
         &[(
             "schema.sql",
             "CREATE TABLE t (a text, b int, PRIMARY KEY (a COLLATE \"pg_catalog\".\"C\", b DESC));
-CREATE INDEX ON t (a COLLATE \"C\");\nCREATE INDEX ON t (a COLLATE \"POSIX\");
+CREATE INDEX ON t (a COLLATE \"C\");\nCREATE INDEX ON t (a COLLATE \"POSIX\");\nCREATE INDEX ON t (a COLLATE \"C\" DESC);
 ALTER TABLE t RENAME COLUMN a TO name;\n",
         )],
         json!({"dialect": "postgresql"}),
@@ -793,13 +793,27 @@ ALTER TABLE t RENAME COLUMN a TO name;\n",
         .filter(|e| e["kind"] == "constraint")
         .map(|e| json!([e["data"]["type"], e["data"]["columns"], e["data"]["collation"], e["data"]["order"]]))
         .collect();
-    // Two unnamed indexes told apart by their collations, and each renamed column's options with it.
+    // Unnamed indexes told apart by their collations and orders, and each renamed column's options with it.
     for expected in [
         json!(["primary-key", ["name", "b"], {"name": "pg_catalog.C"}, {"b": "desc"}]),
         json!(["index", ["name"], {"name": "C"}, null]),
         json!(["index", ["name"], {"name": "POSIX"}, null]),
+        json!(["index", ["name"], {"name": "C"}, {"name": "desc"}]),
     ] {
         assert!(data.contains(&expected), "{expected} in {data:?}");
     }
     assert_eq!(dangling(&postgres), Vec::<String>::new());
+    // A column listed twice with collations is an expression.
+    let (sqlite, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t (a TEXT);\nCREATE INDEX ix ON t (a COLLATE NOCASE, a COLLATE BINARY);\n",
+        )],
+        json!({"dialect": "sqlite"}),
+    );
+    let index = &constraint(&sqlite, "t", "ix").unwrap()["data"];
+    assert_eq!(
+        (&index["expression"], &index["columns"]),
+        (&json!("a COLLATE NOCASE, a COLLATE BINARY"), &json!([]))
+    );
 }

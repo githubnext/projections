@@ -6,8 +6,10 @@ import {ScopeSwitchContext} from './shell/scope-glide.js'
 import {usePainted} from './painted.js'
 import type {ViewMorphing} from './view-morph.js'
 import type {HeldScale} from '../zoom.js'
-import {cameraHoldMs, cameraLeastMovePx} from '../constants/scope-camera.js'
-import {nextScopeHold, type ScopeHold, type ScopeHoldView} from '../scope-hold.js'
+import {useMachine} from '@githubnext/projections-machine/react'
+import {cameraLeastMovePx} from '../constants/scope-camera.js'
+import {cameraHoldMachine, freeCamera} from '../camera-hold.js'
+import {nextScopeHold, unheld, type ScopeHold, type ScopeHoldView} from '../scope-hold.js'
 
 /**
  * The drawn scale to hold across a switch between Changes and All (`StageZoomOptions.hold`): the scale drawn as `scope`
@@ -18,7 +20,7 @@ import {nextScopeHold, type ScopeHold, type ScopeHoldView} from '../scope-hold.j
  * the next switch.
  */
 export function useHeldScale(scope: string, drawnScale: number, fit: number, view: ScopeHoldView): HeldScale | undefined {
-  const [held, setHeld] = useState<ScopeHold>()
+  const [held, setHeld] = useState<ScopeHold>(unheld)
   const [seen, setSeen] = useState(scope)
   // The scope of the layout the last render drew, for a picture laid out in the background (`laidScope`).
   const [lastLaid, setLastLaid] = useState(view.laidScope)
@@ -28,7 +30,8 @@ export function useHeldScale(scope: string, drawnScale: number, fit: number, vie
   if (seen !== scope) setSeen(scope)
   if (lastLaid !== view.laidScope) setLastLaid(view.laidScope)
   if (next !== held) setHeld(next)
-  return held && {key: `${held.scope} ${view.switching ? 'laying out' : 'laid out'} ${fit}`, scale: held.scale, below: true}
+  if (held.kind === 'unheld') return undefined
+  return {key: `${held.scope} ${view.switching ? 'laying out' : 'laid out'} ${fit}`, scale: held.scale, below: true}
 }
 
 /** Each card's box on screen, by the ID its `attribute` names. */
@@ -122,8 +125,8 @@ export interface KeptViewOptions {
  * put them (`morphLayout`), so the drawing is drawn `offset` away from where the stage lays it out, by how far the
  * scroll moved the canvas: draw it at `offset` times `1 - mix` of the cards' own move (`ViewMorphing.mix`), so the kept
  * card stays put on the cards' own clock, and add the offset to how far they travel (`travel`), which times the move.
- * While the drawing is offset (until the cards' move has run, or `cameraHoldMs` if it hasn't started by then), later
- * commits whose fit or padding move it in the stage are scrolled back. Under reduced motion it only scrolls. `keep` tells the stage the view was placed.
+ * While the drawing is offset (until the cards' move has run, or `cameraHoldMs` if it hasn't started by then:
+ * `cameraHoldMachine`), later commits whose fit or padding move it in the stage are scrolled back. Under reduced motion it only scrolls. `keep` tells the stage the view was placed.
  */
 export function useKeptView(
   scroller: RefObject<HTMLElement | null>,
@@ -139,9 +142,23 @@ export function useKeptView(
   // The scope the offset was set for: in the render a new one lands, the drawing is drawn without one, so what the
   // landing measures is the new layout at rest, not the last switch's move.
   const [offsetScope, setOffsetScope] = useState(laidScope)
-  // Until the cards' move ends: where the drawing is laid out in the stage, and when the switch landed.
-  const held = useRef<{x: number; y: number; at: number; moved: boolean}>(undefined)
   const travelled = useRef(0)
+  // Until the cards' move ends: where the drawing is laid out in the stage (`cameraHoldMachine`).
+  const [, sendHold, holdActor] = useMachine(cameraHoldMachine, {
+    state: freeCamera,
+    effects: {
+      scroll: ({x, y}) => {
+        scroller.current?.scrollBy({left: x, top: y, behavior: 'instant'})
+        keep()
+      },
+      // The drawing is drawn without its offset again: the stage notes the view as it is now. Noted while the offset was
+      // drawn (a transform, which the scroll range counts), its next placement would centre the view where it was then.
+      release: () => {
+        travelled.current = 0
+        keep()
+      },
+    },
+  })
   // Where everything was as the host's new scope arrived, before anything of it is drawn (the shell's announcement), or
   // else as the old layout is drawn while the new one is laid out.
   const subscribeSwitch = use(ScopeSwitchContext)
@@ -179,29 +196,13 @@ export function useKeptView(
     element.addEventListener('scroll', follow, {passive: true})
     return () => element.removeEventListener('scroll', follow)
   }, [switching, scroller, canvas, cards])
+  // Each commit while the view is held: where it drew the drawing in the stage, and whether the cards still move. Its
+  // offset is drawn only while the cards move, so it needn't be cleared here: the next landing replaces it.
   useLayoutEffect(() => {
-    const hold = held.current
     const element = scroller.current
     const drawing = canvas.current
-    if (!hold || !element || !drawing) return
-    hold.moved ||= morphing
-    // Its offset is drawn only while the cards move, so it needn't be cleared here: the next landing replaces it.
-    // Let go once the cards' move has run, however long a busy machine takes to draw it, or if it never starts.
-    if ((hold.moved && !morphing) || (!hold.moved && performance.now() - hold.at > cameraHoldMs)) {
-      held.current = undefined
-      travelled.current = 0
-      // The drawing is drawn without its offset again: the stage notes the view as it is now. Noted while the offset was
-      // drawn (a transform, which the scroll range counts), its next placement would centre the view where it was then.
-      keep()
-      return
-    }
-    // Only what moved the drawing in the stage's content (its fit, its padding), never a scroll: the person may pan.
-    const at = placedIn(drawing, element)
-    if (Math.max(Math.abs(at.x - hold.x), Math.abs(at.y - hold.y)) < cameraLeastMovePx) return
-    element.scrollBy({left: at.x - hold.x, top: at.y - hold.y, behavior: 'instant'})
-    hold.x = at.x
-    hold.y = at.y
-    keep()
+    if (holdActor.getState().kind === 'free' || !element || !drawing) return
+    sendHold({type: 'drawn', at: placedIn(drawing, element), morphing})
   })
   useLayoutEffect(() => {
     if (landed.current === laidScope) return
@@ -234,12 +235,12 @@ export function useKeptView(
     if (reducedMotion) return
     const after = drawing.getBoundingClientRect()
     const shift = {x: was.canvas.left - after.left, y: was.canvas.top - after.top}
-    held.current = {...placedIn(drawing, element), at: performance.now(), moved: false}
+    sendHold({type: 'landed', landing: performance.now(), ...placedIn(drawing, element)})
     if (Math.max(Math.abs(shift.x), Math.abs(shift.y)) < cameraLeastMovePx) return
     travelled.current = Math.hypot(shift.x, shift.y)
     setOffset(shift)
     setOffsetScope(laidScope)
-  }, [laidScope, scroller, canvas, keep, reducedMotion, cards])
+  }, [laidScope, scroller, canvas, keep, reducedMotion, cards, sendHold])
   const travel = useCallback(() => travelled.current, [])
   return {offset: offsetScope === laidScope ? offset : undefined, travel}
 }

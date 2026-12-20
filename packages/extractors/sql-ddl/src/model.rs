@@ -1,8 +1,9 @@
 //! Model: the schema so far as `database/v0` entities and relationships, through the SDK's
 //! [`Emitter`](projections_extractor_sdk::database::Emitter), as the `database` renderer draws them.
 //!
-//! IDs: `table:<name>`, `view:<name>` and `enum:<name>`, each name as the schema writes it without PostgreSQL's
-//! default `public.` schema (`billing.invoices` keeps its own); `column:<table ID>/<name>`; and
+//! IDs: `table:<name>`, `view:<name>` and `enum:<name>`, each name as the schema declares it without the dialect's
+//! default schema (PostgreSQL's `public.`; `billing.invoices` keeps its own, see [`crate::names`]);
+//! `column:<table ID>/<name>`, by the name the column was declared with; and
 //! `constraint:<table ID>/<kind>/<name, else expression, else columns>`, with a foreign key's
 //! `constraint:<table ID>/foreign-key/<columns>/<target ID>`. Items an extension adds use prefixes of their own.
 
@@ -173,8 +174,10 @@ impl db::Table for Drawn<'_> {
         &self.id
     }
 
+    /// Whether it has the column `name`, as declared: a column's ID is by that name, so a link by another spelling
+    /// would point at nothing ([`Schema::finish`] names every column so).
     fn has_column(&self, name: &str) -> bool {
-        self.table.column(name).is_some()
+        self.table.columns.iter().any(|column| column.name == name)
     }
 }
 
@@ -230,10 +233,10 @@ pub fn draw(schema: &Schema, evidence: &str, emitter: &mut Emitter) {
         }
     }
     for key in &schema.foreign_keys {
-        let Some(from) = drawn.iter().find(|card| card.table.name == key.from) else {
+        let Some(from) = drawn.iter().find(|card| schema.same(&card.table.name, &key.from)) else {
             continue;
         };
-        let target = drawn.iter().find(|card| card.table.name == key.to && !card.table.view);
+        let target = drawn.iter().find(|card| schema.same(&card.table.name, &key.to) && !card.table.view);
         let named = target.map_or_else(|| item_id("table", &[&key.to]), |card| card.id.clone());
         let target: Option<&dyn db::Table> = target.map(|card| card as &dyn db::Table);
         let mut drawn = db::ForeignKey::new(&key.columns, &key.references, target, &named).with_data(foreign_key_data(key));

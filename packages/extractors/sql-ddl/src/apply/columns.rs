@@ -4,7 +4,7 @@
 use super::Applier;
 use super::tables::primary;
 use crate::dialect::Dialect;
-use crate::schema::{Column, Constraint, Default, Generated, Identity, Table};
+use crate::schema::{Column, Constraint, Default, ForeignKey, Generated, Identity, Table};
 use crate::values::{is_null, is_sequence, line_of, mentions};
 use serde_json::{Map, Value, json};
 use sqlparser::ast::{
@@ -72,11 +72,14 @@ pub(super) struct Declared {
 }
 
 impl Declared {
-    pub(super) fn add_keys(self, applier: &mut Applier, table: &str) -> Vec<Constraint> {
-        for (column, line, key) in self.foreign_keys {
-            applier.foreign_key(table, &key, vec![column], line, false);
-        }
-        self.constraints
+    /// Its keys, indexes and checks, and its foreign keys from `table`.
+    pub(super) fn keys(self, applier: &Applier, table: &str) -> (Vec<Constraint>, Vec<ForeignKey>) {
+        let foreign_keys = self
+            .foreign_keys
+            .into_iter()
+            .map(|(column, line, key)| applier.foreign_key(table, &key, vec![column], line, false))
+            .collect();
+        (self.constraints, foreign_keys)
     }
 }
 
@@ -246,7 +249,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         let column = self.column(definition, item, &mut declared);
         let (name, key, origin) = (column.name.clone(), column.primary_key, column.origin.clone());
         let primary_name = declared.primary_name.take();
-        let constraints = declared.add_keys(self, table);
+        let (constraints, foreign_keys) = declared.keys(self, table);
         let Some(target) = self.schema.table_mut(table) else { return false };
         place(target, column, position);
         if key {
@@ -257,6 +260,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             super::tables::sqlite_keys(target, self.dialect);
         }
         target.constraints.extend(constraints);
+        self.schema.foreign_keys.extend(foreign_keys);
         true
     }
 
@@ -304,7 +308,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         if from != to {
             self.rename_column(table, from, to);
         }
-        let constraints = declared.add_keys(self, table);
+        let (constraints, foreign_keys) = declared.keys(self, table);
         let Some(target) = self.schema.table_mut(table) else { return false };
         match position {
             Some(_) => {
@@ -319,6 +323,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             }
         }
         target.constraints.extend(constraints);
+        self.schema.foreign_keys.extend(foreign_keys);
         true
     }
 

@@ -544,3 +544,206 @@ fn an_ssdt_project_s_files_apply_whatever_their_order() {
     assert_eq!(tables["table:Orders"]["data"]["comment"], "Each order");
     assert_eq!(extraction["metadata"]["skippedCount"], 0, "{}", extraction["metadata"]["skipped"]);
 }
+
+/// The relationships whose end isn't an entity of the extraction.
+fn dangling(extraction: &Value) -> Vec<String> {
+    let ids = entities(extraction);
+    extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| !ids.contains_key(r["from"].as_str().unwrap()) || !ids.contains_key(r["to"].as_str().unwrap()))
+        .map(|r| format!("{} {} -> {}", r["kind"], r["from"], r["to"]))
+        .collect()
+}
+
+/// Whether the extraction has a relationship of `kind` from `from` to `to`.
+fn related(extraction: &Value, kind: &str, from: &str, to: &str) -> bool {
+    extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r["kind"] == kind && r["from"] == from && r["to"] == to)
+}
+
+#[test]
+fn references_name_tables_and_columns_as_they_were_declared() {
+    // #1480: SQL Server and SQLite match names in any case, and bind these to Users(Id) and Accounts.email.
+    let sql = "CREATE TABLE Users (Id int PRIMARY KEY);
+CREATE TABLE Orders (Id int PRIMARY KEY, UserId int, CONSTRAINT fk_u FOREIGN KEY (userid) REFERENCES users(id));
+CREATE TABLE Accounts (id int PRIMARY KEY, email varchar(100), CONSTRAINT uq_e UNIQUE (EMAIL));
+CREATE INDEX ix_e ON Accounts (Email);
+";
+    for dialect in ["sqlserver", "sqlite"] {
+        let (extraction, _) = extract(&[("schema.sql", sql)], json!({"dialect": dialect}));
+        let key = constraint(&extraction, "Orders", "fk_u").unwrap();
+        assert_eq!(key["data"]["target"], "table:Users", "{dialect}");
+        assert_eq!(
+            (&key["data"]["columns"], &key["data"]["references"]),
+            (&json!(["UserId"]), &json!(["Id"])),
+            "{dialect}"
+        );
+        let id = key["id"].as_str().unwrap();
+        assert!(related(&extraction, "references", id, "table:Users"), "{dialect}");
+        assert!(
+            related(
+                &extraction,
+                "foreign-key",
+                "column:table%3AOrders/UserId",
+                "column:table%3AUsers/Id"
+            ),
+            "{dialect}"
+        );
+        for name in ["uq_e", "ix_e"] {
+            let item = constraint(&extraction, "Accounts", name).unwrap();
+            assert_eq!(item["data"]["columns"], json!(["email"]), "{dialect} {name}");
+            let id = item["id"].as_str().unwrap();
+            assert!(
+                related(&extraction, "constrains", id, "column:table%3AAccounts/email"),
+                "{dialect} {name}"
+            );
+        }
+        assert_eq!(dangling(&extraction), Vec::<String>::new(), "{dialect}");
+    }
+    // PostgreSQL's quoted "Users" and unquoted users are two tables, each its own key's target.
+    let (postgres, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE \"Users\" (id int PRIMARY KEY);\nCREATE TABLE users (id int PRIMARY KEY);
+CREATE TABLE a (u int, CONSTRAINT to_quoted FOREIGN KEY (u) REFERENCES \"Users\"(id), CONSTRAINT to_folded FOREIGN KEY (u) REFERENCES USERS(id));\n",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert_eq!(constraint(&postgres, "a", "to_quoted").unwrap()["data"]["target"], "table:Users");
+    assert_eq!(constraint(&postgres, "a", "to_folded").unwrap()["data"]["target"], "table:users");
+    assert_eq!(dangling(&postgres), Vec::<String>::new());
+}
+
+#[test]
+fn leaves_out_only_each_dialect_s_own_default_schema() {
+    // #1468: dbo is an ordinary schema in PostgreSQL.
+    let (postgres, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE public.users(id int);\nCREATE TABLE dbo.users(id int);\n",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    let tables = entities(&postgres);
+    assert!(
+        tables.contains_key("table:users") && tables.contains_key("table:dbo.users"),
+        "{:?}",
+        tables.keys()
+    );
+    assert_eq!(postgres["metadata"]["notes"], json!([]));
+    // SQL Server's dbo in any case.
+    let (tsql, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE [dbo].[Orders] (Id int);\nALTER TABLE [DBO].[Orders] ADD Total int;\n",
+        )],
+        json!({"dialect": "sqlserver"}),
+    );
+    assert_eq!(columns(&tsql, "Orders"), ["Id", "Total"]);
+    assert_eq!(tsql["metadata"]["skippedCount"], 0);
+    // SQLite's main, whichever statement names it.
+    for sql in [
+        "CREATE TABLE main.users (id INTEGER PRIMARY KEY);\nALTER TABLE main.users ADD COLUMN email TEXT;
+CREATE INDEX ix_users_email ON users(email);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id));\n",
+        "CREATE TABLE users (id INTEGER PRIMARY KEY);\nALTER TABLE main.users ADD COLUMN email TEXT;
+CREATE INDEX main.ix_users_email ON users(email);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES main.users(id));\n",
+    ] {
+        let (sqlite, _) = extract(&[("schema.sql", sql)], json!({"dialect": "sqlite"}));
+        assert_eq!(columns(&sqlite, "users"), ["id", "email"], "{sql}");
+        let index = constraint(&sqlite, "users", "ix_users_email").unwrap();
+        assert_eq!(index["data"]["columns"], json!(["email"]));
+        let key = entities(&sqlite)
+            .into_values()
+            .find(|e| e["data"]["type"] == "foreign-key")
+            .unwrap();
+        assert_eq!(key["data"]["target"], "table:users", "{sql}");
+        assert_eq!(sqlite["metadata"]["skippedCount"], 0, "{}", sqlite["metadata"]["skipped"]);
+        assert_eq!(dangling(&sqlite), Vec::<String>::new());
+    }
+    // A quoted name with a dot in it is one name, not users in main, and its ID can't be users'.
+    let (quoted, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE \"main.users\" (id INTEGER PRIMARY KEY);\nCREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT);\n",
+        )],
+        json!({"dialect": "sqlite"}),
+    );
+    let tables = entities(&quoted);
+    assert_eq!(tables["table:%22main.users%22"]["label"], "\"main.users\"");
+    assert!(tables.contains_key("table:users"));
+    assert_eq!(quoted["metadata"]["notes"], json!([]));
+}
+
+#[test]
+fn a_tsql_default_for_a_column_names_the_column_whole() {
+    // #1468: [dbo.x] is one column's name, not x in dbo.
+    let (extraction, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE dbo.t ([dbo.x] int, [x] int);\nGO\nALTER TABLE dbo.t ADD CONSTRAINT df DEFAULT (7) FOR [dbo.x];\n",
+        )],
+        json!({"dialect": "sqlserver"}),
+    );
+    let tables = entities(&extraction);
+    assert_eq!(tables["column:table%3At/dbo.x"]["data"]["default"], "(7)");
+    assert_eq!(tables["column:table%3At/x"]["data"]["hasDefault"], false);
+}
+
+#[test]
+fn an_index_s_name_is_its_table_s_schema_s() {
+    // #1470: PostgreSQL creates an unqualified index in its table's schema.
+    let (extraction, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE public.u(id int);\nCREATE TABLE audit.o(id int);\nCREATE INDEX ix ON public.u(id);\nCREATE INDEX ix ON audit.o(id);
+COMMENT ON INDEX audit.ix IS 'audit''s';\n",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(constraint(&extraction, "u", "ix").is_some());
+    let audit = constraint(&extraction, "audit.o", "ix").unwrap();
+    assert_eq!(audit["data"]["comment"], "audit's");
+    assert_eq!(extraction["metadata"]["notes"], json!([]));
+}
+
+#[test]
+fn a_statement_not_read_changes_nothing() {
+    // #1483: a collated and a descending key column are a key's columns.
+    let (sqlite, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t (a TEXT, b INT, PRIMARY KEY (a COLLATE NOCASE, b DESC));\n",
+        )],
+        json!({"dialect": "sqlite"}),
+    );
+    let tables = entities(&sqlite);
+    let key = &tables["constraint:table%3At/primary-key/%5B%22a%22%2C%22b%22%5D"]["data"];
+    assert_eq!((&key["collation"], &key["order"]), (&json!({"a": "NOCASE"}), &json!({"b": "desc"})));
+    assert_eq!(tables["column:table%3At/a"]["data"]["primaryKey"], true);
+    assert_eq!(sqlite["metadata"]["skippedCount"], 0);
+    assert_eq!(diagnostics, "");
+    // A table with a key it can't read isn't created, nor its foreign keys, nor does it replace the one before it; an
+    // ALTER TABLE with an operation it can't read changes nothing.
+    let (postgres, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE p (id int PRIMARY KEY);\nCREATE TABLE c (id int);
+CREATE TABLE c (p int REFERENCES p (id), PRIMARY KEY ((p + 1)));
+CREATE TABLE d (p int REFERENCES p (id), PRIMARY KEY ((p + 1)));
+ALTER TABLE p ADD COLUMN n int, ALTER COLUMN id SET STATISTICS 100;\n",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    let tables = entities(&postgres);
+    assert!(!tables.contains_key("table:d"), "{:?}", tables.keys());
+    assert_eq!(columns(&postgres, "c"), ["id"]);
+    assert_eq!(columns(&postgres, "p"), ["id"]);
+    assert!(!tables.values().any(|e| e["data"]["type"] == "foreign-key"));
+    assert_eq!(postgres["metadata"]["skippedCount"], 3, "{}", postgres["metadata"]["skipped"]);
+    assert_eq!(postgres["metadata"]["notes"], json!([]));
+}

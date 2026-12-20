@@ -5,10 +5,11 @@
 use super::Rules;
 use super::columns::set_default;
 use crate::dialect::Dialect;
+use crate::names;
 use crate::schema::Schema;
 use crate::script::Statement;
-use crate::values::unqualified;
 use serde_json::json;
+use sqlparser::ast::Ident;
 use sqlparser::keywords::Keyword;
 use sqlparser::parser::Parser;
 use sqlparser::tokenizer::Token;
@@ -25,16 +26,26 @@ pub(super) fn apply(schema: &mut Schema, statement: &Statement, rules: &Rules) -
     }
 }
 
-/// A dotted name's parts from `from` up to (not including) `to`: `[dbo].[Orders]` is `Orders`.
-fn name(statement: &Statement, from: usize, to: usize) -> String {
-    let parts: Vec<&str> = statement.tokens.tokens[from..to]
+/// The identifiers from `from` up to (not including) `to`: `[dbo].[Orders]` is `dbo` and `Orders`, `[dbo.x]` one
+/// identifier.
+fn identifiers(statement: &Statement, from: usize, to: usize) -> Vec<Ident> {
+    statement.tokens.tokens[from..to.min(statement.tokens.len())]
         .iter()
         .filter_map(|token| match &token.token {
-            Token::Word(word) => Some(word.value.as_str()),
+            Token::Word(word) => Some(word.to_ident(token.span)),
             _ => None,
         })
-        .collect();
-    unqualified(&parts.join(".")).to_owned()
+        .collect()
+}
+
+/// A table's name from `from` up to (not including) `to`, as SQL Server names it: `[dbo].[Orders]` is `Orders`.
+fn name(statement: &Statement, from: usize, to: usize) -> String {
+    names::of(Dialect::MsSql, &identifiers(statement, from, to))
+}
+
+/// The one identifier at `at`, a column's or a constraint's name, whole: `[dbo.x]` is `dbo.x`.
+fn identifier(statement: &Statement, at: usize) -> Option<String> {
+    identifiers(statement, at, at + 1).pop().map(|ident| ident.value)
 }
 
 /// `ALTER TABLE <table> ADD [CONSTRAINT <name>] DEFAULT <value> FOR <column>`.
@@ -51,8 +62,8 @@ fn default_for(schema: &mut Schema, statement: &Statement, rules: &Rules) -> Opt
     if (rules.excluded)(&table) {
         return Some(true);
     }
-    let constraint = named.then(|| name(statement, add + 2, default));
-    let column = name(statement, for_ + 1, (for_ + 2).min(tokens.len()));
+    let constraint = named.then(|| identifier(statement, add + 2)).flatten();
+    let column = identifier(statement, for_ + 1)?;
     let text = tokens.text(default + 1, for_ - 1);
     let dialect = Dialect::MsSql.parser();
     let expr = Parser::new(&*dialect).try_with_sql(&text).ok()?.parse_expr().ok()?;
@@ -75,7 +86,7 @@ fn alter_column_type(schema: &mut Schema, statement: &Statement, rules: &Rules) 
     if (rules.excluded)(&table) {
         return Some(true);
     }
-    let column = name(statement, alter + 2, alter + 3);
+    let column = identifier(statement, alter + 2)?;
     let end = (alter + 3..tokens.len())
         .find(|&at| tokens.keyword(at, Keyword::NULL) || tokens.keyword(at, Keyword::NOT) || tokens.keyword(at, Keyword::COLLATE))
         .unwrap_or(tokens.len());
@@ -135,10 +146,13 @@ fn description(schema: &mut Schema, statement: &Statement, rules: &Rules) -> Opt
     if !value(0).is_some_and(|name| name.eq_ignore_ascii_case("MS_Description")) || !(level(4, "TABLE") || level(4, "VIEW")) {
         return Some(false);
     }
-    let table = match value(3) {
-        Some(schema) => unqualified(&format!("{schema}.{}", value(5)?)).to_owned(),
-        None => value(5)?.to_owned(),
-    };
+    // Each a name of its own, a dot in it included.
+    let parts: Vec<Ident> = [value(3), Some(value(5)?)]
+        .into_iter()
+        .flatten()
+        .map(|part| Ident::with_quote('[', part))
+        .collect();
+    let table = names::of(Dialect::MsSql, &parts);
     if (rules.excluded)(&table) {
         return Some(true);
     }

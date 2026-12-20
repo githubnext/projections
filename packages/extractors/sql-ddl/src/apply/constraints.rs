@@ -4,33 +4,83 @@
 use super::Applier;
 use super::tables::primary;
 use crate::dialect::Dialect;
-use crate::schema::{Constraint, ForeignKey};
+use crate::schema::{Constraint, ForeignKey, Table, same};
 use crate::values::{action, deferrable, object};
 use serde_json::{Map, Value, json};
-use sqlparser::ast::{Expr, ForeignKeyConstraint, IndexColumn, IndexType, NullsDistinctOption, OrderBySort, TableConstraint};
+use sqlparser::ast::{Expr, ForeignKeyConstraint, Ident, IndexColumn, IndexType, NullsDistinctOption, OrderBySort, TableConstraint};
 use sqlparser::keywords::Keyword;
 
-/// The columns of a column list, by name, when it names only columns.
-fn names(columns: &[IndexColumn]) -> Option<Vec<String>> {
-    columns
-        .iter()
-        .map(|column| match &column.column.expr {
-            Expr::Identifier(ident) => Some(ident.value.clone()),
+/// What a table constraint declares: the table's primary key, another key, index or check, or a foreign key.
+pub(super) enum Declaration {
+    PrimaryKey(Constraint),
+    Constraint(Constraint),
+    ForeignKey(ForeignKey),
+}
+
+/// A key's or index's column by its name, and the collation it compares in, when it names one: `email`,
+/// `email COLLATE NOCASE`.
+fn named(expr: &Expr) -> Option<(&Ident, Option<String>)> {
+    match expr {
+        Expr::Identifier(ident) => Some((ident, None)),
+        Expr::Collate { expr, collation } => match &**expr {
+            Expr::Identifier(ident) => Some((ident, Some(collation.to_string().trim_matches('"').to_owned()))),
             _ => None,
-        })
-        .collect()
+        },
+        _ => None,
+    }
+}
+
+/// A column's order, when it isn't ascending with the dialect's default for NULLs: `desc`, `NULLS FIRST`,
+/// `DESC NULLS LAST`.
+fn order(column: &IndexColumn) -> Option<String> {
+    let options = &column.column.options;
+    let nulls = options.nulls_first.map(|first| if first { "NULLS FIRST" } else { "NULLS LAST" });
+    let desc = matches!(options.sort, Some(OrderBySort::Desc));
+    match nulls {
+        None if desc => Some("desc".to_owned()),
+        None => None,
+        Some(nulls) if desc => Some(format!("DESC {nulls}")),
+        Some(nulls) => Some(nulls.to_owned()),
+    }
+}
+
+/// Adds what `declaration` declares to `table`, the foreign key to `foreign_keys`. A primary key makes its columns
+/// NOT NULL, but in SQLite (see `tables::sqlite_keys`), and replaces the table's other one.
+pub(super) fn declare(table: &mut Table, foreign_keys: &mut Vec<ForeignKey>, declaration: Declaration, dialect: Dialect) {
+    match declaration {
+        Declaration::PrimaryKey(key) => {
+            let case_insensitive = table.case_insensitive;
+            let keyed = |name: &str| key.columns.iter().any(|c| same(c, name, case_insensitive));
+            for column in table.columns.iter_mut().filter(|c| keyed(&c.name)) {
+                column.primary_key = true;
+                if dialect != Dialect::Sqlite {
+                    column.nullable = false;
+                }
+            }
+            table.constraints.retain(|c| c.kind != "primary-key");
+            table.constraints.insert(0, key);
+        }
+        Declaration::Constraint(constraint) => table.constraints.push(constraint),
+        Declaration::ForeignKey(key) => foreign_keys.push(key),
+    }
 }
 
 impl<'x, 's, 'a> Applier<'x, 's, 'a> {
-    /// A column list's columns, or its expression, with each column's `order`, `opclass` and `length`, by column.
+    /// A column list's columns, or its expression, with each column's `order`, `collation`, `opclass` and `length`, by
+    /// column.
     pub(super) fn index_columns(&self, columns: &[IndexColumn], open: Option<usize>) -> (Vec<String>, Map<String, Value>) {
         let mut names = Vec::new();
-        let (mut orders, mut opclasses, mut lengths) = (Map::new(), Map::new(), Map::new());
+        let (mut orders, mut collations, mut opclasses, mut lengths) = (Map::new(), Map::new(), Map::new(), Map::new());
         for column in columns {
-            let name = match &column.column.expr {
-                Expr::Identifier(ident) => ident.value.clone(),
+            let name = match (named(&column.column.expr), &column.column.expr) {
+                (Some((ident, collation)), _) => {
+                    if let Some(collation) = collation {
+                        collations.insert(ident.value.clone(), json!(collation));
+                    }
+                    ident.value.clone()
+                }
                 // MySQL's prefix index: `name(20)`.
-                Expr::Function(function) if self.dialect == Dialect::Mysql => {
+                (None, Expr::Function(function)) if self.dialect == Dialect::Mysql => {
                     let arguments = function.args.to_string();
                     let length = arguments.trim_matches(['(', ')']);
                     match length.parse::<i64>() {
@@ -44,17 +94,8 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                 }
                 _ => return self.index_expression(columns, open),
             };
-            let options = &column.column.options;
-            let nulls = options.nulls_first.map(|first| if first { "NULLS FIRST" } else { "NULLS LAST" });
-            match (&options.sort, nulls) {
-                (Some(OrderBySort::Desc), None) => {
-                    orders.insert(name.clone(), json!("desc"));
-                }
-                (sort, Some(nulls)) => {
-                    let desc = matches!(sort, Some(OrderBySort::Desc)).then_some("DESC ").unwrap_or_default();
-                    orders.insert(name.clone(), json!(format!("{desc}{nulls}")));
-                }
-                _ => {}
+            if let Some(order) = order(column) {
+                orders.insert(name.clone(), json!(order));
             }
             if let Some(opclass) = &column.operator_class {
                 opclasses.insert(name.clone(), json!(object(opclass)));
@@ -62,7 +103,12 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             names.push(name);
         }
         let mut data = Map::new();
-        for (key, values) in [("order", orders), ("opclass", opclasses), ("length", lengths)] {
+        for (key, values) in [
+            ("order", orders),
+            ("collation", collations),
+            ("opclass", opclasses),
+            ("length", lengths),
+        ] {
             if !values.is_empty() {
                 data.insert(key.into(), Value::Object(values));
             }
@@ -78,37 +124,44 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         (vec![], Map::from_iter([("expression".to_owned(), json!(expression))]))
     }
 
-    pub(super) fn foreign_key(&mut self, table: &str, key: &ForeignKeyConstraint, columns: Vec<String>, line: usize, not_valid: bool) {
+    /// The foreign key `key` declares from the columns `columns` of `table`, on `line`.
+    pub(super) fn foreign_key(
+        &self,
+        table: &str,
+        key: &ForeignKeyConstraint,
+        columns: Vec<String>,
+        line: usize,
+        not_valid: bool,
+    ) -> ForeignKey {
         let mut data = Map::new();
         if not_valid {
             data.insert("notValid".into(), json!(true));
         }
         deferrable(key.characteristics.as_ref(), &mut data);
-        let origin = self.origin(line);
-        self.schema.foreign_keys.push(ForeignKey {
+        ForeignKey {
             name: key.name.as_ref().map(|name| name.value.clone()),
             from: table.to_owned(),
-            to: object(&key.foreign_table),
+            to: self.name(&key.foreign_table),
             columns,
             // Without columns, the referenced table's primary key, which `Schema::finish` fills in.
             references: key.referred_columns.iter().map(|c| c.value.clone()).collect(),
             on_delete: key.on_delete.as_ref().map(action),
             on_update: key.on_update.as_ref().map(action),
-            origin,
+            origin: self.origin(line),
             data,
-        });
+        }
     }
 
-    /// A table constraint of `CREATE TABLE` or `ALTER TABLE ... ADD`, whose text is `item` of the statement's tokens;
-    /// whether it was read.
+    /// What a table constraint of `CREATE TABLE` or `ALTER TABLE ... ADD` on `table` declares, whose text is `item` of
+    /// the statement's tokens; `None` when it isn't read. It changes nothing: [`declare`] adds it.
     pub(super) fn constraint(
-        &mut self,
+        &self,
         table: &str,
         constraint: &TableConstraint,
         item: Option<(usize, usize)>,
         not_valid: bool,
         line: usize,
-    ) -> bool {
+    ) -> Option<Declaration> {
         let tokens = self.tokens();
         // The text inside the parentheses after a keyword of the item.
         let inside = |keyword: Keyword, unwrap: bool| {
@@ -124,31 +177,18 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         let mut data = Map::new();
         let (kind, name, columns) = match constraint {
             TableConstraint::PrimaryKey(key) => {
-                let Some(columns) = names(&key.columns) else { return false };
-                let sqlite = self.dialect == crate::dialect::Dialect::Sqlite;
-                let Some(table) = self.schema.table_mut(table) else { return false };
-                let case_insensitive = table.case_insensitive;
-                let keyed = |name: &str| columns.iter().any(|c| crate::schema::same(c, name, case_insensitive));
-                for column in table.columns.iter_mut().filter(|c| keyed(&c.name)) {
-                    column.primary_key = true;
-                    // SQLite's key columns may hold NULL (see `tables::sqlite_keys`).
-                    if !sqlite {
-                        column.nullable = false;
-                    }
+                let (columns, data) = self.index_columns(&key.columns, open(Keyword::PRIMARY));
+                if data.contains_key("expression") {
+                    return None;
                 }
-                table.constraints.retain(|c| c.kind != "primary-key");
                 let mut key_constraint = primary(columns, origin);
                 key_constraint.name = key.name.as_ref().map(|name| name.value.clone());
-                table.constraints.insert(0, key_constraint);
-                return true;
+                key_constraint.data = data;
+                return Some(Declaration::PrimaryKey(key_constraint));
             }
             TableConstraint::ForeignKey(key) => {
-                if self.schema.table_mut(table).is_none() {
-                    return false;
-                }
                 let columns = key.columns.iter().map(|c| c.value.clone()).collect();
-                self.foreign_key(table, key, columns, line, not_valid);
-                return true;
+                return Some(Declaration::ForeignKey(self.foreign_key(table, key, columns, line, not_valid)));
             }
             TableConstraint::Unique(unique) => {
                 let (columns, options) = self.index_columns(&unique.columns, open(Keyword::UNIQUE));
@@ -196,17 +236,32 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                 deferrable(exclude.characteristics.as_ref(), &mut data);
                 ("exclusion", exclude.name.as_ref(), vec![])
             }
-            _ => return false,
+            _ => return None,
         };
-        let name = name.map(|name| name.value.clone());
-        let Some(table) = self.schema.table_mut(table) else { return false };
-        table.constraints.push(Constraint {
+        Some(Declaration::Constraint(Constraint {
             kind,
-            name,
+            name: name.map(|name| name.value.clone()),
             columns,
             origin,
             data,
-        });
+        }))
+    }
+
+    /// `ALTER TABLE <table> ADD <constraint>`: whether it was read.
+    pub(super) fn add_constraint(
+        &mut self,
+        table: &str,
+        constraint: &TableConstraint,
+        item: Option<(usize, usize)>,
+        not_valid: bool,
+        line: usize,
+    ) -> bool {
+        let Some(declaration) = self.constraint(table, constraint, item, not_valid, line) else {
+            return false;
+        };
+        let (dialect, schema) = (self.dialect, &mut *self.schema);
+        let Some(at) = schema.find(table) else { return false };
+        declare(&mut schema.tables[at], &mut schema.foreign_keys, declaration, dialect);
         true
     }
 }

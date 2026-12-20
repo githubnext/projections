@@ -94,8 +94,12 @@ Each dialect's own rules apply:
 - **Names.** PostgreSQL folds an unquoted name to lower case and Oracle to upper
   case, as they store them; a quoted name keeps its case. SQL Server and SQLite
   match table names in any case, and they and MySQL match column and constraint
-  names in any case. PostgreSQL's `public.` and SQL Server's `dbo.` are left out
-  of names; another schema's are kept.
+  names in any case. Each dialect's own default schema is left out of names:
+  PostgreSQL's `public.`, and SQL Server's `dbo.` and SQLite's `main.` in any
+  case; another schema is kept, `dbo.` in PostgreSQL among them. A quoted name
+  with a dot in it (`"main.users"`, `[dbo.x]`) is one name. An index is in its
+  table's schema. A key, index or foreign key names its tables and columns as
+  they were declared, however a statement spells them.
 - **Batches.** A T-SQL `GO` line ends a batch, and a batch's statements need no
   semicolons; a procedure, function, trigger or view is its batch's one
   statement. An Oracle PL/SQL unit (package, procedure, function, trigger, type)
@@ -115,7 +119,9 @@ Each dialect's own rules apply:
 
 ## What it applies
 
-Each statement is parsed on its own and applied to the schema so far:
+Each statement is parsed on its own and applied to the schema so far, whole or
+not at all: a statement with a part it doesn't read is listed as not read and
+changes nothing.
 
 - `CREATE TABLE` with its columns (type, `NULL`/`NOT NULL`, `DEFAULT`,
   `PRIMARY KEY`, `UNIQUE`, `REFERENCES`, `CHECK`, `COLLATE`, `COMMENT`,
@@ -130,7 +136,8 @@ Each statement is parsed on its own and applied to the schema so far:
   key, rename constraints and the table. Keys to a renamed table or column
   follow it, and a dropped column takes its indexes and keys with it.
 - `CREATE INDEX` (unique, partial, expression, `USING`, `INCLUDE`, per-column
-  order), `ALTER INDEX ... RENAME`, `DROP INDEX`.
+  order and collation), `ALTER INDEX ... RENAME`, `DROP INDEX`. A key's columns
+  may have an order and a collation too.
 - `CREATE VIEW` and `CREATE MATERIALIZED VIEW` as `view` entities with their
   `definition`; `DROP VIEW`.
 - `CREATE TYPE ... AS ENUM`, `ALTER TYPE ... ADD VALUE` (with `BEFORE`/`AFTER`),
@@ -187,8 +194,9 @@ Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
 ## What the extraction contains
 
 - `table` and `view`: `table:customers`, `view:active_products`, a name in
-  another schema kept whole (`table:audit.events`); PostgreSQL's `public.` is
-  left out. Data: the table's `comment`, `charset`, `collation`, `temporary`,
+  another schema kept whole (`table:audit.events`); the dialect's own default
+  schema (PostgreSQL's `public.`, SQL Server's `dbo.`, SQLite's `main.`) is left
+  out. Data: the table's `comment`, `charset`, `collation`, `temporary`,
   `unlogged`, `withoutRowid`, `strict` and other `options` as written; a view's
   `definition` and `materialized`.
 - `column`: `column:table%3Acustomers/email`. Data: `table`, `type` (the SQL
@@ -202,9 +210,10 @@ Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
   unnamed one by its expression or columns. Data: `table`, `type`
   (`primary-key`, `unique`, `index`, `check`, `exclusion` or `foreign-key`),
   `columns`, `databaseName`, and `expression`, `where`, `using`, `include`,
-  `order`, `opclass`, `length`, `indexType`, `nullsNotDistinct`, `deferrable`
-  and `notValid` as declared; a foreign key's `target`, `references`, `onDelete`
-  and `onUpdate` (`cascade`, `set null`, `restrict`, ...).
+  `order`, `collation`, `opclass`, `length`, `indexType`, `nullsNotDistinct`,
+  `deferrable` and `notValid` as declared; a foreign key's `target`,
+  `references`, `onDelete` and `onUpdate` (`cascade`, `set null`, `restrict`,
+  ...).
 - Relationships: `contains`, `constrains`, `references`, `foreign-key` and
   `enum-type`.
 - `metadata`: `authority`, `dialect` (its `name`, whether it was `detected`, the

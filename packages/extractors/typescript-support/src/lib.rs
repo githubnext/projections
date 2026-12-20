@@ -395,7 +395,7 @@ mod tests {
     fn a_helper_out_of_heap_says_it_ran_out_of_memory() {
         let failure = |stderr: &str| {
             anyhow::Error::from(Failure {
-                message: "node exited with signal: 6 (SIGABRT)".into(),
+                message: "node was stopped by SIGABRT".into(),
                 stdout: Vec::new(),
                 stderr: stderr.as_bytes().to_vec(),
             })

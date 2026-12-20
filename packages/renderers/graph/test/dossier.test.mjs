@@ -61,8 +61,11 @@ test("in the diff, a card's status leaves out a mechanical reason its body alrea
   assert.equal(diff(language), undefined)
   assert.equal(diff(code)[0].label, 'Code changed')
   // The body moves a changed object after its plain fields before its three-line limit: a reason naming it stays.
-  const object = row({aConfig: {retries: 1}, b: 1, c: 1, d: 1}, {aConfig: {retries: 2}, b: 2, c: 2, d: 2})
-  assert.equal(diff(object)[0].label, 'Field a config changed')
+  const config = n => ({retries: n, timeout: n, size: n})
+  const object = row({aConfig: config(1), b: 1, c: 1, d: 1}, {aConfig: config(2), b: 2, c: 2, d: 2})
+  assert.equal(diff(object)[0].label, 'Field aConfig changed')
+  // An object changed in one place lists that place (`aConfig.retries`), so its reason is left out too.
+  assert.equal(diff(row({aConfig: {retries: 1}}, {aConfig: {retries: 2}})), undefined)
   // A boundary draws no field body, so its reason stays in the diff too.
   const boundary = architectureStatus(() => undefined, undefined, {diff: true, bodyless: () => true})
   assert.equal(boundary(language)[0].label, 'Field language changed')

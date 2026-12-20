@@ -574,7 +574,7 @@ test('in the diff a modified card lists its changed data fields and marks the ba
   })
   const worker = renderer.frame.locator('[data-entity-id="unit:worker"]')
   // The badges mark their own change, so the list has the rest.
-  await expect(worker.locator('.node-field-key')).toHaveText(['session scoped'])
+  await expect(worker.locator('.node-field-key')).toHaveText(['sessionScoped'])
   // A field only After has is added: its one value, marked new, never `null → true`.
   await expect(worker.locator('.node-field-value').last()).toHaveText('true')
   await expect(worker.locator('.node-field-value').last().locator('.pk-svg-now')).toHaveText('true')
@@ -1396,6 +1396,6 @@ test("a modified card's status says only Modified when its body lists the change
   // Two lines are reserved; a narrower font than the estimate (WebKit, mobile) may fit it on one.
   const band = card(played).locator('.node-status text')
   await expect(band.first()).toBeVisible()
-  expect((await band.allTextContents()).join(' ')).toBe('Field deployment region changed')
+  expect((await band.allTextContents()).join(' ')).toBe('Field deploymentRegion changed')
   await expect(card(played).locator('.node-status title')).toHaveCount(0)
 })

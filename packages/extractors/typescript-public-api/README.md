@@ -253,8 +253,9 @@ top in a custom extractor, without forking or patching the built-in.
   entity's declaration as TypeScript's declaration emit prints it, as
   `contract.printed`: the re-export hops from its entry point (a hop to one of
   the package's own modules written `"<module>"`), then every declaration merged
-  into it, without comments or the members drawn as entities of their own. A
-  change no other fact shows, such as a re-export made `export type` or a merged
+  into it, without comments or the members drawn as entities of their own (or,
+  for a class exported only as a type, its constructors and statics). A change
+  no other fact shows, such as a re-export made `export type` or a merged
   namespace's value side, changes it, and `api-compatibility` reports it as
   `unknown` ([decision 0043](../../../.decisions/0043-public-api-fidelity.md)).
   Its options `unions` and `members` (both on) order union members and members

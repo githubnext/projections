@@ -6,6 +6,7 @@ import type {TestContext} from 'node:test'
 import {fileURLToPath} from 'node:url'
 import {
   analyze,
+  type ApiStage,
   defaults,
   type Extraction,
   type ExtractorContext,
@@ -52,6 +53,8 @@ export interface Extract {
   readonly entrypoints?: Record<string, string>
   /** Whether the `printed` stage runs after the built-in's; it does by default. */
   readonly printed?: boolean
+  /** A stage run after the built-in's `members`, before `printed`. */
+  readonly stage?: ApiStage
 }
 
 /** The package written at `root` (by `writePackage`), extracted by the built-in's stages. */
@@ -69,7 +72,9 @@ export async function extractAt(root: string, files: readonly string[], options:
       capabilities: {trusted: false, network: false},
     },
   }
-  const pipeline = options.printed === false ? defaults() : defaults().after(TYPESCRIPT_PUBLIC_API.MEMBERS, printed())
+  const stage = options.stage
+  const base = stage ? defaults().after(TYPESCRIPT_PUBLIC_API.MEMBERS, stage) : defaults()
+  const pipeline = options.printed === false ? base : base.after(stage?.name ?? TYPESCRIPT_PUBLIC_API.MEMBERS, printed())
   return run(await analyze(context), pipeline)
 }
 

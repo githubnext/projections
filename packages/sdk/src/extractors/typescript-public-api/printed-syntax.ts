@@ -29,6 +29,12 @@ export function elementKey(ts: typeof TypeScript, element: Node): MemberKey | un
   return `${isStatic ? 'static' : 'instance'} ${name}`
 }
 
+/** Whether a class's member belongs to its value, the class itself: a constructor, or a static member. */
+export function valueSide(ts: typeof TypeScript, element: Node): boolean {
+  if (ts.isConstructorDeclaration(element)) return true
+  return ts.canHaveModifiers(element) && (ts.getModifiers(element) ?? []).some(m => m.kind === ts.SyntaxKind.StaticKeyword)
+}
+
 /** A class's or interface's member's name, or none (a constructor, an index or call signature). */
 export function memberNameOf(ts: typeof TypeScript, node: Node): TypeScript.PropertyName | undefined {
   return ts.isClassElement(node) || ts.isTypeElement(node) ? node.name : undefined

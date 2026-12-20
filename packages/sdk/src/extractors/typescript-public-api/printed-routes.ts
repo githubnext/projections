@@ -9,11 +9,21 @@ import {declares} from './printed-syntax.ts'
 type Node = TypeScript.Node
 type Statement = TypeScript.Statement
 
-/** One walk's state: its checker, the modules it has been through, and the class it leads to, if nominal. */
+/**
+ * One walk's state: its checker, the modules it has been through, the class it leads to, if nominal, and whether a hop
+ * so far is type-only (`export type`, `export { type X }`, `import type`), leaving the export no value.
+ */
 interface Walk {
   readonly checker: TypeScript.TypeChecker
   readonly seen: Set<Node>
   readonly nominal: TypeScript.Declaration | undefined
+  typeOnly: boolean
+}
+
+/** The hops from an entry point to the module declaring an export, and whether one of them is type-only. */
+export interface Route {
+  readonly hops: string[]
+  readonly typeOnly: boolean
 }
 
 export class Routes {
@@ -31,13 +41,10 @@ export class Routes {
    * The hops from `source` to the module declaring `name`. A class with private or protected members (`nominal`)
    * compares by where it is declared, so its hops keep that module.
    */
-  route(
-    checker: TypeScript.TypeChecker,
-    source: TypeScript.SourceFile,
-    name: string,
-    nominal: TypeScript.Declaration | undefined,
-  ): string[] {
-    return this.#route({checker, seen: new Set(), nominal}, source, name) ?? []
+  route(checker: TypeScript.TypeChecker, source: TypeScript.SourceFile, name: string, nominal: TypeScript.Declaration | undefined): Route {
+    const walk: Walk = {checker, seen: new Set(), nominal, typeOnly: false}
+    const hops = this.#route(walk, source, name) ?? []
+    return {hops, typeOnly: walk.typeOnly}
   }
 
   /** A file's path from the project, with `/`. */
@@ -65,6 +72,7 @@ export class Routes {
     if (ts.isNamespaceExport(clause)) return clause.name.text === name ? [this.#hop(walk, statement, clause)] : undefined
     const specifier = clause.elements.find(element => element.name.text === name)
     if (!specifier) return undefined
+    if (ts.isTypeOnlyExportDeclaration(specifier)) walk.typeOnly = true
     const hop = this.#hop(walk, statement, ts.factory.updateNamedExports(clause, [specifier]))
     const imported = (specifier.propertyName ?? specifier.name).text
     if (statement.moduleSpecifier) return [hop, ...(this.#follow(walk, statement.moduleSpecifier, imported) ?? [])]
@@ -113,15 +121,18 @@ export class Routes {
           statement.getSourceFile(),
         )
       if (clause.name?.text === local) {
+        if (ts.isTypeOnlyImportDeclaration(clause)) walk.typeOnly = true
         const hop = narrowed(ts.factory.updateImportClause(clause, clause.phaseModifier, clause.name, undefined))
         return [hop, ...(this.#follow(walk, statement.moduleSpecifier, 'default') ?? [])]
       }
       const bindings = clause.namedBindings
       if (bindings && ts.isNamespaceImport(bindings) && bindings.name.text === local) {
+        if (ts.isTypeOnlyImportDeclaration(clause)) walk.typeOnly = true
         return [narrowed(ts.factory.updateImportClause(clause, clause.phaseModifier, undefined, bindings))]
       }
       const element = bindings && ts.isNamedImports(bindings) ? bindings.elements.find(item => item.name.text === local) : undefined
       if (bindings && ts.isNamedImports(bindings) && element) {
+        if (ts.isTypeOnlyImportDeclaration(element)) walk.typeOnly = true
         const hop = narrowed(
           ts.factory.updateImportClause(clause, clause.phaseModifier, undefined, ts.factory.updateNamedImports(bindings, [element])),
         )
@@ -131,9 +142,10 @@ export class Routes {
     return []
   }
 
-  /** An export hop printed with `clause` and its module specifier as `#specifier` writes it. */
+  /** An export hop printed with `clause` and its module specifier as `#specifier` writes it; `export type` marks the walk. */
   #hop(walk: Walk, statement: TypeScript.ExportDeclaration, clause: TypeScript.NamedExportBindings | undefined): string {
     const ts = this.#ts
+    if (statement.isTypeOnly) walk.typeOnly = true
     const specifier = statement.moduleSpecifier && this.#specifier(walk, statement.moduleSpecifier)
     return this.#print(
       ts.factory.updateExportDeclaration(statement, statement.modifiers, statement.isTypeOnly, clause, specifier, statement.attributes),

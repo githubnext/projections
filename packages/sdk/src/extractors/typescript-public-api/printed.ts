@@ -10,7 +10,7 @@ import {TYPESCRIPT_PUBLIC_API, type ApiStage} from './pipeline.ts'
 import {Emitter} from './printed-emit.ts'
 import {normalize, type Normalization, type PrintedOptions} from './printed-order.ts'
 import {Routes} from './printed-routes.ts'
-import {elementKey, elementsOf, hasNominalMembers, memberKey, withMembers, type MemberKey} from './printed-syntax.ts'
+import {elementKey, elementsOf, hasNominalMembers, memberKey, valueSide, withMembers, type MemberKey} from './printed-syntax.ts'
 
 export type {PrintedOptions} from './printed-order.ts'
 
@@ -20,7 +20,9 @@ type Node = TypeScript.Node
  * The `typescript-public-api/printed` stage, composed after `typescript-public-api/members`. Each drawn entity gets its
  * declaration as declaration emit prints it, as `contract.printed`: an export's re-export hops from its entry point to
  * the module declaring it, then the statements of every declaration merged into it; a container's text leaves out the
- * members drawn as entities of their own, which have theirs. Comments are left out, and a hop to one of the package's
+ * members drawn as entities of their own, which have theirs, and a class exported only as a type (a hop is `export type`,
+ * `import type` or a `type` specifier) its constructors and statics, which it doesn't export. Comments are left out, and a
+ * hop to one of the package's
  * own modules is written `"<module>"`, unless it re-exports a class with private or protected members, which compares by
  * where it is declared. An entity whose text can't be printed (its emit fails) gets none, and the extraction says how
  * many in its limitations.
@@ -130,8 +132,10 @@ class Printer {
       (a, b) => a.getSourceFile().fileName.localeCompare(b.getSourceFile().fileName) || a.pos - b.pos,
     )
     const nominal = declarations.find(declaration => ts.isClassDeclaration(declaration) && hasNominalMembers(ts, declaration))
-    const hops = source ? this.#routes.route(checker, source, item.name, nominal) : []
-    const kept = <T extends Node>(members: readonly T[]) => members.filter(member => !removed.has(elementKey(ts, member) ?? ''))
+    const {hops, typeOnly} = source ? this.#routes.route(checker, source, item.name, nominal) : {hops: [], typeOnly: false}
+    // Exported as a type only, a class has no value: its constructors and statics aren't the export's API.
+    const kept = <T extends Node>(members: readonly T[]) =>
+      members.filter(member => !removed.has(elementKey(ts, member) ?? '') && !(typeOnly && valueSide(ts, member)))
     const statements: string[] = []
     const seen = new Set<Node>()
     for (const declaration of declarations) {

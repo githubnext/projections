@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type {Extraction, Json} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+import type {ApiStage, Extraction, Json} from '@githubnext/projections-sdk/extractors/typescript-public-api'
 import {extract, PACKAGE} from './typescript-public-api/package.ts'
 
 /** Each entity's `contract.printed`, by the part of its ID after the package and subpath. */
@@ -33,15 +33,37 @@ test('a type-only re-export changes the printed declaration, which the other fac
   assert.equal(before.get('Widget:instance:name'), 'readonly name: string;')
   assert.equal(before.get('Widget:static:version'), 'static readonly version = 1;')
   assert.equal(before.get('Widget:constructor'), 'constructor(name: string);')
-  // Re-exported as a type, the class has no constructor or statics to use, whether or not they're drawn.
-  const reexported = after.get('Widget')
-  assert.match(
-    typeof reexported === 'string' ? reexported : '',
-    /^export type \{ Widget \} from "<module>";\nexport declare class Widget \{/u,
-  )
-  assert.notEqual(reexported, before.get('Widget'))
+  // Exported as a type only, the class has no constructor or statics: its text leaves them out, drawn or not.
+  assert.equal(after.get('Widget'), 'export type { Widget } from "<module>";\nexport declare class Widget {\n}')
   assert.equal(after.get('Widget:instance:resize'), before.get('Widget:instance:resize'))
   assert.equal(after.get('Widget:instance:name'), before.get('Widget:instance:name'))
+})
+
+// As an extractor that doesn't draw a type-only class's runtime members would: they're no entities of their own.
+const runtimeUndrawn: ApiStage = {
+  name: 'test/runtime-undrawn',
+  run(context) {
+    for (const member of context.analysis.members()) {
+      if (/:(?:constructor|static:[^:]+)$/u.test(member.entity.id)) context.analysis.remove(member.entity.id)
+    }
+  },
+}
+
+test("a class exported only as a type leaves its constructor and statics out of its text, though they aren't drawn", async t => {
+  const widget = async (index: string) =>
+    texts(await extract(t, {'src/impl.ts': impl, 'src/index.ts': index}, {stage: runtimeUndrawn})).get('Widget')
+  const empty = 'export declare class Widget {\n}'
+  assert.equal(await widget('export type { Widget } from "./impl.js";\n'), `export type { Widget } from "<module>";\n${empty}`)
+  assert.equal(await widget('export { type Widget } from "./impl.js";\n'), `export { type Widget } from "<module>";\n${empty}`)
+  assert.equal(
+    await widget('import type { Widget } from "./impl.js";\nexport { Widget };\n'),
+    `export { Widget };\nimport type { Widget } from "<module>";\n${empty}`,
+  )
+  // Exported as a value, a class's undrawn constructor and statics are its API, and its text keeps them.
+  assert.equal(
+    await widget('export { Widget } from "./impl.js";\n'),
+    'export { Widget } from "<module>";\nexport declare class Widget {\n    constructor(name: string);\n    static readonly version = 1;\n}',
+  )
 })
 
 test("a merged declaration's value side and a rebound type parameter change the printed declarations", async t => {

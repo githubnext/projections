@@ -195,12 +195,12 @@ export function withoutXmlComments(project) {
 }
 
 /**
- * An MSBuild project file's `Include`s of items of `type` (`ProjectReference`, `PackageReference`, `Reference`), as
- * written, with MSBuild's backslashes read as `/`.
+ * An MSBuild project file's `Include`s (or another `attribute`, such as `Remove`) of items of `type`
+ * (`ProjectReference`, `PackageReference`, `Reference`, `Compile`), as written, with MSBuild's backslashes read as `/`.
  */
-export const projectItems = (project, type) =>
+export const projectItems = (project, type, attribute = 'Include') =>
   [...withoutXmlComments(project).matchAll(new RegExp(`<${type}\\b([^>]*)>`, 'gu'))]
-    .map(([, attributes]) => /\bInclude\s*=\s*(?:"([^"]*)"|'([^']*)')/u.exec(attributes))
+    .map(([, attributes]) => new RegExp(`\\b${attribute}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'u').exec(attributes))
     .filter(Boolean)
     .map(([, double, single]) => (double ?? single).replaceAll('\\', '/'))
 
@@ -244,25 +244,41 @@ export function sourcesUnder(repo, directory) {
 }
 
 /**
- * What a project compiles: the `.cs` files under its directory, and those its `Compile Include`s name (a file, or a
- * directory's `*.cs`, or every `.cs` below it). `unread` lists the includes it can't follow, such as a pattern of another shape.
+ * The `.cs` files a `Compile` pattern names under the project at `directory`: a file, a directory's `*.cs`, or every
+ * `.cs` below one; undefined for a pattern of another shape, or a file that isn't there.
+ */
+function sourcesNamed(repo, directory, pattern) {
+  const path = normalize(`${directory}/${pattern}`)
+  if (path.endsWith('/**/*.cs')) return sourcesUnder(repo, path.slice(0, -'/**/*.cs'.length))
+  if (path.endsWith('/*.cs')) {
+    return (repo.list(path.slice(0, -'/*.cs'.length)) ?? [])
+      .filter(name => name.endsWith('.cs'))
+      .map(name => `${path.slice(0, -'*.cs'.length)}${name}`)
+  }
+  if (!path.includes('*') && repo.read(path) !== undefined) return [path]
+  return undefined
+}
+
+/**
+ * What a project compiles: the `.cs` files under its directory (unless `EnableDefaultCompileItems` is false), and those
+ * its `Compile Include`s name, less those its `Compile Remove`s name. `unread` lists the patterns it can't follow.
  */
 export function compiledSources(repo, project) {
   const directory = parent(project.path)
-  const included = projectItems(project.text, 'Compile').map(include => normalize(`${directory}/${include.replaceAll('\\', '/')}`))
   const unread = []
-  const files = included.flatMap(path => {
-    if (path.endsWith('/**/*.cs')) return sourcesUnder(repo, path.slice(0, -'/**/*.cs'.length))
-    if (path.endsWith('/*.cs')) {
-      return (repo.list(path.slice(0, -'/*.cs'.length)) ?? [])
-        .filter(name => name.endsWith('.cs'))
-        .map(name => `${path.slice(0, -'*.cs'.length)}${name}`)
-    }
-    if (!path.includes('*') && repo.read(path) !== undefined) return [path]
-    unread.push(path)
-    return []
-  })
-  return {own: sourcesUnder(repo, directory), included: files, unread}
+  const named = pattern => {
+    const files = sourcesNamed(repo, directory, pattern)
+    if (files === undefined) unread.push(normalize(`${directory}/${pattern}`))
+    return files ?? []
+  }
+  const removed = new Set(projectItems(project.text, 'Compile', 'Remove').flatMap(named))
+  const defaults = projectProperty(project.text, 'EnableDefaultCompileItems')?.toLowerCase() !== 'false'
+  const kept = paths => paths.filter(path => !removed.has(path))
+  return {
+    own: kept(defaults ? sourcesUnder(repo, directory) : []),
+    included: kept(projectItems(project.text, 'Compile').flatMap(named)),
+    unread,
+  }
 }
 
 /** A library's root namespace: its project's `RootNamespace`, else its project file's name. */

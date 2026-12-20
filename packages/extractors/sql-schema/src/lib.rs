@@ -24,6 +24,7 @@ pub fn descriptor() -> Descriptor {
             "layout": "How the migrations are named and run: flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup or numbered; otherwise detected from the files",
             "dialect": "postgresql, mysql, sqlite, sqlserver or oracle; otherwise sqlc's engine, or detected from the files' syntax",
             "exclude": "Globs of more table names to leave out, beside the migration tools' bookkeeping tables",
+            "types": "Type names the database has that the files don't declare (an extension's, say), so columns of them aren't reported as of an unknown type",
         }),
         template_inputs: None,
         template_execution: None,

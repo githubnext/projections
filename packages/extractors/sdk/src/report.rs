@@ -164,8 +164,11 @@ impl Failed {
         format!("{}{stop} First: {at}", self.summary)
     }
 
-    /// The failure `error` reports: the [`Failed`] in its chain, else one whose summary is the chain's own messages,
-    /// where a tool that failed ([`crate::Failure`]) says only that it failed, not what it wrote, which stays on stderr.
+    /// The failure `error` reports, sharing its messages ([`Summaries::Messages`]): the [`Failed`] in its chain, else
+    /// one whose summary is the chain's own messages, where a tool that failed ([`crate::Failure`]) says only that it
+    /// failed, not what it wrote, which stays on stderr.
+    /// Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says
+    /// only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words.
     pub fn of(error: &anyhow::Error) -> Self {
         // A failure added as context is found by the error, not by its chain.
         if let Some(failed) = error
@@ -190,10 +193,51 @@ impl Failed {
         let summary = parts.join(": ");
         Self {
             summary: bounded(if summary.trim().is_empty() {
-                "The extractor failed"
+                crate::contract::messages::EXTRACTOR_FAILED
             } else {
                 summary.trim()
             }),
+            first: None,
+        }
+    }
+}
+
+/// What a failure report's summary shares of an error the extractor didn't report with [`fail`]
+/// (.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log,
+/// which the runner's summary points to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Summaries {
+    /// Only the SDK's own words: which tool its runner ran failed and how, else that the extractor failed. Report a
+    /// reason you want shared with [`fail`].
+    #[default]
+    Sdk,
+    /// The error chain's messages, outermost first ([`Failed::of`]), with a tool's output from the SDK's runner still
+    /// left out. Choosing it designates your errors' messages for output, shared beyond the run's log (a pull request
+    /// comment, a CI artifact): you are responsible for none of them holding a tool's output or a secret.
+    Messages,
+}
+
+impl Failed {
+    /// The failure `error` reports, its summary as `summaries` says: the [`Failed`] in its chain whichever it is.
+    pub fn summarized(error: &anyhow::Error, summaries: Summaries) -> Self {
+        match summaries {
+            Summaries::Messages => Self::of(error),
+            Summaries::Sdk => Self::in_sdk_words(error),
+        }
+    }
+
+    /// [`Summaries::Sdk`]: the [`Failed`] in `error`'s chain, else the SDK's words for a tool its runner ran
+    /// ([`crate::Failure`] and the like), else the shared words. No other message is shared.
+    fn in_sdk_words(error: &anyhow::Error) -> Self {
+        if let Some(failed) = error
+            .downcast_ref::<Failed>()
+            .or_else(|| error.chain().find_map(|cause| cause.downcast_ref::<Failed>()))
+        {
+            return failed.clone();
+        }
+        let said = error.chain().find_map(crate::process::tool_said);
+        Self {
+            summary: bounded(said.as_deref().unwrap_or(crate::contract::messages::EXTRACTOR_FAILED)),
             first: None,
         }
     }
@@ -315,6 +359,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn by_default_a_summary_is_only_the_sdks_words() {
+        let error = anyhow::anyhow!("the file is empty").context("Cannot read s3cr3t.yaml");
+        assert_eq!(Failed::summarized(&error, Summaries::Sdk).summary, "The extractor failed");
+        assert_eq!(
+            Failed::summarized(&error, Summaries::Messages).summary,
+            "Cannot read s3cr3t.yaml: the file is empty"
+        );
+        let said = fail("Nothing to read", None).context("Cannot read s3cr3t.yaml");
+        assert_eq!(Failed::summarized(&said, Summaries::Sdk).summary, "Nothing to read");
+    }
+
+    #[test]
+    fn a_tool_that_never_started_says_only_which() {
+        let argv = ["/nonexistent/tool".to_owned()];
+        let missing = crate::spawn_bounded(&argv, std::path::Path::new("/"), None, &Default::default(), 10).unwrap_err();
+        let error = missing.context("Token s3cr3t-wrapper failed");
+        assert_eq!(
+            Failed::summarized(&error, Summaries::Sdk).summary,
+            "Could not start /nonexistent/tool"
+        );
+    }
+
+    #[test]
     fn a_failure_reads_as_its_summary_then_its_first_located_error() {
         let first = Diagnostic::new("Object literal may only specify known properties")
             .at("src/plugins/build.ts", Some(924))
@@ -358,9 +425,15 @@ mod tests {
         };
         let error = anyhow::Error::new(tool).context("Extractor tool dotnet failed");
         assert!(format!("{error:#}").contains("pj-canary-stderr"), "the run's log keeps it");
+        // Sharing its messages, the error says the context's words and the tool's, never what the tool wrote.
         let failed = Failed::of(&error);
         assert_eq!(failed.summary, "Extractor tool dotnet failed: dotnet exited with exit status: 1");
         assert!(!failed.to_string().contains("pj-canary"), "{failed}");
+        // In the SDK's words, only the tool's.
+        assert_eq!(
+            Failed::summarized(&error, Summaries::Sdk).summary,
+            "dotnet exited with exit status: 1"
+        );
         // A failure the extractor reported is reported as it is, the context around it aside.
         let reported = fail("It failed", Some(Diagnostic::new("why"))).context("outer");
         assert_eq!(Failed::of(&reported).to_string(), "It failed. First: why");

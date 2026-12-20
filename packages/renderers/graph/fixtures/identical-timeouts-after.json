@@ -1,0 +1,238 @@
+{
+  "protocolVersion": 0,
+  "schema": "graph/v0",
+  "entities": [
+    {
+      "id": "workflow:ci",
+      "kind": "workflow",
+      "label": "ci"
+    },
+    {
+      "id": "job:lint-0",
+      "kind": "job",
+      "label": "lint-0",
+      "data": {
+        "runsOn": "ubuntu-latest",
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "job:lint-1",
+      "kind": "job",
+      "label": "lint-1",
+      "data": {
+        "runsOn": "ubuntu-latest",
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "job:lint-2",
+      "kind": "job",
+      "label": "lint-2",
+      "data": {
+        "runsOn": "ubuntu-latest",
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "job:lint-3",
+      "kind": "job",
+      "label": "lint-3",
+      "data": {
+        "runsOn": "ubuntu-latest",
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "job:lint-4",
+      "kind": "job",
+      "label": "lint-4",
+      "data": {
+        "runsOn": "ubuntu-latest",
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "job:lint-5",
+      "kind": "job",
+      "label": "lint-5",
+      "data": {
+        "runsOn": "ubuntu-latest",
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "job:test-0",
+      "kind": "job",
+      "label": "test-0",
+      "data": {
+        "runsOn": "ubuntu-latest",
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "job:test-1",
+      "kind": "job",
+      "label": "test-1",
+      "data": {
+        "runsOn": "ubuntu-latest",
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "job:test-2",
+      "kind": "job",
+      "label": "test-2",
+      "data": {
+        "runsOn": "ubuntu-latest",
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "job:test-3",
+      "kind": "job",
+      "label": "test-3",
+      "data": {
+        "runsOn": "ubuntu-latest",
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "job:test-4",
+      "kind": "job",
+      "label": "test-4",
+      "data": {
+        "runsOn": "ubuntu-latest",
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "job:test-5",
+      "kind": "job",
+      "label": "test-5",
+      "data": {
+        "runsOn": "ubuntu-latest",
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "job:e2e",
+      "kind": "job",
+      "label": "e2e",
+      "data": {
+        "runsOn": "ubuntu-latest",
+        "timeoutMinutes": 20
+      }
+    },
+    {
+      "id": "job:deploy-staging",
+      "kind": "job",
+      "label": "deploy-staging",
+      "data": {
+        "runsOn": "ubuntu-latest",
+        "timeoutMinutes": 15
+      }
+    },
+    {
+      "id": "job:deploy-production",
+      "kind": "job",
+      "label": "deploy-production",
+      "data": {
+        "runsOn": "ubuntu-latest",
+        "timeoutMinutes": 15
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "contains:job:lint-0",
+      "kind": "contains",
+      "from": "workflow:ci",
+      "to": "job:lint-0"
+    },
+    {
+      "id": "contains:job:lint-1",
+      "kind": "contains",
+      "from": "workflow:ci",
+      "to": "job:lint-1"
+    },
+    {
+      "id": "contains:job:lint-2",
+      "kind": "contains",
+      "from": "workflow:ci",
+      "to": "job:lint-2"
+    },
+    {
+      "id": "contains:job:lint-3",
+      "kind": "contains",
+      "from": "workflow:ci",
+      "to": "job:lint-3"
+    },
+    {
+      "id": "contains:job:lint-4",
+      "kind": "contains",
+      "from": "workflow:ci",
+      "to": "job:lint-4"
+    },
+    {
+      "id": "contains:job:lint-5",
+      "kind": "contains",
+      "from": "workflow:ci",
+      "to": "job:lint-5"
+    },
+    {
+      "id": "contains:job:test-0",
+      "kind": "contains",
+      "from": "workflow:ci",
+      "to": "job:test-0"
+    },
+    {
+      "id": "contains:job:test-1",
+      "kind": "contains",
+      "from": "workflow:ci",
+      "to": "job:test-1"
+    },
+    {
+      "id": "contains:job:test-2",
+      "kind": "contains",
+      "from": "workflow:ci",
+      "to": "job:test-2"
+    },
+    {
+      "id": "contains:job:test-3",
+      "kind": "contains",
+      "from": "workflow:ci",
+      "to": "job:test-3"
+    },
+    {
+      "id": "contains:job:test-4",
+      "kind": "contains",
+      "from": "workflow:ci",
+      "to": "job:test-4"
+    },
+    {
+      "id": "contains:job:test-5",
+      "kind": "contains",
+      "from": "workflow:ci",
+      "to": "job:test-5"
+    },
+    {
+      "id": "contains:job:e2e",
+      "kind": "contains",
+      "from": "workflow:ci",
+      "to": "job:e2e"
+    },
+    {
+      "id": "contains:job:deploy-staging",
+      "kind": "contains",
+      "from": "workflow:ci",
+      "to": "job:deploy-staging"
+    },
+    {
+      "id": "contains:job:deploy-production",
+      "kind": "contains",
+      "from": "workflow:ci",
+      "to": "job:deploy-production"
+    }
+  ]
+}

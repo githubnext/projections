@@ -1,7 +1,8 @@
-Extractor go-public-api exited with exit status: 1: Extractor go-public-api: Extractor tool go failed: go exited with exit status: 1: error: Go package loading/type checking failed:
+Extractor go-public-api exited with exit status: 1: Extractor go-public-api: Extractor tool go failed: Go package loading/type checking failed. First: example.com/broken: # example.com/broken
+./broken.go:3:17: cannot use "many" (untyped string constant) as int value in variable declaration
+error: Go package loading/type checking failed:
 example.com/broken: # example.com/broken
 ./broken.go:3:17: cannot use "many" (untyped string constant) as int value in variable declaration
 
 exit status 1
-
 

@@ -3065,7 +3065,7 @@
   },
   "packages/sdk/test/extractor.test.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 7
+      "count": 6
     }
   },
   "tools/storybook/browser/arrangement.spec.ts": {

@@ -394,16 +394,6 @@ export const glideKeyframes = 24
  */
 export const glideElementLimit = 4000
 
-// react/scope-camera.ts
-
-/** The least the view moves across a scope switch, CSS px, for it to move there: less is rounding, drawn in place. */
-export const cameraLeastMovePx = 0.5
-/**
- * The longest the drawing is held where a scope switch left it, ms, should the cards' move not start: longer than the
- * longest view change (`viewChangeLongestMs`).
- */
-export const cameraHoldMs = 1500
-
 // react/view-morph.ts
 
 /** The fewest frames a renderer's own view change is drawn in: a slow frame advances it by at most this share of it. */

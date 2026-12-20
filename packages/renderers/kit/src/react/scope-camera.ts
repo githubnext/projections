@@ -6,7 +6,7 @@ import {ScopeSwitchContext} from './shell/scope-glide.js'
 import {usePainted} from './painted.js'
 import type {ViewMorphing} from './view-morph.js'
 import type {HeldScale} from '../zoom.js'
-import {cameraHoldMs, cameraLeastMovePx} from '../constants.js'
+import {cameraHoldMs, cameraLeastMovePx} from '../constants/scope-camera.js'
 import {nextScopeHold, type ScopeHold, type ScopeHoldView} from '../scope-hold.js'
 
 /**

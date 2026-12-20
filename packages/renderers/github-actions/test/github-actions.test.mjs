@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
-import {changesScope, comparisonModel, extractionModel, scopedModel, stepEmphasis} from '@githubnext/projections-renderer-kit'
+import {changesScope, comparisonModel, extractionModel, scopedModel, smoothRoute, stepEmphasis} from '@githubnext/projections-renderer-kit'
 import {summaryCountText} from '@githubnext/projections-renderer-sdk/presentation'
 import {matrixView} from '../node_modules/.cache/test/grid.js'
 import {asText, entries, jobData, mergeOrder} from '../node_modules/.cache/test/model.js'
@@ -870,4 +870,61 @@ test('an arrow whose ends change faces as the layout turns is drawn again, fadin
   const half = morphLayout(across, down, 0.5, new Map([['build>test', {from: 'build', to: 'test'}]]))
   assert.ok(half.arriving.get('build>test') < 1, 'drawn again, fading in')
   assert.deepEqual(half.layout.routes.get('build>test')[0], {x: 100, y: 120}, 'from its source, which stays put')
+})
+
+test('a move that replaces another mid-fade goes on from how present each arrow was drawn, never flashing it in', async () => {
+  const {morphLayout, restingLayout} = await import('../node_modules/.cache/test/scope-morph.js')
+  const size = {width: 100, height: 40}
+  const layout = (b, route) => ({
+    points: new Map([
+      ['a', {x: 0, y: 0}],
+      ['b', b],
+    ]),
+    sizes: new Map([
+      ['a', size],
+      ['b', size],
+    ]),
+    routes: new Map([['ab', route]]),
+  })
+  const down = (points, axis = {x: 0, y: 1}) =>
+    smoothRoute(
+      points.map(([x, y]) => ({x, y})),
+      axis,
+    )
+  const drawn = {
+    layout: layout(
+      {x: 0, y: 200},
+      down([
+        [0, 20],
+        [0, 180],
+      ]),
+    ),
+    arriving: new Map([['ab', 0.4]]),
+  }
+  const ends = new Map([['ab', {from: 'a', to: 'b'}]])
+  // Its card moves further down: the arrow morphs, rising from 0.4.
+  const lower = restingLayout(
+    layout(
+      {x: 0, y: 260},
+      down([
+        [0, 20],
+        [0, 240],
+      ]),
+    ),
+  )
+  assert.ok(Math.abs(morphLayout(drawn, lower, 0.01, ends).arriving.get('ab') - 0.4) < 0.02)
+  // Its card moves to the right: the arrow is drawn again, its old course fading out from 0.4.
+  const beside = restingLayout(
+    layout(
+      {x: 200, y: 0},
+      down(
+        [
+          [50, 0],
+          [150, 0],
+        ],
+        {x: 1, y: 0},
+      ),
+    ),
+  )
+  assert.ok(Math.abs(morphLayout(drawn, beside, 0.01, ends).arriving.get('ab') - 0.4) < 0.02)
 })

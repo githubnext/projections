@@ -31,7 +31,7 @@ const still: Point = {x: 0, y: 0}
 /**
  * The frame `mix` (0 to 1) of the way from `from` to `to`: a card both draw moves between its centres, an arrow both
  * draw morphs its route square, corner by corner (`morphRoute`), or is drawn again where it can't be, and a card only `to` draws stands where `to` puts it, fading in
- * (`arrivalPresence`). An arrow only `to` draws fades in too, its route carried with the cards it joins (`ends`) while
+ * (`arrivalPresence`); one `from` drew still fading in goes on from as present as it was. An arrow only `to` draws fades in too, its route carried with the cards it joins (`ends`) while
  * they move (`followEndpoints`), so it never hangs off a card still on its way. The rest of `to` (its size, its groups)
  * is drawn at once.
  */
@@ -39,10 +39,18 @@ export function morphLayout(from: MovingLayout, to: MovingLayout, mix: number, e
   const was = from.layout,
     now = to.layout
   const arriving = new Map<string, number>()
+  // How present `from` drew a card or arrow still fading in (1: wholly), so a move that replaces another mid-fade (a
+  // switch reversed, say) goes on from there rather than flashing it in.
+  const presentWas = (key: string) => from.arriving.get(key) ?? 1
+  // Something both draw rises to wholly present from where `from` drew it.
+  const rises = (key: string) => {
+    if (presentWas(key) < 1) arriving.set(key, mixed(presentWas(key), 1, mix))
+  }
   const points = new Map(
     [...now.points].map(([id, point]) => {
       const old = was.points.get(id)
-      if (!old) arriving.set(id, arrivalPresence(mix, false))
+      if (old) rises(id)
+      else arriving.set(id, arrivalPresence(mix, false))
       return [id, old ? {x: mixed(old.x, point.x, mix), y: mixed(old.y, point.y, mix)} : point]
     }),
   )
@@ -71,9 +79,13 @@ export function morphLayout(from: MovingLayout, to: MovingLayout, mix: number, e
       // can't carry square, is drawn again: on its old course with its cards, fading out, then on its new one, fading
       // in (`redrawPresence`), so it never crosses or leaves its cards, or cuts a corner, on the way.
       const steady = !joined || (sameFaces(old ?? route, route, was, now, joined) && sameSizes(was, now, joined))
-      if (old && steady && routesMorph(old, route)) return [key, morphRoute(old, route, mix)]
+      if (old && steady && routesMorph(old, route)) {
+        rises(key)
+        return [key, morphRoute(old, route, mix)]
+      }
       if (old && joined) {
-        arriving.set(key, redrawPresence(mix))
+        // Its old course fades out from as present as it was drawn.
+        arriving.set(key, showsAfter(mix) ? redrawPresence(mix) : redrawPresence(mix) * presentWas(key))
         return [
           key,
           showsAfter(mix)

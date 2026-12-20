@@ -38,6 +38,8 @@ public class DefaultsTests
         var built = new TypedConstant("System.Private.CoreLib:System.Int32[]", new JsonArray(new JsonObject { ["type"] = "System.Private.CoreLib:System.Int32", ["value"] = 4 }));
         Assert.Equal(4, Assert.Single(built.Items!).Value!.GetValue<int>());
         Assert.Null((built with { Value = "x" }).Items);
+        Assert.Null(Assert.Single(new TypedConstant("T[]", new JsonArray(new JsonObject { ["type"] = "T", ["value"] = null })).Items!).Value);
+        Assert.Throws<FormatException>(() => new TypedConstant("T[]", new JsonArray(new JsonObject { ["type"] = "T" })).Items);
     }
 
     [Fact]
@@ -114,6 +116,22 @@ public class DefaultsTests
         Assert.Contains("Retries must be a string", Error(new JsonObject { ["Retries"] = 3 }), StringComparison.Ordinal);
         Assert.Contains("is a host setting", Error(new JsonObject { ["ENVIRONMENT"] = "Production" }), StringComparison.Ordinal);
         Assert.Contains("empty key", Error(new JsonObject { [""] = "x" }), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARegistrationThatBindsNothingDrawsNothing()
+    {
+        var skipping = new Stage<ServicesContext>("skipping", context =>
+        {
+            Assert.Throws<InvalidOperationException>(() => context.Register(new Registration("A:A.IAudit", "Singleton")));
+            context.Register(Registration.OfType("A:A.IAudit", "Singleton", "A:A.Audit"));
+        });
+
+        var extraction = DotnetDi.Draw(Greeter(), DotnetDi.Defaults.After(DotnetDi.StageRegistrations, skipping));
+
+        Assert.Single(extraction.Entities, entity => entity.Id == DotnetDi.ServiceId("A:A.IAudit", DotnetDi.Unkeyed));
+        var link = Assert.Single(extraction.Relationships, relationship => relationship.From == DotnetDi.ServiceId("A:A.IAudit", DotnetDi.Unkeyed));
+        Assert.Equal(0, link.Data!["ordinal"]!.GetValue<int>());
     }
 
     [Fact]

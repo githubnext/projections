@@ -199,6 +199,13 @@ public sealed class ServicesContext
             return null;
         }
 
+        // What it binds its service to is checked first: one that binds it to nothing draws nothing, and counts for nothing.
+        var (binds, shown) = registration switch
+        {
+            { Binding: DotnetDi.TypeBinding or DotnetDi.InstanceBinding, Implementation: { } implementation } => (implementation, TypeName(implementation)),
+            { Binding: DotnetDi.FactoryBinding, Factory: { } factory } => (DotnetDi.FactoryPrefix + factory.Binds, factory.Shown),
+            _ => throw new InvalidOperationException($"Unsupported service descriptor for {registration.Service}"),
+        };
         var service = DotnetDi.ServiceId(registration.Service, key);
         var serviceName = TypeName(registration.Service);
         var ordinal = _ordinals.GetValueOrDefault(service);
@@ -208,12 +215,6 @@ public sealed class ServicesContext
         }
 
         _ordinals[service] = ordinal + 1;
-        var (binds, shown) = registration switch
-        {
-            { Binding: DotnetDi.TypeBinding or DotnetDi.InstanceBinding, Implementation: { } implementation } => (implementation, TypeName(implementation)),
-            { Binding: DotnetDi.FactoryBinding, Factory: { } factory } => (DotnetDi.FactoryPrefix + factory.Binds, factory.Shown),
-            _ => throw new InvalidOperationException($"Unsupported service descriptor for {registration.Service}"),
-        };
         var seen = _occurrences[(service, binds)] = _occurrences.GetValueOrDefault((service, binds)) + 1;
         var suffix = seen < DotnetDi.FirstNumberedOccurrence ? "" : $"{DotnetDi.Occurrence}{seen}";
         var id = $"{service}{DotnetDi.RegistrationInfix}{binds}{suffix}";

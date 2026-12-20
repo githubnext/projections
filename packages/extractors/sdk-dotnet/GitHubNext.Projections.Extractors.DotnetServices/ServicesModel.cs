@@ -240,8 +240,9 @@ public sealed record TypedConstant(string Type, JsonNode? Value)
     public IReadOnlyList<TypedConstant>? Items => Value is JsonArray items ? [.. items.Select(Item)] : null;
 
     private TypedConstant Item(JsonNode? item) =>
-        item is JsonObject element && element["type"] is JsonValue type && type.TryGetValue<string>(out var name)
-            ? new TypedConstant(name, element["value"]?.DeepClone())
+        // Its value may be null, but it is there.
+        item is JsonObject element && element["type"] is JsonValue type && type.TryGetValue<string>(out var name) && element.TryGetPropertyValue("value", out var value)
+            ? new TypedConstant(name, value?.DeepClone())
             : throw new FormatException($"An item of a {Type} constant isn't a constant");
 
     /// <summary>Its value as a string, when it is one (a string, an enum's member name, a type's ID), else null.</summary>

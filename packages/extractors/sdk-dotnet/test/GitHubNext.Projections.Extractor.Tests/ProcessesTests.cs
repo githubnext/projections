@@ -119,7 +119,9 @@ public sealed class ProcessesTests
     [InlineData("short", 10, "short")]
     [InlineData("one\ntwo\nthree\n", 8, "[earlier output omitted]\nthree\n")]
     [InlineData("one\ntwo\n", 4, "[earlier output omitted]\ntwo\n")]
-    [InlineData("ééé", 3, "[earlier output omitted]\né")]
+    // A line the cut falls inside is left out: its end alone could be a URL's password without its `://`.
+    [InlineData("ééé", 3, "[earlier output omitted]\n")]
+    [InlineData("x https://user:secret@example.test failed", 20, "[earlier output omitted]\n")]
     public void TheEndOfALongTextStartsAtALine(string text, int maximum, string end) =>
         Assert.Equal(end, ToolRunner.End(text, maximum));
 

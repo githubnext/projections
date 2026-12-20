@@ -1,4 +1,4 @@
-import {allChecks, checkDescriptions, checkTitles} from '@githubnext/projections-renderer-testing'
+import {checkDescriptions, checkTitles, selectedChecks} from '@githubnext/projections-renderer-testing'
 import type {CheckId, CheckResult} from '@githubnext/projections-renderer-testing'
 import {cn} from '@githubnext/projections-host/ui/components'
 import {CircleAlert, CircleCheck, CircleDashed, CircleMinus, CircleX, LoaderCircle} from 'lucide-react'
@@ -55,7 +55,7 @@ export function ChecksList({checks, running}: {checks: ScenarioChecks | undefine
   const results = new Map(checks?.results.map(result => [result.id, result]))
   return (
     <ul className="pi-checks pj:flex pj:flex-col pj:divide-y pj:rounded-md pj:border" aria-label="Built-in checks">
-      {allChecks.map((id: CheckId) => {
+      {selectedChecks({}).map((id: CheckId) => {
         const result = results.get(id)
         const status = result?.status ?? (running ? 'running' : 'pending')
         return (
@@ -103,7 +103,7 @@ const statusLabels = {
 export function CheckResults({checks}: {checks: ScenarioChecks | undefined}) {
   return (
     <ul aria-label="Check results" className="pj:flex pj:flex-col pj:gap-px pj:px-1">
-      {allChecks.map((id: CheckId) => {
+      {selectedChecks({}).map((id: CheckId) => {
         const result = checks?.results.find(item => item.id === id)
         const status = result?.status ?? (checks?.running ? 'running' : 'pending')
         return (

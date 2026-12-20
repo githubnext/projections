@@ -50,6 +50,7 @@ export class Stage {
     locale: 'en-US',
     pane: null,
     selectable: true,
+    medium: 'interactive',
     tokens: {},
   }
   private waiters: {progress: number; resolve: (state: StageState) => void; reject: (error: Error) => void}[] = []

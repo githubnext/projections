@@ -271,9 +271,14 @@ export class Request {
    */
   run(tool: string, args: readonly string[] = [], options: ToolOptions = {}): ToolOutput {
     if (options.requireTrust ?? true) this.requireTrust()
-    const limit = Math.min(options.maxStdout ?? this.maxToolOutput, this.maxToolOutput)
+    const extraction = this.maxToolOutput
+    // The run's own cap, when it is lower than the extraction's and so the limit the tool is held to.
+    const capped = options.maxStdout !== undefined && options.maxStdout < extraction
+    const limit = capped ? options.maxStdout : extraction
+    const extractionLimit = capped ? extraction : undefined
     const environment = {...this.toolEnvironment(), ...options.environment}
-    return runTool(tool, args, {cwd: options.cwd ?? this.root, stdin: options.stdin, environment, limit, purpose: options.purpose})
+    const cwd = options.cwd ?? this.root
+    return runTool(tool, args, {cwd, stdin: options.stdin, environment, limit, extractionLimit, purpose: options.purpose})
   }
 
   /**

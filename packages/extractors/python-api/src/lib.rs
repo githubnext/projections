@@ -18,7 +18,7 @@ pub use pipeline::{Apis, Pipeline, STAGE_MODULES, STAGE_PACKAGES, STAGE_PARSE, S
 
 use anyhow::{Context as _, Result, bail, ensure};
 use constants::*;
-use projections_extractor_sdk::{Context, Diagnostic, execute, extraction, fail, parse_json, repository_path, strings};
+use projections_extractor_sdk::{Context, Diagnostic, extraction, fail, parse_json, repository_path, strings};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -323,11 +323,17 @@ fn run_helper(cx: &Context, request: &Value) -> Result<Value> {
     let repositories = repositories(cx);
     let run = |launcher: &[&str], purpose: Option<&str>| -> Result<String> {
         let interpreter = interpreter::resolve(launcher[0], path.as_deref(), &repositories)?;
-        let mut argv = vec![interpreter.to_string_lossy().into_owned()];
-        argv.extend(launcher[1..].iter().map(|part| (*part).to_owned()));
-        argv.extend(PYTHON_OPTIONS.map(str::to_owned));
-        argv.push(helper.to_string_lossy().into_owned());
-        execute(cx, &directory, argv, Some(&stdin), Default::default(), false, purpose)
+        let output = cx
+            .tool(interpreter.to_string_lossy())
+            .args(launcher[1..].iter().copied())
+            .args(PYTHON_OPTIONS)
+            .arg(helper.to_string_lossy())
+            .dir(&directory)
+            .stdin(stdin.as_str())
+            .skip_trust_check()
+            .purpose(purpose.unwrap_or_default())
+            .run()?;
+        Ok(output.stdout)
     };
     let output = match d["inputs"].get("python") {
         Some(value) => run(

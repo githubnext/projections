@@ -25,7 +25,7 @@ pub const TOOLCHAIN_CACHES: &str = "PROJECTIONS_TOOLCHAIN_CACHES";
 /// `cache.directory`: kept across runs and revisions for what it builds and downloads, never its extractions.
 pub const EXTRACTOR_CACHE: &str = "PROJECTIONS_EXTRACTOR_CACHE";
 
-/// One tool run: what [`Context::run`] hands to the tool runner.
+/// One tool run: what a [`crate::ToolCommand`] hands to the tool runner.
 pub struct Invocation<'a> {
     pub argv: &'a [String],
     pub cwd: &'a Path,
@@ -575,32 +575,17 @@ impl Context {
             .clamp(1, MAX_STDOUT)
     }
 
-    /// Runs a tool without a shell and records its stderr as a diagnostic. Its
-    /// stdout is bounded by [`Context::max_tool_output`]. When it fails, the failure's summary leads with `purpose`,
-    /// what the extractor was doing, in your words, in either [`crate::Summaries`] mode (`Some("Reading the project's
-    /// packages")` gives `Reading the project's packages failed: npm exited with exit code 1`; a blank one is none).
-    /// You are responsible for it holding no tool output and no secret: the summary is shared beyond the run's log. The
-    /// error is still the tool's ([`crate::Failure`], [`crate::TooMuchOutput`]), with the purpose as its context.
-    pub fn run(
-        &self,
-        cwd: &Path,
-        argv: &[String],
-        stdin: Option<&str>,
-        environment: &BTreeMap<String, String>,
-        purpose: Option<&str>,
-    ) -> Result<Output> {
+    /// Runs `invocation` with the tool runner, records its stderr as a diagnostic, reads a failure report it writes
+    /// ([`crate::report::reported_by_tool`]), and gives a failure `purpose` as its context: what [`crate::ToolCommand`]
+    /// runs.
+    pub(crate) fn invoke_tool(&self, invocation: &Invocation<'_>, purpose: Option<&str>) -> Result<Output> {
+        let argv = invocation.argv;
         ensure!(
             !argv.is_empty() && !argv[0].is_empty() && argv.iter().all(|part| !part.contains('\0')),
             "Extractor command must be a nonempty argv without NULs"
         );
-        let output = (self.tools)(&Invocation {
-            argv,
-            cwd,
-            stdin,
-            environment,
-            max_stdout: self.max_tool_output(),
-        })
-        .map_err(|error| crate::report::purposed(purpose, crate::report::reported_by_tool(self, error)))?;
+        let output =
+            (self.tools)(invocation).map_err(|error| crate::report::purposed(purpose, crate::report::reported_by_tool(self, error)))?;
         self.diagnose(&output.stderr);
         Ok(output)
     }

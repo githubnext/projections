@@ -835,6 +835,7 @@ and how (`ToolError.Summary`), led by its Purpose; its message, for the run's lo
 | `Err` | `Err error` | Err is os/exec's error, when it has one. |
 | `Error` | `func (*ToolError) Error() string` | Error is its `ToolError.Summary` then, for a tool that exited, what it said: the end of its stderr or, when that is blank, of its stdout. |
 | `ExitCode` | `ExitCode int` | ExitCode is its exit code, -1 when a signal stopped it (with `ToolExited`). |
+| `ExtractionLimit` | `ExtractionLimit int` | ExtractionLimit is the extraction's limit when the command's own, lower `ToolCommand.MaxStdout` was Limit; 0 when Limit is the extraction's. |
 | `Failure` | `Failure ToolFailure` | Failure is how it failed. |
 | `Limit` | `Limit int` | Limit is the most it could write to stdout (with `ToolOutputTooLarge`). |
 | `Purpose` | `Purpose string` | Purpose is what the extractor was doing when it failed, as the command's Purpose said it, on one line. |

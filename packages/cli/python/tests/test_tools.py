@@ -78,6 +78,34 @@ class ToolTest(unittest.TestCase):
         self.assertIsInstance(self.failed(wide, *writes, max_stdout=50), ToolOutputTooLargeError)
         self.assertEqual(len(wide.run(*writes, max_stdout=5000).stdout), 100)
 
+    def test_a_tool_over_its_runs_own_max_stdout_is_told_to_raise_that_and_the_definitions_limit_only_when_it_must(self):
+        wide = request_for(self.root, {"maxOutputBytes": 1000})
+
+        def writes(count):
+            return python(f"import sys; sys.stdout.write('x' * {count})")
+
+        own = self.failed(wide, *writes(11), max_stdout=10)
+        self.assertIsInstance(own, ToolOutputTooLargeError)
+        self.assertEqual((own.limit, own.written, own.extraction_limit), (10, 11, 1000))
+        self.assertEqual(
+            summary(own),
+            f"{sys.executable} wrote 11 bytes (11 bytes) to stdout, more than the command's limit of 10 bytes (10 bytes), "
+            "which its max_stdout sets: set max_stdout to at least 11 (it may be up to the extraction's limit of 1000 "
+            "bytes, 1000 bytes)",
+        )
+        both = self.failed(wide, *writes(2000), max_stdout=10)
+        self.assertTrue(
+            summary(both).endswith(
+                "which its max_stdout sets: set max_stdout and execution.maxOutputBytes to at least 2000 "
+                "(execution.maxOutputBytes may be up to 134217728, 128 MiB)"
+            ),
+            summary(both),
+        )
+        # A cap above the definition's limit doesn't bind.
+        definition = self.failed(wide, *writes(2000), max_stdout=5000)
+        self.assertEqual((definition.limit, definition.extraction_limit), (1000, None))
+        self.assertIn("set execution.maxOutputBytes to at least 2000", summary(definition))
+
     def test_a_tool_that_does_not_start_says_which_and_only_that(self):
         missing = os.path.join(self.root, "no-such-tool")
         error = self.failed(request_for(self.root), missing, ["--token=s3cr3t"])

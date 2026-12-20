@@ -181,10 +181,25 @@ public sealed class ToolOutputTooLargeException : ToolException
     /// <param name="limit">The limit it was held to, in bytes.</param>
     /// <param name="written">How much it wrote, or <see langword="null" /> when that was more than <see cref="Contract.MaxStdout" />.</param>
     public ToolOutputTooLargeException(string tool, int limit, long? written)
-        : base(Described(tool, limit, written), tool)
+        : this(tool, limit, written, null)
+    {
+    }
+
+    /// <summary>
+    /// The tool <paramref name="tool" />, which wrote <paramref name="written" /> bytes, past <paramref name="limit" />:
+    /// its command's own <see cref="ToolCommand.MaxStdout" /> when <paramref name="extractionLimit" />, the extraction's
+    /// limit, is above it.
+    /// </summary>
+    /// <param name="tool">The tool, as the command named it.</param>
+    /// <param name="limit">The limit it was held to, in bytes.</param>
+    /// <param name="written">How much it wrote, or <see langword="null" /> when that was more than <see cref="Contract.MaxStdout" />.</param>
+    /// <param name="extractionLimit">The extraction's limit when <paramref name="limit" /> is the command's own, lower one; <see langword="null" /> when <paramref name="limit" /> is the extraction's.</param>
+    public ToolOutputTooLargeException(string tool, int limit, long? written, int? extractionLimit)
+        : base(Described(tool, limit, written, extractionLimit), tool)
     {
         Limit = limit;
         Written = written;
+        ExtractionLimit = extractionLimit;
     }
 
     /// <summary>The limit the tool was held to, in bytes.</summary>
@@ -193,13 +208,33 @@ public sealed class ToolOutputTooLargeException : ToolException
     /// <summary>How much the tool wrote, in bytes, or <see langword="null" /> when that was more than <see cref="Contract.MaxStdout" />.</summary>
     public long? Written { get; }
 
+    /// <summary>
+    /// The extraction's limit when the command's own, lower <see cref="ToolCommand.MaxStdout" /> was <see cref="Limit" />;
+    /// <see langword="null" /> when <see cref="Limit" /> is the extraction's.
+    /// </summary>
+    public int? ExtractionLimit { get; }
+
     /// <summary>What a summary says of one whose tool isn't known.</summary>
     internal const string Unnamed = "A tool wrote more to stdout than the extraction may read";
 
-    /// <summary>What <paramref name="tool" /> writing <paramref name="written" /> bytes, over <paramref name="limit" />, says.</summary>
-    internal static string Described(string tool, int limit, long? written)
+    /// <summary>
+    /// What <paramref name="tool" /> writing <paramref name="written" /> bytes, over <paramref name="limit" />, says: the
+    /// command's own <see cref="ToolCommand.MaxStdout" /> when that was the limit, below <paramref name="extractionLimit" />,
+    /// else the definition's <c>execution.maxOutputBytes</c>.
+    /// </summary>
+    internal static string Described(string tool, int limit, long? written, int? extractionLimit)
     {
         var max = ToolRunner.Size(Contract.MaxStdout);
+        if (written is { } over && extractionLimit is { } extraction)
+        {
+            var held = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{tool} wrote {over} bytes ({ToolRunner.Size(over)}) to stdout, more than the command's limit of {limit} bytes ({ToolRunner.Size(limit)}), which its MaxStdout sets");
+            return over <= extraction
+                ? string.Create(CultureInfo.InvariantCulture, $"{held}: set MaxStdout to at least {over} (it may be up to the extraction's limit of {extraction} bytes, {ToolRunner.Size(extraction)})")
+                : string.Create(CultureInfo.InvariantCulture, $"{held}: set MaxStdout and execution.maxOutputBytes to at least {over} (execution.maxOutputBytes may be up to {Contract.MaxStdout}, {max})");
+        }
+
         if (written is not { } bytes)
         {
             return string.Create(

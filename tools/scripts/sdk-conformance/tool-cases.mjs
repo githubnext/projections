@@ -32,7 +32,9 @@ export function failuresVerdict(testCase, answer, matched) {
   const unlogged = (testCase.raise ?? []).filter(message => message && !stderr.includes(message))
   if (unlogged.length > 0) return `expected stderr to hold the whole error, ${unlogged.join(', ')} among it, got ${JSON.stringify(stderr)}`
   const logged = {...answer, value}
-  return testCase.secrets || testCase.summaryStartsWith || testCase.summaryOfType ? keptSecrets(testCase, logged) : matched(logged)
+  return testCase.secrets || testCase.summaryStartsWith || testCase.summaryOfType || testCase.summaryIncludes
+    ? keptSecrets(testCase, logged)
+    : matched(logged)
 }
 
 export function keptSecrets(testCase, answer) {
@@ -63,6 +65,10 @@ export function keptSecrets(testCase, answer) {
   if (testCase.summaryStartsWith !== undefined && !summary.startsWith(testCase.summaryStartsWith)) {
     return `expected the summary to start ${JSON.stringify(testCase.summaryStartsWith)}, got ${JSON.stringify(summary)}`
   }
+  const missing = (testCase.summaryIncludes ?? []).filter(words => !summary.includes(words))
+  if (missing.length > 0) return `expected the summary to say ${JSON.stringify(missing)}, got ${JSON.stringify(summary)}`
+  const said = (testCase.summaryExcludes ?? []).filter(words => summary.includes(words))
+  if (said.length > 0) return `expected the summary not to say ${JSON.stringify(said)}, got ${JSON.stringify(summary)}`
   const {summary: _summary, ...failure} = report.failure
   const rest = {...report, failure}
   if (testCase.expected.report && !isDeepStrictEqual(rest, testCase.expected.report)) {

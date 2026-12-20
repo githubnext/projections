@@ -144,9 +144,19 @@ export class ToolFailedError extends ToolError {
   }
 }
 
-/** What `tool` writing `written` bytes (undefined: more than `MAX_STDOUT`) past `limit` says. */
-function overWords(tool: string, limit: number, written: number | undefined): string {
+/**
+ * What `tool` writing `written` bytes (undefined: more than `MAX_STDOUT`) past `limit` says: the run's own `maxStdout`
+ * when that was `limit`, below the extraction's (`extractionLimit`), else the definition's `execution.maxOutputBytes`.
+ */
+function overWords(tool: string, limit: number, written: number | undefined, extractionLimit: number | undefined): string {
   const max = sizeText(MAX_STDOUT)
+  if (written !== undefined && extractionLimit !== undefined) {
+    const over = `${tool} wrote ${written} bytes (${sizeText(written)}) to stdout, more than the command's limit of ${limit} bytes (${sizeText(limit)}), which its maxStdout sets`
+    if (written <= extractionLimit) {
+      return `${over}: set maxStdout to at least ${written} (it may be up to the extraction's limit of ${extractionLimit} bytes, ${sizeText(extractionLimit)})`
+    }
+    return `${over}: set maxStdout and execution.maxOutputBytes to at least ${written} (execution.maxOutputBytes may be up to ${MAX_STDOUT}, ${max})`
+  }
   if (written === undefined) {
     return `${tool} wrote more than ${MAX_STDOUT} bytes (${max}) to stdout, the most execution.maxOutputBytes may allow: narrow what the projection extracts (its inputs or execution.scope) or split it into several`
   }
@@ -154,20 +164,29 @@ function overWords(tool: string, limit: number, written: number | undefined): st
 }
 
 /**
- * A tool that wrote more to stdout than the extraction may read: not a missing or broken tool, so its message says which
- * setting (the definition's `execution.maxOutputBytes`) raises the limit, or that none can.
+ * A tool that wrote more to stdout than the extraction may read, or than its run allowed (`maxStdout`): not a missing
+ * or broken tool, so its message says which setting (the run's `maxStdout` or the definition's
+ * `execution.maxOutputBytes`) raises the limit, or that none can.
  */
 export class ToolOutputTooLargeError extends ToolError {
   /** The limit it was held to, in bytes. */
   readonly limit: number
   /** How much it wrote, in bytes, or undefined when that was more than `MAX_STDOUT`. */
   readonly written: number | undefined
+  /** The extraction's limit when the run's own, lower `maxStdout` was `limit`; undefined when `limit` is the extraction's. */
+  readonly extractionLimit: number | undefined
 
   /** The tool `tool`, which wrote `written` bytes (undefined: more than `MAX_STDOUT`) past `limit`. */
-  constructor(tool: string, limit: number, written: number | undefined, options: {purpose?: string | undefined} = {}) {
-    const words = overWords(tool, limit, written)
+  constructor(
+    tool: string,
+    limit: number,
+    written: number | undefined,
+    options: {purpose?: string | undefined; extractionLimit?: number | undefined} = {},
+  ) {
+    const words = overWords(tool, limit, written, options.extractionLimit)
     super(words, tool, words, options)
     this.limit = limit
     this.written = written
+    this.extractionLimit = options.extractionLimit
   }
 }

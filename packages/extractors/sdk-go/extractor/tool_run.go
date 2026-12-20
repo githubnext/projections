@@ -58,6 +58,9 @@ type ToolError struct {
 	Limit int
 	// Written is how much it wrote to stdout, -1 when that was more than [MaxStdout] (with [ToolOutputTooLarge]).
 	Written int
+	// ExtractionLimit is the extraction's limit when the command's own, lower [ToolCommand.MaxStdout] was Limit; 0 when
+	// Limit is the extraction's.
+	ExtractionLimit int
 	// Err is os/exec's error, when it has one.
 	Err error
 }
@@ -69,7 +72,7 @@ func (e *ToolError) Summary() string {
 	case ToolNotStarted:
 		return "Could not start " + e.Tool
 	case ToolOutputTooLarge:
-		return tooMuch(e.Tool, e.Limit, e.Written)
+		return tooMuch(e.Tool, e.Limit, e.Written, e.ExtractionLimit)
 	case ToolOutputNotUTF8:
 		return "Extractor tool stdout is not UTF-8"
 	}
@@ -142,9 +145,17 @@ func signalName(signal syscall.Signal) string {
 	return fmt.Sprintf("signal %d", int(signal))
 }
 
-// tooMuch is what tool writing written bytes (-1: more than [MaxStdout]) past limit says.
-func tooMuch(tool string, limit, written int) string {
+// tooMuch is what tool writing written bytes (-1: more than [MaxStdout]) past limit says: the command's own MaxStdout
+// when that was limit, below the extraction's (extraction, 0 for none), else the definition's execution.maxOutputBytes.
+func tooMuch(tool string, limit, written, extraction int) string {
 	maximum := sizeText(MaxStdout)
+	if written >= 0 && extraction > 0 {
+		over := fmt.Sprintf("%s wrote %d bytes (%s) to stdout, more than the command's limit of %d bytes (%s), which its MaxStdout sets", tool, written, sizeText(written), limit, sizeText(limit))
+		if written <= extraction {
+			return fmt.Sprintf("%s: set MaxStdout to at least %d (it may be up to the extraction's limit of %d bytes, %s)", over, written, extraction, sizeText(extraction))
+		}
+		return fmt.Sprintf("%s: set MaxStdout and execution.maxOutputBytes to at least %d (execution.maxOutputBytes may be up to %d, %s)", over, written, MaxStdout, maximum)
+	}
 	if written < 0 {
 		return fmt.Sprintf("%s wrote more than %d bytes (%s) to stdout, the most execution.maxOutputBytes may allow: narrow what the projection extracts (its inputs or execution.scope) or split it into several", tool, MaxStdout, maximum)
 	}
@@ -231,12 +242,14 @@ func checkArgv(tool string, args []string) error {
 }
 
 // runTool runs command in its Dir with exactly environment, its stdout bounded to limit bytes (at most [MaxStdout]): a
-// tool that writes more fails, saying how much it wrote, counted up to [MaxStdout]. Only the end of stderr is kept.
-func runTool(command ToolCommand, environment map[string]string, limit int) (ToolOutput, error) {
+// tool that writes more fails, saying how much it wrote, counted up to [MaxStdout], and which setting raises limit:
+// the command's MaxStdout when extraction, the extraction's limit, is above it (0: limit is the extraction's). Only the
+// end of stderr is kept.
+func runTool(command ToolCommand, environment map[string]string, limit, extraction int) (ToolOutput, error) {
 	if err := checkArgv(command.Tool, command.Args); err != nil {
 		return ToolOutput{}, err
 	}
-	failed := &ToolError{Tool: command.Tool, Purpose: oneLine(command.Purpose), Limit: min(max(limit, 0), MaxStdout)}
+	failed := &ToolError{Tool: command.Tool, Purpose: oneLine(command.Purpose), Limit: min(max(limit, 0), MaxStdout), ExtractionLimit: extraction}
 	program, err := resolved(command.Tool, environment)
 	if err != nil {
 		failed.Failure, failed.Err = ToolNotStarted, err

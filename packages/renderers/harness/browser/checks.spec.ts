@@ -21,20 +21,6 @@ const filePackingCells =
   "The file-packing renderer sizes each cell by its data, so a label can't grow its cell, and cuts a file or folder's name to one line even in a cell tall enough to hold it on two or three."
 
 /**
- * Why the dependency-injection renderer fails `scope-switch`, until it moves its own picture: it lays out its SVG cards
- * for each scope and draws the new layout at once, rather than with the kit's `useScopeMorph`.
- */
-const diScopeJump =
-  "The dependency-injection renderer lays out its own SVG cards and arrows for each scope and draws the new scope's layout at once when the host switches between Changes and All, rather than moving its cards there with the kit's useScopeMorph."
-
-/**
- * Why the GitHub Actions renderer fails `scope-switch`, until it moves its own picture: its cards are laid out for each
- * scope in the background and placed at once, its stage refitted and scrolled to the new layout's opening view.
- */
-const actionsScopeJump =
-  "The GitHub Actions renderer lays out its job cards for each scope in the background and places them at once when the host switches between Changes and All, refitting its stage and scrolling it to the new layout's opening view, rather than moving the cards there with the kit's useViewMorph and keeping the view where it was."
-
-/**
  * A known failure of a scoped part of a check: only the failure details `waives` accepts are waived, so any other
  * failure of that check (a tint, a status word, another endpoint) still fails.
  */
@@ -60,28 +46,6 @@ const graphMovingShape = movingShape(
  * why, until its renderer moves it. Merged into `knownIssues`.
  */
 const scopeJumps: Record<string, string> = {
-  ...Object.fromEntries(
-    [
-      'captive-fixed',
-      'captive-introduced',
-      'cycle',
-      'forwarded-headers',
-      'grouped-modules',
-      'keyed-generic',
-      'large-shop',
-      'long-names',
-      'orders',
-      'orders-priority',
-      'scoring',
-      'scoring-priority',
-      'several-registrations',
-      'spring-orders',
-      'wide',
-    ].map(id => [`dependency-injection/${id}`, diScopeJump]),
-  ),
-  ...Object.fromEntries(
-    ['delivery', 'fanout', 'many', 'pipeline', 'release', 'steps', 'wide'].map(id => [`github-actions/${id}`, actionsScopeJump]),
-  ),
   'database/laravel-helpdesk':
     "Switching scope, the schema's natural height changes and the stage centres it again at once: a whole table and its rows shift about 30 px in one frame while the schema's own move (useFrameMorph) carries them within it.",
 }
@@ -192,6 +156,11 @@ const knownIssues: Record<string, Partial<Record<CheckId, string | ScopedIssue>>
       },
     ]),
   ),
+  'dependency-injection/large-shop': {
+    'link-shape': movingShape(
+      'Switching from All to the Changes scope, late in the move (1403 ms in), CI read one turn of the ReviewsRepository → ShopDbContext arrow at a radius of 17.2 px, not a standard turn: read once on Linux Chromium, never in 28 local runs, some under heavy load. Not yet investigated.',
+    ),
+  },
   'graph/bicep-private-endpoint': {'link-craft': canvasBoundaries},
   'graph/boundary-transports': {'link-craft': canvasBoundaries},
   'graph/go-request-flows': {'link-craft': canvasBoundaries},

@@ -52,6 +52,27 @@ test("a tool's stdout is bounded by the definition's limit and its own", () => {
   assert.equal(requestFor({maxOutputBytes: 1000}).run(...writes, {maxStdout: 5000}).stdout.length, 100)
 })
 
+test("a tool over its run's own maxStdout is told to raise that, and the definition's limit only when it must", () => {
+  const writes = (bytes: number) => node(`process.stdout.write('x'.repeat(${bytes}))`)
+  const own = thrown(() => requestFor({maxOutputBytes: 1000}).run(...writes(11), {maxStdout: 10}))
+  assert.ok(own instanceof ToolOutputTooLargeError)
+  assert.deepEqual([own.limit, own.written, own.extractionLimit], [10, 11, 1000])
+  assert.equal(
+    failureSummary(own, 'sdk'),
+    `${process.execPath} wrote 11 bytes (11 bytes) to stdout, more than the command's limit of 10 bytes (10 bytes), which its maxStdout sets: set maxStdout to at least 11 (it may be up to the extraction's limit of 1000 bytes, 1000 bytes)`,
+  )
+  const both = thrown(() => requestFor({maxOutputBytes: 1000}).run(...writes(2000), {maxStdout: 10}))
+  assert.match(
+    failureSummary(both, 'sdk'),
+    /which its maxStdout sets: set maxStdout and execution\.maxOutputBytes to at least 2000 \(execution\.maxOutputBytes may be up to 134217728, 128 MiB\)$/u,
+  )
+  // A cap above the definition's limit doesn't bind.
+  const definition = thrown(() => requestFor({maxOutputBytes: 1000}).run(...writes(2000), {maxStdout: 5000}))
+  assert.ok(definition instanceof ToolOutputTooLargeError)
+  assert.deepEqual([definition.limit, definition.extractionLimit], [1000, undefined])
+  assert.match(failureSummary(definition, 'sdk'), /set execution\.maxOutputBytes to at least 2000/u)
+})
+
 test('a tool that does not start says which, and only that', () => {
   const missing = join(root, 'no-such-tool')
   const error = thrown(() => requestFor().run(missing, ['--token=s3cr3t']))

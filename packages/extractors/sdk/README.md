@@ -110,8 +110,18 @@ example with tests.
     `with_comparisons`, can: the `projections` CLI does for its built-in
     extractors; elsewhere `compare` fails, saying so. Extractors that don't call
     it are unaffected.
-- `execute` and `run` run a tool with the base environment and the granted
-  variables, after checking trust.
+- `cx.tool(program)` starts a `ToolCommand`, which runs a tool from an argument
+  list, never through a shell, after checking trust, with the base environment
+  and the granted variables:
+  `cx.tool("npm").args(["ls", "--json"]).purpose("Reading the project's packages").run()?`.
+  Its builder sets the working directory (`dir`), `stdin`, extra variables
+  (`env`, `envs`, or exactly those with `env_clear`), a lower stdout bound
+  (`max_stdout`) and `skip_trust_check` for a tool that runs no repository code;
+  `run_reporting` leaves out the generic installation advice and `run_json`
+  parses its stdout. A failure's summary leads with the `purpose`, which you
+  keep free of tool output and secrets; use `fail()` to share a reason of your
+  own. The positional `execute`, `execute_reporting`, `run` and `Context::run`
+  are deprecated and run through it.
 - `path`, `read_source`, `read_json` and `read_file`: repository-contained paths
   that never traverse symlinks, and bounded reads. JSON is parsed by the
   Engine's strict parser, which rejects duplicate keys and unsafe numbers.

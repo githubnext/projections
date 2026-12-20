@@ -28,10 +28,10 @@ mod pipeline;
 pub use pipeline::{Pipeline, ResultsFamily, STAGE_COMMANDS, STAGE_ENTITIES, STAGE_RUN, Stage, defaults};
 
 use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{Context, LabelFormat, array, execute, extraction, label_format, object, text};
+use projections_extractor_sdk::{Context, LabelFormat, array, extraction, label_format, object, text};
 use regex::Regex;
 use serde_json::{Map, Value, json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::process::ExitCode;
 use std::sync::LazyLock;
 
@@ -192,8 +192,11 @@ pub fn check_output(id: &str, output: &str) -> Result<()> {
 /// the definition grants and [`ENVIRONMENT`], and returns what it printed, checked ([`check_output`]). It needs trust:
 /// a command that exits nonzero or can't start is an error, and its stderr is a diagnostic.
 pub fn run(cx: &Context, command: &Command) -> Result<String> {
-    let environment = ENVIRONMENT.map(|(name, value)| (name.to_owned(), value.to_owned()));
-    let output = execute(cx, cx.root(), command.argv.clone(), None, BTreeMap::from(environment), true, None)?;
+    let (program, args) = command
+        .argv
+        .split_first()
+        .map_or(("", &[][..]), |(program, args)| (program.as_str(), args));
+    let output = cx.tool(program).args(args.iter().cloned()).envs(ENVIRONMENT).run()?.stdout;
     check_output(&command.id, &output)?;
     Ok(output)
 }

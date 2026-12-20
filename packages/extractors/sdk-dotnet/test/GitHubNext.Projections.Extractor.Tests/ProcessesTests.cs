@@ -44,7 +44,38 @@ public sealed class ProcessesTests
         var over = Assert.Throws<ToolOutputTooLargeException>(() => new ToolCommand(command.Tool, command.Arguments) { MaxStdout = 1024 }.Run());
         Assert.Equal(1024, over.Limit);
         Assert.InRange(over.Written!.Value, 3001, 3002);
-        Assert.Contains("set execution.maxOutputBytes to at least", over.Message, StringComparison.Ordinal);
+        // Run without a request, its own MaxStdout is the only limit, up to the most an extraction may read.
+        Assert.Equal(Contract.MaxStdout, over.ExtractionLimit);
+        Assert.Contains($"which its MaxStdout sets: set MaxStdout to at least {over.Written}", over.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AToolOverItsRunsOwnMaxStdoutIsToldToRaiseThatAndTheDefinitionsLimitOnlyWhenItMust()
+    {
+        var request = Request(trusted: true, """{"maxOutputBytes": 1000}""");
+        ToolOutputTooLargeException Over(int bytes, int cap)
+        {
+            var command = Shell("echo " + new string('x', bytes));
+            return Assert.Throws<ToolOutputTooLargeException>(() => request.Run(new ToolCommand(command.Tool, command.Arguments) { MaxStdout = cap }));
+        }
+
+        var own = Over(20, 10);
+        var tool = Shell().Tool;
+        var written = own.Written!.Value;
+        Assert.Equal((10, (int?)1000), (own.Limit, own.ExtractionLimit));
+        Assert.Equal(
+            $"{tool} wrote {written} bytes ({written} bytes) to stdout, more than the command's limit of 10 bytes (10 bytes), which its MaxStdout sets: set MaxStdout to at least {written} (it may be up to the extraction's limit of 1000 bytes, 1000 bytes)",
+            Extractor.Summary(own));
+        var both = Over(2000, 10);
+        Assert.EndsWith(
+            $"which its MaxStdout sets: set MaxStdout and execution.maxOutputBytes to at least {both.Written} (execution.maxOutputBytes may be up to 134217728, 128 MiB)",
+            Extractor.Summary(both),
+            StringComparison.Ordinal);
+
+        // A cap above the definition's limit doesn't bind.
+        var definition = Over(2000, 5000);
+        Assert.Equal((1000, (int?)null), (definition.Limit, definition.ExtractionLimit));
+        Assert.Contains("set execution.maxOutputBytes to at least", Extractor.Summary(definition), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -108,7 +108,7 @@ function failures(testCase) {
 function toolError(tool) {
   try {
     // JavaScript has no argument list a shell runs: a `list` command line runs as any other.
-    if (tool.runner) request.run(tool.command[0], tool.command.slice(1), {purpose: tool.purpose})
+    if (tool.runner) request.run(tool.command[0], tool.command.slice(1), {purpose: tool.purpose, maxStdout: tool.maxStdout})
     else if (tool.command) execFileSync(tool.command[0], tool.command.slice(1), {stdio: 'pipe'})
     else execSync(tool.shell, {stdio: 'pipe'})
   } catch (error) {

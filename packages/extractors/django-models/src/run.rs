@@ -3,7 +3,7 @@
 
 use crate::constants::{DEFAULT_PYTHON, HELPER_DIRECTORY, HELPER_FILE, INSTALLED_HELPER, SCHEMA};
 use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{Context, execute, extraction, input, parse_json, pre_exported_schema, strings};
+use projections_extractor_sdk::{Context, extraction, input, parse_json, pre_exported_schema, strings};
 use serde_json::Value;
 use std::path::Path;
 
@@ -61,18 +61,15 @@ pub fn read(cx: &Context) -> Result<Read> {
     )?;
     ensure!(helper.is_file(), "Django collection requires the installed Python helper assets");
     let request = serde_json::to_string(&cx.request())?;
-    let output = execute(
-        cx,
-        root,
-        vec![
-            input(d, "python", Some(DEFAULT_PYTHON))?.into(),
-            helper.to_string_lossy().into_owned(),
-        ],
-        Some(&request),
-        env,
-        true,
-        Some("Loading the project's Django models"),
-    )?;
+    let output = cx
+        .tool(input(d, "python", Some(DEFAULT_PYTHON))?)
+        .arg(helper.to_string_lossy())
+        .dir(root)
+        .stdin(request)
+        .envs(env)
+        .purpose("Loading the project's Django models")
+        .run()?
+        .stdout;
     Ok(Read::Facts(parse_json(&output)?))
 }
 

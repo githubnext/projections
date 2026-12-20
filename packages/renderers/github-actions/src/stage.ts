@@ -14,8 +14,11 @@ export interface Size {
 const same = (a: ReadonlyMap<string, Size> | undefined, b: ReadonlyMap<string, Size>) =>
   a?.size === b.size && [...b].every(([id, size]) => a.get(id)?.width === size.width && a.get(id)?.height === size.height)
 
-/** Each card's size as drawn, by row ID (`data-gha-node`), read again whenever a card resizes (fonts, content). */
-export function useCardSizes(container: RefObject<HTMLElement | null>, key: unknown): Map<string, Size> | undefined {
+/**
+ * Each card's size as drawn, by row ID (`data-gha-node`), of the cards `ids` names (the scope asked for, not the old
+ * scope's cards still drawn while it is laid out), read again whenever a card resizes (fonts, content) or `ids` changes.
+ */
+export function useCardSizes(container: RefObject<HTMLElement | null>, ids: ReadonlySet<string>): Map<string, Size> | undefined {
   const [sizes, setSizes] = useState<Map<string, Size>>()
   useLayoutEffect(() => {
     const element = container.current
@@ -24,7 +27,7 @@ export function useCardSizes(container: RefObject<HTMLElement | null>, key: unkn
       const next = new Map<string, Size>()
       for (const node of element.querySelectorAll<HTMLElement>('[data-gha-node]')) {
         const id = node.dataset.ghaNode
-        if (id !== undefined) next.set(id, {width: Math.ceil(node.offsetWidth), height: Math.ceil(node.offsetHeight)})
+        if (id !== undefined && ids.has(id)) next.set(id, {width: Math.ceil(node.offsetWidth), height: Math.ceil(node.offsetHeight)})
       }
       setSizes(previous => (same(previous, next) ? previous : next))
     }
@@ -34,7 +37,7 @@ export function useCardSizes(container: RefObject<HTMLElement | null>, key: unkn
     return () => {
       observer.disconnect()
     }
-  }, [container, key])
+  }, [container, ids])
   return sizes
 }
 

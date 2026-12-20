@@ -243,9 +243,13 @@ class Request(dict):
         holding no tool output and no secret. A blank one is none."""
         if require_trust:
             self.require_trust()
-        limit = self.max_tool_output if max_stdout is None else min(max_stdout, self.max_tool_output)
+        extraction = self.max_tool_output
+        # The run's own cap, when it is lower than the extraction's and so the limit the tool is held to.
+        capped = max_stdout is not None and max_stdout < extraction
+        limit = max_stdout if capped else extraction
         settings = {**self.tool_environment(), **(environment or {})}
-        return _run_tool(tool, list(arguments), cwd or self.root, stdin, settings, limit, purpose)
+        cwd = cwd or self.root
+        return _run_tool(tool, list(arguments), cwd, stdin, settings, limit, purpose, extraction if capped else None)
 
     def estimate_tokens(self, text, family=None):
         """Estimates how many tokens a language model counts in `text`, with the estimator version and family the

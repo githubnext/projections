@@ -45,6 +45,8 @@ export interface ToolRun {
   readonly stdin: string | Uint8Array | undefined
   readonly environment: Readonly<Record<string, string>>
   readonly limit: number
+  /** The extraction's limit when `limit` is the run's own, lower `maxStdout`. */
+  readonly extractionLimit?: number | undefined
   readonly purpose: string | undefined
 }
 
@@ -137,7 +139,10 @@ export function runTool(tool: string, args: readonly string[], run: ToolRun): To
   if (ran.error && !ran.pid) throw new ToolNotStartedError(tool, {purpose, cause: ran.error})
   const overflowed = (ran.error as NodeJS.ErrnoException | undefined)?.code === 'ENOBUFS' && ran.stdout.length > MAX_STDOUT
   if (overflowed || ran.stdout.length > limit) {
-    throw new ToolOutputTooLargeError(tool, limit, overflowed ? undefined : ran.stdout.length, {purpose})
+    throw new ToolOutputTooLargeError(tool, limit, overflowed ? undefined : ran.stdout.length, {
+      purpose,
+      extractionLimit: run.extractionLimit,
+    })
   }
   const stderr = tail(ending, MAX_STDERR)
   if (ran.status !== 0) {

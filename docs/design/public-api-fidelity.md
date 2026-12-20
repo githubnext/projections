@@ -133,10 +133,21 @@ Two cases need rules beyond "the only fact that changed":
   declaration modified, since its content differs. Options: accept a one-time
   diff with a notice, as an extractor version change already gives
   ([0030](../../.decisions/0030-bundled-extractors.md) for bundled extractors);
-  or have the Engine leave out of change detection a contract fact that is
-  absent on one side, for facts the schema marks so. Recommendation: the second,
-  so a rollout shows no false modifications, tested with old and new artifacts
-  built from the same API.
+  or have the Engine leave `printed` out of change detection when only one side
+  has it. Recommendation: the second, so a rollout shows no false modifications.
+  Only `printed`: other facts, such as `readonly`, which is left out when false,
+  must still count when they appear or disappear. The comparator must ignore a
+  one-sided `printed` too, in its `printed` rule and in the generic fallback
+  that lists the facts that changed (`changedFacts`), or a declaration modified
+  for another reason, such as its signature's formatting, becomes `unknown`
+  instead of `compatible`. Tested with old and new artifacts built from the same
+  API, modified and not.
+
+The rollout is readers first. Today's Engine rejects a contract field it doesn't
+know, so an older CLI or viewer would reject a whole extraction that has
+`printed`. One release teaches the Engine and the comparator the fact, and only
+a later one has a built-in write it by default, with a test that compares an
+artifact from each.
 
 ### The fact's name
 
@@ -179,10 +190,18 @@ about it:
   re-export switching to another package's `Widget`, which can be incompatible
   even when it prints the same (a class with private members compares
   nominally). The stage should keep another package's specifier and a public
-  subpath, and elide only hops to the package's own private files.
+  subpath, and elide only hops to the package's own private files. Even those
+  matter for a class with private or protected members: pointing one of two
+  re-exports at another, identically declared class breaks
+  `const w: Widget = new Alias()`. For such a class the stage keeps the module
+  that declares it, so a file move shows as changed text, which a person can
+  dismiss; a test covers it beside the file-move control.
 - Union order, which the checker prints in type-creation order: sorted.
 - Member order: sorted by name, keeping overloads of one name in their order,
-  which overload resolution depends on.
+  which overload resolution depends on. The name is the one the compiler
+  resolves (`m` and `'m'` are one member), not its spelling; the prototype sorts
+  by spelling, so swapping overloads spelled differently would go unseen. Where
+  a name can't be resolved (a computed key), the members stay in their order.
 - Formatting: the compiler's printer re-prints every node.
 
 On the real history below, union and member sorting never made a difference: raw
@@ -287,9 +306,12 @@ only the files that declare exports.
   expression's type; TS2742, an inferred type that can't be named). The
   prototype then records `/* no emitted declaration */`; per entity, a missing
   text should be stated in `metadata.limitations`, not hidden.
-- **Two programs' emit can differ for one export** under different `tsconfig`
-  options; the text follows the program that reports the export, as the
-  structured facts do.
+- **Several variants can share one export's ID**: format conditions (`import`,
+  `require`) are combined under one subpath, and different `tsconfig` options
+  can emit differently. Text from only the program that reports the export would
+  miss a change confined to another variant, such as only the `require` entry
+  making `Widget` a type-only re-export. The text holds every distinct variant,
+  in a fixed order of their conditions, and a test changes one format alone.
 
 ### Recommendation
 
@@ -370,9 +392,11 @@ A harness in our test suite, per mutation:
    `hono/jwk` alone loses. A diagnostic only after (TS1362, TS2339, TS2322 in
    the reports) means the mutation breaks a consumer.
 4. Extract both sides and compare with `api-compatibility`. The check has two
-   strengths: **visible** (the entity is at least modified; move 1 guarantees
-   this) and **classified** (it is `breaking`, or `unknown` where the rules say
-   they can't decide).
+   strengths, both assertions the oracle can fail: **visible** (the entity is at
+   least modified) and **classified** (it is `breaking`, or `unknown` where the
+   rules say they can't decide). Move 1 makes most changes visible but doesn't
+   guarantee it: [Limits](#limits) names changes its text misses, such as one
+   inside a non-exported named type, and emit that fails.
 
 Each mutation meant to break carries a targeted probe, a consumer line that
 compiles before and fails after, so the suite knows the generated consumer
@@ -383,9 +407,12 @@ per-entry program sees.
 Mutations where the consumer breaks but the comparison is unchanged are the bugs
 this note is about; they fail the suite. A `breaking` verdict with no consumer
 diagnostic is inconclusive, since the generated consumer may not have exercised
-the change. False alarms are measured with mutations known to be compatible
-(adding an optional member, widening a parameter), where a `breaking` verdict is
-a finding.
+the change. False alarms are measured with compatible controls defined per
+fixture, not per kind of mutation: no kind is safe in general (adding an
+optional `timeout?: number` breaks a caller that passed a variable with an extra
+`timeout: "soon"`). Each control lists the existing usages that must keep
+compiling, the oracle checks that they do, and a `breaking` verdict on a control
+whose usages compile is a finding.
 
 Cost: a catalogue of a few dozen mutations, a consumer generator of a few
 hundred lines, and one extra `tsc` run per mutation in CI.

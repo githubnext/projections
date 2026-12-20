@@ -81,8 +81,13 @@ doesn't end. A coarse `unknown` is better than a confident silence
   ([0019](0019-extractors-are-stage-pipelines.md),
   [0021](0021-built-ins-from-public-parts.md)), so a team can replace or drop
   it.
-- A contract fact present on only one side (an older artifact, a stage dropped,
-  emit that failed) doesn't make a declaration modified.
+- `printed` present on only one side (an older artifact, a stage dropped, emit
+  that failed) doesn't make a declaration modified, in change detection or in
+  any comparator rule. Only `printed`: other facts, such as `readonly`, which is
+  left out when false, still count when added or removed.
+- Readers first: the Engine and `api-compatibility` accept `printed` in a
+  release before any built-in writes it, since today's Engine rejects an unknown
+  contract field.
 - The two-revision tools run only in our own test suites, never in a user's
   extraction (see
   [API compatibility](../docs/models/api-compatibility.md#where-it-is-computed)).

@@ -242,6 +242,12 @@
   color: var(--text);
   background: var(--hover);
 }
+/* A still image's gap: the button's words, where it was (`Gap`). */
+.td-expand[data-still] {
+  display: flex;
+  align-items: center;
+  cursor: default;
+}
 .td-notice {
   margin: var(--projections-space-2) var(--projections-space-3) 0;
   border-radius: var(--projections-radius-sm);

@@ -178,12 +178,13 @@ public static class EfCoreSchema
     /// <summary>
     /// Runs the extractor as a process, with <paramref name="stages"/> (by default <see cref="Defaults()"/>):
     /// <c>return EfCoreSchema.Main(EfCoreSchema.Defaults().After(EfCoreSchema.StageKeys, conventions));</c>. It reads the
-    /// model (<see cref="ReadModel"/>), runs the stages over it and writes the extraction.
+    /// model (<see cref="ReadModel"/>), runs the stages over it and writes the extraction. Its errors' messages
+    /// are shared in its failure summaries (<see cref="Summaries.Messages"/>): a built-in's messages are its own words.
     /// </summary>
     /// <param name="stages">The stages to run; <see cref="Defaults()"/> when null.</param>
     /// <returns>The process's exit code.</returns>
     public static int Main(Pipeline<SchemaContext>? stages = null) =>
-        global::GitHubNext.Projections.Extractor.Extractor.Main(request => Extract(request, stages), keepReceivedJson: true);
+        global::GitHubNext.Projections.Extractor.Extractor.Main(request => Extract(request, stages), keepReceivedJson: true, summaries: Summaries.Messages);
 
     /// <summary>
     /// The extraction of the request's definition, as <see cref="Main"/> writes it: what <paramref name="stages"/> draw

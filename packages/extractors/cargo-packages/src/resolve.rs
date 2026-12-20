@@ -25,7 +25,7 @@ impl Cargo<'_> {
         // Never a toolchain install mid-extraction (a pinned `rust-toolchain.toml`'s, say): concurrent extractions
         // would each start one into whatever rustup home they find, and race.
         let environment = BTreeMap::from([("RUSTUP_AUTO_INSTALL".to_owned(), "0".to_owned())]);
-        execute(self.cx, self.root, argv, None, environment, true).map_err(|error| {
+        execute(self.cx, self.root, argv, None, environment, true, Some("Resolving the Cargo workspace's packages")).map_err(|error| {
             if format!("{error:#}").contains("is not installed") {
                 error.context(
                     "cargo-dependencies uses an installed rustup toolchain and never installs one: install the toolchain the project pins with `rustup toolchain install`, and grant `RUSTUP_HOME` and `CARGO_HOME` in `execution.environment` when rustup isn't in your home directory",

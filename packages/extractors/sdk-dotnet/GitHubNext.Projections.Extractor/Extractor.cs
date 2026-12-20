@@ -101,10 +101,28 @@ public static class Extractor
     /// outermost first, then which tool and how (<see cref="ToolException"/>: one that failed, didn't start or wrote too
     /// much), else that the extractor failed, with the exception's type (<see cref="TypeOf"/>). Never a message: one could
     /// repeat what a tool was given or wrote, or a secret, and the summary is shared beyond the run's log, which keeps the
-    /// whole error and which the runner's summary points to. Throw <see cref="Fail"/> to share a reason.
+    /// whole error and which the runner's summary points to. Throw <see cref="Fail"/> to share a reason. Either way, a
+    /// failed tool's <see cref="ToolCommand.Purpose"/>, the author's words, leads it, once: <c>Building the application
+    /// failed: dotnet exited with exit code 1</c>.
     /// </summary>
     internal static string Summary(Exception error, Summaries summaries = Summaries.Sdk)
     {
+        var (summary, tool) = Unpurposed(error, summaries);
+        if (tool?.Purpose is not { } purpose)
+        {
+            return summary;
+        }
+
+        return Bounded(WellFormed(string.Create(CultureInfo.InvariantCulture, $"{purpose} failed: {summary}")));
+    }
+
+    /// <summary>
+    /// <see cref="Summary"/> without the purpose that leads it, and the failed tool it says, whose purpose that is.
+    /// </summary>
+    private static (string Summary, ToolException? Tool) Unpurposed(Exception error, Summaries summaries)
+    {
+        // A failed tool's whole message, which ends with what it wrote: no other message may share it.
+        var toolMessage = summaries == Summaries.Messages ? ToolText.WholeMessageIn(error) : "";
         var stages = new List<string>();
         var said = new List<string>();
         string? type = null;
@@ -116,13 +134,13 @@ public static class Extractor
             {
                 case ToolException tool:
                     // With messages shared, a tool's error follows the words around it, its own never.
-                    return Bounded(WellFormed(string.Join(": ", [.. summaries == Summaries.Messages ? said : stages, ToolSummary(tool)])));
+                    return (Bounded(WellFormed(string.Join(": ", [.. summaries == Summaries.Messages ? said : stages, ToolSummary(tool)]))), tool);
                 case AggregateException aggregate when summaries == Summaries.Messages && ToolIn(aggregate) is (var held, var whole) && (held is not null || !whole):
                     // Its message holds each of its exceptions', a tool's output among them: the tool is said instead, and
                     // none of it past the search's bound, where a tool may be.
                     if (held is not null)
                     {
-                        return Bounded(WellFormed(string.Join(": ", [.. said, ToolSummary(held)])));
+                        return (Bounded(WellFormed(string.Join(": ", [.. said, ToolSummary(held)]))), held);
                     }
 
                     break;
@@ -139,7 +157,7 @@ public static class Extractor
                     type ??= TypeOf(at);
 
                     // A message is read only when it may be shared: an override of Message can do anything.
-                    var own = summaries == Summaries.Messages ? OwnWords(MessageOf(at).Trim(), at.InnerException) : "";
+                    var own = summaries == Summaries.Messages ? ToolText.Without(OwnWords(MessageOf(at).Trim(), at.InnerException), toolMessage) : "";
                     if (own.Length > 0 && !said.Contains(own, StringComparer.Ordinal))
                     {
                         said.Add(own);
@@ -158,7 +176,7 @@ public static class Extractor
         if (summaries == Summaries.Messages)
         {
             var shared = string.Join(": ", said);
-            return shared.Length == 0 ? Messages.ExtractorFailed : Bounded(WellFormed(shared));
+            return (shared.Length == 0 ? Messages.ExtractorFailed : Bounded(WellFormed(shared)), null);
         }
 
         var failed = Messages.ExtractorFailed;
@@ -169,7 +187,7 @@ public static class Extractor
         }
 
         stages.Add(type is null ? failed : string.Create(CultureInfo.InvariantCulture, $"{failed} with {type}"));
-        return Bounded(WellFormed(string.Join(": ", stages)));
+        return (Bounded(WellFormed(string.Join(": ", stages))), null);
     }
 
     /// <summary>
@@ -244,31 +262,33 @@ public static class Extractor
     }
 
     /// <summary>
-    /// <paramref name="message"/> without <paramref name="inner"/>'s message when it repeats it, alone or after
-    /// <c>: </c>: the chain says it next.
+    /// <paramref name="message"/> without <paramref name="inner"/>'s message when it ends with it whole, after nothing or a
+    /// separator (white space, <c>:</c>, <c>;</c>, <c>,</c> or <c>-</c>): the chain says it next. What's left loses its
+    /// trailing separators. Words that only end as the inner message does are the author's own.
     /// </summary>
     private static string OwnWords(string message, Exception? inner)
     {
         var said = inner is null ? "" : MessageOf(inner).Trim();
-        if (said.Length == 0)
+        if (said.Length == 0 || !message.EndsWith(said, StringComparison.Ordinal))
         {
             return message;
         }
 
-        if (string.Equals(message, said, StringComparison.Ordinal))
-        {
-            return "";
-        }
-
-        var repeated = ": " + said;
-        return message.EndsWith(repeated, StringComparison.Ordinal) ? message[..^repeated.Length].TrimEnd() : message;
+        var before = message[..^said.Length];
+        return before.Length == 0 || IsSeparator(before[^1]) ? before.TrimEnd().TrimEnd(Separators).TrimEnd() : message;
     }
+
+    /// <summary>The marks besides white space that may separate a message's own words from its cause's message.</summary>
+    private static readonly char[] Separators = [':', ';', ',', '-', ' ', '\t', '\n', '\r'];
+
+    /// <summary>Whether <paramref name="character"/> may end a message's own words before its cause's message.</summary>
+    private static bool IsSeparator(char character) => char.IsWhiteSpace(character) || Separators.Contains(character);
 
     /// <summary>
     /// <paramref name="error"/>'s message; nothing when reading it throws, as an override of <see cref="Exception.Message"/>
     /// can, so the failure is still reported.
     /// </summary>
-    private static string MessageOf(Exception error)
+    internal static string MessageOf(Exception error)
     {
         try
         {

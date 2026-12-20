@@ -32,7 +32,7 @@ pub fn native(root: &Path, d: &Value, cx: &Context) -> Result<Option<(Value, Opt
     ];
     scope_options(d, scope, &mut argv)?;
     parameters(root, d, &mut argv)?;
-    let result = run(cx, root, argv, None, BTreeMap::new())?;
+    let result = run(cx, root, argv, None, BTreeMap::new(), Some("Previewing the deployment's changes"))?;
     let compiled = if relative.ends_with(".bicep") {
         run(
             cx,
@@ -47,6 +47,7 @@ pub fn native(root: &Path, d: &Value, cx: &Context) -> Result<Option<(Value, Opt
             ],
             None,
             BTreeMap::new(),
+            Some("Compiling the Bicep template"),
         )?
     } else {
         read_json(root, relative)?

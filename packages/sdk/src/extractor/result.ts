@@ -76,12 +76,28 @@ export function sortedItems(entities: Items<Entity>, relationships: Items<Relati
     entities: listed(entities, 'entities') as unknown as Entity[],
     relationships: listed(relationships, 'relationships') as unknown as Relationship[],
   }
-  const seen = new Set<string>()
+  const seen = new Map<string, Entity | Relationship>()
   for (const item of [...sorted.entities, ...sorted.relationships]) {
-    if (seen.has(item.id)) throw new RangeError(say('duplicateId', {id: quoted(item.id)}))
-    seen.add(item.id)
+    const first = seen.get(item.id)
+    if (first !== undefined) {
+      throw new RangeError(say('duplicateId', {id: quoted(item.id), first: itemNamed(first), second: itemNamed(item)}))
+    }
+    seen.set(item.id, item)
   }
   return sorted
+}
+
+/**
+ * An item as a duplicate ID's message names it, as the Engine does: its label (a relationship without one, its
+ * endpoints), and where its first evidence is.
+ */
+function itemNamed(item: Entity | Relationship): string {
+  const name = item.label === undefined && 'from' in item ? `${quoted(item.from)} \u2192 ${quoted(item.to)}` : quoted(item.label)
+  // Evidence is the runner's to check: a malformed one names nothing, rather than failing here.
+  const evidence: unknown = Array.isArray(item.evidence) ? item.evidence[0] : undefined
+  if (!isObject(evidence) || typeof evidence.source !== 'string') return name
+  const line = isObject(evidence.location) ? evidence.location.line : undefined
+  return `${name} (${evidence.source}${typeof line === 'number' ? `:${line}` : ''})`
 }
 
 /**

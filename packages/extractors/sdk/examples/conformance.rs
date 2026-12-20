@@ -269,7 +269,7 @@ fn tool_error(cx: &Context, tool: &Value) -> Result<anyhow::Error> {
             tool["shell"].as_str().context("a tool has a command or a shell")?.into(),
         ],
     };
-    match cx.run(Path::new("."), &argv, None, &BTreeMap::new()) {
+    match cx.run(Path::new("."), &argv, None, &BTreeMap::new(), tool["purpose"].as_str()) {
         Ok(_) => bail!("the tool {tool} succeeded"),
         Err(error) => Ok(error),
     }
@@ -283,6 +283,12 @@ fn wrapped(cx: &Context, case: &Value) -> Result<anyhow::Error> {
     for wrap in case["wrap"].as_array().into_iter().flatten() {
         error = if let Some(words) = wrap["cause"].as_str() {
             error.context(words.to_owned())
+        } else if let Some(words) = wrap["dashed"].as_str() {
+            let said = error.to_string();
+            error.context(format!("{words} - {said}"))
+        } else if wrap["same"].as_bool() == Some(true) {
+            let said = error.to_string();
+            error.context(said)
         } else if let Some(words) = wrap["repeat"].as_str() {
             let said = format!("{error:#}");
             error.context(format!("{words}: {said}"))

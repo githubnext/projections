@@ -3,10 +3,12 @@
 // which report.ts writes as the failure report.
 import {toolFailure} from './child-process.ts'
 import {MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, WHITE_SPACE} from './constants.ts'
-import {errorMessage, isError} from './errors.ts'
+import {isError} from './errors.ts'
 import {say} from './messages.ts'
 import {shared, type Summaries} from './shared.ts'
 import {stageWords} from './stage-failure.ts'
+import {causeOf, messageOf, ownWords, toolMessageIn, withoutTool} from './own-words.ts'
+import {toolWords} from './tool-error.ts'
 
 /**
  * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
@@ -22,13 +24,9 @@ function bounded(text: string): string {
   return `${characters.slice(0, end).join('').trimEnd()}…`
 }
 
-/** An error's cause, or none when it can't be read: the chain ends there. */
-function causeOf(thrown: unknown): unknown {
-  try {
-    return isError(thrown) ? thrown.cause : undefined
-  } catch {
-    return undefined
-  }
+/** `summary` led by `purpose`, the author's words for what the extractor was doing, when there is one; bounded. */
+function led(purpose: string | undefined, summary: string): string {
+  return bounded(purpose === undefined ? summary : `${purpose} failed: ${summary}`)
 }
 
 /** The error types JavaScript itself defines, which a failure's summary may name. */
@@ -73,38 +71,14 @@ export function setSummaries(chosen: Summaries): void {
 }
 
 /**
- * What a thrown value says, for `'messages'` summaries: an error's message, a string itself, a number or the like as
- * written, anything else as JSON; nothing for a value that can't be read.
- */
-function messageOf(thrown: unknown): string {
-  try {
-    if (isError(thrown)) return errorMessage(thrown)
-    if (typeof thrown === 'string') return thrown
-    if (typeof thrown === 'number' || typeof thrown === 'boolean' || typeof thrown === 'bigint') return `${thrown}`
-    // String() rather than toString(): one a function overrides can return anything.
-    if (typeof thrown === 'symbol' || typeof thrown === 'function') return String(thrown)
-    const text: unknown = JSON.stringify(thrown)
-    return typeof text === 'string' ? text : ''
-  } catch {
-    return ''
-  }
-}
-
-/** `message` without its cause's message when it repeats it, alone or after `: `: the chain says it next. */
-function ownWords(message: string, cause: unknown): string {
-  const said = cause === undefined || cause === null ? '' : messageOf(cause).trim()
-  if (!said) return message
-  if (message === said) return ''
-  return message.endsWith(`: ${said}`) ? message.slice(0, -`: ${said}`.length).trimEnd() : message
-}
-
-/**
  * A failure's summary, in the SDK's words alone: which stages failed (`stageWords`), outermost first, then how a failed
  * child process ended (`toolFailure`), else the error's type. Never a message: one could repeat what a tool was given or
  * wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole error and which the runner's
  * summary points to. Report a reason you want shared with `fail`.
  */
 export function failureSummary(error: unknown, chosen: Summaries = shared.summaries): string {
+  // What a failed tool wrote, in its whole message, which no other message may share.
+  const whole = chosen === 'messages' ? toolMessageIn(error) : ''
   const stages: string[] = []
   const said: string[] = []
   let type: string | undefined
@@ -113,13 +87,14 @@ export function failureSummary(error: unknown, chosen: Summaries = shared.summar
   for (let depth = 0; at !== undefined && at !== null && depth < MAX_FAILURE_CAUSES && !visited.has(at); depth++) {
     visited.add(at)
     const tool = toolFailure(at)
-    // A failed child process says only how it ended; with messages shared, after the words around it.
-    if (tool !== undefined) return bounded([...(chosen === 'messages' ? said : stages), tool].join(': '))
+    // A failed child process says only how it ended; with messages shared, after the words around it. The purpose its
+    // run was given leads either way.
+    if (tool !== undefined) return led(toolWords(at)?.purpose, [...(chosen === 'messages' ? said : stages), tool].join(': '))
     const stage = stageWords(at)
     const cause = causeOf(at)
     if (stage === undefined) type ??= typeOf(at)
     else if (!stages.includes(stage)) stages.push(stage)
-    const words = stage ?? ownWords(messageOf(at).trim(), visited.has(cause) ? undefined : cause)
+    const words = stage ?? withoutTool(ownWords(messageOf(at).trim(), visited.has(cause) ? undefined : cause), whole)
     if (words && !said.includes(words)) said.push(words)
     at = cause
   }

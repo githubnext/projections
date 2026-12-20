@@ -71,6 +71,7 @@ pub fn read(cx: &Context) -> Result<Read> {
         Some(&request),
         env,
         true,
+        Some("Loading the project's Django models"),
     )?;
     Ok(Read::Facts(parse_json(&output)?))
 }

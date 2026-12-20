@@ -92,6 +92,7 @@ const opensAcrossFrom: Record<string, StageWidth | 'pans'> = {
   'graph/python-uv-workspace': 1280,
   'graph/release-channels': 1280,
   'graph/scheduled-task-labels': 1280,
+  'graph/service-containers': 'pans',
   'graph/service-platform': 748,
   'graph/service-platform-priority': 748,
   'graph/terraform-database-replacement': 1280,

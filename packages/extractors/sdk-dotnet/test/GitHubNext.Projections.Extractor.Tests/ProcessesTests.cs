@@ -57,6 +57,118 @@ public sealed class ProcessesTests
     }
 
     [Fact]
+    public void AToolNamedWithoutAPathIsFoundOnTheToolsOwnPath()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var directory = Directory.CreateTempSubdirectory("projections-path-").FullName;
+        try
+        {
+            var tool = Path.Join(directory, "only-here");
+            File.WriteAllText(tool, "#!/bin/sh\nprintf found\n");
+            File.SetUnixFileMode(tool, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var path = new Dictionary<string, string> { ["PATH"] = directory };
+
+            Assert.Equal("found", new ToolCommand("only-here") { Environment = path }.Run().Stdout);
+            var missing = Assert.Throws<ToolNotStartedException>(() => new ToolCommand("not-anywhere") { Environment = path }.Run());
+            Assert.Equal("Could not start not-anywhere", Extractor.Summary(missing));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void AToolThatDidNotStartLeadsEitherSummaryWithItsPurpose()
+    {
+        var missing = Path.Join(Path.GetTempPath(), "projections-no-such-tool");
+
+        var error = Assert.Throws<ToolNotStartedException>(() => new ToolCommand(missing) { Purpose = " Reading\tthe packages\n" }.Run());
+
+        Assert.Equal("Reading the packages", error.Purpose);
+        var wrapped = new InvalidOperationException("Cannot restore", error);
+        Assert.Equal($"Reading the packages failed: Could not start {missing}", Extractor.Summary(wrapped));
+        Assert.Equal($"Reading the packages failed: Cannot restore: Could not start {missing}", Extractor.Summary(wrapped, Summaries.Messages));
+    }
+
+    [Fact]
+    public void ThePurposeOfTheToolAnAggregateHoldsAfterOtherErrorsLeadsItsSharedSummary()
+    {
+        var missing = Path.Join(Path.GetTempPath(), "projections-no-such-tool");
+        var failed = Assert.Throws<ToolNotStartedException>(() => new ToolCommand(missing) { Purpose = "Reading the packages" }.Run());
+
+        var held = new AggregateException(new InvalidOperationException("padding"), failed);
+
+        Assert.Equal($"Reading the packages failed: Cannot restore: Could not start {missing}", Extractor.Summary(new InvalidOperationException("Cannot restore", held), Summaries.Messages));
+    }
+
+    [Fact]
+    public void AMessageThatHoldsAFailedToolsWholeMessageKeepsOnlyTheWordsBeforeIt()
+    {
+        var failed = Assert.Throws<ToolFailedException>(() => Shell("echo token=s3cr3t 1>&2", "exit 3").Run());
+        var ended = $"{failed.Tool} exited with exit code 3";
+        var whole = failed.Message;
+
+        foreach (var wrapper in new[] { $"Building failed ({whole})", $"Building failed: {whole}; retrying", $"Building failed ({whole}) again" })
+        {
+            Assert.Equal($"Building failed: {ended}", Extractor.Summary(new InvalidOperationException(wrapper, failed), Summaries.Messages));
+        }
+
+        Assert.Equal($"Building failed: {ended}", Extractor.Summary(new InvalidOperationException(whole, new InvalidOperationException("Building failed", failed)), Summaries.Messages));
+
+        // Words that only quote part of what the tool wrote are the author's own.
+        Assert.Equal($"Building failed (token): {ended}", Extractor.Summary(new InvalidOperationException("Building failed (token)", failed), Summaries.Messages));
+    }
+
+    [Theory]
+    [InlineData(" - ")]
+    [InlineData("\n")]
+    [InlineData("; ")]
+    [InlineData(" ")]
+    [InlineData(": ")]
+    public void AMessageThatEndsWithItsCausesWholeMessageSaysOnlyItsOwnWords(string separator)
+    {
+        var failed = Assert.Throws<ToolFailedException>(() => Shell("echo token=s3cr3t 1>&2", "exit 3").Run());
+        var ended = $"{failed.Tool} exited with exit code 3";
+
+        Assert.Equal($"build failed: {ended}", Extractor.Summary(new InvalidOperationException($"build failed{separator}{failed.Message}", failed), Summaries.Messages));
+
+        // Words that only end as a cause's message does are the author's own.
+        Assert.Equal("Reading the schema: a", Extractor.Summary(new InvalidOperationException("Reading the schema", new InvalidOperationException("a")), Summaries.Messages));
+        var wroteE = Assert.Throws<ToolFailedException>(() => Shell("echo e 1>&2", "exit 3").Run());
+        Assert.Equal($"Reading the schema: {ended}", Extractor.Summary(new InvalidOperationException("Reading the schema", wroteE), Summaries.Messages));
+    }
+
+    [Theory]
+    [InlineData(Summaries.Sdk)]
+    [InlineData(Summaries.Messages)]
+    public void APurposeSeveralFailedToolsShareIsSaidOnce(Summaries summaries)
+    {
+        var missing = Path.Join(Path.GetTempPath(), "projections-no-such-tool");
+        ToolException Failed() => Assert.Throws<ToolNotStartedException>(() => new ToolCommand(missing) { Purpose = "Reading the packages" }.Run());
+
+        var summary = Extractor.Summary(new InvalidOperationException("Cannot restore", new AggregateException(Failed(), Failed())), summaries);
+
+        Assert.StartsWith("Reading the packages failed: ", summary, StringComparison.Ordinal);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(summary, "Reading the packages"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" \n ")]
+    public void APurposeWithNothingInItIsNone(string? purpose)
+    {
+        var failed = Assert.Throws<ToolFailedException>(() => new ToolCommand(Shell("exit 3").Tool, Shell("exit 3").Arguments) { Purpose = purpose }.Run());
+
+        Assert.Null(failed.Purpose);
+        Assert.DoesNotContain(" failed: ", Extractor.Summary(failed), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AToolGetsTheBaseEnvironmentAndTheGrantedVariablesAlone()
     {
         var request = Request(trusted: true, """{"environment": ["PROJECTIONS_GRANTED"]}""").WithProcessEnvironment(new Dictionary<string, string>

@@ -12,7 +12,8 @@ import {classifyChange, statusParts} from '../../emphasis.js'
 import {statusNode} from './settled-callbacks.js'
 import type {GraphFrame, TransitionNode} from '../../graph-transition.js'
 import type {Point} from '../../edge-arrows.js'
-import {followEndpoints, inwardNormal} from '../../splines.js'
+import {inwardNormal} from '../../splines.js'
+import {followEndpoints} from '../../follow-endpoints.js'
 import {isDrawn} from '../../policy/emphasis.js'
 
 export type MeasuredSection = ReturnType<typeof cardSection> & {footer: number; growth: number}

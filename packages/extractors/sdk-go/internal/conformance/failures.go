@@ -28,15 +28,20 @@ type failureOf struct {
 	Stdin    json.RawMessage   `json:"stdin"`
 }
 
-// tool is a program a failures case runs, which fails: an argument list, or a command line sh runs.
+// tool is a program a failures case runs, which fails: an argument list, or a command line sh runs; with runner, the
+// SDK's runner runs it, given its purpose.
 type tool struct {
 	Command []string `json:"command"`
 	Shell   string   `json:"shell"`
+	Runner  bool     `json:"runner"`
+	Purpose string   `json:"purpose"`
 }
 
 // wrap is one way a failures case wraps its tools' error, as its one set field says.
 type wrap struct {
 	Cause     *string `json:"cause"`
+	Same      bool    `json:"same"`
+	Dashed    *string `json:"dashed"`
 	Repeat    *string `json:"repeat"`
 	Embed     *string `json:"embed"`
 	Quote     *string `json:"quote"`
@@ -46,8 +51,15 @@ type wrap struct {
 	} `json:"aggregate"`
 }
 
-// toolError is the error a tool ends with, as Go runs a program: exec's, which says how it exited.
-func toolError(t tool) error {
+// toolError is the error a tool ends with: as the SDK's runner runs it, with runner; else as Go runs a program, exec's,
+// which says how it exited.
+func toolError(request *extractor.Request, t tool) error {
+	if t.Runner {
+		if _, err := request.Run(extractor.ToolCommand{Tool: t.Command[0], Args: t.Command[1:], Purpose: t.Purpose}); err != nil {
+			return err
+		}
+		return fmt.Errorf("the tool %q succeeded", t.Command)
+	}
 	command := t.Command
 	if command == nil {
 		// Go runs no command line itself, nor an argument list through a shell: sh -c runs one.
@@ -60,10 +72,10 @@ func toolError(t tool) error {
 }
 
 // wrapped is a failures case's tools' error, through each of its wraps in turn.
-func wrapped(c failureOf) error {
+func wrapped(request *extractor.Request, c failureOf) error {
 	var errs []error
 	for _, t := range c.Tools {
-		errs = append(errs, toolError(t))
+		errs = append(errs, toolError(request, t))
 	}
 	err := errs[0]
 	for _, w := range c.Wrap {
@@ -76,6 +88,10 @@ func wrapped(c failureOf) error {
 			err = errors.Join(append(held, errs...)...)
 		case w.Cause != nil:
 			err = fmt.Errorf("%s: %w", *w.Cause, err)
+		case w.Dashed != nil:
+			err = fmt.Errorf("%s - %w", *w.Dashed, err)
+		case w.Same:
+			err = fmt.Errorf("%w", err)
 		case w.Repeat != nil:
 			err = fmt.Errorf("%s: %w", *w.Repeat, err)
 		case w.Embed != nil:
@@ -151,7 +167,7 @@ func extract(request *extractor.Request) (extractor.Extraction, error) {
 		return extractor.Extraction{}, extractor.Fail(summary, first)
 	}
 	if len(c.Tools) > 0 {
-		return extractor.Extraction{}, wrapped(c)
+		return extractor.Extraction{}, wrapped(request, c)
 	}
 	err := errors.New(c.Raise[len(c.Raise)-1])
 	for i := len(c.Raise) - 2; i >= 0; i-- {

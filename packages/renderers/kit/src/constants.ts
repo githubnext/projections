@@ -159,6 +159,7 @@ export const labelCutMetrics = {
  */
 export const cardWidthRange = {min: 112, max: 216} as const
 export {httpMethodPill, svgMethodMetrics} from './constants/http-method.js'
+export {drawsWindow, freeEndRuns, squareSlope} from './constants/square-routes.js'
 /** A recessed card section: room for a leading icon, rows, and overlapping system discs. */
 export const bandMetrics = {
   width: 320,

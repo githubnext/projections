@@ -3,6 +3,8 @@ import {cardBorderOutset} from '../border.js'
 import type {ArrowBox, Point} from '../edge-arrows.js'
 import type {TransitionBlock, TransitionEdge, TransitionNode} from '../graph-transition.js'
 import {arrowEnding, splinePath, type Spline} from '../splines.js'
+import {followEndpoints} from '../follow-endpoints.js'
+import {squareRoute} from '../routes/square.js'
 import {leadInPoints, presenceScale} from '../constants.js'
 
 /** A card's box at its current presence: entering and leaving cards scale from 90%. */
@@ -36,21 +38,42 @@ export function drawnEdge(
   to: TransitionNode,
   outset = cardBorderOutset(),
 ): {d: string; shaft: Spline; start: Point; tip: Point; base: Point; head: string; direction: Point} {
-  const points = [...edge.points]
   // Entering and leaving cards scale about their centre; the route's ends (and their tangents) follow the faces.
-  // The arrowhead's straight lead-in (the last segment) and the handle before it move together, so the run stays straight.
-  const follow = (index: number, moved: readonly number[], node: TransitionNode) => {
-    const scale = presenceScale.least + node.opacity * presenceScale.growth,
-      point = points[index]!
-    const shift = {x: (node.x - point.x) * (1 - scale), y: (node.y - point.y) * (1 - scale)}
-    for (const at of moved) points[at] = {x: points[at]!.x + shift.x, y: points[at]!.y + shift.y}
+  const shiftOf = (point: Point | undefined, node: TransitionNode): Point => {
+    const scale = presenceScale.least + node.opacity * presenceScale.growth
+    return point ? {x: (node.x - point.x) * (1 - scale), y: (node.y - point.y) * (1 - scale)} : {x: 0, y: 0}
   }
-  const last = points.length - 1
-  follow(0, [0, 1], from)
-  follow(last, last >= leadInPoints ? Array.from({length: leadInPoints}, (_, back) => last - back) : [last, last - 1], to)
+  const points = squareRoute(edge.points)
+    ? // A square route is carried run by run (`followEndpoints`), so its ends' runs stay square to the page.
+      followEndpoints(edge.points, shiftOf(edge.points[0], from), shiftOf(edge.points.at(-1), to))
+    : followedEnds(edge.points, from, to, shiftOf)
   const {shaft, tip, base, head, direction} = arrowEnding(points, cardBox(to), outset)
   const [start = base] = shaft
   return {d: splinePath(shaft), shaft, start, tip, base, head, direction}
+}
+
+/**
+ * A route with its ends moved as their cards scale (`shift`): its start and first handle with the source, and the
+ * arrowhead's straight lead-in (the last segment) and the handle before it with the target, so that run stays straight.
+ */
+function followedEnds(
+  route: Spline,
+  from: TransitionNode,
+  to: TransitionNode,
+  shift: (point: Point | undefined, node: TransitionNode) => Point,
+): Spline {
+  const points = [...route]
+  const move = (indices: readonly number[], by: Point) => {
+    for (const at of indices) {
+      const point = points[at]
+      if (point) points[at] = {x: point.x + by.x, y: point.y + by.y}
+    }
+  }
+  const last = points.length - 1
+  const [startShift, endShift] = [shift(points[0], from), shift(points[last], to)]
+  move([0, 1], startShift)
+  move(last >= leadInPoints ? Array.from({length: leadInPoints}, (_, back) => last - back) : [last, last - 1], endShift)
+  return points
 }
 
 /** What `raisedEdges` reads from an edge: its key, its entity's ID and the cards at its ends. */

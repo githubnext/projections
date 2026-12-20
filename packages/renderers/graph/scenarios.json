@@ -1920,6 +1920,14 @@
     },
     {
       "renderer": "architecture",
+      "id": "service-containers",
+      "title": "Services that contain their endpoints",
+      "description": "A synthetic service catalog whose containers are services, not modules: each service contains its endpoints, integration events and handlers, which publish, handle and call across services. Payment gains a failure event and Ordering a handler for it. Each service is drawn as a boundary round what it contains, since containment is all it takes part in.",
+      "before": "fixtures/service-contracts-before.json",
+      "after": "fixtures/service-contracts-after.json"
+    },
+    {
+      "renderer": "architecture",
       "id": "event-payloads",
       "title": "Integration events gain payloads",
       "description": "A synthetic event catalog whose events record their payload per service as one object field (payload). Each card says each change once: the place in the object that changed (payload.Payment.API) with its old and new values, its keys as written.",

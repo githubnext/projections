@@ -72,4 +72,16 @@ export function label(progress: number): string {
   return progress === 1 ? 'After (progress 1)' : `progress ${progress}`
 }
 
-export type Checks = Record<CheckId, (driver: CheckDriver, subject: StageSubject, options: Settings) => Promise<string[]>>
+/**
+ * What an advisory check (`adviceChecks`) found that fails all the same: a rule the renderer keeps elsewhere, broken
+ * here, as `link-shape` fails a route drawn square at rest that leaves its shape while it moves.
+ */
+export interface Binding {
+  binding: true
+  details: string[]
+}
+
+/** `details` as findings that fail even an advisory check (see `Binding`). */
+export const binding = (details: string[]): Binding => ({binding: true, details})
+
+export type Checks = Record<CheckId, (driver: CheckDriver, subject: StageSubject, options: Settings) => Promise<string[] | Binding>>

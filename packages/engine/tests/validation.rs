@@ -280,10 +280,29 @@ fn relationships_require_endpoints_and_may_omit_or_set_a_label() {
 
 #[test]
 fn ids_are_unique_across_both_collections() {
-    rejects(
+    // The failure names both items, so a reader can find the two declarations: by label, or a relationship's
+    // endpoints, and where their first evidence is.
+    let message = rejects(
         &graph(json!([node("a")]), json!([edge("a", "a", "a")])),
         "duplicate-id",
         "/x/relationships/0/id",
+    );
+    assert_eq!(
+        message,
+        "Two items have the id \"a\": \"a\" and \"a\" \u{2192} \"a\"; entities and relationships share one set of IDs"
+    );
+    let overload = |line: u64| {
+        json!({"id": "M:Cases.Array([])", "kind": "method", "label": "Array",
+            "evidence": [{"kind": "roslyn", "source": "Cases.cs", "location": {"line": line}}]})
+    };
+    let message = rejects(
+        &graph(json!([overload(4), overload(5)]), json!([])),
+        "duplicate-id",
+        "/x/entities/1/id",
+    );
+    assert_eq!(
+        message,
+        "Two items have the id \"M:Cases.Array([])\": \"Array\" (Cases.cs:4) and \"Array\" (Cases.cs:5); entities and relationships share one set of IDs"
     );
 }
 

@@ -12,6 +12,8 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread;
 
+pub(crate) mod ending;
+
 /// Captured output of a completed tool process.
 #[derive(Debug)]
 pub struct Output {
@@ -267,7 +269,7 @@ pub fn spawn_bounded(
         failure.get_or_insert(error.to_string());
     }
     if !status.success() {
-        failure.get_or_insert(format!("{} exited with {status}", argv[0]));
+        failure.get_or_insert(ending::ended(&argv[0], status));
     }
     if let Some(message) = failure {
         return Err(Failure {
@@ -443,7 +445,7 @@ mod tests {
 
     fn failure(stdout: &str, stderr: &str) -> String {
         Failure {
-            message: "mvnw exited with exit status: 1".into(),
+            message: "mvnw exited with exit code 1".into(),
             stdout: stdout.as_bytes().to_vec(),
             stderr: stderr.as_bytes().to_vec(),
         }
@@ -454,12 +456,12 @@ mod tests {
     fn a_failure_says_what_the_tool_said_on_stderr_else_stdout() {
         assert_eq!(
             failure("progress\n", "error: no JDK\n"),
-            "mvnw exited with exit status: 1: error: no JDK\n"
+            "mvnw exited with exit code 1: error: no JDK\n"
         );
         // Maven and `dotnet restore` report errors on stdout.
         assert_eq!(
             failure("[ERROR] Failed to execute goal\n", " \n"),
-            "mvnw exited with exit status: 1: [ERROR] Failed to execute goal\n"
+            "mvnw exited with exit code 1: [ERROR] Failed to execute goal\n"
         );
         let long = format!(
             "{}App.csproj : error NU1301: Unable to load the service index\n",
@@ -467,7 +469,7 @@ mod tests {
         );
         let said = failure(&long, "");
         assert!(
-            said.starts_with("mvnw exited with exit status: 1: [earlier output omitted]\n  Determining"),
+            said.starts_with("mvnw exited with exit code 1: [earlier output omitted]\n  Determining"),
             "{said}"
         );
         assert!(said.ends_with("App.csproj : error NU1301: Unable to load the service index\n"));
@@ -518,7 +520,7 @@ mod tests {
         );
         let cx = context(serde_json::json!({"maxOutputBytes": 1000}));
         let argv = ["/bin/sh", "-c", "head -c 2000 /dev/zero"].map(str::to_owned);
-        let error = crate::execute(&cx, std::path::Path::new("/"), argv.to_vec(), None, Default::default(), false).unwrap_err();
+        let error = crate::execute(&cx, std::path::Path::new("/"), argv.to_vec(), None, Default::default(), false, None).unwrap_err();
         let shown = format!("{error:#}");
         // Too much output, not a missing tool.
         assert!(
@@ -547,7 +549,7 @@ mod tests {
             "i=0; while [ $i -lt 2000 ]; do echo 'warning: a long line of build output' >&2; i=$((i+1)); done",
         ]
         .map(str::to_owned);
-        cx.run(std::path::Path::new("/"), &argv, None, &Default::default()).unwrap();
+        cx.run(std::path::Path::new("/"), &argv, None, &Default::default(), None).unwrap();
         cx.diagnose("error: the last line");
         let diagnostics = cx.diagnostics();
         assert!(diagnostics.starts_with(super::OMITTED), "{}", &diagnostics[..80]);

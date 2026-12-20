@@ -58,7 +58,15 @@ pub fn native(root: &Path, d: &Value, cx: &Context) -> Result<Option<Value>> {
         format!("-out={}", plan.to_string_lossy()),
     ];
     argv.extend(extra);
-    projections_extractor_sdk::execute(cx, root, argv, None, environment, true)?;
+    projections_extractor_sdk::execute(
+        cx,
+        root,
+        argv,
+        None,
+        environment,
+        true,
+        Some("Planning the Terraform configuration"),
+    )?;
     show(root, cx, &terraform, &plan).map(Some)
 }
 
@@ -69,5 +77,6 @@ fn show(root: &Path, cx: &Context, terraform: &str, plan: &Path) -> Result<Value
         vec![terraform.into(), "show".into(), "-json".into(), plan.to_string_lossy().into_owned()],
         None,
         BTreeMap::new(),
+        Some("Reading the Terraform plan"),
     )
 }

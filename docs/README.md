@@ -80,8 +80,9 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [tables](guides/renderer-kit-tables.md),
   [identical changes](guides/renderer-kit-change-groups.md),
   [edge labels](guides/renderer-kit-edge-labels.md),
-  [scope switches](guides/renderer-kit-scope-switches.md), and
-  [change emphasis](guides/change-emphasis.md)), and the
+  [scope switches](guides/renderer-kit-scope-switches.md),
+  [change emphasis](guides/change-emphasis.md), and
+  [still images](guides/still-images.md)), and the
   [renderer SDK guide](guides/renderer-sdk.md). When you need API details, check
   the [renderer kit API](reference/renderer-kit.md), the
   [renderer SDK API](reference/renderer-sdk.md),

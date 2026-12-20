@@ -101,6 +101,9 @@ const unsettledScopeJumps: Record<string, string> = {
   ...Object.fromEntries(['go-request-flows', 'go-request-flows-band', 'python-uv-workspace'].map(id => [`graph/${id}`, graphScopeJump])),
   'graph/storage-module':
     'Switching scope, the graph canvas draws a rewired relationship (its `:after` link) at its new place at once in the frame it lays out the new scope in, read on a slow machine only (macOS WebKit in CI).',
+  // Read in Chromium's phone view in CI only. Until the kit's scope-switch transition fix, which moves the graph
+  // canvas's switch back to Changes and its routes without a jump; that fix removes this entry.
+  'graph/module-graph-layered': graphScopeJump,
   'graph/composer-monorepo-update':
     "Switching from All to the Changes scope, the graph canvas draws a dependency at its new place at once in the frame it lays out the new scope in, read on a slow machine only (Chromium's phone view in CI).",
 }
@@ -151,7 +154,7 @@ const averagedArrow =
  * Advisory checks the built-in renderers are held to here: what they report fails as a failing check's would, so the
  * routes listed in `knownIssues` are the only ones left to change.
  */
-const heldAdvice: ReadonlySet<CheckId> = new Set(['link-shape'])
+const heldAdvice: ReadonlySet<CheckId> = new Set(['link-shape', 'still-controls'])
 
 /**
  * Known failures of the built-in checks, each with its cause, or scoped to the details it explains. A listed check

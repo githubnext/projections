@@ -14,7 +14,7 @@ import {
   isDrawn,
   isMassFold,
 } from '@githubnext/projections-renderer-kit'
-import {StatusTab, ValueChange, type RendererProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {StatusTab, ValueChange, type RendererProps, useMedium, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import type {DatabaseTransition} from './transition.js'
 import type {FrameTag, SchemaFrame} from './frame.js'
 import {isOpenFold, useFoldAttributes} from './mass-folds.js'
@@ -239,8 +239,11 @@ function TagPill({tag, slot, props, diff}: {tag: FrameTag; slot: TagSlot | undef
   const status = isDrawn(emphasis) && isChanged(tag.change) ? `, ${describeChange(tag.change)}` : ''
   const version = tag.change.after ?? tag.change.before
   const foldAttributes = useFoldAttributes(version)
-  // A fold opens and closes, even where nothing can be selected: an expander, not a selection control.
-  const control = version && isMassFold(version.id) ? {'aria-expanded': isOpenFold(version)} : selectControl(props.selectedId === id)
+  // A fold opens and closes, even where nothing can be selected: an expander, not a selection control. In a still
+  // image nothing opens, so it is a tag like the others.
+  const still = useMedium() === 'static'
+  const control =
+    version && isMassFold(version.id) && !still ? {'aria-expanded': isOpenFold(version)} : selectControl(props.selectedId === id)
   return (
     <div
       role="listitem"

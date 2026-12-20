@@ -73,7 +73,7 @@ The most of an extractor's error its entry point writes to stderr, well inside t
 pub const MAX_REQUEST_BYTES: usize = _
 ```
 
-The largest request an extractor reads.
+The largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.
 
 ### `contract::MAX_STDERR`
 
@@ -1337,7 +1337,7 @@ The extractor SDK contract's constants and limits, which every SDK shares
 | `MAX_BASIS_PART_BYTES` | `pub const MAX_BASIS_PART_BYTES: usize = 256` | The longest value of one basis part, in UTF-8 bytes. |
 | `MAX_BASIS_PARTS` | `pub const MAX_BASIS_PARTS: usize = 16` | The most named parts one generated value's basis may have. |
 | `MAX_ERROR_BYTES` | `pub const MAX_ERROR_BYTES: usize = _` | The most of an extractor's error its entry point writes to stderr, well inside the runner's 64 KiB bound. |
-| `MAX_REQUEST_BYTES` | `pub const MAX_REQUEST_BYTES: usize = _` | The largest request an extractor reads. |
+| `MAX_REQUEST_BYTES` | `pub const MAX_REQUEST_BYTES: usize = _` | The largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`. |
 | `MAX_STDERR` | `pub const MAX_STDERR: usize = _` | How much of a tool's stderr is kept: its end, as a build's warnings can run far longer. |
 | `MAX_STDOUT` | `pub const MAX_STDOUT: usize = _` | The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow. |
 | `MAX_WARNINGS` | `pub const MAX_WARNINGS: usize = 20` | The most warnings one extraction reports; the rest are dropped. |
@@ -1514,7 +1514,7 @@ The most named parts one generated value's basis may have.
 pub use projections_extractor_sdk::contract::MAX_REQUEST_BYTES;
 ```
 
-The largest request an extractor reads.
+The largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.
 
 ### `MAX_STDERR`
 

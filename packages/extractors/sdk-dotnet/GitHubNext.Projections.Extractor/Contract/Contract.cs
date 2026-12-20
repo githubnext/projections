@@ -20,8 +20,8 @@ public static class Contract
     /// <summary>The longest value of one basis part, in UTF-8 bytes.</summary>
     public const int MaxBasisPartBytes = 256;
 
-    /// <summary>The largest request an extractor reads.</summary>
-    public const int MaxRequestBytes = 2 * 1024 * 1024;
+    /// <summary>The largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in <c>repository.scope</c>.</summary>
+    public const int MaxRequestBytes = 256 * 1024 * 1024;
 
     /// <summary>What a tool may write to stdout unless the definition's <c>execution.maxOutputBytes</c> raises it: what the extractor itself may write.</summary>
     public const int DefaultStdout = 64 * 1024 * 1024;

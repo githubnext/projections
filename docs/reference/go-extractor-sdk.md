@@ -94,10 +94,10 @@ MaxErrorBytes is the most of an extractor's error its entry point writes to stde
 ### `MaxRequestBytes`
 
 ```go
-const MaxRequestBytes = 2097152
+const MaxRequestBytes = 268435456
 ```
 
-MaxRequestBytes is the largest request an extractor reads.
+MaxRequestBytes is the largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.
 
 ### `MaxStderr`
 

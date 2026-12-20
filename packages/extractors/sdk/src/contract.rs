@@ -12,8 +12,8 @@ pub const MAX_WARNINGS: usize = 20;
 pub const MAX_BASIS_PARTS: usize = 16;
 /// The longest value of one basis part, in UTF-8 bytes.
 pub const MAX_BASIS_PART_BYTES: usize = 256;
-/// The largest request an extractor reads.
-pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
+/// The largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.
+pub const MAX_REQUEST_BYTES: usize = 256 * 1024 * 1024;
 /// What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write.
 pub const DEFAULT_STDOUT: usize = 64 * 1024 * 1024;
 /// The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.

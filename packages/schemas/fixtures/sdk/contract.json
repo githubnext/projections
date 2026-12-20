@@ -36,8 +36,8 @@
     },
     {
       "name": "maxRequestBytes",
-      "description": "The largest request an extractor reads.",
-      "value": {"bytes":2097152}
+      "description": "The largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.",
+      "value": {"bytes":268435456}
     },
     {
       "name": "defaultStdout",

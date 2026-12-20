@@ -83,10 +83,9 @@ That covers what `extractor.upstream` was for, adding facts to a built-in's
 items and joining extractions, and more: a stage can change what the built-in
 reaches, not only decorate what it found. Keeping `extractor.upstream` as well
 would have left two ways to do one thing, and its runner machinery (nested runs,
-their freshness, prepare steps and cache keys, and a request limit over a
-hundred times larger in every SDK) for a feature nothing used. However many
-libraries its stages come from, the result is one extractor producing one
-extraction, which can be cached, compared and trusted on its own.
+and their freshness, prepare steps and cache keys) for a feature nothing used.
+However many libraries its stages come from, the result is one extractor
+producing one extraction, which can be cached, compared and trusted on its own.
 [Extractor composition](../docs/design/extractor-composition.md) records the
 removed feature and why.
 

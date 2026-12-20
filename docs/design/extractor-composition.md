@@ -102,11 +102,10 @@ Keeping both would have left two ways to do one thing, and `upstream` carried
 real cost for a feature nothing in the repository used outside its schemas and
 SDK test fixtures: nested runs inside an extraction, with their own freshness
 checks, prepare steps and cache-key contributions; an exception for container
-isolation; and a request limit of 258 MiB in every SDK, against 2 MiB for every
-other request. Before 1.0 there's no deprecation window
-([0030](../../.decisions/0030-bundled-extractors.md)), so we removed it
-outright. A definition that still declares `extractor.upstream` now fails to
-load and says what replaced it.
+isolation; and a second request-size constant in every SDK. Before 1.0 there's
+no deprecation window ([0030](../../.decisions/0030-bundled-extractors.md)), so
+we removed it outright. A definition that still declares `extractor.upstream`
+now fails to load and says what replaced it.
 
 ## What we recommend now
 

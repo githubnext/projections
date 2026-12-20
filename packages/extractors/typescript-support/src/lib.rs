@@ -4,10 +4,13 @@
 //! don't run it ([`manifest`]).
 
 use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, Failure, MAX_REQUEST_BYTES, execute_reporting, parse_json};
+use projections_extractor_sdk::{Context, Failure, execute_reporting, parse_json};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
+
+/// The most bytes the helper reads as its request on stdin (`MAX_REQUEST_BYTES` in its `constants.ts`).
+const HELPER_REQUEST_BYTES: usize = 2 * 1024 * 1024;
 
 pub mod grouped;
 pub mod manifest;
@@ -53,7 +56,7 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
     );
     let checkout = cx.checkout()?;
     let request = serde_json::to_string(request)?;
-    ensure!(request.len() <= MAX_REQUEST_BYTES, "Extractor request exceeds 2 MiB");
+    ensure!(request.len() <= HELPER_REQUEST_BYTES, "Extractor request exceeds 2 MiB");
     let mut argv = vec!["node".to_owned()];
     // A definition that sets Node's heap itself (NODE_OPTIONS in execution.environment) keeps it.
     let options = cx.environment(&cx.granted()?).get("NODE_OPTIONS").cloned().unwrap_or_default();

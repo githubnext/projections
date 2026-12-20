@@ -324,8 +324,8 @@ export const sdkMaxWarnings = 20
 export const sdkMaxBasisParts = 16
 /** The longest basis part, in UTF-8 bytes; the Engine's `MAX_BASIS_PART_BYTES`. */
 export const sdkMaxBasisPartBytes = 256
-/** The largest request an SDK reads. */
-export const sdkMaxRequestBytes = 2 * mebibyte
+/** The largest request an SDK reads: an expanded `repository.scope` alone can run to many mebibytes. */
+export const sdkMaxRequestBytes = 256 * mebibyte
 /** What a tool may write to stdout by default. */
 export const sdkDefaultStdout = 64 * mebibyte
 /** The most a tool may write to stdout: the Engine's extraction ceiling. */

@@ -85,7 +85,8 @@ export const sdkConstants: readonly SdkConstant[] = [
   {name: 'maxBasisPartBytes', description: 'The longest value of one basis part, in UTF-8 bytes.', value: sdkMaxBasisPartBytes},
   {
     name: 'maxRequestBytes',
-    description: 'The largest request an extractor reads.',
+    description:
+      'The largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.',
     value: {bytes: sdkMaxRequestBytes},
   },
   {

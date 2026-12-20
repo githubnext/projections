@@ -119,25 +119,23 @@ from the data, not the presentation name.)
 
 ### `architecture`
 
-Groups components by what contains them. Nesting follows `contains`, whatever
-the container's kind: a `module`, a `package`, an `app-host` (the Aspire AppHost
+Groups components by their container, of any kind: a `module`, `package`,
+`app-host` (the Aspire AppHost
 [`aspire-app-model`](../extractors/aspire-app-model.md) draws around its
-resources) or a custom extractor's `service` holding its endpoints. When a
-container has only `contains` relationships to children that have no other
-parent, it renders as a dashed boundary labeled along its top edge instead of a
-separate card with arrows; a container with any other relationship stays a card.
-All other relationships remain arrows crossing those boundaries. Boundary
-containment edges are left out of the summary bar, as are modules, packages or
-AppHosts when every one of them renders as a boundary. A boundary's label, and
-the kind line of a module, package or AppHost card or of the summary card that
-stands for one, leads with a small muted icon for what it is (a puzzle piece for
-a module, a box for a package, a server for an AppHost). In an Aspire app model
-each resource's kind line does too: a server for a project or external service,
-a window for an executable, a container, a cylinder for a database, database
-server, cache or storage, a radio tower for a broker, queue, topic or
-subscription, and a gear for a parameter or connection string (a key for a
-secret parameter). A card's data can name another through the **Icon** control.
-A resource an `#if` branch adds says when it applies under its name
+resources) or a custom `service` holding its endpoints. A container that only
+`contains` children with no other parent is a dashed boundary labeled along its
+top edge, otherwise a card. Other relationships remain arrows crossing those
+boundaries. Boundary containment edges are left out of the summary bar, as are
+modules, packages or AppHosts when every one of them renders as a boundary. A
+boundary's label, and the kind line of a module, package or AppHost card or of
+the summary card that stands for one, leads with a small muted icon for what it
+is (a puzzle piece for a module, a box for a package, a server for an AppHost).
+In an Aspire app model each resource's kind line does too: a server for a
+project or external service, a window for an executable, a container, a cylinder
+for a database, database server, cache or storage, a radio tower for a broker,
+queue, topic or subscription, and a gear for a parameter or connection string (a
+key for a secret parameter). A card's data can name another through the **Icon**
+control. A resource an `#if` branch adds says when it applies under its name
 (`when !UsePostgreSQL && UseSqlServer`), unless the **Subtitle** control names
 another field.
 

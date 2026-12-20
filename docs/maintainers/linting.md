@@ -316,3 +316,4 @@ request.
 | `.silent-failures.yaml`                      | `npm run check:silent-failures` | lowering or removing the entry by hand           |
 | The variances in `.considered.yaml`          | `npm run check:considered`      | `node tools/scripts/considered.mjs lower`        |
 | The `pending` built-ins in `.built-ins/`     | `npm run check:built-ins`       | removing a built-in once it declares its parts   |
+| `.built-ins/stages-pending.json`             | `npm run check:built-ins`       | removing a library once it follows a stage rule  |

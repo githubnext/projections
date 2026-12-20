@@ -391,24 +391,25 @@ pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Valu
     Ok(value)
 }
 
-/// Why a built-in's program failed, when it didn't report the failure itself (`cx.run` reads a failure report): a
-/// `dotnet` that can't run .NET [`PROGRAM_RUNTIME`], as the requirement it is; else the error the program wrote last
-/// (`error: …`), as the runner reads an extractor's, with what it wrote before in the run's log; else the failure as
+/// Why a built-in's program failed, when it didn't report the failure itself (`cx.run` reads a failure report):
+/// the error the program wrote last (`error: …`), as the runner reads an extractor's, with what it wrote before in the
+/// run's log; else a `dotnet` that can't run .NET [`PROGRAM_RUNTIME`], as the requirement it is; else the failure as
 /// `dotnet` gave it, never what the program wrote, which can quote a tool (`.decisions/0032`).
 fn program_failure(cx: &Context, id: &str, executable: &str, error: anyhow::Error) -> anyhow::Error {
     let Some(failure) = error.downcast_ref::<Failure>() else {
         return toolchain::sdk_not_found(toolchain::unavailable(error, executable));
     };
     let stderr = String::from_utf8_lossy(&failure.stderr).into_owned();
+    // A program that wrote its own error ran, on .NET 10: what it quotes of the helper's own start is no runtime of its.
+    if let Some(at) = stderr.rfind(PROGRAM_ERROR).filter(|&at| at == 0 || stderr[..at].ends_with('\n')) {
+        cx.diagnose(&stderr[..at]);
+        return anyhow!("{}", stderr[at + PROGRAM_ERROR.len()..].trim_end());
+    }
     if stderr.contains("You must install or update .NET") || stderr.contains("The framework 'Microsoft.NETCore.App'") {
         cx.diagnose(&stderr);
         return anyhow!(
             "`{id}` needs the .NET {PROGRAM_RUNTIME} runtime, which `{executable}` doesn't have: install the .NET {PROGRAM_RUNTIME} runtime alongside your app's SDK where extraction runs (for example with actions/setup-dotnet, dotnet-version {PROGRAM_RUNTIME}.0.x), or set inputs.dotnet to a dotnet that has it"
         );
-    }
-    if let Some(at) = stderr.rfind(PROGRAM_ERROR).filter(|&at| at == 0 || stderr[..at].ends_with('\n')) {
-        cx.diagnose(&stderr[..at]);
-        return anyhow!("{}", stderr[at + PROGRAM_ERROR.len()..].trim_end());
     }
     error
 }

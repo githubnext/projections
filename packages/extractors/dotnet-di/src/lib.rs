@@ -2,19 +2,81 @@
 //! read from the application's host or an explicit factory.
 //!
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md):
-//! everything it extracts is the public `projections-extractor-dotnet-services`
-//! library, and its extraction is that library's default composition,
-//! `collect(cx, defaults())`, as a custom extractor that composes its own
-//! conventions on top runs it. This crate only describes it.
+//! everything it extracts is the public `GitHubNext.Projections.Extractors.DotnetServices`
+//! library (`packages/extractors/sdk-dotnet`), and its extraction is that library's
+//! default composition, `DotnetDi.Main()`, as a custom extractor that composes its own
+//! conventions on top runs it. This crate only describes it and runs its prebuilt
+//! program. Shares the .NET helper in `../dotnet-support`.
 
-use anyhow::Result;
-use projections_extractor_dotnet_services::{SCHEMA, collect as compose, defaults};
+use anyhow::{Result, anyhow, ensure};
+use projections_extractor_dotnet_support::Contract;
 use projections_extractor_sdk::{Context, Descriptor, Trust};
 use serde_json::{Value, json};
 
-pub use projections_extractor_dotnet_services::{VOCABULARY, host_setting};
-
 pub const ID: &str = "dotnet-di";
+
+/// The schema of its extraction.
+const SCHEMA: &str = "architecture/v0";
+
+/// The vocabulary every extraction declares, defined in `docs/models/dependency-injection-model.md`.
+pub const VOCABULARY: &str = "dependency-injection/v0";
+
+const CONTRACT: Contract = Contract {
+    id: ID,
+    schema: SCHEMA,
+    composition: true,
+    validate: |_| Ok(()),
+};
+
+/// Host settings a configuration key of the same name would change (case-insensitively), which `inputs.appConfiguration`
+/// refuses: the library's `DotnetDi.HostSettings`, which explore needs before any program runs.
+const HOST_SETTINGS: [&str; 15] = [
+    "applicationName",
+    "captureStartupErrors",
+    "contentRoot",
+    "detailedErrors",
+    "environment",
+    "hostingStartupAssemblies",
+    "hostingStartupExcludeAssemblies",
+    "http_ports",
+    "https_ports",
+    "preventHostingStartup",
+    "shutdownTimeoutSeconds",
+    "startupAssembly",
+    "suppressStatusMessages",
+    "urls",
+    "webroot",
+];
+
+/// Whether a configuration key is a host setting, which `inputs.appConfiguration` refuses.
+pub fn host_setting(key: &str) -> bool {
+    HOST_SETTINGS.iter().any(|setting| setting.eq_ignore_ascii_case(key))
+}
+
+/// The input of placeholder configuration values.
+const APP_CONFIGURATION: &str = "appConfiguration";
+
+/// Checks `inputs.appConfiguration` as the library's `DotnetDi.CheckAppConfiguration` does, before anything is read,
+/// a snapshot included, which the bridge reads without the program: an object whose keys are configuration keys
+/// (`IdentityUrl`, `ConnectionStrings:Catalog`) other than host settings, each a string. Interim, with the bridge
+/// (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
+fn app_configuration(configuration: &Value) -> Result<()> {
+    let entries = configuration
+        .as_object()
+        .ok_or_else(|| anyhow!("inputs.{APP_CONFIGURATION} must be an object of configuration keys and string values"))?;
+    for (key, value) in entries {
+        ensure!(
+            !key.trim().is_empty() && !key.contains('='),
+            "inputs.{APP_CONFIGURATION} has an empty key or one with `=`: {key:?}"
+        );
+        ensure!(
+            !host_setting(key),
+            "inputs.{APP_CONFIGURATION}.{key} is a host setting, not the application's configuration; use inputs.environment for the environment"
+        );
+        ensure!(value.is_string(), "inputs.{APP_CONFIGURATION}.{key} must be a string");
+    }
+    Ok(())
+}
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -43,7 +105,7 @@ pub fn descriptor() -> Descriptor {
 }
 
 pub fn requires_trust(inputs: &Value) -> bool {
-    projections_extractor_dotnet_services::requires_trust(inputs)
+    projections_extractor_dotnet_support::requires_trust(inputs)
 }
 
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
@@ -68,7 +130,46 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     hints
 }
 
-/// The default pipeline of the `dotnet-services` library's stages.
+/// The built-in's program (`packages/extractors/sdk-dotnet/cmd/dotnet-di`), which composes
+/// `GitHubNext.Projections.Extractors.DotnetServices`'s `DotnetDi.Defaults()`. Interim, as the bridge that runs it is
+/// (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
+const PROGRAM: &str = "Projections.DotnetDi.dll";
+
+/// The extraction its program draws, or a pre-exported snapshot as it is, each declaring the vocabulary.
 pub fn collect(cx: &Context) -> Result<Value> {
-    compose(cx, defaults())
+    if let Some(configuration) = cx.definition()["inputs"].get(APP_CONFIGURATION) {
+        app_configuration(configuration)?;
+    }
+    let mut extraction = projections_extractor_dotnet_support::program(cx, &CONTRACT, PROGRAM)?;
+    extraction["vocabularies"] = json!([VOCABULARY]);
+    Ok(extraction)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use projections_extractor_sdk::testing;
+
+    #[test]
+    fn app_configuration_is_checked_before_a_snapshot_is_read() {
+        let root = std::env::temp_dir().join(format!("dotnet-di-snapshot-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("di.json"),
+            r#"{"protocolVersion":0,"schema":"architecture/v0","entities":[],"relationships":[]}"#,
+        )
+        .unwrap();
+        let definition = |configuration: Value| json!({"id": "services", "extractor": ID, "inputs": {"snapshot": "di.json", APP_CONFIGURATION: configuration}});
+        let error = format!("{:#}", collect(&testing::context(&root, definition(json!([])))).unwrap_err());
+        assert_eq!(
+            error,
+            "inputs.appConfiguration must be an object of configuration keys and string values"
+        );
+        let error = format!(
+            "{:#}",
+            collect(&testing::context(&root, definition(json!({"urls": "x"})))).unwrap_err()
+        );
+        assert!(error.contains("is a host setting"), "{error}");
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 }

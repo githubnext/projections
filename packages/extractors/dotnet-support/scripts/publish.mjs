@@ -163,7 +163,10 @@ export const programsDirectory = path.join(sdkDirectory, 'cmd', 'publish')
  * Each .NET built-in's program, `cmd/<built-in>/<project>`, published into `programsDirectory` together. Interim: the CLI
  * embeds them until the .NET extractors publish to NuGet (.decisions/0036-dotnet-extractors-bundled-until-nuget.md).
  */
-export const programs = [{builtIn: 'efcore-schema', project: 'cmd/efcore-schema/Projections.EfCoreSchema.csproj'}]
+export const programs = [
+  {builtIn: 'dotnet-di', project: 'cmd/dotnet-di/Projections.DotnetDi.csproj'},
+  {builtIn: 'efcore-schema', project: 'cmd/efcore-schema/Projections.EfCoreSchema.csproj'},
+]
 
 /** The .NET major version the programs target, which their SDK must be and their runtime at least. */
 const programsMajor = 10
@@ -174,6 +177,7 @@ const programsMajor = 10
  */
 export const programFiles = [
   'GitHubNext.Projections.Extractor.dll',
+  'GitHubNext.Projections.Extractors.DotnetServices.dll',
   'GitHubNext.Projections.Extractors.EfCore.dll',
   ...programs.flatMap(program => {
     const name = path.basename(program.project, '.csproj')
@@ -198,7 +202,7 @@ export function publishPrograms({
     const message = `The .NET built-ins' programs require the SDK packages/extractors/sdk-dotnet/global.json pins at build time: ${said}.`
     if (strict) throw new Error(`${message} Every extractor helper is required (PROJECTIONS_REQUIRE_HELPERS=1 or an explicit publish).`)
     log(
-      `\n${'*'.repeat(78)}\nWARNING: ${message}\nOmitting them: efcore-schema will report that this distribution was built without them.\n${'*'.repeat(78)}\n`,
+      `\n${'*'.repeat(78)}\nWARNING: ${message}\nOmitting them: ${programs.map(program => program.builtIn).join(' and ')} will report that this distribution was built without them.\n${'*'.repeat(78)}\n`,
     )
     // An earlier publish's programs would otherwise be embedded as if they were this checkout's.
     rmSync(programsDirectory, {recursive: true, force: true})

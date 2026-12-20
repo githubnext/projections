@@ -1,7 +1,9 @@
-# Proposal: public API fidelity
+# Public API fidelity
 
-Status: **proposed**. Triggered by six reports filed on one day, each a real
-breaking change that our API diff showed as no change:
+Status: **accepted** ([0038](../../.decisions/0038-public-api-fidelity.md)), in
+the order below: move 2, then move 1 for TypeScript, then move 3. Triggered by
+six reports filed on one day, each a real breaking change that our API diff
+showed as no change:
 [#1448](https://github.com/githubnext/projections/issues/1448),
 [#1451](https://github.com/githubnext/projections/issues/1451),
 [#1452](https://github.com/githubnext/projections/issues/1452),
@@ -25,7 +27,7 @@ instances.
 
 Each `*-public-api` extractor builds a hand-picked model of its language's
 public surface (kinds, signatures, the `contract` facts in
-[API compatibility](../../models/api-compatibility.md#declaration-contract)) and
+[API compatibility](../models/api-compatibility.md#declaration-contract)) and
 the comparison diffs that model. Whatever the model doesn't represent comes out
 as "no change", with nothing to say so. Each fix adds one more thing to the
 model, and the languages are large enough that the tail never ends: the
@@ -47,30 +49,30 @@ recommendation:
 
 ## Settled decisions this touches
 
-- [0018](../../../.decisions/0018-integrations-as-extractors.md), integrations
-  are extractors in their ecosystem's language: the declaration text comes from
-  each extractor's own toolchain (TypeScript's declaration emit in the Node
-  helper, Roslyn in the .NET helper). Nothing here adds a facts layer or a seam
-  to core; the text is one more fact in each extraction.
-- [0019](../../../.decisions/0019-extractors-are-stage-pipelines.md) and
-  [0021](../../../.decisions/0021-built-ins-from-public-parts.md), stage
-  pipelines and built-ins from public parts: move 1 is one named, public stage
-  per library, appended to the default pipeline, so a team can `replace` it with
-  its own normalization or drop it with `without`. Its options (which
-  normalizations apply) are captured by its factory, not read from the context.
-  The TypeScript prototype is written exactly as a team's extension would be,
-  using only the public library.
-- [0009](../../../.decisions/0009-public-sdks-for-first-party.md), first-party
-  code uses the public SDKs: the prototype needed nothing private.
-- [0012](../../../.decisions/0012-additive-schemas.md), additive schemas: the
-  text is a new optional contract fact.
-- [0017](../../../.decisions/0017-correctness-over-zero-setup.md), correctness
+- [0018](../../.decisions/0018-integrations-as-extractors.md), integrations are
+  extractors in their ecosystem's language: the declaration text comes from each
+  extractor's own toolchain (TypeScript's declaration emit in the Node helper,
+  Roslyn in the .NET helper). Nothing here adds a facts layer or a seam to core;
+  the text is one more fact in each extraction.
+- [0019](../../.decisions/0019-extractors-are-stage-pipelines.md) and
+  [0021](../../.decisions/0021-built-ins-from-public-parts.md), stage pipelines
+  and built-ins from public parts: move 1 is one named, public stage per
+  library, appended to the default pipeline, so a team can `replace` it with its
+  own normalization or drop it with `without`. Its options (which normalizations
+  apply) are captured by its factory, not read from the context. The TypeScript
+  prototype is written exactly as a team's extension would be, using only the
+  public library.
+- [0009](../../.decisions/0009-public-sdks-for-first-party.md), first-party code
+  uses the public SDKs: the prototype needed nothing private.
+- [0012](../../.decisions/0012-additive-schemas.md), additive schemas: the text
+  is a new optional contract fact.
+- [0017](../../.decisions/0017-correctness-over-zero-setup.md), correctness
   first: an `unknown` "declaration changed" is preferred to a confident silence.
-- [0014](../../../.decisions/0014-failing-check-is-evidence.md) and
-  [0015](../../../.decisions/0015-synthetic-fixtures.md): a disagreement with an
+- [0014](../../.decisions/0014-failing-check-is-evidence.md) and
+  [0015](../../.decisions/0015-synthetic-fixtures.md): a disagreement with an
   oracle is a finding, never a test to loosen, and the mutation corpora stay
   synthetic.
-- The adopted [API compatibility](../../models/api-compatibility.md) design:
+- The adopted [API compatibility](../models/api-compatibility.md) design:
   compiler facts per revision, official rules per comparison, and no
   two-revision component. It rejected hashing declarations into fingerprints
   _for classification_, since a hash can't say whether a change is safe. Move 1
@@ -79,8 +81,8 @@ recommendation:
   `native.members` holds a namespace's members' declaration text "so changing
   one is a contract change no rule explains". Move 3 runs the official tools
   only in our own test suites, as that design's
-  [Testing](../../models/api-compatibility.md#testing) section already does for
-  one fixture per ecosystem.
+  [Testing](../models/api-compatibility.md#testing) section already does for one
+  fixture per ecosystem.
 
 ## Move 1: fail visible
 
@@ -101,9 +103,9 @@ recommendation:
   modified, but `api-compatibility`'s fallback then calls an unchanged contract
   "only the presentation of the signature changed", `compatible`. That turns
   today's silent miss into a confident wrong answer.
-- **B. A shared contract fact, `contract.canonical`.** A change no rule explains
+- **B. A shared contract fact, `contract.printed`.** A change no rule explains
   then reaches the comparator's existing `unclassified` path. Add one rule,
-  `canonical`, for the case where it is the only fact that changed: `unknown`,
+  `printed`, for the case where it is the only fact that changed: `unknown`,
   "Its declaration as the compiler prints it changed, but no fact the rules read
   did". Schema change: one optional string.
 - **C. A separate entity per declaration.** Doubles the items and their
@@ -120,21 +122,38 @@ Two cases need rules beyond "the only fact that changed":
   but while the model drops array `readonly`, the rules see only the property
   losing its `readonly` modifier, which is compatible. The comparator can't tell
   which part of the text a finding explains. So when the text changed and no
-  finding is `breaking`, `canonical` adds an `unknown` finding beside the
-  others, and the declaration's level is `unknown`. The cost is that some
-  additive and compatible changes become `unknown` too (an optional parameter
-  added changes the text as well), so measure how many on the corpora below
-  before the stage is on by default. That mixed edit is a required test case.
+  finding is `breaking`, `printed` adds an `unknown` finding beside the others,
+  and the declaration's level is `unknown`. The cost is that some additive and
+  compatible changes become `unknown` too (an optional parameter added changes
+  the text as well), so measure how many on the corpora below before the stage
+  is on by default. That mixed edit is a required test case.
 - **Text on one side only.** An artifact from before the stage, a team that
   dropped the stage, or a declaration whose emit failed has no text. The
-  `canonical` rule then adds no finding, but the Engine would still mark the
+  `printed` rule then adds no finding, but the Engine would still mark the
   declaration modified, since its content differs. Options: accept a one-time
   diff with a notice, as an extractor version change already gives
-  ([0030](../../../.decisions/0030-bundled-extractors.md) for bundled
-  extractors); or have the Engine leave out of change detection a contract fact
-  that is absent on one side, for facts the schema marks so. Recommendation: the
-  second, so a rollout shows no false modifications, tested with old and new
-  artifacts built from the same API.
+  ([0030](../../.decisions/0030-bundled-extractors.md) for bundled extractors);
+  or have the Engine leave out of change detection a contract fact that is
+  absent on one side, for facts the schema marks so. Recommendation: the second,
+  so a rollout shows no false modifications, tested with old and new artifacts
+  built from the same API.
+
+### The fact's name
+
+`printed`: the declaration as its language's toolchain prints it. The other
+candidates each already mean something else here:
+
+- `declaration` is taken: it holds the declaration's kind.
+- `signature` is the extractor's own rendering, beside the contract, and is what
+  this fact stands apart from.
+- `text` is already every type's `{text, union}` field, so `contract.text` would
+  read as one more type.
+- `canonical` reads as the Engine's canonical form (`canonicalize`, canonical
+  bytes), which is about ordering an extraction, not about a declaration.
+
+`printed` says where the value comes from, the toolchain's printer rather than
+our model, which is the reason the fact exists. The rule, the stage and the
+renderer's label use the same word.
 
 ### Granularity
 
@@ -274,12 +293,11 @@ only the files that declare exports.
 
 ### Recommendation
 
-Adopt move 1 as `contract.canonical`, per entity, with the `canonical`
-comparator rule and the renderer's text diff. TypeScript first, from the
-prototype; then Python and .NET, where the misses reported so far are; then Go;
-Rust last. Each library exposes it as a stage (for example
-`typescript-public-api/canonical`) in its default pipeline, with the
-normalizations as options of its factory.
+Adopt move 1 as `contract.printed`, per entity, with the `printed` comparator
+rule and the renderer's text diff. TypeScript first, from the prototype; then
+Python and .NET, where the misses reported so far are; then Go; Rust last. Each
+library exposes it as a stage (for example `typescript-public-api/printed`) in
+its default pipeline, with the normalizations as options of its factory.
 
 ## Move 2: IDs are unique, or extraction says why not
 
@@ -380,12 +398,12 @@ hundred lines, and one extra `tsc` run per mutation in CI.
 | .NET ApiCompat (`Microsoft.DotNet.ApiCompat.Tool`) | Compares two compiled assemblies. Already run on one fixture pair (`PROJECTIONS_APICOMPAT=1`); the harness would run it on every mutation's pair | Its diagnostic IDs (CP0001 to CP0021) are what `api-compatibility` reproduces; each is a mutation. Out of its scope: a constant's value |
 | Go `apidiff` (`golang.org/x/exp/apidiff`) | Compares two packages' export data. Already run on one pair (`PROJECTIONS_APIDIFF=1`), agreeing on all 12 changes | Its README's rules are what the comparator reproduces; each is a mutation |
 | Rust `cargo-semver-checks` | Compares two rustdoc JSON documents, the format `rust-public-api` already reads. Already run on one fixture when installed | Its lint catalogue, each lint with test crates, is the most complete mutation source of the three; it doesn't cover every rule in the Cargo SemVer reference, so it bounds what we can check |
-| Python | No official tool. A consumer type-checked with a type checker, or imported and probed in a sandbox (running code in our own tests is fine, [0016](../../../.decisions/0016-like-a-test-runner.md)) | Griffe's API breakage checks are a source of rules |
+| Python | No official tool. A consumer type-checked with a type checker, or imported and probed in a sandbox (running code in our own tests is fine, [0016](../../.decisions/0016-like-a-test-runner.md)) | Griffe's API breakage checks are a source of rules |
 
 These run only in our CI, on synthetic pairs. Users' extractions still never
 install or invoke a two-revision tool, as the API compatibility design decided
-and [0018](../../../.decisions/0018-integrations-as-extractors.md)'s rejection
-of installing on demand requires.
+and [0018](../../.decisions/0018-integrations-as-extractors.md)'s rejection of
+installing on demand requires.
 
 ### Recommendation
 
@@ -400,7 +418,7 @@ install those toolchains.
 
 1. **Move 2, option B** (small): a loud, explained failure everywhere an ID is
    made, and the .NET overload property tests. Then option C for .NET.
-2. **Move 1 for TypeScript**, from the prototype, as `contract.canonical` per
+2. **Move 1 for TypeScript**, from the prototype, as `contract.printed` per
    entity, with the comparator rule and the renderer diff. Then Python and .NET.
 3. **Move 3 for TypeScript**, so the next blind spot is found by a test rather
    than a report, then the mutation suites for the official tools.
@@ -410,8 +428,6 @@ day it happens, and move 3 finds misses before a reviewer meets one.
 
 ## Open questions
 
-- The fact's name: `canonical`, `printed` or `text`? (`declaration` is taken: it
-  holds the kind.)
 - Should a container's text include the non-exported declarations it names (see
   [Limits](#limits)), at the price of reporting one change on every export that
   names the type?

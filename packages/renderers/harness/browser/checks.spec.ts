@@ -28,13 +28,6 @@ const diScopeJump =
   "The dependency-injection renderer lays out its own SVG cards and arrows for each scope and draws the new scope's layout at once when the host switches between Changes and All, rather than moving its cards there with the kit's useScopeMorph."
 
 /**
- * Why the GitHub Actions renderer fails `scope-switch`, until it moves its own picture: its cards are laid out for each
- * scope in the background and placed at once, its stage refitted and scrolled to the new layout's opening view.
- */
-const actionsScopeJump =
-  "The GitHub Actions renderer lays out its job cards for each scope in the background and places them at once when the host switches between Changes and All, refitting its stage and scrolling it to the new layout's opening view, rather than moving the cards there with the kit's useViewMorph and keeping the view where it was."
-
-/**
  * A known failure of a scoped part of a check: only the failure details `waives` accepts are waived, so any other
  * failure of that check (a tint, a status word, another endpoint) still fails.
  */
@@ -72,7 +65,6 @@ const scopeJumps: Record<string, string> = {
       'forwarded-headers',
       'grouped-modules',
       'keyed-generic',
-      'large-shop',
       'long-names',
       'orders',
       'orders-priority',
@@ -82,9 +74,6 @@ const scopeJumps: Record<string, string> = {
       'spring-orders',
       'wide',
     ].map(id => [`dependency-injection/${id}`, diScopeJump]),
-  ),
-  ...Object.fromEntries(
-    ['delivery', 'fanout', 'many', 'pipeline', 'release', 'steps', 'wide'].map(id => [`github-actions/${id}`, actionsScopeJump]),
   ),
   ...Object.fromEntries(['long-identifiers', 'service-containers'].map(id => [`graph/${id}`, graphScopeJump])),
   'graph/large-workspace':
@@ -107,6 +96,8 @@ const unsettledScopeJumps: Record<string, string> = {
       "Switching scope, the schema draws a key's marker, a constraint row, a link or a table at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
     ]),
   ),
+  // Its layout of a scope takes a frame longer than the check can read a jump in on a slow machine (CI's phone view).
+  'dependency-injection/large-shop': diScopeJump,
   // Read in some runs only (WebKit in CI passed go-request-flows once, and aspire-ordering once; python-uv-workspace
   // failed once, in Linux Chromium).
   ...Object.fromEntries(

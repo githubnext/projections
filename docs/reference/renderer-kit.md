@@ -7330,6 +7330,19 @@ collapses white space and still ends the line where text keeps it.
 A `title` names what the text stands for when it shows less (a name without the prefix its list shows once): a long
 segment's title has it rather than the text, so hovering it says what hovering what holds it says.
 
+### `CameraOffset`
+
+```ts
+interface CameraOffset
+```
+
+How far the drawing is offset from where the stage lays it out, CSS px, as a scope switch lands.
+
+| Member | Signature | Description |
+|---|---|---|
+| `x` | `x: number` | Across, CSS px. |
+| `y` | `y: number` | Down, CSS px. |
+
 ### `captureGlide`
 
 ```ts
@@ -8273,6 +8286,32 @@ In a static medium (`useMedium`) it draws `still`, its static form (what the con
 it), or nothing. The choice is made as it renders, not hidden afterwards, so the layout is the medium's own. HTML and
 SVG alike: wrap a `<g>` as readily as a `<button>`.
 
+### `KeptViewOptions`
+
+```ts
+interface KeptViewOptions
+```
+
+What `useKeptView` reads of the switch and the picture.
+
+| Member | Signature | Description |
+|---|---|---|
+| `cards` | `cards: string` | The attribute each card carries, naming the same card in both layouts (such as `data-entity-id`). |
+| `laidScope` | `laidScope: string` | The scope the drawn layout was laid out for (`LaidOutScope.laidScope`). |
+| `morphing` | `morphing: boolean` | Whether the cards' own move is under way (`ViewMorphing.moving`), as of the last render. |
+| `reducedMotion` | `reducedMotion: boolean` | The host's reduced motion: the view is only scrolled. |
+| `switching` | `switching: boolean` | Whether a new scope is laid out while the old one's layout is drawn (`LaidOutScope.switching`). |
+
+### `keptViewStyle`
+
+```ts
+keptViewStyle(offset: CameraOffset | undefined, morph: Pick<ViewMorphing<unknown>, "mix" | "moving">): CSSProperties
+```
+
+The style that draws the picture at `offset` from where the stage lays it out (`useKeptView`), `1 - mix` of the way
+through the cards' own move (`useViewMorph`), so the kept card stays put on the cards' clock: spread it onto the
+element the drawing is laid out in.
+
 ### `KindLegend`
 
 ```ts
@@ -8301,6 +8340,20 @@ KitRenderer({ component: Renderer, options }: { component: ComponentType<Rendere
 ```
 
 Connects a kit renderer component to its host through the renderer frame protocol.
+
+### `LaidOutScope`
+
+```ts
+interface LaidOutScope<L>
+```
+
+A layout to draw across a scope switch (`useLaidOutScope`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `laidScope` | `laidScope: string` | The scope `layout` was laid out for: key `useViewMorph` on it, so the view moves once the new layout arrives. |
+| `layout` | `layout: L \| undefined` | What to draw: the layout laid out for the scope asked for, or while it is laid out, the one drawn before. |
+| `switching` | `switching: boolean` | Whether a new scope is being laid out while the old one's layout is drawn: draw it busy. |
 
 ### `LineLimitedText`
 
@@ -8694,6 +8747,40 @@ are held together, so the arrow never ends a line with nothing after it. The roo
 stem is the row's one gap (`space-1`), so the two read as one. Give the root's classes and data attributes (a
 change's `data-projections-changed-value`) in `className` and `attributes`; `text` for values that are text, not
 pills. Words for assistive technology are the values' own.
+
+### `ScopeLayout`
+
+```ts
+type ScopeLayout = { readonly from: string; readonly kind: "laying"; readonly to: string } | { readonly kind: "resting"; readonly scope: string }
+```
+
+Where a scope switch is. `resting`: the picture drawn is laid out for `scope`. `laying`: it is still the one laid out
+for `from`, while the scope last asked for, `to`, is laid out (`to` may be `from` again, when the person switched
+back before the new layout arrived).
+
+### `ScopeLayoutEvent`
+
+```ts
+type ScopeLayoutEvent = { readonly scope: string; readonly type: "asked" } | { readonly scope: string; readonly type: "laid" }
+```
+
+What moves a scope switch on.
+
+### `scopeLayoutMachine`
+
+```ts
+scopeLayoutMachine: Machine<ScopeLayout, ScopeLayoutEvent, never, never>
+```
+
+The lifecycle of a scope switch of a picture laid out in the background (`ScopeLayout`): `useLaidOutScope` runs it.
+
+### `scopeLayoutStart`
+
+```ts
+scopeLayoutStart(scope: string): ScopeLayout
+```
+
+A switch resting on the layout of `scope`.
 
 ### `selectControlAttribute`
 
@@ -9154,6 +9241,36 @@ useHeldPane(): "after" | "before" | undefined
 
 The held pane this frame shows (`HeldPane`), or undefined.
 
+### `useHeldScale`
+
+```ts
+useHeldScale(scope: string, drawnScale: number, fit: number, view: { laidScope?: string | undefined; moving: boolean; switching: boolean }): HeldScale | undefined
+```
+
+The drawn scale to hold across a switch between Changes and All (`StageZoomOptions.hold`): the scale drawn as `scope`
+changed (`drawnScale`, the last render's), held again as each new fit is measured while the new layout is laid out
+(`switching`) and the view moves to it (`moving`), and let go once the move has run, or once the switch is taken
+back before its layout lands (`laidScope`, for a picture laid out in the background: see `nextScopeHold`). Without a
+switch, undefined, so the view opens as it always has. Under reduced motion, where nothing moves, it is held until
+the next switch.
+
+### `useKeptView`
+
+```ts
+useKeptView(scroller: RefObject<HTMLElement | null>, canvas: RefObject<Element | null>, view: KeptViewOptions, keep: () => void): { offset: CameraOffset | undefined; travel: () => number }
+```
+
+Keeps a card the person was looking at where it was on screen across a scope switch, as the graph canvas does, while
+the rest move around it. As the host's new scope arrives (the kit shell's `ScopeSwitchContext`), or else as the
+switch begins (`switching`), it notes where every card and the canvas are; once the
+new scope's layout is drawn (`laidScope` changes), it scrolls so the card both layouts draw that showed most of
+itself in the view has its centre where the new layout puts it under where its centre was. The cards start their move where the old layout
+put them (`morphLayout`), so the drawing is drawn `offset` away from where the stage lays it out, by how far the
+scroll moved the canvas: draw it at `offset` times `1 - mix` of the cards' own move (`ViewMorphing.mix`), so the kept
+card stays put on the cards' own clock, and add the offset to how far they travel (`travel`), which times the move.
+While the drawing is offset (until the cards' move has run, or `cameraHoldMs` if it hasn't started by then), later
+commits whose fit or padding move it in the stage are scrolled back. Under reduced motion it only scrolls. `keep` tells the stage the view was placed.
+
 ### `useKindLabel`
 
 ```ts
@@ -9173,6 +9290,19 @@ useKindNoun(): (kind: string) => SummaryNoun | undefined
 ```
 
 A kind's declared words in this frame, or `undefined` (see `KindNouns`).
+
+### `useLaidOutScope`
+
+```ts
+useLaidOutScope<L>(scope: string, laidOut: L | undefined): LaidOutScope<L>
+```
+
+The layout to draw of a picture laid out for each scope in the background: `laidOut`, the layout for the scope asked
+for (`scope`, as `useScopeMorph` keys it), undefined while it is laid out, and never another scope's: one defined in
+the render a switch begins is the new scope's, already to hand, and lands at once. Across a switch, the layout drawn before
+stays drawn (`switching`) until one for the scope last asked for arrives, however often the person switches back and
+forth meanwhile (`scopeLayoutMachine`); `laidScope` changes in the render that first draws the new layout. A layout
+laid out again for the same scope (another size, another side) is drawn as it arrives.
 
 ### `useLegend`
 
@@ -9267,7 +9397,7 @@ whose new scope is drawn in the render the switch makes needs none.
 ### `useScopeMorph`
 
 ```ts
-useScopeMorph<F>(frame: F, props: Pick<RendererProps, "model" | "reducedMotion" | "scope">, morph: ViewMorph<F>, travel?: (from: F, to: F) => number): { frame: F; moving: boolean }
+useScopeMorph<F>(frame: F, props: Pick<RendererProps, "model" | "reducedMotion" | "scope">, morph: ViewMorph<F>, travel?: (from: F, to: F) => number): ViewMorphing<F>
 ```
 
 `useViewMorph` keyed on the host's scope: a renderer that lays out its own picture moves it from the Changes scope's
@@ -9450,7 +9580,7 @@ and set it. Spread them: `<DataTable {...useTableProps(props)} label columns row
 ### `useViewMorph`
 
 ```ts
-useViewMorph<F>(frame: F, view: unknown, morph: ViewMorph<F>, options: ViewMorphOptions<F>): { frame: F; moving: boolean }
+useViewMorph<F>(frame: F, view: unknown, morph: ViewMorph<F>, options: ViewMorphOptions<F>): ViewMorphing<F>
 ```
 
 The frame to draw of a picture the renderer lays out itself: `frame`, or, after `view` changes (a new scope, a fold
@@ -9460,7 +9590,7 @@ in its own animation frame, and a slow frame advances the change by at most its 
 still moves over several painted frames. A new `document`, a change before the page is first painted (a host's scope
 replayed just after its first message), and every change under reduced motion, draws `frame` at
 once; so does a change of `frame` alone (scrubbing, a resize), which moves on to it while a change is under way.
-`moving` is true while a change is under way. Mark the picture's root with the SDK's `ownViewChange`, so the page's
+`moving` is true while a change is under way, and `mix` says how far it is. Mark the picture's root with the SDK's `ownViewChange`, so the page's
 own glide leaves what is inside it alone.
 
 ### `ValueChange`
@@ -9582,6 +9712,20 @@ type ViewMorph<F> = (from: F, to: F, mix: number) => F
 ```
 
 How a renderer moves its own picture: the frame `mix` (0 to 1) of the way from one view to the next.
+
+### `ViewMorphing`
+
+```ts
+interface ViewMorphing<F>
+```
+
+What `useViewMorph` draws: the frame, whether a change is under way, and how far it is (0 to 1; 1 at rest).
+
+| Member | Signature | Description |
+|---|---|---|
+| `frame` | `frame: F` | The frame to draw. |
+| `mix` | `mix: number` | How far the change is, on the view change clock (`viewChangeMix`): draw anything else that moves with the view, such as the stage's own offset, from it, so it moves on the same clock. 1 at rest. |
+| `moving` | `moving: boolean` | Whether a change is under way. |
 
 ### `ViewMorphOptions`
 

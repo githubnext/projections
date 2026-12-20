@@ -85,9 +85,42 @@ when the application names exactly one database family. It reads the family from
 a database driver in `package.json` dependencies, a `Gemfile`, requirements,
 `pyproject.toml`, `go.mod`, a Maven or Gradle build, or a .NET project, or from
 a Prisma datasource's `provider`. npm's `devDependencies`, and manifests in
-test, fixture, example and vendored directories, don't count. A second database
-(SQLite for tests in a `Gemfile`), or one it doesn't read (H2, CockroachDB),
-leaves the dialect to the files' syntax.
+test, fixture, example and vendored directories (named in any case, so `Tests/`
+as well as `tests/`), don't count. A second database (SQLite for tests in a
+`Gemfile`), or one it doesn't read (H2, CockroachDB), leaves the dialect to the
+files' syntax. It reads each manifest past a UTF-8 byte order mark, and
+evaluates nothing a build tool would:
+
+- **.NET.** Each `<PackageReference>` element's `Include` attribute (found by
+  its exact name, wherever it is, so `IncludeAssets` isn't it) names each of its
+  `;`-separated packages. A package ID counts in any case, as a driver's ID or
+  one under it (`Npgsql` and `Npgsql.EntityFrameworkCore.PostgreSQL`, not
+  `NpgsqlFakeTool`). A later `Remove` in the same project file removes a
+  package. An item, or its `ItemGroup`, whose `Condition` is literally false
+  (`false` or `'false'`) doesn't count; any other condition isn't evaluated, so
+  the item counts. `Update` items and central `PackageVersion` pins reference
+  nothing.
+- **Maven.** Only direct dependencies count: each `<dependency>` directly under
+  the project's `<dependencies>`. `dependencyManagement`, the build's plugins
+  and their dependencies, and profiles don't count, neither for a family nor
+  against one, since whether a profile is active isn't known. Comments and CDATA
+  sections are left out. A coordinate counts only when its group and artifact
+  are exactly a driver's (`org.postgresql:postgresql`, Oracle's `ojdbc11`), so a
+  BOM such as `postgresql-bom` isn't one. Gradle coordinates match the same way,
+  and its `buildscript` block and `classpath` declarations (the build's own
+  tooling) don't count.
+- **Python.** Names are compared as PyPI normalizes them (`psycopg2__binary` is
+  `psycopg2-binary`), and a line names a package only when the name ends at the
+  line's end, a space, extras, a version, markers or `@`, so options, URLs and
+  paths (`psycopg/`) name none. Poetry dependencies marked `optional = true`
+  don't count. A requirements file (`requirements*.txt`, or a `.txt` under a
+  `requirements` directory) counts unless its name, or a directory between it
+  and its `requirements` directory, marks it as something other than the
+  application's runtime: one of its `-`, `_` and `.`-separated words is `dev`,
+  `develop`, `development`, `test`, `tests`, `testing`, `ci`, `docs`, `doc`,
+  `lint`, `typing`, `types`, `constraints` or `local`. So `requirements.txt`,
+  `requirements-prod.txt` and `requirements/base.txt` count, and
+  `requirements-dev.txt`, `requirements/test.txt` and `constraints.txt` don't.
 
 Each dialect's own rules apply:
 

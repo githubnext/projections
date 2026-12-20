@@ -161,8 +161,10 @@ export function useViewChange(
     // At the scale drawn, even below the new scope's fit, so the card that stays keeps its size too.
     if (kept) setHeld({key: {scope: scopeKey}, scale: last.scale, below: true})
     else if (!anchored) {
-      // No card stays: an earlier move's hold would otherwise undo a zoom the person chose since, as the new fit arrives.
+      // No card stays: an earlier move's hold would otherwise undo a zoom the person chose since, as the new fit arrives,
+      // and its anchor would pin a card a relayout of this move must not keep.
       setHeld(undefined)
+      setChange(undefined)
       if (!reducedMotion) setMorph(moveFrom(previous, last))
     }
   }

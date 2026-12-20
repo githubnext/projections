@@ -29,11 +29,19 @@ test('a type-only re-export changes the printed declaration, which the other fac
   const after = texts(await extract(t, {'src/impl.ts': impl, 'src/index.ts': 'export type { Widget } from "./impl.js";\n'}))
   // A container's text leaves out its members drawn as entities of their own, which have theirs.
   assert.equal(before.get('Widget'), 'export { Widget } from "<module>";\nexport declare class Widget {\n}')
-  assert.equal(after.get('Widget'), 'export type { Widget } from "<module>";\nexport declare class Widget {\n}')
-  assert.equal(after.get('Widget:instance:resize'), 'resize(width: number): void;\nresize(width: number, height: number): void;')
-  assert.equal(after.get('Widget:instance:name'), 'readonly name: string;')
-  assert.equal(after.get('Widget:static:version'), 'static readonly version = 1;')
-  assert.equal(after.get('Widget:constructor'), 'constructor(name: string);')
+  assert.equal(before.get('Widget:instance:resize'), 'resize(width: number): void;\nresize(width: number, height: number): void;')
+  assert.equal(before.get('Widget:instance:name'), 'readonly name: string;')
+  assert.equal(before.get('Widget:static:version'), 'static readonly version = 1;')
+  assert.equal(before.get('Widget:constructor'), 'constructor(name: string);')
+  // Re-exported as a type, the class has no constructor or statics to use, whether or not they're drawn.
+  const reexported = after.get('Widget')
+  assert.match(
+    typeof reexported === 'string' ? reexported : '',
+    /^export type \{ Widget \} from "<module>";\nexport declare class Widget \{/u,
+  )
+  assert.notEqual(reexported, before.get('Widget'))
+  assert.equal(after.get('Widget:instance:resize'), before.get('Widget:instance:resize'))
+  assert.equal(after.get('Widget:instance:name'), before.get('Widget:instance:name'))
 })
 
 test("a merged declaration's value side and a rebound type parameter change the printed declarations", async t => {

@@ -8,7 +8,10 @@
 //   (c) a conformance test composes a convention of its own on top of the built-in's default composition, through the
 //       library, without changing the built-in: a test case uses the composition through the library's import, in code
 //       the test case runs, not only in a comment, a string or an unused helper (check-built-ins/conformance.mjs);
-//   (d) its README has an "Extending" section.
+//   (d) its README has an "Extending" section;
+//   (e) for an extractor, its library has an exported factory for each exported stage name, and (f) only its options
+//       module reads the definition's inputs (decision 0019; check-built-ins/stages.mjs). Libraries that don't yet are
+//       listed in .built-ins/stages-pending.json, which only shrinks as `pending` does.
 // Each language's library, entry and test are read by its adapter, check-built-ins/languages/<language>.mjs, which its
 // SDK's .sdks/<language>.yaml names (`gate`): a new language is a new adapter, not edits across the check.
 // Built-ins without public parts yet are listed under `pending`, a ratchet: an entry is removed once its built-in is
@@ -24,11 +27,13 @@ import {partsProblems, design, firstPartyScope, npmSdk, registryFile} from './ch
 import {baseRevision} from './check-built-ins/base.mjs'
 import {registryFromFiles, registryPaths} from './check-built-ins/registry.mjs'
 import {scriptImports} from './check-built-ins/sources.mjs'
+import {stagesFile, stagesProblems} from './check-built-ins/stages.mjs'
 
 export * from './check-built-ins/base.mjs'
 export * from './check-built-ins/parts.mjs'
 export * from './check-built-ins/registry.mjs'
 export * from './check-built-ins/sources.mjs'
+export * from './check-built-ins/stages.mjs'
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The built-ins.
@@ -48,7 +53,11 @@ export function rendererBuiltIns(inspectorManifest) {
     .map(id => `renderers/${id}`)
 }
 
-export function check({builtIns, registry, repo, context, basePending, existedInBase}) {
+/**
+ * Every problem with the built-ins. `stages` is the stage rules' pending file (its lists), checked when given, and
+ * `baseStages` the base revision's, which it may only shrink from.
+ */
+export function check({builtIns, registry, repo, context, basePending, existedInBase, stages, baseStages}) {
   const declared = registry?.parts ?? {}
   const pending = registry?.pending ?? []
   const known = new Set(builtIns)
@@ -78,7 +87,18 @@ export function check({builtIns, registry, repo, context, basePending, existedIn
       )
     }
   }
+  if (stages) problems.push(...stagesProblems(repo, declared, stages, baseStages))
   return problems
+}
+
+/** A JSON file's value, or undefined when it's absent; a file that isn't JSON fails, naming it. */
+function readJson(text, path) {
+  if (text === undefined) return undefined
+  try {
+    return JSON.parse(text)
+  } catch (error) {
+    throw new Error(`${path} isn't valid JSON: ${error.message}`, {cause: error})
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -166,7 +186,10 @@ if (import.meta.main) {
   const revision = baseRevision(git, process.argv, process.env)
   let basePending
   let existedInBase
+  let baseStages
   if (revision) {
+    const shownStages = git('show', `${revision}:${stagesFile}`)
+    baseStages = shownStages.ok ? readJson(shownStages.output, `${stagesFile} at ${revision}`) : undefined
     const legacy = git('show', `${revision}:.built-ins.yaml`)
     const listed = git('ls-tree', '-r', '--name-only', revision, '--', registryFile)
     if (!listed.ok) {
@@ -203,13 +226,17 @@ if (import.meta.main) {
     console.log(`No base revision to compare ${registryFile} with: fetch the base branch, or pass --base <revision>`)
     process.exitCode = 1
   } else console.log(`No base revision to compare ${registryFile} with, so additions to pending go unchecked`)
-  const problems = [...loaded.problems, ...check({builtIns, registry, repo, context, basePending, existedInBase})]
+  const stages = readJson(repo.read(stagesFile), stagesFile) ?? {factories: [], options: []}
+  const problems = [...loaded.problems, ...check({builtIns, registry, repo, context, basePending, existedInBase, stages, baseStages})]
   for (const problem of problems) console.log(problem)
   if (problems.length) process.exitCode = 1
   else {
     const done = Object.keys(registry.parts ?? {}).length
     console.log(
       `Built-ins: ${done} of ${builtIns.length} with declared parts; ${(registry.pending ?? []).length} pending in ${registryFile}, which only shrinks`,
+    )
+    console.log(
+      `Stage rules: ${stages.factories.length} libraries pending a factory per stage and ${stages.options.length} reading inputs outside options, in ${stagesFile}, which only shrinks`,
     )
   }
 }

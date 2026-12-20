@@ -78,14 +78,15 @@ imports it and adds its conventions, without forking it:
   in what it reports. `tables(contract)` lists each table with its namespace.
 - **The default build.** `defaults(options)` is a pipeline of the named stages
   `prisma/enums`, `prisma/tables`, `prisma/keys`, `prisma/foreign-keys` and
-  `prisma/many-to-many` (`PRISMA.ENUMS` and the rest), whose bodies are
-  `addEnums(context)`, `addTables(context)` and so on.
-  `build(analysis, pipeline)` runs a pipeline over a contract. Put a stage of
-  your own before or after one of them, or replace or remove one, with `before`,
-  `after`, `replace` and `without`, and name it in a namespace of your own
-  (`shop/soft-delete`): a stage's name is its namespace, a slash and its own
-  name. `tableId`, `columnId` and `enumId` give the IDs the default build uses,
-  so your stage can link to what it built.
+  `prisma/many-to-many` (`PRISMA.ENUMS` and the rest), each made by its factory
+  (`enumsStage()`, `tablesStage()`, `keysStage()`, `foreignKeysStage()` and
+  `manyToManyStage()`), whose bodies are `addEnums(context)`,
+  `addTables(context)` and so on. `build(analysis, pipeline)` runs a pipeline
+  over a contract. Put a stage of your own before or after one of them, or
+  replace or remove one, with `before`, `after`, `replace` and `without`, and
+  name it in a namespace of your own (`shop/soft-delete`): a stage's name is its
+  namespace, a slash and its own name. `tableId`, `columnId` and `enumId` give
+  the IDs the default build uses, so your stage can link to what it built.
 - **The default entry point.** `extract(request, compose?)` reads and builds an
   extraction, by default with `defaults`; `compose` gets the parsed options.
   `contractRequest(request)` turns the SDK's `Request` (from stdin, or

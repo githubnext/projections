@@ -131,6 +131,21 @@ public class RequestTests
     }
 
     [Fact]
+    public void WithMessagesSharedAnAggregateOfFailedToolsCarriesNoneOfWhatTheyWrote()
+    {
+        var dotnet = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer s3cr3t\n"));
+        var git = new ToolFailedException("git", 2, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("Authorization: Bearer s3cr3t\n"));
+
+        Assert.Equal("dotnet exited with exit code 1", Extractor.Summary(new AggregateException(dotnet, dotnet), Summaries.Messages));
+        Assert.Equal("Cannot restore: git exited with exit code 2", Extractor.Summary(new InvalidOperationException("Cannot restore", new AggregateException(new InvalidOperationException("first"), git)), Summaries.Messages));
+
+        // Past the search's bound a failed tool can't be seen, so none of the aggregate's message is said.
+        var many = new AggregateException([.. Enumerable.Range(0, 300).Select(_ => new InvalidOperationException("")), git]);
+        var summary = Extractor.Summary(new InvalidOperationException("Cannot restore", many), Summaries.Messages);
+        Assert.Equal("Cannot restore", summary);
+    }
+
+    [Fact]
     public void FailedToolsWhoseMessagesOverlapCarryNoneOfWhatTheyWrote()
     {
         var shorter = new ToolFailedException("dotnet", 1, ReadOnlyMemory<byte>.Empty, System.Text.Encoding.UTF8.GetBytes("error\n"));

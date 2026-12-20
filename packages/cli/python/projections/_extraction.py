@@ -63,6 +63,9 @@ def _named(item):
         return name
     location = first.get("location")
     line = location.get("line") if isinstance(location, dict) else None
+    # A whole number written as `3.0` is line 3, as the Engine reads it.
+    if isinstance(line, float) and line.is_integer():
+        line = int(line)
     return "{} ({}{})".format(name, first["source"], ":{}".format(line) if isinstance(line, int) else "")
 
 def extraction(entities=(), relationships=(), *, schema=None, **fields):

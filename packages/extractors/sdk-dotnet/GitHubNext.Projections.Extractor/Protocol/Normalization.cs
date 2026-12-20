@@ -47,7 +47,8 @@ internal static class Normalization
     /// </summary>
     internal static string Named(string name, List<Evidence>? evidence)
     {
-        if (evidence is not [var first, ..])
+        // Evidence is the runner's to check: a malformed one names nothing, rather than failing here.
+        if (evidence is not [{ Source: not null } first, ..])
         {
             return name;
         }

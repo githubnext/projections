@@ -190,7 +190,7 @@ Said when a warning or failure detail is neither a message nor an object with on
 ### `contract::messages::DUPLICATE_ID`
 
 ```rust
-pub const DUPLICATE_ID: &str = "Two items have the id {id}; entities and relationships share one set of IDs"
+pub const DUPLICATE_ID: &str = "Two items have the id {id}: {first} and {second}; entities and relationships share one set of IDs"
 ```
 
 Said when two items share an ID.
@@ -1351,7 +1351,7 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | `DIAGNOSTIC_FIELD_NOT_STRING` | `pub const DIAGNOSTIC_FIELD_NOT_STRING: &str = "{label}'s {field} must be a string, not {value}"` | Said when a diagnostic's path or code is not a string. |
 | `DIAGNOSTIC_NEEDS_MESSAGE` | `pub const DIAGNOSTIC_NEEDS_MESSAGE: &str = "{label} needs a message, a nonempty string, not {message}"` | Said when a diagnostic's message is not a nonempty string. |
 | `DIAGNOSTIC_NOT_OBJECT` | `pub const DIAGNOSTIC_NOT_OBJECT: &str = "{label} must be a string or an object with a message, not {kind}"` | Said when a warning or failure detail is neither a message nor an object with one. |
-| `DUPLICATE_ID` | `pub const DUPLICATE_ID: &str = "Two items have the id {id}; entities and relationships share one set of IDs"` | Said when two items share an ID. |
+| `DUPLICATE_ID` | `pub const DUPLICATE_ID: &str = "Two items have the id {id}: {first} and {second}; entities and relationships share one set of IDs"` | Said when two items share an ID. |
 | `EXTENSION_AMBIGUOUS_PREVIOUS_ID` | `pub const EXTENSION_AMBIGUOUS_PREVIOUS_ID: &str = "Ambiguous previous ID {id}"` | Said when an extraction the harness reads claims an ID it has as a previous ID, or entities and relationships claim one previous ID. |
 | `EXTENSION_CHANGED_ITEM` | `pub const EXTENSION_CHANGED_ITEM: &str = "The extension changed built-in item {id}"` | Said when an extension's extraction has an item of the built-in's, changed. |
 | `EXTENSION_CHANGED_SCHEMA` | `pub const EXTENSION_CHANGED_SCHEMA: &str = "The extension changed the built-in schema"` | Said when an extension's extraction has another schema than the built-in's. |

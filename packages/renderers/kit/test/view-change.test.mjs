@@ -10,7 +10,8 @@ import {
 } from '../dist/graph-canvas/view-change.js'
 import {viewChangeLongestMs, viewChangeShortestMs} from '../dist/constants.js'
 import {clampZoom, heldZoom, stepZoom} from '../dist/zoom.js'
-import {drawnMidMove, foldsOf, keptCard} from '../dist/react/graph-canvas/moving-view.js'
+import {drawnMidMove, foldsOf} from '../dist/react/graph-canvas/moving-view.js'
+import {keptCard, keptThrough} from '../dist/react/graph-canvas/kept-cards.js'
 
 // A change of view (a group opened, the Changes scope and All): every frame between the two views, on one clock.
 
@@ -89,6 +90,22 @@ test('laid out again before a fold has opened, the move that replaces it still o
     const member = moving.get(id)
     assert.ok(member && Math.abs(member.y - fold.y) < 200, `${id} opens out of the fold, at ${member?.y}`)
   }
+})
+
+test('laid out again while an activation still draws the card activated, the move keeps that card in its place', () => {
+  // A boundary opened into its module: the move still draws the boundary's card, not yet the module standing for it.
+  const drawn = frame([changed, card('boundary:extractors', 400, 100)])
+  const change = {to: 'extractors', at: {x: 0, y: 0}}
+  assert.deepEqual(keptThrough(drawn, change, {from: 'boundary:extractors', to: 'extractors'}), {
+    from: 'boundary:extractors',
+    to: 'extractors',
+  })
+  // Once the module is drawn, it keeps itself.
+  const later = frame([changed, card('extractors', 400, 100)])
+  assert.deepEqual(keptThrough(later, change, {from: 'boundary:extractors', to: 'extractors'}), {from: 'extractors', to: 'extractors'})
+  // A scope's kept card keeps itself; none kept, nothing is.
+  assert.deepEqual(keptThrough(later, {to: 'changed', at: {x: 0, y: 0}}, undefined), {from: 'changed', to: 'changed'})
+  assert.equal(keptThrough(later, undefined, undefined), undefined)
 })
 
 test('no card moves, resizes or fades in a step more than its whole change spread over the step', () => {

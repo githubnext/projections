@@ -5,6 +5,7 @@ import type {Point} from '../../edge-arrows.js'
 import {farthestTravel, morphFrames, shiftFrame, viewChangeDuration, viewChangeMix} from '../../graph-canvas/view-change.js'
 import type {Bounds} from './framing.js'
 import type {GraphAnchor} from './props.js'
+import {keptCard, keptThrough} from './kept-cards.js'
 import type {HeldScale} from '../../zoom.js'
 import {noCardsInView, useCardsInView} from './cards-in-view.js'
 
@@ -52,22 +53,6 @@ export function foldsOf(
   for (const [card, group] of groups ?? []) for (const member of group.members) folds.set(member, card)
   if (aliases) for (const node of frame.nodes) for (const member of aliases(node.id) ?? []) folds.set(member, node.id)
   return folds
-}
-
-/**
- * The card a new scope keeps in place: the first of the cards in view (`inView`, best first, see `useCardsInView`) that
- * both the frame drawn last and the new one draw, or none when none is. Before the view has been read (a scope chosen
- * as soon as a layout is drawn), the first card both draw in reading order, changed ones first: where a view opens.
- */
-export function keptCard(inView: readonly string[], previous: GraphFrame, target: GraphFrame): string | undefined {
-  const now = new Set(target.nodes.filter(node => !node.group).map(node => node.id))
-  const shared = previous.nodes.filter(node => !node.group && now.has(node.id))
-  if (!inView.length) {
-    const changed = (node: (typeof shared)[number]) => Number(node.status !== 'unchanged')
-    return shared.toSorted((a, b) => changed(b) - changed(a) || a.y - b.y || a.x - b.x)[0]?.id
-  }
-  const was = new Set(shared.map(node => node.id))
-  return inView.find(id => was.has(id))
 }
 
 /**
@@ -175,8 +160,8 @@ export function useViewChange(
   const retargeted = relaid && !anchored && !scope.rescoped && scope.key === scopeKey && morph?.to === last.transition && morph.mix < 1
   if (retargeted) {
     const drawn = drawnMidMove(last, morph.folds)
-    const stays = change?.to
-    const kept = stays !== undefined && keep(drawn, previous, stays, stays)
+    const stays = keptThrough(previous, change, used)
+    const kept = stays !== undefined && keep(drawn, previous, stays.from, stays.to)
     if (!kept) setMorph(reducedMotion ? undefined : moveFrom(previous, drawn))
   }
   if (scoped !== scope) setScope(scoped)

@@ -58,15 +58,7 @@ any your repository already has), and give it its own `package.json`:
 }
 ```
 
-Install `@githubnext/projections-sdk` as a development dependency. It isn't on
-npm yet; each
-[GitHub release](https://github.com/githubnext/projections/releases) attaches it
-as `githubnext-projections-sdk-<version>.tgz`. Use the version of your CLI,
-since the two release together:
-
-For an [early-access build](../setup/early-access.md), replace the release URL
-with the absolute path to `dist/dogfood/githubnext-projections-sdk.tgz` from the
-same checkout as your CLI. Run this from the repository you're projecting:
+From the repository root, install the SDK tarball that shipped with your CLI:
 
 ```sh
 npm install   # once, so npm knows the new workspace
@@ -75,8 +67,15 @@ npm install --save-dev --workspace tools/turbo-extractor "https://github.com/git
 npm install --save-dev --workspace tools/turbo-extractor jsonc-parser typebox typescript @types/node
 ```
 
-The CLI supplies `@githubnext/projections-sdk/extractor` at its own version. See
-[installing the SDK](develop-a-renderer.md#install-githubnextprojections-sdk).
+For [early access](../setup/early-access.md), use
+`dist/dogfood/githubnext-projections-sdk.tgz` from the same checkout as your
+CLI. To commit the install, copy the tarball into the repository (for example,
+`vendor/`) and install from that copy in place of the release URL.
+
+Only a bare `node` command gets the CLI's
+`@githubnext/projections-sdk/extractor`. An absolute Node path uses the
+installed SDK, as do `/extractor/options` and `/extractor/testing` with either
+form.
 
 Node runs TypeScript by removing its types, so the code uses only syntax that
 can be removed (no `enum`, no parameter properties) and imports its own files

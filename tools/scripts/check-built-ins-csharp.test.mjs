@@ -261,7 +261,15 @@ test("an interpolation hole's code is evidence, and a string inside one isn't", 
     `using GitHubNext.Projections.Extractors.Shop;\n\nnamespace Shop.Tests;\n\npublic class T\n{\n    [Fact]\n    public void A() => Assert.Equal("0", ${use});\n}\n`
   assert.deepEqual(run({[`${tests}/ExtendTests.cs`]: extend('$"{Shop.Defaults}"')}), [])
   assert.deepEqual(run({[`${tests}/ExtendTests.cs`]: extend('$$"""{{Shop.Defaults}}"""')}), [])
-  for (const text of ['$"{ "Shop.Defaults" }"', '$"{{Shop.Defaults}}"', '@$"a""{ @"Shop.Defaults" }"']) {
+  assert.deepEqual(run({[`${tests}/ExtendTests.cs`]: extend('$"{{{Shop.Defaults}}}"')}), [])
+  assert.deepEqual(run({[`${tests}/ExtendTests.cs`]: extend('$"{global::GitHubNext.Projections.Extractors.Shop.Shop.Defaults:N0}"')}), [])
+  for (const text of [
+    '$"{ "Shop.Defaults" }"',
+    '$"{{Shop.Defaults}}"',
+    '@$"a""{ @"Shop.Defaults" }"',
+    '$"{0:Shop.Defaults}"',
+    '$"{0,4:Shop.Defaults}"',
+  ]) {
     assert.ok(
       run({[`${tests}/ExtendTests.cs`]: extend(text)}).some(problem => problem.includes('has no test case that uses')),
       text,

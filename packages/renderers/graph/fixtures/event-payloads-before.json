@@ -12,10 +12,6 @@
       "kind": "integration-event",
       "label": "OrderPaymentFailed",
       "data": {
-        "payload": {
-          "Ordering.API": "",
-          "Payment.API": ""
-        },
         "payload in Ordering.API": "",
         "payload in Payment.API": ""
       }
@@ -28,9 +24,7 @@
         "payload": {
           "Ordering.API": "",
           "Payment.API": ""
-        },
-        "payload in Ordering.API": "",
-        "payload in Payment.API": ""
+        }
       }
     },
     {
@@ -46,9 +40,7 @@
         "payload": {
           "Ordering.API": "",
           "Payment.API": ""
-        },
-        "payload in Ordering.API": "",
-        "payload in Payment.API": ""
+        }
       }
     },
     {

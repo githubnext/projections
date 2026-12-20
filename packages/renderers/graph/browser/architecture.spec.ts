@@ -1396,6 +1396,6 @@ test("a modified card's status says only Modified when its body lists the change
   // Two lines are reserved; a narrower font than the estimate (WebKit, mobile) may fit it on one.
   const band = card(played).locator('.node-status text')
   await expect(band.first()).toBeVisible()
-  expect((await band.allTextContents()).join(' ')).toBe('Field deployment region changed')
+  expect((await band.allTextContents()).join(' ')).toBe('Field deploymentRegion changed')
   await expect(card(played).locator('.node-status title')).toHaveCount(0)
 })

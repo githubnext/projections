@@ -12,10 +12,6 @@
       "kind": "integration-event",
       "label": "OrderPaymentFailed",
       "data": {
-        "payload": {
-          "Ordering.API": "",
-          "Payment.API": "int OrderId"
-        },
         "payload in Ordering.API": "",
         "payload in Payment.API": "int OrderId"
       }
@@ -28,9 +24,7 @@
         "payload": {
           "Ordering.API": "",
           "Payment.API": "int OrderId"
-        },
-        "payload in Ordering.API": "",
-        "payload in Payment.API": "int OrderId"
+        }
       }
     },
     {
@@ -46,9 +40,7 @@
         "payload": {
           "Ordering.API": "int OrderId, string BuyerName",
           "Payment.API": ""
-        },
-        "payload in Ordering.API": "int OrderId, string BuyerName",
-        "payload in Payment.API": ""
+        }
       }
     },
     {

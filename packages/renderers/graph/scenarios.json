@@ -1922,7 +1922,7 @@
       "renderer": "architecture",
       "id": "event-payloads",
       "title": "Integration events gain payloads",
-      "description": "A synthetic event catalog whose events record their payload per service, both as one object field (payload) and as string fields named for each service (payload in Payment.API). Each card shows the place in the object that changed with its old and new values, and the field names keep the services' case.",
+      "description": "A synthetic event catalog whose events record their payload per service, as one object field (payload) or, for OrderPaymentFailed, as string fields named for each service (payload in Payment.API). Each card says each change once: the place in the object that changed with its old and new values, or the field, its name as written.",
       "before": "fixtures/event-payloads-before.json",
       "after": "fixtures/event-payloads-after.json"
     },

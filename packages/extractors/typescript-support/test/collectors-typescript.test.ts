@@ -2185,23 +2185,33 @@ test('an analysis failure reports its first error located, by its headline rathe
     assert.match(error.message, /^Cannot resolve public export \x60library:missing\x60/u)
     return true
   })
-  // Errors outside the API's declarations are a warning beside the extraction, located at the first.
+  // Errors outside the API's declarations are a warning beside the extraction, located at the first. A warning and a
+  // limitation may be shared, so they name where each error is and its code, never TypeScript's message, which quotes
+  // the sources (here, the literal).
   const tolerated = await collectTypeScript(
     await fixture(
       t,
-      {...files, 'src/plugin.ts': 'export const plugin = 1', 'src/plugin.test.ts': 'const count: number = "one"'},
+      {...files, 'src/plugin.ts': 'export const plugin = 1', 'src/plugin.test.ts': 'const count: 1 = "not-a-token"'},
       'typescript-public-api',
     ),
   )
   assert.deepEqual(tolerated.warnings, [
     {
-      message:
-        "TypeScript reported 1 error outside the public API's declarations, which don't reach its types. First: Type 'string' is not assignable to type 'number'.",
+      message: "TypeScript reported 1 error outside the public API's declarations, which don't reach its types. The first is TS2322",
       path: 'src/plugin.test.ts',
       line: 1,
       code: 'TS2322',
     },
   ])
+  const limitations = tolerated.metadata?.limitations
+  assert.ok(
+    Array.isArray(limitations) &&
+      limitations.includes(
+        "TypeScript reported 1 error outside the public API's declarations, which don't reach its types:\nsrc/plugin.test.ts:1: TS2322",
+      ),
+    JSON.stringify(limitations),
+  )
+  assert.ok(!JSON.stringify(tolerated).includes('not-a-token'), JSON.stringify(tolerated))
 })
 test('an unresolved type TypeScript reports no error for is named, with where it is written', async t => {
   // `skipLibCheck` skips declaration files, so the compiler reports nothing for these names.

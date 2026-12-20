@@ -4,7 +4,7 @@ import {MAX_WARNINGS} from '../constants.js'
 import {ExtractorFailure, type Diagnostic} from '../report.js'
 import {unresolvedModule} from '../typescript/missing.js'
 import {code, slash, type Project} from '../typescript/model.js'
-import {located} from '../typescript/programs.js'
+import {attributed, located} from '../typescript/programs.js'
 
 const effectModule = (module: string | undefined): boolean => module === 'effect' || Boolean(module?.startsWith('effect/'))
 
@@ -54,8 +54,9 @@ export function unresolvedWarnings(project: Project, items: readonly Unresolved[
     const summary = `The services of ${item.subject} didn't resolve${what}, so the graph leaves out what it provides or requires`
     const error = relevantError(project, item.node)
     if (error) {
-      const {message, ...place} = located(project.root, error)
-      warnings.push({...place, message: `${summary}. First: ${message}`})
+      // TypeScript's message can quote the sources, and warnings may be shared: its code and place say which it is.
+      const {code: errorCode, ...place} = attributed(project.root, error)
+      warnings.push({...place, code: errorCode, message: `${summary}. TypeScript reported ${errorCode} here`})
       continue
     }
     const file = item.node.getSourceFile()

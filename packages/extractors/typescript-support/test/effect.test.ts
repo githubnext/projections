@@ -124,7 +124,7 @@ test('A Layer whose tag did not resolve is reported where TypeScript says why, n
       line: 4,
       code: 'TS2304',
       message:
-        "The services of the Layer `DatabaseLive` didn't resolve (`unknown`), so the graph leaves out what it provides or requires. First: Cannot find name 'Database'.",
+        "The services of the Layer `DatabaseLive` didn't resolve (`unknown`), so the graph leaves out what it provides or requires. TypeScript reported TS2304 here",
     },
   ])
 })
@@ -263,7 +263,7 @@ test('Effect 4: a Layer whose tag did not resolve is reported where TypeScript s
       line: 4,
       code: 'TS2304',
       message:
-        "The services of the Layer `DatabaseLive` didn't resolve (`unknown`), so the graph leaves out what it provides or requires. First: Cannot find name 'Database'.",
+        "The services of the Layer `DatabaseLive` didn't resolve (`unknown`), so the graph leaves out what it provides or requires. TypeScript reported TS2304 here",
     },
   ])
 })
@@ -302,7 +302,7 @@ test('A value composed into a Layer that did not resolve is reported beside what
       line: 13,
       code: 'TS2304',
       message:
-        "The services of the value `MissingLayer` composed into a Layer didn't resolve, so the graph leaves out what it provides or requires. First: Cannot find name 'MissingLayer'.",
+        "The services of the value `MissingLayer` composed into a Layer didn't resolve, so the graph leaves out what it provides or requires. TypeScript reported TS2304 here",
     },
   ])
 })

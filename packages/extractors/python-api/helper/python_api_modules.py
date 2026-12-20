@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 
-from python_api_rules import MAX_RESOLUTION_DEPTH, ParseFailure, TEST_PACKAGES, is_private, string_list, text
+from python_api_rules import MAX_RESOLUTION_DEPTH, ParseFailure, TEST_PACKAGES, is_private, string_list
 
 
 # Modules and their bindings ---------------------------------------------------------------------------------------
@@ -35,6 +35,7 @@ class Module:
         self.positions = 0  # bindings and star imports so far
         self.all_parts = None  # `__all__` as [("name", str) | ("module", str)], when declared statically
         self.all_problem = None  # why `__all__` couldn't be read statically
+        self.all_problem_line = None  # where, as the warning about it attributes it
         self.getattr = False  # whether it defines a module `__getattr__`, which serves names lazily
 
     def bind(self, name, binding, fallback):
@@ -152,9 +153,9 @@ def read_all(module, statement):
         return None
 
     def unknown(node):
-        module.all_problem = "`__all__` is computed (`{}`), so it can't be read without running the module".format(
-            text(node)
-        )
+        # Authored words only, never the module's own source: warnings reach shared summaries. The line says where.
+        module.all_problem = "`__all__` is computed, so it can't be read without running the module"
+        module.all_problem_line = node.lineno
 
     def targets_all(target):
         return isinstance(target, ast.Name) and target.id == "__all__"
@@ -268,7 +269,7 @@ class Package:
             return []
         seen.add(module_name)
         if module.all_problem is not None:
-            self.warn(module.all_problem + "; its public names follow the naming rule instead", module)
+            self.warn(module.all_problem + "; its public names follow the naming rule instead", module, module.all_problem_line)
         names = []
         if module.all_parts is not None and module.all_problem is None:
             for kind, value in module.all_parts:

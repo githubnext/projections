@@ -299,3 +299,44 @@ test('a card leaving is drawn inside its box as drawn, so nothing it holds spill
   assert.match(drawn(undefined), /clip-path="url\(#clip-legacy\)"/u)
   assert.doesNotMatch(drawn({width: 200, height: 60}), /clip-path/u, 'a card at its full size is drawn as it is')
 })
+
+test('an arrow whose fold the new layout swaps for its member leaves on its old course with the fold, not detached', () => {
+  // Out of api's bottom into the fold in the old layout; out of api's right into the member in the new one.
+  const from = picture(
+    [unit('api', 100, 100), unit('fold', 100, 300)],
+    {k: route({x: 100, y: 130}, {x: 100, y: 270})},
+    [],
+    [link('k', 'api', 'fold')],
+  )
+  const to = picture(
+    [unit('api', 100, 100), unit('fold', 400, 300), unit('member', 600, 100)],
+    {k: route({x: 200, y: 100}, {x: 500, y: 100})},
+    [],
+    [link('k', 'api', 'member')],
+  )
+  const early = morphPicture(from, to, 0.25, new Map([['k', {from: 'api', to: 'member'}]]))
+  // The fold is a quarter of the way to its new place: the old course's end goes with it.
+  assert.ok(Math.abs(early.routes.get('k').end.x - 175) < 1e-6, `its end at ${early.routes.get('k').end.x}`)
+})
+
+test('what only the old layout draws is drawn no more once it has faded out, while what arrives stays drawn', () => {
+  const from = picture(
+    [unit('api', 100, 100), unit('legacy', 100, 300)],
+    {'api>legacy': route({x: 100, y: 130}, {x: 100, y: 270})},
+    [{module: 'Old', x: 0, y: 240, width: 240, height: 140}],
+    [link('api>legacy', 'api', 'legacy')],
+  )
+  const to = picture([unit('api', 100, 100), unit('cache', 400, 100)])
+  const ends = new Map()
+  const early = morphPicture(from, to, 0.1, ends)
+  assert.ok(early.units.some(each => each.id === 'legacy') && early.routes.has('api>legacy'))
+  const late = morphPicture(from, to, 0.9, ends)
+  assert.equal(late.arriving.get('legacy'), 0)
+  assert.ok(!late.units.some(each => each.id === 'legacy'), 'the faded card is gone')
+  assert.ok(!late.routes.has('api>legacy') && !late.links.some(each => each.key === 'api>legacy'), 'its arrow is gone')
+  assert.ok(!late.frames.some(each => each.module === 'Old'), 'its module is gone')
+  assert.ok(
+    early.units.some(each => each.id === 'cache'),
+    'an arrival is drawn from the start',
+  )
+})

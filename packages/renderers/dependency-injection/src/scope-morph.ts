@@ -144,6 +144,7 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
   const from = rebased(given, to.bounds)
   const arriving = new Map<string, number>()
   const {comes, stays, leaves, redrawn} = scopePresence(from.arriving, arriving, mix)
+  const gone = (key: string) => (arriving.get(key) ?? 1) <= 0
   const oldFrames = new Map(from.frames.map(frame => [frame.module, frame]))
   const newModules = new Set(to.frames.map(frame => frame.module))
   const frames = to.frames.map(frame => {
@@ -158,7 +159,7 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
   for (const frame of from.frames) {
     if (newModules.has(frame.module)) continue
     leaves(`frame:${frame.module}`)
-    frames.push(frame)
+    if (!gone(`frame:${frame.module}`)) frames.push(frame)
   }
   // The frames each card sits in as the old layout and as drawn now, by the same order (`arrivingIn`).
   const oldOrder = from.frames.map(frame => frames.find(each => each.module === frame.module) ?? frame)
@@ -184,7 +185,8 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
       height: mixed(old.height, unit.height, mix),
     }
   })
-  units.push(...leaving)
+  // What has faded out altogether is drawn no more, so nothing unseen can be focused or clicked; arrivals stay drawn.
+  units.push(...leaving.filter(unit => !gone(unit.id)))
   const drawn = new Map(units.map(unit => [unit.id, unit]))
   const target = new Map(to.units.map(unit => [unit.id, unit]))
   // How far `point`, on the card `to` puts at `id`, is drawn from there: at the same place on the card as drawn, which
@@ -207,6 +209,12 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
     const [top, thenTop] = [now.y - diMetrics.height / 2, then.y - diMetrics.height / 2]
     return {x: now.x + (point.x - then.x) * across - point.x, y: top + (point.y - thenTop) * down - point.y}
   }
+  // An arrow's ends as the old layout drew it, from its own record: a fold swapped for its member keeps the arrow's key.
+  const oldLinks = new Map(from.links.map(link => [link.key, link]))
+  const oldEnds = (key: string) => {
+    const link = oldLinks.get(key)
+    return link ? {from: link.fromId, to: link.toId} : ends.get(key)
+  }
   const routes = new Map(
     [...to.routes].map(([key, route]) => {
       const old = from.routes.get(key)
@@ -227,7 +235,7 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
           key,
           showsAfter(mix)
             ? routeCarried(route, away(joined.from, route.start), away(joined.to, route.end))
-            : routeCarried(old, fromOld(joined.from, old.start), fromOld(joined.to, old.end)),
+            : routeCarried(old, fromOld(oldEnds(key)?.from, old.start), fromOld(oldEnds(key)?.to, old.end)),
         ]
       }
       arriving.set(key, comes)
@@ -235,13 +243,11 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
     }),
   )
   // Their ends from their own records: the new scope's links may not hold them.
-  const oldLinks = new Map(from.links.map(link => [link.key, link]))
   for (const [key, route] of from.routes) {
     if (routes.has(key)) continue
-    const link = oldLinks.get(key)
-    const joined = ends.get(key) ?? (link && {from: link.fromId, to: link.toId})
+    const joined = oldEnds(key)
     leaves(key)
-    routes.set(key, routeCarried(route, fromOld(joined?.from, route.start), fromOld(joined?.to, route.end)))
+    if (!gone(key)) routes.set(key, routeCarried(route, fromOld(joined?.from, route.start), fromOld(joined?.to, route.end)))
   }
   const newLinks = new Set(to.links.map(link => link.key))
   const leavingIds = new Set(leaving.map(unit => unit.id))

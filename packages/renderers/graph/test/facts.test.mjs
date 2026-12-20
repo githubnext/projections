@@ -461,15 +461,15 @@ test('a changed large number reads as precisely as it takes to differ, never `1.
 
 test('an unchanged card stays compact when it shares a changed metric', async () => {
   const neighbor = entity('docs', 'path', {files: 2893})
-  const before = extraction([entity('fixtures', 'path', {files: 2893}), neighbor], [])
-  const after = extraction([entity('fixtures', 'path', {files: 2890}), neighbor], [])
-  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const metricsBefore = extraction([entity('fixtures', 'path', {files: 2893}), neighbor], [])
+  const metricsAfter = extraction([entity('fixtures', 'path', {files: 2890}), neighbor], [])
+  const metricsModel = comparisonModel(metricsBefore, metricsAfter, await engine.compare(metricsBefore, metricsAfter))
   const options = {badges: 'none', colorBy: 'none', kinds: [], colorMode: 'light', locale: 'en'}
-  const facts = cardFacts(model, {...options, sizeBy: '/data/files'})
-  assert.deepEqual([facts.detail(before.entities[0]), facts.detail(after.entities[0])], ['2.893K', '2.89K'])
+  const facts = cardFacts(metricsModel, {...options, sizeBy: '/data/files'})
+  assert.deepEqual([facts.detail(metricsBefore.entities[0]), facts.detail(metricsAfter.entities[0])], ['2.893K', '2.89K'])
   assert.equal(facts.detail(neighbor), '2.9K')
 
-  const named = cardFacts(model, {...options, metrics: [{field: 'files', unit: 'files'}]})
+  const named = cardFacts(metricsModel, {...options, metrics: [{field: 'files', unit: 'files'}]})
   assert.deepEqual(named.metrics(neighbor), [{path: '/data/files', unit: 'files', value: '2.9K'}])
 })
 

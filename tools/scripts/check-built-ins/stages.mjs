@@ -4,9 +4,13 @@
 //   (e) every exported stage name has an exported factory that builds it: a public function returning a stage whose
 //       body names that stage's name (Rust `pub fn tables(…) -> Stage` naming `STAGE_TABLES`; TypeScript
 //       `export function tables(…): XStage` naming `PRISMA.TABLES`; Go `func Tables(…) Stage` naming `StageTables`;
-//       C# a `public static Stage<…>` method or property naming `StageTables`);
+//       C# a `public static Stage<…>` method or property naming `StageTables`). Exported means a custom extractor can
+//       name it: in Rust through the crate root (`pub mod`s, or a `pub use` of it, its module or a glob), in TypeScript
+//       through the library's public entry (`export … from` and `export *` chains);
 //   (f) only its options module reads the definition's inputs: the module named `options` (`options.rs`, `options.ts`,
-//       `options.go`, or `options/`; in C# `Options.cs` or `<Something>Options.cs`), and a `main` entry.
+//       `options.go`, or `options/`; in C# `Options.cs` or `<Something>Options.cs`), and the library's entry
+//       declaration, which runs a composition as an extractor (Rust `pub fn main`, TypeScript an exported `main`, Go
+//       `func Main`, C# `public static … Main`); the rest of the entry's file is checked.
 //
 // Each language's adapter reads its facts (`stages(repo, library)`: `{names, built, reads}`). Libraries that don't
 // follow a rule yet are listed under it in .built-ins/stages-pending.json, a ratchet: a listed library that now follows

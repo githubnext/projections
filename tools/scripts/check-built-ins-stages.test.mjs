@@ -163,7 +163,7 @@ const scriptFiles = {
     '}',
   ].join('\n'),
   'packages/sdk/src/extractors/demo/options.ts': 'export const options = (request: Request) => ({prefix: request.inputs.prefix})',
-  'packages/sdk/src/extractors/demo/main.ts': 'export const prefix = (request: Request) => request.inputs.prefix',
+  'packages/sdk/src/extractors/demo/main.ts': 'export function main(request: Request) {\n  return run(request.inputs.prefix)\n}',
 }
 
 test('a TypeScript library: a stageNames object, an exported factory per stage, and inputs read in options or main', () => {
@@ -289,4 +289,164 @@ test('check applies the stage rules when given the pending lists, and its base',
   assert.deepEqual(run({}), [])
   assert.equal(run({stages: pendingNone}).length, 1)
   assert.deepEqual(run({stages: {factories: [], options: [crate]}, baseStages: {factories: [], options: [crate]}}), [])
+})
+
+/** The Rust library, its stages in `modules` (path under `src/` to text) and `lib` its crate root's declarations. */
+const rustLibrary = (lib, modules) => ({
+  ...manifest,
+  [`${crate}/src/lib.rs`]: `//! Tables.\n${lib}\n`,
+  ...Object.fromEntries(Object.entries(modules).map(([path, text]) => [`${crate}/src/${path}`, text])),
+})
+const tablesStage = [
+  'pub const STAGE_TABLES: &str = "tables/tables";',
+  'pub fn tables() -> Stage {',
+  '    Stage::new(STAGE_TABLES, |state| Ok(()))',
+  '}',
+].join('\n')
+
+test('a Rust factory counts only if lib.rs reaches it: through pub mods, or a pub use naming it, its module or a glob', () => {
+  const factories = files => stageFindings(repository(files), crate).factories
+  const missing = ['STAGE_TABLES has no exported factory: add a public function that returns the stage (decision 0019)']
+  const reached = {
+    named: rustLibrary('mod pipeline;\npub use pipeline::{STAGE_TABLES, tables};', {'pipeline.rs': tablesStage}),
+    renamed: rustLibrary('mod pipeline;\npub use self::pipeline::{STAGE_TABLES, tables as make_tables};', {'pipeline.rs': tablesStage}),
+    glob: rustLibrary('mod pipeline;\npub use pipeline::*;', {'pipeline.rs': tablesStage}),
+    'pub mod': rustLibrary('pub mod pipeline;', {'pipeline.rs': tablesStage}),
+    'pub mod chain': rustLibrary('pub mod outer;', {'outer.rs': 'pub mod pipeline;', 'outer/pipeline.rs': tablesStage}),
+    'its module': rustLibrary('mod outer;\npub use outer::pipeline;', {'outer.rs': 'pub mod pipeline;', 'outer/pipeline.rs': tablesStage}),
+    'a public module re-exports it': rustLibrary('mod pipeline;\npub mod api;\npub use pipeline::STAGE_TABLES;', {
+      'pipeline.rs': tablesStage,
+      'api.rs': 'pub use crate::pipeline::tables;',
+    }),
+    'inline pub mod': rustLibrary(`pub mod pipeline {\n${tablesStage}\n}`, {}),
+  }
+  for (const [name, files] of Object.entries(reached)) assert.deepEqual(factories(files), [], name)
+  const unreached = {
+    'only its name': rustLibrary('mod pipeline;\npub use pipeline::STAGE_TABLES;', {'pipeline.rs': tablesStage}),
+    'a private link in the chain': rustLibrary('pub mod outer;\npub use outer::pipeline::STAGE_TABLES;', {
+      'outer.rs': 'mod pipeline;',
+      'outer/pipeline.rs': tablesStage,
+    }),
+    'a crate-private use': rustLibrary('mod pipeline;\npub use pipeline::STAGE_TABLES;\npub(crate) use pipeline::tables;', {
+      'pipeline.rs': tablesStage,
+    }),
+    'a private module re-exports it': rustLibrary('mod pipeline;\nmod api;\npub use pipeline::STAGE_TABLES;', {
+      'pipeline.rs': tablesStage,
+      'api.rs': 'pub use crate::pipeline::tables;',
+    }),
+    'inline private mod': rustLibrary(`mod pipeline {\n${tablesStage}\n}\npub use pipeline::STAGE_TABLES;`, {}),
+  }
+  for (const [name, files] of Object.entries(unreached)) assert.deepEqual(factories(files), missing, name)
+})
+
+const demo = 'packages/sdk/src/extractors/demo'
+
+test('a TypeScript library is read through its subdirectories, but not its tests or node_modules', () => {
+  const files = {
+    ...scriptFiles,
+    [`${demo}/stages/tables.ts`]:
+      "export const NESTED = stageNames('demo', {ROWS: 'rows'})\nexport const rows = (request: Request) => request.inputs.rows",
+    [`${demo}/stages/tables.test.ts`]: 'const x = request.inputs',
+    [`${demo}/node_modules/dep/index.ts`]: 'const x = request.inputs',
+    [`${demo}.ts`]: `${scriptFiles[`${demo}.ts`]}\nexport * from './demo/stages/tables.ts'`,
+  }
+  const findings = stageFindings(repository(files), sdkLibrary)
+  assert.deepEqual(findings.factories, [
+    'NESTED.ROWS has no exported factory: add a public function that returns the stage (decision 0019)',
+  ])
+  assert.deepEqual(
+    findings.options.map(problem => problem.split(' reads')[0]),
+    [`${demo}/stages/tables.ts:2`],
+  )
+})
+
+test('a TypeScript factory counts only if the public entry exports it, through export-from and export * chains', () => {
+  const columnsMissing = ['DEMO.COLUMNS has no exported factory: add a public function that returns the stage (decision 0019)']
+  const entry = text => stageFindings(repository({...scriptFiles, [`${demo}.ts`]: text}), sdkLibrary).factories
+  assert.deepEqual(entry("export {DEMO, tables, defaults} from './demo/pipeline.ts'"), columnsMissing)
+  assert.deepEqual(entry("export {DEMO, tables, columns as makeColumns} from './demo/pipeline.ts'"), [])
+  assert.deepEqual(entry("import {DEMO, tables, columns} from './demo/pipeline.ts'\nexport {DEMO, tables, columns}"), [])
+  const chained = {
+    ...scriptFiles,
+    [`${demo}.ts`]: "export * from './demo/library.ts'",
+    [`${demo}/library.ts`]: "export {DEMO, tables} from './pipeline.ts'\nexport * from './more.ts'",
+    [`${demo}/more.ts`]: "export {columns} from './pipeline.ts'",
+  }
+  assert.deepEqual(stageFindings(repository(chained), sdkLibrary).factories, [])
+  const unexported = {...chained, [`${demo}/more.ts`]: "import {columns} from './pipeline.ts'\nexport const other = columns"}
+  assert.deepEqual(stageFindings(repository(unexported), sdkLibrary).factories, columnsMissing)
+})
+
+test('an entry declaration (main) may read the inputs; the rest of its file may not', () => {
+  const entry = [
+    "export * from './demo/pipeline.ts'",
+    'export async function main(compose = defaults) {',
+    '  const request = readRequest()',
+    '  if (request.inputs.tsconfig) return',
+    '}',
+    'function prefix(request: Request) {',
+    '  return request.inputs.prefix',
+    '}',
+  ].join('\n')
+  const script = stageFindings(repository({...scriptFiles, [`${demo}.ts`]: entry}), sdkLibrary)
+  assert.deepEqual(
+    script.options.map(problem => problem.split(' reads')[0]),
+    [`${demo}.ts:7`],
+  )
+  // A main.ts file is no exception beyond its main.
+  const helper = stageFindings(
+    repository({...scriptFiles, [`${demo}/main.ts`]: 'export const prefix = (r: Request) => r.inputs.prefix'}),
+    sdkLibrary,
+  )
+  assert.deepEqual(
+    helper.options.map(problem => problem.split(' reads')[0]),
+    [`${demo}/main.ts:1`],
+  )
+
+  const rust = rustLibrary(
+    [
+      'pub mod pipeline;',
+      'pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {',
+      '    let given = &cx.definition()["inputs"];',
+      '}',
+      'pub fn helper(cx: &Context) { let _ = &cx.definition()["inputs"]; }',
+    ].join('\n'),
+    {'pipeline.rs': tablesStage},
+  )
+  assert.deepEqual(
+    stageFindings(repository(rust), crate).options.map(problem => problem.split(' reads')[0]),
+    [`${crate}/src/lib.rs:6`],
+  )
+
+  const goLibrary = 'packages/extractors/sdk-go/demo'
+  const go = {
+    [`${goLibrary}/extract.go`]: [
+      'package demo',
+      'func Main(compose func(Options) Pipeline) {',
+      '\t_ = request.DecodeInputs(&in)',
+      '}',
+      'func helper(request *extractor.Request) { _ = request.DecodeInputs(&in) }',
+    ].join('\n'),
+  }
+  assert.deepEqual(
+    stageFindings(repository(go), goLibrary).options.map(problem => problem.split(' reads')[0]),
+    [`${goLibrary}/extract.go:5`],
+  )
+
+  const csharpLibrary = 'packages/extractors/sdk-dotnet/Demo'
+  const csharp = {
+    [`${csharpLibrary}/Demo.csproj`]: '<Project Sdk="Microsoft.NET.Sdk" />',
+    [`${csharpLibrary}/Demo.cs`]: [
+      'public static class Demo',
+      '{',
+      '    public static int Main(Pipeline<DemoContext>? stages = null) =>',
+      '        Run(request.Inputs);',
+      '    public static string Prefix(Request request) => request.Inputs["prefix"]?.ToString();',
+      '}',
+    ].join('\n'),
+  }
+  assert.deepEqual(
+    stageFindings(repository(csharp), csharpLibrary).options.map(problem => problem.split(' reads')[0]),
+    [`${csharpLibrary}/Demo.cs:5`],
+  )
 })

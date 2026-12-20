@@ -84,6 +84,8 @@ pub mod messages {
     pub const DIAGNOSTIC_FIELD_NOT_POSITIVE: &str = "{label}'s {field} must be a whole number from 1, not {value}";
     /// Said when a failure's summary is not a nonempty string.
     pub const FAIL_NEEDS_SUMMARY: &str = "{function} needs a summary, a nonempty string, not {summary}";
+    /// Said when an extractor ends with an error that says nothing, which its failure report names.
+    pub const EXTRACTOR_FAILED: &str = "The extractor failed";
     /// Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have.
     pub const STAGE_MISSING: &str = "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}";
     /// Said when a pipeline has two stages with one name.

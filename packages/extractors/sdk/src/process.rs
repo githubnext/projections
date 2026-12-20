@@ -5,7 +5,7 @@
 //! `execution.timeoutMs`, so tools stay in the extractor's group: the runner's
 //! timeout and cancellation stop them with the extractor.
 
-use anyhow::{Context, Result, anyhow, bail, ensure};
+use anyhow::{Context, Result, anyhow, ensure};
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::path::Path;
@@ -124,6 +124,52 @@ impl std::fmt::Display for TooMuchOutput {
 
 impl std::error::Error for TooMuchOutput {}
 
+/// A tool that couldn't start, as its argv names it: its error says which, never what it was given.
+#[derive(Debug)]
+pub(crate) struct NotStarted {
+    tool: String,
+    error: std::io::Error,
+}
+
+impl std::fmt::Display for NotStarted {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "Could not start {}", self.tool)
+    }
+}
+
+impl std::error::Error for NotStarted {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.error)
+    }
+}
+
+/// A tool whose stdout isn't UTF-8.
+#[derive(Debug)]
+pub(crate) struct NotUtf8;
+
+impl std::fmt::Display for NotUtf8 {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Extractor tool stdout is not UTF-8")
+    }
+}
+
+impl std::error::Error for NotUtf8 {}
+
+/// What a summary says of `cause` when it is a tool's error from the SDK's runner ([`Failure`], [`TooMuchOutput`],
+/// [`NotStarted`], [`NotUtf8`]): only the SDK's own words for which tool and how.
+pub(crate) fn tool_said(cause: &(dyn std::error::Error + 'static)) -> Option<String> {
+    if let Some(failure) = cause.downcast_ref::<Failure>() {
+        return Some(failure.message.clone());
+    }
+    if let Some(over) = cause.downcast_ref::<TooMuchOutput>() {
+        return Some(over.to_string());
+    }
+    if let Some(unstarted) = cause.downcast_ref::<NotStarted>() {
+        return Some(unstarted.to_string());
+    }
+    cause.downcast_ref::<NotUtf8>().map(ToString::to_string)
+}
+
 /// `bytes` for people: `64 MiB`, `1.5 MiB`, `812 KiB`, `96 bytes`.
 fn size_text(bytes: usize) -> String {
     const MIB: usize = 1024 * 1024;
@@ -167,7 +213,10 @@ pub fn spawn_bounded(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .with_context(|| format!("Could not start {}", argv[0]))?;
+        .map_err(|error| NotStarted {
+            tool: argv[0].clone(),
+            error,
+        })?;
     let mut input = child.stdin.take().context("Missing child stdin")?;
     let bytes = stdin.unwrap_or_default().as_bytes().to_vec();
     let writer = thread::spawn(move || input.write_all(&bytes));
@@ -231,7 +280,7 @@ pub fn spawn_bounded(
     let stderr = String::from_utf8_lossy(&diagnostic).into_owned();
     match String::from_utf8(output) {
         Ok(stdout) => Ok(Output { stdout, stderr }),
-        Err(_) => bail!("Extractor tool stdout is not UTF-8"),
+        Err(_) => Err(NotUtf8.into()),
     }
 }
 

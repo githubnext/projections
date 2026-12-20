@@ -270,6 +270,12 @@
       "placeholders": {"function":"the SDK's name for reporting a failure","summary":"the value, quoted as JSON"}
     },
     {
+      "name": "extractorFailed",
+      "when": "an extractor ends with an error that says nothing, which its failure report names",
+      "template": "The extractor failed",
+      "placeholders": {}
+    },
+    {
       "name": "stageMissing",
       "when": "a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have",
       "template": "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}",
@@ -706,6 +712,12 @@
       "tier": "core",
       "cases": "sdk/round-trip.json",
       "description": "A request or an extraction using every property, decoded into the SDK's types and encoded again, unchanged."
+    },
+    {
+      "name": "failures",
+      "tier": "core",
+      "cases": "sdk/failures.json",
+      "description": "An extractor that ends with an error, raised as its language raises one; the failure report it writes and its exit status."
     },
     {
       "name": "contract",

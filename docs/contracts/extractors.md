@@ -284,9 +284,9 @@ application's own text in `first.message`, never in the summary. The run's log
 names its stderr's line that says why: its first error line, else the first line
 naming a file and line with a message (`src/a.ts:3: …`,
 `App.cs(12,7): error CS0103: …`, never a warning), never just the last line when
-one names a file. The Rust SDK's `main` writes a failure report for every error,
-not only `fail`'s: one that isn't is reported by its own messages, where a tool
-that failed says only that it failed.
+one names a file. Every SDK reports any other error **in its own words**
+([0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md)): the
+stage, a failed tool's ending, else the error's type, never a message.
 
 A warning is something about the revision that doesn't fail the extraction, such
 as errors in files outside what it reads. It is a diagnostic like `first`,
@@ -448,7 +448,7 @@ lists both):
 <!-- prettier-ignore -->
 | Tier | Families |
 |---|---|
-| `core` (required) | `protocol`, `scope-globs`, `round-trip`, `contract` |
+| `core` (required) | `protocol`, `scope-globs`, `round-trip`, `failures`, `contract` |
 | `paths-and-processes` | — none yet |
 | `generated-values` | — none yet |
 | `tokens` | `tokens` |

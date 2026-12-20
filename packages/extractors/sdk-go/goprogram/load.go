@@ -20,7 +20,6 @@ import (
 	"go/types"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -70,18 +69,6 @@ func Visitors(visitors ...Visitor) Visitor {
 	}
 }
 
-func goCommand(dir string, args ...string) ([]byte, error) {
-	command := exec.Command("go", args...)
-	command.Dir = dir
-	var stderr bytes.Buffer
-	command.Stderr = &stderr
-	output, err := command.Output()
-	if err != nil {
-		return nil, fmt.Errorf("go %s: %v\n%s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
-	}
-	return output, nil
-}
-
 func list(dir string, patterns []string) ([]*listed, error) {
 	args := append([]string{"list", "-e", "-json", "-export", "-compiled", "-deps", "--"}, patterns...)
 	output, err := goCommand(dir, args...)
@@ -124,7 +111,7 @@ func Load(dir string, patterns []string, visit Visitor) (*Program, error) {
 		}
 	}
 	if len(problems) > 0 {
-		return nil, fmt.Errorf("Go package loading/type checking failed:\n%s", strings.Join(problems, "\n"))
+		return nil, loadFailed(problems)
 	}
 	if matched == 0 {
 		return nil, fmt.Errorf("Go package patterns matched no packages")
@@ -204,6 +191,16 @@ func Load(dir string, patterns []string, visit Visitor) (*Program, error) {
 	return result, nil
 }
 
+// loadFailed is packages that don't load, parse or type-check: the loader's words, with the first of problems as the
+// first error and every one in the log.
+func loadFailed(problems []string) error {
+	return &toolError{
+		text:    "Go package loading/type checking failed:\n" + strings.Join(problems, "\n"),
+		summary: "Go package loading/type checking failed",
+		first:   problems[0],
+	}
+}
+
 type importerFunc func(path string) (*types.Package, error)
 
 func (f importerFunc) Import(path string) (*types.Package, error) { return f(path) }
@@ -216,7 +213,7 @@ func check(fset *token.FileSet, pkg *listed, sizes types.Sizes, info *types.Info
 		}
 		file, err := parser.ParseFile(fset, name, nil, parser.SkipObjectResolution)
 		if err != nil {
-			return nil, nil, fmt.Errorf("Go package loading/type checking failed:\n%v", err)
+			return nil, nil, loadFailed([]string{err.Error()})
 		}
 		files = append(files, file)
 	}
@@ -231,7 +228,7 @@ func check(fset *token.FileSet, pkg *listed, sizes types.Sizes, info *types.Info
 	}
 	checked, _ := config.Check(pkg.ImportPath, fset, files, info)
 	if len(problems) > 0 {
-		return nil, nil, fmt.Errorf("Go package loading/type checking failed:\n%s", strings.Join(problems, "\n"))
+		return nil, nil, loadFailed(problems)
 	}
 	return checked, files, nil
 }

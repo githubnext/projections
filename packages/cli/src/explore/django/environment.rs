@@ -46,7 +46,7 @@ pub(super) fn prepare(definition: &mut Value, root: &Path, files: &[String]) -> 
         // Not blocking: Pipenv uses that `.venv` unless an environment explore can't see came first.
         if implicit_pipenv(step, root) {
             return vec![json!({"kind": "configuration", "message": format!(
-                "Pipenv installs into the project's .venv because it exists, unless it already made an environment for this directory in its WORKON_HOME, which explore can't see: to be sure, set venv_in_project = true under [pipenv] in the Pipfile, or PIPENV_VENV_IN_PROJECT=1 in .env (step {})",
+                "Pipenv installs into the project's .venv because it exists, unless it already made an environment for this directory in its WORKON_HOME, which explore can't see: to be sure, set venv_in_project = true under [pipenv] in the Pipfile, which every revision has (step {})",
                 step.id
             )})];
         }

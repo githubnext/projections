@@ -358,16 +358,22 @@ fn poetry_and_pipenv_install_into_the_project_s_venv_an_earlier_step_created() {
     std::fs::write(root.join("Pipfile"), "[pipenv]\nvenv_in_project = true\n").unwrap();
     assert_eq!(at(&["pipenv", "sync"], earlier).as_deref(), Some(".venv"));
     // Pipenv's order: `PIPENV_VENV_IN_PROJECT`, then `PIPENV_NO_VENV_IN_PROJECT`, from `.env`, then the `Pipfile`.
-    std::fs::write(root.join("Pipfile"), "[pipenv]\nvenv_in_project = false\n").unwrap();
-    for (dotenv, expected) in [
-        ("PIPENV_VENV_IN_PROJECT=1\nPIPENV_NO_VENV_IN_PROJECT=1\n", Some(".venv")),
-        ("PIPENV_NO_VENV_IN_PROJECT=0\n", Some(".venv")),
-        ("PIPENV_NO_VENV_IN_PROJECT=1\n", None),
-        ("PIPENV_VENV_IN_PROJECT=maybe\n", None),
+    // A `.env` may be local, so its opting in never overrides the Pipfile's opting out; one Pipenv expands is unknown.
+    for (pipfile, dotenv, expected) in [
+        ("false", "PIPENV_VENV_IN_PROJECT=1\nPIPENV_NO_VENV_IN_PROJECT=1\n", None),
+        ("false", "PIPENV_NO_VENV_IN_PROJECT=0\n", None),
+        ("true", "PIPENV_VENV_IN_PROJECT=1\nPIPENV_NO_VENV_IN_PROJECT=1\n", Some(".venv")),
+        ("true", "PIPENV_NO_VENV_IN_PROJECT=1\n", None),
+        ("true", "PIPENV_VENV_IN_PROJECT=${USE_LOCAL}\n", None),
+        ("false", "PIPENV_VENV_IN_PROJECT=maybe\n", None),
     ] {
+        std::fs::write(root.join("Pipfile"), format!("[pipenv]\nvenv_in_project = {pipfile}\n")).unwrap();
         std::fs::write(root.join(".env"), dotenv).unwrap();
-        assert_eq!(at(&["pipenv", "sync"], earlier).as_deref(), expected, "{dotenv:?}");
+        assert_eq!(at(&["pipenv", "sync"], earlier).as_deref(), expected, "{pipfile} {dotenv:?}");
     }
+    let mut passed = step(&["pipenv", "sync"], "");
+    passed.environment = vec!["PIPENV_DONT_LOAD_ENV".into()];
+    assert_eq!(venv(&passed, earlier, root), None);
     std::fs::remove_file(root.join(".env")).unwrap();
     std::fs::write(root.join("Pipfile"), "").unwrap();
     // Help, and Poetry's install of the project alone, install no dependencies.

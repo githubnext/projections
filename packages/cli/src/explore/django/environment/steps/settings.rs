@@ -29,8 +29,9 @@ pub(in super::super) fn explicit_pipenv(root: &Path, directory: &str) -> bool {
 
 /// Pipenv's in-project setting for the project in `directory`, in Pipenv's order: `PIPENV_VENV_IN_PROJECT`, then
 /// `PIPENV_NO_VENV_IN_PROJECT`, from the `.env` it loads, then the `Pipfile`'s `[pipenv] venv_in_project`. `Some(None)`
-/// when none sets it; None when explore can't tell (a file it can't read safely, or a `.env` setting another variable
-/// that moves Pipenv's environment).
+/// when none sets it; None when explore can't tell (a file it can't read safely, a `.env` setting another variable that
+/// moves Pipenv's environment or one with `${...}` Pipenv expands, or a `.env` that opts in where the `Pipfile` opts
+/// out). A `.env` may be local, missing from the revisions a sweep reads, so its opting in is never relied on.
 fn pipenv_in_project(root: &Path, directory: &str) -> Option<Option<bool>> {
     let dotenv = settings(root, directory, ".env")?;
     let mut assigned = std::collections::BTreeMap::new();
@@ -42,20 +43,23 @@ fn pipenv_in_project(root: &Path, directory: &str) -> Option<Option<bool>> {
     }
     let yes = assigned.remove("PIPENV_VENV_IN_PROJECT");
     let no = assigned.remove("PIPENV_NO_VENV_IN_PROJECT");
-    if !assigned.is_empty() {
+    if !assigned.is_empty() || yes.or(no).is_some_and(|value| value.contains('$')) {
         return None;
     }
     // The first one set decides, as a boolean; a value that isn't one leaves it to the `Pipfile`.
-    let decided = match (yes, no) {
+    let dotenv = match (yes, no) {
         (Some(yes), _) => boolean(yes),
         (None, Some(no)) => boolean(no).map(|no| !no),
         (None, None) => None,
     };
-    if decided.is_some() {
-        return Some(decided);
+    if dotenv == Some(false) {
+        return Some(Some(false));
     }
     let pipfile = setting(root, directory, "Pipfile", "pipenv", "venv_in_project")?.ok()?;
-    Some(pipfile.as_ref().map(truthy))
+    match (dotenv, pipfile.as_ref().map(truthy)) {
+        (Some(true), Some(false)) => None,
+        (_, pipfile) => Some(pipfile),
+    }
 }
 
 /// A project's settings file `name` in `directory`: empty when there's none, None when explore can't read it safely.

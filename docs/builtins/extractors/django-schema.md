@@ -75,13 +75,13 @@ instead. For such a Poetry or Pipenv project it proposes no steps. It can't read
 your own Poetry configuration: if it sets `virtualenvs.in-project` to false, set
 `inputs.python`. Pipenv prefers an environment it made earlier for the same
 directory in its `WORKON_HOME` unless the `Pipfile` sets
-`[pipenv] venv_in_project = true` (or `.env` sets `PIPENV_VENV_IN_PROJECT=1`),
-so without one of those the proposal carries a non-blocking note saying so. A
-step that creates `.venv` and is already declared is reused, and a proposed step
-whose ID is taken gets another (`python-2`). A proposal whose settings explore
-can't find, or whose environment isn't declared yet, isn't adopted:
-`projections adopt` says what it needs instead of writing a definition that
-can't extract.
+`[pipenv] venv_in_project = true`, so without it the proposal carries a
+non-blocking note saying so. A `.env` may be local to your checkout, so its
+opting in isn't relied on. A step that creates `.venv` and is already declared
+is reused, and a proposed step whose ID is taken gets another (`python-2`). A
+proposal whose settings explore can't find, or whose environment isn't declared
+yet, isn't adopted: `projections adopt` says what it needs instead of writing a
+definition that can't extract.
 
 ## When to use it
 

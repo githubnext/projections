@@ -2,16 +2,17 @@
 //! tooling.
 
 use super::jvm_go::coordinate;
-use super::{without_blocks, without_line_comments};
+use lexer::without_comments;
 use tooling::without_tooling;
 
+mod lexer;
 mod tooling;
 
 /// A Gradle build's dependency coordinates, outside comments, `exclude` clauses and the build's own tooling (its
 /// `buildscript` block and `classpath` declarations): each quoted `group:artifact[:version]`, and
 /// `group: '...', name: '...'` maps.
 pub(super) fn gradle(text: &str) -> Vec<&'static str> {
-    let text = without_tooling(&without_line_comments(&without_blocks(text, "/*", "*/"), "//"));
+    let text = without_tooling(&without_comments(text));
     let quoted = |line: &str| -> Vec<String> { line.split(['"', '\'']).skip(1).step_by(2).map(str::to_owned).collect() };
     let mut found = Vec::new();
     // A declaration's inline exclusions follow it: only what comes before `exclude` on a line is declared.

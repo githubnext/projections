@@ -2,6 +2,7 @@
 //! blocks and its `classpath` declarations in every form (`classpath 'g:a:v'`, `classpath("g:a:v")`,
 //! `add("classpath", "g:a:v")`, `"classpath"("g:a:v")`), each whole and found outside quoted strings.
 
+use super::lexer::{Kind, pieces};
 use std::ops::Range;
 
 /// The block that configures the build itself, whose dependencies are its tooling.
@@ -12,10 +13,6 @@ const CLASSPATH: &str = "classpath";
 
 /// The method that adds a dependency to a configuration it names.
 const ADD: &str = "add";
-
-/// How Groovy and Kotlin strings open and close, longest first: a triple-quoted string spans lines, and another ends
-/// at its line's end at the latest.
-const DELIMITERS: [&str; 4] = ["'''", "\"\"\"", "'", "\""];
 
 /// `text` without the build's own tooling.
 pub(super) fn without_tooling(text: &str) -> String {
@@ -36,7 +33,7 @@ pub(super) fn without_tooling(text: &str) -> String {
     kept
 }
 
-/// A Gradle script, its comments removed: its text, which of its bytes are in quoted strings, and where each string is
+/// A Gradle script without its comments: its text, which of its bytes are in quoted strings, and where each string is
 /// (its quotes included).
 struct Script<'a> {
     text: &'a str,
@@ -46,35 +43,13 @@ struct Script<'a> {
 
 impl<'a> Script<'a> {
     fn new(text: &'a str) -> Self {
-        let bytes = text.as_bytes();
-        let mut quoted = vec![false; bytes.len()];
+        let mut quoted = vec![false; text.len()];
         let mut strings = Vec::new();
-        let mut open: Option<(&str, usize)> = None;
-        let mut at = 0;
-        while at < bytes.len() {
-            let (step, inside) = match open {
-                None => match DELIMITERS.iter().find(|delimiter| bytes[at..].starts_with(delimiter.as_bytes())) {
-                    Some(delimiter) => {
-                        open = Some((delimiter, at));
-                        (delimiter.len(), true)
-                    }
-                    None => (1, false),
-                },
-                Some(_) if bytes[at] == b'\\' => (2, true),
-                Some((delimiter, start)) if bytes[at..].starts_with(delimiter.as_bytes()) => {
-                    strings.push(start..at + delimiter.len());
-                    open = None;
-                    (delimiter.len(), true)
-                }
-                Some((delimiter, _)) if bytes[at] == b'\n' && delimiter.len() == 1 => {
-                    open = None;
-                    (1, false)
-                }
-                Some(_) => (1, true),
-            };
-            let end = (at + step).min(bytes.len());
-            quoted[at..end].fill(inside);
-            at = end;
+        for (range, kind) in pieces(text) {
+            if kind != Kind::Code {
+                quoted[range.clone()].fill(true);
+                strings.push(range);
+            }
         }
         Self { text, quoted, strings }
     }
@@ -152,15 +127,21 @@ impl<'a> Script<'a> {
         bytes.len()
     }
 
-    /// The end of the command that starts at `at`: its line's, or the next's while a line ends with `,`.
+    /// The end of the command that starts at `at`: the first `;`, line break or closing bracket outside its own
+    /// brackets and strings, where a line that ends with `,` continues on the next.
     fn command_end(&self, at: usize) -> usize {
-        let mut end = at;
-        loop {
-            end = self.text[end..].find('\n').map_or(self.text.len(), |line| end + line);
-            if end == self.text.len() || !self.text[at..end].trim_end().ends_with(',') {
-                return end;
+        let bytes = self.text.as_bytes();
+        let mut depth = 0usize;
+        for end in (at..bytes.len()).filter(|end| !self.quoted[*end]) {
+            match bytes[end] {
+                b'(' | b'[' | b'{' => depth += 1,
+                b')' | b']' | b'}' if depth == 0 => return end,
+                b')' | b']' | b'}' => depth -= 1,
+                b';' if depth == 0 => return end,
+                b'\n' if depth == 0 && !self.text[at..end].trim_end().ends_with(',') => return end,
+                _ => {}
             }
-            end += 1;
         }
+        bytes.len()
     }
 }

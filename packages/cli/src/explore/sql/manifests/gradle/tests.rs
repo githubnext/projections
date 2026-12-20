@@ -62,3 +62,28 @@ fn tooling_is_found_outside_strings_and_left_out_whole() {
         dependencies {\n  runtimeOnly(\"org.postgresql:postgresql:42.7.3\")\n  add(\"runtimeOnly\", \"org.postgresql:postgresql:42.7.3\")\n}\n";
     assert_eq!(gradle(tooling), ["postgresql", "postgresql"]);
 }
+
+#[test]
+fn comments_are_found_outside_strings_in_either_quote() {
+    let build = "buildscript {\n  repositories { maven { url 'https://repo.example' } }\n  dependencies { classpath 'com.h2database:h2:2' }\n}\n\
+        /* runtimeOnly 'com.mysql:mysql-connector-j:8' */\n\
+        dependencies {\n  // runtimeOnly \"org.xerial:sqlite-jdbc:3\" isn't used\n  runtimeOnly 'org.postgresql:postgresql:42.7.3' // don't drop\n}\n";
+    assert_eq!(gradle(build), ["postgresql"]);
+    assert_eq!(
+        gradle("runtimeOnly \"org.postgresql:postgresql:42 // not a comment\"\n"),
+        ["postgresql"]
+    );
+}
+
+#[test]
+fn a_classpath_command_ends_with_its_statement() {
+    let cases = [
+        "buildscript { dependencies { classpath 'com.h2database:h2:2' } }; dependencies { runtimeOnly 'org.postgresql:postgresql:42' }\n",
+        "dependencies { classpath 'com.h2database:h2:2' }; dependencies { runtimeOnly 'org.postgresql:postgresql:42' }\n",
+        "classpath 'com.h2database:h2:2'; runtimeOnly 'org.postgresql:postgresql:42'\n",
+        "classpath files('a', 'b'), 'com.h2database:h2:2'\nruntimeOnly 'org.postgresql:postgresql:42'\n",
+    ];
+    for build in cases {
+        assert_eq!(gradle(build), ["postgresql"], "{build}");
+    }
+}

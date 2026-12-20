@@ -92,20 +92,6 @@ fn family(table: &[(&str, &'static str)], name: &str) -> Option<&'static str> {
     table.iter().find(|(known, _)| *known == name).map(|(_, family)| *family)
 }
 
-/// `text` without the spans from each `open` to its `close` (XML's and block comments).
-pub(super) fn without_blocks(text: &str, open: &str, close: &str) -> String {
-    let mut kept = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(start) = rest.find(open) {
-        kept.push_str(&rest[..start]);
-        rest = rest[start + open.len()..]
-            .find(close)
-            .map_or("", |end| &rest[start + open.len() + end + close.len()..]);
-    }
-    kept.push_str(rest);
-    kept
-}
-
 /// `text` with each line cut at `marker` outside a double-quoted string (`//` in Go, Gradle and Prisma).
 pub(super) fn without_line_comments(text: &str, marker: &str) -> String {
     text.lines().map(|line| cut(line, marker)).collect::<Vec<_>>().join("\n")

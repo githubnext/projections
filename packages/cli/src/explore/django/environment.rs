@@ -16,7 +16,7 @@ mod tests;
 use crate::environment::Step;
 use serde_json::{Value, json};
 use std::path::Path;
-use steps::{creates_venv, installs, keeps_venv, opaque, venv};
+use steps::{creates_venv, implicit_pipenv, installs, keeps_venv, opaque, venv};
 
 /// The interpreter of the virtual environment `venv` (from the project's root), as this platform lays it out.
 pub(super) fn interpreter(venv: &str) -> String {
@@ -37,12 +37,19 @@ pub(super) fn prepare(definition: &mut Value, root: &Path, files: &[String]) -> 
     let installing: Vec<(usize, &Step)> = steps.iter().enumerate().filter(|(_, step)| installs(&step.run)).collect();
     // Any of them may install the project's environment (another may only install tooling): the first locatable one,
     // unless a shell script explore doesn't read, which may install it, comes first.
-    if let Some(venv) = installing
+    if let Some((venv, step)) = installing
         .iter()
         .take_while(|(_, step)| !opaque(&step.run))
-        .find_map(|(at, step)| venv(step, &steps[..*at], root))
+        .find_map(|(at, step)| Some((venv(step, &steps[..*at], root)?, *step)))
     {
         definition["inputs"]["python"] = json!(interpreter(&venv));
+        // Not blocking: Pipenv uses that `.venv` unless an environment explore can't see came first.
+        if implicit_pipenv(step, root) {
+            return vec![json!({"kind": "configuration", "message": format!(
+                "Pipenv installs into the project's .venv because it exists, unless it already made an environment for this directory in its WORKON_HOME, which explore can't see: to be sure, set venv_in_project = true under [pipenv] in the Pipfile, or PIPENV_VENV_IN_PROJECT=1 in .env (step {})",
+                step.id
+            )})];
+        }
         return Vec::new();
     }
     if !installing.is_empty() {
@@ -109,12 +116,16 @@ fn proposed(files: &[String], root: &Path) -> Option<Vec<Value>> {
         } else {
             words(&["poetry", "install", "--no-root", "--no-interaction"])
         };
-        (install, vec!["poetry.lock".into(), "pyproject.toml".into()])
+        (install, vec!["poetry.lock".into(), "pyproject.toml".into(), "poetry.toml".into()])
     } else if has("Pipfile.lock") {
         if !keeps_venv("pipenv", root, crate::project::prefix()) {
             return None;
         }
-        (words(&["pipenv", "sync"]), vec!["Pipfile.lock".into()])
+        // Pipenv's own settings, in the `Pipfile` and the `.env` it loads, decide where it installs.
+        (
+            words(&["pipenv", "sync"]),
+            vec!["Pipfile.lock".into(), "Pipfile".into(), ".env".into()],
+        )
     } else if let Some(requirements) = requirements(files) {
         (
             words(&[interpreter, "-m", "pip", "install", "-r", requirements]),

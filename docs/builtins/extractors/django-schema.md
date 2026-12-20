@@ -51,8 +51,8 @@ uses a project's existing `.venv`, and pip runs as
   "format": "projections.environment",
   "version": 0,
   "prepare": [
-    {"id": "venv", "run": ["python3", "-m", "venv", ".venv"], "key": ["poetry.lock", "pyproject.toml"]},
-    {"id": "python", "run": ["poetry", "install", "--no-root", "--no-interaction"], "key": ["poetry.lock", "pyproject.toml"]}
+    {"id": "venv", "run": ["python3", "-m", "venv", ".venv"], "key": ["poetry.lock", "pyproject.toml", "poetry.toml"]},
+    {"id": "python", "run": ["poetry", "install", "--no-root", "--no-interaction"], "key": ["poetry.lock", "pyproject.toml", "poetry.toml"]}
   ]
 }
 ```
@@ -75,7 +75,8 @@ instead. For such a Poetry or Pipenv project it proposes no steps. It can't read
 your own Poetry configuration: if it sets `virtualenvs.in-project` to false, set
 `inputs.python`. Pipenv prefers an environment it made earlier for the same
 directory in its `WORKON_HOME` unless the `Pipfile` sets
-`[pipenv] venv_in_project = true`, so set that if you also run Pipenv there. A
+`[pipenv] venv_in_project = true` (or `.env` sets `PIPENV_VENV_IN_PROJECT=1`),
+so without one of those the proposal carries a non-blocking note saying so. A
 step that creates `.venv` and is already declared is reused, and a proposed step
 whose ID is taken gets another (`python-2`). A proposal whose settings explore
 can't find, or whose environment isn't declared yet, isn't adopted:

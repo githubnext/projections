@@ -17,6 +17,7 @@ use anyhow::{Context, Result, anyhow, ensure};
 use super::{ProcessOutput, Runner};
 use crate::supervision::Group;
 use program::found_from;
+pub(super) use program::has_directory;
 
 /// How long one Git command may run.
 pub(super) const GIT_TIMEOUT_MS: u64 = 30_000;

@@ -251,8 +251,18 @@ fn what_explore_proposes_once_declared_locates_the_interpreter() {
         std::fs::write(root.join(".github/projections/environment.json"), environment.to_string()).unwrap();
         let mut definition = json!({"inputs": {}});
         let needs = prepare(&mut definition, root, &files);
-        assert!(needs.is_empty(), "{files:?}: {needs:?}");
+        assert!(needs.iter().all(|need| need["blocking"] != true), "{files:?}: {needs:?}");
         assert_eq!(definition["inputs"]["python"], json!(interpreter(".venv")), "{files:?}");
+        // Pipenv without a setting of its own may reuse an environment in its WORKON_HOME, so a note says how to be sure.
+        let noted: Vec<&str> = needs.iter().filter_map(|need| need["message"].as_str()).collect();
+        if files.contains(&"Pipfile".to_owned()) {
+            assert!(matches!(noted.as_slice(), [note] if note.contains("WORKON_HOME")), "{needs:?}");
+            std::fs::write(root.join("Pipfile"), "[pipenv]\nvenv_in_project = true\n").unwrap();
+            let needs = prepare(&mut json!({"inputs": {}}), root, &files);
+            assert!(needs.is_empty(), "{needs:?}");
+        } else {
+            assert!(noted.is_empty(), "{files:?}: {needs:?}");
+        }
     }
 }
 
@@ -347,6 +357,27 @@ fn poetry_and_pipenv_install_into_the_project_s_venv_an_earlier_step_created() {
     assert_eq!(at(&["pipenv", "sync"], earlier), None);
     std::fs::write(root.join("Pipfile"), "[pipenv]\nvenv_in_project = true\n").unwrap();
     assert_eq!(at(&["pipenv", "sync"], earlier).as_deref(), Some(".venv"));
+    // Pipenv's order: `PIPENV_VENV_IN_PROJECT`, then `PIPENV_NO_VENV_IN_PROJECT`, from `.env`, then the `Pipfile`.
+    std::fs::write(root.join("Pipfile"), "[pipenv]\nvenv_in_project = false\n").unwrap();
+    for (dotenv, expected) in [
+        ("PIPENV_VENV_IN_PROJECT=1\nPIPENV_NO_VENV_IN_PROJECT=1\n", Some(".venv")),
+        ("PIPENV_NO_VENV_IN_PROJECT=0\n", Some(".venv")),
+        ("PIPENV_NO_VENV_IN_PROJECT=1\n", None),
+        ("PIPENV_VENV_IN_PROJECT=maybe\n", None),
+    ] {
+        std::fs::write(root.join(".env"), dotenv).unwrap();
+        assert_eq!(at(&["pipenv", "sync"], earlier).as_deref(), expected, "{dotenv:?}");
+    }
+    std::fs::remove_file(root.join(".env")).unwrap();
+    std::fs::write(root.join("Pipfile"), "").unwrap();
+    // Help, and Poetry's install of the project alone, install no dependencies.
+    for none in [
+        &["poetry", "install", "--help"][..],
+        &["poetry", "install", "--only-root"],
+        &["pipenv", "sync", "--help"],
+    ] {
+        assert!(!installs(&run(none)), "{none:?}");
+    }
     // A dry run installs nothing, and pip options passed on may install anywhere.
     assert_eq!(at(&["poetry", "install", "--dry-run"], earlier), None);
     assert_eq!(at(&["pipenv", "sync", "--extra-pip-args=--target vendor"], earlier), None);
@@ -383,7 +414,7 @@ fn proposed_steps_reuse_a_declared_venv_and_take_ids_no_declared_step_has() {
     assert_eq!(
         proposal,
         [
-            json!({"id": "python-2", "run": ["poetry", "install", "--no-root", "--no-interaction"], "key": ["poetry.lock", "pyproject.toml"]})
+            json!({"id": "python-2", "run": ["poetry", "install", "--no-root", "--no-interaction"], "key": ["poetry.lock", "pyproject.toml", "poetry.toml"]})
         ]
     );
     // Declared after them, it meets the need.

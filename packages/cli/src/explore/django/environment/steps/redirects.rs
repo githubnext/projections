@@ -2,7 +2,7 @@
 
 /// Variables that move where an installer installs. A step that names one, or has one passed in from outside, installs
 /// where explore can't tell.
-pub(super) const REDIRECTS: [&str; 16] = [
+pub(super) const REDIRECTS: [&str; 17] = [
     "UV_PROJECT_ENVIRONMENT",
     "UV_PYTHON",
     "UV_SYSTEM_PYTHON",
@@ -11,6 +11,7 @@ pub(super) const REDIRECTS: [&str; 16] = [
     "POETRY_VIRTUALENVS_IN_PROJECT",
     "POETRY_VIRTUALENVS_CREATE",
     "PIPENV_VENV_IN_PROJECT",
+    "PIPENV_NO_VENV_IN_PROJECT",
     "PIPENV_CUSTOM_VENV_NAME",
     "PIPENV_IGNORE_VIRTUALENVS",
     "PIPENV_PIPFILE",

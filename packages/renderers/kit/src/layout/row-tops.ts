@@ -9,11 +9,14 @@ import {pixelTolerance} from '../constants.js'
  * heights in one row sit at different levels; asking it for `elk.alignment` there reshapes the whole layout instead.
  * Cards share a layer when they are in the same container and their spans along the flow overlap. Each moves only
  * towards the layer's start, within the layer, so it stays clear of the routes between layers, and the ends of its
- * routes move with it: a last leg along the flow just gets longer, and one across it moves with its bend.
+ * routes move with it: a last leg along the flow just gets longer, and one across it moves with its bend. A layer whose
+ * cards would overlap one another or anything else in their container once moved keeps ELK's placement.
  */
 export function alignRowTops(result: ElkNode, cards: ReadonlySet<string>, direction: 'DOWN' | 'RIGHT'): void {
   const along = direction === 'DOWN' ? 'y' : 'x'
   const length = direction === 'DOWN' ? 'height' : 'width'
+  const across = along === 'y' ? 'x' : 'y'
+  const breadth = length === 'height' ? 'width' : 'height'
   const start = (node: ElkNode) => node[along] ?? 0
   const moved = new Map<string, number>()
   const owner = new Map<string, string>()
@@ -23,7 +26,18 @@ export function alignRowTops(result: ElkNode, cards: ReadonlySet<string>, direct
     let end = -Infinity
     const settle = () => {
       const top = Math.min(...layer.map(start))
-      for (const card of layer) if (start(card) - top > pixelTolerance) moved.set(card.id, start(card) - top)
+      const shifts = new Map(layer.filter(card => start(card) - top > pixelTolerance).map(card => [card, start(card) - top]))
+      const span = (child: ElkNode, axis: 'x' | 'y', size: 'width' | 'height') => {
+        const from = (child[axis] ?? 0) - (axis === along ? (shifts.get(child) ?? 0) : 0)
+        return [from, from + (child[size] ?? 0)] as const
+      }
+      const apart = (a: readonly [number, number], b: readonly [number, number]) =>
+        Math.min(a[1], b[1]) - Math.max(a[0], b[0]) <= pixelTolerance
+      const collides = (a: ElkNode, b: ElkNode) =>
+        !apart(span(a, along, length), span(b, along, length)) && !apart(span(a, across, breadth), span(b, across, breadth))
+      const siblings = node.children ?? []
+      if ([...shifts.keys()].some(card => siblings.some(other => other !== card && collides(card, other)))) return
+      for (const [card, shift] of shifts) moved.set(card.id, shift)
     }
     for (const card of placed) {
       if (layer.length && start(card) >= end - pixelTolerance) {
@@ -45,7 +59,6 @@ export function alignRowTops(result: ElkNode, cards: ReadonlySet<string>, direct
   visit(result)
   if (!moved.size) return
   const shiftOf = (id: string | undefined) => moved.get(owner.get(id ?? '') ?? id ?? '')
-  const across = along === 'y' ? 'x' : 'y'
   const shiftEnd = (end: Point, bend: Point | undefined, shift: number) => {
     // A last leg across the flow moves whole, with its bend; one along it just reaches the card where it now is.
     if (bend && Math.abs(end[along] - bend[along]) < pixelTolerance && Math.abs(end[across] - bend[across]) >= pixelTolerance) {

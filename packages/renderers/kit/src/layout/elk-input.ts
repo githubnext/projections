@@ -33,6 +33,8 @@ export interface ElkInput {
   /** Each child's boundary. */
   member: Map<string, string>
   hints: ReadonlyMap<string, Point>
+  /** The sizes of the cards in the reference layout the hints come from (see `GraphLayoutOptions.hintSizes`). */
+  hintSizes: ReadonlyMap<string, {width: number; height: number}>
   /**
    * Relationships placed, in an order independent of their IDs, with a block's relationships drawn as one: one from
    * each source to the block, one from the block to each target (see `routedAs`).
@@ -202,6 +204,7 @@ export function elkInput(nodes: readonly LayoutNode[], edges: readonly LayoutEdg
     groups,
     member,
     hints,
+    hintSizes: options.hintSizes ?? new Map(),
     placed,
     routedAs,
     blocked,

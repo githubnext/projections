@@ -13,7 +13,7 @@ framework-free (the comparison model, step timeline, staged motion, graph layout
 ### `alignedItems`
 
 ```ts
-alignedItems<T>(before: Array<T>, after: Array<T>, steps: Array<AlignStep>): Array<AlignedItem<T>>
+alignedItems<T>(before: ReadonlyArray<T>, after: ReadonlyArray<T>, steps: ReadonlyArray<AlignStep>): Array<AlignedItem<T>>
 ```
 
 An alignment's steps with their items (`AlignedItem`), for a caller that reads the items rather than their indices.
@@ -59,7 +59,7 @@ How `alignSequences` searches: its limits, which of several shortest alignments 
 ### `alignSequences`
 
 ```ts
-alignSequences<T>(before: Array<T>, after: Array<T>, key?: (item: T) => string, options?: AlignOptions): Alignment
+alignSequences<T>(before: ReadonlyArray<T>, after: ReadonlyArray<T>, key?: (item: T) => string, options?: AlignOptions): Alignment
 ```
 
 Aligns two sequences: the items both keep, in order, and the ones only `before` or only `after` has, by index, in
@@ -4961,7 +4961,7 @@ compare (`proseDiffMaxTokens`).
 ### `proseDiffPieces`
 
 ```ts
-proseDiffPieces(pieces: Array<ProsePiece>): ProseDiffResult
+proseDiffPieces(pieces: ReadonlyArray<ProsePiece>): ProseDiffResult
 ```
 
 A word diff of a passage in pieces (a passage diff's sentences, `PassageDiff`): an unchanged piece's words kept as
@@ -8397,14 +8397,15 @@ rest. Renders nothing when everything is shown.
 PassageDiff({ before, after, context, emphasis, paint }: { after: string; before?: string | undefined; context?: number; emphasis?: number; paint?: boolean }): Element
 ```
 
-A long prose passage that changed, drawn where it changed (the SDK's `passageDiff`): each run of changed sentences
-whole, with one unchanged sentence of context on each side (`context` sentences), and the unchanged sentences around
-them counted ("4 earlier sentences unchanged", "2 more sentences unchanged") rather than drawn or cut to an
-ellipsis. A light edit reads with its context as one passage, word by word, the edit compared on its own so its
-context is never marked (`proseDiffPieces`); a rewrite, where under
-half of the words survive, as the old sentences struck through, then the new ones, rather than interleaved. A
-sentence never ends inside inline code. A held pane draws its own revision's sentences. Without `before`, or when
-nothing changed, it is the passage as `Prose`. For a short passage, where every sentence fits, use `ProseDiff`.
+A long prose passage that changed, drawn where it changed (the SDK's `passageDiff`), as one paragraph: each run of
+changed sentences whole, with one unchanged sentence of context on each side (`context` sentences), and the
+unchanged sentences around them counted in the flow ("… 4 sentences unchanged …") rather than drawn. A light edit
+reads with its context word by word, the edit compared on its own so its context is never marked
+(`proseDiffPieces`); a rewrite, where under half of the words survive, as the old sentences struck through, then the
+new ones, rather than interleaved. Everything runs inline, one space apart, with no line break the passage doesn't
+have. A sentence never ends inside inline code. A held pane draws its own revision's sentences in the same
+paragraph. Without `before`, or when nothing changed, it is the passage as `Prose`. For a short passage, where every
+sentence fits, use `ProseDiff`.
 
 ### `PillItem`
 

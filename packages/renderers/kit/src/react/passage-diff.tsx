@@ -1,23 +1,22 @@
-// A changed passage of prose drawn where it changed (`PassageDiff`): the SDK's sentence-level `passageDiff`, its light
-// edits drawn word by word, each edit compared on its own (`proseDiffPieces`), and its rewrites as the old sentences, then the new ones.
-import {useMemo} from 'react'
+// A changed passage of prose drawn where it changed, as one paragraph (`PassageDiff`): the SDK's sentence-level
+// `passageDiff`, its light edits drawn word by word, each edit compared on its own (`proseDiffPieces`), and its rewrites
+// as the old sentences, then the new ones.
+import {Fragment, useMemo} from 'react'
 import {changedValue, contextAttribute, keyed, passageDiff, type PassageDiffResult} from '@githubnext/projections-renderer-sdk/presentation'
 import {Prose} from './components.js'
-import {Stack} from './layout-components.js'
 import {proseDiffPieces, type ProseDiffResult, type ProsePiece} from '../diff/prose-diff.js'
 import {DrawnProseDiff} from './prose-diff.js'
 import {useHeldPane} from './shell/frame.js'
-import {Text} from './type.js'
 import {ValueMark} from './value-mark.js'
 
 /** Where unchanged sentences not drawn are: before the first change, between two, or after the last. */
 type Where = 'earlier' | 'between' | 'later'
 
 /**
- * One line of a drawn passage diff: a count of unchanged sentences, a passage read word by word (its pieces, each
- * unchanged or a light edit, `proseDiffPieces`), or a rewrite.
+ * One stretch of a drawn passage diff, in reading order: a count of unchanged sentences, a passage read word by word
+ * (its pieces, each unchanged or a light edit, `proseDiffPieces`), or a rewrite. All of them run in one paragraph.
  */
-type Row =
+type Segment =
   | {kind: 'count'; count: number; where: Where}
   | {kind: 'words'; pieces: ProsePiece[]; diff: ProseDiffResult}
   | {kind: 'rewrite'; before: string; after: string}
@@ -34,63 +33,97 @@ function trimmed(pieces: ProsePiece[]): ProsePiece[] {
   })
 }
 
-/** A row's two wordings, whole. */
+/** A stretch's two wordings, whole. */
 const wording = (pieces: readonly ProsePiece[], side: 'before' | 'after') => pieces.map(piece => piece[side]).join('')
 
-/** The word before "sentences unchanged" for each place a count can be: "3 earlier sentences unchanged". */
-const countWords: Record<Where, string> = {earlier: ' earlier', between: '', later: ' more'}
-
-/** A count of unchanged sentences not drawn, in words: "1 sentence unchanged", "4 more sentences unchanged". */
-const unchanged = (count: number, where: Where) =>
-  `${String(count)}${countWords[where]} ${count === 1 ? 'sentence' : 'sentences'} unchanged`
+/** A count of unchanged sentences not drawn, as a marker in the paragraph: "… 1 sentence unchanged …". */
+const unchanged = (count: number) => `… ${String(count)} ${count === 1 ? 'sentence' : 'sentences'} unchanged …`
 
 /**
- * A passage diff as the lines it draws: each hunk's unchanged sentences and light edits read word by word as one
- * passage, kept as its pieces so only the edits are compared, each rewrite on its own, and the unchanged sentences
- * around the hunks counted.
+ * A passage diff as the stretches it draws, in reading order: each hunk's unchanged sentences and light edits read
+ * word by word as one passage, kept as its pieces so only the edits are compared, each rewrite on its own, and the
+ * unchanged sentences around the hunks counted.
  */
-function rows(diff: PassageDiffResult): Row[] {
-  const lines: Row[] = []
+function segments(diff: PassageDiffResult): Segment[] {
+  const drawn: Segment[] = []
   diff.hunks.forEach((hunk, index) => {
-    if (hunk.earlier > 0) lines.push({kind: 'count', count: hunk.earlier, where: index === 0 ? 'earlier' : 'between'})
+    if (hunk.earlier > 0) drawn.push({kind: 'count', count: hunk.earlier, where: index === 0 ? 'earlier' : 'between'})
     let pieces: ProsePiece[] = []
     const flush = () => {
       if (pieces.some(piece => piece.before.trim() || piece.after.trim())) {
-        const drawn = trimmed(pieces)
-        lines.push({kind: 'words', pieces: drawn, diff: proseDiffPieces(drawn)})
+        const words = trimmed(pieces)
+        drawn.push({kind: 'words', pieces: words, diff: proseDiffPieces(words)})
       }
       pieces = []
     }
     for (const part of hunk.parts) {
       if (part.op !== 'same' && part.rewrite) {
         flush()
-        lines.push({kind: 'rewrite', before: part.before.trim(), after: part.after.trim()})
+        drawn.push({kind: 'rewrite', before: part.before.trim(), after: part.after.trim()})
       } else {
         pieces.push({before: part.before, after: part.after, changed: part.op !== 'same'})
       }
     }
     flush()
   })
-  if (diff.later > 0) lines.push({kind: 'count', count: diff.later, where: 'later'})
-  return lines
+  if (diff.later > 0) drawn.push({kind: 'count', count: diff.later, where: 'later'})
+  return drawn
 }
 
-/** A row's key: what it draws, so it stays with its line as others come and go. */
-function rowKey(row: Row): string {
-  if (row.kind === 'count') return `count:${row.where}:${String(row.count)}`
-  if (row.kind === 'words') return `words:${wording(row.pieces, 'before')}:${wording(row.pieces, 'after')}`
-  return `rewrite:${row.before}:${row.after}`
+/** A stretch's key: what it draws, so it stays with its words as others come and go. */
+function segmentKey(segment: Segment): string {
+  if (segment.kind === 'count') return `count:${segment.where}:${String(segment.count)}`
+  if (segment.kind === 'words') return `words:${wording(segment.pieces, 'before')}:${wording(segment.pieces, 'after')}`
+  return `rewrite:${segment.before}:${segment.after}`
+}
+
+/** How the changed words are marked: painted in their hues or not, and how strongly. */
+interface Marks {
+  paint: boolean
+  emphasis?: number
+}
+
+/** A rewrite in the paragraph: the old sentences struck through, then the new ones; a held pane, its own side's. */
+function Rewrite({segment, marks}: {segment: Extract<Segment, {kind: 'rewrite'}>; marks: Marks}) {
+  const pane = useHeldPane()
+  const sides = (pane ? [pane] : (['before', 'after'] as const)).filter(side => segment[side])
+  return (
+    <span className="pk-passage-rewrite" {...(pane ? {} : changedValue)}>
+      {sides.map((side, index) => (
+        <Fragment key={side}>
+          {index > 0 && ' '}
+          <ValueMark change={side === 'before' ? 'removed' : 'added'} sign={false} {...marks}>
+            <Prose>{segment[side]}</Prose>
+          </ValueMark>
+        </Fragment>
+      ))}
+    </span>
+  )
+}
+
+/** One stretch of the paragraph, drawn inline. */
+function DrawnSegment({segment, marks}: {segment: Segment; marks: Marks}) {
+  if (segment.kind === 'count') {
+    return (
+      <span className="pk-passage-unchanged" {...{[contextAttribute]: ''}}>
+        {unchanged(segment.count)}
+      </span>
+    )
+  }
+  if (segment.kind === 'words') return <DrawnProseDiff diff={segment.diff} {...marks} />
+  return <Rewrite segment={segment} marks={marks} />
 }
 
 /**
- * A long prose passage that changed, drawn where it changed (the SDK's `passageDiff`): each run of changed sentences
- * whole, with one unchanged sentence of context on each side (`context` sentences), and the unchanged sentences around
- * them counted ("4 earlier sentences unchanged", "2 more sentences unchanged") rather than drawn or cut to an
- * ellipsis. A light edit reads with its context as one passage, word by word, the edit compared on its own so its
- * context is never marked (`proseDiffPieces`); a rewrite, where under
- * half of the words survive, as the old sentences struck through, then the new ones, rather than interleaved. A
- * sentence never ends inside inline code. A held pane draws its own revision's sentences. Without `before`, or when
- * nothing changed, it is the passage as `Prose`. For a short passage, where every sentence fits, use `ProseDiff`.
+ * A long prose passage that changed, drawn where it changed (the SDK's `passageDiff`), as one paragraph: each run of
+ * changed sentences whole, with one unchanged sentence of context on each side (`context` sentences), and the
+ * unchanged sentences around them counted in the flow ("… 4 sentences unchanged …") rather than drawn. A light edit
+ * reads with its context word by word, the edit compared on its own so its context is never marked
+ * (`proseDiffPieces`); a rewrite, where under half of the words survive, as the old sentences struck through, then the
+ * new ones, rather than interleaved. Everything runs inline, one space apart, with no line break the passage doesn't
+ * have. A sentence never ends inside inline code. A held pane draws its own revision's sentences in the same
+ * paragraph. Without `before`, or when nothing changed, it is the passage as `Prose`. For a short passage, where every
+ * sentence fits, use `ProseDiff`.
  */
 export function PassageDiff({
   before,
@@ -107,48 +140,21 @@ export function PassageDiff({
   /** Paints the changed words in their hues (the default); `false` marks them by their strike and words alone. */
   paint?: boolean
 }) {
-  const pane = useHeldPane()
   const drawn = useMemo(() => {
     if (before === undefined || before === after) return undefined
     const diff = passageDiff(before, after, context === undefined ? {} : {context})
-    return diff.hunks.length ? rows(diff) : undefined
+    return diff.hunks.length ? segments(diff) : undefined
   }, [before, after, context])
   if (!drawn) return <Prose>{after}</Prose>
-  const marks = {paint, ...(emphasis !== undefined ? {emphasis} : {})}
+  const marks: Marks = {paint, ...(emphasis !== undefined ? {emphasis} : {})}
   return (
-    <Stack gap={1}>
-      {keyed(drawn, rowKey).map(([key, row]) => {
-        if (row.kind === 'count') {
-          return (
-            <span key={key} {...{[contextAttribute]: ''}}>
-              <Text variant="meta">{unchanged(row.count, row.where)}</Text>
-            </span>
-          )
-        }
-        // Each row one element, so the stack lays out rows, not the runs and code spans a row's text is drawn in.
-        if (row.kind === 'words') {
-          return (
-            <span key={key} className="pk-passage-words">
-              <DrawnProseDiff diff={row.diff} {...marks} />
-            </span>
-          )
-        }
-        // A rewrite: the old sentences struck through, then the new ones; a held pane, its own side's.
-        const sides = pane ? [pane] : (['before', 'after'] as const)
-        return (
-          <span key={key} className="pk-passage-rewrite" {...(pane ? {} : changedValue)}>
-            {sides.map(side =>
-              row[side] ? (
-                <span key={side}>
-                  <ValueMark change={side === 'before' ? 'removed' : 'added'} sign={false} {...marks}>
-                    <Prose>{row[side]}</Prose>
-                  </ValueMark>
-                </span>
-              ) : null,
-            )}
-          </span>
-        )
-      })}
-    </Stack>
+    <span className="pk-passage">
+      {keyed(drawn, segmentKey).map(([key, segment], index) => (
+        <Fragment key={key}>
+          {index > 0 && ' '}
+          <DrawnSegment segment={segment} marks={marks} />
+        </Fragment>
+      ))}
+    </span>
   )
 }

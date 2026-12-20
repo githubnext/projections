@@ -197,16 +197,20 @@ or a rewrite, for drawing in SVG or elsewhere.
 
 A long passage (a page of instructions, a policy) that changed in a place or two
 is a `PassageDiff`: `<PassageDiff before={was} after={now} />`. It compares the
-passages sentence by sentence and draws only where they changed:
+passages sentence by sentence and draws only where they changed, as one
+paragraph:
 
 - **Changed sentences whole.** Each run of changed sentences is drawn whole,
   with one unchanged sentence of context on each side (`context` sets how many).
-- **Counts, not ellipses.** The unchanged sentences around them are counted: "4
-  earlier sentences unchanged", "1 sentence unchanged", "2 more sentences
-  unchanged". A sentence never ends inside inline code.
-- **Light edits and rewrites.** A light edit reads with its context as one
-  passage, word by word (`ProseDiff`). A rewrite, where under half of the words
-  survive, reads as the old sentences struck through, then the new ones.
+- **One paragraph.** Context, light edits and rewrites run inline in one text
+  flow, one space apart, with no line break the passage doesn't have. The held
+  Before and After panes read the same way, each with its own side's sentences.
+- **Counts in the flow.** The unchanged sentences left out are counted where
+  they would be, as a muted marker in the paragraph: "… 4 sentences unchanged
+  …", "… 1 sentence unchanged …". A sentence never ends inside inline code.
+- **Light edits and rewrites.** A light edit reads with its context word by word
+  (`ProseDiff`). A rewrite, where under half of the words survive, reads as the
+  old sentences struck through, followed inline by the new ones.
 
 `passageDiff(before, after)` returns the same as structured hunks (context,
 changes, a `rewrite` flag and the unchanged counts) for drawing elsewhere.

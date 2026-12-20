@@ -341,7 +341,8 @@ accept token scale steps rather than raw lengths or colors—this is how
   with IDs, `presence`, and in diff mode `mark` and `changeText`. An item whose
   children are blocks (a `Stack` of lines) is padded inside its tint.
 - `Facts`, `ValueList` (changes marked inline), `ProseDiff` (a passage as a word
-  diff) and `PassageDiff` (a long passage, where it changed): see
+  diff) and `PassageDiff` (a long passage, drawn where it changed as one
+  paragraph): see
   [Renderer kit: type and values](renderer-kit-type.md#facts-and-value-lists).
 - `MatrixGrid` renders a two-axis table with row and column headings along the
   edges so cells don't repeat them; see

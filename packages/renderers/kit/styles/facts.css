@@ -153,11 +153,13 @@
 .pk .pk-value-sign[data-paint='false'] {
   color: var(--muted);
 }
-/* A passage diff's rewrite (`PassageDiff`): the old sentences struck through, then the new ones, each on its own lines. */
-.pk .pk-passage-rewrite {
-  display: flex;
-  flex-direction: column;
-  gap: var(--projections-space-1);
+/*
+ * A passage diff's count of unchanged sentences (`PassageDiff`), a muted marker in the paragraph's flow ("… 3 sentences
+ * unchanged …"): it wraps as a whole, so the marker never splits across two lines.
+ */
+.pk .pk-passage-unchanged {
+  color: var(--muted);
+  white-space: nowrap;
 }
 /*
  * A sign that grows on the progress clock (`ValueItem.sign`, `stepSigns`, as a `Chip`'s): the item is the growing mark

@@ -867,6 +867,70 @@ function stageWords(value) {
   const words = raised.get(value)
   return typeof words === 'string' ? words : void 0
 }
+// src/extractor/own-words.ts
+/** An error's cause, or none when it can't be read: the chain ends there. */
+function causeOf(thrown) {
+  try {
+    return isError(thrown) ? thrown.cause : void 0
+  } catch {
+    return
+  }
+}
+/**
+ * What a thrown value says, for `'messages'` summaries: an error's message, a string itself, a number or the like as
+ * written, anything else as JSON; nothing for a value that can't be read.
+ */
+function messageOf(thrown) {
+  try {
+    if (isError(thrown)) return errorMessage(thrown)
+    if (typeof thrown === 'string') return thrown
+    if (typeof thrown === 'number' || typeof thrown === 'boolean' || typeof thrown === 'bigint') return `${thrown}`
+    if (typeof thrown === 'symbol' || typeof thrown === 'function') return String(thrown)
+    const text = JSON.stringify(thrown)
+    return typeof text === 'string' ? text : ''
+  } catch {
+    return ''
+  }
+}
+/** What may separate a message's own words from its cause's message it repeats: white space and these marks. */
+const SEPARATOR = /[\s:;,-]/u
+/** The separators, and an opening parenthesis, that end a message's own words before a tool's whole message. */
+const TRAILING_BEFORE_TOOL = /[\s:;,(-]+$/u
+/** The separators that end a message's own words. */
+const TRAILING_SEPARATORS = /[\s:;,-]+$/u
+/**
+ * `message` without its cause's message when it ends with it whole, after nothing or a separator (white space, `:`,
+ * `;`, `,` or `-`): the chain says it next. What's left loses its trailing separators, and says nothing when none of it
+ * remains. Words that only end as the cause's message does are the author's own.
+ */
+function ownWords(message, cause) {
+  const said = cause === void 0 || cause === null ? '' : messageOf(cause).trim()
+  if (!said || !message.endsWith(said)) return message
+  const before = message.slice(0, -said.length)
+  return before === '' || SEPARATOR.test(before.at(-1) ?? '') ? before.replace(TRAILING_SEPARATORS, '') : message
+}
+/** The whole message of the first tool the SDK's runner ran in `error`'s chain of causes, which ends with what it wrote. */
+function toolMessageIn(error) {
+  const visited = /* @__PURE__ */ new Set()
+  for (let at = error, depth = 0; at !== void 0 && at !== null && depth < 16 && !visited.has(at); depth++) {
+    visited.add(at)
+    if (toolWords(at) !== void 0) return messageOf(at).trim()
+    at = causeOf(at)
+  }
+  return ''
+}
+/**
+ * `message` without `whole`, a failed tool's whole message: cut back to where it starts, at the message's start or after
+ * `: ` or `(`, wherever it does, then without trailing separators. A message that quotes only part of what the tool
+ * wrote is the author's own text.
+ */
+function withoutTool(message, whole) {
+  for (let at = whole ? message.indexOf(whole) : -1; at >= 0; at = message.indexOf(whole, at + 1)) {
+    const before = message.slice(0, at)
+    if (before === '' || before.endsWith(': ') || before.endsWith('(')) return before.replace(TRAILING_BEFORE_TOOL, '')
+  }
+  return message
+}
 // src/extractor/failure.ts
 /**
  * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
@@ -884,14 +948,6 @@ function bounded(text) {
 /** `summary` led by `purpose`, the author's words for what the extractor was doing, when there is one; bounded. */
 function led(purpose, summary) {
   return bounded(purpose === void 0 ? summary : `${purpose} failed: ${summary}`)
-}
-/** An error's cause, or none when it can't be read: the chain ends there. */
-function causeOf(thrown) {
-  try {
-    return isError(thrown) ? thrown.cause : void 0
-  } catch {
-    return
-  }
 }
 /** The error types JavaScript itself defines, which a failure's summary may name. */
 const BUILT_IN_ERRORS = [TypeError, RangeError, SyntaxError, ReferenceError, EvalError, URIError, AggregateError]
@@ -919,43 +975,13 @@ function setSummaries(chosen) {
   shared.summaries = chosen
 }
 /**
- * What a thrown value says, for `'messages'` summaries: an error's message, a string itself, a number or the like as
- * written, anything else as JSON; nothing for a value that can't be read.
- */
-function messageOf(thrown) {
-  try {
-    if (isError(thrown)) return errorMessage(thrown)
-    if (typeof thrown === 'string') return thrown
-    if (typeof thrown === 'number' || typeof thrown === 'boolean' || typeof thrown === 'bigint') return `${thrown}`
-    if (typeof thrown === 'symbol' || typeof thrown === 'function') return String(thrown)
-    const text = JSON.stringify(thrown)
-    return typeof text === 'string' ? text : ''
-  } catch {
-    return ''
-  }
-}
-/** What may separate a message's own words from its cause's message it repeats: white space and these marks. */
-const SEPARATOR = /[\s:;,-]/u
-/** The separators that end a message's own words. */
-const TRAILING_SEPARATORS = /[\s:;,-]+$/u
-/**
- * `message` without its cause's message when it ends with it whole, after nothing or a separator (white space, `:`,
- * `;`, `,` or `-`): the chain says it next. What's left loses its trailing separators, and says nothing when none of it
- * remains. Words that only end as the cause's message does are the author's own.
- */
-function ownWords(message, cause) {
-  const said = cause === void 0 || cause === null ? '' : messageOf(cause).trim()
-  if (!said || !message.endsWith(said)) return message
-  const before = message.slice(0, -said.length)
-  return before === '' || SEPARATOR.test(before.at(-1) ?? '') ? before.replace(TRAILING_SEPARATORS, '') : message
-}
-/**
  * A failure's summary, in the SDK's words alone: which stages failed (`stageWords`), outermost first, then how a failed
  * child process ended (`toolFailure`), else the error's type. Never a message: one could repeat what a tool was given or
  * wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole error and which the runner's
  * summary points to. Report a reason you want shared with `fail`.
  */
 function failureSummary(error, chosen = shared.summaries) {
+  const whole = chosen === 'messages' ? toolMessageIn(error) : ''
   const stages = []
   const said = []
   let type
@@ -969,7 +995,7 @@ function failureSummary(error, chosen = shared.summaries) {
     const cause = causeOf(at)
     if (stage === void 0) type ??= typeOf(at)
     else if (!stages.includes(stage)) stages.push(stage)
-    const words = stage ?? ownWords(messageOf(at).trim(), visited.has(cause) ? void 0 : cause)
+    const words = stage ?? withoutTool(ownWords(messageOf(at).trim(), visited.has(cause) ? void 0 : cause), whole)
     if (words && !said.includes(words)) said.push(words)
     at = cause
   }

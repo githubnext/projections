@@ -61,7 +61,7 @@ An explicit adapter overrides the conventions:
 | Input | Meaning |
 | --- | --- |
 | `project` | The project to build and examine; required for `dotnet-public-api`. Must stay inside the checkout. |
-| `assembly` | The application assembly. With `project` it defaults to the build's `$(TargetPath)` and is relative to the build's artifacts directory; without `project` it is a prebuilt assembly relative to the repository root. |
+| `assembly` | The application assembly. With `project` it defaults to the build's `$(TargetPath)` and is relative to the build's artifacts directory; without `project` it is a prebuilt assembly relative to the repository root, the extraction's subject: one a prepare step builds is declared in `execution.buildOutputs`, so the revision's listing holds it. |
 | `factoryType`, `factoryMethod` | An explicit adapter (both or neither); otherwise the conventions apply. |
 | `context` | `efcore-schema`: the `DbContext` (full or simple type name) when the application has several. |
 | `environment` | Conventions: the host environment (`DOTNET_ENVIRONMENT`/`ASPNETCORE_ENVIRONMENT`); default the granted variable, else `Development`, as `dotnet ef` uses. `Development` hosts can read your user secrets. |

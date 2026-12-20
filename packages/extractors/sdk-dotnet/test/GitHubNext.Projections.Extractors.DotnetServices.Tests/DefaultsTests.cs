@@ -34,6 +34,10 @@ public class DefaultsTests
         Assert.Equal(1.5, delays.Items![0].Value!.GetValue<double>());
         Assert.Equal("-Infinity", delays.Items[^1].Text);
         Assert.Null(retry.Named["Ceiling"].Items);
+        // Items are what Value holds, whoever builds the constant.
+        var built = new TypedConstant("System.Private.CoreLib:System.Int32[]", new JsonArray(new JsonObject { ["type"] = "System.Private.CoreLib:System.Int32", ["value"] = 4 }));
+        Assert.Equal(4, Assert.Single(built.Items!).Value!.GetValue<int>());
+        Assert.Null((built with { Value = "x" }).Items);
     }
 
     [Fact]
@@ -110,6 +114,19 @@ public class DefaultsTests
         Assert.Contains("Retries must be a string", Error(new JsonObject { ["Retries"] = 3 }), StringComparison.Ordinal);
         Assert.Contains("is a host setting", Error(new JsonObject { ["ENVIRONMENT"] = "Production" }), StringComparison.Ordinal);
         Assert.Contains("empty key", Error(new JsonObject { [""] = "x" }), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ALinkDrawnAgainIsDrawnOnce()
+    {
+        // An extension's stage draws the implementation link the built-in's stage draws after it.
+        var early = new Stage<ServicesContext>("early", context =>
+            context.Implementation(context.Registered.Single(registered => registered.Registration.Service == "A:A.IClock").Id, "A:A.Clock"));
+
+        var extraction = DotnetDi.Draw(Greeter(), DotnetDi.Defaults.Before(DotnetDi.StageImplementations, early));
+
+        Assert.Single(extraction.Relationships, relationship => relationship.Kind == DotnetDi.Implements && relationship.To == DotnetDi.ImplementationId("A:A.Clock"));
+        Assert.Equal(extraction.Relationships.Count, extraction.Relationships.Select(relationship => relationship.Id).Distinct().Count());
     }
 
     [Fact]

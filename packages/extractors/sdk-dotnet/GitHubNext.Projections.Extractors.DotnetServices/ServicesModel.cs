@@ -59,17 +59,7 @@ public sealed class ServicesModel
     private static AttributeUse Attribute(AttributeData attribute) =>
         new(attribute.Type, [.. attribute.Arguments.Select(Constant)], attribute.Named.ToDictionary(named => named.Key, named => Constant(named.Value), StringComparer.Ordinal));
 
-    private static TypedConstant Constant(Dotnet.Constant constant) => Constant(constant.Type, constant.Value);
-
-    /// <summary>A constant of <paramref name="type"/> and <paramref name="value"/>, an array's items decoded as constants too.</summary>
-    private static TypedConstant Constant(string type, JsonNode? value) => new(type, value?.DeepClone())
-    {
-        Items = value is JsonArray items
-            ? [.. items.Select(item => item is JsonObject { } element && element["type"] is JsonValue itemType
-                ? Constant(itemType.GetValue<string>(), element["value"])
-                : throw new FormatException($"An item of a {type} constant isn't a constant"))]
-            : null,
-    };
+    private static TypedConstant Constant(Dotnet.Constant constant) => new(constant.Type, constant.Value?.DeepClone());
 
     private static ConstructorParameter Parameter(Dotnet.Parameter parameter) =>
         new(parameter.Name, checked((int)parameter.Position), parameter.Optional, parameter.Key, parameter.Type, parameter.Definition, parameter.Collection);
@@ -243,8 +233,16 @@ public sealed record AttributeUse(string Type, IReadOnlyList<TypedConstant> Argu
 /// </param>
 public sealed record TypedConstant(string Type, JsonNode? Value)
 {
-    /// <summary>An array's items, each a constant, in order; null when it isn't an array.</summary>
-    public IReadOnlyList<TypedConstant>? Items { get; init; }
+    /// <summary>
+    /// An array's items, each a constant, in order, read from <see cref="Value"/>; null when it isn't an array.
+    /// </summary>
+    /// <exception cref="FormatException">An item isn't a constant (<c>{"type", "value"}</c>).</exception>
+    public IReadOnlyList<TypedConstant>? Items => Value is JsonArray items ? [.. items.Select(Item)] : null;
+
+    private TypedConstant Item(JsonNode? item) =>
+        item is JsonObject element && element["type"] is JsonValue type && type.TryGetValue<string>(out var name)
+            ? new TypedConstant(name, element["value"]?.DeepClone())
+            : throw new FormatException($"An item of a {Type} constant isn't a constant");
 
     /// <summary>Its value as a string, when it is one (a string, an enum's member name, a type's ID), else null.</summary>
     public string? Text => Value is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;

@@ -344,7 +344,14 @@ public sealed class ServicesContext
         Schema = DotnetDi.Schema,
         Vocabularies = [DotnetDi.Vocabulary],
         Entities = [.. _entities.OrderBy(entity => entity.Id, StringComparer.Ordinal).Select(Copy)],
-        Relationships = [.. _relationships.OrderBy(relationship => relationship.Id, StringComparer.Ordinal).Select(Copy)],
+        // A relationship drawn again (an extension's link before the stage that draws the same one) is drawn once: the first.
+        Relationships =
+        [
+            .. _relationships
+                .DistinctBy(relationship => relationship.Id, StringComparer.Ordinal)
+                .OrderBy(relationship => relationship.Id, StringComparer.Ordinal)
+                .Select(Copy),
+        ],
         Metadata = (JsonObject)Metadata.DeepClone(),
     };
 

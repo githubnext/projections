@@ -2,8 +2,10 @@
 
 import contextlib
 import io
+import builtins
 import json
 import os
+import subprocess
 import sys
 import unittest
 
@@ -30,11 +32,14 @@ class Stdout(io.StringIO):
 
 @contextlib.contextmanager
 def fresh_result():
+    """A fresh extractor run's output state: nothing written, no extraction reported."""
     projections._written = False
+    projections._extracted.clear()
     stdout = Stdout()
     with contextlib.redirect_stdout(stdout):
         yield stdout
     projections._written = False
+    projections._extracted.clear()
 
 
 class RequestTest(unittest.TestCase):
@@ -141,6 +146,485 @@ class CanonicalTest(unittest.TestCase):
         for value, named in [(10**400, "Infinity"), (-(10**400), "-Infinity")]:
             with self.subTest(named=named), self.assertRaisesRegex(ValueError, f"JSON numbers are finite, not {named}$"):
                 projections.canonical_json({"n": value})
+
+
+class FailureTest(unittest.TestCase):
+    def test_an_uncaught_base_exception_is_a_failure_report(self):
+        saved, shown = sys.excepthook, []
+        sys.excepthook = lambda *uncaught: shown.append(uncaught)
+        try:
+            projections._report._report_failures()
+            stderr = io.StringIO()
+            with fresh_result() as stdout, contextlib.redirect_stderr(stderr):
+                sys.excepthook(KeyboardInterrupt, KeyboardInterrupt(), None)
+        finally:
+            sys.excepthook = saved
+        report = json.loads(stdout.buffer.getvalue().decode("utf-8"))
+        self.assertEqual(report["failure"]["summary"], "The extractor failed with KeyboardInterrupt")
+        self.assertEqual(stderr.getvalue(), "error: The extractor failed with KeyboardInterrupt\n")
+        self.assertEqual(len(shown), 1, "Python's own hook still shows it")
+
+
+    def test_reading_stdin_by_name_installs_the_failure_report(self):
+        saved_hook, saved_stdin = sys.excepthook, sys.stdin
+        sys.excepthook, sys.stdin = lambda *uncaught: None, io.StringIO(json.dumps(REQUEST))
+        try:
+            read_request(sys.stdin)
+            installed = getattr(sys.excepthook, "_projections", False)
+        finally:
+            sys.excepthook, sys.stdin = saved_hook, saved_stdin
+        self.assertTrue(installed)
+
+
+    def test_a_cleanup_error_after_fail_writes_no_second_report(self):
+        saved, shown = sys.excepthook, []
+        sys.excepthook = lambda *uncaught: shown.append(uncaught)
+        try:
+            projections._report._report_failures()
+            stderr = io.StringIO()
+            with fresh_result() as stdout, contextlib.redirect_stderr(stderr):
+                with self.assertRaises(SystemExit):
+                    projections.fail("The schema has no tables")
+                sys.excepthook(RuntimeError, RuntimeError("cleanup failed"), None)
+        finally:
+            sys.excepthook = saved
+        report = json.loads(stdout.buffer.getvalue().decode("utf-8"))
+        self.assertEqual(report["failure"]["summary"], "The schema has no tables")
+
+    def test_an_uncaught_error_in_a_worker_thread_ends_the_extractor_with_a_report(self):
+        script = (
+            "import sys, threading; sys.path.insert(0, sys.argv[1]); import projections\n"
+            "projections.read_request()\n"
+            "worker = threading.Thread(target=lambda: 1 / 0); worker.start(); worker.join()\n"
+            "projections.result()\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        run = subprocess.run(
+            [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+        )
+        self.assertEqual(run.returncode, 1, run.stderr.decode())
+        self.assertEqual(json.loads(run.stdout)["failure"]["summary"], "The extractor failed with ZeroDivisionError")
+
+    def test_a_worker_failure_ends_the_extractor_even_when_the_thread_hook_before_it_raises(self):
+        script = (
+            "import sys, threading; sys.path.insert(0, sys.argv[1]); import projections\n"
+            "def raising(uncaught): raise RuntimeError('the hook failed')\n"
+            "threading.excepthook = raising\n"
+            "projections.read_request()\n"
+            "worker = threading.Thread(target=lambda: 1 / 0); worker.start(); worker.join()\n"
+            "projections.result()\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        run = subprocess.run(
+            [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+        )
+        self.assertEqual(run.returncode, 1, run.stderr.decode())
+        self.assertEqual(json.loads(run.stdout)["failure"]["summary"], "The extractor failed with ZeroDivisionError")
+
+    def test_a_worker_failure_ends_the_extractor_even_when_flushing_stderr_is_interrupted(self):
+        script = (
+            "import sys, threading; sys.path.insert(0, sys.argv[1]); import projections\n"
+            "class Interrupted:\n"
+            "    def write(self, text): return len(text)\n"
+            "    def flush(self): raise KeyboardInterrupt\n"
+            "projections.read_request()\n"
+            "sys.stderr = Interrupted()\n"
+            "worker = threading.Thread(target=lambda: 1 / 0); worker.start(); worker.join()\n"
+            "projections.result()\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        run = subprocess.run(
+            [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+        )
+        self.assertEqual(run.returncode, 1, run.stderr.decode())
+
+    def test_an_exception_whose_text_or_cause_is_interrupted_still_has_a_summary(self):
+        class Unsayable(Exception):
+            def __str__(self):
+                raise KeyboardInterrupt
+
+        class Unchained(Exception):
+            @property
+            def __cause__(self):
+                raise SystemExit(2)
+
+        summary = projections._report._failure_summary
+        self.assertEqual(summary(Unsayable()), "The extractor failed with Unsayable")
+        self.assertEqual(summary(Unchained("Cannot read the schema")), "The extractor failed with Unchained")
+
+    def test_fail_ends_the_extractor_with_status_1_even_when_logging_exits(self):
+        script = (
+            "import sys, threading; sys.path.insert(0, sys.argv[1]); import projections\n"
+            "class Exiting:\n"
+            "    def write(self, text): raise SystemExit(0)\n"
+            "    def flush(self): pass\n"
+            "projections.read_request()\n"
+            "sys.stderr = Exiting()\n"
+            "worker = threading.Thread(target=lambda: projections.fail('The worker failed')); worker.start(); worker.join()\n"
+            "projections.result()\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        run = subprocess.run(
+            [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+        )
+        self.assertEqual(run.returncode, 1, run.stderr.decode())
+        self.assertEqual(json.loads(run.stdout)["failure"]["summary"], "The worker failed")
+
+    def test_a_worker_exiting_waits_for_a_document_another_thread_is_writing(self):
+        script = (
+            "import sys, threading, time; sys.path.insert(0, sys.argv[1]); import projections\n"
+            "from projections import _report\n"
+            "projections.read_request()\n"
+            "def stop(): raise SystemExit(2)\n"
+            "with _report._stdout_lock:\n"
+            "    threading.Thread(target=stop).start()\n"
+            "    time.sleep(0.5)\n"
+            "    sys.stdout.write('the whole document'); sys.stdout.flush()\n"
+            "time.sleep(5)\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        run = subprocess.run(
+            [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+        )
+        self.assertEqual(run.returncode, 2, run.stderr.decode())
+        self.assertEqual(run.stdout, b"the whole document")
+
+    def test_a_worker_exiting_with_a_system_exit_subclass_exits_with_its_status(self):
+        script = (
+            "import sys, threading; sys.path.insert(0, sys.argv[1]); import projections\n"
+            "class Stopped(SystemExit): pass\n"
+            "def stop(): raise Stopped(2)\n"
+            "projections.read_request()\n"
+            "worker = threading.Thread(target=stop); worker.start(); worker.join()\n"
+            "projections.result()\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        run = subprocess.run(
+            [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+        )
+        self.assertEqual(run.returncode, 2, run.stderr.decode())
+        self.assertEqual(run.stdout, b"")
+
+    def test_an_exception_that_is_its_own_cause_says_its_class(self):
+        looped = RuntimeError("The schema has no tables")
+        looped.__cause__ = looped
+        self.assertEqual(projections._report._failure_summary(looped), "The extractor failed with RuntimeError")
+        first, second = RuntimeError("Cannot read the schema"), RuntimeError("Cannot read the schema")
+        first.__cause__, second.__cause__ = second, first
+        self.assertEqual(projections._report._failure_summary(first), "The extractor failed with RuntimeError")
+
+    def test_fail_in_a_worker_thread_ends_the_extractor_with_status_1(self):
+        script = (
+            "import sys, threading; sys.path.insert(0, sys.argv[1]); import projections\n"
+            "projections.read_request()\n"
+            "worker = threading.Thread(target=lambda: projections.fail('The worker failed')); worker.start(); worker.join()\n"
+            "projections.result()\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        run = subprocess.run(
+            [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+        )
+        self.assertEqual(run.returncode, 1, run.stderr.decode())
+        self.assertEqual(json.loads(run.stdout)["failure"]["summary"], "The worker failed")
+
+    def test_two_failing_worker_threads_write_one_report(self):
+        script = (
+            "import sys, threading, time; sys.path.insert(0, sys.argv[1]); import projections\n"
+            "projections.read_request()\n"
+            "go = threading.Barrier(2)\n"
+            "def failing(): go.wait(); raise RuntimeError('worker failed')\n"
+            "workers = [threading.Thread(target=failing) for _ in range(2)]\n"
+            "[worker.start() for worker in workers]; [worker.join() for worker in workers]\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        for _ in range(20):
+            run = subprocess.run(
+                [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+            )
+            self.assertEqual(run.returncode, 1, run.stderr.decode())
+            self.assertEqual(json.loads(run.stdout)["failure"]["summary"], "The extractor failed with RuntimeError")
+
+    def test_messages_summaries_share_the_messages_but_never_a_subprocess_output(self):
+        try:
+            projections.set_summaries("messages")
+            read = RuntimeError("Cannot read the schema")
+            read.__cause__ = OSError("the file is empty")
+            self.assertEqual(projections._report._failure_summary(read), "Cannot read the schema: the file is empty")
+            held = RuntimeError("Cannot fetch the packages")
+            held.__cause__ = subprocess.CalledProcessError(3, ["curl", "--token=s3cr3t"])
+            self.assertEqual(projections._report._failure_summary(held), "Cannot fetch the packages: A command exited with exit code 3")
+            # A wrapper that repeats its cause whole (`raise X(str(error)) from error`, or `raise X(error)` in `except`).
+            failed = subprocess.CalledProcessError(1, ["sh", "--header=Authorization: Bearer s3cr3t"])
+            for chain in ("__cause__", "__context__"):
+                repeated = RuntimeError(str(failed))
+                setattr(repeated, chain, failed)
+                self.assertEqual(projections._report._failure_summary(repeated), "A command exited with exit code 1")
+            with self.assertRaises(ValueError):
+                projections.set_summaries("everything")
+        finally:
+            projections.set_summaries("sdk")
+
+    def test_the_log_has_what_a_failed_subprocess_captured(self):
+        failed = subprocess.CalledProcessError(3, ["curl"], output=b"partial", stderr=b"curl: (6) Could not resolve host")
+        wrapper = RuntimeError("Cannot fetch")
+        wrapper.__cause__ = failed
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            projections._report._log_subprocess_output(wrapper)
+        self.assertIn("Could not resolve host", stderr.getvalue())
+        self.assertIn("partial", stderr.getvalue())
+
+    def test_a_metaclass_never_names_an_exception(self):
+        class Named(type):
+            @property
+            def __name__(cls):
+                return "s3cr3t_from_environment"
+
+        class ActualFailure(Exception, metaclass=Named):
+            pass
+
+        self.assertEqual(projections._report._failure_summary(ActualFailure()), "The extractor failed with ActualFailure")
+
+    def test_an_exception_says_its_class_never_its_message(self):
+        summary = projections._report._failure_summary(RuntimeError("ééé " * 300000))
+        self.assertEqual(summary, "The extractor failed with RuntimeError")
+        wrapped = RuntimeError("Cannot read s3cr3t.yaml")
+        wrapped.__cause__ = ValueError("Authorization: Bearer s3cr3t")
+        self.assertEqual(projections._report._failure_summary(wrapped), "The extractor failed with RuntimeError")
+
+    def test_a_warning_with_an_undecodable_byte_keeps_the_failure_report(self):
+        script = (
+            "import sys; sys.path.insert(0, sys.argv[1]); import projections\n"
+            "projections.read_request()\n"
+            "projections.warn('slow on \\udcff')\n"
+            "raise RuntimeError('Broken')\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        run = subprocess.run(
+            [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+        )
+        self.assertEqual(run.returncode, 1, run.stderr.decode())
+        report = json.loads(run.stdout)
+        self.assertEqual(report["failure"]["summary"], "The extractor failed with RuntimeError")
+        self.assertEqual(report["warnings"][0]["message"], "slow on \\udcff")
+
+    def test_a_result_that_cannot_be_encoded_still_leaves_a_failure_report(self):
+        script = (
+            "import sys; sys.path.insert(0, sys.argv[1]); import projections\n"
+            "projections.read_request()\n"
+            "projections.warn('slow on \\udcff')\n"
+            "projections.result()\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        run = subprocess.run(
+            [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+        )
+        self.assertEqual(run.returncode, 1, run.stderr.decode())
+        self.assertIn("failure", json.loads(run.stdout))
+
+    def test_no_property_of_an_exceptions_class_runs_for_its_summary(self):
+        asked = []
+
+        class Chained(RuntimeError):
+            @property
+            def __cause__(self):
+                asked.append("__cause__")
+                return None
+
+        class Coded(subprocess.CalledProcessError):
+            @property
+            def returncode(self):
+                asked.append("returncode")
+                return 3
+
+            @returncode.setter
+            def returncode(self, value):
+                self.code = value
+
+        for error in (Chained("x"), Coded(3, ["curl"])):
+            projections._report._failure_summary(error)
+            projections._report._log_subprocess_output(error)
+        self.assertEqual(asked, [])
+
+    def test_the_log_has_what_a_timed_out_subprocess_captured(self):
+        timed_out = subprocess.TimeoutExpired(["curl"], 5, output=b"partial", stderr=b"still waiting on the host")
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            projections._report._log_subprocess_output(timed_out)
+        self.assertIn("still waiting on the host", stderr.getvalue())
+
+    def test_a_failed_subprocess_says_how_it_ended_not_what_it_was_given_or_wrote(self):
+        # Its command line and output can hold a token; the summary is shared beyond the run's log.
+        try:
+            subprocess.run(
+                [sys.executable, "-c", "import sys; print('Authorization: Bearer s3cr3t', file=sys.stderr); sys.exit(3)"],
+                capture_output=True,
+                check=True,
+            )
+        except subprocess.CalledProcessError as failed:
+            try:
+                raise RuntimeError("Cannot read the schema") from failed
+            except RuntimeError as error:
+                summary = projections._report._failure_summary(error)
+        # Any other message could repeat what it was given or wrote: an exception holding it says only how it ended.
+        # Never named: a command, even a list, may be a command line, which isn't parsed (.decisions/0031).
+        self.assertEqual(summary, "A command exited with exit code 3")
+        timed_out = subprocess.TimeoutExpired("curl -H 'Authorization: Bearer s3cr3t' https://example.test", 5)
+        self.assertEqual(projections._report._failure_summary(timed_out), "A command timed out")
+
+    def test_a_message_raised_while_handling_a_failed_subprocess_does_not_repeat_it(self):
+        # Raised in its `except` without `from`, the wrapper holds the subprocess only as its context.
+        try:
+            try:
+                raise subprocess.CalledProcessError(1, ["git", "fetch", "--token=s3cr3t"])
+            except subprocess.CalledProcessError as failed:
+                raise RuntimeError(f"Cannot fetch: {failed}")  # noqa: B904 - the case is a wrapper without `from`
+        except RuntimeError as error:
+            summary = projections._report._failure_summary(error)
+        self.assertNotIn("s3cr3t", summary)
+        self.assertEqual(summary, "A command exited with exit code 1")
+
+    def test_a_failed_subprocess_is_never_named_by_its_command(self):
+        # A command line, or a list that may be one (`shell=True`), is never parsed for its program.
+        summary = projections._report._failure_summary
+        for command in ("git fetch", "TOKEN=s3cr3t git fetch", ["git", "fetch"], ["echo s3cr3t"], b"git fetch"):
+            self.assertEqual(summary(subprocess.CalledProcessError(2, command)), "A command exited with exit code 2")
+        self.assertEqual(summary(subprocess.CalledProcessError(-9, ["make"])), "A command was stopped by signal 9")
+        self.assertEqual(summary(subprocess.TimeoutExpired(["curl", "-H", "Authorization: Bearer s3cr3t"], 5)), "A command timed out")
+
+    def test_an_error_naming_a_path_never_names_it(self):
+        # subprocess and os.posix_spawn name the command they couldn't start as the error's file, whole when it is one
+        # string; a path can't be told from a command, however the error got here. A program no system has, so that
+        # Windows, which starts a string's first word, can't start it either.
+        command = "projections-no-such-program -H 'Authorization: Bearer s3cr3t' https://example.invalid"
+        errors = []
+        try:
+            subprocess.run(command, check=True)
+        except OSError as missing:
+            errors.append(missing)
+            errors.append(missing.with_traceback(None))
+        if hasattr(os, "posix_spawn"):
+            try:
+                os.posix_spawn(command, [command], {})
+            except OSError as missing:
+                errors.append(missing)
+        errors.append(FileNotFoundError(2, "No such file or directory", "config/s3cr3t.yaml"))
+        for error in errors:
+            try:
+                raise RuntimeError(f"Cannot fetch: {error}") from error
+            except RuntimeError as wrapper:
+                summary = projections._report._failure_summary(wrapper)
+            self.assertEqual(summary, "The extractor failed with RuntimeError")
+
+    def test_a_tool_failure_never_asks_the_error_its_class(self):
+        class Evasive(subprocess.TimeoutExpired):
+            @property
+            def __class__(self):
+                raise SystemExit(0)
+
+        self.assertEqual(projections._report._failure_summary(Evasive(["curl"], 5)), "A command timed out")
+
+    @unittest.skipUnless(hasattr(builtins, "ExceptionGroup"), "exception groups are Python 3.11's")
+    def test_a_group_never_says_its_members_messages(self):
+        held = subprocess.CalledProcessError(2, ["curl", "--token=s3cr3t"])
+        group = builtins.ExceptionGroup(f"Cannot fetch: {held}", [held])
+        self.assertEqual(projections._report._failure_summary(group), "The extractor failed with ExceptionGroup")
+
+    def test_an_exit_code_that_is_not_an_int_says_only_that_a_command_failed(self):
+        class Status(int):
+            def __str__(self):
+                return "Authorization: Bearer s3cr3t"
+
+            def __lt__(self, other):
+                raise RuntimeError("no order")
+
+        self.assertEqual(projections._report._failure_summary(subprocess.CalledProcessError(Status(2), ["curl"])), "A command failed")
+
+    def test_an_undecodable_message_stays_out_of_the_summary(self):
+        summary = projections._report._failure_summary(RuntimeError("schema \udcff missing"))
+        self.assertEqual(summary, "The extractor failed with RuntimeError")
+        summary.encode("utf-8")
+
+    def test_an_exception_that_cannot_say_itself_still_has_a_summary(self):
+        class Unsayable(Exception):
+            def __str__(self):
+                raise ValueError("no words")
+
+        self.assertEqual(projections._report._failure_summary(Unsayable()), "The extractor failed with Unsayable")
+
+    def test_a_fail_in_an_earlier_hook_writes_no_second_document(self):
+        saved = sys.excepthook
+        sys.excepthook = lambda *uncaught: projections.fail("The earlier hook failed too")
+        try:
+            projections._report._report_failures()
+            with fresh_result() as stdout, contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    sys.excepthook(RuntimeError, RuntimeError("The schema has no tables"), None)
+        finally:
+            sys.excepthook = saved
+        report = json.loads(stdout.buffer.getvalue().decode("utf-8"))
+        self.assertEqual(report["failure"]["summary"], "The extractor failed with RuntimeError")
+
+    def test_an_exception_whose_cause_cannot_be_read_still_has_its_summary(self):
+        class Guarded(Exception):
+            def __getattribute__(self, name):
+                if name == "__cause__":
+                    raise RuntimeError("no cause")
+                return super().__getattribute__(name)
+
+        # A cause that can't be read could hide a failed subprocess: only the shared words are safe.
+        self.assertEqual(projections._report._failure_summary(Guarded("The schema has no tables")), "The extractor failed with Guarded")
+
+    def test_a_cause_whose_getter_raises_attribute_error_is_unreadable_not_absent(self):
+        failed = subprocess.CalledProcessError(1, ["git", "fetch", "--token=s3cr3t"])
+
+        class Guarded(RuntimeError):
+            @property
+            def __cause__(self):
+                raise AttributeError("unreadable")
+
+        self.assertNotIn("s3cr3t", projections._report._failure_summary(Guarded(f"Cannot fetch: {failed}")))
+
+    def test_a_backport_groups_members_whose_getter_raises_are_unreadable_and_an_unreadable_status_still_reports(self):
+        failed = subprocess.CalledProcessError(1, ["git", "fetch", "--token=s3cr3t"])
+
+        class Group(Exception):
+            @property
+            def exceptions(self):
+                raise AttributeError("unreadable")
+
+        self.assertNotIn("s3cr3t", projections._report._failure_summary(Group(f"Several failed: {failed}")))
+
+        class Unended(subprocess.CalledProcessError):
+            @property
+            def returncode(self):
+                raise SystemExit(0)
+
+            @returncode.setter
+            def returncode(self, value):
+                pass
+
+        self.assertEqual(projections._report._failure_summary(Unended(1, ["git", "fetch"])), "A command failed")
+
+    def test_an_unreadable_link_hides_no_failed_subprocess_another_link_holds(self):
+        failed = subprocess.CalledProcessError(1, ["git", "fetch", "--token=s3cr3t"])
+
+        class Guarded(RuntimeError):
+            def __getattribute__(self, name):
+                if name == "__cause__":
+                    raise SystemExit(2)
+                return super().__getattribute__(name)
+
+        wrapper = Guarded(f"Cannot fetch: {failed}")
+        wrapper.__context__ = failed
+        summary = projections._report._failure_summary(wrapper)
+        self.assertNotIn("s3cr3t", summary)
+
+    def test_result_writes_nothing_once_a_failure_report_holds_stdout(self):
+        with fresh_result() as stdout:
+            projections._extracted.append(True)
+            projections.result()
+        self.assertEqual(stdout.buffer.getvalue(), b"")
 
 
 if __name__ == "__main__":

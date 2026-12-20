@@ -201,6 +201,84 @@ for (const kind of ['html', 'artifact'] as const) {
   })
 }
 
+/**
+ * A shadcn-style dark palette as a host exposes it (Orca's `--orca-*` tokens), in `oklch()`, mapped onto the bridge's
+ * token names. The accent is a saturated blue outside sRGB.
+ */
+const oklchPalette = {
+  'bgColor-default': 'oklch(0.145 0 0)',
+  'fgColor-default': 'oklch(0.985 0 0)',
+  'fgColor-muted': 'oklch(0.708 0 0)',
+  'borderColor-default': 'oklch(0.269 0 0)',
+  'fgColor-accent': 'oklch(0.488 0.243 264.376)',
+  'focus-outlineColor': 'oklch(0.556 0 0)',
+}
+
+test('a theme in oklch() recolors the artifact from the sRGB colors the browser resolves, never from the text sent', async ({
+  page: tab,
+}) => {
+  await serve(tab, pages.html)
+  await tab.goto('https://embedder.test/')
+  await expect(renderer(tab).locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
+  await send(tab, envelope('hello'))
+  await expect.poll(() => sent(tab, 'ready'), {timeout: 15_000}).toHaveLength(1)
+  await send(tab, envelope('theme', {colorMode: 'dark', tokens: oklchPalette}))
+  const artifact = artifactFrame(tab)
+  await expect
+    .poll(() => artifact.evaluate(() => document.documentElement.classList.contains('pi-app-theme')), {timeout: 15_000})
+    .toBe(true)
+  const variable = (name: string) =>
+    artifact.evaluate(
+      property =>
+        getComputedStyle(document.querySelector('.pj-root') ?? document.documentElement)
+          .getPropertyValue(property)
+          .trim(),
+      name,
+    )
+  // oklch(0.145 0 0), oklch(0.985 0 0) and oklch(0.708 0 0) are the neutrals #0a0a0a, #fafafa and #a1a1a1.
+  await expect
+    .poll(() => artifact.evaluate(() => getComputedStyle(document.querySelector('.pj-root') ?? document.body).backgroundColor))
+    .toBe('rgb(10, 10, 10)')
+  expect(await variable('--pj-foreground')).toBe('#fafafa')
+  expect(await variable('--pj-muted-foreground')).toBe('#a1a1a1')
+  const lens = await variable('--pj-lens')
+  // Only colors the artifact derived reach a style sheet: the text sent appears in none.
+  const styles = await artifact.evaluate(() =>
+    [
+      document.documentElement.getAttribute('style') ?? '',
+      ...[...document.styleSheets].flatMap(sheet => {
+        try {
+          return [...sheet.cssRules].map(rule => rule.cssText)
+        } catch {
+          return []
+        }
+      }),
+    ].join('\n'),
+  )
+  expect(styles).not.toContain('0.145 0 0')
+  expect(styles).not.toContain('264.376')
+
+  // The out-of-gamut blue is mapped into sRGB as the browser maps it: the theme derives the same accent from it as from
+  // the sRGB color this page's own canvas resolves it to, and another than with no accent at all. Each theme is told
+  // apart by its text color (on the same stage, from which the accent is derived too), so the accent is read once drawn.
+  const resolved = await tab.evaluate(value => {
+    const context = document.createElement('canvas').getContext('2d')
+    if (!context) return ''
+    context.fillStyle = value
+    context.fillRect(0, 0, 1, 1)
+    const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data
+    return `rgb(${r} ${g} ${b})`
+  }, oklchPalette['fgColor-accent'])
+  const {'fgColor-accent': _accent, ...withoutAccent} = oklchPalette
+  await send(tab, envelope('theme', {colorMode: 'dark', tokens: {...withoutAccent, 'fgColor-default': '#f0f0f0'}}))
+  await expect.poll(() => variable('--pj-foreground')).toBe('#f0f0f0')
+  const fallback = await variable('--pj-lens')
+  await send(tab, envelope('theme', {colorMode: 'dark', tokens: {...oklchPalette, 'fgColor-accent': resolved}}))
+  await expect.poll(() => variable('--pj-foreground')).toBe('#fafafa')
+  expect(await variable('--pj-lens')).toBe(lens)
+  expect(lens).not.toBe(fallback)
+})
+
 test('the demo embedder frames an artifact, comments on the selected item and marks it', async ({page: tab}) => {
   await serve(tab, pages.html, readFileSync(demo, 'utf8'))
   await tab.route('https://embedder.test/artifact.html', route =>

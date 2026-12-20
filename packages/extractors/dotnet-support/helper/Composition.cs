@@ -16,7 +16,7 @@ internal static partial class Composition
     private const string Di = "Microsoft.Extensions.DependencyInjection.";
     private const string Metadata = "Microsoft.EntityFrameworkCore.Metadata.";
 
-    public static async Task<object> Collect(string extractor, string root, JsonElement options, JsonElement input)
+    public static async Task<object> Collect(string extractor, string root, JsonElement options, JsonElement input, bool gather = false)
     {
         var build = ProjectBuild.FromEnvironment();
         string assemblyPath;
@@ -48,10 +48,11 @@ internal static partial class Composition
                     : CreateContext(application, assemblyPath, options, args, owned);
             }
             owned.Add(value);
-            return extractor == "dotnet-di"
-                ? Services(Implements(value, Di + "IServiceCollection")
-                    ? (IEnumerable)value : throw new InvalidOperationException("Factory must return IServiceCollection"))
-                : Schema(value);
+            // efcore-schema only gathers: its library, GitHubNext.Projections.Extractors.EfCore, draws the extraction.
+            if (extractor != "dotnet-di") return Facts.FactsWriter.Document(GatherSchema(value));
+            var services = Implements(value, Di + "IServiceCollection")
+                ? (IEnumerable)value : throw new InvalidOperationException("Factory must return IServiceCollection");
+            return gather ? Facts.FactsWriter.Document(GatherServices(services)) : Services(services);
         }
         finally
         {

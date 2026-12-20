@@ -77,7 +77,6 @@ fn a_prepare_step_that_installs_a_compiler_api_meets_the_need() {
     for (run, directory, met) in [
         (r#"["npm", "install", "--no-save", "@typescript/typescript6"]"#, "", true),
         (r#"["pnpm", "add", "-D", "-w", "@typescript/typescript6@^6.0.2"]"#, "", true),
-        (r#"["sh", "-c", "npm ci && npm install --no-save typescript@6"]"#, "", true),
         (r#"["npm", "ci"]"#, "", false),
         (r#"["npm", "install", "--no-save", "typescript"]"#, "", false),
         (r#"["npm", "install", "--no-save", "@typescript/typescript6"]"#, "elsewhere", false),
@@ -89,6 +88,8 @@ fn a_prepare_step_that_installs_a_compiler_api_meets_the_need() {
         (r#"["pnpm", "add", "--lockfile-only", "@typescript/typescript6"]"#, "", false),
         (r#"["pnpm", "--filter", "@acme/ui", "add", "@typescript/typescript6"]"#, "", false),
         (r#"["npm", "install", "-w", "packages/ui", "@typescript/typescript6"]"#, "", false),
+        // A shell script, which explore doesn't read.
+        (r#"["sh", "-c", "npm ci && npm install --no-save typescript@6"]"#, "", false),
     ] {
         environment(run, directory);
         let needs = &proposals(root.path(), &files)[0]["needs"];

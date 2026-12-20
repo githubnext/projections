@@ -2,7 +2,7 @@
 // an edge label's arrow draws.
 import {useLayoutEffect, useRef, useState, type RefObject} from 'react'
 import type {TransitionEdge, TransitionNode} from '../../graph-transition.js'
-import {useStageInsetBottom} from '../shell/frame.js'
+import {Interactive, useStageInsetBottom} from '../shell/frame.js'
 import {displayed} from './cards.js'
 
 /**
@@ -54,30 +54,32 @@ export function GraphFooter(props: {
         {caption}
       </span>
       {shared.length > 0 && (
-        <div className="shared-routes">
-          <button type="button" aria-expanded={sharedOpen} onClick={() => setSharedOpen(open => !open)}>
-            <span className="pk-label">Inspect {shared.length} shared dependencies</span>
-          </button>
-          {sharedOpen && (
-            <ul className="shared-routes-list" aria-label="Shared dependencies">
-              {shared.map(edge => (
-                <li key={edge.key}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSharedOpen(false)
-                      onSelect(edge.id)
-                    }}
-                  >
-                    <span className="pk-label">
-                      {displayed(nodeById.get(edge.fromId)!).label} → {displayed(nodeById.get(edge.toId)!).label}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <Interactive>
+          <div className="shared-routes">
+            <button type="button" aria-expanded={sharedOpen} onClick={() => setSharedOpen(open => !open)} data-projections-control="">
+              <span className="pk-label">Inspect {shared.length} shared dependencies</span>
+            </button>
+            {sharedOpen && (
+              <ul className="shared-routes-list" aria-label="Shared dependencies">
+                {shared.map(edge => (
+                  <li key={edge.key}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSharedOpen(false)
+                        onSelect(edge.id)
+                      }}
+                    >
+                      <span className="pk-label">
+                        {displayed(nodeById.get(edge.fromId)!).label} → {displayed(nodeById.get(edge.toId)!).label}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </Interactive>
       )}
       {picked && (
         <div className="shared-routes picked-routes">

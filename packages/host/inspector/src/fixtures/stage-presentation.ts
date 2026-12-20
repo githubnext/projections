@@ -28,13 +28,24 @@ export interface PresentedEnvironment {
   locale: string
   pane: 'before' | 'after' | null
   selectable: boolean
+  /** Drawn as a still (`StageLoad.medium`), where nothing can be pressed. */
+  medium: 'interactive' | 'static'
   /** Theme tokens added to the default theme (`StageLoad.tokens`). */
   tokens: Record<string, string>
 }
 
 /** The environment the frame is told: the theme, motion and locale, the pane it holds, if any, and if it isn't selectable. */
-export function frameEnvironment({colorMode, reducedMotion, locale, pane, selectable, tokens}: PresentedEnvironment) {
-  return {theme: hostTheme(colorMode, tokens), reducedMotion, locale, ...(pane ? {pane} : {}), ...(selectable ? {} : {selectable: false})}
+export function frameEnvironment({colorMode, reducedMotion, locale, pane, selectable, medium, tokens}: PresentedEnvironment) {
+  // A still is never selectable, as hosts tell it.
+  const still = medium === 'static'
+  return {
+    theme: hostTheme(colorMode, tokens),
+    reducedMotion,
+    locale,
+    ...(pane ? {pane} : {}),
+    ...(selectable && !still ? {} : {selectable: false}),
+    ...(still ? {medium} : {}),
+  }
 }
 
 /** The highlighting at `progress`: none for one extraction or `off`, the diff emphasis for `auto`, else the fixed value. */
@@ -65,7 +76,7 @@ export interface Presentation {
   diff: boolean
   highlightingMode: StageHighlighting
   environment: PresentedEnvironment
-  init: Omit<InitPayload, 'theme' | 'reducedMotion' | 'locale' | 'pane' | 'selectable'>
+  init: Omit<InitPayload, 'theme' | 'reducedMotion' | 'locale' | 'pane' | 'selectable' | 'medium'>
   /** Whether the first progress is sent; diff mode with its default highlighting sends none. */
   sendProgress: boolean
 }
@@ -83,6 +94,7 @@ export function presentation(request: StageLoad, bundle: RendererEntry): Present
     locale: request.locale ?? 'en-US',
     pane: request.pane ?? null,
     selectable: request.selectable ?? true,
+    medium: request.medium ?? 'interactive',
     tokens: request.tokens ?? {},
   }
   state.progress = comparing && !diff ? Math.max(0, Math.min(1, request.progress ?? 1)) : 1

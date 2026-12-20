@@ -284,9 +284,9 @@ application's own text in `first.message`, never in the summary. The run's log
 names its stderr's line that says why: its first error line, else the first line
 naming a file and line with a message (`src/a.ts:3: …`,
 `App.cs(12,7): error CS0103: …`, never a warning), never just the last line when
-one names a file. The Rust SDK's `main` writes a failure report for every error,
-not only `fail`'s: one that isn't is reported by its own messages, where a tool
-that failed says only that it failed.
+one names a file. Every SDK reports any other error **in its own words**
+([0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md)): the
+stage, a failed tool's ending, else the error's type, never a message.
 
 A warning is something about the revision that doesn't fail the extraction, such
 as errors in files outside what it reads. It is a diagnostic like `first`,
@@ -295,7 +295,11 @@ takes them off before it reads the extraction and records each among the saved
 extraction's limitations (`The extractor warned: …`). The SDKs do all of this:
 `warn()` and `fail()` in TypeScript and Python (`fail()` writes the report and
 exits), `Context::warn` and `fail` in Rust and `Request.Warn` and `Fail` in Go
-(returned as the error, which `main`/`Main` writes as the report).
+(returned as the error, which `main`/`Main` writes as the report). Limitations
+are shared wherever the extraction is, so a warning's message is the extractor's
+own words: it says where the problem is with `path`, `line` and `code`, and
+never quotes the sources or a tool's output, which can hold a credential. Those
+belong on stderr, the run's log.
 
 The protocol reserves the top-level names `failure` and `warnings` in what an
 extractor writes: neither is a field of an extraction in any schema, and the
@@ -444,7 +448,7 @@ lists both):
 <!-- prettier-ignore -->
 | Tier | Families |
 |---|---|
-| `core` (required) | `protocol`, `scope-globs`, `round-trip`, `contract` |
+| `core` (required) | `protocol`, `scope-globs`, `round-trip`, `failures`, `contract` |
 | `paths-and-processes` | — none yet |
 | `generated-values` | — none yet |
 | `tokens` | `tokens` |

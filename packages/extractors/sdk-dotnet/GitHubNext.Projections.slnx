@@ -1,6 +1,10 @@
 <Solution>
   <Project Path="GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj" />
   <Project Path="GitHubNext.Projections.Extractor.Testing/GitHubNext.Projections.Extractor.Testing.csproj" />
+  <Project Path="GitHubNext.Projections.Extractors.EfCore/GitHubNext.Projections.Extractors.EfCore.csproj" />
+  <Folder Name="/cmd/">
+    <Project Path="cmd/efcore-schema/Projections.EfCoreSchema.csproj" />
+  </Folder>
   <Folder Name="/conformance/">
     <Project Path="conformance/GitHubNext.Projections.Extractor.Conformance.csproj" />
   </Folder>
@@ -8,5 +12,6 @@
     <Project Path="test/GitHubNext.Projections.Extractor.Tests/GitHubNext.Projections.Extractor.Tests.csproj" />
     <Project Path="test/GitHubNext.Projections.Extractors.Dotnet.Recorder/GitHubNext.Projections.Extractors.Dotnet.Recorder.csproj" />
     <Project Path="test/GitHubNext.Projections.Extractors.Dotnet.Tests/GitHubNext.Projections.Extractors.Dotnet.Tests.csproj" />
+    <Project Path="test/GitHubNext.Projections.Extractors.EfCore.Tests/GitHubNext.Projections.Extractors.EfCore.Tests.csproj" />
   </Folder>
 </Solution>

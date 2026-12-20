@@ -94,21 +94,25 @@ root, or else from the nearest directory above the naming file that holds it
 reads those, and keeps the apps it ships, those with migrations outside test
 directories (`apps`, also read from migrations `.gitattributes` marks
 generated). Until the environment file declares a prepare step that installs
-Python packages, the proposal needs one (an `environment` need, with the step it
-proposes for the project's `uv.lock`, `poetry.lock`, `Pipfile.lock`,
-requirements or own package, keyed on every requirements file a `-r` could
-include), and `python` is that step's `./.venv/bin/python`
-(`./.venv/Scripts/python.exe` on Windows). Once one is declared, `python` is the
-interpreter of the virtual environment the first such step that explore can
-locate installs into (`.venv` for `uv sync`, the directory `-m venv` creates or
-whose `pip` installs, in the step's directory, read from a `sh -c` or `cmd /c`
-script); if none can be located (a script that changes directory, an environment
-outside the project), the proposal needs `inputs.python` set. Asked for by name
-where explore found no models, `django-schema` is prepared the same way. Only
-test directories (`test`, `tests`, `testing`) are searched for a library's
-settings, never examples, fixtures or vendored code. A proposal whose settings
-or interpreter explore can't find, or whose environment isn't declared, needs
-them: `projections adopt` doesn't write it until they are met.
+Python packages, the proposal needs one (an `environment` need, with the steps
+it proposes in `steps` for the project's `uv.lock`, `poetry.lock`,
+`Pipfile.lock`, requirements or own package, each an argument list keyed on
+every requirements file a `-r` could include: `uv sync --frozen`, or
+`python3 -m venv .venv` and then `poetry install`, `pipenv sync` or
+`.venv/bin/python -m pip install`), and `python` is those steps'
+`./.venv/bin/python` (`./.venv/Scripts/python.exe` on Windows). Once one is
+declared, `python` is the interpreter of the virtual environment the first such
+step that explore can locate installs into (`.venv` for `uv sync`, the directory
+whose `pip` or Python installs, or, for Poetry or Pipenv, the `.venv` beside the
+project's manifest that an earlier `python -m venv .venv` step created, in the
+step's directory, read from its argument list); if none can be located (a shell
+script, which explore doesn't read, an environment outside the project), the
+proposal needs `inputs.python` set. Asked for by name where explore found no
+models, `django-schema` is prepared the same way. Only test directories (`test`,
+`tests`, `testing`) are searched for a library's settings, never examples,
+fixtures or vendored code. A proposal whose settings or interpreter explore
+can't find, or whose environment isn't declared, needs them: `projections adopt`
+doesn't write it until they are met.
 
 The extractor is the default composition of the public
 [`django-models`](../django-models/README.md) library: its helper,

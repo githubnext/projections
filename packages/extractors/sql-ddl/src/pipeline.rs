@@ -10,6 +10,8 @@ pub const STAGE_FILES: &str = "sql-schema/files";
 pub const STAGE_DIALECT: &str = "sql-schema/dialect";
 /// Applies each file's statements in order with [`Database::rules`] and [`Database::handlers`] ([`Database::apply`]).
 pub const STAGE_APPLY: &str = "sql-schema/apply";
+/// Reports the columns whose type the dialect doesn't have and no statement declares ([`Database::check_types`]).
+pub const STAGE_TYPES: &str = "sql-schema/types";
 /// Draws the tables, views and enums applied as entities and relationships ([`Database::draw`]).
 pub const STAGE_TABLES: &str = "sql-schema/tables";
 
@@ -32,6 +34,7 @@ pub fn defaults() -> Pipeline {
         Stage::new(STAGE_FILES, |database| database.read_files()),
         Stage::new(STAGE_DIALECT, |database| database.choose_dialect()),
         Stage::new(STAGE_APPLY, |database| database.apply()),
+        Stage::new(STAGE_TYPES, |database| database.check_types()),
         Stage::new(STAGE_TABLES, |database| database.draw()),
     ])
 }

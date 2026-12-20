@@ -108,7 +108,9 @@ pub fn collect(cx: &Context, pipeline: Pipeline) -> Result<Value> {
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]). The built-in is `main(defaults())`.
 pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| collect(cx, pipeline))
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        collect(cx, pipeline)
+    })
 }
 
 /// Whether a configuration key is a host setting ([`HOST_SETTINGS`]), which `inputs.appConfiguration` refuses.

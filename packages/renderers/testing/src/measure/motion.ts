@@ -1,0 +1,99 @@
+// Where every item is drawn in each animation frame, from when a recording starts until it is read (for the probe's
+// `motionStart` and `motionRead`): what the `scope-switch` check reads a view change from.
+import type {MotionFrame} from '../types.js'
+import {motionBand, motionStillFrames} from '../constants.js'
+
+declare global {
+  /** The recording under way in this renderer document, if one is. */
+  var projectionsMotion: {frames: MotionFrame[]; start: number; stop: () => void} | undefined
+}
+
+/**
+ * Which of an item's drawings an element is, where the renderer names them: a relationship drawn as several links
+ * (`data-link-key`, `data-edge-key`) or raised over its cards (`data-raised-link`). Their order in the document can
+ * change from frame to frame, so they are told apart by name; what isn't named is told apart by its order.
+ */
+function drawnAs(element: Element, id: string): string {
+  const raised = element.getAttribute('data-raised-link')
+  if (raised !== null) return ` raised ${raised}`
+  const link = element.getAttribute('data-link-key') ?? element.getAttribute('data-edge-key')
+  return link === null || link === id ? '' : ` ${link}`
+}
+
+/**
+ * Every item drawn and visible (`data-entity-id`, each of its named drawings apart, see `drawnAs`, and the second of a
+ * repeated one keyed `id#1`, and so on) within
+ * `motionBand` viewports of the view, by its box on screen, CSS px: `[x, y, width, height]`.
+ */
+function drawnItems(): Record<string, [number, number, number, number]> {
+  const items: Record<string, [number, number, number, number]> = {}
+  const seen = new Map<string, number>()
+  const [top, bottom] = [-innerHeight * motionBand, innerHeight * (1 + motionBand)]
+  for (const element of document.querySelectorAll('[data-entity-id]')) {
+    const entity = element.getAttribute('data-entity-id') ?? ''
+    const id = `${entity}${drawnAs(element, entity)}`
+    const repeat = seen.get(id) ?? 0
+    seen.set(id, repeat + 1)
+    const {x, y, width, height} = element.getBoundingClientRect()
+    if ((!width && !height) || y + height < top || y > bottom) continue
+    // What no one sees (hidden, or wholly transparent until it fades in) isn't drawn anywhere yet.
+    if (!element.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue
+    items[repeat ? `${id}#${repeat}` : id] = [x, y, width, height]
+  }
+  return items
+}
+
+/** Starts recording where every item is drawn in each animation frame, from this one on, ending any recording before. */
+export function motionStart(): void {
+  globalThis.projectionsMotion?.stop()
+  const frames: MotionFrame[] = []
+  const start = performance.now()
+  let handle = 0
+  const record = (now: number) => {
+    frames.push({ms: now - start, items: drawnItems()})
+    handle = requestAnimationFrame(record)
+  }
+  frames.push({ms: 0, items: drawnItems()})
+  handle = requestAnimationFrame(record)
+  globalThis.projectionsMotion = {frames, start, stop: () => cancelAnimationFrame(handle)}
+}
+
+/** Ends the recording and returns its frames, the last drawn now; none when no recording was started. */
+export function motionRead(): {frames: MotionFrame[]; viewport: {width: number; height: number}} {
+  const recording = globalThis.projectionsMotion
+  globalThis.projectionsMotion = undefined
+  recording?.stop()
+  const frames = recording?.frames ?? []
+  // Drawn now, however long after the last frame: a layout that held up the frames shows as the wait it was.
+  if (recording) frames.push({ms: performance.now() - recording.start, items: drawnItems()})
+  return {frames, viewport: {width: innerWidth, height: innerHeight}}
+}
+
+/** Resolves after `count` animation frames. */
+function afterFrames(count: number): Promise<void> {
+  return new Promise(resolve => {
+    const step = (left: number) => {
+      if (left <= 0) resolve()
+      else requestAnimationFrame(() => step(left - 1))
+    }
+    step(count)
+  })
+}
+
+/** Resolves after two animation frames: an update the renderer was just sent is drawn by then. */
+export function motionFrames(): Promise<void> {
+  return afterFrames(2)
+}
+
+/**
+ * Whether the view has come to rest: once `motionStillFrames` more frames are recorded, every item is drawn in the same
+ * place in each of them. False without a recording.
+ */
+export async function motionStill(): Promise<boolean> {
+  const recording = globalThis.projectionsMotion
+  if (!recording) return false
+  await afterFrames(motionStillFrames)
+  const last = recording.frames.slice(-motionStillFrames)
+  const first = JSON.stringify(last[0]?.items)
+  return last.length === motionStillFrames && last.every(frame => JSON.stringify(frame.items) === first)
+}

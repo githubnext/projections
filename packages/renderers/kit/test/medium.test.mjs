@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {Medium} from '@githubnext/projections-renderer-sdk/react'
-import {Interactive} from '../dist/react.js'
+import {DataTable, Fold, Interactive} from '../dist/react.js'
 
 /** A control and its static form, drawn for `medium` (or outside any `Medium`). */
 const drawn = (medium, still) => {
@@ -25,4 +25,24 @@ test('a static form can be SVG, as the control it stands for can', () => {
   const svg = medium => renderToStaticMarkup(createElement('svg', null, createElement(Medium, {value: medium}, glyph)))
   assert.equal(svg('static'), '<svg><text>28</text></svg>')
   assert.equal(svg('interactive'), '<svg><g role="button"></g></svg>')
+})
+
+test('in a still image a fold says what it holds where its button was, with no glyph or Hide, and a table sorts nothing', () => {
+  const still = element => renderToStaticMarkup(createElement(Medium, {value: 'static'}, element))
+  const fold = still(createElement(Fold, {count: 3, noun: 'declarations', open: true, onToggle: () => undefined}))
+  assert.doesNotMatch(fold, /<button|aria-expanded|data-projections-action|<svg|Hide/u)
+  assert.match(fold, /<span class="pk-fold-button" data-still="">.*3 unchanged declarations/u)
+  const columns = [{id: 'lines', label: 'Lines', sort: 'number', value: row => row.lines}]
+  const rows = [{id: 'a', after: {lines: 1}}]
+  const table = still(
+    createElement(DataTable, {
+      label: 'Files',
+      columns,
+      rows,
+      onSortChange: () => undefined,
+      sort: {column: 'lines', direction: 'descending'},
+    }),
+  )
+  assert.doesNotMatch(table, /<button|pk-table-sort-mark/u)
+  assert.match(table, /role="columnheader"[^>]*><span class="pk-table-text pk-label">Lines/u)
 })

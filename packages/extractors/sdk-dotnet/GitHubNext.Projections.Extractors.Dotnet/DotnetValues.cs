@@ -19,6 +19,18 @@ internal static class DotnetValues
     /// <summary>JSON parsed as the runner parses it: a key given twice is an error rather than the last one winning.</summary>
     private static readonly JsonDocumentOptions Strict = new() { AllowDuplicateProperties = false, MaxDepth = MaxDepth };
 
+    /// <summary>A given extraction read as the runner reads it: a field the protocol doesn't have is an error, not dropped.</summary>
+    private static readonly JsonSerializerOptions Given = new() { UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow };
+
+    /// <summary>
+    /// The extraction <paramref name="value" /> holds (a snapshot, or the empty one of a revision without what the inputs
+    /// name), to give as it is, every field kept: one the protocol doesn't have, such as a misspelling, fails rather than
+    /// being dropped.
+    /// </summary>
+    /// <exception cref="JsonException">It has a field the protocol doesn't.</exception>
+    internal static Extraction GivenExtraction(JsonNode? value) =>
+        value.Deserialize<Extraction>(Given) ?? throw new JsonException("The extraction to give as it is is null");
+
     /// <summary>Whether the definition's <c>inputs</c> have <paramref name="name" />, whatever its value.</summary>
     internal static bool Has(Request request, string name) => request.Inputs.ContainsKey(name);
 

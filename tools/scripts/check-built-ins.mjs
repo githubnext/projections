@@ -97,6 +97,13 @@ export function diskRepository(root) {
         .filter(entry => entry.isFile())
         .map(entry => entry.name)
     },
+    directories: path => {
+      const directory = join(root, path)
+      if (!existsSync(directory) || !statSync(directory).isDirectory()) return []
+      return readdirSync(directory, {withFileTypes: true})
+        .filter(entry => entry.isDirectory())
+        .map(entry => entry.name)
+    },
   }
 }
 

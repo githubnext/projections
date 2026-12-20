@@ -519,8 +519,13 @@ mod tests {
             super::MAX_STDOUT
         );
         let cx = context(serde_json::json!({"maxOutputBytes": 1000}));
-        let argv = ["/bin/sh", "-c", "head -c 2000 /dev/zero"].map(str::to_owned);
-        let error = crate::execute(&cx, std::path::Path::new("/"), argv.to_vec(), None, Default::default(), false, None).unwrap_err();
+        let error = cx
+            .tool("/bin/sh")
+            .args(["-c", "head -c 2000 /dev/zero"])
+            .dir("/")
+            .skip_trust_check()
+            .run()
+            .unwrap_err();
         let shown = format!("{error:#}");
         // Too much output, not a missing tool.
         assert!(
@@ -543,13 +548,16 @@ mod tests {
         });
         let cx = crate::Context::new("t", request).unwrap();
         cx.diagnose("an early note");
-        let argv = [
-            "/bin/sh",
-            "-c",
-            "i=0; while [ $i -lt 2000 ]; do echo 'warning: a long line of build output' >&2; i=$((i+1)); done",
-        ]
-        .map(str::to_owned);
-        cx.run(std::path::Path::new("/"), &argv, None, &Default::default(), None).unwrap();
+        cx.tool("/bin/sh")
+            .args([
+                "-c",
+                "i=0; while [ $i -lt 2000 ]; do echo 'warning: a long line of build output' >&2; i=$((i+1)); done",
+            ])
+            .dir("/")
+            .env_clear()
+            .skip_trust_check()
+            .run_reporting()
+            .unwrap();
         cx.diagnose("error: the last line");
         let diagnostics = cx.diagnostics();
         assert!(diagnostics.starts_with(super::OMITTED), "{}", &diagnostics[..80]);

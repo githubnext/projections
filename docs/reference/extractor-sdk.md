@@ -594,7 +594,10 @@ pub fn execute(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>,
 
 Runs a tool with the base environment, the definition's granted variables and
 `overrides`, after checking trust when `requires_trust`, and returns its stdout.
-A failure's summary leads with `purpose`, as `Context::run`'s does.
+A failure's summary leads with `purpose`, as `ToolCommand::purpose` says.
+
+Deprecated: use `Context::tool`, `.args(args).dir(cwd).envs(overrides).purpose(purpose).run()?.stdout`, with
+`ToolCommand::skip_trust_check` when `requires_trust` is false.
 
 ### `execute_reporting`
 
@@ -604,6 +607,8 @@ pub fn execute_reporting(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Opt
 
 `execute` without its generic tool-installation advice, for helpers whose own
 error output already says what is missing.
+
+Deprecated: use `Context::tool` as for `execute`, ending in `ToolCommand::run_reporting`.
 
 ### `exported`
 
@@ -1062,6 +1067,8 @@ pub fn run(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>, env
 ```
 
 `execute` for a tool that writes JSON, parsed by the Engine.
+
+Deprecated: use `Context::tool`, `.args(args).dir(cwd).envs(environment).purpose(purpose).run_json()`.
 
 ### `schema::api::class`
 
@@ -1903,12 +1910,13 @@ same whoever starts it.
 | `request` | `pub fn request(&self) -> &Value` | The request, with its repository root canonicalized. |
 | `require_trust` | `pub fn require_trust(&self) -> Result<()>` | Fails unless the invocation is trusted; call it immediately before running ecosystem tools or repository code. |
 | `root` | `pub fn root(&self) -> &Path` | The project's directory in the examined revision, canonicalized: in a temporary materialization, a workspace or the user's checkout read in place. It is the revision's root unless the definition belongs to a nested project (`repository.project`). |
-| `run` | `pub fn run(&self, cwd: &Path, argv: &[String], stdin: Option<&str>, environment: &BTreeMap<String, String>, purpose: Option<&str>) -> Result<Output>` | Runs a tool without a shell and records its stderr as a diagnostic. Its stdout is bounded by `Context::max_tool_output`. When it fails, the failure's summary leads with `purpose`, what the extractor was doing, in your words, in either `crate::Summaries` mode (`Some("Reading the project's packages")` gives `Reading the project's packages failed: npm exited with exit code 1`; a blank one is none). You are responsible for it holding no tool output and no secret: the summary is shared beyond the run's log. The error is still the tool's (`crate::Failure`, `crate::TooMuchOutput`), with the purpose as its context. |
+| `run` | `pub fn run(&self, cwd: &Path, argv: &[String], stdin: Option<&str>, environment: &BTreeMap<String, String>, purpose: Option<&str>) -> Result<Output>` | Runs a tool without a shell, with exactly `environment` and without checking trust, and records its stderr as a diagnostic. Its stdout is bounded by `Context::max_tool_output`, and a failure's summary leads with `purpose`. |
 | `scope` | `pub fn scope(&self) -> Option<&[String]>` | The declared scope, when the runner enforces one: repository-relative files and directories. Files outside it aren't listed and can't be read. |
 | `subject_exists` | `pub fn subject_exists(&self, relative: &str) -> Result<bool>` | Whether `relative`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), exists at the examined revision. One that doesn't is recorded as a missing input, as `Context::input_exists` records it; when every anchor checked is missing, `Context::finish` marks the extraction absent, and present when any exists. Check auxiliary inputs, whose absence leaves the subject in place, with `Context::input_exists`. |
 | `subject_found` | `pub fn subject_found(&self, anchor: &str, exists: bool)` | Records `anchor`, an anchor of the subject the extractor checked itself (with matching rules neither `Context::subject_exists` nor `Context::subject_matches` has, such as Node's subpath patterns), as they record theirs: as a missing input when it doesn't `exist`, and toward the extraction's `presence` (`Context::finish`). Check that `anchor` is one the extractor may read first, as they do. |
 | `subject_matches` | `pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool>` | `Context::subject_exists` for a glob anchor (in the grammar of `crate::glob`): whether it matches one of `files`, as the extractor lists them. One that matches none is recorded as a missing input. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `subject_matches_any` | `pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool>` | `Context::subject_matches` for alternative globs an extractor discovers its subject with when its inputs don't name it, such as `**/*.csproj` and `**/*.fsproj`: whether any matches one of `files`. Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches, every one is. An alternative without a wildcard outside a declared scope isn't one this extractor can check, so it is left out, and it is an error only when every one is. |
+| `tool` | `pub fn tool(&self, tool: impl Into<String>) -> ToolCommand<'_>` | A `ToolCommand` running `tool`, a path or a name found on the tool's `PATH`, in the project's directory (`Context::root`), after checking trust, with `Context::environment` of the definition's grants, and nothing else until its builder methods say so. |
 | `trusted` | `pub fn trusted(&self) -> bool` | Whether the invocation explicitly trusts repository code and ecosystem tools. |
 | `upstream` | `pub fn upstream(&self, name: &str) -> Option<&Value>` | The extraction of the upstream built-in the definition's `extractor.upstream` names `name`, normalized, of the same revision. |
 | `warn` | `pub fn warn(&self, warning: Diagnostic)` | Reports `warning` about the examined revision without failing: written with the extraction (or its failure report) as one of its `warnings`, which the runner records among the saved extraction's limitations, and on stderr. At most `crate::MAX_WARNINGS` are kept. |
@@ -2094,7 +2102,7 @@ it knows where. Return it with `fail`; `crate::serve` writes it as the failure r
 | `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. |
 | `json` | `pub fn json(&self) -> Value` | Its JSON, the failure report's `failure`. |
 | `of` | `pub fn of(error: &Error) -> Self` | The failure `error` reports, sharing its messages (`Summaries::Messages`): the `Failed` in its chain, else one whose summary is the chain's own messages, where a tool that failed (`crate::Failure`) says only that it failed, not what it wrote, which stays on stderr. Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words. The `purpose` a failed tool's runner was given leads it (`Failed::summarized`). |
-| `summarized` | `pub fn summarized(error: &Error, summaries: Summaries) -> Self` | The failure `error` reports, its summary as `summaries` says: the `Failed` in its chain whichever it is. Either way, the `purpose` a failed tool's runner was given (`crate::Context::run`) leads it, once: `Reading the packages failed: npm exited with exit code 1`. |
+| `summarized` | `pub fn summarized(error: &Error, summaries: Summaries) -> Self` | The failure `error` reports, its summary as `summaries` says: the `Failed` in its chain whichever it is. Either way, the `purpose` a failed tool's runner was given (`crate::ToolCommand::purpose`) leads it, once: `Reading the packages failed: npm exited with exit code 1`. |
 | `summary` | `pub summary: String` |  |
 
 ### `Failure`
@@ -2147,7 +2155,7 @@ Earlier generated values, by declared path and basis digest.
 pub struct Invocation<'a> { .. }
 ```
 
-One tool run: what `Context::run` hands to the tool runner.
+One tool run: what a `crate::ToolCommand` hands to the tool runner.
 
 | Member | Signature | Description |
 |---|---|---|
@@ -2828,6 +2836,39 @@ which the runner's summary points to.
 |---|---|---|
 | `Messages` | `Messages` | The error chain's messages, outermost first (`Failed::of`), with a tool's output from the SDK's runner still left out. Choosing it designates your errors' messages for output, shared beyond the run's log (a pull request comment, a CI artifact): you are responsible for none of them holding a tool's output or a secret. |
 | `Sdk` | `Sdk` | Only the SDK's own words: which tool its runner ran failed and how, else that the extractor failed. Report a reason you want shared with `fail`. |
+
+### `ToolCommand`
+
+```rust
+pub struct ToolCommand<'cx> { .. }
+```
+
+A tool to run, without a shell: the program and its arguments, what the extractor is doing by running it, where it
+runs, what it reads on stdin, its environment and how much it may write to stdout. Start one with `Context::tool`
+and finish it with `ToolCommand::run`:
+
+```no_run
+# fn packages(cx: &projections_extractor_sdk::Context) -> anyhow::Result<String> {
+let listing = cx.tool("npm").args(["ls", "--json"]).purpose("Reading the project's packages").run()?;
+# Ok(listing.stdout)
+# }
+```
+
+| Member | Signature | Description |
+|---|---|---|
+| `arg` | `pub fn arg(self, arg: impl Into<String>) -> Self` | It, with `arg` after its arguments so far, passed as it is. |
+| `args` | `pub fn args(self, args: impl IntoIterator<Item = impl Into<String>>) -> Self` | It, with `args` after its arguments so far, each passed as it is. |
+| `dir` | `pub fn dir(self, dir: impl AsRef<Path>) -> Self` | It, run in `dir` rather than the project's directory. |
+| `env` | `pub fn env(self, name: impl Into<String>, value: impl Into<String>) -> Self` | It, with the variable `name` set to `value` over the base environment and the definition's grants. |
+| `env_clear` | `pub fn env_clear(self) -> Self` | It, with exactly the variables `ToolCommand::env` and `ToolCommand::envs` set: not the base environment nor the definition's grants, as for a tool whose environment the extractor builds itself. |
+| `envs` | `pub fn envs(self, variables: impl IntoIterator<Item = (impl Into<String>, impl Into<String>)>) -> Self` | It, with each of `variables` set as `ToolCommand::env` sets one. |
+| `max_stdout` | `pub fn max_stdout(self, bytes: usize) -> Self` | It, its stdout bounded to `bytes`: never more than `Context::max_tool_output`. |
+| `purpose` | `pub fn purpose(self, purpose: impl Into<String>) -> Self` | It, with what the extractor is doing by running it, in your words: when it fails, the failure's summary leads with it, in either `crate::Summaries` mode (`"Reading the project's packages"` gives `Reading the project's packages failed: npm exited with exit code 1`), said once and on one line, its whitespace runs made single spaces; a blank one is none, so `.purpose(purpose.unwrap_or_default())` passes an optional one. You are responsible for it holding no tool output and no secret: the summary is shared beyond the run's log. The error is still the tool's (`crate::Failure`, `crate::TooMuchOutput`), with the purpose as its context. |
+| `run` | `pub fn run(self) -> Result<Output>` | Runs it and waits for it: what it wrote, its stdout and the end of its stderr. When it fails, the error says which tool failed (`Extractor tool npm failed`), and for one that didn't start, that it should be installed. |
+| `run_json` | `pub fn run_json(self) -> Result<Value>` | `ToolCommand::run` for a tool that writes JSON: its stdout, parsed by the Engine. |
+| `run_reporting` | `pub fn run_reporting(self) -> Result<Output>` | `ToolCommand::run` without its generic tool-installation advice, for a helper whose own error output already says what is missing. |
+| `skip_trust_check` | `pub fn skip_trust_check(self) -> Self` | It, run without checking trust: only for a tool that runs no repository code. |
+| `stdin` | `pub fn stdin(self, stdin: impl Into<String>) -> Self` | It, reading `stdin` on stdin, as UTF-8; it reads nothing without it. |
 
 ### `TooMuchOutput`
 

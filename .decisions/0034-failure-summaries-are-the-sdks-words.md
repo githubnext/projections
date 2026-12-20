@@ -84,7 +84,7 @@ whole error is, and `fail` shares a reason.
   (`Building the application failed: npm exited with exit code 1`). Its author
   keeps tool output and secrets out of it.
 - Every SDK has that tool runner (TypeScript's and Python's `Request.run`,
-  Rust's `Context::run`, Go's `Request.Run`, .NET's `Request.Run`): an argument
+  Rust's `Context::tool`, Go's `Request.Run`, .NET's `Request.Run`): an argument
   list, never a shell, with the same environment, trust and output bounds, whose
   failure the summary names in the SDK's words.
 

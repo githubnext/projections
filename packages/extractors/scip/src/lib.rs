@@ -34,7 +34,7 @@ pub use pipeline::{Databases, Pipeline, STAGE_DEFINITIONS, STAGE_DOCUMENTS, STAG
 pub use scip::types::{Document, Index, Occurrence, SymbolRole};
 
 use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{Context, Scratch, execute, extraction, input, path, percent, read_file, repository_path, strings};
+use projections_extractor_sdk::{Context, Scratch, extraction, input, path, percent, read_file, repository_path, strings};
 use protobuf::Message;
 use scip::symbol::{SymbolFormatOptions, format_symbol_with, is_local_symbol, parse_symbol};
 use serde_json::{Map, Value, json};
@@ -116,7 +116,13 @@ pub fn run_indexer(root: &Path, files: &[String], prefix: &str, definition: &Val
     };
     cx.require_trust()?;
     let links = Links::new(root, &cx.checkout()?, files)?;
-    let ran = execute(cx, &directory, argv, None, BTreeMap::new(), true, Some("Running the SCIP indexer"));
+    let (indexer, args) = argv.split_first().context("inputs.indexer must be a nonempty argv")?;
+    let ran = cx
+        .tool(indexer)
+        .args(args.iter().cloned())
+        .dir(&directory)
+        .purpose("Running the SCIP indexer")
+        .run();
     drop(links);
     ran?;
     let bytes =

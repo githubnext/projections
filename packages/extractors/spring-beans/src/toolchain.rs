@@ -3,7 +3,7 @@
 
 use crate::constants::{QUIET_JAVAC, QUIET_JAVAC_PLACEHOLDER};
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, execute};
+use projections_extractor_sdk::Context;
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
@@ -152,8 +152,7 @@ pub(crate) fn gradle(
     fs::write(&init, gradle_init())?;
     let report = scratch.join("classpath.txt");
     let argv = vec![
-        executable.clone(),
-        "--no-daemon".into(),
+        "--no-daemon".to_owned(),
         "--quiet".into(),
         "--console=plain".into(),
         "--no-configuration-cache".into(),
@@ -166,15 +165,11 @@ pub(crate) fn gradle(
         format!("-Pprojections.project={}", project.display()),
         "projectionsClasspath".into(),
     ];
-    execute(
-        cx,
-        project,
-        argv,
-        None,
-        env.clone(),
-        true,
-        None,
-    )
+    cx.tool(&executable)
+        .args(argv)
+        .dir(project)
+        .envs(env.clone())
+        .run()
         .map_err(|error| {
             unavailable(
                 error,
@@ -206,8 +201,7 @@ pub(crate) fn maven(
     let executable = launcher(root, project, "mvnw", "mvn");
     let report = scratch.join("classpath.txt");
     let argv = vec![
-        executable.clone(),
-        "--batch-mode".into(),
+        "--batch-mode".to_owned(),
         "--quiet".into(),
         "-f".into(),
         project.join("pom.xml").to_string_lossy().into_owned(),
@@ -217,7 +211,11 @@ pub(crate) fn maven(
         "process-classes".into(),
         "dependency:build-classpath".into(),
     ];
-    execute(cx, project, argv, None, env.clone(), true, None)
+    cx.tool(&executable)
+        .args(argv)
+        .dir(project)
+        .envs(env.clone())
+        .run()
         .map_err(|error| {
             unavailable(
                 error,

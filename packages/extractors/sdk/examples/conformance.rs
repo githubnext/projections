@@ -14,9 +14,7 @@ type Pipeline = pipeline::Pipeline<Plain<Vec<String>>>;
 use projections_extractor_sdk::{Context, Diagnostic, Summaries, contract, fail, schema, serve, serve_with, testing};
 use serde_json::{Map, Value, json};
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 use std::io::{Read, Write};
-use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
 use std::rc::Rc;
 
@@ -258,7 +256,8 @@ fn failing(cx: &Context, case: &Value) -> Result<Value> {
         .fold(anyhow::anyhow!("{innermost}"), |error, message| error.context(message.to_string())))
 }
 
-/// The error a failures case's tool ends with, run as an extractor runs one ([`Context::run`]).
+/// The error a failures case's tool ends with, run as an extractor runs one ([`Context::tool`]): with only the
+/// environment it's given and no trust check, given its `purpose` when it has one.
 fn tool_error(cx: &Context, tool: &Value) -> Result<anyhow::Error> {
     let argv: Vec<String> = match tool.get("command") {
         Some(command) => serde_json::from_value(command.clone())?,
@@ -269,7 +268,12 @@ fn tool_error(cx: &Context, tool: &Value) -> Result<anyhow::Error> {
             tool["shell"].as_str().context("a tool has a command or a shell")?.into(),
         ],
     };
-    match cx.run(Path::new("."), &argv, None, &BTreeMap::new(), tool["purpose"].as_str()) {
+    let (program, args) = argv.split_first().context("a tool has a program")?;
+    let mut command = cx.tool(program).args(args.iter().cloned()).dir(".").env_clear().skip_trust_check();
+    if let Some(purpose) = tool["purpose"].as_str() {
+        command = command.purpose(purpose);
+    }
+    match command.run_reporting() {
         Ok(_) => bail!("the tool {tool} succeeded"),
         Err(error) => Ok(error),
     }

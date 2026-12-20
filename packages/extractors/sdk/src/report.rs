@@ -236,7 +236,7 @@ pub enum Summaries {
 
 impl Failed {
     /// The failure `error` reports, its summary as `summaries` says: the [`Failed`] in its chain whichever it is. Either
-    /// way, the `purpose` a failed tool's runner was given ([`crate::Context::run`]) leads it, once:
+    /// way, the `purpose` a failed tool's runner was given ([`crate::ToolCommand::purpose`]) leads it, once:
     /// `Reading the packages failed: npm exited with exit code 1`.
     pub fn summarized(error: &anyhow::Error, summaries: Summaries) -> Self {
         let mut failed = match summaries {

@@ -115,7 +115,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
     cells: {
       typescript: ['Request.run()'],
       python: ['Request.run()'],
-      rust: ['Context::run', 'execute'],
+      rust: ['Context::tool', 'ToolCommand'],
       go: ['Request.Run'],
       dotnet: ['Request.Run()'],
     },

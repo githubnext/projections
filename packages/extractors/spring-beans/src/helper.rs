@@ -9,7 +9,7 @@ use crate::model::Model;
 use crate::options::Options;
 use crate::toolchain::{Build, argument_file, gradle, jdk_tool, maven, unavailable};
 use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{Context, Scratch, execute, parse_json};
+use projections_extractor_sdk::{Context, Scratch, parse_json};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -92,23 +92,19 @@ pub fn analyze(cx: &Context, options: &Options) -> Result<Model> {
     arguments.extend(SOURCES.iter().map(|source| helper.join(source).to_string_lossy().into_owned()));
     let compile = scratch.0.join("javac.args");
     fs::write(&compile, argument_file(&arguments))?;
-    execute(
-        cx,
-        project,
-        vec![javac.clone(), format!("@{}", compile.display())],
-        None,
-        env.clone(),
-        true,
-        None,
-    )
-    .map_err(|error| unavailable(error, &javac, JDK))
-    .map_err(|error| {
-        if format!("{error:#}").contains("SpringApplicationHook") {
-            error.context("spring-di requires Spring Boot 3.0 or newer on the application's runtime classpath")
-        } else {
-            error.context("Cannot compile the Spring helper against the application's runtime classpath")
-        }
-    })?;
+    cx.tool(&javac)
+        .arg(format!("@{}", compile.display()))
+        .dir(project)
+        .envs(env.clone())
+        .run()
+        .map_err(|error| unavailable(error, &javac, JDK))
+        .map_err(|error| {
+            if format!("{error:#}").contains("SpringApplicationHook") {
+                error.context("spring-di requires Spring Boot 3.0 or newer on the application's runtime classpath")
+            } else {
+                error.context("Cannot compile the Spring helper against the application's runtime classpath")
+            }
+        })?;
 
     let mut runtime = vec![output];
     runtime.extend(classpath);
@@ -139,17 +135,16 @@ pub fn analyze(cx: &Context, options: &Options) -> Result<Model> {
     arguments.extend(["--without-services".into(), defaults.to_string_lossy().into_owned()]);
     let launch = scratch.0.join("java.args");
     fs::write(&launch, argument_file(&arguments))?;
-    let state = execute(
-        cx,
-        project,
-        vec![java.clone(), format!("@{}", launch.display())],
-        None,
-        env,
-        true,
-        Some("Starting the application's Spring context"),
-    )
-    .map_err(|error| unavailable(error, &java, JDK))
-    .map_err(failure::diagnosed)?;
+    let state = cx
+        .tool(&java)
+        .arg(format!("@{}", launch.display()))
+        .dir(project)
+        .envs(env)
+        .purpose("Starting the application's Spring context")
+        .run()
+        .map(|output| output.stdout)
+        .map_err(|error| unavailable(error, &java, JDK))
+        .map_err(failure::diagnosed)?;
     let model = parse_json(&state).context("The Spring helper did not produce valid JSON")?;
     serde_json::from_value(model).context("The Spring helper's bean model doesn't match this library's")
 }

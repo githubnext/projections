@@ -5,7 +5,7 @@
 use crate::{MAX_RUSTDOC_BYTES, model};
 use anyhow::{Context as _, Result};
 use model::Dependency;
-use projections_extractor_sdk::{Context, execute, parse_json, read_file};
+use projections_extractor_sdk::{Context, parse_json, read_file};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -33,7 +33,16 @@ pub(crate) struct Cargo<'a> {
 impl Cargo<'_> {
     /// Runs `argv` with the overrides, its failure's summary led by `purpose`.
     pub(crate) fn run(&self, argv: Vec<String>, purpose: Option<&str>) -> Result<String> {
-        execute(self.cx, self.root, argv, None, self.overrides.clone(), true, purpose)
+        let (program, args) = argv.split_first().map_or(("", &[][..]), |(program, args)| (program.as_str(), args));
+        let output = self
+            .cx
+            .tool(program)
+            .args(args.iter().cloned())
+            .dir(self.root)
+            .envs(self.overrides.clone())
+            .purpose(purpose.unwrap_or_default())
+            .run()?;
+        Ok(output.stdout)
     }
 
     /// `cargo rustdoc` for `package`'s library, with `selection`'s feature flags.

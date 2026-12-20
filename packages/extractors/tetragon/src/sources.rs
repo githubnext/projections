@@ -2,9 +2,8 @@
 //! file, or the repository's YAML files that mention `TracingPolicy`.
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, execute, globs, path, read_source, strings, text};
+use projections_extractor_sdk::{Context, globs, path, read_source, strings, text};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
 use std::path::Path;
 
 /// The globs read without `inputs.paths`.
@@ -48,20 +47,13 @@ fn rendered(root: &Path, definition: &Value, cx: &Context) -> Result<Vec<Source>
         let directory = field(kustomize, "path", "inputs.kustomize")?.context("inputs.kustomize.path is required")?;
         if cx.subject_exists(&directory)? {
             let directory = inside(&directory)?;
-            let argv = vec![
-                field(kustomize, "kustomizePath", "inputs.kustomize")?.unwrap_or_else(|| "kustomize".into()),
-                "build".into(),
-                directory.clone(),
-            ];
-            let text = execute(
-                cx,
-                root,
-                argv,
-                None,
-                BTreeMap::new(),
-                true,
-                Some("Rendering the kustomization's manifests"),
-            )?;
+            let text = cx
+                .tool(field(kustomize, "kustomizePath", "inputs.kustomize")?.unwrap_or_else(|| "kustomize".into()))
+                .args(["build", directory.as_str()])
+                .dir(root)
+                .purpose("Rendering the kustomization's manifests")
+                .run()?
+                .stdout;
             sources.push(Source {
                 label: format!("kustomize build {directory}"),
                 text,
@@ -78,9 +70,9 @@ type Inside<'a> = dyn Fn(&str) -> Result<String> + 'a;
 /// `helm template` of the chart, with the values files the revision has.
 fn helm_template(cx: &Context, root: &Path, helm: &Value, chart: &str, field: &Field<'_>, inside: &Inside<'_>) -> Result<Source> {
     let chart = inside(chart)?;
+    let helm_path = field(helm, "helmPath", "inputs.helm")?.unwrap_or_else(|| "helm".into());
     let mut argv = vec![
-        field(helm, "helmPath", "inputs.helm")?.unwrap_or_else(|| "helm".into()),
-        "template".into(),
+        "template".to_owned(),
         field(helm, "releaseName", "inputs.helm")?.unwrap_or_else(|| "release".into()),
         chart.clone(),
         "--skip-tests".into(),
@@ -95,7 +87,13 @@ fn helm_template(cx: &Context, root: &Path, helm: &Value, chart: &str, field: &F
             }
         }
     }
-    let text = execute(cx, root, argv, None, BTreeMap::new(), true, Some("Rendering the chart's manifests"))?;
+    let text = cx
+        .tool(helm_path)
+        .args(argv)
+        .dir(root)
+        .purpose("Rendering the chart's manifests")
+        .run()?
+        .stdout;
     Ok(Source {
         label: format!("helm template {chart}"),
         text,

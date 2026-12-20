@@ -1,11 +1,10 @@
 //! Running Cargo: `cargo metadata` for a revision's workspace, against the lockfile the revision holds and never one Git
 //! ignores, without installing a toolchain.
 
-use crate::constants::{APPROXIMATE, LOCKFILE, LOCKFILE_PATH_SINCE, UNLOCKED};
+use crate::constants::{APPROXIMATE, LOCKFILE, LOCKFILE_PATH_SINCE, TOOLCHAIN_ADVICE, UNLOCKED};
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, canonical, execute, parse_json, text};
+use projections_extractor_sdk::{Context, canonical, parse_json, text};
 use serde_json::Value;
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -18,22 +17,23 @@ struct Cargo<'a> {
 
 impl Cargo<'_> {
     fn run(&self, arguments: &[&str]) -> Result<String> {
-        let argv = std::iter::once(self.program)
-            .chain(arguments.iter().copied())
-            .map(str::to_owned)
-            .collect();
         // Never a toolchain install mid-extraction (a pinned `rust-toolchain.toml`'s, say): concurrent extractions
         // would each start one into whatever rustup home they find, and race.
-        let environment = BTreeMap::from([("RUSTUP_AUTO_INSTALL".to_owned(), "0".to_owned())]);
-        execute(self.cx, self.root, argv, None, environment, true, Some("Resolving the Cargo workspace's packages")).map_err(|error| {
-            if format!("{error:#}").contains("is not installed") {
-                error.context(
-                    "cargo-dependencies uses an installed rustup toolchain and never installs one: install the toolchain the project pins with `rustup toolchain install`, and grant `RUSTUP_HOME` and `CARGO_HOME` in `execution.environment` when rustup isn't in your home directory",
-                )
-            } else {
-                error
-            }
-        })
+        self.cx
+            .tool(self.program)
+            .args(arguments.iter().copied())
+            .dir(self.root)
+            .env("RUSTUP_AUTO_INSTALL", "0")
+            .purpose("Resolving the Cargo workspace's packages")
+            .run()
+            .map(|output| output.stdout)
+            .map_err(|error| {
+                if format!("{error:#}").contains("is not installed") {
+                    error.context(TOOLCHAIN_ADVICE)
+                } else {
+                    error
+                }
+            })
     }
 
     fn json(&self, arguments: &[&str]) -> Result<Value> {

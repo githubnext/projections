@@ -9268,8 +9268,8 @@ itself in the view has its centre where the new layout puts it under where its c
 put them (`morphLayout`), so the drawing is drawn `offset` away from where the stage lays it out, by how far the
 scroll moved the canvas: draw it at `offset` times `1 - mix` of the cards' own move (`ViewMorphing.mix`), so the kept
 card stays put on the cards' own clock, and add the offset to how far they travel (`travel`), which times the move.
-While the drawing is offset (until the cards' move has run, or `cameraHoldMs` if it hasn't started by then), later
-commits whose fit or padding move it in the stage are scrolled back. Under reduced motion it only scrolls. `keep` tells the stage the view was placed.
+While the drawing is offset (until the cards' move has run, or `cameraHoldMs` if it hasn't started by then:
+`cameraHoldMachine`), later commits whose fit or padding move it in the stage are scrolled back. Under reduced motion it only scrolls. `keep` tells the stage the view was placed.
 
 ### `useKindLabel`
 

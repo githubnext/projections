@@ -1134,6 +1134,26 @@ fn a_revision_without_the_project_needs_no_program() {
     .unwrap();
     assert_eq!(extraction["entities"], json!([]));
     assert!(fake.runs().is_empty());
+    // An existing project with half a factory is refused before the program is looked up or started.
+    let fixture = installed("half-factory");
+    let fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    let definition =
+        json!({"id":"di","extractor":"dotnet-di", "inputs":{"project":"App.csproj","factoryType":"App.Composition","dotnet":FAKE_DOTNET}});
+    let composition = Contract {
+        composition: true,
+        ..CONTRACT
+    };
+    let error = program(
+        &fake.context(&fixture.0.join("repository"), definition),
+        &composition,
+        "Projections.Program.dll",
+    )
+    .unwrap_err();
+    assert!(
+        format!("{error:#}").contains("requires inputs.factoryType and inputs.factoryMethod together"),
+        "{error:#}"
+    );
+    assert!(fake.runs().is_empty());
     // Its inputs are checked all the same.
     let definition =
         json!({"id":"api","extractor":"dotnet-public-api", "inputs":{"project":"Missing.csproj","configuration":42,"dotnet":FAKE_DOTNET}});

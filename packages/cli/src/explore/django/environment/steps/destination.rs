@@ -14,7 +14,7 @@ pub(super) fn destination(command: &[String]) -> Option<String> {
             (!elsewhere).then(|| ".venv".to_owned())
         }
         // `uv pip` installs into the environment active outside the step, or a `.venv` it finds; Poetry and Pipenv into
-        // one of their own, unless a setting explore doesn't see puts it in the project.
+        // one of their own, unless the project has a `.venv` (`existing`) or a setting explore doesn't see moves it.
         "uv" | "poetry" | "pipenv" => None,
         // pip, or Python running it: a venv's own installs there; one found on `PATH`, where explore can't tell.
         _ => {

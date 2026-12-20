@@ -1,6 +1,7 @@
 // Presentations the checks share: what an untouched presentation measures is measured once, and loaded only when needed.
 import type {CheckId, ProbeCall, StageState, StageSubject} from '../types.js'
 import type {CheckDriver} from './catalog.js'
+import type {FilterPayload} from '@githubnext/projections-renderer-sdk/protocol'
 
 /**
  * The check probe's measurements that only read the renderer's document. A probe call missing here (a click, focus,
@@ -224,6 +225,14 @@ export function sharingPresentations(driver: CheckDriver, checks?: readonly Chec
           async action(id: string) {
             await touch()
             return driver.action?.(id)
+          },
+        }
+      : {}),
+    ...(driver.filter
+      ? {
+          async filter(payload: FilterPayload) {
+            await touch()
+            return driver.filter?.(payload)
           },
         }
       : {}),

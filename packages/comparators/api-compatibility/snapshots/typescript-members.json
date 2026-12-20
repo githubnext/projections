@@ -731,8 +731,8 @@
             },
             {
               "level": "unknown",
-              "reason": "Parameter `first` changed from `string[]` to `string`",
-              "rule": "parameter-type"
+              "reason": "Parameter `first` is no longer a rest parameter, so it takes its arguments differently",
+              "rule": "parameter-rest"
             },
             {
               "level": "compatible",
@@ -796,8 +796,8 @@
             },
             {
               "level": "unknown",
-              "reason": "Parameter `b` changed from `string[]` to `string`",
-              "rule": "parameter-type"
+              "reason": "Parameter `b` is no longer a rest parameter, so it takes its arguments differently",
+              "rule": "parameter-rest"
             },
             {
               "level": "compatible",

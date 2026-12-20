@@ -109,6 +109,18 @@ public library and the public SDKs. If the built-in needs something the library
 doesn't offer, that's a sign the library is missing a utility, so add the
 utility there.
 
+**Where a library lives.** An integration with a code ecosystem is an extractor
+in that ecosystem's language
+([0018](../../.decisions/0018-integrations-as-extractors.md)), and how it reads
+its source is its own. `efcore-schema`'s library is
+`GitHubNext.Projections.Extractors.EfCore`, in C#: it runs the .NET helper,
+which loads the application and hands over its EF Core model in a format private
+to the extractor ([facts](../contracts/facts.md)), and its stages draw from the
+model's public types. Its entry is its Rust crate and a C# `Program.cs` that
+composes `EfCoreSchema.Defaults`. When a built-in's library moves to its
+ecosystem's SDK, the Rust library it replaces is removed in the same release,
+with a migration note.
+
 **The extension point** is the same entry the built-in uses. A team writes a
 custom extractor that calls it with the default pipeline plus its own stages.
 Here is a Go sketch:
@@ -155,7 +167,7 @@ with paths relative to the repository root:
 ```yaml
 parts:
   extractors/<id>:
-    library: [packages/extractors/sdk-go/<package>] # Go packages, Rust crates or @githubnext/projections-sdk exports
+    library: [packages/extractors/sdk-go/<package>] # Go packages, Rust crates, .NET SDK projects or @githubnext/projections-sdk exports
     entry: # the built-in's own code
       - packages/extractors/<id>/src/lib.rs
       - packages/extractors/sdk-go/cmd/<id>/main.go
@@ -170,21 +182,28 @@ catalog registers and each renderer the Inspector bundles:
 
 1. **A public library.** It must be a Go package in a module that `go get`
    resolves from this repository (never `internal` or `main`), with exported
-   names. It can also be a Rust library crate with crate documentation, or an
-   export of `@githubnext/projections-sdk`.
+   names. It can also be a Rust library crate with crate documentation, a
+   packable C# project of the .NET SDK (`packages/extractors/sdk-dotnet`) with a
+   README and a public type that gives no assembly its internals, or an export
+   of `@githubnext/projections-sdk`.
 2. **An entry that uses only the public API.** The entry can import only from
    its library, the public SDKs and, for Rust, its declared runtime crates. It
    can't depend on any other first-party crate, declare private Rust modules, or
-   use any name declared beside it in its Go package. A relative TypeScript
-   import must stay inside the entry. An entry file has at most 300 lines of
-   code, not counting tests. The check reads Go, Rust, TypeScript and
-   JavaScript; teach it a language before you declare an entry written in it.
+   use any name declared beside it in its Go package. A C# entry's `using`s name
+   only the BCL, the .NET SDK and its library, its project references only its
+   library and the SDK, with no package, and its project holds no other code. A
+   relative TypeScript import must stay inside the entry. An entry file has at
+   most 300 lines of code, not counting tests. The check reads Go, Rust, C#,
+   TypeScript and JavaScript; teach it a language before you declare an entry
+   written in it. It reads source, not what MSBuild evaluates, which
+   `Directory.Build.props`, targets and imports can add to.
 3. **An extension conformance test.** It's a test that uses the library, as an
    extension would, to compose a convention of its own on top of the default
    composition without changing the built-in. A test case must use the
    composition, or call a function of the same file that does, and name it
-   through the library's import (an alias or a namespace is fine). A mention in
-   a comment, a string, an unused helper, a skipped or ignored test or a Go
+   through the library's import (an alias or a namespace is fine; in C#, from a
+   test project that references the library, outside its namespace). A mention
+   in a comment, a string, an unused helper, a skipped or ignored test or a Go
    example without an output comment doesn't count.
 4. **A README with an `## Extending` section**, which says how to compose a
    convention on top and links to a working example.
@@ -200,7 +219,8 @@ Every built-in is either declared or pending. The `pending` list is a ratchet:
 
 - [ ] The core utilities (loading, parsing, resolution and convention facts) are
       a public, typed library in a package that users can install: the Go SDK
-      module, a Rust crate, or an export of `@githubnext/projections-sdk`.
+      module, a Rust crate, a .NET SDK project, or an export of
+      `@githubnext/projections-sdk`.
 - [ ] Each step that shapes the extraction or view is a named stage that an
       extension can put another stage before or after, or replace.
 - [ ] The built-in is the default composition of those stages; its entry imports
@@ -256,7 +276,7 @@ the `graph` renderer's architecture layout without forking it.
 | `go-dependencies`            | Rust                                       | `go.mod` model → requirements, replacements, graph                                                            | S      |
 | `dotnet-public-api`          | Rust runner + .NET (`dotnet-support`)      | project/assembly loader, API model → visibility, symbols                                                      | M      |
 | `dotnet-di`                  | Rust runner + .NET (`dotnet-support`)      | loader, registration model → registrations, service graph                                                     | M      |
-| `efcore-schema`              | Rust runner + .NET (`dotnet-support`)      | loader, EF model → entities, keys, relations                                                                  | M      |
+| `efcore-schema`              | Rust runner + C# (`sdk-dotnet`'s `EfCore`) | .NET helper's EF Core model → tables, columns, keys, indexes, checks, foreign keys                            | M      |
 | `nuget-dependencies`         | Rust (+ `dotnet` when restoring)           | restore/assets reader, package graph → assets, graph, limitations                                             | M      |
 | `typescript-public-api`      | Rust runner + Node (`typescript-support`)  | program loader, declaration model → exports, symbols                                                          | M      |
 | `effect-di`                  | Rust runner + Node (`typescript-support`)  | loader, layer model → services, provisions, layers                                                            | M      |

@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {finishedJob, pullRequestTools, startBackend} from './process.mjs'
-import {helperFiles} from '../../extractors/dotnet-support/scripts/publish.mjs'
+import {helperFiles, programFiles} from '../../extractors/dotnet-support/scripts/publish.mjs'
 
 const source = fileURLToPath(new URL('../../../', import.meta.url))
 const windows = process.platform === 'win32'
@@ -287,6 +287,20 @@ try {
     let bytes = 0
     for (const file of helperFiles) bytes += (await stat(path.join(dotnetHelper, file))).size
     assert.ok(bytes < 512 * 1024, `The .NET helper ships ${bytes} bytes; it must borrow Roslyn, DI and EF Core rather than bundle them`)
+    // Beside it, the .NET built-ins' programs: the SDK, the libraries and each program, first-party code only.
+    // A build without the SDK sdk-dotnet pins leaves them out, unless every helper is required.
+    const programs = path.join(dotnetHelper, '..', 'dotnet-programs')
+    const programsShipped = await readdir(programs).then(
+      () => true,
+      () => false,
+    )
+    if (process.env.PROJECTIONS_REQUIRE_HELPERS === '1') assert.ok(programsShipped, `${programs} is missing, and every helper is required`)
+    if (programsShipped) {
+      assert.deepEqual((await readdir(programs)).toSorted(), programFiles)
+      let programBytes = 0
+      for (const file of programFiles) programBytes += (await stat(path.join(programs, file))).size
+      assert.ok(programBytes < 1024 * 1024, `The .NET built-ins' programs ship ${programBytes} bytes; they must hold only first-party code`)
+    }
   }
   if (dotnetRuns) {
     const sdk = invoke('dotnet', ['--version'], repo).trim()

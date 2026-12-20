@@ -80,6 +80,15 @@ When none or more than one dialect's syntax shows, it reads the files as
 PostgreSQL (or the one with the most), says so in a diagnostic, and records the
 assumption in `metadata.dialect.assumed`. Configure `dialect` to settle it.
 
+`projections explore` (and `adopt`) sets `dialect` in the definition it proposes
+when the application names exactly one database family. It reads the family from
+a database driver in `package.json` dependencies, a `Gemfile`, requirements,
+`pyproject.toml`, `go.mod`, a Maven or Gradle build, or a .NET project, or from
+a Prisma datasource's `provider`. npm's `devDependencies`, and manifests in
+test, fixture, example and vendored directories, don't count. A second database
+(SQLite for tests in a `Gemfile`), or one it doesn't read (H2, CockroachDB),
+leaves the dialect to the files' syntax.
+
 Each dialect's own rules apply:
 
 - **Names.** PostgreSQL folds an unquoted name to lower case and Oracle to upper

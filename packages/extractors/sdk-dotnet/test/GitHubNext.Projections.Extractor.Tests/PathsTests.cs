@@ -274,4 +274,27 @@ public sealed class PathsTests : IDisposable
              "repository": {{{JsonSerializer.Serialize(fields)}}}, "capabilities": {"trusted": false, "network": false}}
             """)!;
     }
+
+    [Fact]
+    public void AFileTheRunnerStillHoldsOpenForWritingIsRead()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"projections-files-{Guid.NewGuid():N}.json");
+        try
+        {
+            // As the runner holds its temporary files open while the extractor runs.
+            using var held = new FileStream(file, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+            held.Write("[\"a.cs\"]"u8);
+            held.Flush();
+
+            Assert.Equal("[\"a.cs\"]"u8.ToArray(), SharedFile.ReadAllBytes(file));
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.Throws<IOException>(() => File.ReadAllBytes(file));
+            }
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
 }

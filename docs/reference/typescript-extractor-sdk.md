@@ -14,7 +14,7 @@ Read with the `typescript-public-api` extractor; descriptions are the sources' d
 ### `basis`
 
 ```ts
-basis(parts: Readonly<Record<string, Json>>, { verbatim }?: { verbatim?: Array<string> }): Readonly<Record<string, string>>
+basis(parts: Readonly<Record<string, Json>>, { verbatim }?: { verbatim?: ReadonlyArray<string> }): Readonly<Record<string, string>>
 ```
 
 A basis from what a value was generated from: each part hashed (a string as its UTF-8 bytes, anything else as its
@@ -57,11 +57,11 @@ The state the stages of one run share: the library's analysis, the graph and the
 
 | Member | Signature | Description |
 |---|---|---|
-| `addEntry` | `addEntry(namespace: string, key: string, label: string, data: object, steps: Array<Step>): Entry<Step>` | Adds an entry point `namespace:key` that runs `steps`, as a team's stage does, in a namespace the extractor doesn't reserve. An entry added again keeps its first label and data and gains the new steps. |
+| `addEntry` | `addEntry(namespace: string, key: string, label: string, data: object, steps: ReadonlyArray<Step>): Entry<Step>` | Adds an entry point `namespace:key` that runs `steps`, as a team's stage does, in a namespace the extractor doesn't reserve. An entry added again keeps its first label and data and gains the new steps. |
 | `analysis` | `readonly analysis: Analysis` | The model the extractor read the revision into, which its stages read. |
-| `constructor` | `new (analysis: Analysis, reserved: Array<string>): Context<Analysis, Step>` |  |
-| `entries` | `entries(): Array<Entry<Step>>` | The entries added so far. |
-| `entry` | `entry<T extends object>(node: Node<T>, steps: Array<Step>): Entry<Step>` | Adds an entry point in any namespace, reserved ones included: what the extractor's own stages use. |
+| `constructor` | `new (analysis: Analysis, reserved: ReadonlyArray<string>): Context<Analysis, Step>` |  |
+| `entries` | `entries(): ReadonlyArray<Entry<Step>>` | The entries added so far. |
+| `entry` | `entry<T extends object>(node: Node<T>, steps: ReadonlyArray<Step>): Entry<Step>` | Adds an entry point in any namespace, reserved ones included: what the extractor's own stages use. |
 | `finish` | `finish(): void` | Draw entries even when the pipeline has no reach stage. |
 | `graph` | `readonly graph: Graph` | The items the stages add: the extraction's entities and relationships. |
 | `metadata` | `readonly metadata: Data` | The extraction's metadata, which stages may add to. |
@@ -138,7 +138,7 @@ A starting point and the typed steps a reach stage follows.
 | `label` | `readonly label: string` | Its name as a reader sees it. |
 | `previousIds` | `previousIds?: Array<string>` |  |
 | `run` | `readonly run: (step: Step) => void` | Adds a step it runs; fails once the entries are sealed. |
-| `steps` | `readonly steps: Array<Step>` | The steps it runs, in the order they were added. |
+| `steps` | `readonly steps: ReadonlyArray<Step>` | The steps it runs, in the order they were added. |
 
 ### `estimateTokens`
 
@@ -267,12 +267,12 @@ An extraction's items, kept once by ID and returned in ID order.
 | Member | Signature | Description |
 |---|---|---|
 | `connect` | `connect<T extends object>(edge: Edge<T>): void` | Adds a relationship; its ID is `kind:from->to` unless the edge gives one. |
-| `constructor` | `new (reserved: Array<string>): Graph` |  |
+| `constructor` | `new (reserved: ReadonlyArray<string>): Graph` |  |
 | `draw` | `draw<T extends object>(node: Node<T>): void` | Adds an entity in a namespace the extractor doesn't reserve, as a team's stage does; throws on a reserved one. |
 | `entities` | `entities(): Array<Node>` | Its entities, sorted by ID. |
 | `entity` | `entity<T extends object>(node: Node<T>): void` | Adds an entity in any namespace, reserved ones included: what the extractor's own stages use. |
 | `relationships` | `relationships(): Array<Relationship>` | Its relationships, sorted by ID. |
-| `reserved` | `readonly reserved: Array<string>` | The namespaces only the extractor's own stages add items in: `draw` rejects them. |
+| `reserved` | `readonly reserved: ReadonlyArray<string>` | The namespaces only the extractor's own stages add items in: `draw` rejects them. |
 
 ### `Items`
 
@@ -285,7 +285,7 @@ Items of one kind: a list (any iterable) with IDs, or a map or object of them ke
 ### `Json`
 
 ```ts
-type Json = Array<Json> | boolean | null | number | string | { readonly [key: string]: Json }
+type Json = ReadonlyArray<Json> | boolean | null | number | string | { readonly [key: string]: Json }
 ```
 
 JSON values, as an extraction holds them.
@@ -324,7 +324,7 @@ An extractor's prefix for the IDs it adds; built-ins reserve their own prefixes.
 
 | Member | Signature | Description |
 |---|---|---|
-| `constructor` | `new (name: string, reserved: Array<string>): Namespace` |  |
+| `constructor` | `new (name: string, reserved: ReadonlyArray<string>): Namespace` |  |
 | `id` | `id(key: string): string` | The ID `<namespace>:<key>`; throws on an empty key. |
 | `name` | `readonly name: string` | The namespace: lowercase words joined by hyphens. |
 
@@ -358,10 +358,10 @@ Immutable, ordered named stages.
 |---|---|---|
 | `after` | `` after(name: `${string}/${string}`, ...add: Array<Stage<Analysis, Step>>): Pipeline<Analysis, Step> `` | A new pipeline with `add` after the stage named `name`; throws when it has no such stage, or a name twice. |
 | `before` | `` before(name: `${string}/${string}`, ...add: Array<Stage<Analysis, Step>>): Pipeline<Analysis, Step> `` | A new pipeline with `add` before the stage named `name`; throws when it has no such stage, or a name twice. |
-| `constructor` | `new (stages?: Array<Stage<Analysis, Step>>): Pipeline<Analysis, Step>` |  |
+| `constructor` | `new (stages?: ReadonlyArray<Stage<Analysis, Step>>): Pipeline<Analysis, Step>` |  |
 | `replace` | `` replace(name: `${string}/${string}`, stage: Stage<Analysis, Step>): Pipeline<Analysis, Step> `` | A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage. |
 | `run` | `run(context: Context<Analysis, Step>): Promise<void>` | Runs each stage over `context`, in order, awaiting each, then draws the context's entries. A stage's failure rejects with `Stage "<name>" failed`, the stage's error as its `cause`. |
-| `stages` | `readonly stages: Array<Stage<Analysis, Step>>` | Its stages, in the order they run. |
+| `stages` | `readonly stages: ReadonlyArray<Stage<Analysis, Step>>` | Its stages, in the order they run. |
 | `without` | `` without(name: `${string}/${string}`): Pipeline<Analysis, Step> `` | A new pipeline without the stage named `name`; throws when it has no such stage. |
 
 ### `PROTOCOL_VERSION`
@@ -539,7 +539,7 @@ whole error goes to stderr.
 ### `TOKEN_ESTIMATORS`
 
 ```ts
-TOKEN_ESTIMATORS: Array<string>
+TOKEN_ESTIMATORS: ReadonlyArray<string>
 ```
 
 The token estimator versions this SDK ships, oldest first.
@@ -737,11 +737,11 @@ The inputs don't match the extractor's options schema; `problems` says where and
 |---|---|---|
 | `captureStackTrace` | `static captureStackTrace(targetObject: object, constructorOpt?: Function): void` |  |
 | `cause` | `cause?: unknown` |  |
-| `constructor` | `new (problems: Array<OptionsProblem>): OptionsError` |  |
+| `constructor` | `new (problems: ReadonlyArray<OptionsProblem>): OptionsError` |  |
 | `message` | `message: string` |  |
 | `name` | `name: string` |  |
 | `prepareStackTrace` | `static prepareStackTrace(err: Error, stackTraces: Array<CallSite>): any` |  |
-| `problems` | `readonly problems: Array<OptionsProblem>` |  |
+| `problems` | `readonly problems: ReadonlyArray<OptionsProblem>` |  |
 | `stack` | `stack?: string` |  |
 | `stackTraceLimit` | `static stackTraceLimit: number` |  |
 
@@ -803,7 +803,7 @@ What a conformance run returns for the extension's own assertions.
 
 | Member | Signature | Description |
 |---|---|---|
-| `added` | `readonly added: Array<string>` |  |
+| `added` | `readonly added: ReadonlyArray<string>` |  |
 | `builtIn` | `readonly builtIn: Extraction` |  |
 | `extraction` | `readonly extraction: Extraction` |  |
 

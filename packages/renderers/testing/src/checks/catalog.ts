@@ -28,6 +28,8 @@ export interface CheckDriver {
       pane?: 'before' | 'after'
       /** `false` presents it in a view where nothing can be selected (see `StageLoad.selectable`). */
       selectable?: boolean
+      /** `static` presents it as a still image, where nothing can be pressed (see `StageLoad.medium`). */
+      medium?: 'interactive' | 'static'
       /** The host's scope, summary filter and find, sent with `init` (see `StageLoad.filter`): `changesOnly` for Changes. */
       filter?: FilterPayload
       /** Theme tokens the host adds, such as what it overlays at the frame's foot (see `StageLoad.tokens`). */
@@ -42,6 +44,11 @@ export interface CheckDriver {
    * without it leaves out the parts of checks that act through controls.
    */
   action?: (id: string) => void | Promise<void>
+  /**
+   * Sends the host's scope, summary filter and find to the open presentation, as a host does when the person switches
+   * between Changes and All. A driver without it leaves out the checks that switch scope (`scope-switch`).
+   */
+  filter?: (payload: FilterPayload) => void | Promise<void>
   state: () => StageState | Promise<StageState>
   measure: <T = unknown>(call: ProbeCall, args?: unknown) => Promise<T>
   /** The default comparison with no options. */
@@ -100,6 +107,7 @@ export const checkTitles: Record<CheckId, string> = {
   'stage-overflow': 'No horizontal overflow at desktop and gallery widths',
   selection: 'Selection round trip',
   'read-only': 'Nothing to select or hover in a read-only view',
+  'still-controls': 'No controls in a still image',
   identifiers: 'Identifiers in a monospace font',
   'stable-layout': 'No layout shift from change status',
   'status-text': 'Change status as text',
@@ -108,6 +116,7 @@ export const checkTitles: Record<CheckId, string> = {
   'card-insets': "A card's content inset equally top and bottom",
   'header-counts': 'Header counts match the rows listed',
   'scope-hidden': 'Nothing drawn is counted hidden',
+  'scope-switch': 'Switching scope moves the picture',
   'content-top': 'Content starts at the top of the frame',
   'stage-insets': 'Cards inset equally on all four sides',
   'stage-frame': 'Nothing frames the stage',
@@ -176,6 +185,8 @@ export const checkDescriptions: Record<CheckId, string> = {
     "Clicking an entity reports it to the host; clicking it again, or the renderer's background, clears the selection; and the host's selection (and clearing it) is shown. An entity element that is its own action (data-projections-action, such as a fold) is passed by.",
   'read-only':
     "In a view where nothing can be selected (`RendererEnvironment.selectable: false`, a read-only embed or a picture), hovering or tapping an item changes nothing it paints (no ring, tint or underline, apart from controls in it that still act, such as a fold), and no control that selects an item stays in the tab order: nothing with `aria-pressed`, marked `data-projections-select`, or an item's own button. The kit's `useSelectControl` takes a control out of the tab order there and marks it unavailable; a control that is its own action, such as a toggle, carries `data-projections-action`. Checked in the default mode and the diff.",
+  'still-controls':
+    "In a still image (`RendererEnvironment.medium: 'static'`: `--png`, a pull request comment's images), nothing can be pressed, so the renderer draws no control: nothing marked `data-projections-control` or `data-projections-action`, nothing that opens something (`aria-expanded`, `aria-haspopup`), and no button, link or form field but an item drawn as its own button. A control that says something keeps it as text, such as a fold's count; one that only acts is left out, and what is around it takes its room (the SDK's `Interactive`). Advisory, and run only when named (`--only still-controls`) until #1474 is fixed; the built-in renderers are held to it. Checked in the default mode and the diff, under Changes and All.",
   'stable-layout':
     "Change status appears in reserved space: at every sampled progress, and in the diff, each entity has the same box with highlighting on and off, or the same place in what scrolls around it (highlighting that scrolls a change into view moves nothing). While an animated comparison plays, a growing mark, such as a chip's sign growing in (`data-projections-grows`, its growth 0 to 1 in `--projections-grow`), may change its width and slide what shares its line along it, but the rows, lines and cards holding it keep the box they have with every mark at its widest, and nothing moves up or down.",
   'status-text':
@@ -197,6 +208,10 @@ export const checkDescriptions: Record<CheckId, string> = {
     'In the Changes scope, nothing the renderer draws is counted hidden: every item it visibly draws (`data-entity-id`) that the scope leaves out, such as a lone unchanged row a list keeps between two changes rather than folding, is in what the renderer reports drawing beyond the scope (its `scope` message), which the host subtracts from its hidden count. ' +
     "The kit's `DataTable`, `useFolds` and subset canvases report theirs; a list folded with `foldList` reports its `keptBeyondScope` with `useScopeKept`. " +
     "Checked with the host's Changes scope in the diff, which draws both revisions' items folded alike, or without a diff in each held pane and at each end of the animation; skipped for a renderer without the Changes scope (`changesScope`) or a comparison without changes.",
+  'scope-switch':
+    'Switching between the Changes scope and All moves the picture from one view to the other rather than drawing the new view at once: every item both views draw that is in view at either end (`data-entity-id`), and whose corner moves, never goes from where it was to where it goes between one frame and the next (frames over 200 ms apart, on a machine painting few, are not read), and is never drawn at its new place before a later frame draws it back where it was, read in every animation frame from the switch until the new view rests. ' +
+    "Lists folded with the kit (`useFolds`, `DataTable`, `useMassFolds`) glide on their own; a picture the renderer lays out itself moves with the kit's `useScopeMorph` or `useViewMorph`, and one that draws the new scope a render after the switch holds the glide until then with `useScopeLanding`. " +
+    "Checked both ways, in a fixed 1280 by 800 frame, in the diff or the renderer's first mode at After; skipped for a renderer without the Changes scope (`changesScope`), a comparison without changes, or a driver that can't send the host's scope.",
   'extraction-status':
     "A single extraction, as a host shows a projection's current state, reserves no room for change status: nothing marked as status room (data-change-footer: the kit's card footer band, status cell or glyph) takes space, at full and phone width. Nothing has a status there, so reserved room is only a blank strip at the foot of each card. The kit's EntityCard and Group reserve it only in a comparison; DataTable takes comparing.",
   'quiet-endpoints':
@@ -339,7 +354,7 @@ export const checkDescriptions: Record<CheckId, string> = {
 }
 
 /** The checks that advise rather than fail: what they find is a craft note to look at (`CheckResult.status` `advice`). */
-export const adviceChecks: readonly CheckId[] = ['chip-density', 'mixed-treatments', 'code-font', 'link-shape']
+export const adviceChecks: readonly CheckId[] = ['chip-density', 'mixed-treatments', 'code-font', 'link-shape', 'still-controls']
 
 /**
  * Checks of how a renderer sets its own text, which a definition can't change: run on a built-in renderer only in its
@@ -347,6 +362,14 @@ export const adviceChecks: readonly CheckId[] = ['chip-density', 'mixed-treatmen
  * fix, so a note about them in `projections check` of a definition is one nobody running it can act on.
  */
 export const ownCraftChecks: readonly CheckId[] = ['code-font']
+
+/**
+ * Checks that run only when a run names them, as the built-in renderers' harness names every check, so neither
+ * `projections check` nor the fixtures workbench runs them by default. `still-controls` draws each view again as a still,
+ * which a check run lays out afresh, and a fresh layout late in a run that checks several large graphs in one page can
+ * run it out of memory (githubnext/projections#1474). Its harness runs each scenario in a page of its own.
+ */
+export const harnessOnlyChecks: readonly CheckId[] = ['still-controls']
 
 /** Every built-in check's ID, in the order `runChecks` runs them by default. */
 export const allChecks = Object.keys(checkTitles) as CheckId[]

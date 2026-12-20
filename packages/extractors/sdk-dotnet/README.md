@@ -51,6 +51,14 @@ responsible for it holding no tool output and no secret.
   (`Pipeline<TContext>`, `Stage<TContext>`, `Graph`).
 - `GitHubNext.Projections.Extractor.Testing`: the extension conformance harness
   (`Preservation.Compose`).
+- `GitHubNext.Projections.Extractors.DotnetServices`, `.EfCore` and
+  `.PublicApi`: the libraries of the .NET built-ins (`dotnet-di`,
+  `efcore-schema` and `dotnet-public-api`). Each holds the
+  [fact kinds](../../../docs/contracts/facts.md#kinds) the .NET helper gathers
+  for it, typed (`EfCoreFacts.Kinds`). `.EfCore` also has the built-in's named
+  stages and `Defaults`
+  ([its README](GitHubNext.Projections.Extractors.EfCore/README.md)); the
+  others' come next.
 - [`GitHubNext.Projections.Extractors.Dotnet/`](GitHubNext.Projections.Extractors.Dotnet/README.md):
   the orchestration the .NET built-ins' libraries will share around the prebuilt
   helper (the project's build, the helper in its own process and failure
@@ -86,3 +94,10 @@ Every project builds with warnings as errors and enforces the code style in
 `.editorconfig`, so a build fails on what `dotnet format` would change. Restores
 are locked: after changing a package version in `Directory.Packages.props`, run
 `dotnet restore --force-evaluate` to update each `packages.lock.json`.
+
+`cmd/<built-in>` is each .NET built-in's program, its library's `Defaults` as an
+extractor process. `node packages/extractors/dotnet-support/scripts/publish.mjs`
+publishes them, framework-dependent on .NET 10, into `cmd/publish/` beside the
+prebuilt helper, and the CLI embeds them (`helpers/dotnet-programs`),
+first-party assemblies only. Without this SDK at build time the CLI is built
+without them, and the built-ins they draw say so.

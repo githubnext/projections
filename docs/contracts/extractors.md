@@ -296,7 +296,11 @@ takes them off before it reads the extraction and records each among the saved
 extraction's limitations (`The extractor warned: …`). The SDKs do all of this:
 `warn()` and `fail()` in TypeScript and Python (`fail()` writes the report and
 exits), `Context::warn` and `fail` in Rust and `Request.Warn` and `Fail` in Go
-(returned as the error, which `main`/`Main` writes as the report).
+(returned as the error, which `main`/`Main` writes as the report). Limitations
+are shared wherever the extraction is, so a warning's message is the extractor's
+own words: it says where the problem is with `path`, `line` and `code`, and
+never quotes the sources or a tool's output, which can hold a credential. Those
+belong on stderr, the run's log.
 
 The protocol reserves the top-level names `failure` and `warnings` in what an
 extractor writes: neither is a field of an extraction in any schema, and the

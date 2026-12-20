@@ -1,12 +1,13 @@
 import type {Meta, StoryObj} from '@storybook/react-vite'
 import {listDiff} from '@githubnext/projections-renderer-kit'
-import {EntityCard, Fact, Facts, ProseDiff, Stack, ValueList, type ValueItem} from '@githubnext/projections-renderer-kit/react'
+import {EntityCard, Fact, Facts, PassageDiff, ProseDiff, Stack, ValueList, type ValueItem} from '@githubnext/projections-renderer-kit/react'
 import {KitPanels, type KitView} from '../../src/kit-panels.js'
 
 /**
- * Prose that changed, as the renderer kit draws it in a renderer frame: a passage as a word diff (`ProseDiff`) and a
- * list of prose items as lines (`ValueList layout="lines"`, from `listDiff`), in the diff and in each held pane of
- * side by side, light and dark. Containers stay neutral: only the words that changed take a change hue.
+ * Prose that changed, as the renderer kit draws it in a renderer frame: a passage as a word diff (`ProseDiff`), a long
+ * passage where it changed (`PassageDiff`) and a list of prose items as lines (`ValueList layout="lines"`, from
+ * `listDiff`), in the diff and in each held pane of side by side, light and dark. Containers stay neutral: only the
+ * words that changed take a change hue.
  */
 const meta = {
   title: 'Renderer kit/Prose',
@@ -70,6 +71,49 @@ export const WordDiff: Story = {
           {passages.map(passage => (
             <Fact key={passage.label} label={passage.label}>
               <ProseDiff before={passage.before} after={passage.after} />
+            </Fact>
+          ))}
+        </Facts>
+      )}
+    />
+  ),
+}
+
+/** Long passages, each changed in a place or two: a light edit, a rewrite, and two changes far apart. */
+const longPassages = [
+  {
+    label: 'Retries',
+    before:
+      'The scheduler reads jobs from the `jobs.pending` queue. Each job carries its own deadline. A worker claims one job at a time. It retries a failed job twice, waiting a minute between tries. After the last try, the job moves to the dead-letter queue. Operators can replay it from there. Nothing is dropped silently. Every claim is logged.',
+    after:
+      'The scheduler reads jobs from the `jobs.pending` queue. Each job carries its own deadline. A worker claims one job at a time. It retries a failed job three times, waiting two minutes between tries. After the last try, the job moves to the dead-letter queue. Operators can replay it from there. Nothing is dropped silently. Every claim is logged.',
+  },
+  {
+    label: 'Capacity',
+    before:
+      'The pool runs four workers. They share one database connection, so a busy hour queues jobs until a worker frees up. Metrics go to the `ops.metrics` dashboard.',
+    after:
+      'The pool runs four workers. Each region scales its own pool between two and twenty workers, following the length of its queue. Metrics go to the `ops.metrics` dashboard.',
+  },
+  {
+    label: 'Ownership',
+    before:
+      'The platform team owns the scheduler. Changes go through a design review. The review meets on Tuesdays. Urgent fixes may skip it. Each fix still needs a second reviewer. Releases ship on Thursdays. A release note lists every change. Rollbacks need no review. The on-call engineer decides when to roll back.',
+    after:
+      'The platform team owns the scheduler and its runbooks. Changes go through a design review. The review meets on Tuesdays. Urgent fixes may skip it. Each fix still needs a second reviewer. Releases ship on Thursdays. A release note lists every change. Rollbacks need no review. The on-call engineer decides when to roll back, and files a note within a day.',
+  },
+]
+
+export const Passages: Story = {
+  name: 'Passage diff',
+  render: () => (
+    <KitPanels
+      views={views}
+      render={() => (
+        <Facts>
+          {longPassages.map(passage => (
+            <Fact key={passage.label} label={passage.label}>
+              <PassageDiff before={passage.before} after={passage.after} />
             </Fact>
           ))}
         </Facts>

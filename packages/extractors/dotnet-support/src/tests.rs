@@ -39,6 +39,8 @@ struct Fake {
     windows: Option<Option<String>>,
     /// What the helper writes to stderr when it fails.
     failed_helper: Option<String>,
+    /// What the helper (or a built-in's program) writes to stdout when it fails: a failure report.
+    failed_report: Option<String>,
 }
 
 impl Fake {
@@ -54,6 +56,7 @@ impl Fake {
             failed_build: None,
             windows: None,
             failed_helper: None,
+            failed_report: None,
         }
     }
 
@@ -75,6 +78,7 @@ impl Fake {
         let failed_build = self.failed_build.clone();
         let windows = self.windows.clone();
         let failed_helper = self.failed_helper.clone();
+        let failed_report = self.failed_report.clone();
         testing::trusted(root, definition)
             .with_environment(self.user.clone())
             .with_helpers(move || Ok(assets.clone()))
@@ -142,7 +146,7 @@ impl Fake {
                     _ if failed_helper.is_some() => {
                         return Err(Failure {
                             message: format!("{} exited with exit code 1", argv[0]),
-                            stdout: Vec::new(),
+                            stdout: failed_report.clone().unwrap_or_default().into_bytes(),
                             stderr: failed_helper.clone().unwrap().into_bytes(),
                         }
                         .into());
@@ -1006,4 +1010,174 @@ mod first_run_on_windows {
         assert!(!sentinels.iter().any(|name| name.ends_with(".toolpath.sentinel")), "{sentinels:?}");
         assert_eq!(after, before, "the extraction's dotnet changed the user's PATH");
     }
+}
+
+/// An installed layout with the helper and the built-ins' programs, `assembly` among them.
+fn with_programs(name: &str, assembly: &str) -> Fixture {
+    let fixture = installed(name);
+    let programs = fixture.0.join("collectors/helpers/dotnet-programs");
+    fs::create_dir_all(&programs).unwrap();
+    fs::write(programs.join(assembly), "").unwrap();
+    fixture
+}
+
+impl Fixture {
+    fn program(&self, fake: &Fake) -> Result<Value> {
+        let definition = json!({"id":"api","extractor":"dotnet-public-api",
+                "inputs":{"project":"App.csproj","dotnet":FAKE_DOTNET}});
+        program(
+            &fake.context(&self.0.join("repository"), definition),
+            &CONTRACT,
+            "Projections.Program.dll",
+        )
+    }
+}
+
+#[test]
+fn a_built_ins_program_runs_on_the_repositorys_dotnet_with_the_helper_this_projections_ships() {
+    let fixture = with_programs("program", "Projections.Program.dll");
+    let fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    let extraction = fixture.program(&fake).unwrap();
+    assert_eq!(extraction["schema"], "api/v0");
+    let runs = fake.runs();
+    // As the runner joins it: the helpers' relative path onto the collectors directory, then the assembly.
+    let program = fixture
+        .0
+        .join("collectors")
+        .join("helpers/dotnet-programs")
+        .join("Projections.Program.dll");
+    // The program builds and runs the helper itself: here it is the only command.
+    assert_eq!(
+        runs,
+        [[
+            FAKE_DOTNET.to_owned(),
+            "exec".to_owned(),
+            "--roll-forward".to_owned(),
+            "Major".to_owned(),
+            program.to_string_lossy().into_owned()
+        ]]
+    );
+    let helper = fixture.0.join("collectors").join("helpers/dotnet").join(HELPER);
+    assert_eq!(fake.environments()[0][HELPER_VARIABLE], helper.to_string_lossy());
+}
+
+#[test]
+fn a_dotnet_without_the_programs_runtime_is_told_the_requirement() {
+    let fixture = with_programs("runtime", "Projections.Program.dll");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    fake.failed_helper = Some(
+        "You must install or update .NET to run this application.\n\nApp: /x/Projections.Program.dll\nFramework: 'Microsoft.NETCore.App', version '10.0.0' (arm64)\n"
+            .into(),
+    );
+    let error = format!("{:#}", fixture.program(&fake).unwrap_err());
+    assert!(
+        error.contains(&format!(
+            "needs the .NET 10 runtime, which `{FAKE_DOTNET}` doesn't have: install the .NET 10 runtime alongside your app's SDK"
+        )),
+        "{error}"
+    );
+    assert!(!error.contains("You must install"), "{error}");
+}
+
+#[test]
+fn a_programs_error_is_its_failure_and_what_it_said_before_is_logged() {
+    let fixture = with_programs("error", "Projections.Program.dll");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    fake.failed_helper = Some("restoring\nerror: dotnet-di requires inputs.factoryType and inputs.factoryMethod together\n".into());
+    let definition = json!({"id":"api","extractor":"dotnet-public-api", "inputs":{"project":"App.csproj","dotnet":FAKE_DOTNET}});
+    let cx = fake.context(&fixture.0.join("repository"), definition);
+    let error = program(&cx, &CONTRACT, "Projections.Program.dll").unwrap_err();
+    assert_eq!(
+        format!("{error:#}"),
+        "dotnet-di requires inputs.factoryType and inputs.factoryMethod together"
+    );
+    assert_eq!(cx.diagnostics(), "restoring\n");
+}
+
+#[test]
+fn a_programs_failure_report_is_its_failure_with_its_first_error_and_its_stderr_logged() {
+    let fixture = with_programs("report", "Projections.Program.dll");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    fake.failed_helper = Some("System.InvalidOperationException: IdentityUrl is required\n   at Program.Main()\nerror: The .NET helper failed with System.InvalidOperationException\n".into());
+    fake.failed_report = Some(
+        json!({"protocolVersion": 0, "failure": {"summary": "The .NET helper failed with System.InvalidOperationException",
+            "first": {"message": "System.InvalidOperationException: IdentityUrl is required"}}})
+        .to_string(),
+    );
+    let definition = json!({"id":"api","extractor":"dotnet-public-api", "inputs":{"project":"App.csproj","dotnet":FAKE_DOTNET}});
+    let cx = fake.context(&fixture.0.join("repository"), definition);
+    let error = program(&cx, &CONTRACT, "Projections.Program.dll").unwrap_err();
+    // Reported, it reaches the runner as its summary and first error, which the shared reason ends with where the
+    // whole error is (`.decisions/0034`), and the whole error is in the run's log.
+    let failed = error
+        .downcast_ref::<projections_extractor_sdk::Failed>()
+        .expect("the program's failure report");
+    assert_eq!(failed.summary, "The .NET helper failed with System.InvalidOperationException");
+    assert_eq!(
+        failed.first.as_ref().unwrap().message,
+        "System.InvalidOperationException: IdentityUrl is required"
+    );
+    assert!(cx.diagnostics().contains("   at Program.Main()"), "{}", cx.diagnostics());
+}
+
+#[test]
+fn a_revision_without_the_project_needs_no_program() {
+    // No programs at all: a revision before the project was added is empty, whatever this machine's .NET can run.
+    let fixture = installed("absent-project");
+    let fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    let definition = json!({"id":"api","extractor":"dotnet-public-api", "inputs":{"project":"Missing.csproj","dotnet":FAKE_DOTNET}});
+    let extraction = program(
+        &fake.context(&fixture.0.join("repository"), definition),
+        &CONTRACT,
+        "Projections.Program.dll",
+    )
+    .unwrap();
+    assert_eq!(extraction["entities"], json!([]));
+    assert!(fake.runs().is_empty());
+    // An existing project with half a factory is refused before the program is looked up or started.
+    let fixture = installed("half-factory");
+    let fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    let definition =
+        json!({"id":"di","extractor":"dotnet-di", "inputs":{"project":"App.csproj","factoryType":"App.Composition","dotnet":FAKE_DOTNET}});
+    let composition = Contract {
+        composition: true,
+        ..CONTRACT
+    };
+    let error = program(
+        &fake.context(&fixture.0.join("repository"), definition),
+        &composition,
+        "Projections.Program.dll",
+    )
+    .unwrap_err();
+    assert!(
+        format!("{error:#}").contains("requires inputs.factoryType and inputs.factoryMethod together"),
+        "{error:#}"
+    );
+    assert!(fake.runs().is_empty());
+    // Its inputs are checked all the same.
+    let definition =
+        json!({"id":"api","extractor":"dotnet-public-api", "inputs":{"project":"Missing.csproj","configuration":42,"dotnet":FAKE_DOTNET}});
+    let error = program(
+        &fake.context(&fixture.0.join("repository"), definition),
+        &CONTRACT,
+        "Projections.Program.dll",
+    )
+    .unwrap_err();
+    assert!(format!("{error:#}").contains("configuration"), "{error:#}");
+}
+
+#[test]
+fn a_distribution_without_the_programs_fails_explicitly() {
+    let fixture = installed("no-programs");
+    let fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    let error = format!("{:#}", fixture.program(&fake).unwrap_err());
+    assert!(error.contains("built without the prebuilt .NET built-ins' programs"), "{error}");
+    assert!(fake.runs().is_empty());
+    // One with other programs, but not the one asked for, is missing it all the same.
+    let partial = with_programs("partial-programs", "Projections.Other.dll");
+    let fake = Fake::new(Some(partial.0.join("collectors")), false);
+    let error = format!("{:#}", partial.program(&fake).unwrap_err());
+    assert!(error.contains("built without the prebuilt .NET built-ins' programs"), "{error}");
+    assert!(error.contains("Projections.Program.dll is missing"), "{error}");
+    assert!(fake.runs().is_empty());
 }

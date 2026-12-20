@@ -11,7 +11,7 @@ signature and the contract facts the
 rules inspect. The built-in
 [`api-compatibility` comparator](../../comparators/api-compatibility), which
 explore proposes it with, classifies changes from them; see
-[API compatibility](../../../docs/models/api-compatibility.md#rust-the-cargo-semver-reference).
+[API compatibility](../../../docs/models/api-compatibility/rust.md).
 
 ```json
 {

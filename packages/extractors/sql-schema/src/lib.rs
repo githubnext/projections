@@ -3,6 +3,8 @@
 
 use anyhow::Result;
 use projections_extractor_sdk::{Context, Descriptor, Trust};
+/// The one sqlc configuration whose `engine` chooses the dialect when the definition sets none.
+pub use projections_extractor_sql_ddl::sqlc_config;
 use projections_extractor_sql_ddl::{defaults, extract};
 use serde_json::{Value, json};
 

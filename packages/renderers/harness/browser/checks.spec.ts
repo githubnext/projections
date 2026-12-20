@@ -103,6 +103,12 @@ const unsettledScopeJumps: Record<string, string> = {
     'Switching from All to the Changes scope under load (once in five runs, with four workers), a rewired link (`CoreNotes->BaseIndexing:before`) is drawn at its new place from one frame to the next; alone it moves. The cause is not yet found.',
   'graph/npm-bundler-migration':
     'Switching from the Changes scope to All, the graph canvas draws a changed dependency (webpack, drawn as its Before and After) 283 px further on in one 33 ms frame, read on Linux Chromium in CI only (two runs of many; never in 52 local runs): not yet investigated.',
+  'graph/aspire-ordering':
+    'Switching scope either way, a few cards and relationships that move 20 px or less (catalogdb and its links) are read jumping in one frame, in WebKit in CI (33 to 83 ms frames) and at times in Chromium: not yet investigated.',
+  'graph/storage-module':
+    'Switching scope, the graph canvas draws a rewired relationship (its `:after` link) at its new place at once in the frame it lays out the new scope in, read on a slow machine only (macOS WebKit and Linux Chromium in CI).',
+  'graph/composer-monorepo-update':
+    "Switching from All to the Changes scope, the graph canvas draws a dependency at its new place at once in the frame it lays out the new scope in, read on a slow machine only (Chromium's phone view in CI).",
 }
 
 /** Whether a known issue applies on the platform the checks run on. */

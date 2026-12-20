@@ -4,7 +4,7 @@
 //! diagnostic, as every SDK's runner does (TypeScript's and Python's `Request.run`, Go's and .NET's `Request.Run` with a
 //! `ToolCommand`).
 
-use crate::{Context, Invocation, Output, parse_json, tool_failure};
+use crate::{Context, Invocation, Output, TooMuchOutput, parse_json, tool_failure};
 use anyhow::{Context as _, Result};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -110,7 +110,8 @@ impl<'cx> ToolCommand<'cx> {
         self
     }
 
-    /// It, its stdout bounded to `bytes`: never more than [`Context::max_tool_output`].
+    /// It, its stdout bounded to `bytes`: never more than [`Context::max_tool_output`]. A tool that writes more fails
+    /// with [`TooMuchOutput`], which names this limit when it is the lower one.
     pub fn max_stdout(mut self, bytes: usize) -> Self {
         self.max_stdout = Some(bytes);
         self
@@ -146,14 +147,17 @@ impl<'cx> ToolCommand<'cx> {
         let argv: Vec<String> = std::iter::once(self.tool).chain(self.args).collect();
         let cwd = self.dir.unwrap_or_else(|| cx.root().to_path_buf());
         let limit = cx.max_tool_output();
+        // The command's own limit, when it is lower than the extraction's and so the one the tool is held to.
+        let cap = self.max_stdout.filter(|bytes| *bytes < limit);
         let invocation = Invocation {
             argv: &argv,
             cwd: &cwd,
             stdin: self.stdin.as_deref(),
             environment: &environment,
-            max_stdout: self.max_stdout.map_or(limit, |bytes| bytes.min(limit)),
+            max_stdout: cap.unwrap_or(limit),
         };
         cx.invoke_tool(&invocation, self.purpose.as_deref())
+            .map_err(|error| held_to(error, cap, limit))
     }
 
     /// [`ToolCommand::run`] for a tool that writes JSON: its stdout, parsed by the Engine.
@@ -161,6 +165,16 @@ impl<'cx> ToolCommand<'cx> {
         let output = self.run()?;
         parse_json(&output.stdout).context("Extractor tool did not produce valid JSON")
     }
+}
+
+/// `error`, saying that the command's own limit, `cap`, held the tool when it did, and the extraction's, `limit`.
+fn held_to(mut error: anyhow::Error, cap: Option<usize>, limit: usize) -> anyhow::Error {
+    if let Some(over) = error.downcast_mut::<TooMuchOutput>()
+        && cap == Some(over.limit)
+    {
+        over.extraction_limit = Some(limit);
+    }
+    error
 }
 
 /// `argv` as a [`ToolCommand`] of `cx`'s, run in `cwd`, reading `stdin` when it has it, with `purpose` when it has one.
@@ -186,11 +200,27 @@ fn trusted_if(command: ToolCommand<'_>, requires_trust: bool) -> ToolCommand<'_>
 /// `overrides`, after checking trust when `requires_trust`, and returns its stdout.
 /// A failure's summary leads with `purpose`, as [`ToolCommand::purpose`] says.
 ///
-/// Deprecated: use [`Context::tool`], `.args(args).dir(cwd).envs(overrides).purpose(purpose).run()?.stdout`, with
-/// [`ToolCommand::skip_trust_check`] when `requires_trust` is false.
+/// Deprecated: use [`Context::tool`]. `argv`'s first part is the program, and the rest its `args`:
+///
+/// ```no_run
+/// # use std::{collections::BTreeMap, path::Path};
+/// # fn migrated(cx: &projections_extractor_sdk::Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>,
+/// #     overrides: BTreeMap<String, String>, requires_trust: bool, purpose: Option<&str>) -> anyhow::Result<String> {
+/// let (program, args) = argv.split_first().expect("a program");
+/// let mut command = cx.tool(program).args(args).dir(cwd).envs(overrides).purpose(purpose.unwrap_or_default());
+/// if let Some(stdin) = stdin {
+///     command = command.stdin(stdin);
+/// }
+/// if !requires_trust {
+///     command = command.skip_trust_check();
+/// }
+/// let stdout = command.run()?.stdout;
+/// # Ok(stdout)
+/// # }
+/// ```
 #[deprecated(
     since = "0.11.0",
-    note = "use `cx.tool(program).args(args).purpose(purpose).run()?.stdout` (`Context::tool`)"
+    note = "use `cx.tool(program).args(args).dir(cwd).envs(overrides).purpose(purpose.unwrap_or_default())` (`Context::tool`; `args` excludes the program), adding `.stdin(s)` when `stdin` is `Some(s)` and `.skip_trust_check()` unless `requires_trust`, then `.run()?.stdout`"
 )]
 pub fn execute(
     cx: &Context,
@@ -209,10 +239,27 @@ pub fn execute(
 /// `execute` without its generic tool-installation advice, for helpers whose own
 /// error output already says what is missing.
 ///
-/// Deprecated: use [`Context::tool`] as for `execute`, ending in [`ToolCommand::run_reporting`].
+/// Deprecated: use [`Context::tool`] as for `execute`, ending in [`ToolCommand::run_reporting`]:
+///
+/// ```no_run
+/// # use std::{collections::BTreeMap, path::Path};
+/// # fn migrated(cx: &projections_extractor_sdk::Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>,
+/// #     overrides: BTreeMap<String, String>, requires_trust: bool, purpose: Option<&str>) -> anyhow::Result<String> {
+/// let (program, args) = argv.split_first().expect("a program");
+/// let mut command = cx.tool(program).args(args).dir(cwd).envs(overrides).purpose(purpose.unwrap_or_default());
+/// if let Some(stdin) = stdin {
+///     command = command.stdin(stdin);
+/// }
+/// if !requires_trust {
+///     command = command.skip_trust_check();
+/// }
+/// let stdout = command.run_reporting()?.stdout;
+/// # Ok(stdout)
+/// # }
+/// ```
 #[deprecated(
     since = "0.11.0",
-    note = "use `cx.tool(program).args(args).run_reporting()?.stdout` (`ToolCommand::run_reporting`)"
+    note = "use `cx.tool(program).args(args).dir(cwd).envs(overrides).purpose(purpose.unwrap_or_default())` (`Context::tool`; `args` excludes the program), adding `.stdin(s)` when `stdin` is `Some(s)` and `.skip_trust_check()` unless `requires_trust`, then `.run_reporting()?.stdout`"
 )]
 pub fn execute_reporting(
     cx: &Context,
@@ -230,8 +277,25 @@ pub fn execute_reporting(
 
 /// `execute` for a tool that writes JSON, parsed by the Engine.
 ///
-/// Deprecated: use [`Context::tool`], `.args(args).dir(cwd).envs(environment).purpose(purpose).run_json()`.
-#[deprecated(since = "0.11.0", note = "use `cx.tool(program).args(args).run_json()` (`ToolCommand::run_json`)")]
+/// Deprecated: use [`Context::tool`], ending in [`ToolCommand::run_json`]:
+///
+/// ```no_run
+/// # use std::{collections::BTreeMap, path::Path};
+/// # fn migrated(cx: &projections_extractor_sdk::Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>,
+/// #     environment: BTreeMap<String, String>, purpose: Option<&str>) -> anyhow::Result<serde_json::Value> {
+/// let (program, args) = argv.split_first().expect("a program");
+/// let mut command = cx.tool(program).args(args).dir(cwd).envs(environment).purpose(purpose.unwrap_or_default());
+/// if let Some(stdin) = stdin {
+///     command = command.stdin(stdin);
+/// }
+/// let value = command.run_json()?;
+/// # Ok(value)
+/// # }
+/// ```
+#[deprecated(
+    since = "0.11.0",
+    note = "use `cx.tool(program).args(args).dir(cwd).envs(environment).purpose(purpose.unwrap_or_default())` (`Context::tool`; `args` excludes the program), adding `.stdin(s)` when `stdin` is `Some(s)`, then `.run_json()`"
+)]
 pub fn run(
     cx: &Context,
     cwd: &Path,
@@ -247,11 +311,32 @@ impl Context {
     /// Runs a tool without a shell, with exactly `environment` and without checking trust, and records its stderr as a
     /// diagnostic. Its stdout is bounded by [`Context::max_tool_output`], and a failure's summary leads with `purpose`.
     ///
-    /// Deprecated: use [`Context::tool`],
-    /// `.args(args).dir(cwd).env_clear().envs(environment).skip_trust_check().purpose(purpose).run_reporting()`.
+    /// Deprecated: use [`Context::tool`], with exactly `environment` ([`ToolCommand::env_clear`]) and no trust check:
+    ///
+    /// ```no_run
+    /// # use std::{collections::BTreeMap, path::Path};
+    /// # fn migrated(cx: &projections_extractor_sdk::Context, cwd: &Path, argv: &[String], stdin: Option<&str>,
+    /// #     environment: &BTreeMap<String, String>, purpose: Option<&str>)
+    /// #     -> anyhow::Result<projections_extractor_sdk::Output> {
+    /// let (program, args) = argv.split_first().expect("a program");
+    /// let mut command = cx
+    ///     .tool(program)
+    ///     .args(args)
+    ///     .dir(cwd)
+    ///     .env_clear()
+    ///     .envs(environment.clone())
+    ///     .skip_trust_check()
+    ///     .purpose(purpose.unwrap_or_default());
+    /// if let Some(stdin) = stdin {
+    ///     command = command.stdin(stdin);
+    /// }
+    /// let output = command.run_reporting()?;
+    /// # Ok(output)
+    /// # }
+    /// ```
     #[deprecated(
         since = "0.11.0",
-        note = "use `cx.tool(program).args(args).dir(cwd).env_clear().envs(environment).skip_trust_check().run_reporting()` (`Context::tool`)"
+        note = "use `cx.tool(program).args(args).dir(cwd).env_clear().envs(environment.clone()).skip_trust_check().purpose(purpose.unwrap_or_default())` (`Context::tool`; `args` excludes the program), adding `.stdin(s)` when `stdin` is `Some(s)`, then `.run_reporting()`"
     )]
     pub fn run(
         &self,

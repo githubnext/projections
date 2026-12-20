@@ -148,7 +148,13 @@ impl Fake {
                 };
                 if stdout.len() > call.max_stdout {
                     let (tool, limit, written) = (argv[0].clone(), call.max_stdout, Some(stdout.len()));
-                    return Err(TooMuchOutput { tool, limit, written }.into());
+                    return Err(TooMuchOutput {
+                        tool,
+                        limit,
+                        written,
+                        extraction_limit: None,
+                    }
+                    .into());
                 }
                 Ok(Output {
                     stdout,

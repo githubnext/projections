@@ -588,8 +588,24 @@ Runs a tool with the base environment, the definition's granted variables and
 `overrides`, after checking trust when `requires_trust`, and returns its stdout.
 A failure's summary leads with `purpose`, as `ToolCommand::purpose` says.
 
-Deprecated: use `Context::tool`, `.args(args).dir(cwd).envs(overrides).purpose(purpose).run()?.stdout`, with
-`ToolCommand::skip_trust_check` when `requires_trust` is false.
+Deprecated: use `Context::tool`. `argv`'s first part is the program, and the rest its `args`:
+
+```no_run
+# use std::{collections::BTreeMap, path::Path};
+# fn migrated(cx: &projections_extractor_sdk::Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>,
+#     overrides: BTreeMap<String, String>, requires_trust: bool, purpose: Option<&str>) -> anyhow::Result<String> {
+let (program, args) = argv.split_first().expect("a program");
+let mut command = cx.tool(program).args(args).dir(cwd).envs(overrides).purpose(purpose.unwrap_or_default());
+if let Some(stdin) = stdin {
+    command = command.stdin(stdin);
+}
+if !requires_trust {
+    command = command.skip_trust_check();
+}
+let stdout = command.run()?.stdout;
+# Ok(stdout)
+# }
+```
 
 ### `execute_reporting`
 
@@ -600,7 +616,24 @@ pub fn execute_reporting(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Opt
 `execute` without its generic tool-installation advice, for helpers whose own
 error output already says what is missing.
 
-Deprecated: use `Context::tool` as for `execute`, ending in `ToolCommand::run_reporting`.
+Deprecated: use `Context::tool` as for `execute`, ending in `ToolCommand::run_reporting`:
+
+```no_run
+# use std::{collections::BTreeMap, path::Path};
+# fn migrated(cx: &projections_extractor_sdk::Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>,
+#     overrides: BTreeMap<String, String>, requires_trust: bool, purpose: Option<&str>) -> anyhow::Result<String> {
+let (program, args) = argv.split_first().expect("a program");
+let mut command = cx.tool(program).args(args).dir(cwd).envs(overrides).purpose(purpose.unwrap_or_default());
+if let Some(stdin) = stdin {
+    command = command.stdin(stdin);
+}
+if !requires_trust {
+    command = command.skip_trust_check();
+}
+let stdout = command.run_reporting()?.stdout;
+# Ok(stdout)
+# }
+```
 
 ### `exported`
 
@@ -1060,7 +1093,21 @@ pub fn run(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>, env
 
 `execute` for a tool that writes JSON, parsed by the Engine.
 
-Deprecated: use `Context::tool`, `.args(args).dir(cwd).envs(environment).purpose(purpose).run_json()`.
+Deprecated: use `Context::tool`, ending in `ToolCommand::run_json`:
+
+```no_run
+# use std::{collections::BTreeMap, path::Path};
+# fn migrated(cx: &projections_extractor_sdk::Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>,
+#     environment: BTreeMap<String, String>, purpose: Option<&str>) -> anyhow::Result<serde_json::Value> {
+let (program, args) = argv.split_first().expect("a program");
+let mut command = cx.tool(program).args(args).dir(cwd).envs(environment).purpose(purpose.unwrap_or_default());
+if let Some(stdin) = stdin {
+    command = command.stdin(stdin);
+}
+let value = command.run_json()?;
+# Ok(value)
+# }
+```
 
 ### `schema::api::class`
 
@@ -2843,7 +2890,7 @@ let listing = cx.tool("npm").args(["ls", "--json"]).purpose("Reading the project
 | `env` | `pub fn env(self, name: impl Into<String>, value: impl Into<String>) -> Self` | It, with the variable `name` set to `value` over the base environment and the definition's grants. |
 | `env_clear` | `pub fn env_clear(self) -> Self` | It, with exactly the variables `ToolCommand::env` and `ToolCommand::envs` set: not the base environment nor the definition's grants, as for a tool whose environment the extractor builds itself. |
 | `envs` | `pub fn envs(self, variables: impl IntoIterator<Item = (impl Into<String>, impl Into<String>)>) -> Self` | It, with each of `variables` set as `ToolCommand::env` sets one. |
-| `max_stdout` | `pub fn max_stdout(self, bytes: usize) -> Self` | It, its stdout bounded to `bytes`: never more than `Context::max_tool_output`. |
+| `max_stdout` | `pub fn max_stdout(self, bytes: usize) -> Self` | It, its stdout bounded to `bytes`: never more than `Context::max_tool_output`. A tool that writes more fails with `TooMuchOutput`, which names this limit when it is the lower one. |
 | `purpose` | `pub fn purpose(self, purpose: impl Into<String>) -> Self` | It, with what the extractor is doing by running it, in your words: when it fails, the failure's summary leads with it, in either `crate::Summaries` mode (`"Reading the project's packages"` gives `Reading the project's packages failed: npm exited with exit code 1`), said once and on one line, its whitespace runs made single spaces; a blank one is none, so `.purpose(purpose.unwrap_or_default())` passes an optional one. You are responsible for it holding no tool output and no secret: the summary is shared beyond the run's log. The error is still the tool's (`crate::Failure`, `crate::TooMuchOutput`), with the purpose as its context. |
 | `run` | `pub fn run(self) -> Result<Output>` | Runs it and waits for it: what it wrote, its stdout and the end of its stderr. When it fails, the error says which tool failed (`Extractor tool npm failed`), and for one that didn't start, that it should be installed. |
 | `run_json` | `pub fn run_json(self) -> Result<Value>` | `ToolCommand::run` for a tool that writes JSON: its stdout, parsed by the Engine. |
@@ -2857,11 +2904,12 @@ let listing = cx.tool("npm").args(["ls", "--json"]).purpose("Reading the project
 pub struct TooMuchOutput { .. }
 ```
 
-A tool that wrote more to stdout than the extraction may read: not a missing
-or broken tool, so its error says which setting raises the limit.
+A tool that wrote more to stdout than the extraction may read, or than its command allowed
+(`crate::ToolCommand::max_stdout`): not a missing or broken tool, so its error says which setting raises the limit.
 
 | Member | Signature | Description |
 |---|---|---|
+| `extraction_limit` | `pub extraction_limit: Option<usize>` | The extraction's limit (`execution.maxOutputBytes`) when the command's own, lower one (`crate::ToolCommand::max_stdout`) is `limit`; `None` when `limit` is the extraction's. |
 | `limit` | `pub limit: usize` | The limit it was held to, in bytes. |
 | `tool` | `pub tool: String` | The tool, as its argv names it. |
 | `written` | `pub written: Option<usize>` | How much it wrote, or `None` when that was more than `MAX_STDOUT`. |

@@ -332,3 +332,41 @@ mod deprecated {
         }
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn a_tool_over_the_command_s_own_limit_is_told_to_raise_that_limit() {
+    let cx = real(json!({"maxOutputBytes": 1000}));
+    let over = |bytes: usize, cap: usize| {
+        cx.tool("/bin/sh")
+            .args(["-c", &format!("head -c {bytes} /dev/zero")])
+            .max_stdout(cap)
+            .run_reporting()
+            .unwrap_err()
+    };
+    let error = over(11, 10);
+    let too_much = error.downcast_ref::<crate::TooMuchOutput>().expect("too much output");
+    assert_eq!((too_much.limit, too_much.extraction_limit), (10, Some(1000)));
+    assert_eq!(
+        Failed::summarized(&error, Summaries::Sdk).summary,
+        "/bin/sh wrote 11 bytes (11 bytes) to stdout, more than the command's limit of 10 bytes (10 bytes), which its \
+         max_stdout sets: set max_stdout to at least 11 (it may be up to the extraction's limit of 1000 bytes, 1000 bytes)"
+    );
+    // Past the extraction's limit too, both must rise.
+    let shown = format!("{:#}", over(2000, 10));
+    assert!(
+        shown.ends_with(
+            "more than the command's limit of 10 bytes (10 bytes), which its max_stdout sets: set max_stdout and \
+             execution.maxOutputBytes to at least 2000 (execution.maxOutputBytes may be up to 134217728, 128 MiB)"
+        ),
+        "{shown}"
+    );
+    // A cap above the extraction's limit doesn't bind: the extraction's limit does, as without one.
+    let error = over(2000, 5000);
+    let too_much = error.downcast_ref::<crate::TooMuchOutput>().expect("too much output");
+    assert_eq!((too_much.limit, too_much.extraction_limit), (1000, None));
+    assert!(
+        format!("{error:#}").contains("set execution.maxOutputBytes to at least 2000"),
+        "{error:#}"
+    );
+}

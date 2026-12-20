@@ -1,5 +1,5 @@
 ---
-id: '0038'
+id: '0043'
 title: A public API change is never silently invisible
 status: accepted
 date: 2026-12-19

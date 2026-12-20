@@ -1,6 +1,6 @@
 # Public API fidelity
 
-Status: **accepted** ([0038](../../.decisions/0038-public-api-fidelity.md)), in
+Status: **accepted** ([0043](../../.decisions/0043-public-api-fidelity.md)), in
 the order below: move 2, then move 1 for TypeScript, then move 3. Triggered by
 six reports filed on one day, each a real breaking change that our API diff
 showed as no change:

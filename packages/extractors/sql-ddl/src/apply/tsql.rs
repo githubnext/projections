@@ -64,6 +64,12 @@ fn default_for(schema: &mut Schema, statement: &Statement, rules: &Rules) -> Opt
     }
     let constraint = named.then(|| identifier(statement, add + 2)).flatten();
     let column = identifier(statement, for_ + 1)?;
+    // Only `WITH VALUES` may follow the column: another operation isn't read, so the statement isn't.
+    let rest = for_ + 2;
+    let with_values = tokens.keyword(rest, Keyword::WITH) && tokens.keyword(rest + 1, Keyword::VALUES) && rest + 2 == tokens.len();
+    if rest < tokens.len() && !with_values {
+        return Some(false);
+    }
     let text = tokens.text(default + 1, for_ - 1);
     let dialect = Dialect::MsSql.parser();
     let expr = Parser::new(&*dialect).try_with_sql(&text).ok()?.parse_expr().ok()?;

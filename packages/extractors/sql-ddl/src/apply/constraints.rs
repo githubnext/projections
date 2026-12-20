@@ -23,7 +23,7 @@ fn named(expr: &Expr) -> Option<(&Ident, Option<String>)> {
     match expr {
         Expr::Identifier(ident) => Some((ident, None)),
         Expr::Collate { expr, collation } => match &**expr {
-            Expr::Identifier(ident) => Some((ident, Some(collation.to_string().trim_matches('"').to_owned()))),
+            Expr::Identifier(ident) => Some((ident, Some(crate::values::joined(collation)))),
             _ => None,
         },
         _ => None,

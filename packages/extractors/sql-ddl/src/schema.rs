@@ -89,6 +89,19 @@ pub struct Constraint {
     pub data: Map<String, Value>,
 }
 
+impl Constraint {
+    /// Renames its column `from` to `to`, in its columns and its options by column ([`BY_COLUMN`]).
+    pub fn rename_column(&mut self, from: &str, to: &str, case_insensitive: bool) {
+        let renamed = |name: String| if same(&name, from, case_insensitive) { to.to_owned() } else { name };
+        self.columns = std::mem::take(&mut self.columns).into_iter().map(renamed).collect();
+        for key in BY_COLUMN {
+            if let Some(options) = self.data.get_mut(key).and_then(Value::as_object_mut) {
+                *options = std::mem::take(options).into_iter().map(|(name, v)| (renamed(name), v)).collect();
+            }
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Table {
     pub name: String,
@@ -113,7 +126,7 @@ pub fn same(a: &str, b: &str, case_insensitive: bool) -> bool {
 }
 
 /// The options of a key's or index's data that are by column, each keyed by its column's name.
-const BY_COLUMN: [&str; 4] = ["order", "collation", "opclass", "length"];
+pub const BY_COLUMN: [&str; 4] = ["order", "collation", "opclass", "length"];
 
 /// `names`, columns of `table`, each as the table declares it.
 fn declared(table: &Table, names: &mut [String]) {

@@ -174,9 +174,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                     column.options.insert("comment".into(), json!(comment));
                 }
                 ColumnOption::Collation(name) => {
-                    column
-                        .options
-                        .insert("collation".into(), json!(name.to_string().trim_matches('"')));
+                    column.options.insert("collation".into(), json!(crate::values::joined(name)));
                 }
                 ColumnOption::DialectSpecific(words)
                     if words.iter().any(|token| {
@@ -363,20 +361,21 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
     }
 
     pub(super) fn rename_column(&mut self, table: &str, from: &str, to: &str) -> bool {
-        self.schema.resolve_references(table);
-        let Some(target) = self.schema.table_mut(table) else { return false };
-        let case_insensitive = target.case_insensitive;
-        let Some(column) = target.column_mut(from) else {
+        let Some(column) = self.schema.table_mut(table).and_then(|t| t.column_mut(from)) else {
             return false;
         };
         column.name = to.to_owned();
+        // Before its key is renamed with it: a foreign key that names no columns references the key as it is.
+        self.schema.resolve_references(table);
+        let Some(target) = self.schema.table_mut(table) else { return false };
+        let case_insensitive = target.case_insensitive;
         let rename = |columns: &mut Vec<String>| {
             for column in columns.iter_mut().filter(|c| crate::schema::same(c, from, case_insensitive)) {
                 *column = to.to_owned();
             }
         };
         for constraint in &mut target.constraints {
-            rename(&mut constraint.columns);
+            constraint.rename_column(from, to, case_insensitive);
         }
         let ci_tables = self.schema.case_insensitive;
         for key in &mut self.schema.foreign_keys {

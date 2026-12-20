@@ -2,6 +2,7 @@
 //! and dialect it knows.
 
 use projections_extractor_sdk::{normalize_extraction, repository_files, testing};
+use projections_extractor_sql_ddl::{self as ddl, Dialect, Rules, Script, apply};
 use projections_extractor_sql_schema::collect;
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -746,4 +747,59 @@ ALTER TABLE p ADD COLUMN n int, ALTER COLUMN id SET STATISTICS 100;\n",
     assert!(!tables.values().any(|e| e["data"]["type"] == "foreign-key"));
     assert_eq!(postgres["metadata"]["skippedCount"], 3, "{}", postgres["metadata"]["skipped"]);
     assert_eq!(postgres["metadata"]["notes"], json!([]));
+    // A T-SQL default with another operation after it isn't read; `WITH VALUES` is the default's own.
+    let (tsql, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t (a int, b int)\nGO\nALTER TABLE t ADD CONSTRAINT df DEFAULT (7) FOR a, CONSTRAINT ck CHECK (a > 0)
+GO\nALTER TABLE t ADD CONSTRAINT df_b DEFAULT (8) FOR b WITH VALUES\nGO\n",
+        )],
+        json!({"dialect": "sqlserver"}),
+    );
+    let tables = entities(&tsql);
+    assert_eq!(tables["column:table%3At/a"]["data"]["hasDefault"], false);
+    assert_eq!(tables["column:table%3At/b"]["data"]["default"], "(8)");
+    assert_eq!(tsql["metadata"]["skippedCount"], 1, "{}", tsql["metadata"]["skipped"]);
+}
+
+#[test]
+fn a_rename_of_a_column_that_doesn_t_exist_changes_nothing() {
+    // A key that names no columns references its target's primary key as it is once every statement is applied.
+    let sql = "CREATE TABLE p (id int PRIMARY KEY, code int);\nCREATE TABLE c (p int REFERENCES p);
+ALTER TABLE p RENAME COLUMN missing TO renamed;\n";
+    let script = Script::parse(sql, "schema.sql", Dialect::Postgres).unwrap();
+    let (mut schema, rules) = (ddl::Schema::default(), Rules::default());
+    let read: Vec<bool> = script
+        .statements()
+        .map(|statement| apply(&mut schema, &statement, "schema.sql", Dialect::Postgres, &rules))
+        .collect();
+    assert_eq!(read, [true, true, false]);
+    assert_eq!(schema.foreign_keys[0].references, Vec::<String>::new());
+}
+
+#[test]
+fn key_and_index_columns_keep_their_collation_and_order() {
+    let (postgres, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t (a text, b int, PRIMARY KEY (a COLLATE \"pg_catalog\".\"C\", b DESC));
+CREATE INDEX ON t (a COLLATE \"C\");\nCREATE INDEX ON t (a COLLATE \"POSIX\");
+ALTER TABLE t RENAME COLUMN a TO name;\n",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    let data: Vec<Value> = entities(&postgres)
+        .into_values()
+        .filter(|e| e["kind"] == "constraint")
+        .map(|e| json!([e["data"]["type"], e["data"]["columns"], e["data"]["collation"], e["data"]["order"]]))
+        .collect();
+    // Two unnamed indexes told apart by their collations, and each renamed column's options with it.
+    for expected in [
+        json!(["primary-key", ["name", "b"], {"name": "pg_catalog.C"}, {"b": "desc"}]),
+        json!(["index", ["name"], {"name": "C"}, null]),
+        json!(["index", ["name"], {"name": "POSIX"}, null]),
+    ] {
+        assert!(data.contains(&expected), "{expected} in {data:?}");
+    }
+    assert_eq!(dangling(&postgres), Vec::<String>::new());
 }

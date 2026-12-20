@@ -138,7 +138,7 @@ pub fn constraint(item: &Constraint) -> db::Constraint<'_> {
         ("primary-key", None) => db::Constraint::primary_key(&item.columns),
         (kind, Some(name)) => db::Constraint::new(kind, name.clone(), name.clone(), &item.columns),
         (kind, None) => {
-            let discriminator = expression.map_or_else(|| stable(&json!(item.columns)), str::to_owned);
+            let discriminator = expression.map_or_else(|| columns_discriminator(item), str::to_owned);
             let label = match expression {
                 Some(expression) if item.columns.is_empty() => format!("{kind} ({expression})"),
                 _ => format!("{kind} ({})", item.columns.join(", ")),
@@ -151,6 +151,15 @@ pub fn constraint(item: &Constraint) -> db::Constraint<'_> {
     data.extend(item.data.clone());
     drawn.data = data;
     drawn
+}
+
+/// What tells an unnamed key or index on columns apart: its columns, and their collations when it has any (`a COLLATE
+/// "C"` and `a COLLATE "POSIX"` are two indexes).
+fn columns_discriminator(item: &Constraint) -> String {
+    match item.data.get("collation") {
+        Some(collation) => stable(&json!([item.columns, collation])),
+        None => stable(&json!(item.columns)),
+    }
 }
 
 /// A foreign key's data, beside its `table`, `type`, `columns`, `target` and `references`: `databaseName`,

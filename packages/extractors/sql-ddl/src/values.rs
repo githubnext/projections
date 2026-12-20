@@ -16,6 +16,12 @@ pub fn unqualified(name: &str) -> &str {
 /// A type's name, unquoted and without PostgreSQL's default `public` schema: `public."Status"` is `Status`,
 /// `billing.status` stays (see [`unqualified`]).
 pub fn object(name: &ObjectName) -> String {
+    unqualified(&joined(name)).to_owned()
+}
+
+/// A name's identifiers, unquoted, joined by dots, as a collation is named: `"C"` is `C`, `"pg_catalog"."C"` is
+/// `pg_catalog.C`.
+pub fn joined(name: &ObjectName) -> String {
     let parts: Vec<String> = name
         .0
         .iter()
@@ -24,7 +30,7 @@ pub fn object(name: &ObjectName) -> String {
             other => other.to_string(),
         })
         .collect();
-    unqualified(&parts.join(".")).to_owned()
+    parts.join(".")
 }
 
 /// The line `ident` is on, or `fallback` when the parser didn't place it.

@@ -54,13 +54,6 @@ pub const BUILTINS: &[Doc] = &[
         "The value, with its type left to run time.",
     ),
     doc(
-        "matches",
-        Form::Both("string"),
-        "string.matches(pattern: string) -> bool",
-        "bool",
-        "Whether the string matches an RE2 regular expression.",
-    ),
-    doc(
         "contains",
         Form::Member("string"),
         "string.contains(text: string) -> bool",

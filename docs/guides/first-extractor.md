@@ -105,8 +105,11 @@ result({
 ```
 
 You only need to install `@githubnext/projections-sdk` as a development
-dependency if you want its TypeScript types. To run the extractor by hand while
-debugging, preload the module the same way Projections does:
+dependency if you want its TypeScript types. For an extractor that others extend
+with their own conventions, or that grows past one script, build it as a
+pipeline of named stages: see
+[write an extractor in TypeScript](write-an-extractor.md). To run the extractor
+by hand while debugging, preload the module the same way Projections does:
 `node --require "$(projections __node-require)" tools/extract-flags.mjs < request.json`.
 
 Under the hood, the request and extraction are plain JSON over stdin and stdout
@@ -158,15 +161,19 @@ projections show -p feature-flags --trust
 ```
 
 Projections runs the extractor against your working tree, validates its output
-against the [extraction schema](schemas.md#extraction-schema), and renders the
-result. Pass `--json` if you want to inspect the raw extraction instead.
+against the [extraction schema](schemas.md#extraction-schema), and prints it as
+text. Pass `--json` to see the document Projections saves, with the extraction
+at `.extraction`, or `--html FILE` to write a page that draws it with its
+renderer.
 
 If anything in the extraction is invalid—like a relationship pointing to a
 missing entity, or two entities sharing an ID—Projections tells you exactly what
 went wrong and where.
 
-For more involved extractors that analyze source code with your project's
-compiler, browse the TypeScript samples in
+For a TypeScript extractor that grows past one script, or that others extend,
+follow [write an extractor in TypeScript](write-an-extractor.md). For more
+involved extractors that analyze source code with your project's compiler,
+browse the TypeScript samples in
 [`examples/extractors`](../../examples/extractors/README.md). They cover feature
 flags, HTTP routes, message handlers, and Redux slices, each targeting a
 built-in renderer.
@@ -318,6 +325,12 @@ accurate in both cases:
 
 ## 6. Declare its environment (when it needs dependencies)
 
+An extractor that Node or Bun runs needs no environment file to get its
+packages: other commits borrow your installed packages, or, with `--trust`,
+install their own when their JavaScript lockfile differs (see the end of this
+section). Declare prepare steps only when the project needs more, such as a
+build or install scripts.
+
 If your extractor runs a project toolchain (`tsc`, `go list`, a build step, or
 the project's own code), it needs installed dependencies. In your working tree,
 it uses the ones you already have installed. For other commits, tell Projections
@@ -428,6 +441,14 @@ fn main() -> std::process::ExitCode {
     })
 }
 ```
+
+If `collect` returns an error, the failure's summary is only the SDK's words
+(`The extractor failed`), never the error's message, which can hold a tool's
+output or a secret; the whole error goes to stderr, the run's log the summary
+points to. To share why it failed, return `projections_extractor_sdk::fail` with
+a reason in your own words. `main_with(Summaries::Messages, …)` designates your
+errors' messages for output instead: keeping tool output and secrets out of them
+is then yours.
 
 Point `extractor.command` at the compiled binary and list its crate in
 `sources`. For a complete example with tests, see

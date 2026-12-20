@@ -16,7 +16,7 @@ first.
 | Directory | Contents |
 | --- | --- |
 | `<id>/` | One built-in extractor: `src/lib.rs` (descriptor, trust rule, `collect`), `README.md`, `tests/fixtures/` and, when it runs an ecosystem program, `helper/` |
-| `<library>/` | A composable built-in's public library, its core and passes: each one is named under `library:` in `.built-ins/extractors/<id>.yaml` and linked from the built-in's README |
+| `<library>/` | A composable built-in's public library, its core and stages: each one is named under `library:` in `.built-ins/extractors/<id>.yaml` and linked from the built-in's README |
 | `sdk/` | The public Rust [extractor SDK](sdk/README.md), the only Projections library extractors depend on |
 | `sdk-go/` | The public [Go extractor SDK](sdk-go/README.md), a Go module for custom extractors written in Go |
 | `catalog/` | The registry of the built-in extractors, in published order ([catalog](catalog/README.md)) |
@@ -84,6 +84,7 @@ with an explicit error, never a fallback.
 | `bundler-dependencies`, `go-dependencies`, `mix-dependencies` | Nothing: they read `Gemfile.lock`, `go.mod`, or `mix.lock` and `mix.exs`, with no Ruby, Go or Elixir and no network ([Bundler](bundler-dependencies/README.md), [Go](go-dependencies/README.md), [Mix](mix-dependencies/README.md)) |
 | `composer-dependencies` | Nothing: it reads every `composer.json` and the `composer.lock` beside it, with no PHP, Composer or network ([Composer](composer-dependencies/README.md)) |
 | `phoenix-routes`, `ecto-schema` | Nothing: they read the router, schema modules and migrations, with no Elixir, Mix or database ([Phoenix routes](phoenix-routes/README.md), [Ecto schema](ecto-schema/README.md)) |
+| `nestjs-routes` | Nothing: it reads the controllers' TypeScript source, with no Node, TypeScript compiler or `node_modules` ([NestJS routes](nestjs-routes/README.md)) |
 | `go-orm-schema` | Nothing: it reads the xorm and GORM models' struct tags from Go source, with no Go toolchain, build or database ([Go ORM schema](go-orm-schema/README.md)) |
 | `drizzle-schema` | Nothing. It reads committed drizzle-kit snapshots ([Drizzle schema](drizzle-schema/README.md)) |
 | `xcode-modules` | Nothing: it reads project files and sources without Xcode ([Xcode modules](xcode-modules/README.md)) |
@@ -105,9 +106,13 @@ extracted without its gems ([Rails schema](rails-schema/README.md),
 a Phoenix router and Ecto schema modules and migrations the same way, instead of
 compiling the application with its dependencies
 ([Phoenix routes](phoenix-routes/README.md),
-[Ecto schema](ecto-schema/README.md)). `django-migrations` likewise reads a
-Django project's committed migrations itself, replaying their operations without
-Python, so it needs neither the project's environment nor trust
+[Ecto schema](ecto-schema/README.md)). `nestjs-routes` reads a NestJS
+application's controllers' decorators the same way, with a TypeScript scanner of
+its own, instead of booting the application, which is the only place NestJS
+computes its routes ([NestJS routes](nestjs-routes/README.md)).
+`django-migrations` likewise reads a Django project's committed migrations
+itself, replaying their operations without Python, so it needs neither the
+project's environment nor trust
 ([Django migrations](django-migrations/README.md)). `go-orm-schema` reads the
 struct tags of the models a Go application registers with xorm or GORM, without
 building it or running the ORM ([Go ORM schema](go-orm-schema/README.md)).

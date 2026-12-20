@@ -2,7 +2,7 @@
 //! `mix.exs` declares (an umbrella's applications too), read from the
 //! revision's files with no Elixir, no Mix and no network.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the public
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
 //! `projections-extractor-mix` library, and its extraction is that library's default composition,
 //! `extract(cx, defaults())`, as a custom extractor that composes its own conventions on top runs it. This crate only
 //! describes it.
@@ -43,7 +43,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     under_input(inputs, "root", &["**/mix.exs", "mix.lock"])
 }
 
-/// The default composition of the `mix` library's passes.
+/// The default pipeline of the `mix` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

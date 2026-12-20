@@ -68,14 +68,14 @@ func ExampleFacts_ForMethod() {
 	const methods requestflows.Namespace = "method"
 	methodOf := map[string]string{}
 	var facts *requestflows.Facts
-	entries := requestflows.Pass{Name: "methods", Run: func(flow *requestflows.Flow) error {
-		store, err := flow.Function("api.(*Handler).store")
+	entries := requestflows.Stage{Name: "methods", Run: func(cx *requestflows.Context) error {
+		store, err := cx.Function("api.(*Handler).store")
 		if err != nil {
 			return err
 		}
-		facts = flow.Facts()
+		facts = cx.Facts()
 		for _, method := range []string{"GET", "PUT"} {
-			entry, err := flow.AddEntry(methods, method, method+" store", nil)
+			entry, err := cx.AddEntry(methods, method, method+" store", nil)
 			if err != nil {
 				return err
 			}
@@ -93,10 +93,10 @@ func ExampleFacts_ForMethod() {
 	classifyFor := func(entry *requestflows.Entry) requestflows.Classify {
 		return facts.ForMethod(methodOf[entry.ID]).Classify(stores)
 	}
-	passes := requestflows.Default(requestflows.Options{}).
-		Before(requestflows.PassReach, entries).
-		After(requestflows.PassReach, requestflows.BoundaryReachFor(classifyFor))
-	printItemsIn(paths, passes, "reaches:method")
+	stages := requestflows.Default(requestflows.Options{}).
+		Before(requestflows.StageReach, entries).
+		After(requestflows.StageReach, requestflows.BoundaryReachFor(classifyFor))
+	printItemsIn(paths, stages, "reaches:method")
 	// Output:
 	// reaches:method:PUT->boundary:store:write
 }

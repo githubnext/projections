@@ -1,8 +1,5 @@
-using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 using System.Text.Json.Nodes;
-
-#pragma warning disable PROJECTIONS0001 // source.location is experimental.
+using GitHubNext.Projections.Extractors.Dotnet;
 
 namespace GitHubNext.Projections.Extractor.Tests;
 
@@ -83,8 +80,4 @@ public class FactsTests
 
         Assert.Equal("Fact 0, a source.location, has no id, which other facts refer to it by", error.Message);
     }
-
-    [Fact]
-    public void AnExperimentalKindSaysSo() =>
-        Assert.Equal("PROJECTIONS0001", typeof(SourceLocation).GetCustomAttribute<ExperimentalAttribute>()?.DiagnosticId);
 }

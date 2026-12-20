@@ -131,8 +131,8 @@ contract:
 ## Where conventions go
 
 Teams customize a built-in with the first of these that can say what they mean.
-[Decomposable built-ins](../design/decomposable-built-ins.md) is the rule, and
-the
+[Built-ins from public parts](../design/built-ins-from-public-parts.md) is the
+rule, and the
 [extractor SDKs proposal](../design/proposals/extractor-sdks.md#conventions-in-three-tiers)
 plans the tiers in full:
 
@@ -140,17 +140,17 @@ plans the tiers in full:
 | Level | What a team writes | Needs `--trust` | Today |
 |---|---|---|---|
 | 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions`. A built-in may take expressions as its own design, as `prisma-schema`'s and `go-orm-schema`'s [CEL hooks](../contracts/conventions.md) do | No | Available. Each built-in declares its own inputs |
-| 2. Code | A custom extractor that composes the built-in's public library with a named pass of its own (see [passes](#the-library-and-its-passes)) | Yes | Available for every decomposed built-in |
+| 2. Code | A custom extractor that composes the built-in's public library with a named stage of its own (see [stages](#the-library-and-its-stages)) | Yes | Available for every built-in with public parts |
 
 For a contributor, that means:
 
 - **Code must work from your first pull request.** The built-in is a thin
   composition of a public, typed library, and a team adds a convention with a
-  small pass on top: no forking, patching, swapping a helper or setting an
+  small stage on top: no forking, patching, swapping a helper or setting an
   environment variable. `npm run check:built-ins` enforces it (see
-  [the anatomy](#the-library-and-its-passes) below).
-- **An input is only sugar over a pass.** Add inputs for the common cases, but
-  each one builds a pass a team could also write. Static configuration can't
+  [the anatomy](#the-library-and-its-stages) below).
+- **An input is only sugar over a stage.** Add inputs for the common cases, but
+  each one builds a stage a team could also write. Static configuration can't
   express every real convention, so it is never the only way in.
 - **A team that needs facts you already gathered shouldn't have to parse
   again.** Expose them from the library, so a convention reads them instead.
@@ -169,7 +169,7 @@ Every built-in's entry is a Rust crate under `packages/extractors/`. Look at
 | Path | Holds |
 |---|---|
 | `packages/extractors/<id>/` | The built-in itself, crate `projections-extractor-<id>`: `src/lib.rs` (its descriptor, trust rule, relevance and `collect`), `README.md` and `tests/` with `tests/fixtures/` |
-| Its public library | The reader (the code that reads the source), the typed model it returns, the named passes and the default composition, with an extension conformance test: a Rust crate under `packages/extractors/<library>/` (with `tests/extend.rs`), a Go package in the [Go SDK module](../../packages/extractors/sdk-go/README.md), or an export of `@githubnext/projections-sdk` |
+| Its public library | The reader (the code that reads the source), the typed model it returns, the named stages and the default pipeline, with an extension conformance test: a Rust crate under `packages/extractors/<library>/` (with `tests/extend.rs`), a Go package in the [Go SDK module](../../packages/extractors/sdk-go/README.md), or an export of `@githubnext/projections-sdk` |
 | `packages/extractors/<id>/helper/`, or a shared `*-support` crate | A program in the ecosystem's language, when the source of truth is the ecosystem's runtime |
 | `.built-ins/extractors/<id>.yaml` | Its declaration: library, entry, composition and conformance test |
 
@@ -203,16 +203,16 @@ The rules for each part:
 - **Code is OS-neutral.** `npm run check:portability` flags shells, POSIX-only
   paths and launchers.
 
-### The library and its passes
+### The library and its stages
 
-[Decomposable built-ins](../design/decomposable-built-ins.md#checklist-for-a-new-or-changed-built-in)
+[Built-ins from public parts](../design/built-ins-from-public-parts.md#checklist-for-a-new-or-changed-built-in)
 has the full checklist. In short:
 
 - The library's core utilities load, parse and resolve, and return typed facts.
   They never decide which of those facts the extraction includes.
-- Each step that shapes the extraction is a named pass, so an extension can put
+- Each step that shapes the extraction is a named stage, so an extension can put
   its own before or after it, or replace it.
-- The built-in is the library's default composition, for example
+- The built-in is the library's default pipeline, for example
   `collect(cx, defaults())` in `sql-schema/src/lib.rs`.
 - A conformance test composes a sample convention on top of the default
   composition through the library alone (`sql-ddl/tests/extend.rs`).
@@ -352,7 +352,11 @@ on a cold cache.
   diagnostic `code` where known
   ([failures and warnings](../contracts/extractors.md#failures-and-warnings)).
   Say what to do about it: which input to set, or which step (an install, a
-  build) the projection has to run after.
+  build) the projection has to run after. Built-ins run with
+  `main_with(Summaries::Messages, …)`, which designates their errors' messages
+  for output: keep a tool's output, paths from the environment and secrets out
+  of them, and prefer `fail` with a summary you wrote
+  ([0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md)).
 - **Warn about what you skipped.** Something you couldn't read, such as one
   statement, or a file outside what the extractor supports: warn with
   `Context::warn` (at most 20 warnings) rather than failing the extraction or
@@ -486,10 +490,10 @@ A pull request that adds a built-in extractor merges when it has:
 - [ ] A Rust entry crate and a public, typed library (a Rust crate, a Go SDK
       package or an SDK export), with a helper in the ecosystem's language only
       where its runtime is the source of truth.
-- [ ] A decomposable design: named passes, a default composition, a conformance
-      test, an `## Extending` README section and its `.built-ins/` declaration
-      (`npm run check:built-ins` passes).
-- [ ] Inputs that are sugar over passes, each with a description and default.
+- [ ] A design made of public parts: named stages, a default pipeline, a
+      conformance test, an `## Extending` README section and its `.built-ins/`
+      declaration (`npm run check:built-ins` passes).
+- [ ] Inputs that are sugar over stages, each with a description and default.
 - [ ] An existing domain schema, or a new one agreed in an issue first.
 - [ ] Stable, prefixed IDs; `previousIds` only for declared renames.
 - [ ] A truthful descriptor: trust, access, determinism, detection, relevance
@@ -511,8 +515,8 @@ A pull request that adds a built-in extractor merges when it has:
 - [Write your first extractor](first-extractor.md), and the
   [Rust](../reference/extractor-sdk.md) and
   [Go](../reference/go-extractor-sdk.md) extractor SDK references
-- [Decomposable built-ins](../design/decomposable-built-ins.md) and the
-  [extractor pass contract](../design/extractor-passes.md)
+- [Built-ins from public parts](../design/built-ins-from-public-parts.md) and
+  the [extractor stage contract](../design/extractor-stages.md)
 - [The extractor request contract](../contracts/extractors.md)
 - [The built-ins](../builtins/README.md)
 - [Contributing](../../CONTRIBUTING.md)

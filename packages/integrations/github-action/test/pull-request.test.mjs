@@ -1113,6 +1113,13 @@ test("the images step's plan lists this run's comparisons whose comment shows im
     // No comparison at all: nothing to publish.
     const none = await plan({PROJECTIONS_COMPARISONS: path.join(directory, 'missing')})
     assert.deepEqual(JSON.parse(none.outputs.comparisons), [])
+    // One comparison, the usual pull request run: download-artifact extracts a lone match into the directory itself.
+    const single = path.join(directory, 'single')
+    mkdirSync(single)
+    writeFileSync(path.join(single, comparisonIndex), JSON.stringify(indexOf(8, 700, [drawn])))
+    const alone = await plan({PROJECTIONS_COMPARISONS: single})
+    assert.equal(alone.status, 0, alone.stderr)
+    assert.deepEqual(JSON.parse(alone.outputs.comparisons), [{run: 700, number: 8}])
   } finally {
     rmSync(directory, {recursive: true, force: true})
   }
@@ -1889,7 +1896,14 @@ test('end to end: compare joins a pull request run with its base run and draws w
     // Chrome won't start as root with its sandbox: only a container running these tests as root turns it off.
     ...(process.getuid?.() === 0 ? {PROJECTIONS_BROWSER_NO_SANDBOX: '1'} : {}),
   }
-  const rendered = await script('pull-request/render.mjs', {...environment, INPUT_HTML: 'true', INPUT_APNG: 'true'})
+  // Two frames a second, not the CLI's twelve: a real animated PNG of the playback, without recording every frame (the CLI's
+  // own suites record at its default rate).
+  const rendered = await script('pull-request/render.mjs', {
+    ...environment,
+    INPUT_HTML: 'true',
+    INPUT_APNG: 'true',
+    PROJECTIONS_TEST_APNG_FPS: '2',
+  })
   assert.equal(rendered.status, 0, rendered.stderr + rendered.stdout)
   assert.doesNotMatch(rendered.stdout, /^projections .*(?:--trust|--browser-no-sandbox)/mu)
   const index = JSON.parse(readFileSync(path.join(rendered.outputs.directory, comparisonIndex), 'utf8'))

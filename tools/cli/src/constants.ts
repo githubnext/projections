@@ -251,13 +251,19 @@ export const ciPrices = {
     'packages/host/core': 21.9,
     'tools/storybook': 16.7,
     'packages/host/inspector': 18,
-    'chromium-desktop': 18.1,
-    'webkit-desktop': 18.8,
-    'chromium-mobile': 20.2,
-    'webkit-mobile': 19.6,
     // The timed checks alone: the job's build, and about three minutes of tests.
     performance: 13,
   } as Record<string, number>,
+  /**
+   * A shard of the renderer harness's whole suite, by project: its build, then its share of the project's tests, which
+   * divide between however many shards the rules give it, so a replay prices each layout of shards by its own count.
+   * Measured on main's runs of 2026-12-18: a build of about 14 minutes, and the project's tests the sum of its shards'
+   * medians.
+   */
+  harness: {setup: 14, tests: {'chromium-desktop': 138, 'webkit-desktop': 125, 'chromium-mobile': 74, 'webkit-mobile': 86}} as {
+    setup: number
+    tests: Record<string, number>
+  },
   /** A harness job narrowed to some renderers, by project. */
   narrowed: {
     'chromium-desktop': 15.7,
@@ -266,9 +272,11 @@ export const ciPrices = {
     'webkit-mobile': 19,
     performance: 13,
   } as Record<string, number>,
-  // A full job is one of seven shards: the median of 80 three-shard jobs on 2026-12-13, as their build plus three
-  // sevenths of their tests.
-  macos: {full: 30.5, narrowed: 18.6},
+  // Since 2026-12-19 the shards build nothing: one job (`build`) builds for them all, once a run, and a shard is its
+  // setup (install, the build's download, the browsers) and its tests. A run from before (`perShard`, a workflow with
+  // no browser-macos-build) built in each shard: a full job is one of seven shards, the median of 80 three-shard jobs on
+  // 2026-12-13, as their build plus three sevenths of their tests.
+  macos: {build: 18, full: 16.5, narrowed: 4.6, perShard: {full: 30.5, narrowed: 18.6}},
   rest: {
     setup: 12.4,
     suites: {
@@ -298,3 +306,24 @@ export const devStampLength = 14
 
 /** Characters read from a file's start to find its first line, where a generated file's marker is. */
 export const markerProbeLength = 300
+
+// Decisions (lib/decisions.ts, tools decisions)
+
+/** Digits in a decision's ID and the prefix of its file name: `0001-short-slug.md`. */
+export const decisionIdDigits = 4
+/** Characters of a decision's one-line summary `tools decisions` shows; the record holds the rest. */
+export const decisionSummaryLength = 200
+/** Characters of a rejected alternative a problem with it quotes. */
+export const decisionAlternativeShown = 60
+/** Decisions `tools decisions <words…>` lists by default, best first. */
+export const decisionResults = 12
+/** Score for a query word found in a decision's title or ID. */
+export const decisionTitleScore = 4
+/** Score for a query word found in a decision's keywords, which list its synonyms and related terms on purpose. */
+export const decisionKeywordScore = 3
+/** Score for a query word found only in a decision's body. */
+export const decisionBodyScore = 1
+/** Score added when the whole query, as typed, appears in a decision's title or keywords. */
+export const decisionPhraseScore = 5
+/** Shortest query word matched inside longer words (`test` finds `testing`); shorter ones must match a whole word. */
+export const decisionPrefixLength = 3

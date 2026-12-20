@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/github-actions-jobs:
     library: [packages/extractors/github-actions]
     entry: [packages/extractors/github-actions-jobs/src/lib.rs]

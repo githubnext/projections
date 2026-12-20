@@ -388,6 +388,12 @@ export const DefinitionPolicySchema = Type.Object({
     Type.String({description: "The working tree's custom renderer's development server, offered only with `--trust`."}),
   ),
   scenarios: Type.Optional(Type.String({description: "Its renderer package's sample scenarios file, relative to the repository."})),
+  rendererUnavailable: Type.Optional(
+    Type.String({
+      description:
+        "Why its custom renderer can't draw at this revision here, so the built-in renderer for the extraction's schema draws instead: another revision's renderer that its package builds isn't built locally.",
+    }),
+  ),
 })
 
 /**

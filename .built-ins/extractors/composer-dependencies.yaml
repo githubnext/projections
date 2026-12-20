@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/composer-dependencies:
     library: [packages/extractors/composer]
     entry: [packages/extractors/composer-dependencies/src/lib.rs]

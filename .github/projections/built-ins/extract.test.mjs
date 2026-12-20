@@ -57,7 +57,7 @@ const catalog = {
   'packages/renderers/api/vite.config.ts': "rendererConfig({name: 'api', title: 'API', handles: ['api']})\n",
   // The kit has no vite.config.ts: it is no renderer.
   'packages/renderers/kit/src/index.ts': 'export {}\n',
-  '.built-ins.yaml': 'decomposed:\n  extractors/jobs: {}\npending:\n  - extractors/routes\n',
+  '.built-ins.yaml': 'parts:\n  extractors/jobs: {}\npending:\n  - extractors/routes\n',
 }
 
 test('a renderer declares nouns as plain data, followed through consts, spreads and named imports', () => {
@@ -127,7 +127,7 @@ test("each kind a built-in's golden outputs hold is a row with its renderer's de
     ],
   )
   assert.deepEqual(byId.get('actions/jobs').data, {
-    signature: '→ actions · entities job, step, trigger · relationships contains · decomposed',
+    signature: '→ actions · entities job, step, trigger · relationships contains · parts declared',
     name: 'jobs',
     path: 'packages/extractors/jobs',
     renderer: 'actions',
@@ -135,16 +135,16 @@ test("each kind a built-in's golden outputs hold is a row with its renderer's de
     goldens: ['packages/extractors/jobs/tests/fixtures/ci.expected.json'],
     entityKinds: ['job', 'step', 'trigger'],
     relationshipKinds: ['contains'],
-    decomposition: 'decomposed',
+    parts: 'declared',
   })
   // A built-in without golden outputs lists no kinds, so the rules can see it has none.
   assert.deepEqual(byId.get('api/routes').data, {
-    signature: '→ api · no golden output · pending',
+    signature: '→ api · no golden output · parts pending',
     name: 'routes',
     path: 'packages/extractors/routes',
     renderer: 'api',
     rendererPackage: 'api',
-    decomposition: 'pending',
+    parts: 'pending',
   })
   assert.deepEqual(byId.get('actions/jobs/entities:trigger').data, {
     signature: 'trigger / triggers · summary: false',

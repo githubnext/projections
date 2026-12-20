@@ -8,10 +8,12 @@ import {
   embeddingLimits,
   embeddingTheme,
   encodeAnchor,
+  parseColor,
   parseEmbedderMessage,
   placedAnnotations,
   selectionMessage,
 } from '../dist/index.js'
+import {singleColorText, themeColor} from '../dist/embedding/theme.js'
 
 const envelope = (type, fields = {}) => ({protocol: 'projections-embed', version: 1, type, ...fields})
 const target = {kind: 'entity', id: 'package:api', side: 'after'}
@@ -105,7 +107,7 @@ test('every list and map an embedder sends is capped', () => {
   assert.equal(parseEmbedderMessage(envelope('focus', {anchor: 'a'.repeat(embeddingLimits.anchorMaxLength + 1)})), undefined)
 })
 
-test("a theme takes only colors, by their Primer-style names, and a value that isn't one refuses it whole", () => {
+test("a theme takes only colors, by design token names, as the numbers they resolve to; a value that isn't one refuses it whole", () => {
   assert.deepEqual(embeddingTheme('dark'), {colorMode: 'dark'})
   assert.deepEqual(
     embeddingTheme('dark', {
@@ -114,13 +116,86 @@ test("a theme takes only colors, by their Primer-style names, and a value that i
       'fgColor-accent': '#4493f8',
       'shadow-x': 'x',
     }),
-    {colorMode: 'dark', colors: {background: '#0d1117', text: 'rgb(240 246 252)', accent: '#4493f8'}},
+    {colorMode: 'dark', colors: {background: 'rgb(13 17 23)', text: 'rgb(240 246 252)', accent: 'rgb(68 147 248)'}},
   )
   // Without its background there is nothing to derive a palette from: only the mode changes.
   assert.deepEqual(embeddingTheme('light', {'fgColor-default': '#000'}), {colorMode: 'light'})
-  for (const value of ['url(https://example.com/x.png)', 'red; background: url(x)', 'var(--x)', 'expression(alert(1))', 'red']) {
+  // Outside a browser, only the forms parsed here resolve: a named color or oklch() needs the browser.
+  for (const value of [
+    'url(https://example.com/x.png)',
+    'red; background: url(x)',
+    'var(--x)',
+    'expression(alert(1))',
+    'red',
+    'oklch(0.5 0.1 200)',
+  ]) {
     assert.equal(embeddingTheme('light', {'bgColor-default': value}), undefined, value)
   }
+})
+
+test('a theme token is one CSS color in any CSS Color 4 form, never a reference, a computation or more than one color', () => {
+  for (const value of [
+    '#0d1117',
+    'rgb(240 246 252 / 50%)',
+    'hsl(210 30% 10%)',
+    'hsla(210, 30%, 10%, 0.5)',
+    'hwb(210 5% 90%)',
+    'lab(7% -1 -6)',
+    'lch(7% 6 260)',
+    'oklab(0.18 -0.004 -0.017)',
+    'oklch(0.145 0 0)',
+    ' OKLCH(0.985 0 0) ',
+    'color(display-p3 0.05 0.07 0.09)',
+    'color(srgb-linear 0.1 0.1 0.1 / 0.5)',
+    'rebeccapurple',
+  ]) {
+    assert.equal(singleColorText(value), true, value)
+  }
+  for (const value of [
+    'var(--orca-background)',
+    'oklch(var(--l) 0 0)',
+    'url(https://example.com/x.png)',
+    'attr(data-x type(<color>))',
+    'env(safe-area-inset-top)',
+    'rgb(calc(1 + 2) 0 0)',
+    'oklch(calc(0.5) 0 0)',
+    'currentcolor',
+    'currentColor',
+    'inherit',
+    'initial',
+    'unset',
+    'revert',
+    'revert-layer',
+    'red blue',
+    'red, blue',
+    'red; background: url(x)',
+    'color-mix(in oklch, red, blue)',
+    'light-dark(white, black)',
+    'oklch(from var(--x) l c h)',
+    'oklch(0.5 0.1 200) oklch(0.6 0.1 200)',
+    'expression(alert(1))',
+    '',
+  ]) {
+    assert.equal(singleColorText(value), false, value)
+  }
+})
+
+test('a color the browser resolves reaches the theme only as the numbers it resolved to, and a refused one never reaches the browser', () => {
+  const asked = []
+  // A stand-in for the browser's resolution (themeColor in a document): oklch() of a near-black.
+  const resolve = value => {
+    asked.push(value)
+    return value.trim().startsWith('oklch(') ? {r: 10, g: 10, b: 10, a: 1} : themeColor(value)
+  }
+  assert.deepEqual(embeddingTheme('dark', {'--orca-x': 'var(--y)', 'bgColor-default': 'oklch(0.145 0 0)'}, resolve), {
+    colorMode: 'dark',
+    colors: {background: 'rgb(10 10 10)'},
+  })
+  assert.deepEqual(asked, ['oklch(0.145 0 0)'], 'only the tokens the theme reads are resolved')
+  // Without a document, themeColor parses the forms it can and refuses the rest before asking anything.
+  assert.deepEqual(themeColor('rgb(10 10 10)', undefined), {r: 10, g: 10, b: 10, a: 1})
+  assert.equal(themeColor('oklch(0.145 0 0)', undefined), undefined)
+  assert.equal(themeColor('var(--x)', undefined), undefined)
 })
 
 test("an embedder's annotations mark only this projection's items, in their state's tone", () => {
@@ -366,9 +441,9 @@ test('annotations and a theme are taken after a hello; an invalid theme is dropp
   assert.deepEqual(bridge.annotations.get(), [{target, count: 2, tone: 'attention'}])
   assert.equal(bridge.annotations.get(), bridge.annotations.get())
   dispatch(envelope('theme', {colorMode: 'dark', tokens: {'bgColor-default': '#0d1117'}}))
-  assert.deepEqual(bridge.theme.get(), {colorMode: 'dark', colors: {background: '#0d1117'}})
+  assert.deepEqual(bridge.theme.get(), {colorMode: 'dark', colors: {background: 'rgb(13 17 23)'}})
   dispatch(envelope('theme', {colorMode: 'light', tokens: {'bgColor-default': 'url(x)'}}))
-  assert.deepEqual(bridge.theme.get(), {colorMode: 'dark', colors: {background: '#0d1117'}})
+  assert.deepEqual(bridge.theme.get(), {colorMode: 'dark', colors: {background: 'rgb(13 17 23)'}})
 })
 
 test('an activated marker is reported by the anchors it carries', () => {
@@ -404,4 +479,14 @@ test('messages past the rate cap are dropped, and a page nobody frames never lis
   top.win.parent = top.win
   createEmbeddingBridge({window: top.win, view})
   assert.equal(top.listeners.get('message'), undefined)
+})
+
+test('a translucent color reaches the seed at the precision it was sent, as the text itself would', () => {
+  // rgba(0, 0, 0, 0.5) on white is #808080; rounded to a hex alpha (128/255) it would be #7f7f7f.
+  const theme = embeddingTheme('light', {'bgColor-default': 'rgba(0, 0, 0, 0.5)', 'fgColor-default': 'rgb(0.4 10.6 20)'})
+  assert.deepEqual(theme?.colors, {background: 'rgb(0 0 0 / 0.5)', text: 'rgb(0.4 10.6 20)'})
+  assert.deepEqual(
+    [theme?.colors?.background, theme?.colors?.text].map(color => parseColor(color)),
+    [parseColor('rgba(0, 0, 0, 0.5)'), parseColor('rgb(0.4 10.6 20)')],
+  )
 })

@@ -17,6 +17,13 @@ const PREFIX: &str = "projections-extraction-";
 /// The variables that name the temporary directory, on any platform.
 const VARIABLES: [&str; 3] = ["TMPDIR", "TMP", "TEMP"];
 
+/// Windows' per-user data folders, and the directory each gets inside the
+/// extractor's temporary directory unless the definition grants the real one:
+/// an empty stand-in, so tools that require them (NuGet fails a restore without
+/// `APPDATA`) work without reading the user's configuration or credentials
+/// (decision 0032, `.decisions/0032-extractors-get-the-machine.md`).
+pub const WINDOWS_USER_FOLDERS: [(&str, &str); 2] = [("APPDATA", "appdata"), ("LOCALAPPDATA", "localappdata")];
+
 pub(super) struct Temporary(PathBuf);
 
 impl Temporary {
@@ -41,10 +48,32 @@ impl Temporary {
         Some(temporary)
     }
 
-    /// Points the extractor's temporary directory variables at this directory.
+    /// Points the extractor's temporary directory variables at this directory
+    /// and, on Windows, its per-user data folders at directories inside it.
     fn apply(&self, environment: &mut BTreeMap<String, String>) {
         for name in VARIABLES {
             environment.insert(name.into(), self.0.to_string_lossy().into_owned());
+        }
+        if cfg!(windows) {
+            self.stand_in_for_user_folders(environment);
+        }
+    }
+
+    fn stand_in_for_user_folders(&self, environment: &mut BTreeMap<String, String>) {
+        stand_in_for_user_folders(&self.0, environment);
+    }
+}
+
+/// Points each of [`WINDOWS_USER_FOLDERS`] that `environment` doesn't have (in
+/// any case, as Windows reads names) at an empty directory inside `directory`.
+pub(crate) fn stand_in_for_user_folders(directory: &Path, environment: &mut BTreeMap<String, String>) {
+    for (name, folder) in WINDOWS_USER_FOLDERS {
+        if environment.keys().any(|granted| granted.eq_ignore_ascii_case(name)) {
+            continue;
+        }
+        let folder = directory.join(folder);
+        if fs::create_dir(&folder).is_ok() {
+            environment.insert(name.into(), folder.to_string_lossy().into_owned());
         }
     }
 }
@@ -225,6 +254,24 @@ mod tests {
         fs::set_permissions(&left, permissions).unwrap();
         drop(temporary);
         assert!(!directory.exists());
+    }
+
+    #[test]
+    fn windows_user_folders_are_empty_stand_ins_unless_granted() {
+        let parent = tempfile::tempdir().unwrap();
+        let temporary = Temporary::new(parent.path()).unwrap();
+        let mut environment = BTreeMap::new();
+        temporary.stand_in_for_user_folders(&mut environment);
+        for (name, directory) in WINDOWS_USER_FOLDERS {
+            let folder = temporary.0.join(directory);
+            assert_eq!(environment[name], folder.to_string_lossy(), "{name}");
+            assert_eq!(fs::read_dir(&folder).unwrap().count(), 0, "{name} is empty");
+        }
+        // A granted folder, in any case Windows treats as its own, is the user's.
+        let mut granted = BTreeMap::from([("AppData".to_owned(), "C:\\Users\\me\\AppData\\Roaming".to_owned())]);
+        let other = Temporary::new(parent.path()).unwrap();
+        other.stand_in_for_user_folders(&mut granted);
+        assert_eq!(granted.keys().collect::<Vec<_>>(), ["AppData", "LOCALAPPDATA"]);
     }
 
     #[cfg(unix)]

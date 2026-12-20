@@ -1,4 +1,4 @@
-//! The `laravel-routes` built-in: [`projections_extractor_laravel_routing`]'s default composition of passes, which a
+//! The `laravel-routes` built-in: [`projections_extractor_laravel_routing`]'s default pipeline of stages, which a
 //! team composes its own routing conventions on top of (see that library).
 
 use anyhow::Result;

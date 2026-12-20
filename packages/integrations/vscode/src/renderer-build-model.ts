@@ -12,13 +12,20 @@ const relative = (path: unknown): string | undefined =>
     : undefined
 
 /**
- * The renderer package a custom renderer's bundle is built from: the bundle's directory's parent when the bundle is a
- * `dist` directory (as `projections init --renderer custom` scaffolds it, and as the CLI finds a renderer's development
- * server), repository-relative. The caller checks it has a `package.json`.
+ * The renderer package a custom renderer is built from, repository-relative: its `source` (whose `renderer.json` says
+ * how it builds, as `projections init --renderer custom` scaffolds it), or a bundle's directory's parent when the
+ * bundle is a `dist` directory (as the CLI finds a renderer's development server). The caller checks it has a
+ * `package.json`.
  */
 export function rendererPackage(definition: Definition): string | undefined {
   const renderer = definition.renderer as unknown
   if (typeof renderer !== 'object' || renderer === null) return undefined
+  const source = (renderer as {source?: unknown}).source
+  if (typeof source === 'string') {
+    const path = relative(source)
+    if (path) return path
+    return source === '.' || source === './' ? '.' : undefined
+  }
   const bundle = relative((renderer as {bundle?: unknown}).bundle)
   if (!bundle) return undefined
   const parts = bundle.split('/')
@@ -26,7 +33,10 @@ export function rendererPackage(definition: Definition): string | undefined {
   return parts.slice(0, -1).join('/') || '.'
 }
 
-/** The renderer's sources, repository-relative: its declared `sources`, else its package's `src`. */
+/**
+ * The renderer's sources, repository-relative: its declared `sources`, else its package (less its output, which the
+ * backend's scan leaves out) for a renderer by its package, or its package's `src` for a bundle.
+ */
 export function rendererSources(definition: Definition): string[] {
   const renderer = definition.renderer as unknown
   if (typeof renderer !== 'object' || renderer === null) return []
@@ -34,7 +44,9 @@ export function rendererSources(definition: Definition): string[] {
   const sources = Array.isArray(declared) ? declared.map(relative).filter((path): path is string => Boolean(path)) : []
   if (sources.length) return sources
   const pkg = rendererPackage(definition)
-  return pkg ? [pkg === '.' ? 'src' : `${pkg}/src`] : []
+  if (!pkg) return []
+  if (typeof (renderer as {source?: unknown}).source === 'string') return [pkg]
+  return [pkg === '.' ? 'src' : `${pkg}/src`]
 }
 
 /** A file's path inside a package directory (`.` holds every file), or undefined when it is outside it. */
@@ -55,7 +67,7 @@ export function isRendererSource(definition: Definition, path: string): boolean 
     const inside = insidePackage(file, pkg)
     if (inside !== undefined && /^(?:dist|node_modules)(?:\/|$)/u.test(inside)) return false
   }
-  return rendererSources(definition).some(source => file === source || file.startsWith(`${source}/`))
+  return rendererSources(definition).some(source => source === '.' || file === source || file.startsWith(`${source}/`))
 }
 
 /** A renderer build's state: `untrusted` (the workspace isn't, so nothing runs), then building, built or failed. */

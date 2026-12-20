@@ -1,9 +1,9 @@
-//! The library composed as a team's extension would compose it: the default passes plus a convention of its own. A team
-//! publishes its own gems on a private gem server and records which team owns each in `.gem-owners`; a pass after
+//! The library composed as a team's extension would compose it: the default stages plus a convention of its own. A team
+//! publishes its own gems on a private gem server and records which team owns each in `.gem-owners`; a stage after
 //! `graph` marks those gems as internal, with their owner, while every other gem, relationship and the metadata stay as
 //! the built-in draws them.
 
-use projections_extractor_bundler::{Database, PASS_GRAPH, Pass, Passes, defaults, extract};
+use projections_extractor_bundler::{Database, Pipeline, STAGE_GRAPH, Stage, defaults, extract};
 use projections_extractor_sdk::{Context, repository_files, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -42,8 +42,8 @@ BUNDLED WITH
 const OWNERS: &str = "# gem team\nacme-auth identity\nledger-client payments\n";
 
 /// The team's convention: a gem from its own server is internal, owned by the team `.gem-owners` names.
-fn ownership() -> Pass {
-    Pass::new("acme-ownership", |database: &mut Database| {
+fn ownership() -> Stage {
+    Stage::new("acme-ownership", |database: &mut Database| {
         // Only a lockfile locks gems from a server; a revision without one (before the project) is left as it is.
         if database.lockfile.is_none() {
             return Ok(());
@@ -83,8 +83,8 @@ fn context(root: &Path) -> Context {
     testing::context(root, definition).with_files(files)
 }
 
-fn run(root: &Path, passes: Passes) -> anyhow::Result<Value> {
-    testing::extract(&context(root), |cx| extract(cx, passes))
+fn run(root: &Path, pipeline: Pipeline) -> anyhow::Result<Value> {
+    testing::extract(&context(root), |cx| extract(cx, pipeline))
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
@@ -97,14 +97,14 @@ fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
 }
 
 #[test]
-fn a_pass_after_graph_marks_the_team_s_own_gems_and_keeps_the_built_in_s_graph() {
+fn a_stage_after_graph_marks_the_team_s_own_gems_and_keeps_the_built_in_s_graph() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     fs::write(root.join("Gemfile.lock"), LOCKFILE).unwrap();
     fs::write(root.join(".gem-owners"), OWNERS).unwrap();
 
     let builtin = run(root, defaults()).unwrap();
-    let extended = run(root, defaults().after(PASS_GRAPH, [ownership()])).unwrap();
+    let extended = run(root, defaults().after(STAGE_GRAPH, [ownership()])).unwrap();
 
     assert!(entity(&builtin, "package:ledger-client")["data"].get("internal").is_none());
     assert_eq!(
@@ -129,43 +129,49 @@ fn a_pass_after_graph_marks_the_team_s_own_gems_and_keeps_the_built_in_s_graph()
 fn a_revision_before_the_project_stays_absent() {
     let directory = tempfile::tempdir().unwrap();
     fs::write(directory.path().join("README.md"), "no gems yet\n").unwrap();
-    let extended = run(directory.path(), defaults().after(PASS_GRAPH, [ownership()])).unwrap();
+    let extended = run(directory.path(), defaults().after(STAGE_GRAPH, [ownership()])).unwrap();
     assert_eq!(extended, run(directory.path(), defaults()).unwrap());
     assert_eq!(extended["presence"], "absent");
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails() {
+fn a_composition_naming_a_missing_stage_fails() {
     let directory = tempfile::tempdir().unwrap();
     fs::write(directory.path().join("Gemfile.lock"), LOCKFILE).unwrap();
     let error = run(directory.path(), defaults().before("resolve", [ownership()])).unwrap_err();
     let message = format!("{error:#}");
     assert!(message.contains("`resolve`"), "{message}");
-    assert!(message.contains("files, read, graph"), "{message}");
+    assert!(
+        message.contains("bundler-dependencies/files, bundler-dependencies/read, bundler-dependencies/graph"),
+        "{message}"
+    );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let directory = tempfile::tempdir().unwrap();
     fs::write(directory.path().join("Gemfile.lock"), LOCKFILE).unwrap();
     let error = run(
         directory.path(),
         defaults()
-            .before("files", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before(
+                "bundler-dependencies/files",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .before("resolve", [ownership()]),
     )
     .unwrap_err();
     assert!(
-        format!("{error:#}").contains("a pass before `resolve`, which it doesn't have"),
+        format!("{error:#}").contains("a stage before `resolve`, which it doesn't have"),
         "{error:#}"
     );
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -174,7 +180,7 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     fs::write(directory.path().join("Gemfile.lock"), LOCKFILE).unwrap();
     let error = format!("{:#}", run(directory.path(), composition()).unwrap_err());
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

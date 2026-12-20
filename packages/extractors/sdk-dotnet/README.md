@@ -31,19 +31,36 @@ return Extractor.Main(request =>
   `Extractor.Fail`); the request, its accessors, the revision's files and the
   subject's anchors; warnings and failures; paths read inside the revision and
   tools run with bounded output (`Request.ReadText`, `Request.Run`); canonical
-  JSON, generated values and token estimates; passes (`Passes<TState>`, `Graph`)
-  and [facts](../../../docs/contracts/facts.md).
+  JSON, generated values and token estimates; pipelines of stages
+  (`Pipeline<TContext>`, `Stage<TContext>`, `Graph`).
 - `GitHubNext.Projections.Extractor.Testing`: the extension conformance harness
   (`Preservation.Compose`).
+- `GitHubNext.Projections.Extractors.DotnetServices`, `.EfCore` and
+  `.PublicApi`: the libraries of the .NET built-ins (`dotnet-di`,
+  `efcore-schema` and `dotnet-public-api`). Each holds the
+  [fact kinds](../../../docs/contracts/facts.md#kinds) the .NET helper gathers
+  for it, typed (`EfCoreFacts.Kinds`). `.EfCore` also has the built-in's named
+  stages and `Defaults`
+  ([its README](GitHubNext.Projections.Extractors.EfCore/README.md)); the
+  others' come next.
+- [`GitHubNext.Projections.Extractors.Dotnet/`](GitHubNext.Projections.Extractors.Dotnet/README.md):
+  the orchestration the .NET built-ins' libraries will share around the prebuilt
+  helper (the project's build, the helper in its own process and failure
+  reporting), ported from `dotnet-support`. It is internal source, compiled into
+  each library that uses it, and into its tests.
+
+`GitHubNext.Projections.Extractors.Dotnet/Facts/` isn't a package: it is the
+.NET extractors' private [facts](../../../docs/contracts/facts.md) format, the
+helper's JSON, read by `internal` source each of them compiles in.
 
 `tools/sdkgen` generates `GitHubNext.Projections.Extractor/Contract/` (the
 contract's constants, shared messages and token weights) and
 `GitHubNext.Projections.Extractor/Schema/` (the protocol's and domain schemas'
-types, and the facts envelope and kinds) from the SDK contract
+types) from the SDK contract
 ([`contract.json`](../../schemas/fixtures/sdk/contract.json)) and the published
-schemas; don't edit them, `tools fix --only sdkgen` regenerates them. Everything
-else is written by hand. `conformance/` is the suite's driver, and `test/` the
-SDK's own tests.
+schemas, and the facts types from their schemas in `Facts/schemas`; don't edit
+them, `tools fix --only sdkgen` regenerates them. Everything else is written by
+hand. `conformance/` is the suite's driver, and `test/` the SDK's own tests.
 
 ## Building and testing
 
@@ -61,3 +78,10 @@ Every project builds with warnings as errors and enforces the code style in
 `.editorconfig`, so a build fails on what `dotnet format` would change. Restores
 are locked: after changing a package version in `Directory.Packages.props`, run
 `dotnet restore --force-evaluate` to update each `packages.lock.json`.
+
+`cmd/<built-in>` is each .NET built-in's program, its library's `Defaults` as an
+extractor process. `node packages/extractors/dotnet-support/scripts/publish.mjs`
+publishes them, framework-dependent on .NET 10, into `cmd/publish/` beside the
+prebuilt helper, and the CLI embeds them (`helpers/dotnet-programs`),
+first-party assemblies only. Without this SDK at build time the CLI is built
+without them, and the built-ins they draw say so.

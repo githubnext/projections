@@ -6,9 +6,6 @@ import {schemaUrl} from '../dist/index.js'
 
 // Extractor argv intentionally has an executable prefix and an open argument tail.
 const ajv = new Ajv2020({allErrors: true, strictTuples: false})
-// A fact kind's `stability` (docs/contracts/facts.md) is an annotation, which validates nothing.
-const stability = {keyword: 'stability', schemaType: 'string'}
-ajv.addKeyword(stability)
 const directory = new URL('../schemas/', import.meta.url)
 // Every published document: `<name>/v<major>.json`, as `{name, version}`.
 const published = readdirSync(directory, {recursive: true})
@@ -81,8 +78,6 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'extraction',
     'extraction-document',
     'extractor-request',
-    'facts',
-    'facts/source.location',
     'graph',
     'metrics',
     'renderer',
@@ -108,7 +103,7 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     ],
   )
   // Unknown keywords and formats are errors; artifact verification also enforces strict types.
-  const strict = new Ajv2020({strict: true, strictTuples: false, strictTypes: false, strictRequired: false}).addKeyword(stability)
+  const strict = new Ajv2020({strict: true, strictTuples: false, strictTypes: false, strictRequired: false})
   for (const entry of published) strict.addSchema(JSON.parse(readFileSync(schemaFile(entry), 'utf8')))
   const artifacts = new Ajv2020({strict: true, strictTuples: false})
   for (const version of [0, 1, 2]) artifacts.addSchema(JSON.parse(readFileSync(schemaFile({name: 'artifact', version}), 'utf8')))
@@ -188,6 +183,9 @@ test('public schemas accept extractions, any-language extractors, component defi
     }),
     true,
   )
+  // A renderer by its package, whose own renderer.json says where its output is; never both a package and a bundle.
+  assert.equal(validate('definition', {...definition, renderer: {source: 'renderers/flags', sources: ['renderers/flags/src']}}), true)
+  assert.equal(validate('definition', {...definition, renderer: {source: 'renderers/flags', bundle: 'renderers/flags/dist'}}), false)
   assert.equal(validate('definition', {...definition, comparator: {}}), true)
   assert.equal(
     validate('definition', {
@@ -376,6 +374,12 @@ test('comparison schema bounds shapes structurally without replacing engine vali
   assert.equal(validate('comparison', {...comparison, order: {reverse: 'explicit'}}), false)
   assert.equal(validate('comparison', {...comparison, order: {reverse: 'explicit'}, reverseSteps: [{changes: ['a']}]}), true)
   assert.equal(validate('comparison', {...comparison, reverseSteps: [{changes: ['a']}]}), false)
+  assert.equal(validate('comparison', {...comparison, groups: []}), true)
+  assert.equal(validate('comparison', {...comparison, groups: [{id: 'a', changes: ['a', 'b'], summary: 'Same call'}]}), true)
+  for (const group of [{id: 'a', changes: ['a']}, {id: '', changes: ['a', 'b']}, {id: 'a', changes: ['a', 'a']}, {changes: ['a', 'b']}]) {
+    assert.equal(validate('comparison', {...comparison, groups: [group]}), false, JSON.stringify(group))
+  }
+  assert.equal(validate('comparison', {...comparison, groups: [{id: 'a', changes: ['a', 'b'], kind: 'add'}]}), false)
   assert.equal(validate('comparison', {...comparison, protocolVersion: 1}), false)
   assert.equal(
     validate('comparison-document', {format: 'projections.comparison', version: 0, before: document, after: document, comparison}),

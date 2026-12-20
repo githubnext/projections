@@ -138,6 +138,25 @@ const ProtocolVersion = 0
 
 ProtocolVersion is the extractor protocol's version, of requests and extractions.
 
+### `SummariesMessages`
+
+```go
+const SummariesMessages Summaries = 1
+```
+
+SummariesMessages shares the error's message, a failed program still said only in the SDK's words. Choosing it
+designates your errors' messages for output, shared beyond the run's log (a pull request comment, a CI
+artifact): you are responsible for them holding no program's output or secret.
+
+### `SummariesSDK`
+
+```go
+const SummariesSDK Summaries = 0
+```
+
+SummariesSDK, the default, shares only the SDK's words: how a program that failed ended, else the error's type.
+Report a reason you want shared with `Fail`.
+
 ## Functions
 
 ### `BasisDigest`
@@ -223,13 +242,24 @@ func Main(extract func(*Request) (Extraction, error))
 ```
 
 Main runs an extractor: it reads the request on stdin, calls extract, adds what the subject checks found and the
-warnings it reported (`Request.Finish`) and writes the extraction to stdout. When any of it fails it writes "error: "
-and the message to stderr and exits with status 1; when the error is a `Failed` (`Fail`), it first writes the
-failure report to stdout, so the runner names its first error. Call it from your main function:
+warnings it reported (`Request.Finish`) and writes the extraction to stdout. When any of it fails it writes the
+failure report to stdout, so the runner names the failure rather than a line of stderr: the one extract returned
+(`Fail`), else one whose summary is only the SDK's words ([failedOf]), never the error's message. Then it writes
+"error: " and the message to stderr, the run's log the summary points to, and exits with status 1. Call it from your
+main function:
 
 ```go
 func main() { extractor.Main(extract) }
 ```
+
+### `MainWith`
+
+```go
+func MainWith(summaries Summaries, extract func(*Request) (Extraction, error))
+```
+
+MainWith is `Main`, its failure's summary as summaries says: `SummariesMessages` designates the error's message for
+output, and you then keep it free of a program's output and secrets.
 
 ### `NewBasis`
 
@@ -571,6 +601,7 @@ Repository is where the examined revision is and what it is.
 |---|---|---|
 | `BuildOutputs` | `BuildOutputs []string` | BuildOutputs is files under `root` that the definition's `execution.buildOutputs` matched, repository-relative: build output the revision doesn't track (Git may ignore them), which the extractor lists and reads with the revision's own files. Absent when the definition declares none. |
 | `Checkout` | `Checkout string` | Checkout is where the repository's dependencies (such as `node_modules`) are installed for this run: the root itself in place or in a prepared workspace, or the user's checkout when a materialized revision borrows them; a nested project's are in its `project` directory there. Absent under container isolation and in `git-objects` mode. |
+| `DeclaredScope` | `DeclaredScope []string` | DeclaredScope is the scope as the definition declares it (or its built-in's inputs imply it), repository-relative, with its globs as written rather than resolved against this revision: `scope` names only the paths a glob matches here. Present only when it holds a glob; otherwise it is `scope`. The SDKs check a subject anchor against both, so one a glob declares is absent at a revision without it rather than outside the scope. |
 | `Files` | `Files *FileList` | Files is the examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list. |
 | `Git` | `Git *GitObjects` | Git is in `git-objects` mode: the Git directory and the examined tree. |
 | `Mode` | `Mode string` | Mode is how the revision is given: the user's checkout read in place, a reused workspace, a temporary materialization, or Git objects with nothing on disk. |
@@ -608,7 +639,7 @@ Request is the document an extractor receives on stdin.
 | `RepositoryRoot` | `func (*Request) RepositoryRoot() (string, error)` | RepositoryRoot is the examined revision's root directory, Repository.Root. A request in git-objects mode has none, which is an error. |
 | `Root` | `func (*Request) Root() (string, error)` | Root is the project's directory in the examined revision: read its files here, and give evidence relative to it. |
 | `SubjectExists` | `func (*Request) SubjectExists(path string) (bool, error)` | SubjectExists is whether path, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `Request.Files` or a folder holding some. One that isn't is recorded as a missing input, and `Request.Finish` reports the subject's presence: `Absent` when no anchor checked exists (the extraction must then have no items), else `Present`. Don't check inputs whose absence leaves the subject in place this way. |
-| `SubjectMatches` | `func (*Request) SubjectMatches(pattern string) (bool, error)` | SubjectMatches is `Request.SubjectExists` for a glob anchor: whether pattern (* within a folder, ** across folders, ? one character) matches one of the project's `Request.Files`. One that matches none is recorded as a missing input. |
+| `SubjectMatches` | `func (*Request) SubjectMatches(pattern string) (bool, error)` | SubjectMatches is `Request.SubjectExists` for a glob anchor: whether pattern (* within a folder, ** across folders, ? one character) matches one of the project's `Request.Files`. One that matches none is recorded as a missing input. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `Trusted` | `func (*Request) Trusted() bool` | Trusted is whether the run is trusted (--trust): call it before running repository code or ecosystem tools. |
 | `Upstream` | `Upstream map[string]Extraction` | Upstream is the normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition gives them. Present only when it declares some. |
 | `Warn` | `func (*Request) Warn(warning Diagnostic) error` | Warn reports warning about the examined revision without failing: `Request.Finish` puts it beside the extraction, among its warnings, which the runner records with the saved extraction's limitations, and it is written to stderr. At most `MaxWarnings` are kept. |
@@ -627,6 +658,16 @@ Revision is the examined revision: a commit, or the working tree.
 | `Dirty` | `Dirty bool` | Dirty is whether the working tree differs from `commit`. |
 | `Kind` | `Kind string` | Kind is a commit, or the working tree. |
 | `Ref` | `Ref string` | Ref is the revision as it was named, such as `HEAD` or a branch. |
+
+### `Summaries`
+
+```go
+type Summaries int
+```
+
+Summaries is what a failure report's summary shares of an error the extractor didn't report with `Fail`
+(.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log
+the summary points to.
 
 ### `TokenEstimate`
 

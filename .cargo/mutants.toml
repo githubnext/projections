@@ -60,6 +60,10 @@ exclude_re = [
   # Compiled only without the `editing` feature, which this configuration turns
   # on, so no test here runs it; the editing build's `placeholder` is tested.
   "^packages/comparators/rules/src/rules/reader\\.rs:136:9: replace Reader<'_>::placeholder -> Option<Expression> with Some\\(Default::default\\(\\)\\)$",
+  # Groups of identical changes: a bucket popped at its full size is queued
+  # again rather than taken, at the same size, so it's popped again forever.
+  '^packages/comparators/default/src/groups\.rs:304:26: replace < with == in largest_first$',
+  '^packages/comparators/default/src/groups\.rs:304:26: replace < with <= in largest_first$',
   # The claim groups' union-find: a root is its own parent, so breaking only
   # when the parent differs walks that self-loop forever.
   '^packages/comparators/default/src/matching\.rs:\d+:\d+: replace == with != in groups::find$',

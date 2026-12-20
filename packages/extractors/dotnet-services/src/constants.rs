@@ -10,13 +10,13 @@ pub const SCHEMA: &str = "architecture/v0";
 pub const VOCABULARY: &str = "dependency-injection/v0";
 
 /// Draws each registration, the service it registers and the link between them, in the collection's order.
-pub const PASS_REGISTRATIONS: &str = "registrations";
+pub const STAGE_REGISTRATIONS: &str = "dotnet-di/registrations";
 /// Draws the implementation type each type or instance registration binds its service to.
-pub const PASS_IMPLEMENTATIONS: &str = "implementations";
+pub const STAGE_IMPLEMENTATIONS: &str = "dotnet-di/implementations";
 /// Draws what each constructed implementation depends on, by the container's own constructor selection.
-pub const PASS_DEPENDENCIES: &str = "dependencies";
+pub const STAGE_DEPENDENCIES: &str = "dotnet-di/dependencies";
 /// Says what the extraction always leaves out.
-pub const PASS_LIMITATIONS: &str = "limitations";
+pub const STAGE_LIMITATIONS: &str = "dotnet-di/limitations";
 
 /// The ID prefix of a service: `service:<type>:<key>`.
 pub const SERVICE_PREFIX: &str = "service:";

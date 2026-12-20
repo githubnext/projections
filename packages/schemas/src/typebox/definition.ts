@@ -1,6 +1,7 @@
 import Type, {type Static, type TSchema} from 'typebox'
 import {
   builtinComparators,
+  environmentVariableName,
   kindColors,
   maxAttributeNameLength,
   maxBuildOutputGlobs,
@@ -30,7 +31,7 @@ import {
 } from '../constants.js'
 import {GoOrmSchemaConventionsSchema, PrismaSchemaConventionsSchema} from './conventions.js'
 import {Data} from './extraction.js'
-import {Closed, define, Dictionary, MaxTimeoutMs, NonBlank} from './support.js'
+import {annotated, Closed, define, Dictionary, MaxTimeoutMs, NonBlank} from './support.js'
 
 const document = 'definition'
 
@@ -181,8 +182,22 @@ export const CustomComparatorSchema = Closed(
 )
 /** The JSON Schema of a `RendererBundle`, `{bundle, sources?}`. */
 export const RendererBundleSchema = Closed({bundle: RepositoryPath, sources: Type.Optional(Sources)})
-/** A definition's `renderer`, a built-in renderer ID or `RendererBundle`; the definition schema's `$defs/renderer`. */
-export const RendererReference = define(document, 'renderer', Type.Union([Identifier, RendererBundleSchema]))
+/** The JSON Schema of a `RendererPackage`, `{source, sources?}`. */
+export const RendererPackageSchema = Closed(
+  {
+    source: annotated(RepositoryPath, {
+      description:
+        "The renderer's package directory, whose own `renderer.json` gives its manifest and where its output comes from: `output`, already there, or `build`, a command the CLI runs with trust.",
+    }),
+    sources: Type.Optional(Sources),
+  },
+  {description: "A custom renderer by its package: the CLI reads the package's `renderer.json` for its output."},
+)
+/**
+ * A definition's `renderer`, a built-in renderer ID, `RendererPackage` or `RendererBundle`; the definition schema's
+ * `$defs/renderer`.
+ */
+export const RendererReference = define(document, 'renderer', Type.Union([Identifier, RendererPackageSchema, RendererBundleSchema]))
 /** A definition's `execution.reproducibility`, a `Reproducibility`; the definition schema's `$defs/reproducibility`. */
 export const ReproducibilityLevel = define(
   document,
@@ -450,7 +465,7 @@ export const DefinitionSchema = define(
               description: 'The most entities the extraction may hold: 50,000 by default, at most 250,000.',
             }),
           ),
-          environment: Type.Optional(Type.Array(Type.String({pattern: '^[A-Za-z_][A-Za-z0-9_]*$'}), {uniqueItems: true})),
+          environment: Type.Optional(Type.Array(Type.String({pattern: environmentVariableName}), {uniqueItems: true})),
           network: Type.Optional(Type.Boolean()),
           reproducibility: Type.Optional(ReproducibilityLevel),
           determinism: Type.Optional(DeterminismClass),

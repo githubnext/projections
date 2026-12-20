@@ -5,20 +5,20 @@
 //! current, as `architecture/v0` in the `agentic-workflows/v0` vocabulary (`docs/models/agentic-workflow-model.md`).
 //! The checked-in markdown is the workflow, so reading it runs nothing and needs no trust.
 //!
-//! The built-in is [`defaults`], a composition of named passes over [`Workflows`]: [`PASS_FILES`] finds the workflow
-//! files the inputs select, [`PASS_WORKFLOWS`] reads each one's front matter and what it imports ([`Workflow`],
-//! [`Import`]), [`PASS_LOCKS`] checks its compiled lock file ([`Lock`]), [`PASS_CAPABILITIES`] derives what it may do
-//! and how it runs ([`Capabilities`], [`Trigger`], [`SafeOutputs`], [`Engine`], [`Budget`]), [`PASS_GROUPS`] puts it in
-//! its group, and [`PASS_GRAPH`] draws the workflows, their groups and the workflows each one dispatches. A team's
-//! conventions are passes of its own: one after [`PASS_CAPABILITIES`] can add to what each workflow shows
+//! The built-in is [`defaults`], a composition of named stages over [`Workflows`]: [`STAGE_FILES`] finds the workflow
+//! files the inputs select, [`STAGE_WORKFLOWS`] reads each one's front matter and what it imports ([`Workflow`],
+//! [`Import`]), [`STAGE_LOCKS`] checks its compiled lock file ([`Lock`]), [`STAGE_CAPABILITIES`] derives what it may do
+//! and how it runs ([`Capabilities`], [`Trigger`], [`SafeOutputs`], [`Engine`], [`Budget`]), [`STAGE_GROUPS`] puts it in
+//! its group, and [`STAGE_GRAPH`] draws the workflows, their groups and the workflows each one dispatches. A team's
+//! conventions are stages of its own: one after [`STAGE_CAPABILITIES`] can add to what each workflow shows
 //! ([`Workflow::data`]) or what is said about it ([`Workflow::findings`]). [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_agentic_workflows::{PASS_CAPABILITIES, Pass, defaults, finding};
+//! use projections_extractor_agentic_workflows::{STAGE_CAPABILITIES, Stage, defaults, finding};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // The team's agents never reach the open internet: a workflow allowing any domain is flagged.
-//!     let open_network = Pass::new("open-network", |workflows| {
+//!     let open_network = Stage::new("open-network", |workflows| {
 //!         for workflow in &mut workflows.workflows {
 //!             if workflow.capabilities.allowed.contains("*") {
 //!                 workflow.findings.push(finding("open-network", "It allows any domain.".to_owned()));
@@ -26,7 +26,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_agentic_workflows::main(defaults().after(PASS_CAPABILITIES, [open_network]))
+//!     projections_extractor_agentic_workflows::main(defaults().after(STAGE_CAPABILITIES, [open_network]))
 //! }
 //! ```
 
@@ -40,8 +40,8 @@ mod hash;
 mod imports;
 mod lock;
 mod outputs;
-mod passes;
 mod paths;
+mod pipeline;
 mod settings;
 mod triggers;
 mod workflow;
@@ -57,10 +57,10 @@ pub use hash::{Hashes, Read, hashes, imports_of};
 pub use imports::{Classes, Import, Skill, imports as read_imports, skills as read_skills};
 pub use lock::{Lock, LockStatus, finding, lock as check_lock, lock_path};
 pub use outputs::{Handler, SafeOutputs, outputs as safe_outputs};
-pub use passes::{
-    PASS_CAPABILITIES, PASS_FILES, PASS_GRAPH, PASS_GROUPS, PASS_LOCKS, PASS_WORKFLOWS, Pass, Passes, WorkflowsFamily, defaults,
-};
 pub use paths::{clean, dir, github_folder, join, resolve_import, runtime_candidates, within};
+pub use pipeline::{
+    Pipeline, STAGE_CAPABILITIES, STAGE_FILES, STAGE_GRAPH, STAGE_GROUPS, STAGE_LOCKS, STAGE_WORKFLOWS, Stage, WorkflowsFamily, defaults,
+};
 pub use settings::{Budget, Engine, concurrency, custom, engine, limits, limits_data, secrets};
 pub use triggers::{Activation, DEFAULT_ROLES, Trigger, activation, triggers};
 pub use workflow::{Kind, Workflow, classify, stem};
@@ -85,19 +85,19 @@ const LIMITATIONS: &[&str] = &[
     "Imports from other repositories are listed but not read; gh-aw fetches them when it compiles.",
 ];
 
-/// What passes share: the revision they read, the workflow files and the classes their imports and skills fall in,
+/// What stages share: the revision they read, the workflow files and the classes their imports and skills fall in,
 /// each workflow, and the entities, relationships, limitations and metadata they draw.
 pub struct Workflows<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The workflow files `inputs.paths` and `inputs.exclude` select, in path order, by [`PASS_FILES`]; README.md
+    /// The workflow files `inputs.paths` and `inputs.exclude` select, in path order, by [`STAGE_FILES`]; README.md
     /// files are left out.
     pub files: Vec<String>,
-    /// `inputs.classes`, by [`PASS_FILES`].
+    /// `inputs.classes`, by [`STAGE_FILES`].
     pub classes: Classes,
-    /// Each workflow, in path order, by [`PASS_WORKFLOWS`] (files without `on`, shared components, aren't).
+    /// Each workflow, in path order, by [`STAGE_WORKFLOWS`] (files without `on`, shared components, aren't).
     pub workflows: Vec<Workflow>,
-    /// The extraction's entities and relationships, by [`PASS_GRAPH`].
+    /// The extraction's entities and relationships, by [`STAGE_GRAPH`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
     /// What the extraction doesn't read.
@@ -107,7 +107,7 @@ pub struct Workflows<'c> {
 }
 
 impl<'c> Workflows<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Workflows {
             cx,
@@ -121,7 +121,7 @@ impl<'c> Workflows<'c> {
         }
     }
 
-    /// [`PASS_FILES`]: reads `inputs.classes`, and finds the workflow files `inputs.paths` (default
+    /// [`STAGE_FILES`]: reads `inputs.classes`, and finds the workflow files `inputs.paths` (default
     /// [`DEFAULT_PATHS`]) and `inputs.exclude` select ([`workflow_files`]).
     pub fn find_files(&mut self) -> Result<()> {
         let inputs = &self.cx.definition()["inputs"];
@@ -130,7 +130,7 @@ impl<'c> Workflows<'c> {
         Ok(())
     }
 
-    /// [`PASS_WORKFLOWS`]: reads each workflow file ([`Workflow::read`]); a file without `on` isn't a workflow.
+    /// [`STAGE_WORKFLOWS`]: reads each workflow file ([`Workflow::read`]); a file without `on` isn't a workflow.
     pub fn read_workflows(&mut self) -> Result<()> {
         let cx = self.cx;
         let read = reader(cx);
@@ -142,7 +142,7 @@ impl<'c> Workflows<'c> {
         Ok(())
     }
 
-    /// [`PASS_LOCKS`]: checks each workflow's compiled lock file ([`Workflow::check_lock`]).
+    /// [`STAGE_LOCKS`]: checks each workflow's compiled lock file ([`Workflow::check_lock`]).
     pub fn check_locks(&mut self) -> Result<()> {
         let read = reader(self.cx);
         for workflow in &mut self.workflows {
@@ -151,7 +151,7 @@ impl<'c> Workflows<'c> {
         Ok(())
     }
 
-    /// [`PASS_CAPABILITIES`]: derives what each workflow may do and how it runs ([`Workflow::describe`]).
+    /// [`STAGE_CAPABILITIES`]: derives what each workflow may do and how it runs ([`Workflow::describe`]).
     pub fn derive_capabilities(&mut self) -> Result<()> {
         for workflow in &mut self.workflows {
             workflow.describe(&self.classes);
@@ -159,7 +159,7 @@ impl<'c> Workflows<'c> {
         Ok(())
     }
 
-    /// [`PASS_GROUPS`]: puts each workflow in the group `inputs.groups` gives it ([`read_groups`]).
+    /// [`STAGE_GROUPS`]: puts each workflow in the group `inputs.groups` gives it ([`read_groups`]).
     pub fn group(&mut self) -> Result<()> {
         let named: Vec<(String, String)> = self
             .workflows
@@ -173,7 +173,7 @@ impl<'c> Workflows<'c> {
         Ok(())
     }
 
-    /// [`PASS_GRAPH`]: each workflow's entity, a `group` entity per group containing its workflows, and `dispatches`
+    /// [`STAGE_GRAPH`]: each workflow's entity, a `group` entity per group containing its workflows, and `dispatches`
     /// from a workflow to the workflows in its directory its safe outputs start.
     pub fn draw(&mut self) -> Result<()> {
         let mut relationships = Vec::new();
@@ -267,18 +267,20 @@ pub fn workflow_files(cx: &Context, inputs: &Value) -> Result<Vec<String>> {
         .collect())
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut workflows = Workflows::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut workflows)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut workflows)?;
     }
     Ok(workflows.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }

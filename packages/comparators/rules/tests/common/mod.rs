@@ -176,9 +176,13 @@ pub fn normal_text(text: &str) -> String {
     parts.join("; ")
 }
 
-/// A comparison without its changes' `context`.
-pub fn without_context(comparison: &Value) -> Value {
+/// A comparison without what the originals predate: its changes' `context`
+/// and its `groups`.
+pub fn without_later_fields(comparison: &Value) -> Value {
     let mut comparison = comparison.clone();
+    if let Some(fields) = comparison.as_object_mut() {
+        fields.remove("groups");
+    }
     for change in comparison["changes"].as_array_mut().into_iter().flatten() {
         if let Some(fields) = change.as_object_mut() {
             fields.remove("context");
@@ -593,8 +597,8 @@ impl Golden {
         self.checked += 1;
         let code = |error: &str| error.split(':').next().unwrap().to_owned();
         let agree = match (self.expected(golden), &actual) {
-            // The originals predate context, so neither side's is compared: a rebased case records it.
-            (Ok(expected), Ok(actual)) => semantic(&without_context(&expected)) == semantic(&without_context(actual)),
+            // The originals predate context and groups, so neither side's is compared: a rebased case records them.
+            (Ok(expected), Ok(actual)) => semantic(&without_later_fields(&expected)) == semantic(&without_later_fields(actual)),
             (Err(expected), Err(actual)) => expected == code(actual),
             _ => false,
         };

@@ -1,7 +1,7 @@
 //! Go ORM schema: the tables, columns, keys and indexes the models a Go application registers with xorm or GORM
 //! declare in their struct tags, read from its source with no Go toolchain, no build and no database.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md): everything it extracts is the public
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
 //! `projections-extractor-go-orm` library, and its extraction is that library's default composition,
 //! `extract(cx, defaults())`, as a custom extractor that composes its own conventions on top runs it. This crate only
 //! describes it.
@@ -55,7 +55,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     named_or(inputs, &["paths"], under(".", &["**/*.go"]))
 }
 
-/// The default composition of the `go-orm` library's passes.
+/// The default pipeline of the `go-orm` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

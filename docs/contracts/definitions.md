@@ -52,9 +52,16 @@ The core component fields work as follows:
   old `comparator.rules` key (renamed to `file`), or a path that isn't a
   comparator file, Projections reports it as invalid with guidance on migrating
   to a comparator file, while still loading other valid definitions.
-- `renderer` is either a built-in renderer ID or `{bundle, sources?}`, where
-  `bundle` is a directory containing `index.html` and `renderer.json` (plus an
-  optional `THIRD_PARTY_NOTICES.txt`, which hosts ignore).
+- `renderer` is a built-in renderer ID, `{source, sources?}` or
+  `{bundle, sources?}`. `source` is the renderer's package directory, whose own
+  `renderer.json` gives the renderer's manifest and where its output comes from:
+  `output`, already there (a built directory, or one HTML file), or
+  `build: {command, output}`, a command the CLI runs in the package, with trust,
+  to build it
+  ([say where a renderer's output comes from](../guides/renderer-source.md)).
+  `bundle` is a built directory containing `index.html` and `renderer.json`
+  (plus an optional `THIRD_PARTY_NOTICES.txt`, which hosts ignore). For a
+  `source`, `sources` defaults to the package less the output `build` writes.
 - `sources` lists the files or directories whose contents belong to that
   component.
 - `correspondence` maps a current item ID to one or more previous IDs; the
@@ -326,10 +333,10 @@ still override in the UI:
   change changing nothing. The defaults are request flows (`go-request-flows`),
   workflows (`github-actions-jobs`), schemas (the database extractors),
   dependencies (the dependency extractors), APIs (the public API extractors and
-  `openapi-spec`) and routes (`rails-routes`, `phoenix-routes`). Each new
-  extraction records the default in its definition (`provenance.definition`), so
-  every surface reads the same words; one saved before keeps the definition it
-  recorded.
+  `openapi-spec`) and routes (`rails-routes`, `phoenix-routes`,
+  `nestjs-routes`). Each new extraction records the default in its definition
+  (`provenance.definition`), so every surface reads the same words; one saved
+  before keeps the definition it recorded.
 - `kinds` customizes how viewers present extraction kinds, keyed by kind (at
   most 64 entries). Each entry can specify a `color`—used by renderers that
   color items by kind, such as `file-packing` for a weighted hierarchy—using

@@ -12,7 +12,7 @@ built-in is its default composition:
 projections_extractor_kubernetes::collect(cx, defaults)
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`. It uses the
 [Rust extractor SDK](../sdk/README.md). Add both from this repository at the
 release of the Projections that runs it:
@@ -31,26 +31,26 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   `.k8s.io` group isn't.
 - `object_id` gives the ID of an object's resource.
 - `values` gives an object's fields by path, with its secrets replaced.
-- `extract(manifests, namespace, passes)` runs a composition over manifests'
+- `extract(manifests, namespace, pipeline)` runs the pipeline over manifests'
   text, and `collect(cx, compose)` over those the definition selects at the
   examined revision, as the built-in does.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Cluster` passes share, whose `resources` are
+A `Stage` is a named step over the `Cluster` stages share, whose `resources` are
 read from the manifests first. `defaults()` is, in order:
 
-| Pass         | What it adds                                                                                                   |
-| ------------ | -------------------------------------------------------------------------------------------------------------- |
-| `namespaces` | Each namespace as a boundary around its objects, declared or not.                                              |
-| `networking` | References from an Ingress to its Services and TLS Secrets, and from a Service to the workloads it selects.    |
-| `workloads`  | References from a workload to the ConfigMaps, Secrets, volume claims and ServiceAccount its pods run with.     |
-| `scaling`    | References from a HorizontalPodAutoscaler to what it scales.                                                   |
-| `access`     | References from a RoleBinding or ClusterRoleBinding to its role and the ServiceAccounts it grants the role to. |
+| Stage                             | What it adds                                                                                                   |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `kubernetes-resources/namespaces` | Each namespace as a boundary around its objects, declared or not.                                              |
+| `kubernetes-resources/networking` | References from an Ingress to its Services and TLS Secrets, and from a Service to the workloads it selects.    |
+| `kubernetes-resources/workloads`  | References from a workload to the ConfigMaps, Secrets, volume claims and ServiceAccount its pods run with.     |
+| `kubernetes-resources/scaling`    | References from a HorizontalPodAutoscaler to what it scales.                                                   |
+| `kubernetes-resources/access`     | References from a RoleBinding or ClusterRoleBinding to its role and the ServiceAccounts it grants the role to. |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have, or has two passes with one name,
-fails, naming the passes it has.
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has.
 
 A `Resource` is an `architecture/v0` entity and the `object` it was read from.
 `Cluster::refer` adds references: several from one resource to another are one
@@ -60,14 +60,14 @@ with its relationships, and with what it contains when it is a namespace.
 
 ## Extending
 
-A team's conventions are passes of their own. This one reads an owner annotation
+A team's conventions are stages of its own. This one reads an owner annotation
 as a field, and refers a custom resource to the Secret it creates:
 
 ```rust
-use projections_extractor_kubernetes::{PASS_ACCESS, Pass, Reference, defaults, object_id};
+use projections_extractor_kubernetes::{STAGE_ACCESS, Stage, Reference, defaults, object_id};
 
-fn conventions() -> Pass {
-    Pass::new("conventions", |cluster| {
+fn conventions() -> Stage {
+    Stage::new("conventions", |cluster| {
         let mut creates = vec![];
         for resource in &mut cluster.resources {
             let Some(object) = &resource.object else { continue };
@@ -90,7 +90,7 @@ fn conventions() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_kubernetes::main(|| defaults().after(PASS_ACCESS, [conventions()]))
+    projections_extractor_kubernetes::main(|| defaults().after(STAGE_ACCESS, [conventions()]))
 }
 ```
 

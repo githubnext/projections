@@ -1,4 +1,4 @@
-//! The graph pass: each project, its target frameworks, the packages and project references each resolves, and the
+//! The graph stage: each project, its target frameworks, the packages and project references each resolves, and the
 //! links between them.
 
 use crate::Dependencies;
@@ -29,7 +29,7 @@ pub fn library_id(path: &str, target: &str, name: &str) -> String {
 }
 
 impl Dependencies<'_> {
-    /// The graph pass: each project, labelled with its name (and, where several share it, the fewest trailing
+    /// The graph stage: each project, labelled with its name (and, where several share it, the fewest trailing
     /// directories of its path that tell them apart), each of its targets, the packages and project references each
     /// resolves, their dependencies, the target's direct dependencies, and the project each project reference is.
     pub fn draw(&mut self) -> Result<()> {

@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/go-request-flows:
     library: [packages/extractors/sdk-go/requestflows, packages/extractors/sdk-go/goprogram]
     entry: [packages/extractors/go-request-flows/src/lib.rs, packages/extractors/sdk-go/cmd/go-request-flows/main.go]

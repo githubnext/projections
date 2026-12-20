@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's conventions composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its passes are
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's conventions composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stages are
 //! the example the README's "Extending" section shows.
 
-use projections_extractor_python_api::{PASS_MODULES, PASS_PARSE, Pass, Passes, defaults, extract};
+use projections_extractor_python_api::{Pipeline, STAGE_MODULES, STAGE_PARSE, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, spawn_bounded, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -42,8 +42,8 @@ const PREVIEW: &str = "def preview(query: str) -> list[str]: ...
 ";
 
 /// Leaves out the modules of every `experimental` subpackage: they ship, but aren't the API yet.
-fn experimental() -> Pass {
-    Pass::new("experimental", |api| {
+fn experimental() -> Stage {
+    Stage::new("experimental", |api| {
         api.modules
             .retain(|module| !module.name.split('.').any(|part| part == "experimental"));
         Ok(())
@@ -51,8 +51,8 @@ fn experimental() -> Pass {
 }
 
 /// Hides the declarations decorated `@internal`, and what they contain.
-fn internal() -> Pass {
-    Pass::new("internal", |api| {
+fn internal() -> Stage {
+    Stage::new("internal", |api| {
         api.retain(|declaration| {
             let decorators = declaration["data"]["contract"]["attributes"].as_array();
             !decorators.into_iter().flatten().any(|decorator| decorator == "@internal")
@@ -62,18 +62,18 @@ fn internal() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().after(PASS_MODULES, [experimental()]).after(PASS_PARSE, [internal()])
+fn compose() -> Pipeline {
+    defaults().after(STAGE_MODULES, [experimental()]).after(STAGE_PARSE, [internal()])
 }
 
-fn collect(root: &Path, passes: Passes) -> anyhow::Result<Value> {
+fn collect(root: &Path, pipeline: Pipeline) -> anyhow::Result<Value> {
     let definition = json!({"id": "api", "extractor": "python-public-api", "inputs": {}});
     let path = std::env::var("PATH").unwrap_or_default();
     let cx = testing::context(root, definition)
         .with_files(repository_files(root).unwrap())
         .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
         .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout));
-    testing::extract(&cx, |cx| extract(cx, passes))
+    testing::extract(&cx, |cx| extract(cx, pipeline))
 }
 
 fn ids(extraction: &Value) -> Vec<&str> {
@@ -139,38 +139,41 @@ fn a_teams_conventions_compose_on_the_built_in() {
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
+fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let root = project();
     let root = projections_extractor_sdk::canonical(root.path()).unwrap();
     let error = collect(&root, defaults().after("imports", [internal()])).unwrap_err();
     assert!(
-        format!("{error:#}").contains("a pass after `imports`, which it doesn't have; its passes are packages, modules, parse"),
+        format!("{error:#}").contains("a stage after `imports`, which it doesn't have; its stages are python-public-api/packages, python-public-api/modules, python-public-api/parse"),
         "{error:#}"
     );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = project();
     let root = projections_extractor_sdk::canonical(root.path()).unwrap();
     let error = collect(
         &root,
         defaults()
-            .before("packages", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before(
+                "python-public-api/packages",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("imports", [internal()]),
     )
     .unwrap_err();
     assert!(
-        format!("{error:#}").contains("a pass after `imports`, which it doesn't have"),
+        format!("{error:#}").contains("a stage after `imports`, which it doesn't have"),
         "{error:#}"
     );
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
@@ -179,7 +182,7 @@ fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
     let root = projections_extractor_sdk::canonical(root.path()).unwrap();
     let error = format!("{:#}", collect(&root, composition()).unwrap_err());
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

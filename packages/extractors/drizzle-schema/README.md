@@ -4,7 +4,7 @@ description: "The built-in extractor for Drizzle ORM migration snapshots (databa
 
 # Drizzle schema (`database/v0`)
 
-`drizzle-schema` runs the [default passes](../drizzle/README.md#passes) from
+`drizzle-schema` runs the [default stages](../drizzle/README.md#stages) from
 `projections-extractor-drizzle`. The
 [user guide](../../../docs/builtins/extractors/drizzle-schema.md) lists
 supported snapshots and explains how to select a migrations folder.

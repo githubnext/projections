@@ -13,12 +13,12 @@ it. The built-in is this crate's default composition:
 projections_extractor_composer::extract(cx, projections_extractor_composer::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_composer::main(defaults().after(PASS_GRAPH, [layering()]))
+    projections_extractor_composer::main(defaults().after(STAGE_GRAPH, [layering()]))
 }
 ```
 
@@ -56,9 +56,9 @@ serde_json = "1"
   requirements and shared names, with which project or locked package each
   entity is drawn from. `project_id(directory)` is a project's entity ID.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Database` passes share: the extractor's
+A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), whether the revision is `present`, the `projects` (sorted by
 directory), the `skipped` manifests, the `locks`, the `project_ids` and
 `packages` drawn, and the `entities`, `relationships` and `metadata`.
@@ -66,22 +66,22 @@ directory), the `skipped` manifests, the `locks`, the `project_ids` and
 `database.locked(id)` the `Lock` and `Locked` package a package's entity is.
 `defaults()` is, in order:
 
-| Pass        | What it does                                                                                                |
-| ----------- | ----------------------------------------------------------------------------------------------------------- |
-| `projects`  | Finds every `composer.json` under `inputs.root` that isn't excluded or installed, and reads it.             |
-| `lockfiles` | Reads the `composer.lock` beside each project.                                                              |
-| `graph`     | Resolves each requirement and draws the projects, the packages and what depends on what, with the metadata. |
+| Stage                             | What it does                                                                                                |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `composer-dependencies/projects`  | Finds every `composer.json` under `inputs.root` that isn't excluded or installed, and reads it.             |
+| `composer-dependencies/lockfiles` | Reads the `composer.lock` beside each project.                                                              |
+| `composer-dependencies/graph`     | Resolves each requirement and draws the projects, the packages and what depends on what, with the metadata. |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have, or has two passes with one name,
-fails, naming the passes it has. Change the projects or lockfiles before
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Change the projects or lockfiles before
 `graph`; annotate what it drew after it. `extract` sorts the entities and
-relationships by ID, so a pass may add them in any order. A revision without a
+relationships by ID, so a stage may add them in any order. A revision without a
 `composer.json` isn't `present`, and its extraction is absent.
 
 The built-in's IDs are `project:<directory>`, `package:<name>` (with
 `@<directory>` for each lockfile's when there are several, or `@unlocked`) and
-`<kind>:<from>:<to>` for relationships. Items a pass adds use a prefix of their
+`<kind>:<from>:<to>` for relationships. Items a stage adds use a prefix of their
 own (`team:`, say), so they never collide with the built-in's.
 
 ## Extending
@@ -89,11 +89,11 @@ own (`team:`, say), so they never collide with the built-in's.
 A monorepo records each package's architectural layer in its `composer.json`,
 under `extra.acme.layer`, and a package may only require packages of its own
 layer or a lower one. The built-in draws the requirements but knows nothing of
-layers. This pass draws each project's layer and marks a requirement that
+layers. This stage draws each project's layer and marks a requirement that
 reaches up a layer:
 
 ```rust
-use projections_extractor_composer::{Database, PASS_GRAPH, Pass, defaults};
+use projections_extractor_composer::{Database, STAGE_GRAPH, Stage, defaults};
 use serde_json::json;
 use std::collections::BTreeMap;
 
@@ -105,8 +105,8 @@ fn layer(database: &Database, id: &str) -> Option<usize> {
     LAYERS.iter().position(|known| *known == layer)
 }
 
-fn layering() -> Pass {
-    Pass::new("acme-layering", |database| {
+fn layering() -> Stage {
+    Stage::new("acme-layering", |database| {
         let layers: BTreeMap<String, usize> = database
             .project_ids
             .keys()
@@ -131,12 +131,12 @@ fn layering() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_composer::main(defaults().after(PASS_GRAPH, [layering()]))
+    projections_extractor_composer::main(defaults().after(STAGE_GRAPH, [layering()]))
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes this pass on top of the default and checks that the projects
+test: it composes this stage on top of the default and checks that the projects
 carry their layers and the requirement that reaches up is marked, while every
 package, every other relationship and the metadata are the built-in's.
 

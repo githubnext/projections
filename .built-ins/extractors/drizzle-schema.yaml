@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/drizzle-schema:
     library: [packages/extractors/drizzle]
     entry: [packages/extractors/drizzle-schema/src/lib.rs]

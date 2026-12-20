@@ -1,5 +1,5 @@
 //! The infrastructure graph a what-if result describes: listed resources, containment, references and template
-//! dependencies, each a function over the resources the passes share.
+//! dependencies, each a function over the resources the stages share.
 
 mod containment;
 mod dependencies;

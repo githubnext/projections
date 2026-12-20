@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/bundler-dependencies:
     library: [packages/extractors/bundler]
     entry: [packages/extractors/bundler-dependencies/src/lib.rs]

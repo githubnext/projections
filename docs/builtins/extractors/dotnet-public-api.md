@@ -165,9 +165,8 @@ count acting as a filter and a tooltip noting the rule set
 top of the diff with their explanations, and the **Breaking only** toggle
 (`breakingOnly` in `presentation.rendererOptions`) hides everything else. The
 counts are also in `metadata.compatibility.counts` for tools that report on
-them. See
-[API compatibility](../../models/api-compatibility.md#net-apicompats-default-mode-reproduced)
-for the complete rule list.
+them. See [API compatibility](../../models/api-compatibility/dotnet.md) for the
+complete rule list.
 
 ## Start from this definition
 

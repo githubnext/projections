@@ -14,6 +14,7 @@ import {parse} from 'yaml'
 import {cargoTargetDirectory} from './cargo-target-directory.mjs'
 import {prepared} from './sdk-conformance/prepare.mjs'
 import {ratchet} from './sdk-conformance/ratchet.mjs'
+import {failuresVerdict, unrunNote, unrunnable} from './sdk-conformance/tool-cases.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'))
@@ -97,6 +98,12 @@ export function verdict(family, testCase, answer) {
       : `expected an error starting ${JSON.stringify(testCase.errorStartsWith)}, got ${JSON.stringify(answer)}`
   }
   if (answer.error !== undefined) return `failed: ${answer.error}`
+  if (family === 'failures') return failuresVerdict(testCase, answer, logged => matched(family, testCase, logged))
+  return matched(family, testCase, answer)
+}
+
+/** Whether a successful `answer` is what `testCase` expects. */
+function matched(family, testCase, answer) {
   const expected = portable(family, expectation(family, testCase))
   const value = family === 'tokens' && !testCase.pieces ? {expected: answer.value?.expected} : portable(family, answer.value)
   const wanted = family === 'tokens' && answer.value?.pieces === undefined ? {expected: expected.expected} : expected
@@ -143,14 +150,39 @@ function command(spec, places) {
   return {argv: spec.argv.map(fill), cwd: join(root, spec.cwd ?? ''), env: {...process.env, ...env}}
 }
 
-/** Runs one SDK's cases, building its driver first: each failure, and how many cases ran. */
-function runSdk(sdk, {contract, gaps}, options) {
+/**
+ * What an SDK runs for `options`, known before any driver builds: the `cases` of its families that `--family` and
+ * `--filter` select, the IDs of every case it would run without the filter (`eligible`), and those the filter selects
+ * that it declares as gaps (`gapped`, as `family/id`).
+ */
+export function selection(sdk, {contract, gaps}, options, repository = root) {
+  const skipped = gaps.gaps[sdk.language] ?? {}
+  const selected = {cases: [], eligible: [], gapped: []}
+  for (const family of familiesOf(sdk, contract)) {
+    if (options.family && family.name !== options.family) continue
+    for (const given of casesOf(family, contract, repository)) {
+      const matches = !options.filter || given.id.includes(options.filter)
+      if (`${family.name}/${given.id}` in skipped) {
+        if (matches) selected.gapped.push(`${family.name}/${given.id}`)
+        continue
+      }
+      selected.eligible.push(given.id)
+      if (matches) selected.cases.push({family, given})
+    }
+  }
+  return selected
+}
+
+/** Runs the cases `selected` gives one SDK, building its driver first: each failure, and how many cases ran. */
+function runSdk(sdk, selected) {
   const out = mkdtempSync(join(tmpdir(), `projections-conformance-${sdk.language}-`))
   let target
   let launcher
   const places = {out, cargoTarget: () => (target ??= cargoTargetDirectory(root)), python: () => (launcher ??= python())}
   const failures = []
   let ran = 0
+  const runnable = selected.cases.filter(({given}) => !unrunnable(given))
+  const unrun = selected.cases.length - runnable.length
   try {
     if (sdk.driver.build) {
       const build = command(sdk.driver.build, places)
@@ -160,45 +192,39 @@ function runSdk(sdk, {contract, gaps}, options) {
       }
     }
     const run = command(sdk.driver.run, places)
-    const skipped = gaps.gaps[sdk.language] ?? {}
-    for (const family of familiesOf(sdk, contract)) {
-      if (options.family && family.name !== options.family) continue
-      for (const given of casesOf(family, contract)) {
-        if (`${family.name}/${given.id}` in skipped) continue
-        if (options.filter && !given.id.includes(options.filter)) continue
-        const {testCase, cleanup} = prepared(family.name, given)
-        try {
-          const answered = spawnSync(run.argv[0], run.argv.slice(1), {
-            cwd: run.cwd,
-            env: run.env,
-            input: JSON.stringify({family: family.name, case: testCase}),
-            encoding: 'utf8',
-          })
-          ran++
-          // A driver answers an SDK's failure as JSON and exits 0: a crash or another exit is the driver's own failure.
-          if (answered.error || answered.status !== 0) {
-            const why = answered.error?.message ?? `exited with ${answered.status ?? answered.signal}`
-            failures.push({family: family.name, id: given.id, message: `the driver ${why}: ${answered.stderr}`})
-            continue
-          }
-          let answer
-          try {
-            answer = JSON.parse(answered.stdout)
-          } catch {
-            failures.push({family: family.name, id: given.id, message: `the driver answered no JSON: ${answered.stdout}${answered.stderr}`})
-            continue
-          }
-          const message = verdict(family.name, testCase, answer)
-          if (message) failures.push({family: family.name, id: given.id, message})
-        } finally {
-          cleanup?.()
+    for (const {family, given} of runnable) {
+      const {testCase, cleanup} = prepared(family.name, given)
+      try {
+        const answered = spawnSync(run.argv[0], run.argv.slice(1), {
+          cwd: run.cwd,
+          env: run.env,
+          input: JSON.stringify({family: family.name, case: testCase}),
+          encoding: 'utf8',
+        })
+        ran++
+        // A driver answers an SDK's failure as JSON and exits 0: a crash or another exit is the driver's own failure.
+        if (answered.error || answered.status !== 0) {
+          const why = answered.error?.message ?? `exited with ${answered.status ?? answered.signal}`
+          failures.push({family: family.name, id: given.id, message: `the driver ${why}: ${answered.stderr}`})
+          continue
         }
+        let answer
+        try {
+          answer = JSON.parse(answered.stdout)
+        } catch {
+          failures.push({family: family.name, id: given.id, message: `the driver answered no JSON: ${answered.stdout}${answered.stderr}`})
+          continue
+        }
+        const message = verdict(family.name, testCase, answer)
+        if (message) failures.push({family: family.name, id: given.id, message})
+      } finally {
+        cleanup?.()
       }
     }
   } finally {
     rmSync(out, {recursive: true, force: true})
   }
-  return {failures, ran}
+  return {failures, ran, unrun}
 }
 
 /** A selector that names no SDK or family, which would otherwise run nothing and pass. */
@@ -215,6 +241,40 @@ function selectorProblems({contract, sdks}, options) {
   return problems
 }
 
+/** Edit distance for ranking case names after a miss. Keep one row, bounded by the case name. */
+function distance(filter, id) {
+  const row = Array.from({length: id.length + 1}, (_, i) => i)
+  for (const character of filter) {
+    let diagonal = row[0]++
+    for (let i = 1; i <= id.length; i++) {
+      const above = row[i]
+      row[i] = Math.min(above + 1, row[i - 1] + 1, diagonal + Number(character !== id[i - 1]))
+      diagonal = above
+    }
+  }
+  return row[id.length]
+}
+
+/**
+ * What's wrong with an explicit `filter` that selects no case in any of `selections` (each SDK's [`selection`]): it
+ * matches only cases those SDKs declare as gaps, which it names, or nothing, with the eligible case IDs nearest it. One
+ * SDK may select none, as it may lack a tier or skip a case: only the whole selection needs to match.
+ */
+export function filterProblem(filter, selections) {
+  if (filter === undefined || selections.some(({selected}) => selected.cases.length)) return
+  const gapped = selections.flatMap(({sdk, selected}) => selected.gapped.map(id => `${id} (${sdk.language})`))
+  if (gapped.length) {
+    return `--filter ${filter} matches only cases the selected SDKs declare as gaps in packages/schemas/fixtures/sdk/gaps.json: ${gapped.join(', ')}`
+  }
+  const eligible = new Set(selections.flatMap(({selected}) => selected.eligible))
+  const closest = [...eligible]
+    .map(id => ({id, score: distance(filter, id)}))
+    .toSorted((a, b) => a.score - b.score)
+    .slice(0, 3)
+  const hint = closest.length ? `: closest case IDs: ${closest.map(item => item.id).join(', ')}` : ''
+  return `--filter ${filter} matched no cases across the selected SDKs${hint}`
+}
+
 function main() {
   const {values: options} = parseArgs({
     options: {
@@ -227,15 +287,19 @@ function main() {
   })
   const loaded = suite()
   const problems = [...gapProblems(loaded), ...ratchet(loaded.gaps, root), ...selectorProblems(loaded, options)]
-  const results = loaded.sdks
+  const selections = loaded.sdks
     .filter(sdk => !options.sdk || options.sdk.includes(sdk.language))
-    .map(sdk => ({sdk: sdk.language, ...runSdk(sdk, loaded, options)}))
+    .map(sdk => ({sdk, selected: selection(sdk, loaded, options)}))
+  // A filter that selects nothing fails before any driver builds.
+  const missed = filterProblem(options.filter, selections)
+  if (missed && !problems.length) problems.push(missed)
+  const results = missed ? [] : selections.map(({sdk, selected}) => ({sdk: sdk.language, ...runSdk(sdk, selected)}))
   const failed = problems.length > 0 || results.some(result => result.failures.length > 0)
   if (options.json) process.stdout.write(`${JSON.stringify({status: failed ? 'fail' : 'pass', problems, results}, null, 2)}\n`)
   else {
     for (const problem of problems) console.error(problem)
-    for (const {sdk, failures, ran} of results) {
-      console.log(`${sdk}: ${ran - failures.length} of ${ran} cases pass`)
+    for (const {sdk, failures, ran, unrun} of results) {
+      console.log(`${sdk}: ${ran - failures.length} of ${ran} cases pass${unrunNote(unrun)}`)
       for (const {family, id, message} of failures) console.log(`  ${family}/${id}: ${message}`)
     }
   }

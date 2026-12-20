@@ -10,11 +10,11 @@ import {
   type LayerBinding,
   type Provision,
 } from '@githubnext/projections-typescript-support/effect'
-import type {Flow, Node} from '../../decomposition.ts'
+import type {Context, Node} from '../../extractor/pipeline.ts'
 import type {Analysis, Root, Tag} from './analysis.ts'
 
-/** The flow effect-di's passes share. */
-export type EffectFlow = Flow<Analysis>
+/** The context effect-di's stages share. */
+export type EffectContext = Context<Analysis>
 
 /** The ID prefixes effect-di's items use; an extension's own items use others. Registrations are under their service. */
 export const RESERVED = ['service', 'implementation'] as const
@@ -68,20 +68,20 @@ interface State {
   readonly keys: Map<ts.Symbol, string | undefined>
 }
 
-const states = new WeakMap<EffectFlow, State>()
+const states = new WeakMap<EffectContext, State>()
 
-function state(flow: EffectFlow): State {
-  let found = states.get(flow)
+function state(context: EffectContext): State {
+  let found = states.get(context)
   if (!found) {
     found = {sites: new Map(), keys: new Map()}
-    states.set(flow, found)
+    states.set(context, found)
   }
   return found
 }
 
 /** A node's file, relative to the project. */
-export function fileOf(flow: EffectFlow, node: ts.Node): string {
-  return slash(path.relative(flow.analysis.project.root, node.getSourceFile().fileName))
+export function fileOf(context: EffectContext, node: ts.Node): string {
+  return slash(path.relative(context.analysis.project.root, node.getSourceFile().fileName))
 }
 
 /** The module a service type is declared in, an installed package's by its path inside the package. */
@@ -94,33 +94,33 @@ function origin(file: string): string {
  * The service a type stands for, drawn the first time: keyed by its tag's identifier where that resolves (`key`, when
  * the tag itself is known), else by the type and the module declaring it. Returns its ID.
  */
-export function service(flow: EffectFlow, checker: ts.TypeChecker, type: ts.Type, site: ts.Node, key?: string): string {
+export function service(context: EffectContext, checker: ts.TypeChecker, type: ts.Type, site: ts.Node, key?: string): string {
   const symbol = type.aliasSymbol ?? type.getSymbol()
   const declaration = symbol?.declarations?.[0]
   const label = symbol?.getName() ?? checker.typeToString(type)
-  const token = key ?? classKey(checker, type) ?? (symbol && state(flow).keys.get(symbol))
-  const file = declaration ? fileOf(flow, declaration) : fileOf(flow, site)
+  const token = key ?? classKey(checker, type) ?? (symbol && state(context).keys.get(symbol))
+  const file = declaration ? fileOf(context, declaration) : fileOf(context, site)
   const external = file.startsWith('../') || path.isAbsolute(file) || file.split('/').includes('node_modules')
   const serviceId = token === undefined ? id(ENTITY.service, origin(file), label) : id(ENTITY.service, token)
-  flow.graph.entity<ServiceData>({
+  context.graph.entity<ServiceData>({
     id: serviceId,
     kind: ENTITY.service,
     label,
     data: {type: label, token: token ?? label, tokenKind: token === undefined ? 'type' : 'effect-tag'},
-    evidence: evidence(flow.analysis.project, external ? site : (declaration ?? site)),
+    evidence: evidence(context.analysis.project, external ? site : (declaration ?? site)),
   })
   return serviceId
 }
 
 /** The service a declared tag stands for, drawn the first time; a Layer whose tag isn't visible finds it by its type. */
-export function declare(flow: EffectFlow, tag: Tag): string {
+export function declare(context: EffectContext, tag: Tag): string {
   const symbol = tag.service.aliasSymbol ?? tag.service.getSymbol()
   if (symbol && classKey(tag.checker, tag.service) === undefined) {
-    const {keys} = state(flow)
+    const {keys} = state(context)
     const shared = keys.has(symbol) && keys.get(symbol) !== tag.key
     keys.set(symbol, shared ? undefined : tag.key)
   }
-  return service(flow, tag.checker, tag.service, tag.node, tag.key)
+  return service(context, tag.checker, tag.service, tag.node, tag.key)
 }
 
 /**
@@ -144,10 +144,10 @@ export function lifetimeOf(binding: LayerBinding, runs: Provision, local: boolea
 const registrationLabel = (name: string, ordinal: number): string => (ordinal > 1 ? `${name} #${ordinal}` : name)
 
 /** Draw what a root builds: an implementation per Layer, a registration per service it provides, and its dependencies. */
-export function register(flow: EffectFlow, root: Root): void {
-  const module = fileOf(flow, root.node)
+export function register(context: EffectContext, root: Root): void {
+  const module = fileOf(context, root.node)
   const name = enclosingName(root.node)
-  const {sites} = state(flow)
+  const {sites} = state(context)
   const counted = `${module}\0${name}`
   const index = (sites.get(counted) ?? 0) + 1
   sites.set(counted, index)
@@ -160,12 +160,12 @@ export function register(flow: EffectFlow, root: Root): void {
     const memo = `${binding.boundary}\0${binding.identity}`
     if (built.has(memo)) continue
     built.add(memo)
-    registerBinding(flow, root, site, binding, ordinals, occurrences)
+    registerBinding(context, root, site, binding, ordinals, occurrences)
   }
 }
 
 function registerBinding(
-  flow: EffectFlow,
+  context: EffectContext,
   root: Root,
   site: Site,
   binding: LayerBinding,
@@ -174,22 +174,22 @@ function registerBinding(
 ): void {
   const {checker, declaration, label, outputs, requirements, resource, key} = binding
   // Each provision builds its own instance of a Layer, so its implementation is per provision too.
-  const written = `${fileOf(flow, declaration)}\0${label}`
+  const written = `${fileOf(context, declaration)}\0${label}`
   const occurrence = (occurrences.get(written) ?? 0) + 1
   occurrences.set(written, occurrence)
-  const implementation = id(ENTITY.implementation, fileOf(flow, declaration), label, ...site, String(occurrence))
-  flow.graph.entity<ImplementationData>({
+  const implementation = id(ENTITY.implementation, fileOf(context, declaration), label, ...site, String(occurrence))
+  context.graph.entity<ImplementationData>({
     id: implementation,
     kind: ENTITY.implementation,
     label,
     data: {factory: label},
-    evidence: evidence(flow.analysis.project, declaration),
+    evidence: evidence(context.analysis.project, declaration),
   })
   const lifetime = lifetimeOf(binding, root.runs, root.local)
   const [module, name] = site
   for (const type of outputs) {
     // A constructor's tag provides its one output.
-    const provided = service(flow, checker, type, root.node, outputs.length === 1 ? key : undefined)
+    const provided = service(context, checker, type, root.node, outputs.length === 1 ? key : undefined)
     const ordinal = (ordinals.get(provided) ?? 0) + 1
     ordinals.set(provided, ordinal)
     // Where it is provided, not what implements it: swapping the implementation keeps the registration.
@@ -206,19 +206,19 @@ function registerBinding(
         implementation: label,
         ...(resource ? {resourceScope: resource} : {}),
       },
-      evidence: evidence(flow.analysis.project, root.node),
+      evidence: evidence(context.analysis.project, root.node),
     }
-    flow.graph.entity(node)
-    link(flow, RELATIONSHIP.registration, provided, registration, `${registration}:binds`)
-    link(flow, RELATIONSHIP.implements, registration, implementation, `${registration}:implements`)
+    context.graph.entity(node)
+    link(context, RELATIONSHIP.registration, provided, registration, `${registration}:binds`)
+    link(context, RELATIONSHIP.implements, registration, implementation, `${registration}:implements`)
   }
-  const dependencies = new Set(requirements.map(type => service(flow, checker, type, root.node)))
+  const dependencies = new Set(requirements.map(type => service(context, checker, type, root.node)))
   for (const dependency of dependencies) {
-    link(flow, RELATIONSHIP.dependsOn, implementation, dependency, `${implementation}:dependsOn:${dependency}`)
+    link(context, RELATIONSHIP.dependsOn, implementation, dependency, `${implementation}:dependsOn:${dependency}`)
   }
 }
 
 /** A relationship, its ID composed from IDs already encoded, so nothing in it is encoded twice. */
-function link(flow: EffectFlow, kind: string, from: string, to: string, identifier: string): void {
-  flow.graph.connect({id: identifier, kind, from, to, confidence: 'derived'})
+function link(context: EffectContext, kind: string, from: string, to: string, identifier: string): void {
+  context.graph.connect({id: identifier, kind, from, to, confidence: 'derived'})
 }

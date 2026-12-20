@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/kubernetes-resources:
     library: [packages/extractors/kubernetes]
     entry: [packages/extractors/kubernetes-resources/src/lib.rs]

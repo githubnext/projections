@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The fake dotnet of the orchestration's tests where a shell script can't be one (Windows, where cmd.exe would split
+       its arguments at = and ;): it records the argv it receives as dotnet.exe would receive it, its environment and its
+       stdin, and answers as the test configured it. The tests run it as `dotnet <this>.dll <fake directory> args…`. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>GitHubNext.Projections.Extractors.Dotnet.Recorder</RootNamespace>
+  </PropertyGroup>
+</Project>

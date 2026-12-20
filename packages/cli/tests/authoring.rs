@@ -174,15 +174,16 @@ fn read(root: &Path, path: &str) -> Value {
     serde_json::from_slice(&fs::read(root.join(path)).unwrap()).unwrap()
 }
 
-/// `--command` takes a JSON argv: given a shell command line, init says what it takes, suggesting that line as one,
-/// without an extraction's diagnostics or hint; given a JSON argv, it uses it.
+/// `--command` takes a JSON argv: given a shell command line, init says what it takes with a fixed example, never that
+/// line split into words, without an extraction's diagnostics or hint; given a JSON argv, it uses it.
 #[test]
 fn init_says_what_command_takes_when_given_a_shell_line() {
     let repository = repository(None);
     let root = repository.path();
     let error = fail(cli(root, &["init", "flags", "--command", "php tools/flags.php", "--no-skill"]));
     assert!(
-        error.contains(r#"--command takes the extractor's command as a JSON array of strings, its program first, for example --command '["php","tools/flags.php"]'"#)
+        error.contains(r#"--command takes the extractor's command as a JSON array of strings, its program first, for example --command '["ruby","tools/flags.rb"]'"#)
+            && !error.contains("tools/flags.php")
             && !error.contains("extraction")
             && !error.contains("invalid-json"),
         "{error}"
@@ -231,6 +232,7 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
     assert!(report.contains("Projections: Open Renderer Scenarios…"), "{report}");
     for path in [
         "package.json",
+        "renderer.json",
         "vite.config.ts",
         "tsconfig.json",
         ".gitignore",
@@ -253,7 +255,8 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
     );
     // The starter only reads the revision's files, so the environment's prepare steps never run for it.
     assert_eq!(definition["extractor"]["access"], "files");
-    assert_eq!(definition["renderer"]["bundle"], ".github/projections/flags/renderer/dist");
+    // The renderer by its package, whose renderer.json builds it: nobody commits its dist/.
+    assert_eq!(definition["renderer"]["source"], ".github/projections/flags/renderer");
     assert_eq!(definition["comparator"], ".github/projections/flags/comparator.yaml");
     assert!(
         root.join(".github/projections/flags/comparator.test.yaml").is_file(),
@@ -263,21 +266,25 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
     assert_eq!(manifest["name"], "flags-renderer");
     assert_eq!(manifest["projections"]["renderer"], "dist");
     let config = fs::read_to_string(root.join(".github/projections/flags/renderer/vite.config.ts")).unwrap();
-    // The build generates the entry from the view and the capabilities declared here.
-    assert!(config.contains("view: 'src/view.tsx',"), "{config}");
+    // The build generates the entry from the view; the manifest's fields come from renderer.json.
+    assert!(config.contains("rendererConfig({view: 'src/view.tsx'})"), "{config}");
     assert!(
         !root.join(".github/projections/flags/renderer/src/main.tsx").exists(),
         "a scaffolded renderer has no entry of its own"
     );
-    assert!(config.contains("name: 'flags',"), "{config}");
-    assert!(config.contains(r#"title: 'Feature flags: Bob\u0027s \"best\"',"#), "{config}");
-    assert!(config.contains("comparisonModes: ['diff',"), "{config}");
+    let source = read(root, ".github/projections/flags/renderer/renderer.json");
+    assert_eq!(
+        (&source["name"], &source["title"]),
+        (&json!("flags"), &json!("Feature flags: Bob's \"best\""))
+    );
+    assert_eq!(source["comparisonModes"][0], "diff");
+    assert_eq!(source["build"], json!({"command": ["npm", "run", "build"], "output": "dist"}));
     let scenarios = read(root, ".github/projections/flags/renderer/scenarios.json");
     assert_eq!(scenarios["renderer"], "flags");
     succeed(cli(root, &["validate", ".github/projections/flags/renderer/scenarios.json"]));
 
-    // The bundle and the package's files are committed, even in a repository that ignores dist/ or package.json: a
-    // projection reads its declared sources from Git.
+    // The package's files are committed, even in a repository that ignores package.json and the like: a projection
+    // reads its declared sources from Git. Its dist/ never is: renderer.json's build writes it.
     let gitignore = fs::read_to_string(root.join(".gitignore")).ok();
     fs::write(
         root.join(".gitignore"),
@@ -285,8 +292,8 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
     )
     .unwrap();
     for path in [
-        "dist/index.html",
         "package.json",
+        "renderer.json",
         "vite.config.ts",
         "tsconfig.json",
         "scenarios.json",
@@ -304,6 +311,19 @@ fn init_adds_a_custom_renderer_and_comparator_to_an_existing_projection() {
             .unwrap();
         assert_eq!(ignored.code(), Some(1), "{path} is ignored");
     }
+    fs::write(root.join(".gitignore"), "").unwrap();
+    let built = Command::new("git")
+        .args([
+            "check-ignore",
+            "-q",
+            "--no-index",
+            ".github/projections/flags/renderer/dist/index.html",
+        ])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .status()
+        .unwrap();
+    assert_eq!(built.code(), Some(0), "dist/ is ignored");
     match gitignore {
         Some(text) => fs::write(root.join(".gitignore"), text).unwrap(),
         None => fs::remove_file(root.join(".gitignore")).unwrap(),

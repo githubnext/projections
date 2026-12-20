@@ -1,7 +1,7 @@
 // The images step's plan (.github/workflows/pull-request-images.yml): which of this workflow run's comparisons have
 // images to publish, each with its pull request, so each publishes and comments in the pull request's comment queue.
 // Reads the comparison artifacts the pull request workflow uploaded in this run, each named after the pull request run
-// it compared (projections-comparison-<run ID>), downloaded into PROJECTIONS_COMPARISONS, one directory each.
+// it compared (projections-comparison-<run ID>), downloaded into PROJECTIONS_COMPARISONS (see downloaded).
 import {appendFileSync, existsSync, readFileSync, readdirSync} from 'node:fs'
 import path from 'node:path'
 import {checkIndex} from './comment.mjs'
@@ -14,18 +14,35 @@ const repository = environment.GITHUB_REPOSITORY ?? ''
 /** A comparison artifact's name, with the pull request run it compared. */
 const artifactName = /^projections-comparison-(\d{1,20})$/u
 
+/**
+ * The comparisons downloaded, each with the run its artifact is named after: actions/download-artifact extracts each
+ * artifact the pattern matches into a directory of its own, named after it, except when it matches exactly one, which
+ * it extracts into the download directory itself, its name unknown here (the pattern matched only comparison
+ * artifacts, and the images job downloads it by the run it compared).
+ */
+function downloaded() {
+  if (!existsSync(directory)) return []
+  const single = path.join(directory, comparisonIndex)
+  if (existsSync(single)) return [{name: 'The comparison artifact', file: single}]
+  return readdirSync(directory)
+    .toSorted()
+    .flatMap(name => {
+      const [, run] = artifactName.exec(name) ?? []
+      const file = path.join(directory, name, comparisonIndex)
+      // A run the compare command skipped uploaded no comparison.
+      return run && existsSync(file) ? [{name, file, run}] : []
+    })
+}
+
 const comparisons = []
-for (const name of existsSync(directory) ? readdirSync(directory).toSorted() : []) {
-  const [, run] = artifactName.exec(name) ?? []
-  const file = path.join(directory, name, comparisonIndex)
-  // A run the compare command skipped uploaded no comparison.
-  if (!run || !existsSync(file)) continue
+for (const {name, file, run} of downloaded()) {
   const index = checkIndex(JSON.parse(readFileSync(file, 'utf8')))
   if (index.repository !== repository) throw new Error(`${name} is ${index.repository}'s comparison, not ${repository}'s`)
-  if (String(index.head.run) !== run) throw new Error(`${name} compares run ${index.head.run}, not run ${run}`)
+  // checkIndex holds head.run to a positive safe integer.
+  if (run !== undefined && String(index.head.run) !== run) throw new Error(`${name} compares run ${index.head.run}, not run ${run}`)
   // The comment shows only notable projections, and images only of those that have them.
   const drawn = index.projections.some(projection => projection.notable && projection.images?.length)
-  if (notable(index) && drawn) comparisons.push({run: Number(run), number: index.number})
+  if (notable(index) && drawn) comparisons.push({run: index.head.run, number: index.number})
 }
 console.log(
   comparisons.length

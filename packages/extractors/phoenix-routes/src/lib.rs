@@ -1,7 +1,7 @@
 //! Phoenix routes: the route table a Phoenix application's router declares,
 //! read without Elixir, Mix or compiling the application.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md):
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md):
 //! everything it extracts is the public `projections-extractor-phoenix-routing`
 //! library, and its extraction is that library's default composition,
 //! `extract(cx, defaults())`, as a custom extractor that composes its own
@@ -50,7 +50,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     }
 }
 
-/// The default composition of the `phoenix-routing` library's passes.
+/// The default pipeline of the `phoenix-routing` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

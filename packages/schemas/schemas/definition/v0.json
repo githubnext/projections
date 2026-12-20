@@ -106,7 +106,7 @@
         },
         "environment": {
           "type": "array",
-          "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+          "items": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\([A-Za-z0-9_]+\\))?$"},
           "uniqueItems": true
         },
         "network": {"type": "boolean"},
@@ -270,6 +270,19 @@
     "renderer": {
       "anyOf": [
         {"$ref": "#/$defs/identifier"},
+        {
+          "description": "A custom renderer by its package: the CLI reads the package's `renderer.json` for its output.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source"],
+          "properties": {
+            "source": {
+              "$ref": "#/$defs/path",
+              "description": "The renderer's package directory, whose own `renderer.json` gives its manifest and where its output comes from: `output`, already there, or `build`, a command the CLI runs with trust."
+            },
+            "sources": {"$ref": "#/$defs/sources"}
+          }
+        },
         {
           "type": "object",
           "additionalProperties": false,

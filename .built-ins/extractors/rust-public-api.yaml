@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/rust-public-api:
     library: [packages/extractors/rust-api]
     entry: [packages/extractors/rust-public-api/src/lib.rs]

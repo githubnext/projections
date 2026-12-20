@@ -1,6 +1,6 @@
 {
   "name": "@githubnext/projections-sdk",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Write Projections renderers: the frame protocol client, the renderer kit (framework-free, React and CSS), the Vite build, renderer checks and the document types; and helpers for extractors",
   "license": "MIT",
   "repository": {
@@ -60,13 +60,13 @@
       "types": "./dist/extractor.d.ts",
       "import": "./dist/extractor.js"
     },
-    "./decomposition": {
-      "types": "./dist/decomposition.d.ts",
-      "import": "./dist/decomposition.js"
+    "./extractor/options": {
+      "types": "./dist/extractor-options.d.ts",
+      "import": "./dist/extractor-options.js"
     },
-    "./decomposition/testing": {
-      "types": "./dist/decomposition-testing.d.ts",
-      "import": "./dist/decomposition-testing.js"
+    "./extractor/testing": {
+      "types": "./dist/extractor-testing.d.ts",
+      "import": "./dist/extractor-testing.js"
     },
     "./extractors/effect-di": {
       "types": "./dist/extractors/effect-di.d.ts",
@@ -133,11 +133,11 @@
     }
   },
   "devDependencies": {
-    "@githubnext/projections-renderer-kit": "0.9.0",
-    "@githubnext/projections-renderer-sdk": "0.9.0",
-    "@githubnext/projections-renderer-testing": "0.9.0",
-    "@githubnext/projections-schemas": "0.9.0",
-    "@githubnext/projections-typescript-support": "0.9.0",
+    "@githubnext/projections-renderer-kit": "0.10.0",
+    "@githubnext/projections-renderer-sdk": "0.10.0",
+    "@githubnext/projections-renderer-testing": "0.10.0",
+    "@githubnext/projections-schemas": "0.10.0",
+    "@githubnext/projections-typescript-support": "0.10.0",
     "@playwright/test": "^1.55.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",

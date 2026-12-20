@@ -296,3 +296,86 @@ fn a_symlinked_or_occupied_folder_stops_the_migration_before_anything_moves() {
     assert!(root.path().join(".github/projections/a.json").exists());
     assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
 }
+
+#[test]
+fn a_committed_bundle_in_its_package_s_dist_names_the_package_instead() {
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    let manifest = r#"{"format": "projections.renderer", "version": 0, "name": "flags", "title": "Flags", "handles": [], "comparisonModes": ["diff"]}"#;
+    // A package with a build script: renderer.json builds it, and the committed dist/ can go.
+    write(
+        root,
+        ".github/projections/flags/projection.json",
+        "{\n  \"id\": \"flags\",\n  \"extractor\": \"repository-map\",\n  \"renderer\": {\"bundle\": \".github/projections/flags/renderer/dist\", \"sources\": [\".github/projections/flags/renderer/src\"]}\n}\n",
+    );
+    write(root, ".github/projections/flags/renderer/dist/renderer.json", manifest);
+    write(root, ".github/projections/flags/renderer/dist/index.html", "<p>flags</p>");
+    write(
+        root,
+        ".github/projections/flags/renderer/package.json",
+        r#"{"scripts": {"build": "vite build"}}"#,
+    );
+    // One without: its committed dist/ is its output.
+    write(
+        root,
+        ".github/projections/plain/projection.json",
+        r#"{"id": "plain", "extractor": "repository-map", "renderer": {"bundle": "tools/plain/dist"}}"#,
+    );
+    write(root, "tools/plain/dist/renderer.json", manifest);
+    // A bundle that isn't a package's dist stays as it is.
+    write(
+        root,
+        ".github/projections/other/projection.json",
+        r#"{"id": "other", "extractor": "repository-map", "renderer": {"bundle": "tools/other/out"}}"#,
+    );
+    write(root, "tools/other/out/renderer.json", manifest);
+
+    let planned = plan(root).unwrap();
+    assert_eq!(planned.projections.len(), 0);
+    let ids: Vec<(&str, bool)> = planned
+        .renderers
+        .iter()
+        .map(|renderer| (renderer.id.as_str(), renderer.built))
+        .collect();
+    assert_eq!(ids, [("flags", true), ("plain", false)]);
+    assert!(
+        planned
+            .text(false)
+            .contains("Would name its renderer by its package .github/projections/flags/renderer")
+    );
+    apply(root, &planned, None).unwrap();
+    assert_eq!(
+        read(root, ".github/projections/flags/projection.json"),
+        "{\n  \"id\": \"flags\",\n  \"extractor\": \"repository-map\",\n  \"renderer\": {\"source\": \".github/projections/flags/renderer\", \"sources\": [\".github/projections/flags/renderer/src\"]}\n}\n"
+    );
+    let source: Value = serde_json::from_str(&read(root, ".github/projections/flags/renderer/renderer.json")).unwrap();
+    assert_eq!(source["build"], json!({"command": ["npm", "run", "build"], "output": "dist"}));
+    assert_eq!(source["comparisonModes"], json!(["diff"]));
+    let plain: Value = serde_json::from_str(&read(root, "tools/plain/renderer.json")).unwrap();
+    assert_eq!(plain["output"], "dist");
+    assert!(
+        root.join(".github/projections/flags/renderer/dist/index.html").exists(),
+        "nothing is deleted"
+    );
+    assert!(read(root, ".github/projections/other/projection.json").contains("tools/other/out"));
+    // Again, nothing is left to do.
+    assert!(plan(root).unwrap().renderers.is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_renderer_package_behind_a_symlink_is_left_alone() {
+    let root = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let root = root.path();
+    let manifest = r#"{"format": "projections.renderer", "version": 0, "name": "flags", "title": "Flags", "handles": []}"#;
+    write(outside.path(), "dist/renderer.json", manifest);
+    std::os::unix::fs::symlink(outside.path(), root.join("linked")).unwrap();
+    write(
+        root,
+        ".github/projections/flags/projection.json",
+        r#"{"id": "flags", "extractor": "repository-map", "renderer": {"bundle": "linked/dist"}}"#,
+    );
+    assert!(plan(root).unwrap().renderers.is_empty());
+    assert!(!outside.path().join("renderer.json").exists());
+}

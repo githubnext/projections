@@ -40,7 +40,7 @@ pub struct Target {
     pub unread: Vec<Value>,
     /// Sources the project lists that the revision doesn't have: generated at build time, or ignored by Git.
     pub missing: Vec<String>,
-    /// More data its entity shows, beside its project, type, module, SDK, configuration and imports; a pass of a team's
+    /// More data its entity shows, beside its project, type, module, SDK, configuration and imports; a stage of a team's
     /// own adds to it.
     pub data: Map<String, Value>,
 }

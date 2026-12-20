@@ -13,17 +13,19 @@ import (
 // a loop it starts in the background.
 var service = filepath.Join("testdata", "tools")
 
-// printItems prints the IDs of the items the passes draw over the example module that contain one of words.
-func printItems(passes requestflows.Passes, words ...string) { printItemsIn(service, passes, words...) }
+// printItems prints the IDs of the items the stages draw over the example module that contain one of words.
+func printItems(stages requestflows.Pipeline, words ...string) {
+	printItemsIn(service, stages, words...)
+}
 
-// printItemsIn prints the items of the module in dir that passes draw whose IDs contain one of words.
-func printItemsIn(dir string, passes requestflows.Passes, words ...string) {
+// printItemsIn prints the items of the module in dir that stages draw whose IDs contain one of words.
+func printItemsIn(dir string, stages requestflows.Pipeline, words ...string) {
 	analysis, err := requestflows.Analyze(dir, []string{"./..."})
 	if err != nil {
 		fmt.Println(err)
 		return
 	}
-	extraction, err := requestflows.Run(analysis, dir, requestflows.Options{}, passes)
+	extraction, err := requestflows.Run(analysis, dir, requestflows.Options{}, stages)
 	if err != nil {
 		fmt.Println(err)
 		return
@@ -46,11 +48,11 @@ func printItemsIn(dir string, passes requestflows.Passes, words ...string) {
 	}
 }
 
-// The built-in is Default; an extension puts passes of its own into it by name.
-func ExamplePasses_Before() {
-	passes := requestflows.Default(requestflows.Options{}).Before(requestflows.PassReach,
+// The built-in is Default; an extension puts stages of its own into it by name.
+func ExamplePipeline_Before() {
+	stages := requestflows.Default(requestflows.Options{}).Before(requestflows.StageReach,
 		requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Name")))
-	printItems(passes, "tool:")
+	printItems(stages, "tool:")
 	// Output:
 	// tool:publish
 	// tool:search
@@ -60,8 +62,8 @@ func ExamplePasses_Before() {
 
 // A goroutine the module starts is an entry point too.
 func ExampleBackground() {
-	passes := requestflows.Default(requestflows.Options{}).Before(requestflows.PassReach, requestflows.Background("background"))
-	printItems(passes, "background:")
+	stages := requestflows.Default(requestflows.Options{}).Before(requestflows.StageReach, requestflows.Background("background"))
+	printItems(stages, "background:")
 	// Output:
 	// background:go server.(*Server).sweep
 	// calls:background:go server.(*Server).sweep->func:(*example.com/tools/server.Server).sweep
@@ -76,10 +78,10 @@ func ExampleBoundaryReach() {
 		}
 		return requestflows.Follow, requestflows.Boundary{}
 	}
-	passes := requestflows.Default(requestflows.Options{}).
-		Before(requestflows.PassReach, requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Name"))).
-		After(requestflows.PassReach, requestflows.BoundaryReach(classify))
-	printItems(passes, "reaches:")
+	stages := requestflows.Default(requestflows.Options{}).
+		Before(requestflows.StageReach, requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Name"))).
+		After(requestflows.StageReach, requestflows.BoundaryReach(classify))
+	printItems(stages, "reaches:")
 	// Output:
 	// reaches:tool:publish->boundary:sql-database:write
 	// reaches:tool:search->boundary:sql-database:call

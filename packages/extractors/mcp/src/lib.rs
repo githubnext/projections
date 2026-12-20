@@ -2,32 +2,32 @@
 //! it: the surface a Model Context Protocol server lists (its tools, resources, resource templates and prompts), read
 //! by starting the server over stdio the way the repository configures it and asking it, as `api/v0` declarations.
 //!
-//! The built-in is [`defaults`], a composition of named passes over [`Results`]: [`PASS_LAUNCH`] reads how the
+//! The built-in is [`defaults`], a composition of named stages over [`Results`]: [`STAGE_LAUNCH`] reads how the
 //! definition starts the server ([`Launch`]: its own `inputs.command`, or a server an MCP client configuration in the
-//! repository names), [`PASS_LIST`] starts it, once the invocation is trusted, lists what it declares and stops it
-//! ([`Surface`]), and [`PASS_ENTITIES`] draws a declaration for each tool, prompt, resource and resource template, with
+//! repository names), [`STAGE_LIST`] starts it, once the invocation is trusted, lists what it declares and stops it
+//! ([`Surface`]), and [`STAGE_ENTITIES`] draws a declaration for each tool, prompt, resource and resource template, with
 //! the estimated tokens of the definition a client lists and the contract facts the `api-compatibility` comparator's
-//! `mcp` rules read. A team's conventions are passes of its own: one after [`PASS_LIST`] can leave out or change what
-//! the server listed, and one after [`PASS_ENTITIES`] can add to what each declaration shows. [`main`] runs a
+//! `mcp` rules read. A team's conventions are stages of its own: one after [`STAGE_LIST`] can leave out or change what
+//! the server listed, and one after [`STAGE_ENTITIES`] can add to what each declaration shows. [`main`] runs a
 //! composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_mcp::{PASS_LIST, Pass, defaults};
+//! use projections_extractor_mcp::{STAGE_LIST, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // The team's server lists its debugging tools only in development; they aren't part of what it ships.
-//!     let shipped = Pass::new("shipped", |results| {
+//!     let shipped = Stage::new("shipped", |results| {
 //!         results.surface.tools.retain(|tool| !tool["name"].as_str().unwrap_or_default().starts_with("debug_"));
 //!         Ok(())
 //!     });
-//!     projections_extractor_mcp::main(defaults().after(PASS_LIST, [shipped]))
+//!     projections_extractor_mcp::main(defaults().after(STAGE_LIST, [shipped]))
 //! }
 //! ```
 
 pub mod detect;
 mod draw;
 mod launch;
-mod passes;
+mod pipeline;
 mod schema;
 mod session;
 
@@ -38,7 +38,7 @@ pub use draw::{
 pub use launch::{
     CONFIGURATION_FILES, Launch, ServerEntry, from_configuration, parse_jsonc, read_launch, server_entry, servers, stdio_entry,
 };
-pub use passes::{PASS_ENTITIES, PASS_LAUNCH, PASS_LIST, Pass, Passes, Servers, defaults};
+pub use pipeline::{Pipeline, STAGE_ENTITIES, STAGE_LAUNCH, STAGE_LIST, Servers, Stage, defaults};
 pub use schema::{
     CONSTRAINT_KEYWORDS, Constituent, DOCUMENTATION_KEYWORDS, Input, constituents, constraints, input_residue, inputs, parameter, residue,
     shape, type_ref, type_text,
@@ -74,28 +74,28 @@ pub const LIMITATIONS: [&str; 3] = [
 /// those its configuration sets: no color, and a terminal that can't do anything else.
 pub const ENVIRONMENT: [(&str, &str); 2] = [("NO_COLOR", "1"), ("TERM", "dumb")];
 
-/// What passes share: the revision they run in, how the server starts, what it lists, and the entities and metadata
+/// What stages share: the revision they run in, how the server starts, what it lists, and the entities and metadata
 /// they draw.
 pub struct Results<'c> {
     /// The extractor's context: the revision's checkout and the definition's inputs.
     pub cx: &'c Context,
-    /// How the server starts, by [`PASS_LAUNCH`]: `None` before it, and after it when the revision lacks what the
+    /// How the server starts, by [`STAGE_LAUNCH`]: `None` before it, and after it when the revision lacks what the
     /// definition names, so nothing starts and the extraction is absent.
     pub launch: Option<Launch>,
-    /// How long [`PASS_LIST`] waits for the server.
+    /// How long [`STAGE_LIST`] waits for the server.
     pub timeouts: Timeouts,
-    /// What the server listed, by [`PASS_LIST`].
+    /// What the server listed, by [`STAGE_LIST`].
     pub surface: Surface,
-    /// The extraction's entities, by [`PASS_ENTITIES`].
+    /// The extraction's entities, by [`STAGE_ENTITIES`].
     pub entities: Vec<Value>,
-    /// The limitations the extraction's metadata names: [`LIMITATIONS`], and any a pass of a team's own adds.
+    /// The limitations the extraction's metadata names: [`LIMITATIONS`], and any a stage of a team's own adds.
     pub limitations: Vec<String>,
     /// More metadata of the extraction, beside its ecosystem, server, launch, source and limitations.
     pub metadata: Map<String, Value>,
 }
 
 impl<'c> Results<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Results {
             cx,
@@ -108,13 +108,13 @@ impl<'c> Results<'c> {
         }
     }
 
-    /// [`PASS_LAUNCH`]: reads how the definition starts the server ([`read_launch`]).
+    /// [`STAGE_LAUNCH`]: reads how the definition starts the server ([`read_launch`]).
     pub fn read_launch(&mut self) -> Result<()> {
         self.launch = read_launch(self.cx)?;
         Ok(())
     }
 
-    /// [`PASS_LIST`]: fails unless the invocation is trusted, then starts the server, lists its surface ([`list`]) and
+    /// [`STAGE_LIST`]: fails unless the invocation is trusted, then starts the server, lists its surface ([`list`]) and
     /// stops it, whether or not listing succeeded. What it wrote to stderr is a diagnostic. A revision without the
     /// server ([`Results::launch`] is `None`) lists nothing.
     pub fn list(&mut self) -> Result<()> {
@@ -192,7 +192,7 @@ impl<'c> Results<'c> {
         )?)
     }
 
-    /// [`PASS_ENTITIES`]: a declaration for each tool, prompt, resource and resource template ([`declarations`]).
+    /// [`STAGE_ENTITIES`]: a declaration for each tool, prompt, resource and resource template ([`declarations`]).
     pub fn draw(&mut self) -> Result<()> {
         let entities = declarations(&self.surface, &|text| self.estimate_tokens(text))?;
         self.entities.extend(entities);
@@ -304,20 +304,22 @@ fn replace_whole(text: &str, directory: &str, with: &str) -> String {
     out
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut results = Results::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut results)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut results)?;
     }
     Ok(results.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }
 
 #[cfg(test)]

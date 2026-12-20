@@ -24,6 +24,11 @@ definitions into [`packages/schemas/schemas/comparator/v0.json`](../../../packag
 | `classify.variables` | [`variables`](#variables) |  |  |
 | `context` | array of any or any |  | Context rules, in order, each evaluated after `classify` per change whose status or identity changed, seeing what `classify` sees and `annotation`. Each adds to the change's context, the other items a person needs to read it; context only grows from the core's and never hides a change. |
 | `steps` | [`cel`](#cel) or object or object |  | How the steps are made. Declarative: start from the baseline's steps (the pairs the file's own `identity` passes make leave them for one `restructure` step before the additions), `add` new steps, `rank` them, then `summary`. Or `value`, one CEL expression for the whole list (the escape hatch). |
+| `groups` | object |  | Tightens the default comparator's groups of identical changes, never loosens them: every group is one the default rule allows. Without it, the groups are the default rule's. Its variables are evaluated once; `where` and `key` per change that could group, seeing what `classify` sees and `annotation`; `summary` per group, with `members`. |
+| `groups.where` | [`cel`](#cel) |  | Per change: a bool; a change for which it is false groups with none. |
+| `groups.key` | [`cel`](#cel) |  | Per change: any JSON value, compared as canonical JSON; changes group only when it is equal too, on top of the default key. |
+| `groups.summary` | [`cel`](#cel) |  | Per group, with `members` (its changes): a string saying what they share, or null for none. |
+| `groups.variables` | [`variables`](#variables) |  |  |
 | `metadata` | object |  | Comparison metadata keys, merged over the baseline's; a null value is omitted. |
 | `metadata.values` | map of [`cel`](#cel) | Yes |  |
 | `metadata.variables` | [`variables`](#variables) |  |  |

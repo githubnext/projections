@@ -42,6 +42,11 @@ export interface CheckDriver {
    * without it leaves out the parts of checks that act through controls.
    */
   action?: (id: string) => void | Promise<void>
+  /**
+   * Sends the host's scope, summary filter and find to the open presentation, as a host does when the person switches
+   * between Changes and All. A driver without it leaves out the checks that switch scope (`scope-switch`).
+   */
+  filter?: (payload: FilterPayload) => void | Promise<void>
   state: () => StageState | Promise<StageState>
   measure: <T = unknown>(call: ProbeCall, args?: unknown) => Promise<T>
   /** The default comparison with no options. */
@@ -108,6 +113,7 @@ export const checkTitles: Record<CheckId, string> = {
   'card-insets': "A card's content inset equally top and bottom",
   'header-counts': 'Header counts match the rows listed',
   'scope-hidden': 'Nothing drawn is counted hidden',
+  'scope-switch': 'Switching scope moves the picture',
   'content-top': 'Content starts at the top of the frame',
   'stage-insets': 'Cards inset equally on all four sides',
   'stage-frame': 'Nothing frames the stage',
@@ -197,6 +203,10 @@ export const checkDescriptions: Record<CheckId, string> = {
     'In the Changes scope, nothing the renderer draws is counted hidden: every item it visibly draws (`data-entity-id`) that the scope leaves out, such as a lone unchanged row a list keeps between two changes rather than folding, is in what the renderer reports drawing beyond the scope (its `scope` message), which the host subtracts from its hidden count. ' +
     "The kit's `DataTable`, `useFolds` and subset canvases report theirs; a list folded with `foldList` reports its `keptBeyondScope` with `useScopeKept`. " +
     "Checked with the host's Changes scope in the diff, which draws both revisions' items folded alike, or without a diff in each held pane and at each end of the animation; skipped for a renderer without the Changes scope (`changesScope`) or a comparison without changes.",
+  'scope-switch':
+    'Switching between the Changes scope and All moves the picture from one view to the other rather than drawing the new view at once: every item both views draw that is in view at either end (`data-entity-id`), and whose corner moves, never goes from where it was to where it goes between one frame and the next (frames over 200 ms apart, on a machine painting few, are not read), and is never drawn at its new place before a later frame draws it back where it was, read in every animation frame from the switch until the new view rests. ' +
+    "Lists folded with the kit (`useFolds`, `DataTable`, `useMassFolds`) glide on their own; a picture the renderer lays out itself moves with the kit's `useScopeMorph` or `useViewMorph`, and one that draws the new scope a render after the switch holds the glide until then with `useScopeLanding`. " +
+    "Checked both ways, in a fixed 1280 by 800 frame, in the diff or the renderer's first mode at After; skipped for a renderer without the Changes scope (`changesScope`), a comparison without changes, or a driver that can't send the host's scope.",
   'extraction-status':
     "A single extraction, as a host shows a projection's current state, reserves no room for change status: nothing marked as status room (data-change-footer: the kit's card footer band, status cell or glyph) takes space, at full and phone width. Nothing has a status there, so reserved room is only a blank strip at the foot of each card. The kit's EntityCard and Group reserve it only in a comparison; DataTable takes comparing.",
   'quiet-endpoints':

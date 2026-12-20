@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/php-public-api:
     library: [packages/extractors/php-api]
     entry: [packages/extractors/php-public-api/src/lib.rs]

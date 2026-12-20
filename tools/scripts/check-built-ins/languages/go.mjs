@@ -1,4 +1,4 @@
-// The decomposable built-ins check's Go adapter: a library is a Go package, read from source without a toolchain.
+// The built-ins check's Go adapter: a library is a Go package, read from source without a toolchain.
 import {goUses} from '../conformance-go.mjs'
 import {goDeclarations, goImportPath, goImports, goModule, goPackage, goRefers, goStandard, parent} from '../sources.mjs'
 import {goModulePrefix, goSdkModule, languages} from '../names.mjs'

@@ -32,7 +32,8 @@ There is no C# parser in the repository, and Roslyn would need the .NET SDK, so
 the extractor reads the subset of C# AppHosts are written in, tolerantly. The
 parts are the modules of its library, [`aspire`](../aspire/README.md) (under
 `aspire/src`), and `src/lib.rs` here is the descriptor and the library's default
-composition of passes (`hosts`, `evaluate`, `graph`):
+composition of stages (`aspire-app-model/hosts`, `aspire-app-model/evaluate`,
+`aspire-app-model/graph`):
 
 1. **`lexer`** splits the source into identifiers, strings, numbers and
    punctuation. Comments, preprocessor lines and file-based apps' `#:`
@@ -59,7 +60,7 @@ composition of passes (`hosts`, `evaluate`, `graph`):
 3. **`model`** evaluates the statements in order. The value of
    `DistributedApplication.CreateBuilder(…)` is the builder; an `Add*` call on
    the builder or on a resource whose name argument is a constant string is a
-   resource (`kinds.rs` names its kind from the method, or the `Kinds` a pass
+   resource (`kinds.rs` names its kind from the method, or the `Kinds` a stage
    defines); variables hold builders, resources, constant strings or a
    resource's endpoint (`api.GetEndpoint("https")`). A name that isn't a
    variable may be a `const` (or `static readonly string`) string field
@@ -143,21 +144,21 @@ Teams wrap their infrastructure in integration packages of their own:
 `builder.AddAcmeBus("bus")` adds the team's message bus, and
 `builder.AddAcmeLedger("ledger")` its ledger database. The built-in names a
 resource's kind from its `Add*` method, so it draws these as plain `resource`s.
-Name your methods' kinds in a pass of your own before `evaluate`; a pass after
+Name your methods' kinds in a stage of your own before `evaluate`; a stage after
 it can change the resources read (`AppHost::resources`). The extension is a
 custom extractor: a small Rust program that runs the library's `main` with the
-default composition and your pass. Every resource keeps its ID and what the
+default composition and your stage. Every resource keeps its ID and what the
 built-in reads of it:
 
 ```rust
-use projections_extractor_aspire::{PASS_EVALUATE, Pass, defaults};
+use projections_extractor_aspire::{STAGE_EVALUATE, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let integrations = Pass::new("integrations", |model| {
+    let integrations = Stage::new("integrations", |model| {
         model.kinds.define("AddAcmeBus", "broker").define("AddAcmeLedger", "database-server");
         Ok(())
     });
-    projections_extractor_aspire::main(defaults().before(PASS_EVALUATE, [integrations]))
+    projections_extractor_aspire::main(defaults().before(STAGE_EVALUATE, [integrations]))
 }
 ```
 
@@ -174,7 +175,7 @@ fn main() -> std::process::ExitCode {
 
 The [`aspire` README](../aspire/README.md) describes the core (the `AppModel`,
 its `Host`s and their `AppHost`s with their `Resource`s, `Edge`s and
-`Unresolved` calls, and `Kinds`), the passes, and the example its extension
+`Unresolved` calls, and `Kinds`), the stages, and the example its extension
 conformance test runs.
 
 ## Explore

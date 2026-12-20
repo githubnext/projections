@@ -13,29 +13,29 @@ projections-extractor-drizzle = { git = "https://github.com/githubnext/projectio
 projections-extractor-sdk = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
 ```
 
-## Passes
+## Stages
 
-`defaults()` runs these passes in order. Each pass reads and updates the same
+`defaults()` runs these stages in order. Each stage reads and updates the same
 `Database`.
 
 <!-- prettier-ignore -->
-| Pass | Result |
+| Stage | Result |
 |---|---|
-| `PASS_FILES` | `folder` and `snapshots`, including file paths and line numbers |
-| `PASS_ROWS` | `dialect` and the DDL `rows` for the latest schema |
-| `PASS_SCHEMA` | A typed `Schema` with tables, enums and views |
-| `PASS_ENTITIES` | `database/v0` entities and relationships |
+| `STAGE_FILES` | `folder` and `snapshots`, including file paths and line numbers |
+| `STAGE_ROWS` | `dialect` and the DDL `rows` for the latest schema |
+| `STAGE_SCHEMA` | A typed `Schema` with tables, enums and views |
+| `STAGE_ENTITIES` | `database/v0` entities and relationships |
 
 ## Extending
 
-This pass marks tables that have a `deleted_at` column with `softDelete: true`.
-It runs after `PASS_ENTITIES` so it can update the table entities directly.
+This stage marks tables that have a `deleted_at` column with `softDelete: true`.
+It runs after `STAGE_ENTITIES` so it can update the table entities directly.
 
 ```rust
-use projections_extractor_drizzle::{PASS_ENTITIES, Pass, defaults, table_id};
+use projections_extractor_drizzle::{STAGE_ENTITIES, Stage, defaults, table_id};
 
 fn main() -> std::process::ExitCode {
-    let soft_delete = Pass::new("soft-delete", |database| {
+    let soft_delete = Stage::new("soft-delete", |database| {
         let marked: Vec<String> = database
             .schema
             .tables
@@ -52,20 +52,21 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_drizzle::main(defaults().after(PASS_ENTITIES, [soft_delete]))
+    projections_extractor_drizzle::main(defaults().after(STAGE_ENTITIES, [soft_delete]))
 }
 ```
 
-The [extension test](tests/extend.rs) checks that the pass leaves other tables
+The [extension test](tests/extend.rs) checks that the stage leaves other tables
 and relationships alone.
 
 To leave a table out of the diagram, remove it from `database.schema` after
-`PASS_SCHEMA`. Use `table_id`, `column_id`, `enum_id` and `view_id` to match
+`STAGE_SCHEMA`. Use `table_id`, `column_id`, `enum_id` and `view_id` to match
 schema items to entities.
 
-`Passes` supports `before`, `after`, `replace` and `without`. Before reading any
-files, `extract` calls `Passes::check` to report the first unknown pass name and
-list the available passes. Custom passes can also write to `database.metadata`.
+`Pipeline` supports `before`, `after`, `replace` and `without`. Before reading
+any files, `extract` calls `Pipeline::check` to report the first unknown stage
+name and list the available stages. Custom stages can also write to
+`database.metadata`.
 
 ## Reading snapshots
 

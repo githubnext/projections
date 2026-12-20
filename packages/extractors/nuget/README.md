@@ -13,12 +13,12 @@ The built-in is this crate's default composition:
 projections_extractor_nuget::extract(cx, projections_extractor_nuget::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_nuget::main(defaults().before(PASS_GRAPH, [shipped()]))
+    projections_extractor_nuget::main(defaults().before(STAGE_GRAPH, [shipped()]))
 }
 ```
 
@@ -54,39 +54,39 @@ serde_json = "1"
   adds use an ID prefix of its own, never the built-in's (`nuget-project:`,
   `nuget-target:` and `nuget-library:`).
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Dependencies` passes share: the extractor's
+A `Stage` is a named step over the `Dependencies` stages share: the extractor's
 context (`cx`), whether the assets were `restored`, the `projects`, the
 `skipped` projects' limitations, and the extraction's `entities`,
 `relationships` and `limitations`. `defaults()` is, in order:
 
-| Pass          | What it does                                                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `assets`      | Imports `inputs.assetsPaths`, or restores each project (with trust) and keeps the limitations naming those it skipped.                |
-| `graph`       | Draws each project, its target frameworks, the packages and project references each resolves, their dependencies and the direct ones. |
-| `limitations` | `metadata.limitations`: how the assets were read, then each project the restore skipped, with why.                                    |
+| Stage                            | What it does                                                                                                                          |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `nuget-dependencies/assets`      | Imports `inputs.assetsPaths`, or restores each project (with trust) and keeps the limitations naming those it skipped.                |
+| `nuget-dependencies/graph`       | Draws each project, its target frameworks, the packages and project references each resolves, their dependencies and the direct ones. |
+| `nuget-dependencies/limitations` | `metadata.limitations`: how the assets were read, then each project the restore skipped, with why.                                    |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have, or has two passes with one name,
-fails, naming the passes it has. Leave projects out, or add some, before
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Leave projects out, or add some, before
 `graph`; draw what your conventions mean after it with `add_entity` and `link`,
 which draw as the built-in does, or change an entity with `entity(id)`.
 
 ## Extending
 
-A team's conventions are passes of their own. Its test projects (`*.Tests`)
-aren't part of what it ships, so a pass before `graph` leaves them out. Its own
+A team's conventions are stages of its own. Its test projects (`*.Tests`) aren't
+part of what it ships, so a stage before `graph` leaves them out. Its own
 packages (`Example.Client`, `Example.Core`) come from its internal feed, each
-owned by the team its name's next segment names, so a pass after `graph` draws
+owned by the team its name's next segment names, so a stage after `graph` draws
 each team owning each target's resolution of its packages:
 
 ```rust
-use projections_extractor_nuget::{PACKAGE, PASS_GRAPH, Pass, defaults};
+use projections_extractor_nuget::{PACKAGE, STAGE_GRAPH, Stage, defaults};
 use serde_json::json;
 
-fn shipped() -> Pass {
-    Pass::new("shipped", |dependencies| {
+fn shipped() -> Stage {
+    Stage::new("shipped", |dependencies| {
         dependencies
             .projects
             .retain(|project| !project.name().is_ok_and(|name| name.ends_with(".Tests")));
@@ -94,8 +94,8 @@ fn shipped() -> Pass {
     })
 }
 
-fn owners() -> Pass {
-    Pass::new("owners", |dependencies| {
+fn owners() -> Stage {
+    Stage::new("owners", |dependencies| {
         let owned: Vec<(String, String)> = dependencies
             .entities
             .iter()
@@ -117,7 +117,7 @@ fn owners() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_nuget::main(defaults().before(PASS_GRAPH, [shipped()]).after(PASS_GRAPH, [owners()]))
+    projections_extractor_nuget::main(defaults().before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [owners()]))
 }
 ```
 

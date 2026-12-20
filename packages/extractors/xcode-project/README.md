@@ -13,12 +13,12 @@ this crate's default composition:
 projections_extractor_xcode_project::extract(cx, projections_extractor_xcode_project::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_xcode_project::main(defaults().after(PASS_TARGETS, [without_tests()]))
+    projections_extractor_xcode_project::main(defaults().after(STAGE_TARGETS, [without_tests()]))
 }
 ```
 
@@ -45,7 +45,7 @@ serde_json = "1"
   `dependencies` and the targets whose products it `links`, the package
   `products` it uses (each a `ProductDependency` with its `Package`), what its
   Swift sources `imports`, the sources it couldn't read (`unread`) or the
-  revision lacks (`missing`), and more `data` for its entity, which a pass of a
+  revision lacks (`missing`), and more `data` for its entity, which a stage of a
   team's own adds to. `read_targets(cx, projects, options)` reads them.
 - `build_settings` and `configuration` are a target's build settings in one
   configuration, layered as Xcode layers them, and `expand` expands a setting's
@@ -61,25 +61,25 @@ serde_json = "1"
   target, each package, what each target depends on, links and imports, and the
   products whose package isn't known (`unresolved`).
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Xcode` passes share: the extractor's context
+A `Stage` is a named step over the `Xcode` stages share: the extractor's context
 (`cx`), the `options` (configuration and imports), the `projects`, their
 `targets`, each project's `resolved` file, the merged `pins` and their
 `conflicts`, the `graph`, the `limitations` and more `metadata`. `defaults()`
 is, in order:
 
-| Pass          | What it does                                                                                                                                       |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `projects`    | Reads `inputs.imports` and `inputs.configuration`, and each `.xcodeproj` `inputs.projects` names that the revision has (default every one in it).  |
-| `targets`     | Finds every target of the projects with its module, the targets it depends on and links, the package products it uses and what its sources import. |
-| `pins`        | Reads each project's `Package.resolved` and merges their pins.                                                                                     |
-| `graph`       | Draws the targets and packages; a package the projects pin differently shows each project's pin.                                                   |
-| `limitations` | Says what the extraction couldn't read: imports read from text, listed sources the revision lacks, and local packages outside the repository.      |
+| Stage                       | What it does                                                                                                                                       |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `xcode-modules/projects`    | Reads `inputs.imports` and `inputs.configuration`, and each `.xcodeproj` `inputs.projects` names that the revision has (default every one in it).  |
+| `xcode-modules/targets`     | Finds every target of the projects with its module, the targets it depends on and links, the package products it uses and what its sources import. |
+| `xcode-modules/pins`        | Reads each project's `Package.resolved` and merges their pins.                                                                                     |
+| `xcode-modules/graph`       | Draws the targets and packages; a package the projects pin differently shows each project's pin.                                                   |
+| `xcode-modules/limitations` | Says what the extraction couldn't read: imports read from text, listed sources the revision lacks, and local packages outside the repository.      |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have, or has two passes with one name,
-fails, naming the passes it has. Change the targets after `targets` (leave some
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has. Change the targets after `targets` (leave some
 out, or add to what their entities show with `Target::data`); change or add to
 entities after `graph`; add a limitation of your own after `limitations`. Items
 an extension adds use an ID prefix of its own, never the built-in's (`xcode:`,
@@ -87,27 +87,27 @@ an extension adds use an ID prefix of its own, never the built-in's (`xcode:`,
 
 ## Extending
 
-A team's conventions are passes of its own. These leave out test bundles, name
+A team's conventions are stages of its own. These leave out test bundles, name
 the feature each `<Feature>Kit` framework implements, and mark the team's own
 Swift packages, local or published under its organization, internal:
 
 ```rust
-use projections_extractor_xcode_project::{PASS_GRAPH, PASS_TARGETS, Pass, defaults};
+use projections_extractor_xcode_project::{STAGE_GRAPH, STAGE_TARGETS, Stage, defaults};
 use serde_json::{Value, json};
 
 const TEST_BUNDLES: [&str; 2] = ["bundle.unit-test", "bundle.ui-testing"];
 const FEATURE_SUFFIX: &str = "Kit";
 const OUR_PACKAGES: &str = "https://github.com/harbor-co/";
 
-fn without_tests() -> Pass {
-    Pass::new("without-tests", |xcode| {
+fn without_tests() -> Stage {
+    Stage::new("without-tests", |xcode| {
         xcode.targets.retain(|target| !TEST_BUNDLES.contains(&target.kind.as_str()));
         Ok(())
     })
 }
 
-fn features() -> Pass {
-    Pass::new("features", |xcode| {
+fn features() -> Stage {
+    Stage::new("features", |xcode| {
         for target in &mut xcode.targets {
             if let Some(feature) = target.name.strip_suffix(FEATURE_SUFFIX).filter(|feature| !feature.is_empty()) {
                 target.data.insert("feature".into(), feature.into());
@@ -121,8 +121,8 @@ fn internal(data: &Value) -> bool {
     data["source"] == "local" || data["location"].as_str().is_some_and(|location| location.starts_with(OUR_PACKAGES))
 }
 
-fn ours() -> Pass {
-    Pass::new("ours", |xcode| {
+fn ours() -> Stage {
+    Stage::new("ours", |xcode| {
         for entity in &mut xcode.graph.entities {
             if entity["kind"] == "external-package" && internal(&entity["data"]) {
                 entity["data"]["internal"] = json!(true);
@@ -135,17 +135,17 @@ fn ours() -> Pass {
 fn main() -> std::process::ExitCode {
     projections_extractor_xcode_project::main(
         defaults()
-            .after(PASS_TARGETS, [without_tests(), features()])
-            .after(PASS_GRAPH, [ours()]),
+            .after(STAGE_TARGETS, [without_tests(), features()])
+            .after(STAGE_GRAPH, [ours()]),
     )
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes these passes on top of the default and checks that every
+test: it composes these stages on top of the default and checks that every
 target, package and relationship the built-in draws is there, unchanged but for
 the marks, that the test bundle and what it depends on are left out, and that a
-composition naming a pass it doesn't have fails, naming its passes.
+composition naming a stage it doesn't have fails, naming its stages.
 
 ## Tests
 

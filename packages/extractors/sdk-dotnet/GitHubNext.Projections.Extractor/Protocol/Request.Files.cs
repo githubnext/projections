@@ -62,7 +62,7 @@ public sealed partial class Request
         List<string>? names = null;
         try
         {
-            names = JsonSerializer.Deserialize<List<string>>(File.ReadAllBytes(file));
+            names = JsonSerializer.Deserialize<List<string>>(SharedFile.ReadAllBytes(file));
         }
         catch (JsonException)
         {

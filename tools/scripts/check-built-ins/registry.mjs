@@ -6,11 +6,12 @@ export function registryPaths(paths) {
 }
 
 /**
- * Collect the per-built-in declarations. The filename owns exactly one identity, so separate decompositions edit
- * separate files. Reject malformed or misplaced declarations before using them to establish the ratchet.
+ * Collect the per-built-in declarations. The filename owns exactly one identity, so separate built-ins' changes edit
+ * separate files. Reject malformed or misplaced declarations before using them to establish the ratchet. A base
+ * revision's files (`base`) may predate the parts key's current name, so there the key is whichever one isn't `pending`.
  */
-export function registryFromFiles(files) {
-  const registry = {decomposed: {}, pending: []}
+export function registryFromFiles(files, {base = false} = {}) {
+  const registry = {parts: {}, pending: []}
   const problems = []
   for (const [path, text] of files) {
     const match = /^\.built-ins\/(extractors|renderers)\/([a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$/u.exec(path)
@@ -26,25 +27,26 @@ export function registryFromFiles(files) {
       problems.push(`${path}: invalid YAML: ${error.message}`)
       continue
     }
+    const key = base && file && typeof file === 'object' ? (Object.keys(file).find(other => other !== 'pending') ?? 'parts') : 'parts'
     if (
       !file ||
       typeof file !== 'object' ||
       Array.isArray(file) ||
-      !file.decomposed ||
-      typeof file.decomposed !== 'object' ||
-      Array.isArray(file.decomposed) ||
+      !file[key] ||
+      typeof file[key] !== 'object' ||
+      Array.isArray(file[key]) ||
       !Array.isArray(file.pending) ||
-      Object.keys(file).some(key => key !== 'decomposed' && key !== 'pending')
+      Object.keys(file).some(other => other !== key && other !== 'pending')
     ) {
-      problems.push(`${path}: expected decomposed and pending`)
+      problems.push(`${path}: expected parts and pending`)
       continue
     }
-    const declared = Object.keys(file.decomposed)
+    const declared = Object.keys(file[key])
     if (declared.length + file.pending.length !== 1 || (declared[0] ?? file.pending[0]) !== name) {
-      problems.push(`${path}: declare exactly ${name}, either decomposed or pending`)
+      problems.push(`${path}: declare exactly ${name}, either under parts or pending`)
       continue
     }
-    if (declared.length) registry.decomposed[name] = file.decomposed[name]
+    if (declared.length) registry.parts[name] = file[key][name]
     else registry.pending.push(name)
   }
   return {registry, problems}

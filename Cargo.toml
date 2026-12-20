@@ -12,12 +12,12 @@ members = [
   "packages/tokens",
   "examples/extractors/cargo-features",
 ]
-# The Go extractor SDK is a Go module, not a crate.
-exclude = ["packages/extractors/sdk-go", "packages/extractors/sdk-dotnet"]
+# The Go and .NET extractor SDKs and the TypeScript Prisma extractor are not crates.
+exclude = ["packages/extractors/sdk-go", "packages/extractors/sdk-dotnet", "packages/extractors/prisma-typescript"]
 resolver = "2"
 
 [workspace.package]
-version = "0.9.0"
+version = "0.10.0"
 edition = "2024"
 license = "MIT"
 # Where releases are published; dist builds installer download URLs from it.

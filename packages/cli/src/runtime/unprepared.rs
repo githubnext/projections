@@ -79,8 +79,8 @@ impl Runner {
 
 impl Placement {
     /// Whether its extraction may be reused: not stale, nor run without what an install or a prepare step would
-    /// have put there, so a later run does it again.
+    /// have put there, so a later run does it again, nor lent the working tree's installed packages.
     pub(super) fn cacheable(&self) -> bool {
-        self.fidelity != "stale" && !self.install_failed && self.unprepared.is_none()
+        self.fidelity != "stale" && !self.install_failed && self.unprepared.is_none() && self._lent.iter().all(|lent| !lent.lent())
     }
 }

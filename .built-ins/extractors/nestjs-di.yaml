@@ -1,6 +1,6 @@
-decomposed:
+parts:
   extractors/nestjs-di:
-    library: ['@githubnext/projections-sdk/extractors/nestjs-di', '@githubnext/projections-sdk/decomposition']
+    library: ['@githubnext/projections-sdk/extractors/nestjs-di', '@githubnext/projections-sdk/extractor']
     entry: [packages/extractors/nestjs-di/src/lib.rs, packages/extractors/nestjs-di/src/nestjs.ts]
     runtime: packages/extractors/typescript-support
     composition: defaults

@@ -57,7 +57,7 @@ the `infrastructure` presentation of the
   are left out.
 - **References** name the fields that make them in `data.attributes`. Those to
   objects no manifest declares are counted in `metadata.unresolvedReferences`.
-  The [library README](../kubernetes/README.md#passes) lists them.
+  The [library README](../kubernetes/README.md#stages) lists them.
 
 ## Secrets
 
@@ -86,7 +86,7 @@ not quoting the file.
 ## Extending
 
 A team's conventions, such as an owner annotation or what a custom resource
-creates, are passes of its own on top of this built-in, in a small custom
+creates, are stages of its own on top of this built-in, in a small custom
 extractor: see [Extending](../kubernetes/README.md#extending) in the library's
 README.
 

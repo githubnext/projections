@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/renderer-scenarios:
     library: [packages/extractors/scenario-catalog]
     entry: [packages/extractors/renderer-scenarios/src/lib.rs]

@@ -259,3 +259,84 @@ async fn renderer_development_servers_need_trust() {
         fixture.close().await;
     }
 }
+
+/// A renderer by its package (`{source}`): the package's `renderer.json` says where its output is. Committed output and
+/// a single HTML document are read from each revision; a build's output only from the working tree, where it's built.
+#[tokio::test]
+async fn renderer_packages_serve_their_output() {
+    let fixture = Fixture::new(true, false, false).await;
+    let repo = fixture.root.join("repo");
+    let manifest = json!({"format": "projections.renderer", "version": 0, "name": "flags", "title": "Flags", "handles": []});
+    let source = |fields: Value| {
+        let mut source = manifest.clone();
+        source.as_object_mut().unwrap().extend(fields.as_object().unwrap().clone());
+        serde_json::to_vec(&source).unwrap()
+    };
+    let define = |id: &str, package: &str| {
+        fs::write(
+            repo.join(format!(".projections/{id}.json")),
+            serde_json::to_vec(&json!({"id": id, "extractor": "repository-map", "renderer": {"source": package}})).unwrap(),
+        )
+        .unwrap();
+    };
+    // Committed output.
+    fs::create_dir_all(repo.join("committed/dist")).unwrap();
+    fs::write(repo.join("committed/renderer.json"), source(json!({"output": "dist"}))).unwrap();
+    fs::write(repo.join("committed/dist/index.html"), "<p>committed</p>").unwrap();
+    fs::write(repo.join("committed/dist/renderer.json"), manifest.to_string()).unwrap();
+    define("committed", "committed");
+    // A raw HTML renderer: its manifest is the package's own, less `output`.
+    fs::create_dir_all(repo.join("page")).unwrap();
+    fs::write(
+        repo.join("page/renderer.json"),
+        source(json!({"output": "page.html", "nests": ["graph"]})),
+    )
+    .unwrap();
+    fs::write(repo.join("page/page.html"), "<p>page</p>").unwrap();
+    define("page", "page");
+    // Built by its command into a directory Git ignores.
+    fs::create_dir_all(repo.join("built/out")).unwrap();
+    let build = json!({"build": {"command": ["node", "build.js"], "output": "out"}});
+    fs::write(repo.join("built/renderer.json"), source(build)).unwrap();
+    fs::write(repo.join("built/.gitignore"), "out/\n").unwrap();
+    define("built", "built");
+    let base = commit_all(&repo);
+    fs::write(repo.join("built/out/index.html"), "<p>built</p>").unwrap();
+    fs::write(repo.join("built/out/renderer.json"), manifest.to_string()).unwrap();
+
+    let prefix = fixture.get("/api/renderers").await.json()["customRendererBase"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let get = async |revision: &str, path: &str| {
+        let response = fixture.request("GET", &format!("{prefix}{revision}/{path}"), vec![], b"").await;
+        (response.status, response.text())
+    };
+    for revision in ["working-tree", base.as_str()] {
+        assert_eq!(get(revision, "committed/index.html").await, (200, "<p>committed</p>".to_owned()));
+        assert_eq!(get(revision, "page/index.html").await, (200, "<p>page</p>".to_owned()));
+        let (status, served) = get(revision, "page/renderer.json").await;
+        assert_eq!(status, 200);
+        let mut expected = manifest.clone();
+        expected["nests"] = json!(["graph"]);
+        assert_eq!(serde_json::from_str::<Value>(&served).unwrap(), expected);
+    }
+    assert_eq!(get("working-tree", "built/index.html").await, (200, "<p>built</p>".to_owned()));
+    let (status, message) = get(&base, "built/index.html").await;
+    assert_eq!(status, 404);
+    assert!(message.contains("only the working tree's is built locally"), "{message}");
+
+    // The commit's definitions say so, and the Inspector draws with the built-in renderer instead.
+    let policies = |definitions: Value| definitions["policies"].as_array().unwrap().clone();
+    let at_base = policies(fixture.get(&format!("/api/definitions?ref={base}")).await.json());
+    let unavailable: Vec<_> = at_base.iter().filter(|policy| policy["rendererUnavailable"].is_string()).collect();
+    assert_eq!(unavailable.len(), 1, "{at_base:?}");
+    assert_eq!(unavailable[0]["id"], "built");
+    assert!(unavailable[0]["rendererUnavailable"].as_str().unwrap().contains("`node build.js`"));
+    let working = policies(fixture.get("/api/definitions").await.json());
+    assert!(
+        working.iter().all(|policy| policy.get("rendererUnavailable").is_none()),
+        "{working:?}"
+    );
+    fixture.close().await;
+}

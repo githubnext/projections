@@ -2,30 +2,32 @@
 //! fork it: files, code, comment and blank lines by language, counted with tokei's language definitions and line
 //! counter, as `metrics/v0`.
 //!
-//! The built-in is [`defaults`], a composition of named passes over [`Statistics`]: [`PASS_OPTIONS`] reads the
-//! definition's inputs ([`Options`]), [`PASS_FILES`] selects the files to count and the language of each ([`File`]),
-//! [`PASS_COUNTS`] reads and counts each one ([`Counted`]), [`PASS_LANGUAGES`] adds each file's counts to its
-//! language's ([`Tally`]) and [`PASS_ENTITIES`] draws an entity for each language. A team's conventions are passes of
-//! its own: one after [`PASS_FILES`] can leave files out or classify them as tests ([`File::test`]), one after
-//! [`PASS_COUNTS`] can count a file toward another group ([`Counted::language`]), and one after [`PASS_LANGUAGES`] can
+//! The built-in is [`defaults`], a composition of named stages over [`Statistics`]: [`STAGE_OPTIONS`] reads the
+//! definition's inputs ([`Options`]), [`STAGE_FILES`] selects the files to count and the language of each ([`File`]),
+//! [`STAGE_COUNTS`] reads and counts each one ([`Counted`]), [`STAGE_LANGUAGES`] adds each file's counts to its
+//! language's ([`Tally`]) and [`STAGE_ENTITIES`] draws an entity for each language. A team's conventions are stages of
+//! its own: one after [`STAGE_FILES`] can leave files out or classify them as tests ([`File::test`]), one after
+//! [`STAGE_COUNTS`] can count a file toward another group ([`Counted::language`]), and one after [`STAGE_LANGUAGES`] can
 //! add to what each language's entity shows ([`Tally::data`]). [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_code_counts::{PASS_FILES, Pass, defaults};
+//! use projections_extractor_code_counts::{STAGE_FILES, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // The team's third-party sources are copied in, not written here, so they aren't counted.
-//!     let without_third_party = Pass::new("without-third-party", |statistics| {
+//!     let without_third_party = Stage::new("without-third-party", |statistics| {
 //!         statistics.files.retain(|file| !file.path.starts_with("third_party/"));
 //!         Ok(())
 //!     });
-//!     projections_extractor_code_counts::main(defaults().after(PASS_FILES, [without_third_party]))
+//!     projections_extractor_code_counts::main(defaults().after(STAGE_FILES, [without_third_party]))
 //! }
 //! ```
 
-mod passes;
+mod pipeline;
 
-pub use passes::{PASS_COUNTS, PASS_ENTITIES, PASS_FILES, PASS_LANGUAGES, PASS_OPTIONS, Pass, Passes, StatisticsFamily, defaults};
+pub use pipeline::{
+    Pipeline, STAGE_COUNTS, STAGE_ENTITIES, STAGE_FILES, STAGE_LANGUAGES, STAGE_OPTIONS, Stage, StatisticsFamily, defaults,
+};
 pub use tokei::LanguageType;
 
 use anyhow::{Result, ensure};
@@ -330,7 +332,7 @@ pub struct File {
     /// Its path, relative to the project.
     pub path: String,
     pub language: LanguageType,
-    /// Whether it's a test ([`Options::is_test`]); a pass of a team's own may classify it otherwise.
+    /// Whether it's a test ([`Options::is_test`]); a stage of a team's own may classify it otherwise.
     pub test: bool,
 }
 
@@ -338,7 +340,7 @@ pub struct File {
 #[derive(Debug, Clone)]
 pub struct Counted {
     pub path: String,
-    /// The name of the group its counts are added to, tokei's name for its language; a pass of a team's own may count
+    /// The name of the group its counts are added to, tokei's name for its language; a stage of a team's own may count
     /// it toward another.
     pub language: String,
     pub test: bool,
@@ -355,7 +357,7 @@ pub struct Tally {
     pub bytes: u64,
     /// The paths counted, in order; its evidence lists the first [`MAX_EVIDENCE`].
     pub paths: Vec<String>,
-    /// More data its entity shows, beside its counts; a pass of a team's own adds to it.
+    /// More data its entity shows, beside its counts; a stage of a team's own adds to it.
     pub data: Map<String, Value>,
 }
 
@@ -371,29 +373,29 @@ impl Tally {
     }
 }
 
-/// What passes share: the revision they read, the options, the files selected and counted, each language's counts,
+/// What stages share: the revision they read, the options, the files selected and counted, each language's counts,
 /// and the entities and metadata they draw.
 pub struct Statistics<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The definition's inputs, by [`PASS_OPTIONS`].
+    /// The definition's inputs, by [`STAGE_OPTIONS`].
     pub options: Options,
-    /// The files to count, in path order, by [`PASS_FILES`].
+    /// The files to count, in path order, by [`STAGE_FILES`].
     pub files: Vec<File>,
-    /// Each file counted, in path order, by [`PASS_COUNTS`].
+    /// Each file counted, in path order, by [`STAGE_COUNTS`].
     pub counted: Vec<Counted>,
-    /// Each language's counts, by name, by [`PASS_LANGUAGES`].
+    /// Each language's counts, by name, by [`STAGE_LANGUAGES`].
     pub languages: BTreeMap<String, Tally>,
-    /// The files skipped, by [`PASS_FILES`] and [`PASS_COUNTS`].
+    /// The files skipped, by [`STAGE_FILES`] and [`STAGE_COUNTS`].
     pub skipped: Skipped,
-    /// The extraction's entities, by [`PASS_ENTITIES`].
+    /// The extraction's entities, by [`STAGE_ENTITIES`].
     pub entities: Vec<Value>,
     /// More metadata of the extraction, beside its counter, counting, skips and limitations.
     pub metadata: Map<String, Value>,
 }
 
 impl<'c> Statistics<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Statistics {
             cx,
@@ -407,13 +409,13 @@ impl<'c> Statistics<'c> {
         }
     }
 
-    /// [`PASS_OPTIONS`]: reads the definition's inputs.
+    /// [`STAGE_OPTIONS`]: reads the definition's inputs.
     pub fn read_options(&mut self) -> Result<()> {
         self.options = Options::read(&self.cx.definition()["inputs"])?;
         Ok(())
     }
 
-    /// [`PASS_FILES`]: the revision's files the options select, in UTF-16 order, each with its language and whether
+    /// [`STAGE_FILES`]: the revision's files the options select, in UTF-16 order, each with its language and whether
     /// it's a test. A file of no language tokei knows is skipped as [`Skip::Unrecognized`].
     pub fn select_files(&mut self) -> Result<()> {
         let mut ordered = self.cx.files()?.to_vec();
@@ -432,7 +434,7 @@ impl<'c> Statistics<'c> {
         Ok(())
     }
 
-    /// [`PASS_COUNTS`]: reads and counts each file ([`read`], [`count`]), skipping those it can't.
+    /// [`STAGE_COUNTS`]: reads and counts each file ([`read`], [`count`]), skipping those it can't.
     pub fn count_files(&mut self) -> Result<()> {
         for file in &self.files {
             let content = match read(self.cx, &file.path) {
@@ -453,7 +455,7 @@ impl<'c> Statistics<'c> {
         Ok(())
     }
 
-    /// [`PASS_LANGUAGES`]: adds each counted file to its language's counts.
+    /// [`STAGE_LANGUAGES`]: adds each counted file to its language's counts.
     pub fn add_up(&mut self) -> Result<()> {
         for counted in &self.counted {
             self.languages.entry(counted.language.clone()).or_default().add(counted);
@@ -461,7 +463,7 @@ impl<'c> Statistics<'c> {
         Ok(())
     }
 
-    /// [`PASS_ENTITIES`]: an entity for each language, `language:<Name>`, with its counts, its tests' and its data,
+    /// [`STAGE_ENTITIES`]: an entity for each language, `language:<Name>`, with its counts, its tests' and its data,
     /// and evidence naming the first [`MAX_EVIDENCE`] paths counted.
     pub fn draw(&mut self) -> Result<()> {
         for (language, t) in &self.languages {
@@ -507,18 +509,20 @@ impl<'c> Statistics<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut statistics = Statistics::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut statistics)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut statistics)?;
     }
     Ok(statistics.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }

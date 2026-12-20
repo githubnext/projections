@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/mix-dependencies:
     library: [packages/extractors/mix]
     entry: [packages/extractors/mix-dependencies/src/lib.rs]

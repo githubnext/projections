@@ -4,6 +4,7 @@
 // same, and packages/schemas/fixtures/sdk/protocol.json holds the helpers to it.
 import {AsyncLocalStorage} from 'node:async_hooks'
 import {quoted, say} from './messages.ts'
+import {withinDeclared} from './scope-glob.ts'
 
 /** Whether `value` is an array of strings, as `missingInputs` is: anything else is left for the runner to report. */
 function isStrings(value: unknown): value is string[] {
@@ -45,6 +46,26 @@ export function anchorName(anchor: unknown, {glob = false} = {}): string {
     return ''
   }
   return name
+}
+
+/** The scopes a request names: `scope`, the paths this revision holds, and `declaredScope`, its globs as written. */
+export interface Scopes {
+  scope?: readonly string[]
+  declaredScope?: readonly string[]
+}
+
+/**
+ * Fails when the anchor `name` of the project `project` is outside the request's scope, when one is declared: an error,
+ * not absence, since the revision's files there aren't listed. The anchor is in it when `scope` or `declaredScope`
+ * holds it, the latter matched as the runner matches its globs, so an anchor a glob declares is absent at a revision
+ * that lacks it. A pattern (`glob`) with a wildcard is matched within the listed scope instead.
+ */
+export function requireInScope(name: string, project: string, {scope, declaredScope}: Scopes, {glob = false} = {}): void {
+  if (!name || !scope || (glob && /[*?]/u.test(name))) return
+  const repositoryPath = project ? `${project}/${name}` : name
+  if (scope.some(entry => repositoryPath === entry || repositoryPath.startsWith(`${entry}/`))) return
+  if (declaredScope && withinDeclared(declaredScope, repositoryPath)) return
+  throw new RangeError(say('anchorOutsideScope', {anchor: quoted(repositoryPath), scope: (declaredScope ?? scope).join(', ')}))
 }
 
 /** Records that the anchor `name` of the subject exists, or doesn't. */

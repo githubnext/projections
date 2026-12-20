@@ -68,6 +68,9 @@ sqlc's `engine` decides, or the syntax the files hold: backticks and
 `AUTOINCREMENT` and `WITHOUT ROWID` SQLite's, `GO` lines, `[bracketed]` names
 and `NVARCHAR` SQL Server's, and `VARCHAR2`, `NUMBER(` and `/` lines Oracle's.
 When the syntax is ambiguous, a diagnostic says which dialect it assumed.
+`projections explore` proposes `dialect` when the application names exactly one
+database: its driver in `package.json`, a `Gemfile`, Python requirements,
+`go.mod`, a Maven or Gradle build or a .NET project, or a Prisma datasource.
 
 It follows each database's rules: PostgreSQL's lower-case and Oracle's
 upper-case unquoted names, names SQL Server and SQLite match in any case, T-SQL
@@ -95,6 +98,17 @@ Migration tools' bookkeeping tables (`flyway_schema_history`,
 `schema_migrations`, `goose_db_version`, `databasechangelog` and the like) are
 left out; set `exclude` to leave out more.
 
+A column whose type the dialect doesn't have and nothing in the files declares
+is a warning: most often a typo that still parses, as PostgreSQL's
+`ALTER TABLE orders ADD COLUM oops` adds a column named `colum` of type `oops`.
+A diagnostic names the file and line, About this projection counts the columns,
+and `metadata.unknownTypes` lists every one. It checks PostgreSQL and MySQL
+only, when the dialect is chosen or shown by syntax only it writes, and counts
+as declared any `CREATE TYPE` or `CREATE DOMAIN` in the files (inside a `DO`
+block too), enums, tables, and the types of widely used extensions such as
+`citext`, PostGIS and pgvector. Set `types` to name more types the database has
+from elsewhere.
+
 ### What it can't see
 
 It never runs your SQL, so what only running it would tell is listed rather than
@@ -121,6 +135,7 @@ guessed:
 | `layout` | How the migrations are named and run: flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup or numbered; otherwise detected from the files. |
 | `migrations` | Migration directories to replay in order; otherwise the repository's one migrations or migration directory. |
 | `schema` | Schema files to read, or globs of them; otherwise an SSDT project's files, or the repository's one schema.sql when it has no migration directory. |
+| `types` | Type names the database has that the files don't declare (an extension's, say), so columns of them aren't reported as of an unknown type. |
 
 <!-- end generated: inputs -->
 

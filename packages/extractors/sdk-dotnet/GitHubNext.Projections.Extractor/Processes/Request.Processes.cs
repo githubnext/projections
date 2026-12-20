@@ -7,8 +7,10 @@ public sealed partial class Request
 {
     /// <summary>
     /// The variables every tool's base environment copies from this process when it has them: the search path, the
-    /// Windows directory, the temporary directory the runner gives the extractor, and the toolchain caches the runner
-    /// gives every extractor (Go's build and module caches, Cargo's target directory, and the list of those it set).
+    /// Windows directory, the temporary directory the runner gives the extractor, the toolchain caches the runner
+    /// gives every extractor (Go's build and module caches, Cargo's target directory, and the list of those it set),
+    /// and on Windows the machine's locations and settings the runner gives every extractor and the empty stand-ins
+    /// for the user's data folders it gives one unless the definition grants the real ones.
     /// </summary>
     private static readonly string[] BaseVariables =
     [
@@ -21,6 +23,24 @@ public sealed partial class Request
         "GOMODCACHE",
         "CARGO_TARGET_DIR",
         "PROJECTIONS_TOOLCHAIN_CACHES",
+        "SystemDrive",
+        "windir",
+        "ProgramFiles",
+        "ProgramFiles(x86)",
+        "ProgramW6432",
+        "CommonProgramFiles",
+        "CommonProgramFiles(x86)",
+        "CommonProgramW6432",
+        "ProgramData",
+        "ALLUSERSPROFILE",
+        "PROCESSOR_ARCHITECTURE",
+        "PROCESSOR_ARCHITEW6432",
+        "PATHEXT",
+        "ComSpec",
+        "NUMBER_OF_PROCESSORS",
+        "OS",
+        "APPDATA",
+        "LOCALAPPDATA",
     ];
 
     /// <summary>The variables tools read from this process, when not this process's own (for tests).</summary>
@@ -84,7 +104,8 @@ public sealed partial class Request
 
     /// <summary>
     /// The environment a tool runs with: the base one (a UTF-8 locale, UTC, and <c>PATH</c>, <c>SystemRoot</c>, the
-    /// temporary directory and toolchain caches the runner gives the extractor) plus each of <paramref name="names" />
+    /// temporary directory and toolchain caches the runner gives the extractor, and on Windows its machine locations
+    /// and user folder stand-ins) plus each of <paramref name="names" />
     /// this process has, all with this process's values.
     /// </summary>
     public IReadOnlyDictionary<string, string> ToolEnvironment(IEnumerable<string> names)
@@ -116,7 +137,9 @@ public sealed partial class Request
     /// <see cref="MaxToolOutput" />.
     /// </summary>
     /// <returns>Its stdout, and the end of its stderr.</returns>
-    /// <exception cref="InvalidOperationException">The run isn't trusted, or the definition's grants are malformed.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The run isn't trusted, the definition's grants are malformed, or the command sets both stdins.
+    /// </exception>
     /// <exception cref="ToolNotStartedException">The tool didn't start.</exception>
     /// <exception cref="ToolFailedException">The tool exited with a status other than 0.</exception>
     /// <exception cref="ToolOutputTooLargeException">The tool wrote more to stdout than the extraction may read.</exception>
@@ -137,7 +160,7 @@ public sealed partial class Request
 
         var limit = Math.Min(command.MaxStdout ?? MaxToolOutput, MaxToolOutput);
         var directory = command.WorkingDirectory ?? System.IO.Path.Join(RevisionRoot(), ProjectOfRevision());
-        return ToolRunner.Run(command.Tool, command.Arguments, directory, command.Stdin, environment, limit);
+        return ToolRunner.Run(command.Tool, command.Arguments, directory, command.Input(), environment, limit);
     }
 
     /// <summary>Runs <paramref name="tool" /> with <paramref name="arguments" /> as <see cref="Run(ToolCommand, bool)" /> does, after checking trust.</summary>

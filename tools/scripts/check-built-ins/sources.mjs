@@ -1,4 +1,4 @@
-// Readers of Go, Rust, TypeScript and JavaScript source for the decomposable built-ins check (../check-built-ins.mjs):
+// Readers of Go, Rust, TypeScript and JavaScript source for the built-ins check (../check-built-ins.mjs):
 // imports, declarations and code, from text, without a toolchain.
 import {rustCode} from './rust.mjs'
 

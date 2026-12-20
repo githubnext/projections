@@ -312,21 +312,51 @@ test('a graph whose hubs hundreds of routes share lays out within its polish bud
 /**
  * The connection rule (`connectingContext`) indexes every card's lines and which unconnected cards reach each neighbour
  * once per scope: linear in the relationships, so a large fan-out stays cheap. Eight times the relationships may take
- * about eight times as long; the bound is four times that, well below the sixty-four times of copying a growing list
- * or set for each addition.
+ * about eight times as long as a linear pass of the same allocations over the same model (`referencePass`); the bound
+ * is four times that, well below the sixty-four times of copying a growing list or set for each addition.
+ *
+ * Timed against that pass, not alone: a larger model costs more for each relationship on a small machine (its caches
+ * and garbage collection), and on a CI runner eight times the cards once took 33.6 times as long though the rule
+ * stayed linear. The pass pays the same, so the rule's growth over the pass's is the rule's own.
  */
-const linearGrowth = 32
+const linearGrowth = 4
 const scaleFactor = 8
+/** Timings of each workload, interleaved, so a pause of the machine's falls on one sample, not on one side. */
+const timings = 7
 
-/** The best of three timings of `work`, ms: the least a run takes, not a pause the machine made. */
-function fastest(work) {
-  let best = Number.POSITIVE_INFINITY
-  for (let run = 0; run < 3; run++) {
-    const start = performance.now()
-    work()
-    best = Math.min(best, performance.now() - start)
+/** How long `work` takes, ms. */
+function timed(work) {
+  const start = performance.now()
+  work()
+  return performance.now() - start
+}
+
+/**
+ * A pass with the connection rule's allocations and nothing else: each relationship's ends keyed into a set, and a line
+ * appended to each end's list, in either revision. Linear by construction.
+ */
+function referencePass(model) {
+  const lines = new Map()
+  const seen = new Set()
+  for (const side of ['before', 'after']) {
+    for (const row of model.relationships) {
+      const item = row[side]
+      if (!item) continue
+      for (const [own, other] of [
+        [item.from, item.to],
+        [item.to, item.from],
+      ]) {
+        const key = `${own}\n${row.id}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        const line = {row: row.id, own, other}
+        const known = lines.get(own)
+        if (known) known.push(line)
+        else lines.set(own, [line])
+      }
+    }
   }
-  return best
+  return lines
 }
 
 /** A comparison of `entities` and `relationships` in which `modified` changed and nothing else did. */
@@ -341,12 +371,30 @@ function modifiedModel(entities, relationships, modified) {
   return comparisonModel(document(1), document(2), {protocolVersion: 0, changes, steps: [{changes: modified}]})
 }
 
-/** How much longer `connectingContext` takes on a model `scaleFactor` times larger (`build(n)`: its model and scope). */
+/**
+ * How much longer `connectingContext` takes on a model `scaleFactor` times larger (`build(n)`: its model and scope), over
+ * how much longer `referencePass` takes on the same two models: about one for a linear rule. Each is its least time of
+ * `timings`, after a run of each to warm up.
+ */
 function growth(build, size) {
   const [small, large] = [build(size), build(size * scaleFactor)]
-  const time = ({model, shown}) => fastest(() => connectingContext(model, shown, 'omit', true))
-  time(small)
-  return time(large) / Math.max(time(small), 0.01)
+  const rule =
+    ({model, shown}) =>
+    () =>
+      connectingContext(model, shown, 'omit', true)
+  const pass =
+    ({model}) =>
+    () =>
+      referencePass(model)
+  const workloads = [rule(small), rule(large), pass(small), pass(large)]
+  for (const work of workloads) work()
+  const least = workloads.map(() => Number.POSITIVE_INFINITY)
+  for (let run = 0; run < timings; run++) {
+    for (const [index, work] of workloads.entries()) least[index] = Math.min(least[index], timed(work))
+  }
+  const [ruleSmall, ruleLarge, passSmall, passLarge] = least.map(ms => Math.max(ms, 0.01))
+  const [ruleGrowth, passGrowth] = [ruleLarge / ruleSmall, passLarge / passSmall]
+  return {growth: ruleGrowth / passGrowth, words: `${ruleGrowth.toFixed(1)} times as long, a linear pass ${passGrowth.toFixed(1)} times`}
 }
 
 test("the connection rule indexes a card's many lines in linear time", () => {
@@ -360,8 +408,8 @@ test("the connection rule indexes a card's many lines in linear time", () => {
     )
     return {model, shown: new Set(['hub'])}
   }
-  const ratio = growth(hub, 4000)
-  assert.ok(ratio < linearGrowth, `${scaleFactor} times the lines took ${ratio.toFixed(1)} times as long`)
+  const {growth: relative, words} = growth(hub, 4000)
+  assert.ok(relative < linearGrowth, `${scaleFactor} times the lines took ${words}`)
 })
 
 test('the connection rule finds the cards that share one neighbour in linear time', () => {
@@ -375,6 +423,6 @@ test('the connection rule finds the cards that share one neighbour in linear tim
     )
     return {model, shown: new Set(cards)}
   }
-  const ratio = growth(shared, 2000)
-  assert.ok(ratio < linearGrowth, `${scaleFactor} times the cards took ${ratio.toFixed(1)} times as long`)
+  const {growth: relative, words} = growth(shared, 2000)
+  assert.ok(relative < linearGrowth, `${scaleFactor} times the cards took ${words}`)
 })

@@ -1,0 +1,134 @@
+// A view change of a page laid out by the browser (a list, a table, a stack of sections): each block moves from where
+// the old view drew it to where the new one does, on the clock graph view changes move on (`viewChangeDuration`,
+// `viewChangeMix`), and what only the new view draws fades in where it goes, or opens out of the fold that stood for it.
+// Framework-free: the React shell measures the boxes (`react/scope-glide.ts`) and plays the plan this returns.
+import type {Point} from './edge-arrows.js'
+import {openingPresence, viewChangeDuration, viewChangeMix} from './graph-canvas/view-change.js'
+import {smoothstep} from './motion.js'
+import {glideKeyframes, glideLeastMovePx, viewChangeArrives} from './constants.js'
+
+/** An element's border box on screen, CSS px. */
+export interface GlideBox {
+  /** Its left edge. */
+  x: number
+  /** Its top edge. */
+  y: number
+  /** Its width. */
+  width: number
+  /** Its height. */
+  height: number
+}
+
+/** One block of the page across a view change, in document order: a block after the block it sits in. */
+export interface GlideItem<K> {
+  /** The block: what its step names. */
+  key: K
+  /** The nearest block it sits in, which carries it. */
+  parent?: K | undefined
+  /** Its box in the old view; absent when only the new view draws it. */
+  was?: GlideBox | undefined
+  /** Its box in the new view. */
+  now: GlideBox
+  /** For a block only the new view draws, the box of the fold that stood for it in the old view, which it opens out of. */
+  from?: GlideBox | undefined
+  /**
+   * Whether it moves itself across a view change (the SDK's `ownViewChange`): it is carried as far as the block it sits
+   * in moves, and no further, its own move left to it.
+   */
+  own?: boolean | undefined
+}
+
+/**
+ * How one block moves: it starts `offset` CSS px from where the new view puts it, relative to the block it sits in (which
+ * carries it the rest of the way), and eases to it; `arrives` when only the new view draws it, which fades it in where
+ * it goes, or, when `opens`, out of the fold that stood for it as it moves out of the fold's place.
+ */
+export interface GlideStep<K> {
+  /** The block that moves. */
+  key: K
+  /** Where it starts, CSS px from where the new view puts it, relative to the block it sits in. */
+  offset: Point
+  /** Whether only the new view draws it, so it fades in. */
+  arrives: boolean
+  /** Whether it arrives out of the fold that stood for it. */
+  opens: boolean
+}
+
+/** What a view change of a page plays: each block that moves or arrives, and how long it takes, ms. */
+export interface GlidePlan<K> {
+  /** Each block that moves or arrives, in document order. */
+  steps: GlideStep<K>[]
+  /** Longer the farther its farthest block travels (`viewChangeDuration`). */
+  duration: number
+  /** How far its farthest block travels, CSS px. */
+  travel: number
+}
+
+const origin: Point = {x: 0, y: 0}
+
+/**
+ * How a page moves from one view to the next: each block both views draw from where it was (`was`) to where it is
+ * (`now`), and each block only the new view draws fading in, from the fold that stood for it (`from`) where there was
+ * one. A block moves with the block it sits in, so only what moves within its parent gets a step of its own: an item
+ * shown above a list moves the list's later items, and each carries what it holds. A block that moves itself (`own`)
+ * is only carried. A block that moves less than
+ * `glideLeastMovePx` doesn't move. The plan takes as long as its farthest block's travel needs.
+ */
+export function planGlide<K>(items: Iterable<GlideItem<K>>): GlidePlan<K> {
+  // Where each block starts, from where it ends, on screen: as its parent does, when it arrives without a fold.
+  const starts = new Map<K, Point>()
+  const arriving = new Set<K>()
+  const steps: GlideStep<K>[] = []
+  let travel = 0
+  for (const item of items) {
+    const carried = (item.parent === undefined ? undefined : starts.get(item.parent)) ?? origin
+    const source = item.was ?? item.from
+    const start = source && !item.own ? {x: source.x - item.now.x, y: source.y - item.now.y} : carried
+    starts.set(item.key, start)
+    if (item.own) continue
+    if (!item.was) arriving.add(item.key)
+    // A block inside one that arrives arrives with it.
+    if (item.parent !== undefined && arriving.has(item.parent)) {
+      arriving.add(item.key)
+      continue
+    }
+    const offset = {x: start.x - carried.x, y: start.y - carried.y}
+    const moves = Math.max(Math.abs(offset.x), Math.abs(offset.y)) >= glideLeastMovePx
+    if (item.was && !moves) continue
+    travel = Math.max(travel, Math.hypot(start.x, start.y))
+    steps.push({key: item.key, offset: moves ? offset : origin, arrives: !item.was, opens: !item.was && item.from !== undefined})
+  }
+  return {steps, duration: viewChangeDuration(travel), travel}
+}
+
+/** How present a block that arrives is, `mix` of the way through the change: out of its fold, or where it goes. */
+export function arrivalPresence(mix: number, opens: boolean): number {
+  if (opens) return openingPresence(mix)
+  return smoothstep(Math.min(1, Math.max(0, (mix - viewChangeArrives) / (1 - viewChangeArrives))))
+}
+
+/** A step's frame `mix` (0 to 1) of the way: how far from its place it is drawn, and how present. */
+export function glideFrame<K>(step: GlideStep<K>, mix: number): {offset: Point; opacity: number} {
+  const rest = 1 - mix
+  // Landed, a block is drawn exactly where it goes, never at -0.
+  const offset = rest > 0 ? {x: step.offset.x * rest, y: step.offset.y * rest} : origin
+  return {offset, opacity: step.arrives ? arrivalPresence(mix, step.opens) : 1}
+}
+
+/**
+ * A step's frames over its plan's duration, evenly spaced in time (`glideKeyframes` of them), each eased on the view
+ * change clock (`viewChangeMix`): for a player that interpolates linearly between them, such as the Web Animations API.
+ * `opacity` is the block's own opacity once it has arrived.
+ */
+export function glideFrames<K>(
+  step: GlideStep<K>,
+  duration: number,
+  opacity = 1,
+): {offset: number; x: number; y: number; opacity: number}[] {
+  return Array.from({length: glideKeyframes + 1}, (_, index) => {
+    const offset = index / glideKeyframes
+    const mix = index === glideKeyframes ? 1 : viewChangeMix(offset * duration, duration)
+    const frame = glideFrame(step, mix)
+    return {offset, x: frame.offset.x, y: frame.offset.y, opacity: frame.opacity * opacity}
+  })
+}

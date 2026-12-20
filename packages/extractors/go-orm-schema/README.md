@@ -25,10 +25,10 @@ does (before the application had any) is
 [absent](../../../docs/contracts/extractions.md#presence).
 
 The built-in is composable: it is the default composition of the public
-[`go-orm`](../go-orm/README.md) library's passes, and this crate only describes
+[`go-orm`](../go-orm/README.md) library's stages, and this crate only describes
 it. A team's own naming strategy, such as a table prefix, is data in its
 definition ([Conventions](#conventions)) or, beyond what data and a CEL hook can
-say, a pass it adds in a small custom extractor ([Extending](#extending)).
+say, a stage it adds in a small custom extractor ([Extending](#extending)).
 
 ## Reading Go
 
@@ -122,31 +122,31 @@ ORM's:
 ```
 
 The convention applies to tables only: columns are named by their tags or the
-ORM's own naming, so `naming.columns` fails to load. Each rule is a pass the
+ORM's own naming, so `naming.columns` fails to load. Each rule is a stage the
 library exports (`conventions::table_prefix`, `conventions::table_hook`), run by
-the default composition's `conventions` pass after `models`.
+the default composition's `conventions` stage after `models`.
 
 ## Extending
 
 For a naming strategy a rule can't say (one that reads another file, or depends
-on more than the type's name), write a pass of your own after `models`, which
+on more than the type's name), write a stage of your own after `models`, which
 renames the tables the ORM named (`Model::named` says which a `TableName()`
 named). The extension is a custom extractor: a small Rust program that runs the
-library's `main` with the default composition and your pass. It draws what the
+library's `main` with the default composition and your stage. It draws what the
 built-in draws, with the tables renamed and their foreign keys, declared or
 inferred, following them. This one is the `shop_` prefix above, written as code:
 
 ```rust
-use projections_extractor_go_orm::{PASS_MODELS, Pass, defaults};
+use projections_extractor_go_orm::{STAGE_MODELS, Stage, defaults};
 
 fn main() -> std::process::ExitCode {
-    let prefix = Pass::new("table-prefix", |database| {
+    let prefix = Stage::new("table-prefix", |database| {
         for model in database.models.iter_mut().filter(|model| !model.named) {
             model.table = format!("shop_{}", model.table);
         }
         Ok(())
     });
-    projections_extractor_go_orm::main(defaults().after(PASS_MODELS, [prefix]))
+    projections_extractor_go_orm::main(defaults().after(STAGE_MODELS, [prefix]))
 }
 ```
 
@@ -162,7 +162,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`go-orm` README](../go-orm/README.md) describes the core (the reader, the
-models and the ORMs' naming), the passes, and the example its extension
+models and the ORMs' naming), the stages, and the example its extension
 conformance test runs.
 
 ## Tests

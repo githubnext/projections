@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/go-public-api:
     library: [packages/extractors/sdk-go/publicapi, packages/extractors/sdk-go/goprogram]
     entry: [packages/extractors/go-public-api/src/lib.rs, packages/extractors/sdk-go/cmd/go-public-api/main.go]

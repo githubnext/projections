@@ -1,4 +1,4 @@
-use projections_extractor_drizzle::{PASS_ENTITIES, PASS_SCHEMA, Pass, Passes, defaults, extract, table_id};
+use projections_extractor_drizzle::{Pipeline, STAGE_ENTITIES, STAGE_SCHEMA, Stage, defaults, extract, table_id};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -29,8 +29,8 @@ fn snapshot() -> String {
     serde_json::to_string_pretty(&snapshot).unwrap()
 }
 
-fn soft_delete() -> Pass {
-    Pass::new("soft-delete", |database| {
+fn soft_delete() -> Stage {
+    Stage::new("soft-delete", |database| {
         let marked: Vec<String> = database
             .schema
             .tables
@@ -49,7 +49,7 @@ fn soft_delete() -> Pass {
     })
 }
 
-fn extraction(passes: Passes) -> anyhow::Result<Value> {
+fn extraction(pipeline: Pipeline) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     let write = |path: &str, text: &str| {
         let path = root.path().join(path);
@@ -67,7 +67,7 @@ fn extraction(passes: Passes) -> anyhow::Result<Value> {
     write("drizzle/20250101000000_init/snapshot.json", &snapshot());
     let definition = json!({"id": "schema", "extractor": "drizzle-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes))
+    testing::extract(&cx, |cx| extract(cx, pipeline))
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
@@ -82,7 +82,7 @@ fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
 #[test]
 fn soft_delete_pass_marks_only_tables_with_deleted_at() {
     let built_in = extraction(defaults()).unwrap();
-    let extended = extraction(defaults().after(PASS_ENTITIES, [soft_delete()])).unwrap();
+    let extended = extraction(defaults().after(STAGE_ENTITIES, [soft_delete()])).unwrap();
 
     assert_eq!(entity(&extended, "table:public/members")["data"]["softDelete"], true);
     assert!(entity(&extended, "table:public/posts")["data"].get("softDelete").is_none());
@@ -101,11 +101,11 @@ fn soft_delete_pass_marks_only_tables_with_deleted_at() {
 
 #[test]
 fn a_schema_pass_can_hide_a_table() {
-    let hide = Pass::new("hide-posts", |database| {
+    let hide = Stage::new("hide-posts", |database| {
         database.schema.tables.retain(|table| table.name != "posts");
         Ok(())
     });
-    let extraction = extraction(defaults().after(PASS_SCHEMA, [hide])).unwrap();
+    let extraction = extraction(defaults().after(STAGE_SCHEMA, [hide])).unwrap();
     let tables: Vec<&Value> = extraction["entities"]
         .as_array()
         .unwrap()
@@ -118,24 +118,27 @@ fn a_schema_pass_can_hide_a_table() {
 
 #[test]
 fn a_missing_pass_reports_the_available_names() {
-    let error = extraction(defaults().after("no-such-pass", [soft_delete()]))
+    let error = extraction(defaults().after("no-such-stage", [soft_delete()]))
         .unwrap_err()
         .to_string();
-    assert!(error.contains("`no-such-pass`"), "{error}");
-    assert!(error.contains("files, rows, schema, entities"), "{error}");
+    assert!(error.contains("`no-such-stage`"), "{error}");
+    assert!(
+        error.contains("drizzle-schema/files, drizzle-schema/rows, drizzle-schema/schema, drizzle-schema/entities"),
+        "{error}"
+    );
 }
 
 #[test]
 fn the_first_missing_pass_cannot_be_removed_or_masked_by_an_earlier_pass() {
-    let mut passes = defaults()
+    let mut pipeline = defaults()
         .replace("unknown", soft_delete())
         .without("missing unknown")
         .before("also-unknown", []);
-    passes.0.insert(0, Pass::new("first", |_| panic!("unexpected pass execution")));
+    pipeline.0.insert(0, Stage::new("first", |_| panic!("unexpected stage execution")));
 
-    let error = passes.check().unwrap_err().to_string();
+    let error = pipeline.check().unwrap_err().to_string();
     assert!(error.contains("in place of `unknown`"), "{error}");
-    assert_eq!(extraction(passes).unwrap_err().to_string(), error);
+    assert_eq!(extraction(pipeline).unwrap_err().to_string(), error);
 }
 
 #[test]

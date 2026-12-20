@@ -70,6 +70,31 @@ public sealed class PathsTests : IDisposable
     }
 
     [Fact]
+    public void ARegularFilesLengthIsReadWithoutFollowingASymlinkOrWaitingOnAPipe()
+    {
+        Write("results.json", new string('x', 42));
+        Directory.CreateDirectory(Path.Join(root, "folder"));
+
+        Assert.Equal(42, RepositoryPaths.RegularFileLength(Path.Join(root, "results.json")));
+        Assert.Null(RepositoryPaths.RegularFileLength(Path.Join(root, "results.json") + "\0/missing"));
+        Assert.Null(RepositoryPaths.RegularFileLength(Path.Join(root, "folder")));
+        Assert.Null(RepositoryPaths.RegularFileLength(Path.Join(root, "missing.json")));
+        if (!OperatingSystem.IsWindows())
+        {
+            using (var mkfifo = System.Diagnostics.Process.Start("mkfifo", Path.Join(root, "pipe")))
+            {
+                mkfifo.WaitForExit();
+            }
+
+            Assert.Null(RepositoryPaths.RegularFileLength(Path.Join(root, "pipe")));
+        }
+
+        // Last: a system that doesn't let the tests create symlinks skips the rest.
+        Symlink("link.json", Path.Join(root, "results.json"));
+        Assert.Null(RepositoryPaths.RegularFileLength(Path.Join(root, "link.json")));
+    }
+
+    [Fact]
     public void AFileIsReadWithinItsBound()
     {
         Write("big.txt", new string('x', 100));
@@ -248,5 +273,28 @@ public sealed class PathsTests : IDisposable
             {"protocolVersion": 0, "projection": {"id": "p", "definition": {"id": "p"}},
              "repository": {{{JsonSerializer.Serialize(fields)}}}, "capabilities": {"trusted": false, "network": false}}
             """)!;
+    }
+
+    [Fact]
+    public void AFileTheRunnerStillHoldsOpenForWritingIsRead()
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"projections-files-{Guid.NewGuid():N}.json");
+        try
+        {
+            // As the runner holds its temporary files open while the extractor runs.
+            using var held = new FileStream(file, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+            held.Write("[\"a.cs\"]"u8);
+            held.Flush();
+
+            Assert.Equal("[\"a.cs\"]"u8.ToArray(), SharedFile.ReadAllBytes(file));
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.Throws<IOException>(() => File.ReadAllBytes(file));
+            }
+        }
+        finally
+        {
+            File.Delete(file);
+        }
     }
 }

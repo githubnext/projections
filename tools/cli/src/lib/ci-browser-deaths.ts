@@ -2,8 +2,9 @@
 // process dies mid-test, Playwright fails the request in flight with "Target page, context or browser has been closed",
 // whatever killed it: the kernel's OOM killer, a crash in WebKit, or WebKit terminating it itself (over a memory limit,
 // unresponsive). Only the runner knows which, so a failed Linux browser job reads the kernel's log and WebKit's own
-// release log (journald) and says what each reports, with the runner's memory at its lowest, before the runner goes.
-import {browserDeathLinesShown} from '../constants.ts'
+// release log (journald) and says what each reports, with the runner's memory at its lowest, before the runner goes. A
+// macOS job samples its memory too (macMemory, largestProcesses), though it reads neither log.
+import {browserDeathLinesShown, bytesPerKibibyte} from '../constants.ts'
 import {arrayOf, isNumber, isString, parseJson, shape} from './guards.ts'
 
 /** The runner's memory at one moment, and its largest processes then. */
@@ -21,6 +22,36 @@ const isSample = shape({
   totalMb: isNumber,
   largest: arrayOf(shape({pid: isNumber, name: isString, rssMb: isNumber})),
 })
+
+/** The page counts `vm_stat` prints on macOS that the system can hand to a process now: free, inactive and speculative. */
+const reclaimablePages = ['Pages free', 'Pages inactive', 'Pages speculative']
+
+/**
+ * The runner's memory from macOS's `vm_stat` (pages, with the page size in its heading) and `sysctl -n hw.memsize` (its
+ * total, in bytes), in MiB: what is available is the free, inactive and speculative pages, as the system reclaims them
+ * without paging out.
+ */
+export function macMemory(vmStat: string, totalBytes: number): Pick<MemorySample, 'availableMb' | 'totalMb'> {
+  const pageSize = Number(/page size of (\d+) bytes/u.exec(vmStat)?.[1] ?? Number.NaN)
+  const pages = new Map([...vmStat.matchAll(/^([^:\n]+):\s+(\d+)\.?$/gmu)].map(([, name, count]) => [name?.trim() ?? '', Number(count)]))
+  const available = reclaimablePages.reduce((sum, name) => sum + (pages.get(name) ?? 0), 0) * pageSize
+  const mebibytes = (bytes: number) => Math.round(bytes / bytesPerKibibyte / bytesPerKibibyte)
+  return {availableMb: Number.isFinite(available) ? mebibytes(available) : 0, totalMb: mebibytes(totalBytes)}
+}
+
+/** The `count` largest processes by resident memory, from `ps -axo pid=,rss=,comm=` (resident memory in KiB). */
+export function largestProcesses(ps: string, count: number): MemorySample['largest'] {
+  return ps
+    .split('\n')
+    .flatMap(line => {
+      const [, pid, rss, name] = /^\s*(\d+)\s+(\d+)\s+(\S.*)$/u.exec(line) ?? []
+      return pid && rss && name
+        ? [{pid: Number(pid), name: name.split('/').at(-1) ?? name, rssMb: Math.round(Number(rss) / bytesPerKibibyte)}]
+        : []
+    })
+    .toSorted((a, b) => b.rssMb - a.rssMb)
+    .slice(0, count)
+}
 
 /**
  * Kernel lines that say a process died or was killed: the OOM killer's verdict and its `oom-kill:` summary, a

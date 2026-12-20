@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/workspace-dependencies:
     library: [packages/extractors/node-workspace]
     entry: [packages/extractors/workspace-dependencies/src/lib.rs]

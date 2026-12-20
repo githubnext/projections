@@ -8,7 +8,7 @@ import {spawnSync} from 'node:child_process'
 import {appendFileSync, existsSync, mkdtempSync, readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {misses} from '../cli/src/lib/ci-miss.ts'
+import {misses, savedPlan} from '../cli/src/lib/ci-miss.ts'
 
 const {GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: run, GITHUB_SHA: sha} = process.env
 const workflow = process.env.WORKFLOW ?? 'Projections'
@@ -40,7 +40,7 @@ function plan() {
   if (!existsSync(file)) return (notes.push(`#${pr.number}'s ci-plan artifact has no ci-plan.json.`), undefined)
   const saved = JSON.parse(readFileSync(file, 'utf8'))
   notes.push(`The plan of #${pr.number} (run ${last.id}).`)
-  return {gated: [...Object.keys(saved.plan.jobs), 'browser', 'browser-macos'], checks: saved.checks.map(check => check.check)}
+  return savedPlan(saved)
 }
 
 /** The parent commit's run on main: each job's conclusion by name. */

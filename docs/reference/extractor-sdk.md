@@ -243,6 +243,14 @@ pub const EXTRACTION_UNKNOWN_FIELD: &str = "An extraction has no field {field}; 
 
 Said when the extraction has a field the protocol does not define.
 
+### `contract::messages::EXTRACTOR_FAILED`
+
+```rust
+pub const EXTRACTOR_FAILED: &str = "The extractor failed"
+```
+
+Said when an extractor ends with an error that says nothing, which its failure report names.
+
 ### `contract::messages::FAIL_NEEDS_SUMMARY`
 
 ```rust
@@ -331,22 +339,6 @@ pub const NUMBER_NOT_FINITE: &str = "JSON numbers are finite, not {value}"
 
 Said when a value to write as JSON holds a number JSON cannot hold.
 
-### `contract::messages::PASS_DUPLICATE`
-
-```rust
-pub const PASS_DUPLICATE: &str = "the composition has two passes named `{name}`; its passes are {passes}"
-```
-
-Said when a composition has two passes with one name.
-
-### `contract::messages::PASS_MISSING`
-
-```rust
-pub const PASS_MISSING: &str = "the composition was to run a pass {place} `{name}`, which it doesn't have; its passes are {passes}"
-```
-
-Said when a composition puts a pass before, after or in place of one it doesn't have, or removes one it doesn't have.
-
 ### `contract::messages::REQUEST_NO_PROTOCOL_VERSION`
 
 ```rust
@@ -394,6 +386,22 @@ pub const SCHEMA_NOT_DOMAIN: &str = "schema must name a domain schema, such as {
 ```
 
 Said when the extraction names something other than a domain schema.
+
+### `contract::messages::STAGE_DUPLICATE`
+
+```rust
+pub const STAGE_DUPLICATE: &str = "the pipeline has two stages named `{name}`; its stages are {stages}"
+```
+
+Said when a pipeline has two stages with one name.
+
+### `contract::messages::STAGE_MISSING`
+
+```rust
+pub const STAGE_MISSING: &str = "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}"
+```
+
+Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have.
 
 ### `contract::messages::SUBJECT_ABSENT_WITH_ITEMS`
 
@@ -452,6 +460,18 @@ pub const TOOLCHAIN_CACHES: &str = "PROJECTIONS_TOOLCHAIN_CACHES"
 
 The variable in which the runner lists, comma-separated, the toolchain cache variables it pointed at caches
 Projections keeps (`GOCACHE,GOMODCACHE`), so an extractor can tell them from a cache the user set and granted.
+
+### `WINDOWS_BASE`
+
+```rust
+pub const WINDOWS_BASE: [&str; 18] = _
+```
+
+Windows' machine-wide locations and settings, which the runner gives every
+extractor on Windows as it gives `SystemRoot`, and the empty stand-ins for the
+user's data folders (`APPDATA`, `LOCALAPPDATA`) it gives one unless the
+definition grants the real ones. A tool's base environment passes on those the
+extractor received.
 
 ## Functions
 
@@ -697,6 +717,18 @@ fn main() -> std::process::ExitCode {
     })
 }
 ```
+
+A failure's summary is only the SDK's words unless you report it with `crate::fail`
+(`Summaries::Sdk`); `main_with` can share the error's messages instead.
+
+### `main_with`
+
+```rust
+pub fn main_with(summaries: Summaries, extractor: &str, collect: impl FnOnce(&Context) -> Result<Value>) -> ExitCode
+```
+
+`main`, its failure's summary as `summaries` says: `Summaries::Messages` designates the error's messages for
+output, and you then keep them free of tool output and secrets.
 
 ### `normalize_extraction`
 
@@ -1130,6 +1162,14 @@ pub fn serve(context: Result<Context>, collect: impl FnOnce(&Context) -> Result<
 `main` for a context the caller prepared, for example with its helper
 directory.
 
+### `serve_with`
+
+```rust
+pub fn serve_with(summaries: Summaries, context: Result<Context>, collect: impl FnOnce(&Context) -> Result<Value>) -> ExitCode
+```
+
+`serve`, its failure's summary as `summaries` says (`main_with`).
+
 ### `sha256`
 
 ```rust
@@ -1318,6 +1358,7 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | `EXTENSION_LOST_ITEM` | `pub const EXTENSION_LOST_ITEM: &str = "The extension lost built-in item {id}"` | Said when an extension's extraction lacks an item the built-in's has. |
 | `EXTENSION_NOT_DETERMINISTIC` | `pub const EXTENSION_NOT_DETERMINISTIC: &str = "The extension is not deterministic"` | Said when an extension draws another extraction when run again on the same input. |
 | `EXTRACTION_UNKNOWN_FIELD` | `pub const EXTRACTION_UNKNOWN_FIELD: &str = "An extraction has no field {field}; besides its entities and relationships it may have {fields}"` | Said when the extraction has a field the protocol does not define. |
+| `EXTRACTOR_FAILED` | `pub const EXTRACTOR_FAILED: &str = "The extractor failed"` | Said when an extractor ends with an error that says nothing, which its failure report names. |
 | `FAIL_NEEDS_SUMMARY` | `pub const FAIL_NEEDS_SUMMARY: &str = "{function} needs a summary, a nonempty string, not {summary}"` | Said when a failure's summary is not a nonempty string. |
 | `FILE_LIST_NOT_PATHS` | `pub const FILE_LIST_NOT_PATHS: &str = "The revision's file list {file} is not an array of paths"` | Said when the runner's listing of the revision's files is not a JSON array of strings. |
 | `ITEM_ID_NOT_STRING` | `pub const ITEM_ID_NOT_STRING: &str = "{item}'s id must be a nonempty string, not {id}"` | Said when an item's ID is not a nonempty string. |
@@ -1329,14 +1370,14 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | `NO_REQUEST` | `pub const NO_REQUEST: &str = "No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in"` | Said when stdin is a terminal, so no runner sent a request. |
 | `NO_ROOT` | `pub const NO_ROOT: &str = "This request has no repository.root, so the extractor can't read the examined revision"` | Said when the request has no repository root to read files from. |
 | `NUMBER_NOT_FINITE` | `pub const NUMBER_NOT_FINITE: &str = "JSON numbers are finite, not {value}"` | Said when a value to write as JSON holds a number JSON cannot hold. |
-| `PASS_DUPLICATE` | `` pub const PASS_DUPLICATE: &str = "the composition has two passes named `{name}`; its passes are {passes}" `` | Said when a composition has two passes with one name. |
-| `PASS_MISSING` | `` pub const PASS_MISSING: &str = "the composition was to run a pass {place} `{name}`, which it doesn't have; its passes are {passes}" `` | Said when a composition puts a pass before, after or in place of one it doesn't have, or removes one it doesn't have. |
 | `REQUEST_NO_PROTOCOL_VERSION` | `pub const REQUEST_NO_PROTOCOL_VERSION: &str = "The extractor request has no protocolVersion; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"` | Said when the request has no protocol version. |
 | `REQUEST_NOT_JSON` | `pub const REQUEST_NOT_JSON: &str = "The extractor request on stdin is not JSON: {error}"` | Said when the request is not JSON. |
 | `REQUEST_NOT_OBJECT` | `pub const REQUEST_NOT_OBJECT: &str = "The extractor request on stdin is not a JSON object"` | Said when the request is JSON but not an object. |
 | `REQUEST_PROTOCOL_VERSION` | `pub const REQUEST_PROTOCOL_VERSION: &str = "The extractor request has protocolVersion {version}; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"` | Said when the request speaks another protocol version. |
 | `RESULT_WRITTEN_TWICE` | `pub const RESULT_WRITTEN_TWICE: &str = "{function} already wrote this extractor's extraction; call it once, with everything"` | Said when the extraction was written a second time. |
 | `SCHEMA_NOT_DOMAIN` | `pub const SCHEMA_NOT_DOMAIN: &str = "schema must name a domain schema, such as {defaultSchema}, not {schema}"` | Said when the extraction names something other than a domain schema. |
+| `STAGE_DUPLICATE` | `` pub const STAGE_DUPLICATE: &str = "the pipeline has two stages named `{name}`; its stages are {stages}" `` | Said when a pipeline has two stages with one name. |
+| `STAGE_MISSING` | `` pub const STAGE_MISSING: &str = "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}" `` | Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have. |
 | `SUBJECT_ABSENT_WITH_ITEMS` | `pub const SUBJECT_ABSENT_WITH_ITEMS: &str = "None of the extractor's subject exists at the revision ({missing}), but its extraction has items; return none when its subject is absent"` | Said when no subject anchor exists, and the extraction has items. |
 | `TOKENS_NEED_ESTIMATOR` | `pub const TOKENS_NEED_ESTIMATOR: &str = "{function} needs the definition to name a token estimator: add \"tokens\": {\"estimator\": \"1\"} to it"` | Said when tokens were estimated with the definition's estimator, and the definition names none. |
 
@@ -1494,20 +1535,20 @@ pub use projections_extractor_sdk::contract::MAX_WARNINGS;
 
 The most warnings one extraction reports; the rest are dropped.
 
-### `passes`
+### `pipeline`
 
 ```rust
-pub mod passes
+pub mod pipeline
 ```
 
-Passes: the named steps a composable built-in runs over its state, and the operations an extension composes them
-with ([the pass contract](https://github.com/githubnext/projections/blob/main/docs/design/extractor-passes.md)). A
-library names its state's `State` family and its `defaults()`; an extension is the defaults with passes of its own
+Pipelines: the named stages a composable built-in runs over its state, and the operations an extension composes them
+with ([the stage contract](https://github.com/githubnext/projections/blob/main/docs/design/extractor-stages.md)). A
+library names its state's `State` family and its `defaults()`; an extension is the defaults with stages of its own
 put before or after a named one, one replaced or one removed. A state that borrows (the extractor's context, say)
 is a family over that borrow, so one composition runs over any of them:
 
 ```rust
-use projections_extractor_sdk::passes::{self, State};
+use projections_extractor_sdk::pipeline::{self, State};
 
 pub struct Database<'c> {
     pub files: &'c [String],
@@ -1520,28 +1561,32 @@ impl State for Databases {
     type At<'c> = Database<'c>;
 }
 
-pub type Pass = passes::Pass<Databases>;
-pub type Passes = passes::Passes<Databases>;
+pub type Stage = pipeline::Stage<Databases>;
+pub type Pipeline = pipeline::Pipeline<Databases>;
 
-pub fn defaults() -> Passes {
-    Passes::from(vec![Pass::new("tables", |database| {
+pub fn defaults() -> Pipeline {
+    Pipeline::from(vec![Stage::new("tables", |database| {
         database.tables = database.files.len();
         Ok(())
     })])
 }
 ```
 
-A state that borrows nothing is `Plain`: `passes::Passes<Plain<Schema>>`.
+A state that borrows nothing is `Plain`: `pipeline::Pipeline<Plain<Schema>>`.
 
-A composition that names a pass it doesn't have, or has two passes with one name, fails when it is checked or run,
-before any pass runs, with the first such failure: so an earlier pass's error can't hide it.
+The state is the pipeline's context, as other languages' SDKs call it (TypeScript's and Go's `Context`). Here it is
+each library's own type, and `State` names its family: `Context` is already this crate's extractor context
+([`Context`](crate::Context)), which a library's state usually borrows.
+
+A composition that names a stage it doesn't have, or has two stages with one name, fails when it is checked or run,
+before any stage runs, with the first such failure: so an earlier stage's error can't hide it.
 
 | Member | Signature | Description |
 |---|---|---|
-| `Pass` | `pub struct Pass<S: State> { .. }` | One named step of a composition. |
-| `Passes` | `pub struct Passes<S: State>(pub Vec<Pass<S>>)` | An ordered composition. Its passes are public, so a library can build one from a list; `Passes::check` still finds two passes with one name among them. |
+| `Pipeline` | `pub struct Pipeline<S: State>(pub Vec<Stage<S>>)` | An ordered list of stages that share a context. Its stages are public; `Pipeline::check` still finds two stages with one name among them. |
 | `Plain` | `pub struct Plain<T>(_)` | The family of a state that borrows nothing: `T` itself. |
-| `State` | `pub trait State` | The states a composition's passes run over: one type for each lifetime its state borrows for (`At<'c>`), so a pass written once runs over the state of any run. |
+| `Stage` | `pub struct Stage<S: State> { .. }` | One named step of a pipeline. |
+| `State` | `pub trait State` | The states a composition's stages run over: one type for each lifetime its state borrows for (`At<'c>`), so a stage written once runs over the state of any run. |
 
 ### `PROTOCOL_VERSION`
 
@@ -1723,14 +1768,14 @@ links, only the columns their tables have.
 | `has_column` | `fn has_column(&self, name: &str) -> bool;` | Whether the table has a column named `name`. |
 | `id` | `fn id(&self) -> &str;` | The table's item ID. |
 
-### `passes::State`
+### `pipeline::State`
 
 ```rust
 pub trait State
 ```
 
-The states a composition's passes run over: one type for each lifetime its state borrows for (`At<'c>`), so a
-pass written once runs over the state of any run.
+The states a composition's stages run over: one type for each lifetime its state borrows for (`At<'c>`), so a
+stage written once runs over the state of any run.
 
 | Member | Signature | Description |
 |---|---|---|
@@ -1806,7 +1851,7 @@ same whoever starts it.
 | `diagnostics` | `pub fn diagnostics(&self) -> String` | The diagnostics recorded so far: their last 32 KiB. |
 | `directory` | `pub fn directory(&self) -> Option<&Path>` | The project's directory, or `None` when the revision is read from Git objects. |
 | `entry` | `pub fn entry(&self, relative: &str) -> Result<FileEntry>` | One of the revision's files: whether it is a symlink, and its size. |
-| `environment` | `pub fn environment(&self, names: &[String]) -> BTreeMap<String, String>` | The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, and the temporary directory the runner gives the extractor in `TMPDIR`, `TMP` and `TEMP`) plus each of `names` this process received. |
+| `environment` | `pub fn environment(&self, names: &[String]) -> BTreeMap<String, String>` | The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, the temporary directory the runner gives the extractor in `TMPDIR`, `TMP` and `TEMP`, and on Windows the machine's locations and the user folders' stand-ins in `crate::WINDOWS_BASE`) plus each of `names` this process received. |
 | `estimate_tokens` | `pub fn estimate_tokens(&self, text: &str, family: Option<&str>) -> Result<Estimate>` | Estimates how many tokens a language model counts in `text`, with the estimator version and family the definition's `tokens` names (`family` overrides its family). A definition without `tokens` is an error: the version is never implicit, so an extraction's estimates are the same in every release. |
 | `exists` | `pub fn exists(&self, relative: &str) -> Result<bool>` | Whether `relative` is a file or directory of the examined revision: one of its files, or a directory some file is inside. A path Git ignores in a checkout isn't part of the revision. |
 | `extractor` | `pub fn extractor(&self) -> &str` | The name of the extractor this process runs. |
@@ -1838,8 +1883,8 @@ same whoever starts it.
 | `scope` | `pub fn scope(&self) -> Option<&[String]>` | The declared scope, when the runner enforces one: repository-relative files and directories. Files outside it aren't listed and can't be read. |
 | `subject_exists` | `pub fn subject_exists(&self, relative: &str) -> Result<bool>` | Whether `relative`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), exists at the examined revision. One that doesn't is recorded as a missing input, as `Context::input_exists` records it; when every anchor checked is missing, `Context::finish` marks the extraction absent, and present when any exists. Check auxiliary inputs, whose absence leaves the subject in place, with `Context::input_exists`. |
 | `subject_found` | `pub fn subject_found(&self, anchor: &str, exists: bool)` | Records `anchor`, an anchor of the subject the extractor checked itself (with matching rules neither `Context::subject_exists` nor `Context::subject_matches` has, such as Node's subpath patterns), as they record theirs: as a missing input when it doesn't `exist`, and toward the extraction's `presence` (`Context::finish`). Check that `anchor` is one the extractor may read first, as they do. |
-| `subject_matches` | `pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool>` | `Context::subject_exists` for a glob anchor (in the grammar of `crate::glob`): whether it matches one of `files`, as the extractor lists them. One that matches none is recorded as a missing input. |
-| `subject_matches_any` | `pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool>` | `Context::subject_matches` for alternative globs an extractor discovers its subject with when its inputs don't name it, such as `**/*.csproj` and `**/*.fsproj`: whether any matches one of `files`. Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches, every one is. |
+| `subject_matches` | `pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool>` | `Context::subject_exists` for a glob anchor (in the grammar of `crate::glob`): whether it matches one of `files`, as the extractor lists them. One that matches none is recorded as a missing input. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
+| `subject_matches_any` | `pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool>` | `Context::subject_matches` for alternative globs an extractor discovers its subject with when its inputs don't name it, such as `**/*.csproj` and `**/*.fsproj`: whether any matches one of `files`. Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches, every one is. An alternative without a wildcard outside a declared scope isn't one this extractor can check, so it is left out, and it is an error only when every one is. |
 | `trusted` | `pub fn trusted(&self) -> bool` | Whether the invocation explicitly trusts repository code and ecosystem tools. |
 | `upstream` | `pub fn upstream(&self, name: &str) -> Option<&Value>` | The extraction of the upstream built-in the definition's `extractor.upstream` names `name`, normalized, of the same revision. |
 | `warn` | `pub fn warn(&self, warning: Diagnostic)` | Reports `warning` about the examined revision without failing: written with the extraction (or its failure report) as one of its `warnings`, which the runner records among the saved extraction's limitations, and on stderr. At most `crate::MAX_WARNINGS` are kept. |
@@ -2024,7 +2069,8 @@ it knows where. Return it with `fail`; `crate::serve` writes it as the failure r
 | `first` | `pub first: Option<Diagnostic>` |  |
 | `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. |
 | `json` | `pub fn json(&self) -> Value` | Its JSON, the failure report's `failure`. |
-| `of` | `pub fn of(error: &Error) -> Self` | The failure `error` reports: the `Failed` in its chain, else one whose summary is the chain's own messages, where a tool that failed (`crate::Failure`) says only that it failed, not what it wrote, which stays on stderr. |
+| `of` | `pub fn of(error: &Error) -> Self` | The failure `error` reports, sharing its messages (`Summaries::Messages`): the `Failed` in its chain, else one whose summary is the chain's own messages, where a tool that failed (`crate::Failure`) says only that it failed, not what it wrote, which stays on stderr. Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words. |
+| `summarized` | `pub fn summarized(error: &Error, summaries: Summaries) -> Self` | The failure `error` reports, its summary as `summaries` says: the `Failed` in its chain whichever it is. |
 | `summary` | `pub summary: String` |  |
 
 ### `Failure`
@@ -2119,47 +2165,47 @@ Captured output of a completed tool process.
 | `stderr` | `pub stderr: String` |  |
 | `stdout` | `pub stdout: String` |  |
 
-### `passes::Pass`
+### `pipeline::Pipeline`
 
 ```rust
-pub struct Pass<S: State> { .. }
+pub struct Pipeline<S: State>(pub Vec<Stage<S>>)
 ```
 
-One named step of a composition.
+An ordered list of stages that share a context. Its stages are public; `Pipeline::check` still
+finds two stages with one name among them.
 
 | Member | Signature | Description |
 |---|---|---|
-| `name` | `pub name: String` |  |
-| `new` | `pub fn new(name: &str, run: impl Fn(&mut <S as State>::At) -> Result<()> + 'static) -> Self` | A pass named `name` that runs `run`. Name it through the library's alias (`Pass::new`), which fixes the state, so a closure's parameter needs no type. |
-| `run` | `pub fn run(&self, state: &mut <S as State>::At) -> Result<()>` | Runs it over `state`. Its failure is the extraction's, as it is: an option that isn't valid says so. |
+| `0` | `0: Vec<Stage<S>>` |  |
+| `after` | `pub fn after(self, name: &str, add: impl IntoIterator<Item = Stage<S>>) -> Self` | These stages with `add` inserted after the one named `name`. Without one, the composition fails when it runs. |
+| `before` | `pub fn before(self, name: &str, add: impl IntoIterator<Item = Stage<S>>) -> Self` | These stages with `add` inserted before the one named `name`. Without one, the composition fails when it runs, naming the stages it has. |
+| `check` | `pub fn check(&self) -> Result<()>` | Fails, saying what's wrong, when the composition names a stage it doesn't have or has two stages with one name: an extraction checks it before it reads anything, so no other failure comes first. |
+| `names` | `pub fn names(&self) -> Vec<&str>` | The stages' names, in the order they run. |
+| `replace` | `pub fn replace(self, name: &str, with: Stage<S>) -> Self` | These stages with the one named `name` replaced by `with`. Without one, the composition fails when it runs. |
+| `run` | `pub fn run(&self, state: &mut <S as State>::At) -> Result<()>` | Checks the composition (`Pipeline::check`), then runs each stage over `state`, in order. |
+| `without` | `pub fn without(self, name: &str) -> Self` | These stages without the one named `name`. Without one, the composition fails when it runs. Two stages with one name already fail it, whichever this removes. |
 
-### `passes::Passes`
-
-```rust
-pub struct Passes<S: State>(pub Vec<Pass<S>>)
-```
-
-An ordered composition. Its passes are public, so a library can build one from a list; `Passes::check` still
-finds two passes with one name among them.
-
-| Member | Signature | Description |
-|---|---|---|
-| `0` | `0: Vec<Pass<S>>` |  |
-| `after` | `pub fn after(self, name: &str, add: impl IntoIterator<Item = Pass<S>>) -> Self` | These passes with `add` inserted after the one named `name`. Without one, the composition fails when it runs. |
-| `before` | `pub fn before(self, name: &str, add: impl IntoIterator<Item = Pass<S>>) -> Self` | These passes with `add` inserted before the one named `name`. Without one, the composition fails when it runs, naming the passes it has. |
-| `check` | `pub fn check(&self) -> Result<()>` | Fails, saying what's wrong, when the composition names a pass it doesn't have or has two passes with one name: an extraction checks it before it reads anything, so no other failure comes first. |
-| `names` | `pub fn names(&self) -> Vec<&str>` | The passes' names, in the order they run. |
-| `replace` | `pub fn replace(self, name: &str, with: Pass<S>) -> Self` | These passes with the one named `name` replaced by `with`. Without one, the composition fails when it runs. |
-| `run` | `pub fn run(&self, state: &mut <S as State>::At) -> Result<()>` | Checks the composition (`Passes::check`), then runs each pass over `state`, in order. |
-| `without` | `pub fn without(self, name: &str) -> Self` | These passes without the one named `name`. Without one, the composition fails when it runs. Two passes with one name already fail it, whichever this removes. |
-
-### `passes::Plain`
+### `pipeline::Plain`
 
 ```rust
 pub struct Plain<T>(_)
 ```
 
 The family of a state that borrows nothing: `T` itself.
+
+### `pipeline::Stage`
+
+```rust
+pub struct Stage<S: State> { .. }
+```
+
+One named step of a pipeline.
+
+| Member | Signature | Description |
+|---|---|---|
+| `name` | `pub name: String` |  |
+| `new` | `pub fn new(name: &str, run: impl Fn(&mut <S as State>::At) -> Result<()> + 'static) -> Self` | A stage named `name` that runs `run`. Name it through the library's alias (`Stage::new`), which fixes the state, so a closure's parameter needs no type. |
+| `run` | `pub fn run(&self, state: &mut <S as State>::At) -> Result<()>` | Runs it over `state`. Its failure is the extraction's, as it is: an option that isn't valid says so. |
 
 ### `Program`
 
@@ -2207,6 +2253,7 @@ One member of a union type.
 
 | Member | Signature | Description |
 |---|---|---|
+| `array` | `pub array: Option<String>` | The language's own array it is, as the compiler recognizes it, when its text writes it as one with its elements: `mutable` (TypeScript's `T[]`, written `Array<T>`) or `readonly` (`readonly T[]`, written `ReadonlyArray<T>`); absent for other types, including an array written by an alias's name and a type of the project's that has an array's name. |
 | `primitive` | `pub primitive: Option<String>` | The primitive it is, or a literal of it widens to, such as `string` or `undefined`; absent for other types. |
 | `text` | `pub text: String` | The constituent as the language writes it, such as `"low"`. |
 
@@ -2603,6 +2650,7 @@ Where the examined revision is and what it is.
 |---|---|---|
 | `build_outputs` | `pub build_outputs: Option<Vec<String>>` | Files under `root` that the definition's `execution.buildOutputs` matched, repository-relative: build output the revision doesn't track (Git may ignore them), which the extractor lists and reads with the revision's own files. Absent when the definition declares none. |
 | `checkout` | `pub checkout: Option<String>` | Where the repository's dependencies (such as `node_modules`) are installed for this run: the root itself in place or in a prepared workspace, or the user's checkout when a materialized revision borrows them; a nested project's are in its `project` directory there. Absent under container isolation and in `git-objects` mode. |
+| `declared_scope` | `pub declared_scope: Option<Vec<String>>` | The scope as the definition declares it (or its built-in's inputs imply it), repository-relative, with its globs as written rather than resolved against this revision: `scope` names only the paths a glob matches here. Present only when it holds a glob; otherwise it is `scope`. The SDKs check a subject anchor against both, so one a glob declares is absent at a revision without it rather than outside the scope. |
 | `files` | `pub files: Option<FileList>` | The examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list. |
 | `git` | `pub git: Option<GitObjects>` | In `git-objects` mode: the Git directory and the examined tree. |
 | `mode` | `pub mode: String` | How the revision is given: the user's checkout read in place, a reused workspace, a temporary materialization, or Git objects with nothing on disk. |
@@ -2692,6 +2740,21 @@ A private build directory, removed on drop.
 | `0` | `0: PathBuf` |  |
 | `new` | `pub fn new(base: &Path, kind: &str) -> Result<Self>` | A new directory in `base`. On Unix only its owner can enter it. |
 | `temporary` | `pub fn temporary(kind: &str) -> Result<Self>` | A new directory in the system's temporary directory, outside the examined revision: build output there never shows in the user's checkout, even when a stopped extraction can't remove it. |
+
+### `Summaries`
+
+```rust
+pub enum Summaries
+```
+
+What a failure report's summary shares of an error the extractor didn't report with `fail`
+(.decisions/0034-failure-summaries-are-the-sdks-words.md). Either way the whole error goes to stderr, the run's log,
+which the runner's summary points to.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Messages` | `Messages` | The error chain's messages, outermost first (`Failed::of`), with a tool's output from the SDK's runner still left out. Choosing it designates your errors' messages for output, shared beyond the run's log (a pull request comment, a CI artifact): you are responsible for none of them holding a tool's output or a secret. |
+| `Sdk` | `Sdk` | Only the SDK's own words: which tool its runner ran failed and how, else that the extractor failed. Report a reason you want shared with `fail`. |
 
 ### `TooMuchOutput`
 

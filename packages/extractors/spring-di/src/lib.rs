@@ -1,7 +1,7 @@
 //! Spring Boot beans and the dependencies the application's own bean factory
 //! resolves, read from the application context its main method builds.
 //!
-//! The built-in is composable (see docs/design/decomposable-built-ins.md):
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md):
 //! everything it extracts is the public `projections-extractor-spring-beans`
 //! library, and its extraction is that library's default composition,
 //! `extract(cx, defaults())`, as a custom extractor that composes its own
@@ -78,7 +78,7 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     }]
 }
 
-/// The default composition of the `spring-beans` library's passes.
+/// The default pipeline of the `spring-beans` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults())
 }

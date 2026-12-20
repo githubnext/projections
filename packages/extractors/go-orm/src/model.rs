@@ -62,7 +62,7 @@ pub struct Model {
     pub table: String,
     /// Whether a `TableName()` method names the table, rather than the ORM's naming.
     pub named: bool,
-    /// The table as its `TableName()` or the ORM's naming names it, before any pass renames it: a `<name>_id` column
+    /// The table as its `TableName()` or the ORM's naming names it, before any stage renames it: a `<name>_id` column
     /// is linked to the table by this name too, so a team's naming strategy keeps the foreign keys inferred.
     pub given: String,
     pub columns: Vec<Column>,

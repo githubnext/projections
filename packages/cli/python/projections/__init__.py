@@ -32,7 +32,7 @@ from ._extraction import extraction
 from ._files import _listed, _listed_before, _walk
 from ._messages import _quoted, _say
 from ._report import _warnings, fail, warn
-from ._subject import _anchor, _anchor_name, _glob
+from ._subject import _anchor, _anchor_name, _glob, _require_in_scope
 from ._tokens import TOKEN_ESTIMATORS, estimate_tokens
 
 __all__ = [
@@ -118,11 +118,7 @@ class Request(dict):
         absence leaves the subject in place this way.
         """
         name = _anchor_name(path)
-        # As the Rust SDK does, an anchor outside a declared scope is an error, not absence: the revision's files there aren't listed.
-        scope = self.repository.get("scope")
-        repository_path = f"{self.project}/{name}" if self.project else name
-        if name and scope is not None and not any(repository_path == entry or repository_path.startswith(entry + "/") for entry in scope):
-            raise ValueError(_say("anchor_outside_scope", anchor=_quoted(repository_path), scope=", ".join(scope)))
+        _require_in_scope(name, self.project, self.repository)
         files = self._listing()
         exists = not name or any(file == name or file.startswith(name + "/") for file in files)
         _anchor(name, exists)
@@ -130,8 +126,11 @@ class Request(dict):
 
     def subject_matches(self, pattern):
         """`subject_exists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
-        character) matches one of the project's `files()`. One that matches none is recorded as a missing input."""
+        character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a
+        path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
+        within the scope."""
         name = _anchor_name(pattern, glob=True)
+        _require_in_scope(name, self.project, self.repository, glob=True)
         expression = _glob(name)
         matches = any(expression.match(file) for file in self._listing())
         _anchor(name, matches)

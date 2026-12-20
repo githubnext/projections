@@ -77,7 +77,7 @@ impl Environment {
         run: impl Fn(&[Value]) -> Result<Value, String> + Send + Sync + 'static,
     ) -> Self {
         assert!(
-            !crate::check::known(name)
+            !crate::check::reserved(name)
                 && crate::library::function(name).is_none()
                 && !crate::macros::MACROS.contains(&name)
                 && !name.contains('.'),

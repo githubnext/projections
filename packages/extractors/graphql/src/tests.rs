@@ -308,15 +308,15 @@ fn a_block_string_of_many_blank_lines_is_trimmed_at_once() {
 }
 
 #[test]
-fn a_directive_definition_keeps_its_description_for_passes() {
+fn a_directive_definition_keeps_its_description_for_stages() {
     let (extraction, _) = extract(
         &[source(
             "schema.graphql",
             "\"Who may read it.\"\ndirective @auth on FIELD_DEFINITION",
         )],
         defaults().after(
-            PASS_DIRECTIVES,
-            [Pass::new("check", |api| {
+            STAGE_DIRECTIVES,
+            [Stage::new("check", |api| {
                 let declaration = api.declaration("directive:auth").unwrap();
                 anyhow::ensure!(declaration.description.as_deref() == Some("Who may read it."));
                 Ok(())

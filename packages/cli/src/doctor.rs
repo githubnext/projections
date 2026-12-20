@@ -4,7 +4,7 @@
 //! SDKs it has), and never executes repository code, installs anything or
 //! changes files.
 
-use crate::{browser, dev_server, extractors, runtime::Runner, scaffold, workspace};
+use crate::{browser, extractors, runtime::Runner, workspace};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -16,6 +16,7 @@ mod paths;
 mod prepare;
 pub(crate) mod programs;
 pub(crate) mod python;
+mod renderer;
 pub(crate) mod toolchains;
 
 use lookup::find_program;
@@ -58,6 +59,7 @@ fn projection(
     ));
     items.extend(dotnet::need(root, &project, definition).map(|message| item("fail", ".NET SDK", message)));
     items.extend(dotnet::runtime_need(root, &project, definition).map(|message| item("fail", ".NET runtime", message)));
+    items.extend(dotnet::nuget_need(root, definition).map(|message| item("fail", "NuGet", message)));
     items.extend(python::need(root, &project, definition).map(|message| item("fail", "Python", message)));
     items.extend(lockfiles::unsupported(root, files, definition).map(|message| item("fail", "Lockfile", message)));
     items.extend(
@@ -65,14 +67,7 @@ fn projection(
             .into_iter()
             .map(|message| item("fail", "Extractor tools", message)),
     );
-    if let Some(bundle) = definition["renderer"]["bundle"].as_str() {
-        items.push(custom_renderer(root, definition, bundle));
-        if let Some(message) = renderer_package(root, definition) {
-            items.push(item("warn", "Renderer package", message));
-        }
-    } else if let Some(name) = definition["renderer"].as_str() {
-        items.push(item("pass", "Renderer", format!("Built-in renderer {name}")));
-    }
+    items.extend(renderer::items(root, definition));
     if let Some(builtin) = crate::artifact::definition_builtin(definition) {
         items.push(item("pass", "Comparator", format!("Built-in comparator {}", builtin.id)));
     } else if let Some(rules) = crate::artifact::custom_comparator(definition) {
@@ -167,52 +162,6 @@ fn extractor_program(root: &Path, program: &str) -> Result<PathBuf, String> {
     find_program(root, program).ok_or_else(|| {
         format!("{program} is not on PATH; the extractor runs with this project's own toolchain, which Projections never installs")
     })
-}
-
-/// Whether the custom renderer is built or its development server runs.
-fn custom_renderer(root: &Path, definition: &Value, bundle: &str) -> Value {
-    let directory = crate::project::renderer_bundle(definition)
-        .ok()
-        .flatten()
-        .map(|bundle| root.join(bundle));
-    let built = directory.is_some_and(|directory| directory.join("index.html").is_file() && directory.join("renderer.json").is_file());
-    let package = dev_server::package(root, definition);
-    let live = package.as_deref().and_then(dev_server::find);
-    match (built, &package, live) {
-        (_, _, Some((url, _))) => item(
-            "pass",
-            "Renderer",
-            format!("Custom renderer {bundle}; its development server runs at {url}"),
-        ),
-        (true, _, None) => item("pass", "Renderer", format!("Custom renderer {bundle}")),
-        (false, Some(package), None) => item(
-            "fail",
-            "Renderer",
-            format!(
-                "The custom renderer {bundle} isn't built: run npm install && npm run build in {}{}",
-                package.strip_prefix(root).unwrap_or(package).display(),
-                if find_program(root, "npm").is_none() {
-                    " (npm isn't on PATH: custom renderers are built with Node and npm)"
-                } else {
-                    ""
-                }
-            ),
-        ),
-        (false, None, None) => item(
-            "fail",
-            "Renderer",
-            format!("The custom renderer bundle {bundle} has no index.html and renderer.json"),
-        ),
-    }
-}
-
-/// Why the custom renderer's package needs updating: its
-/// `@githubnext/projections-sdk` is a `file:` path only this machine has, or
-/// isn't this CLI's version.
-fn renderer_package(root: &Path, definition: &Value) -> Option<String> {
-    let package = dev_server::package(root, definition)?;
-    let shown = package.strip_prefix(root).unwrap_or(&package).display().to_string();
-    scaffold::renderer_package_problems(&package, root, &shown)
 }
 
 /// The doctor report, as a `projections.doctor` document.

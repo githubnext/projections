@@ -118,11 +118,11 @@ internal sealed class ApplicationLoadContext : AssemblyLoadContext
     /// <summary>
     /// The load rule "an assembly only the application provides loads from the application", for the default context
     /// as well as this one. The default context, which the helper shares with the runtime winners, binds only the
-    /// runtime's assemblies. An application's startup that reads the types of every loaded assembly, as
-    /// assembly-scanning registration does, reaches the helper's own too, whose public API types reference Roslyn:
-    /// an application that carries Roslyn, or any other assembly the runtime lacks, gives the default context its
-    /// copy from this context (<see cref="HigherVersionWins"/>), so both share one. An assembly the runtime offers
-    /// stays the default context's to bind.
+    /// runtime's assemblies. An assembly the runtime lacks that the default context is asked for, which only the
+    /// application carries, comes from this context (<see cref="HigherVersionWins"/>), so both share one copy. An
+    /// assembly the runtime offers stays the default context's to bind. The helper's own types reference only the
+    /// runtime (its Roslyn code is <see cref="Constants.PublicApiAssembly"/>, which dotnet-di and efcore-schema never
+    /// load), so an application's startup that reads the types of every loaded assembly can read them too.
     /// </summary>
     /// <remarks>Handles <see cref="AssemblyLoadContext.Resolving"/> of <see cref="AssemblyLoadContext.Default"/>.</remarks>
     public Assembly? ProvideToDefault(AssemblyLoadContext context, AssemblyName name)

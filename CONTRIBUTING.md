@@ -83,7 +83,8 @@ them, so leave them unapproved—this repository intentionally configures no
 `allowScripts`.
 
 Formatting uses [oxfmt](https://oxc.rs/docs/guide/usage/formatter)
-(`.oxfmtrc.json`). Run `npm run format` before committing; `npm run check` runs
+(`.oxfmtrc.json`). Run `npm run format` before committing, never `npx prettier`,
+which applies its own defaults and rewrites whole files; `npm run check` runs
 `format:check`, and ESLint remains the only linter: strict and type-aware, run a
 workspace at a time after the build (see
 [linting](docs/maintainers/linting.md)).
@@ -333,39 +334,21 @@ repository.
 
 ## Invariants
 
-Every change must uphold these rules (`npm run tools -- context` prints them):
+First, the one every design must start from:
+**[extraction runs only on the repository owner's compute](.decisions/0001-extraction-on-owners-compute.md)**,
+their own machine or their own CI, because it runs the repository's code.
+Nothing Projections operates (hosted views, the website, any service, the pull
+request commenter) runs an extractor; they only read published artifacts.
 
-- One Rust semantic implementation (the Engine) serves both native and Wasm
-  hosts; never add a JavaScript semantic fallback.
-- Collection, acquisition, semantic processing (validation, matching, hashing),
-  and presentation remain separate.
-- Extractor toolchains are optional. A CI job projects only its own commit;
-  consumers render and compare its artifacts as data, never extracting another
-  commit or running repository extractors ([AGENTS.md](AGENTS.md#invariants)).
-- Browser-safe packages (schemas, renderers, host, host-vscode) never import
-  Node execution, authentication, extractors, or host-specific UI dependencies,
-  and nothing depends on a design system (`npm run check:boundaries`).
-- Workspaces depend strictly downward: schemas, Engine, renderer SDK, kit,
-  built-in renderers, hosts, Inspector, then the VS Code extension and CLI. A
-  workspace may only import first-party packages it declares, and never reach
-  into another workspace's shipped `src/` by path (see the layer table in
-  `.github/projections/workspace-dependencies/rules.yaml`).
-- First-party extractors, comparators and renderers use the same public SDKs as
-  anyone; [built-ins are decomposable](docs/design/decomposable-built-ins.md).
-- Lifecycles in the hosts and integrations are modeled as explicit state
-  machines (`packages/machine`), each backed by an `explore` test;
-  `npm run check:machines` keeps implicit state from creeping back in.
-- Recorded debt only steps down: a ceiling above what the code has fails
-  ([recorded debt](docs/maintainers/linting.md#recorded-debt)).
-- Generated files are never edited by hand; update their sources and regenerate
-  with `npm run tools -- generated`.
-- JSON Schemas evolve strictly additively within a major version.
-- Packages install through the committed `.npmrc` registry rather than directly
-  from the public npm registry.
-- A failing check is evidence to investigate, not a reason to loosen a deadline,
-  drop an assertion, or substitute a fixture.
-- Fixtures stay synthetic and reproducible, with no credentials, private source,
-  or machine state.
+Every change must uphold the repository's invariants. Each is a
+`kind: invariant` decision record in `.decisions/`;
+[its README](.decisions/README.md#invariants) lists them, and
+`npm run tools -- context` prints them. Generated files are never edited by
+hand: change their sources and regenerate them with
+`npm run tools -- generated`. Before feature work or a bug fix, run
+`npm run tools -- decisions --changed` (and `npm run tools -- decisions <topic>`
+for the area) and follow what it returns. When a decision changes, add a record
+that supersedes it in the same pull request.
 
 ## Package sources
 
@@ -454,8 +437,11 @@ proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
   [Dependency updates](#dependency-updates)). Because security updates have no
   cooldown, CI may need to wait up to a week before the proxy serves a brand-new
   fix.
-- **OSV** (`npm run check:advisories`, run in the weekly `advisories` job) scans
-  root lockfiles for any known advisory, including maintenance notices. See
+- **OSV** (`npm run check:advisories`, run in the `advisories` job nightly, on
+  `main` and on pull requests that change a dependency manifest or lockfile)
+  scans the locked npm, Cargo, NuGet, Go and Python dependencies for any known
+  advisory, including maintenance notices and ones dependency review lets
+  through. See
   [dependency advisories](docs/maintainers/dependency-advisories.md) for allowed
   exceptions and overrides patching transitive dependencies.
 

@@ -250,6 +250,12 @@ export interface RendererCapabilities {
    * closes `Change`, keeps working. Kit renderers declare it.
    */
   context?: boolean
+  /**
+   * Whether the renderer reads the comparison's `groups` (`Comparison.groups`), the changes it reads as one. Hosts strip
+   * `groups` from the comparison a renderer without it is sent, so a renderer that checks comparisons against an older
+   * schema, which closes `Comparison`, keeps working. Kit renderers declare it.
+   */
+  groups?: boolean
   /** Whether the renderer draws the host's `annotations` and reports `annotation` when one is activated. */
   annotations?: boolean
   /**

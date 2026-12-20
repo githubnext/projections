@@ -10,7 +10,7 @@ import {
   type RulesRuntime,
   type WithheldRenderer,
 } from '@githubnext/projections-host'
-import {type ExtractionDocument, type ProjectionEngine, rulesComparator} from '@githubnext/projections-schemas'
+import {customRendererPath, type ExtractionDocument, type ProjectionEngine, rulesComparator} from '@githubnext/projections-schemas'
 import {InspectorRequestError} from '../transport.js'
 import type {InspectorApi} from '../client/api.js'
 import type {PartOverrides} from '../parts/model.js'
@@ -121,11 +121,14 @@ export function useComparison({
       const source = chosen?.startsWith('custom:') ? chosen.slice('custom:'.length) : document.projection.id
       if (definitionPolicy(lists[ref], source).rendererRequiresTrust && !(authorized && trusted)) {
         return {
-          withheld: `The custom renderer ${document.projection.renderer.bundle} is repository code, so it runs only with trust, like an extractor that runs repository code. ${
+          withheld: `The custom renderer ${customRendererPath(document.projection.renderer)} is repository code, so it runs only with trust, like an extractor that runs repository code. ${
             authorized ? '' : "Trust the workspace (the runner's --trust) to run it."
           }`,
         }
       }
+      // Another revision's renderer that its package builds isn't built here: the built-in one draws, saying why.
+      const unavailable = definitionPolicy(lists[ref], source).rendererUnavailable
+      if (unavailable) return {withheld: `${unavailable}.`}
       // While the renderer's development server runs, the working tree's renderer comes from it.
       const development = ref === workingTree ? definitionPolicy(lists[ref], source).rendererDevServer : undefined
       // A built bundle reloads when its files change; a development server updates the frame itself.
@@ -139,7 +142,7 @@ export function useComparison({
           ? document.projection.title
           : lists[ref]?.definitions.find(definition => definition.id === source)?.title) ??
           '') ||
-        (document.projection.renderer.bundle.replace(/\/+$/u, '').split('/').at(-1) ?? '') ||
+        (customRendererPath(document.projection.renderer).replace(/\/+$/u, '').split('/').at(-1) ?? '') ||
         customManifest.title
       return customRenderer(
         {...customManifest, title},

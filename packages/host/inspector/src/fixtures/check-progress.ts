@@ -16,14 +16,15 @@ export interface CheckProgressRun {
  * time ran out, rather than losing them all.
  */
 export class CheckProgressTracker {
-  private progress: CheckProgress = {checks: 0, firstRenderMs: null, finished: [], running: null, done: true, error: null}
+  private progress: CheckProgress = {checks: 0, firstRenderMs: null, finished: [], times: [], running: null, done: true, error: null}
   /** When the latest run's running check started: each run keeps its own, so a replaced run's callbacks can't move it. */
   private runningSince = (): number => Date.now()
 
   /** Starts recording a new run of `checks` checks, forgetting the last. */
   start(checks: number): CheckProgressRun {
-    const progress: CheckProgress = {checks, firstRenderMs: null, finished: [], running: null, done: false, error: null}
-    let since = Date.now()
+    const progress: CheckProgress = {checks, firstRenderMs: null, finished: [], times: [], running: null, done: false, error: null}
+    const began = Date.now()
+    let since = began
     this.progress = progress
     this.runningSince = () => since
     return {
@@ -31,11 +32,12 @@ export class CheckProgressTracker {
         progress.firstRenderMs = durationMs
       },
       onStart: id => {
-        progress.running = {id, title: checkTitles[id], elapsedMs: 0}
         since = Date.now()
+        progress.running = {id, title: checkTitles[id], elapsedMs: 0, startMs: since - began}
       },
       onResult: result => {
         progress.finished.push(result)
+        progress.times.push({startMs: since - began, endMs: Date.now() - began})
         progress.running = null
       },
       end: error => {

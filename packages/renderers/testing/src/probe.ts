@@ -66,9 +66,23 @@ import {
   stageSurface,
   styleSystem,
   visibleEntities,
+  motionStart,
+  motionRead,
+  motionFrames,
+  motionStill,
 } from './measure.js'
-import type {ProbeCall, ProbeLayoutAnswer, ProbeLayoutRequest, SharedLayouts} from './types.js'
+import type {EntityLabels, ProbeCall, ProbeLayoutAnswer, ProbeLayoutRequest, SharedLayouts} from './types.js'
 import {alertLength} from './constants.js'
+
+/** The labels `statusText` is given (`EntityLabels`): each ID's strings, any other value or entry left out. */
+function entityLabels(args: unknown): EntityLabels {
+  if (typeof args !== 'object' || args === null) return {}
+  return Object.fromEntries(
+    Object.entries(args).flatMap(([id, labels]: [string, unknown]) =>
+      Array.isArray(labels) ? [[id, labels.filter((label): label is string => typeof label === 'string')]] : [],
+    ),
+  )
+}
 
 const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   samples: () => entitySamples(),
@@ -85,14 +99,14 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   clipping: () => clippedContent(),
   covered: () => coveredText(),
   identifiers: () => identifierFonts(),
-  statusText: () => entityTexts(),
+  statusText: args => entityTexts(document.body, entityLabels(args)),
   contentTop: () => contentTop(),
   opening: args => opening(document.body, Array.isArray(args) ? (args as string[]) : []),
   focus: args => focusFailures(String(args)),
   selectControls: () => focusableSelectControls(),
   hoverPaint: () => hoverPaint(),
   ringNeutral: args => ringNeutral(String(args)),
-  rings: args => ringFailures(args as {id: string; state: 'hover' | 'selected' | 'focus'}),
+  rings: args => ringFailures(args as {id: string; state: 'hover' | 'selected' | 'focus'; arrived?: boolean}),
   ringFocus: args => ringFocusFailures(String(args)),
   styles: () => styleSystem(),
   stageSurface: () => stageSurface(),
@@ -130,6 +144,10 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   changedValues: args => changedValues(Array.isArray(args) ? args.filter((id): id is string => typeof id === 'string') : []),
   labelLines: () => labelLines(),
   textCuts: () => textCuts(),
+  motionStart: () => motionStart(),
+  motionRead: () => motionRead(),
+  motionFrames: () => motionFrames(),
+  motionStill: () => motionStill(),
 }
 
 /**

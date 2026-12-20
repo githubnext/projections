@@ -50,7 +50,6 @@ Register all referenced schemas together when validating.
 | `rules` | `https://schemas.projections.githubnext.com/rules/v0.json` | [Structural rules](contracts/structural-rules.md), `<id>/rules.yaml` |
 | `rule-tests` | `https://schemas.projections.githubnext.com/rule-tests/v0.json` | [Rule tests](contracts/structural-rules.md#rule-tests), `<id>/rules.test.yaml` |
 | `verification` | `https://schemas.projections.githubnext.com/verification/v0.json` | [Verification document](contracts/structural-rules.md#the-verification-document), what enforcing rules found |
-| `facts` | `https://schemas.projections.githubnext.com/facts/v0.json`, and each kind's at `facts/<kind>/v0.json` | [Facts](contracts/facts.md) a gatherer collects for a library to read |
 
 ### Versioning and publishing
 
@@ -185,6 +184,8 @@ rules shared across all of them.
 - [Extractor request and execution](contracts/extractors.md) defines what an
   extractor receives, how the runner executes it, and how built-in extractors
   work.
+- [The extractor's environment](contracts/extractor-environment.md) lists the
+  variables an extractor process receives, by default and when granted.
 - [Projection definitions](contracts/definitions.md) documents the definition
   file format.
 - [Conventions](contracts/conventions.md) specifies `inputs.conventions`, the
@@ -204,8 +205,8 @@ rules shared across all of them.
 - [Embedding bridge](contracts/embedding-bridge.md) defines the messages a page
   that frames a self-contained Projections page exchanges with it: comment
   markers, focus, selection and theme.
-- [Facts](contracts/facts.md) specifies the facts a gatherer collects for an
-  extractor library to read, their kinds and how kinds change.
+- [Facts](contracts/facts.md) describes the .NET extractors' private format, the
+  facts their helper writes for their own code: not a Projections contract.
 
 ## Text with inline code
 
@@ -250,18 +251,22 @@ head's.
   trust.
 - A **comparator** never needs trust, because comparator files are declarative
   data executed inside a sandboxed interpreter.
-- A **custom renderer** bundle is repository code, so it always requires trust
-  (`rendererRequiresTrust`), whichever revision supplies it—the working tree,
-  `HEAD`, a base, a head, or the default branch—just like an extractor that runs
-  repository code. One grant (`--trust`) covers a projection's extractor and
-  renderer. Without trust, the host draws with the built-in renderer for the
-  extraction's schema and says why. Every host enforces this rule: the Inspector
-  and viewer, VS Code (where a trusted workspace passes `--trust`),
-  `show`/`compare --png`, the `screenshot` tool, and `check`'s renderer checks.
-  Because a renderer development server serves live package sources rather than
-  the committed bundle, the Inspector only connects to one with `--trust`.
-  Bundles referenced by a scenarios document follow
-  [the scenarios rule](contracts/scenarios.md).
+- A **custom renderer**, a bundle or a renderer package (`{source}`), is
+  repository code, so it always requires trust (`rendererRequiresTrust`),
+  whichever revision supplies it—the working tree, `HEAD`, a base, a head, or
+  the default branch—just like an extractor that runs repository code. One grant
+  (`--trust`) covers a projection's extractor and renderer. Without trust, the
+  host draws with the built-in renderer for the extraction's schema and says
+  why. Every host enforces this rule: the Inspector and viewer, VS Code (where a
+  trusted workspace passes `--trust`), `show`/`compare --png`, the `screenshot`
+  tool, and `check`'s renderer checks. Because a renderer development server
+  serves live package sources rather than the committed bundle, the Inspector
+  only connects to one with `--trust`. A renderer package's build command
+  (`renderer.json`'s `build`) runs repository code too, so it runs only with the
+  same grant, and only in the working tree: another revision's built renderer
+  isn't built locally, so the host draws that side with the built-in renderer
+  and says why (`rendererUnavailable`). Bundles referenced by a scenarios
+  document follow [the scenarios rule](contracts/scenarios.md).
 
 Renderer iframes run with `sandbox="allow-scripts"` and a content security
 policy that grants no origin (not even the host's) and sets

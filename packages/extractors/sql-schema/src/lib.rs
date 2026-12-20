@@ -1,8 +1,10 @@
-//! The `sql-schema` built-in: [`projections_extractor_sql_ddl`]'s default composition of passes, which a team composes
+//! The `sql-schema` built-in: [`projections_extractor_sql_ddl`]'s default pipeline of stages, which a team composes
 //! its own schema conventions on top of (see that library).
 
 use anyhow::Result;
 use projections_extractor_sdk::{Context, Descriptor, Trust};
+/// The one sqlc configuration whose `engine` chooses the dialect when the definition sets none.
+pub use projections_extractor_sql_ddl::sqlc_config;
 use projections_extractor_sql_ddl::{defaults, extract};
 use serde_json::{Value, json};
 
@@ -24,6 +26,7 @@ pub fn descriptor() -> Descriptor {
             "layout": "How the migrations are named and run: flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup or numbered; otherwise detected from the files",
             "dialect": "postgresql, mysql, sqlite, sqlserver or oracle; otherwise sqlc's engine, or detected from the files' syntax",
             "exclude": "Globs of more table names to leave out, beside the migration tools' bookkeeping tables",
+            "types": "Type names the database has that the files don't declare (an extension's, say), so columns of them aren't reported as of an unknown type",
         }),
         template_inputs: None,
         template_execution: None,

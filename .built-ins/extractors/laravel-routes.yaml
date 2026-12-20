@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/laravel-routes:
     library: [packages/extractors/laravel-routing]
     entry: [packages/extractors/laravel-routes/src/lib.rs]

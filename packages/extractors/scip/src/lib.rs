@@ -6,31 +6,31 @@
 //! [`run_indexer`] runs the project's indexer, [`symbol_key`] is a symbol's identity without its package version, and
 //! [`document_root`] finds the directory a committed index's paths are relative to.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_INDEX`] reads or produces
-//! the index, [`PASS_DOCUMENTS`] keeps the documents the revision has, [`PASS_DEFINITIONS`] finds where each symbol is
-//! defined, [`PASS_REFERENCES`] connects each file to the files whose definitions it refers to, and [`PASS_GRAPH`]
-//! draws the files and their connections. A team's conventions are passes of its own: one after [`PASS_DOCUMENTS`] can
-//! leave out its generated files; one after [`PASS_GRAPH`] can group the files into its components. [`main`] runs a
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_INDEX`] reads or produces
+//! the index, [`STAGE_DOCUMENTS`] keeps the documents the revision has, [`STAGE_DEFINITIONS`] finds where each symbol is
+//! defined, [`STAGE_REFERENCES`] connects each file to the files whose definitions it refers to, and [`STAGE_GRAPH`]
+//! draws the files and their connections. A team's conventions are stages of its own: one after [`STAGE_DOCUMENTS`] can
+//! leave out its generated files; one after [`STAGE_GRAPH`] can group the files into its components. [`main`] runs a
 //! composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_scip::{PASS_DOCUMENTS, Pass, defaults};
+//! use projections_extractor_scip::{STAGE_DOCUMENTS, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // Files under `__generated__/` are the team's codegen output, not code anyone reviews.
-//!     let generated = Pass::new("generated", |database| {
+//!     let generated = Stage::new("generated", |database| {
 //!         database.documents.retain(|file, _| !file.contains("/__generated__/"));
 //!         Ok(())
 //!     });
-//!     projections_extractor_scip::main(defaults().after(PASS_DOCUMENTS, [generated]))
+//!     projections_extractor_scip::main(defaults().after(STAGE_DOCUMENTS, [generated]))
 //! }
 //! ```
 
 mod constants;
-mod passes;
+mod pipeline;
 
 pub use constants::{DOCUMENT_SAMPLE, MAX_EVIDENCE, MAX_INDEX_BYTES, MAX_SYMBOLS};
-pub use passes::{Databases, PASS_DEFINITIONS, PASS_DOCUMENTS, PASS_GRAPH, PASS_INDEX, PASS_REFERENCES, Pass, Passes, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_DEFINITIONS, STAGE_DOCUMENTS, STAGE_GRAPH, STAGE_INDEX, STAGE_REFERENCES, Stage, defaults};
 pub use scip::types::{Document, Index, Occurrence, SymbolRole};
 
 use anyhow::{Context as _, Result, bail, ensure};
@@ -229,33 +229,33 @@ pub fn reference_id(from: &str, to: &str) -> String {
     format!("references:{}:{}", percent(from), percent(to))
 }
 
-/// What passes share: the revision they read, the index and its documents, where each symbol is defined, the
+/// What stages share: the revision they read, the index and its documents, where each symbol is defined, the
 /// connections between files, and the entities, relationships and metadata they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
     /// `inputs.root`, repository-relative (empty for the root): where the indexer runs and the documents' paths start.
     pub prefix: String,
-    /// The index, by [`PASS_INDEX`]; [`PASS_DOCUMENTS`] takes its documents.
+    /// The index, by [`STAGE_INDEX`]; [`STAGE_DOCUMENTS`] takes its documents.
     pub index: Index,
     /// Where the index came from, the extraction's `metadata.index`: its path, or `indexer`.
     pub source: String,
     /// Whether an indexer produced the index at this revision, so its documents may name files the revision doesn't
     /// have (generated or ignored), rather than being stale.
     pub generated: bool,
-    /// Whether the index is present at the revision, by [`PASS_INDEX`]: `false` when the declared index or root isn't.
+    /// Whether the index is present at the revision, by [`STAGE_INDEX`]: `false` when the declared index or root isn't.
     pub present: bool,
-    /// Each document's occurrences, by its repository-relative file, by [`PASS_DOCUMENTS`].
+    /// Each document's occurrences, by its repository-relative file, by [`STAGE_DOCUMENTS`].
     pub documents: BTreeMap<String, Vec<Occurrence>>,
-    /// The documents of files the revision doesn't have, left out, by [`PASS_DOCUMENTS`].
+    /// The documents of files the revision doesn't have, left out, by [`STAGE_DOCUMENTS`].
     pub excluded: BTreeSet<String>,
-    /// The files that define each symbol, by [`PASS_DEFINITIONS`].
+    /// The files that define each symbol, by [`STAGE_DEFINITIONS`].
     pub definitions: BTreeMap<String, BTreeSet<String>>,
-    /// The connections between files, by (from, to), by [`PASS_REFERENCES`].
+    /// The connections between files, by (from, to), by [`STAGE_REFERENCES`].
     pub connections: BTreeMap<(String, String), Connection>,
-    /// How many references name symbols no indexed file defines, by [`PASS_REFERENCES`].
+    /// How many references name symbols no indexed file defines, by [`STAGE_REFERENCES`].
     pub external_references: u64,
-    /// The extraction's entities and relationships, by [`PASS_GRAPH`].
+    /// The extraction's entities and relationships, by [`STAGE_GRAPH`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, beside its source, index, tool, references, excluded documents and limitations.
@@ -263,7 +263,7 @@ pub struct Database<'c> {
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines. An `inputs.root` outside the repository fails.
+    /// What stages start from for the revision `cx` examines. An `inputs.root` outside the repository fails.
     pub fn new(cx: &'c Context) -> Result<Self> {
         let prefix = repository_path(input(cx.definition(), "root", Some("."))?)?;
         Ok(Database {
@@ -284,7 +284,7 @@ impl<'c> Database<'c> {
         })
     }
 
-    /// The index pass: the index `inputs.index` names, or the one `inputs.indexer` writes (with trust). Exactly one of
+    /// The index stage: the index `inputs.index` names, or the one `inputs.indexer` writes (with trust). Exactly one of
     /// them must be set.
     pub fn read_index(&mut self) -> Result<()> {
         let (cx, root, files, definition) = (self.cx, self.cx.root(), self.cx.files()?, self.cx.definition());
@@ -318,7 +318,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The documents pass: each document's occurrences, by the file it is of. A committed index naming a file the
+    /// The documents stage: each document's occurrences, by the file it is of. A committed index naming a file the
     /// revision doesn't have is stale and fails; an indexer's is left out.
     pub fn read_documents(&mut self) -> Result<()> {
         let files: BTreeSet<_> = self.cx.files()?.iter().map(String::as_str).collect();
@@ -346,7 +346,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The definitions pass: the files that define each symbol that isn't local.
+    /// The definitions stage: the files that define each symbol that isn't local.
     pub fn find_definitions(&mut self) -> Result<()> {
         for (file, occurrences) in &self.documents {
             for occurrence in occurrences {
@@ -361,7 +361,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The references pass: each file's references to the definitions in other files, and how many name symbols no
+    /// The references stage: each file's references to the definitions in other files, and how many name symbols no
     /// indexed file defines.
     pub fn find_references(&mut self) -> Result<()> {
         let definition_roles = SymbolRole::Definition as i32 | SymbolRole::ForwardDefinition as i32;
@@ -395,7 +395,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The graph pass: each connected file, and its references to each other file.
+    /// The graph stage: each connected file, and its references to each other file.
     pub fn draw(&mut self) -> Result<()> {
         let participating: BTreeSet<&String> = self.connections.keys().flat_map(|(a, b)| [a, b]).collect();
         self.entities.extend(participating.into_iter().map(|file| {
@@ -439,18 +439,20 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut database = Database::new(cx)?;
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     Ok(database.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }

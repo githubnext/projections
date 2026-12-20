@@ -2,24 +2,24 @@
 //! rather than fork it: a Node workspace's package graph with declared ranges and lockfile resolutions, read the way
 //! npm, pnpm, Yarn and Bun read them.
 //!
-//! The built-in is [`defaults`], a composition of named passes over [`Dependencies`]: [`PASS_WORKSPACE`] reads the
-//! root manifest, finds the package manager and the workspace's packages, [`PASS_LOCKFILE`] parses the lockfile, and
-//! [`PASS_GRAPH`] draws the packages, what each declares and what the lockfile installs. A team's conventions are
-//! passes of its own after it: [`Dependencies::package`] is the workspace package an entity is drawn from, its
+//! The built-in is [`defaults`], a composition of named stages over [`Dependencies`]: [`STAGE_WORKSPACE`] reads the
+//! root manifest, finds the package manager and the workspace's packages, [`STAGE_LOCKFILE`] parses the lockfile, and
+//! [`STAGE_GRAPH`] draws the packages, what each declares and what the lockfile installs. A team's conventions are
+//! stages of its own after it: [`Dependencies::package`] is the workspace package an entity is drawn from, its
 //! manifest included. [`main`] runs a composition as an extractor.
 
 mod declarations;
 mod installed;
 mod lockfile;
 mod manager;
-mod passes;
 mod patterns;
+mod pipeline;
 mod registries;
 mod source;
 mod workspace;
 
 pub use manager::Manager;
-pub use passes::{DependenciesFamily, PASS_GRAPH, PASS_LOCKFILE, PASS_WORKSPACE, Pass, Passes, defaults};
+pub use pipeline::{DependenciesFamily, Pipeline, STAGE_GRAPH, STAGE_LOCKFILE, STAGE_WORKSPACE, Stage, defaults};
 pub use workspace::{Package, Workspace};
 
 use anyhow::{Context as _, Result};
@@ -44,31 +44,31 @@ struct Graph {
     unresolved: Vec<Value>,
 }
 
-/// What the passes read and build: the workspace, its lockfile, then the graph.
+/// What the stages read and build: the workspace, its lockfile, then the graph.
 pub struct Dependencies<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
     /// The workspace root's directory with a trailing `/`, or empty for the repository root (`inputs.root`), by
-    /// [`PASS_WORKSPACE`].
+    /// [`STAGE_WORKSPACE`].
     pub base: String,
-    /// Whether the revision lacks the workspace's `package.json` (before it was added): later passes do nothing, and
+    /// Whether the revision lacks the workspace's `package.json` (before it was added): later stages do nothing, and
     /// the extraction is absent.
     pub absent: bool,
-    /// The package manager, by [`PASS_WORKSPACE`].
+    /// The package manager, by [`STAGE_WORKSPACE`].
     pub manager: Option<Manager>,
-    /// The workspace's packages, the root first, by [`PASS_WORKSPACE`].
+    /// The workspace's packages, the root first, by [`STAGE_WORKSPACE`].
     pub workspace: Option<Workspace>,
     /// The lockfiles present and the one the package manager reads, its packages and the workspace patterns it
-    /// selects, by [`PASS_WORKSPACE`] and [`PASS_LOCKFILE`].
+    /// selects, by [`STAGE_WORKSPACE`] and [`STAGE_LOCKFILE`].
     pub(crate) lockfiles: Vec<&'static str>,
     pub(crate) lockfile_name: Option<&'static str>,
     pub(crate) selection: Option<patterns::Selection>,
     pub(crate) lockfile: Option<Lockfile>,
-    /// The packages, external ones included, and the dependencies between them, by [`PASS_GRAPH`].
+    /// The packages, external ones included, and the dependencies between them, by [`STAGE_GRAPH`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
     /// The extraction's metadata (the package manager, lockfile, unresolved dependencies and limitations), by
-    /// [`PASS_GRAPH`].
+    /// [`STAGE_GRAPH`].
     pub metadata: Map<String, Value>,
 }
 
@@ -102,7 +102,7 @@ impl<'c> Dependencies<'c> {
         }
     }
 
-    /// [`PASS_WORKSPACE`]: reads `inputs.root` and the root `package.json`, finds the package manager
+    /// [`STAGE_WORKSPACE`]: reads `inputs.root` and the root `package.json`, finds the package manager
     /// ([`Manager`]) and the lockfile it reads, and reads the workspace's packages as it selects them.
     pub fn read_workspace(&mut self) -> Result<()> {
         let cx = self.cx;
@@ -135,7 +135,7 @@ impl<'c> Dependencies<'c> {
         Ok(())
     }
 
-    /// [`PASS_LOCKFILE`]: parses the lockfile the package manager reads, with the registries its configuration names.
+    /// [`STAGE_LOCKFILE`]: parses the lockfile the package manager reads, with the registries its configuration names.
     pub fn read_lockfile(&mut self) -> Result<()> {
         let (Some(manager), Some(name)) = (self.manager, self.lockfile_name) else {
             return Ok(());
@@ -147,7 +147,7 @@ impl<'c> Dependencies<'c> {
         Ok(())
     }
 
-    /// [`PASS_GRAPH`]: draws each workspace package, what each declares as the lockfile resolves it, and what the
+    /// [`STAGE_GRAPH`]: draws each workspace package, what each declares as the lockfile resolves it, and what the
     /// lockfile installs for them in turn, transitively.
     pub fn draw(&mut self) -> Result<()> {
         let (Some(manager), Some(workspace)) = (self.manager, self.workspace.as_ref()) else {
@@ -204,7 +204,7 @@ impl<'c> Dependencies<'c> {
         Ok(())
     }
 
-    /// The workspace package entity `id` is drawn from, with its manifest (`Package::manifest`), by [`PASS_GRAPH`];
+    /// The workspace package entity `id` is drawn from, with its manifest (`Package::manifest`), by [`STAGE_GRAPH`];
     /// `None` for an installed package.
     pub fn package(&self, id: &str) -> Option<&Package> {
         let workspace = self.workspace.as_ref()?;
@@ -220,20 +220,22 @@ impl<'c> Dependencies<'c> {
     }
 }
 
-/// The extraction `passes` build from the revision `cx` examines.
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` build from the revision `cx` examines.
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut dependencies = Dependencies::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut dependencies)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut dependencies)?;
     }
     Ok(dependencies.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }
 
 /// Why the lockfile `definition` reads can't be read because of its version

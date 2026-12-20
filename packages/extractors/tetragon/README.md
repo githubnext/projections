@@ -13,12 +13,12 @@ this crate's default composition:
 projections_extractor_tetragon::extract(cx, projections_extractor_tetragon::defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_tetragon::main(defaults().after(PASS_POLICIES, [owners()]))
+    projections_extractor_tetragon::main(defaults().after(STAGE_POLICIES, [owners()]))
 }
 ```
 
@@ -58,44 +58,44 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 
 The built-in's entity IDs start with `policy:`, `probe:`, `selector:`, `hook:`,
 `subject:`, `agent:`, `kernel:` and `workload:`, and its relationship IDs with
-their kind (`covers:`, `applies-to:`, …). An item a pass adds uses an ID prefix
+their kind (`covers:`, `applies-to:`, …). An item a stage adds uses an ID prefix
 of its own (`team:`), so it never collides with the built-in's.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Database` passes share: the extractor's
+A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the `namespace`, the `sources` and whether the policy set is
 `present`, the `crds`, the `model`, the sources `read`, the `workload_kinds`,
 and more `metadata`. `defaults()` is, in order:
 
-| Pass        | What it does                                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------------------------------ |
-| `sources`   | Finds the manifests: `inputs.renderedManifestsPath`, `inputs.helm` or `inputs.kustomize`, or `inputs.paths`. |
-| `crds`      | Reads the policy CRDs `inputs.crdPath` names.                                                                |
-| `policies`  | Reads every policy into the model, checked against the CRDs.                                                 |
-| `agent`     | Adds the agent from `inputs.agentValuesPath`, and the policies its settings stop.                            |
-| `kernels`   | Adds the kernel profiles from `inputs.kernelProfilesPath`, and what in the policies they can't load.         |
-| `workloads` | Adds the workloads of `workload_kinds` that `inputs.workloadPaths` selects, and which policies cover them.   |
+| Stage                         | What it does                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `tetragon-policies/sources`   | Finds the manifests: `inputs.renderedManifestsPath`, `inputs.helm` or `inputs.kustomize`, or `inputs.paths`. |
+| `tetragon-policies/crds`      | Reads the policy CRDs `inputs.crdPath` names.                                                                |
+| `tetragon-policies/policies`  | Reads every policy into the model, checked against the CRDs.                                                 |
+| `tetragon-policies/agent`     | Adds the agent from `inputs.agentValuesPath`, and the policies its settings stop.                            |
+| `tetragon-policies/kernels`   | Adds the kernel profiles from `inputs.kernelProfilesPath`, and what in the policies they can't load.         |
+| `tetragon-policies/workloads` | Adds the workloads of `workload_kinds` that `inputs.workloadPaths` selects, and which policies cover them.   |
 
 An absent policy set gains no deployment facts. Compose with `before`, `after`,
-`replace` and `without`, by pass name. A composition that names a pass it
-doesn't have, or has two passes with one name, fails, naming the passes it has.
+`replace` and `without`, by stage name. A composition that names a stage it
+doesn't have, or has two stages with one name, fails, naming the stages it has.
 Read the policies' resources, or annotate their entities, after `policies`;
 change `workload_kinds` before `workloads`.
 
 ## Extending
 
 Teams name a policy's owner in an annotation, and platforms run services as
-resources of their own. These passes show each policy's
+resources of their own. These stages show each policy's
 `security.example.com/owner` annotation as its owner, and read the platform's
 `Microservice` resources, whose pod template is `spec.pod`, as workloads:
 
 ```rust
-use projections_extractor_tetragon::{PASS_POLICIES, PASS_WORKLOADS, Pass, WorkloadKind, defaults};
+use projections_extractor_tetragon::{STAGE_POLICIES, STAGE_WORKLOADS, Stage, WorkloadKind, defaults};
 
 /// A policy's `security.example.com/owner` annotation names the team that owns it.
-fn owners() -> Pass {
-    Pass::new("owners", |database| {
+fn owners() -> Stage {
+    Stage::new("owners", |database| {
         let model = &mut database.model;
         for entity in model.entities.iter_mut().filter(|entity| entity["kind"] == "policy") {
             let id = entity["id"].as_str().unwrap_or_default();
@@ -109,21 +109,21 @@ fn owners() -> Pass {
 }
 
 /// The platform's `Microservice` resources run pods from `spec.pod`.
-fn microservices() -> Pass {
-    Pass::new("microservices", |database| {
+fn microservices() -> Stage {
+    Stage::new("microservices", |database| {
         database.workload_kinds.push(WorkloadKind::new("Microservice", &["spec", "pod"]));
         Ok(())
     })
 }
 
 fn main() -> std::process::ExitCode {
-    let passes = defaults().after(PASS_POLICIES, [owners()]).before(PASS_WORKLOADS, [microservices()]);
-    projections_extractor_tetragon::main(passes)
+    let pipeline = defaults().after(STAGE_POLICIES, [owners()]).before(STAGE_WORKLOADS, [microservices()]);
+    projections_extractor_tetragon::main(pipeline)
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes these passes on top of the default and checks that the
+test: it composes these stages on top of the default and checks that the
 annotated policy gains its owner, that the `Microservice` is a workload the
 policies selecting its pods cover, and that the extraction is otherwise the
 built-in's.

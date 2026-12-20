@@ -1,8 +1,8 @@
-//! The extension conformance test (docs/design/decomposable-built-ins.md): a team's conventions composed on top of the
-//! built-in's default composition, through the public library alone, without changing the built-in. Its passes are the
+//! The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's conventions composed on top of the
+//! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_agentic_workflows::{PASS_CAPABILITIES, Pass, Passes, defaults, extract, finding};
+use projections_extractor_agentic_workflows::{Pipeline, STAGE_CAPABILITIES, Stage, defaults, extract, finding};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -29,8 +29,8 @@ const WORKFLOWS: &[(&str, &str)] = &[
 ];
 
 /// Each workflow names its owning team in gh-aw's free-form `metadata.owner`, which each workflow then shows.
-fn owners() -> Pass {
-    Pass::new("owners", |workflows| {
+fn owners() -> Stage {
+    Stage::new("owners", |workflows| {
         for workflow in &mut workflows.workflows {
             if let Some(owner) = workflow.front.get("metadata").and_then(|metadata| metadata.get("owner")) {
                 workflow.data.insert("owner".into(), owner.clone());
@@ -42,8 +42,8 @@ fn owners() -> Pass {
 
 /// A workflow whose network reaches beyond the team's allowlist, on its own or through what it imports, is flagged,
 /// naming each domain and the import it came from.
-fn allowlist() -> Pass {
-    Pass::new("allowlist", |workflows| {
+fn allowlist() -> Stage {
+    Stage::new("allowlist", |workflows| {
         for workflow in &mut workflows.workflows {
             let capabilities = &workflow.capabilities;
             let beyond: Vec<String> = capabilities
@@ -65,12 +65,12 @@ fn allowlist() -> Pass {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Passes {
-    defaults().after(PASS_CAPABILITIES, [owners(), allowlist()])
+fn compose() -> Pipeline {
+    defaults().after(STAGE_CAPABILITIES, [owners(), allowlist()])
 }
 
-/// The extraction `passes` make of the team's repository.
-fn collect(passes: Passes) -> anyhow::Result<Value> {
+/// The extraction `pipeline` make of the team's repository.
+fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     for (path, text) in WORKFLOWS {
         let file = root.path().join(path);
@@ -79,7 +79,7 @@ fn collect(passes: Passes) -> anyhow::Result<Value> {
     }
     let definition = json!({"id": "agentic-workflows", "extractor": "github-agentic-workflows", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, passes))
+    testing::extract(&cx, |cx| extract(cx, pipeline))
 }
 
 fn by_id(extraction: &Value, field: &str) -> Map<String, Value> {
@@ -137,38 +137,41 @@ fn a_teams_conventions_compose_on_the_built_in() {
 }
 
 #[test]
-fn a_composition_naming_a_missing_pass_fails_naming_its_passes() {
+fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let error = collect(defaults().after("permissions", [owners()])).unwrap_err().to_string();
     assert!(
-        error.contains("a pass after `permissions`") && error.contains("files, workflows, locks, capabilities, groups, graph"),
+        error.contains("a stage after `permissions`") && error.contains("github-agentic-workflows/files, github-agentic-workflows/workflows, github-agentic-workflows/locks, github-agentic-workflows/capabilities, github-agentic-workflows/groups, github-agentic-workflows/graph"),
         "{error}"
     );
 }
 
 #[test]
-fn a_missing_pass_fails_the_composition_before_an_earlier_pass_that_fails() {
+fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
         defaults()
-            .before("files", [Pass::new("fails", |_| anyhow::bail!("an earlier pass failed"))])
+            .before(
+                "github-agentic-workflows/files",
+                [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
+            )
             .after("permissions", [owners()]),
     )
     .unwrap_err()
     .to_string();
-    assert!(error.contains("a pass after `permissions`, which it doesn't have"), "{error}");
+    assert!(error.contains("a stage after `permissions`, which it doesn't have"), "{error}");
 }
 
 #[test]
-fn the_first_missing_pass_is_reported_and_cannot_be_left_out() {
+fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
         defaults()
-            .replace("nope", Pass::new("mine", |_| Ok(())))
+            .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
     let error = collect(composition()).unwrap_err().to_string();
     for error in [checked, error] {
-        assert!(error.contains("a pass in place of `nope`, which it doesn't have"), "{error}");
+        assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
     }
 }

@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/cargo-dependencies:
     library: [packages/extractors/cargo-packages]
     entry: [packages/extractors/cargo-dependencies/src/lib.rs]

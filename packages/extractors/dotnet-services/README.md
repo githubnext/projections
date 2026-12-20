@@ -13,12 +13,12 @@ built-in is this crate's default composition:
 projections_extractor_dotnet_services::collect(cx, defaults())
 ```
 
-An extension is a custom extractor in Rust: the same composition with passes of
+An extension is a custom extractor in Rust: the same composition with stages of
 its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_dotnet_services::main(defaults().after(PASS_DEPENDENCIES, [modules()]))
+    projections_extractor_dotnet_services::main(defaults().after(STAGE_DEPENDENCIES, [modules()]))
 }
 ```
 
@@ -34,9 +34,9 @@ serde_json = "1"
 
 ## The core
 
-The [.NET helper](../dotnet-support/README.md) builds the application's host the
-way `dotnet ef` finds it (or calls an explicit factory), without starting it,
-and reads its complete `IServiceCollection` by reflection, with the
+The [.NET helper](../dotnet-support/loading.md) builds the application's host
+the way `dotnet ef` finds it (or calls an explicit factory), without starting
+it, and reads its complete `IServiceCollection` by reflection, with the
 application's own `Microsoft.Extensions.DependencyInjection`. Whatever your own
 conventions register (an `AddAcme…()` extension method, assembly scanning) is
 already there, because it ran. The helper writes `Facts`:
@@ -56,30 +56,30 @@ already there, because it ran. The helper writes `Facts`:
   registration binds, its public `constructors` and what each `Parameter` asks
   for.
 
-`Facts::from_value` reads them, and `build(facts, inputs, &passes)` runs a
-composition over them. `collect(cx, passes)` reads them from the application the
+`Facts::from_value` reads them, and `build(facts, inputs, &pipeline)` runs the
+pipeline over them. `collect(cx, pipeline)` reads them from the application the
 definition names, as the built-in does: a pre-exported snapshot
 (`inputs.snapshot`) is the extraction as it is, and a revision without the
 project, assembly or snapshot named has an empty one. `requires_trust`,
 `app_configuration` and `host_setting` check the inputs as the built-in does.
 
-## Passes
+## Stages
 
-A `Pass` is a named step over the `Collection` passes share: the `facts`, the
-definition's `inputs` (so a pass reads inputs of its own), the `registered`
+A `Stage` is a named step over the `Collection` stages share: the `facts`, the
+definition's `inputs` (so a stage reads inputs of its own), the `registered`
 registrations drawn so far, and the extraction's `entities`, `relationships` and
 `metadata`. `defaults()` is, in order:
 
-| Pass              | What it draws                                                                                                                                                                           |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `registrations`   | Each registration, the service it registers (the first time) and the service's `registration` link to it, whose `ordinal` is its place among the service's registrations.               |
-| `implementations` | The implementation type each type or instance registration binds its service to, and the registration's `implements` link to it.                                                        |
-| `dependencies`    | Each dependency of a constructed implementation (`dependsOn`, derived): the container's own constructor selection over the services drawn so far, and those it can't construct, listed. |
-| `limitations`     | `metadata.limitations`: what the extraction always leaves out.                                                                                                                          |
+| Stage                       | What it draws                                                                                                                                                                           |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dotnet-di/registrations`   | Each registration, the service it registers (the first time) and the service's `registration` link to it, whose `ordinal` is its place among the service's registrations.               |
+| `dotnet-di/implementations` | The implementation type each type or instance registration binds its service to, and the registration's `implements` link to it.                                                        |
+| `dotnet-di/dependencies`    | Each dependency of a constructed implementation (`dependsOn`, derived): the container's own constructor selection over the services drawn so far, and those it can't construct, listed. |
+| `dotnet-di/limitations`     | `metadata.limitations`: what the extraction always leaves out.                                                                                                                          |
 
-Compose with `before`, `after`, `replace` and `without`, by pass name. A
-composition that names a pass it doesn't have, or has two passes with one name,
-fails, naming the passes it has.
+Compose with `before`, `after`, `replace` and `without`, by stage name. A
+composition that names a stage it doesn't have, or has two stages with one name,
+fails, naming the stages it has.
 
 The `Collection` draws as the built-in does, so an extension's items read alike:
 `register(registration)` (`Registration::of_type`, `of_factory`, `with_key`),
@@ -87,32 +87,32 @@ The `Collection` draws as the built-in does, so an extension's items read alike:
 relationship derived by the container's rules), `entity(id)` to change one and
 `remove(id)` with its relationships. `dependency(parameter)` and
 `constructor(type)` resolve as the container does, over the services drawn so
-far: a registration a pass adds before `dependencies` serves constructors as the
-collection's own do. `service_id`, `implementation_id` and `edge_id` write the
-built-in's IDs. Items an extension adds use an ID prefix of its own, never the
-built-in's (`service:`, `implementation:`, and `edge:` for relationships).
+far: a registration a stage adds before `dependencies` serves constructors as
+the collection's own do. `service_id`, `implementation_id` and `edge_id` write
+the built-in's IDs. Items an extension adds use an ID prefix of its own, never
+the built-in's (`service:`, `implementation:`, and `edge:` for relationships).
 
 ## Extending
 
-A team's conventions are passes of their own. Fernhollow, an invented company,
+A team's conventions are stages of its own. Fernhollow, an invented company,
 registers its message handlers by scanning an assembly, as Scrutor does, and
 each handler declares its module with `[Module("Billing")]`. Its
 `AddFernhollowClient<T>()` registers a typed client through a factory, which the
 container can't see into, though the team knows it creates each client over the
-shared `IChannel`. These passes draw each module, with the registrations it
+shared `IChannel`. These stages draw each module, with the registrations it
 provides, and each client factory's dependency on the channel:
 
 ```rust
 use projections_extractor_dotnet_services::{
-    Binding, DEPENDS_ON, IMPLEMENTATION, IMPLEMENTS, PASS_DEPENDENCIES, Pass, defaults, service_id,
+    Binding, DEPENDS_ON, IMPLEMENTATION, IMPLEMENTS, STAGE_DEPENDENCIES, Stage, defaults, service_id,
 };
 use serde_json::{Value, json};
 
 const MODULE: &str = "Fernhollow:Fernhollow.Platform.ModuleAttribute";
 const CLIENT: &str = "Fernhollow:Fernhollow.Platform.FernhollowServiceCollectionExtensions::AddFernhollowClient<";
 
-fn modules() -> Pass {
-    Pass::new("fernhollow-modules", |collection| {
+fn modules() -> Stage {
+    Stage::new("fernhollow-modules", |collection| {
         let mut provided = vec![];
         for registered in &collection.registered {
             let Some(Binding::Type(implementation)) = registered.registration.binding() else {
@@ -132,8 +132,8 @@ fn modules() -> Pass {
     })
 }
 
-fn clients() -> Pass {
-    Pass::new("fernhollow-clients", |collection| {
+fn clients() -> Stage {
+    Stage::new("fernhollow-clients", |collection| {
         let factories: Vec<(String, String)> = collection
             .registered
             .iter()
@@ -155,7 +155,7 @@ fn clients() -> Pass {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_dotnet_services::main(defaults().after(PASS_DEPENDENCIES, [modules(), clients()]))
+    projections_extractor_dotnet_services::main(defaults().after(STAGE_DEPENDENCIES, [modules(), clients()]))
 }
 ```
 

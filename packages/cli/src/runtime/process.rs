@@ -16,6 +16,8 @@ use anyhow::{Context, Result, anyhow, ensure};
 
 use super::{ProcessOutput, Runner};
 use crate::supervision::Group;
+use program::found_from;
+pub(super) use program::has_directory;
 
 /// How long one Git command may run.
 pub(super) const GIT_TIMEOUT_MS: u64 = 30_000;
@@ -34,6 +36,10 @@ pub(super) struct Bounds<'a> {
     /// The most memory the process itself may hold ([`crate::footprint`]), and where that ceiling comes from: past it,
     /// the process is stopped and fails. The processes it starts aren't counted.
     pub(super) memory: Option<(u64, &'a str)>,
+    /// Where the process's group is recorded while it runs, in a leased workspace's slot, so the next lease stops it if
+    /// this CLI is killed first ([`crate::supervision::reclaim`]).
+    #[cfg_attr(not(unix), allow(dead_code))]
+    pub(super) running: Option<&'a Path>,
 }
 
 impl Bounds<'_> {
@@ -44,6 +50,7 @@ impl Bounds<'_> {
             drain: stdout,
             log: None,
             memory: None,
+            running: None,
         }
     }
 }
@@ -132,6 +139,10 @@ impl Runner {
         // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called.
         let argv = &crate::python::launch(argv, environment)?;
         let mut group = Group::new()?;
+        #[cfg(unix)]
+        if let Some(directory) = bounds.running {
+            group.record_in(directory)?;
+        }
         let mut command = Command::new(&argv[0]);
         command
             .args(&argv[1..])
@@ -242,7 +253,7 @@ impl Runner {
         // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called.
         let argv = &crate::python::launch(argv, environment)?;
         let mut group = Group::new()?;
-        let mut command = Command::new(&argv[0]);
+        let mut command = Command::new(found_from(cwd, &argv[0]));
         command
             .args(&argv[1..])
             .current_dir(cwd)
@@ -544,5 +555,6 @@ fn program_name(argv: &[String]) -> String {
         .map_or_else(|| argv[0].clone(), |name| name.to_string_lossy().into_owned())
 }
 
+mod program;
 #[cfg(test)]
 mod tests;

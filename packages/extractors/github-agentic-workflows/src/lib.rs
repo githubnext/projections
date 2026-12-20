@@ -1,5 +1,5 @@
-//! The `github-agentic-workflows` built-in: [`projections_extractor_agentic_workflows`]'s default composition of
-//! passes, which a team composes its own conventions on top of (see that library).
+//! The `github-agentic-workflows` built-in: [`projections_extractor_agentic_workflows`]'s default pipeline of
+//! stages, which a team composes its own conventions on top of (see that library).
 
 use anyhow::Result;
 use projections_extractor_agentic_workflows::{SCHEMA, defaults, extract};

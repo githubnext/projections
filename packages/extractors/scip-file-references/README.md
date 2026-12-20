@@ -15,9 +15,9 @@ and SCIP indexers exist for TypeScript and JavaScript, Rust, Go, Python, Java
 and other JVM languages, C and C++, Ruby and .NET.
 
 The built-in is composable: it is the default composition of the public
-[`scip`](../scip/README.md) library's passes, and this crate only describes it.
+[`scip`](../scip/README.md) library's stages, and this crate only describes it.
 The files a team's codegen writes, and the components its files belong to, are
-passes it adds in a small custom extractor; see [Extending](#extending).
+stages it adds in a small custom extractor; see [Extending](#extending).
 
 ## Running the project's indexer
 
@@ -131,27 +131,27 @@ index records.
 
 A team's index covers files it doesn't review: the ones its codegen writes under
 `__generated__/`, say. Its files also belong to components the index knows
-nothing about. A pass after `documents` leaves the generated files out, so their
-references aren't drawn; a pass after `graph` draws the team's components around
-the files. The extension is a custom extractor: a small Rust program that runs
-the library's `main` with the default composition and your passes. It draws
+nothing about. A stage after `documents` leaves the generated files out, so
+their references aren't drawn; a stage after `graph` draws the team's components
+around the files. The extension is a custom extractor: a small Rust program that
+runs the library's `main` with the default composition and your stages. It draws
 every file and reference the built-in draws, under the same IDs, plus what your
-passes add:
+stages add:
 
 ```rust
-use projections_extractor_scip::{PASS_DOCUMENTS, PASS_GRAPH, Pass, defaults, file_id};
+use projections_extractor_scip::{STAGE_DOCUMENTS, STAGE_GRAPH, Stage, defaults, file_id};
 use projections_extractor_sdk::{key, relationship};
 use serde_json::json;
 use std::collections::BTreeSet;
 
 fn main() -> std::process::ExitCode {
     // The team's codegen writes `__generated__/` files, which nobody reviews.
-    let generated = Pass::new("generated", |database| {
+    let generated = Stage::new("generated", |database| {
         database.documents.retain(|file, _| !file.contains("/__generated__/"));
         Ok(())
     });
     // Each directory under `src/` is a component, drawn around its files.
-    let components = Pass::new("components", |database| {
+    let components = Stage::new("components", |database| {
         let mut drawn = BTreeSet::new();
         for file in database.connections.keys().flat_map(|(from, to)| [from, to]) {
             let Some((component, _)) = file.strip_prefix("src/").and_then(|rest| rest.split_once('/')) else { continue };
@@ -166,8 +166,8 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    let passes = defaults().after(PASS_DOCUMENTS, [generated]).after(PASS_GRAPH, [components]);
-    projections_extractor_scip::main(passes)
+    let pipeline = defaults().after(STAGE_DOCUMENTS, [generated]).after(STAGE_GRAPH, [components]);
+    projections_extractor_scip::main(pipeline)
 }
 ```
 
@@ -184,7 +184,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 The [`scip` README](../scip/README.md) describes the core (the indexer runner,
-symbol keys and document roots), the passes and what each leaves in the
+symbol keys and document roots), the stages and what each leaves in the
 `Database`, and the example its extension conformance test runs.
 
 ## Tests

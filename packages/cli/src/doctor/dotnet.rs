@@ -16,8 +16,10 @@ use std::{
 };
 
 pub(crate) mod msbuild;
+mod nuget;
 mod runtime;
 
+pub(crate) use nuget::need as nuget_need;
 pub(crate) use runtime::runtime_need;
 
 /// The built-in extractors that run `dotnet`.

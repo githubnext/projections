@@ -3,18 +3,18 @@
 //! Finds the packages a project publishes from its `pyproject.toml` ([`layout`]), reads their modules through the
 //! Context ([`modules`]) and has the shipped helper (`helper/python_public_api.py`) parse them with the standard
 //! library's `ast` module, in an isolated interpreter that imports nothing of the project. No code of the examined
-//! repository runs. Each step is a named [`Pass`] over an [`Api`]; [`defaults`] composes the built-in, and a team
-//! puts its own passes before or after them ([`Passes`]).
+//! repository runs. Each step is a named [`Stage`] over an [`Api`]; [`defaults`] composes the built-in, and a team
+//! puts its own stages before or after them ([`Pipeline`]).
 
 pub mod constants;
 pub mod interpreter;
 pub mod layout;
 pub mod modules;
-mod passes;
+mod pipeline;
 pub mod requires;
 
 pub use layout::Package;
-pub use passes::{Apis, PASS_MODULES, PASS_PACKAGES, PASS_PARSE, Pass, Passes, defaults};
+pub use pipeline::{Apis, Pipeline, STAGE_MODULES, STAGE_PACKAGES, STAGE_PARSE, Stage, defaults};
 
 use anyhow::{Context as _, Result, bail, ensure};
 use constants::*;
@@ -40,24 +40,24 @@ pub struct Module {
     pub source: String,
 }
 
-/// What the passes read and build: the inputs, the packages, their modules, then the declarations.
+/// What the stages read and build: the inputs, the packages, their modules, then the declarations.
 pub struct Api<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The project's directory, relative to the repository (`inputs.root`), by [`PASS_PACKAGES`]; empty for its root.
+    /// The project's directory, relative to the repository (`inputs.root`), by [`STAGE_PACKAGES`]; empty for its root.
     pub root: String,
-    /// The import names `inputs.packages` names, by [`PASS_PACKAGES`]; empty to find them from the manifest.
+    /// The import names `inputs.packages` names, by [`STAGE_PACKAGES`]; empty to find them from the manifest.
     pub names: Vec<String>,
-    /// The project's `pyproject.toml`, parsed, by [`PASS_PACKAGES`], when the revision has one.
+    /// The project's `pyproject.toml`, parsed, by [`STAGE_PACKAGES`], when the revision has one.
     pub manifest: Option<Value>,
-    /// The packages read, by [`PASS_PACKAGES`].
+    /// The packages read, by [`STAGE_PACKAGES`].
     pub packages: Vec<Package>,
-    /// Whether the revision has no API: it lacks the manifest, or every package `inputs.packages` names. Later passes
+    /// Whether the revision has no API: it lacks the manifest, or every package `inputs.packages` names. Later stages
     /// do nothing, and the extraction is absent.
     pub absent: bool,
-    /// Every package's modules, sorted by package then name, by [`PASS_MODULES`].
+    /// Every package's modules, sorted by package then name, by [`STAGE_MODULES`].
     pub modules: Vec<Module>,
-    /// The public declarations and the `contains` relationships between them, by [`PASS_PARSE`].
+    /// The public declarations and the `contains` relationships between them, by [`STAGE_PARSE`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, beside its ecosystem, analysis and packages.
@@ -81,7 +81,7 @@ impl<'c> Api<'c> {
         }
     }
 
-    /// [`PASS_PACKAGES`]: reads `inputs.root` and `inputs.packages` and the manifest, and finds the packages
+    /// [`STAGE_PACKAGES`]: reads `inputs.root` and `inputs.packages` and the manifest, and finds the packages
     /// ([`layout::locate`]): those `inputs.packages` names, else those the manifest publishes.
     pub fn find_packages(&mut self) -> Result<()> {
         let cx = self.cx;
@@ -138,7 +138,7 @@ impl<'c> Api<'c> {
         Ok(())
     }
 
-    /// [`PASS_MODULES`]: lists each package's modules ([`modules::modules`]) and reads their sources.
+    /// [`STAGE_MODULES`]: lists each package's modules ([`modules::modules`]) and reads their sources.
     pub fn read_modules(&mut self) -> Result<()> {
         if self.absent {
             return Ok(());
@@ -158,7 +158,7 @@ impl<'c> Api<'c> {
         Ok(())
     }
 
-    /// [`PASS_PARSE`]: has the helper parse [`Api::modules`] into the public declarations of [`Api::packages`].
+    /// [`STAGE_PARSE`]: has the helper parse [`Api::modules`] into the public declarations of [`Api::packages`].
     /// A module it can't parse fails the extraction, naming its line, and the Python the project requires when the
     /// interpreter is older; what it reads only partly (a computed `__all__`) is a warning.
     pub fn parse(&mut self) -> Result<()> {
@@ -201,7 +201,7 @@ impl<'c> Api<'c> {
         Ok(())
     }
 
-    /// The modules of [`Api::packages`] a pass left out of [`Api::modules`]: nothing bound from them is API, so the
+    /// The modules of [`Api::packages`] a stage left out of [`Api::modules`]: nothing bound from them is API, so the
     /// helper writes no declaration for a name another module imports from one, rather than a re-export of it.
     pub fn excluded(&self) -> Result<Vec<String>> {
         let read: BTreeSet<&str> = self.modules.iter().map(|module| module.name.as_str()).collect();
@@ -285,20 +285,22 @@ impl<'c> Api<'c> {
     }
 }
 
-/// The extraction `passes` build from the revision `cx` examines.
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` build from the revision `cx` examines.
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut api = Api::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut api)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut api)?;
     }
     api.extraction()
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }
 
 /// Runs the helper on `request` from the helper's own directory, never the repository's: isolated and without `site`

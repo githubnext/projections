@@ -44,9 +44,9 @@ pub fn classify(document: &Document) -> Kind {
     }
 }
 
-/// One agentic workflow, as the passes read it: the file and its front matter ([`crate::PASS_WORKFLOWS`]), its lock
-/// ([`crate::PASS_LOCKS`]), what it may do and how it runs ([`crate::PASS_CAPABILITIES`]) and its group
-/// ([`crate::PASS_GROUPS`]). Its entity is drawn from these ([`crate::PASS_GRAPH`]).
+/// One agentic workflow, as the stages read it: the file and its front matter ([`crate::STAGE_WORKFLOWS`]), its lock
+/// ([`crate::STAGE_LOCKS`]), what it may do and how it runs ([`crate::STAGE_CAPABILITIES`]) and its group
+/// ([`crate::STAGE_GROUPS`]). Its entity is drawn from these ([`crate::STAGE_GRAPH`]).
 #[derive(Debug, Clone)]
 pub struct Workflow {
     /// The markdown file's path, relative to the project.
@@ -90,12 +90,12 @@ pub struct Workflow {
     pub unrecognized: Vec<String>,
     /// `{field, value, via?}`: each unknown field's value.
     pub unrecognized_values: Vec<Value>,
-    /// Its findings ([`crate::finding`]), after its lock's: unknown and renamed fields, or why it can't be read; a pass
+    /// Its findings ([`crate::finding`]), after its lock's: unknown and renamed fields, or why it can't be read; a stage
     /// of a team's own adds to them.
     pub findings: Vec<Value>,
     /// Its group ([`crate::read_groups`]), when it has one.
     pub group: Option<String>,
-    /// More data its entity shows; a pass of a team's own adds to it.
+    /// More data its entity shows; a stage of a team's own adds to it.
     pub data: Map<String, Value>,
 }
 

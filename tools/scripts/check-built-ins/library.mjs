@@ -1,4 +1,4 @@
-// The decomposable built-ins check's first check: a built-in's library is public API, as its language's adapter
+// The built-ins check's first check: a built-in's library is public API, as its language's adapter
 // (languages/) decides.
 import {adapterOfLibrary} from './languages/index.mjs'
 import {npmSdk} from './names.mjs'
@@ -6,12 +6,12 @@ import {npmSdk} from './names.mjs'
 export * from './names.mjs'
 export {goImportPath} from './go.mjs'
 
-/** What a declared library is, by what is at its path: `npm` (an SDK export), `rust` (a crate) or `go` (a package). */
+/** What a declared library is, by what is at its path: `npm` (an SDK export), `rust` (a crate), `csharp` (a project) or `go` (a package). */
 export const libraryKind = (repo, library) => adapterOfLibrary(repo, library)?.kind
 
 /** (a): problems with one declared library, which must be public API. */
 export function libraryProblems(repo, library, sdkExports) {
   const adapter = adapterOfLibrary(repo, library)
-  if (!adapter) return [`${library} is not a Go package, a Rust crate or an export of ${npmSdk}`]
+  if (!adapter) return [`${library} is not a Go package, a Rust crate, a C# project or an export of ${npmSdk}`]
   return adapter.libraryProblems(repo, library, {sdkExports})
 }

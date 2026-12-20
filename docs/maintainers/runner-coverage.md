@@ -122,11 +122,10 @@ extractors or mock `gh`/Git scripts are ignored on Windows, where
 `tests/windows.rs` covers Job Object supervision, output bounds, export, and
 validation instead.
 
-**Known gap:** on Windows, `dotnet` inside the stripped extractor environment
-(`PATH`, `SystemRoot`, and its own variables) fails with "An issue was
-encountered verifying workloads," so the installed proof runs the .NET helper
-only on Linux and macOS. Whether extractors should also inherit Windows machine
-locations (`ProgramData`, `ProgramFiles`) is still open.
+On Windows, extractors receive the machine-wide locations `dotnet` and NuGet
+read from the environment (`ProgramFiles`, `ProgramData` and the like) and empty
+`APPDATA` and `LOCALAPPDATA` stand-ins, so the installed proof runs the .NET
+helper on Windows too.
 
 ### The portability check
 
@@ -301,6 +300,17 @@ but missing tools or broken native tests fail explicitly when enabled.
   over a literal list, conditions, the middleware groups, aliases and settings
   configured, an unregistered route file, plus unresolved package routes and an
   absent subject.
+- `nestjs-routes`: Static reading of a synthetic NestJS orders service's
+  controllers at two revisions (the second adds a `@Get(':id')` handler) and a
+  two-application monorepo with a shared library, its routes checked against
+  NestJS's own path building: a global prefix with its exclusions, URI and
+  header versioning with `@Version`, `defaultVersion` and `VERSION_NEUTRAL`,
+  `RouterModule.register` paths and children, array paths, hosts, guards,
+  interceptors, `@HttpCode`, `@Redirect`, `@Header`, `@Render`, `@Sse`, `@All`
+  and `@Search`, named and namespace imports, plus unresolved computed paths,
+  versions, prefixes and router modules, and decorators in comments, strings,
+  template literals and regular expressions, another framework's controller and
+  a decorated class that isn't one.
 - `laravel-schema`: Static migration replay of a synthetic Laravel 11 helpdesk
   at two revisions and of an application squashed into a MySQL schema dump:
   Blueprint columns with Laravel's default arguments, modifiers, `change()`,

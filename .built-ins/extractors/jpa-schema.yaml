@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/jpa-schema:
     library: [packages/extractors/jpa]
     entry: [packages/extractors/jpa-schema/src/lib.rs]

@@ -11,21 +11,23 @@
 //!   goose, Liquibase formatted SQL, Atlas, DbUp and plain numbered files.
 //! - **apply** ([`apply()`]): one statement's change to the [`Schema`] so far, by [`Rules`]; `CREATE`, `ALTER` and
 //!   `DROP` of tables, views, indexes and enum types, renames, `COMMENT ON` and extensions.
+//! - **types** ([`types`]): the columns whose type the dialect doesn't have and no statement declares, a typo that
+//!   still parses.
 //! - **model** ([`model`]): the schema as `database/v0` entities and relationships, the `database` renderer's.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_FILES`] finds the schema
-//! files and migrations and orders them, [`PASS_DIALECT`] chooses the dialect, [`PASS_APPLY`] applies each statement
-//! and [`PASS_TABLES`] draws the tables. A team's conventions are passes of its own: a statement only it writes is a
-//! [`Handler`] it adds before [`PASS_APPLY`]; what its comments or names mean is a pass after it that reads
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] finds the schema
+//! files and migrations and orders them, [`STAGE_DIALECT`] chooses the dialect, [`STAGE_APPLY`] applies each statement,
+//! [`STAGE_TYPES`] reports columns of types nothing declares and [`STAGE_TABLES`] draws the tables. A team's conventions are stages of its own: a statement only it writes is a
+//! [`Handler`] it adds before [`STAGE_APPLY`]; what its comments or names mean is a stage after it that reads
 //! [`Database::schema`]. [`main`] runs a composition as an extractor. Nothing here executes SQL or connects to a
 //! database.
 //!
 //! ```no_run
-//! use projections_extractor_sql_ddl::{PASS_APPLY, Pass, defaults};
+//! use projections_extractor_sql_ddl::{STAGE_APPLY, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `-- @owner payments` above a `CREATE TABLE` names the team that owns the table.
-//!     let owners = Pass::new("owners", |database| {
+//!     let owners = Stage::new("owners", |database| {
 //!         for table in &mut database.schema.tables {
 //!             let owner = table.comments.iter().find_map(|c| c.strip_prefix("@owner ")).map(str::to_owned);
 //!             if let Some(owner) = owner {
@@ -34,7 +36,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_sql_ddl::main(defaults().after(PASS_APPLY, [owners]))
+//!     projections_extractor_sql_ddl::main(defaults().after(STAGE_APPLY, [owners]))
 //! }
 //! ```
 
@@ -46,25 +48,26 @@ mod files;
 pub mod layout;
 pub mod model;
 pub mod normalize;
-mod passes;
+mod pipeline;
 pub mod schema;
 pub mod script;
 pub mod text;
+pub mod types;
 pub mod values;
 
 pub use apply::{Rules, apply, ignorable, is_data};
 pub use dialect::{Detection, Dialect};
-pub use files::{BOOKKEEPING, Kind, SqlFile, bookkeeping};
+pub use files::{BOOKKEEPING, Kind, SqlFile, bookkeeping, sqlc_config};
 pub use layout::{Layout, Migration, Ordered};
-pub use passes::{Databases, PASS_APPLY, PASS_DIALECT, PASS_FILES, PASS_TABLES, Pass, Passes, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_APPLY, STAGE_DIALECT, STAGE_FILES, STAGE_TABLES, STAGE_TYPES, Stage, defaults};
 pub use schema::{Column, Constraint, Default, ForeignKey, Generated, Identity, Named, Origin, Schema, Skipped, Table};
 pub use script::{Comment, Script, Statement};
 pub use sqlparser;
 
 use anyhow::{Result, bail};
-use constants::MAX_DIAGNOSTICS;
+use constants::{MAX_DIAGNOSTICS, MAX_LISTED_UNKNOWN_TYPES};
 use projections_extractor_sdk::database::Emitter;
-use projections_extractor_sdk::{Context, database_extraction, text as input_text};
+use projections_extractor_sdk::{Context, database_extraction, strings as input_strings, text as input_text};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -83,36 +86,42 @@ pub const LIMITATIONS: [&str; 4] = [
 /// file it's in, it applies it and says whether it read it. Handlers are tried in order before [`apply()`].
 pub type Handler = Box<dyn Fn(&mut Schema, &Statement, &str) -> bool>;
 
-/// What passes share: the revision they read, its SQL files in order, the dialect, the rules and handlers statements
+/// What stages share: the revision they read, its SQL files in order, the dialect, the rules and handlers statements
 /// are applied with, the schema applied, and the items drawn.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The files to apply, in order, by [`PASS_FILES`]: schema files, then migrations as their layout orders them.
+    /// The files to apply, in order, by [`STAGE_FILES`]: schema files, then migrations as their layout orders them.
     pub files: Vec<SqlFile>,
     /// The migrations' layout, when there are migrations.
     pub layout: Option<Layout>,
     /// Files in a migration directory that don't run, each with why.
     pub ignored: Vec<(String, String)>,
-    /// The dialect, by [`PASS_DIALECT`] unless an earlier pass or the files pass (from sqlc's `engine`) set it.
+    /// The dialect, by [`STAGE_DIALECT`] unless an earlier stage or the files stage (from sqlc's `engine`) set it.
     pub dialect: Option<Dialect>,
-    /// How [`PASS_DIALECT`] chose it, when it detected it.
+    /// How [`STAGE_DIALECT`] chose it, when it detected it.
     pub detection: Option<Detection>,
-    /// What [`PASS_APPLY`] applies: by default every statement it knows, without [`BOOKKEEPING`] tables or those
+    /// What [`STAGE_APPLY`] applies: by default every statement it knows, without [`BOOKKEEPING`] tables or those
     /// `inputs.exclude` names.
     pub rules: Rules,
     /// The team's own statements, tried before the default applier.
     pub handlers: Vec<Handler>,
-    /// The schema after every file, by [`PASS_APPLY`].
+    /// The schema after every file, by [`STAGE_APPLY`].
     pub schema: Schema,
-    /// The extraction's items, drawn by [`PASS_TABLES`].
+    /// Type names the database has besides the dialect's and those the files declare, which [`STAGE_TYPES`] doesn't
+    /// report: `inputs.types`, and any a stage before it adds.
+    pub types: Vec<String>,
+    /// The extraction's items, drawn by [`STAGE_TABLES`].
     pub emitter: Emitter,
     /// More metadata of the extraction.
     pub metadata: Map<String, Value>,
+    /// More of what the extraction leaves in doubt, listed in `metadata.limitations` after [`LIMITATIONS`]: by
+    /// [`STAGE_TYPES`], how many columns have a type nothing declares.
+    pub limitations: Vec<String>,
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
@@ -124,12 +133,14 @@ impl<'c> Database<'c> {
             rules: Rules::default().excluding(bookkeeping),
             handlers: vec![],
             schema: Schema::default(),
+            types: vec![],
             emitter: Emitter::new(),
             metadata: Map::new(),
+            limitations: vec![],
         }
     }
 
-    /// The dialect pass: `inputs.dialect`, else one already chosen, else the one the files' syntax shows.
+    /// The dialect stage: `inputs.dialect`, else one already chosen, else the one the files' syntax shows.
     pub fn choose_dialect(&mut self) -> Result<()> {
         if let Some(name) = self.cx.definition()["inputs"].get("dialect") {
             let name = input_text(name, "inputs.dialect")?;
@@ -152,7 +163,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The apply pass: each file's statements in order, each by the first [`Database::handlers`] that reads it, else
+    /// The apply stage: each file's statements in order, each by the first [`Database::handlers`] that reads it, else
     /// (unless [`ignorable`]) [`apply()`] by [`Database::rules`]. A statement neither reads is listed; a file whose text can't be tokenized
     /// (an unclosed string or comment) is a note, and the files after it are still applied.
     pub fn apply(&mut self) -> Result<()> {
@@ -216,7 +227,79 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The tables pass: each enum, table and view, its columns, keys, indexes and checks, and the foreign keys.
+    /// The types stage: one diagnostic for each type a column has that the dialect doesn't, nothing in the files
+    /// declares and [`Database::types`] doesn't name ([`types::unknown`]), and every such column in
+    /// `metadata.unknownTypes`. Only when the dialect was chosen, or shown by syntax only it writes ([`types::SHARED_SIGNALS`]).
+    pub fn check_types(&mut self) -> Result<()> {
+        if let Some(names) = self.cx.definition()["inputs"].get("types") {
+            self.types.extend(input_strings(names, "inputs.types")?);
+        }
+        // Chosen, or shown by syntax only that dialect writes: `DOUBLE PRECISION` alone could be SQL Server's.
+        let confident = self.detection.as_ref().is_none_or(|detection| {
+            detection.assumed.is_none() && detection.signals.iter().any(|signal| !types::SHARED_SIGNALS.contains(signal))
+        });
+        let dialect = self.dialect.unwrap_or(Dialect::Postgres);
+        if !confident || types::builtins(dialect).is_none() {
+            return Ok(());
+        }
+        let mut declared = types::declarations(self.files.iter().map(|file| file.sql.as_str()));
+        declared.types.extend(
+            self.types
+                .iter()
+                .map(|name| name.rsplit('.').next().unwrap_or(name).to_ascii_lowercase()),
+        );
+        let unknown = types::unknown(&self.schema, dialect, &declared);
+        if unknown.is_empty() {
+            return Ok(());
+        }
+        // Each type once, in the order its first column comes, with its columns.
+        let mut at: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+        let mut by_type: Vec<(&str, Vec<&types::Unknown>)> = Vec::new();
+        for column in &unknown {
+            let slot = *at.entry(&column.type_name).or_insert_with(|| {
+                by_type.push((&column.type_name, Vec::new()));
+                by_type.len() - 1
+            });
+            by_type[slot].1.push(column);
+        }
+        for (name, columns) in by_type.iter().take(MAX_DIAGNOSTICS) {
+            let first = columns[0];
+            let which = match columns.len() {
+                1 => format!("column {}.{} has", first.table, first.column),
+                count => format!("columns {}.{} and {} more have", first.table, first.column, count - 1),
+            };
+            self.cx.diagnose(&format!(
+                "{}:{}: {which} type {name}, which {} doesn't have and the files don't declare: a typo, or a type the database has from elsewhere (name it in inputs.types)",
+                first.source,
+                first.line,
+                dialect.title()
+            ));
+        }
+        if by_type.len() > MAX_DIAGNOSTICS {
+            self.cx.diagnose(&format!(
+                "{} more types aren't known; metadata.unknownTypes lists their columns",
+                by_type.len() - MAX_DIAGNOSTICS
+            ));
+        }
+        let listed: Vec<Value> = unknown
+            .iter()
+            .take(MAX_LISTED_UNKNOWN_TYPES)
+            .map(|u| json!({"table": u.table, "column": u.column, "type": u.type_name, "source": u.source, "line": u.line}))
+            .collect();
+        let columns = match unknown.len() {
+            1 => "1 column has a type".to_owned(),
+            count => format!("{count} columns have types"),
+        };
+        self.limitations.push(format!(
+            "{columns} {} doesn't have and the files don't declare: a typo, or a type the database has from elsewhere (inputs.types names those); metadata.unknownTypes lists each.",
+            dialect.title()
+        ));
+        self.metadata.insert("unknownTypes".into(), json!(listed));
+        self.metadata.insert("unknownTypeCount".into(), json!(unknown.len()));
+        Ok(())
+    }
+
+    /// The tables stage: each enum, table and view, its columns, keys, indexes and checks, and the foreign keys.
     pub fn draw(&mut self) -> Result<()> {
         model::draw(&self.schema, EXTRACTOR, &mut self.emitter);
         Ok(())
@@ -245,6 +328,7 @@ impl<'c> Database<'c> {
         let mut metadata = self.metadata;
         let mut limitations: Vec<String> = LIMITATIONS.iter().map(|l| (*l).to_owned()).collect();
         limitations.extend(self.schema.unread());
+        limitations.extend(self.limitations);
         let dialect = self.dialect.unwrap_or(Dialect::Postgres);
         let mut chosen = json!({"name": dialect.name(), "detected": self.detection.is_some()});
         if let Some(detection) = &self.detection {
@@ -304,7 +388,7 @@ impl<'c> Database<'c> {
     }
 }
 
-/// Which statements an apply pass over the files applies: all of them, or a declarative project's objects and then
+/// Which statements to apply: all of them, or a declarative project's objects and then
 /// the rest.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Phase {
@@ -323,7 +407,7 @@ fn creates_object(statement: &sqlparser::ast::Statement) -> bool {
 }
 
 /// The schema `files` (each a path and its SQL, in the order they run) declare in `dialect`, by `rules`: the apply
-/// pass without a revision to read.
+/// stage without a revision to read.
 pub fn read(files: &[(String, String)], dialect: Dialect, rules: &Rules) -> Schema {
     let mut schema = Schema {
         case_insensitive: dialect.case_insensitive_tables(),
@@ -344,18 +428,20 @@ pub fn read(files: &[(String, String)], dialect: Dialect, rules: &Rules) -> Sche
     schema
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut database = Database::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     database.extraction()
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }

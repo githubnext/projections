@@ -3,6 +3,7 @@ import type {Affected} from './affected.ts'
 import {TOOLS} from './invocation.ts'
 import {cliBinary, unmet} from './needs.ts'
 import {linkProblems} from './links.ts'
+import {decisionProblems} from './decisions.ts'
 import {dotnetPlan} from './dotnet.ts'
 import {crateName, inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
 import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail, type Problem} from './problems.ts'
@@ -29,8 +30,11 @@ export interface GateContext {
   base?: string | undefined
 }
 
+/** What a check done in process found: problems fail it; warnings are reported and don't. */
+export type Findings = Problem[] | {problems: Problem[]; warnings: Problem[]}
+
 /** Commands to run (`note` says what they leave out), a reason to skip, or a check done in process. */
-export type Plan = ({commands: Command[]; note?: string} | {skip: string} | {internal: () => Problem[]}) & {waitingFor?: string[]}
+export type Plan = ({commands: Command[]; note?: string} | {skip: string} | {internal: () => Findings}) & {waitingFor?: string[]}
 
 export interface Gate {
   name: string
@@ -207,7 +211,7 @@ export const gates: Gate[] = [
     // The base revision is what pending may only shrink from.
     plan: context => ({
       commands: [
-        {argv: ['node', '--test', 'tools/scripts/check-built-ins.test.mjs']},
+        {argv: ['node', '--test', 'tools/scripts/check-built-ins.test.mjs', 'tools/scripts/check-built-ins-csharp.test.mjs']},
         {argv: ['node', 'tools/scripts/check-built-ins.mjs', ...(context.base ? ['--base', context.base] : [])]},
       ],
     }),
@@ -235,6 +239,14 @@ export const gates: Gate[] = [
     fast: true,
     description: 'Every workspace and crate README has a front matter description (npm run check:readmes)',
     plan: context => ({internal: () => readmeProblems(context.units)}),
+  },
+  {
+    name: 'decisions',
+    fast: true,
+    description:
+      'Decision records (.decisions/) have valid front matter, unique IDs and supersession named on both sides, and .decisions/README.md lists their invariants (npm run check:decisions); a paths glob that matches nothing is a warning',
+    plan: context => ({internal: () => decisionProblems(context.root)}),
+    fix: 'node tools/scripts/decisions.mjs',
   },
   {
     name: 'links',
@@ -473,12 +485,16 @@ export async function runGate(
   if ('skip' in plan) return {gate: gate.name, status: 'skip', reason: plan.skip, ...waiting}
   const started = Date.now()
   if ('internal' in plan) {
-    const problems = plan.internal()
+    const found = plan.internal()
+    const {problems, warnings} = Array.isArray(found) ? {problems: found, warnings: []} : found
+    const shown = warnings.slice(0, options.limit ?? gateProblemLimit)
     return {
       gate: gate.name,
       status: problems.length ? 'fail' : 'pass',
       durationMs: Date.now() - started,
       ...(problems.length ? bound(problems, options.limit ?? gateProblemLimit) : {}),
+      ...(shown.length ? {reason: `warnings: ${shown.map(warning => `${warning.file ?? ''}: ${warning.message}`).join('; ')}`} : {}),
+      ...(problems.length && gate.fix ? {fix: gate.fix} : {}),
     }
   }
   const commands: string[] = []

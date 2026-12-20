@@ -9,18 +9,18 @@
 //! policies against the repository's CRDs, [`agent`], [`kernels`] and [`workloads`] add the deployment facts that
 //! change what a policy means in practice, and [`selector`] and [`matches`] read and test Kubernetes label selectors.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_SOURCES`] finds the
-//! manifests, [`PASS_CRDS`] reads the CRDs, [`PASS_POLICIES`] reads the policies, and [`PASS_AGENT`], [`PASS_KERNELS`]
-//! and [`PASS_WORKLOADS`] add the deployment facts. A team's conventions are passes of its own: one before
-//! [`PASS_WORKLOADS`] can teach [`Database::workload_kinds`] its own workload resources; one after [`PASS_POLICIES`]
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_SOURCES`] finds the
+//! manifests, [`STAGE_CRDS`] reads the CRDs, [`STAGE_POLICIES`] reads the policies, and [`STAGE_AGENT`], [`STAGE_KERNELS`]
+//! and [`STAGE_WORKLOADS`] add the deployment facts. A team's conventions are stages of its own: one before
+//! [`STAGE_WORKLOADS`] can teach [`Database::workload_kinds`] its own workload resources; one after [`STAGE_POLICIES`]
 //! can read what its policies' annotations say from [`Model::resources`]. [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_tetragon::{PASS_POLICIES, Pass, defaults};
+//! use projections_extractor_tetragon::{STAGE_POLICIES, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // A policy's `security.example.com/owner` annotation names the team that owns it.
-//!     let owners = Pass::new("owners", |database| {
+//!     let owners = Stage::new("owners", |database| {
 //!         let model = &mut database.model;
 //!         for entity in model.entities.iter_mut().filter(|entity| entity["kind"] == "policy") {
 //!             let id = entity["id"].as_str().unwrap_or_default();
@@ -31,7 +31,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_tetragon::main(defaults().after(PASS_POLICIES, [owners]))
+//!     projections_extractor_tetragon::main(defaults().after(STAGE_POLICIES, [owners]))
 //! }
 //! ```
 
@@ -39,7 +39,7 @@ mod crd;
 mod documents;
 mod enrich;
 mod hooks;
-mod passes;
+mod pipeline;
 mod policy;
 mod scope;
 mod sources;
@@ -49,7 +49,9 @@ pub use crd::Crds;
 pub use documents::read;
 pub use enrich::{WorkloadKind, agent, kernels, workload_kinds, workloads};
 pub use hooks::{function_category, function_stability, syscall, tracepoint_category};
-pub use passes::{Databases, PASS_AGENT, PASS_CRDS, PASS_KERNELS, PASS_POLICIES, PASS_SOURCES, PASS_WORKLOADS, Pass, Passes, defaults};
+pub use pipeline::{
+    Databases, Pipeline, STAGE_AGENT, STAGE_CRDS, STAGE_KERNELS, STAGE_POLICIES, STAGE_SOURCES, STAGE_WORKLOADS, Stage, defaults,
+};
 pub use policy::{Document, ENGINE, Model, Site, add};
 pub use scope::{Requirement, Selector, Workloads, matches, selector, selector_json, selector_terms};
 pub use sources::{DEFAULT_PATHS, Source, matching, sources};
@@ -72,33 +74,33 @@ pub const VOCABULARY: &str = "runtime-policy/v0";
 /// The policy kinds the CRDs are read for.
 pub const POLICY_KINDS: [&str; 2] = ["TracingPolicy", "TracingPolicyNamespaced"];
 
-/// What passes share: the revision they read and its namespace, the manifests, the CRDs, the workload kinds, and the
-/// model of the policies and the facts the passes add to it.
+/// What stages share: the revision they read and its namespace, the manifests, the CRDs, the workload kinds, and the
+/// model of the policies and the facts the stages add to it.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
     /// `inputs.namespace`: the namespace of namespaced policies and workloads that name none.
     pub namespace: Option<String>,
-    /// The manifests to read, by [`PASS_SOURCES`].
+    /// The manifests to read, by [`STAGE_SOURCES`].
     pub sources: Vec<Source>,
-    /// Whether the policy set is present at the revision: whether any of what selects it exists, by [`PASS_SOURCES`].
+    /// Whether the policy set is present at the revision: whether any of what selects it exists, by [`STAGE_SOURCES`].
     /// An absent policy set gains no deployment facts.
     pub present: bool,
-    /// The repository's policy CRDs, by [`PASS_CRDS`] when `inputs.crdPath` names some that exist.
+    /// The repository's policy CRDs, by [`STAGE_CRDS`] when `inputs.crdPath` names some that exist.
     pub crds: Option<Crds>,
-    /// The policies and the facts about where they run, by [`PASS_POLICIES`], [`PASS_AGENT`], [`PASS_KERNELS`] and
-    /// [`PASS_WORKLOADS`].
+    /// The policies and the facts about where they run, by [`STAGE_POLICIES`], [`STAGE_AGENT`], [`STAGE_KERNELS`] and
+    /// [`STAGE_WORKLOADS`].
     pub model: Model,
-    /// The labels of the sources that had policies, by [`PASS_POLICIES`]: the extraction's `metadata.sources`.
+    /// The labels of the sources that had policies, by [`STAGE_POLICIES`]: the extraction's `metadata.sources`.
     pub read: Vec<String>,
-    /// The workload kinds [`PASS_WORKLOADS`] reads: [`workload_kinds`], unless a pass changes them.
+    /// The workload kinds [`STAGE_WORKLOADS`] reads: [`workload_kinds`], unless a stage changes them.
     pub workload_kinds: Vec<WorkloadKind>,
     /// More metadata of the extraction, beside its engine, policies, sources and limitations.
     pub metadata: Map<String, Value>,
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines. An `inputs.namespace` that isn't a string fails.
+    /// What stages start from for the revision `cx` examines. An `inputs.namespace` that isn't a string fails.
     pub fn new(cx: &'c Context) -> Result<Self> {
         let namespace = cx.definition()["inputs"]
             .get("namespace")
@@ -123,14 +125,14 @@ impl<'c> Database<'c> {
         self.cx.definition()["inputs"].get(name).filter(|v| !v.is_null())
     }
 
-    /// The sources pass: the manifests to read, and whether the policy set is present.
+    /// The sources stage: the manifests to read, and whether the policy set is present.
     pub fn find_sources(&mut self) -> Result<()> {
         let cx = self.cx;
         (self.sources, self.present) = sources(cx.root(), cx.files()?, cx.definition(), cx)?;
         Ok(())
     }
 
-    /// The CRDs pass: the policy CRDs `inputs.crdPath` names, when some exist.
+    /// The CRDs stage: the policy CRDs `inputs.crdPath` names, when some exist.
     pub fn read_crds(&mut self) -> Result<()> {
         let paths = match self.input("crdPath") {
             None => return Ok(()),
@@ -149,7 +151,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The policies pass: every policy in the sources, checked against the CRDs.
+    /// The policies stage: every policy in the sources, checked against the CRDs.
     pub fn read_policies(&mut self) -> Result<()> {
         let read = read(
             self.cx,
@@ -182,7 +184,7 @@ impl<'c> Database<'c> {
         Ok((self.cx.input_exists(path)? && self.present).then_some(path))
     }
 
-    /// The agent pass: the Tetragon agent from `inputs.agentValuesPath`, and the policies its settings stop.
+    /// The agent stage: the Tetragon agent from `inputs.agentValuesPath`, and the policies its settings stop.
     pub fn add_agent(&mut self) -> Result<()> {
         if let Some(path) = self.deployment_file("agentValuesPath")? {
             agent(&mut self.model, self.cx.root(), path)?;
@@ -190,7 +192,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The kernels pass: the kernel profiles `inputs.kernelProfilesPath` describes, and what they can't load.
+    /// The kernels stage: the kernel profiles `inputs.kernelProfilesPath` describes, and what they can't load.
     pub fn add_kernels(&mut self) -> Result<()> {
         if let Some(path) = self.deployment_file("kernelProfilesPath")? {
             kernels(&mut self.model, self.cx.root(), path)?;
@@ -198,7 +200,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The workloads pass: the workloads of [`Database::workload_kinds`] in the files `inputs.workloadPaths` selects,
+    /// The workloads stage: the workloads of [`Database::workload_kinds`] in the files `inputs.workloadPaths` selects,
     /// and which policies cover them.
     pub fn add_workloads(&mut self) -> Result<()> {
         let Some(patterns) = self.input("workloadPaths") else {
@@ -235,18 +237,20 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut database = Database::new(cx)?;
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     Ok(database.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }

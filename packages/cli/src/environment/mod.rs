@@ -143,7 +143,7 @@ pub fn validate(path: &str, value: &Value) -> Result<Environment> {
         "format must be projections.environment and version 0"
     );
     let identifier = regex::Regex::new(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$")?;
-    let variable = regex::Regex::new(r"^[A-Za-z_][A-Za-z0-9_]*$")?;
+    let variable = regex::Regex::new(crate::runtime::ENVIRONMENT_NAME)?;
     let mut prepare = Vec::new();
     let mut ids = BTreeSet::new();
     if let Some(steps) = value.get("prepare") {

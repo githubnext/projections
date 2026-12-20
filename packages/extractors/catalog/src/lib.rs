@@ -23,6 +23,8 @@ type Collect = fn(&Context) -> Result<Value>;
 /// rules exception, say) is never read as naming the same item under another.
 /// Raise an extractor's entry in the same change as its IDs.
 const IDENTITY_VERSIONS: &[(&str, &str)] = &[
+    // Direct function-pointer parameters carry their position and type, missing from Roslyn documentation IDs.
+    ("dotnet-public-api", "2"),
     // 0.3.4 (#440): every non-local package is `cargo:<name>:<source>@<line>`.
     ("cargo-dependencies", "2"),
     // 0.4.1 (#863): a token Nest makes up on every boot is named by what doesn't change: a `mixin()` class by its
@@ -146,6 +148,7 @@ registry!(
     projections_extractor_phoenix_routes => STATIC_TIMEOUT_MS,
     projections_extractor_laravel_schema => STATIC_TIMEOUT_MS,
     projections_extractor_laravel_routes => STATIC_TIMEOUT_MS,
+    projections_extractor_nestjs_routes => STATIC_TIMEOUT_MS,
     projections_extractor_go_orm_schema => STATIC_TIMEOUT_MS,
     projections_extractor_sql_schema => STATIC_TIMEOUT_MS,
     projections_extractor_openapi_spec => STATIC_TIMEOUT_MS,
@@ -230,6 +233,7 @@ pub const NOUNS: &[(&str, (&str, &str))] = &[
     ("openapi-spec", ("API", "APIs")),
     ("graphql-schema", ("API", "APIs")),
     ("mcp-server", ("MCP server", "MCP servers")),
+    ("nestjs-routes", ("route", "routes")),
     ("phoenix-routes", ("route", "routes")),
     ("rails-routes", ("route", "routes")),
 ];

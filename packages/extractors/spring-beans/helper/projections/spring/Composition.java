@@ -63,7 +63,7 @@ final class Composition {
 
     /**
      * The bean model: every bean's registration facts and dependencies, and the application's facts. The extractor's
-     * passes ({@code src/container.rs}) decide which beans the extraction keeps and draw them.
+     * stages ({@code src/container.rs}) decide which beans the extraction keeps and draw them.
      */
     Map<String, Object> model() {
         List<Bean> beans = beans();

@@ -35,8 +35,8 @@ impl Lock {
     }
 
     /// Derives [`Lock::directory`], [`Lock::local`] and the name index again from the lockfile's packages and
-    /// `projects`, as [`Lock::new`] does: after a pass adds, removes or renames packages, or changes the projects. The
-    /// graph pass does it before drawing, so a pass before it needs no more than its edit.
+    /// `projects`, as [`Lock::new`] does: after a stage adds, removes or renames packages, or changes the projects. The
+    /// graph stage does it before drawing, so a stage before it needs no more than its edit.
     pub fn reindex(&mut self, projects: &[Manifest]) {
         let directory = &projects[self.project].directory;
         self.local = self

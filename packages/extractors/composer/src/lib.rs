@@ -3,20 +3,20 @@
 //! packages too) and the `composer.lock` beside it, read from the revision's files with no PHP, no Composer and no
 //! network.
 //!
-//! The built-in is [`defaults`], a composition of named passes over a [`Database`]: [`PASS_PROJECTS`] finds and reads
-//! the projects' manifests, [`PASS_LOCKFILES`] reads their lockfiles, and [`PASS_GRAPH`] resolves every requirement and
-//! draws the projects, the packages and what depends on what. A team's conventions are passes of its own: one before
-//! [`PASS_GRAPH`] can change the projects or lockfiles read; one after it can annotate what was drawn, with
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_PROJECTS`] finds and reads
+//! the projects' manifests, [`STAGE_LOCKFILES`] reads their lockfiles, and [`STAGE_GRAPH`] resolves every requirement and
+//! draws the projects, the packages and what depends on what. A team's conventions are stages of its own: one before
+//! [`STAGE_GRAPH`] can change the projects or lockfiles read; one after it can annotate what was drawn, with
 //! [`Database::project`] and [`Database::locked`] saying which manifest or locked package each entity is drawn from.
 //! [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_composer::{PASS_GRAPH, Pass, defaults};
+//! use projections_extractor_composer::{STAGE_GRAPH, Stage, defaults};
 //! use serde_json::json;
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // Each project names its owning team in `extra.owner`.
-//!     let owners = Pass::new("owners", |database| {
+//!     let owners = Stage::new("owners", |database| {
 //!         let owners: Vec<(String, String)> = database
 //!             .entities
 //!             .iter()
@@ -30,7 +30,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_composer::main(defaults().after(PASS_GRAPH, [owners]))
+//!     projections_extractor_composer::main(defaults().after(STAGE_GRAPH, [owners]))
 //! }
 //! ```
 
@@ -40,16 +40,16 @@ mod graph;
 mod identity;
 mod lockfile;
 mod manifest;
-mod passes;
 mod paths;
+mod pipeline;
 mod resolve;
 
 pub use graph::{Graph, graph};
 pub use identity::project as project_id;
 pub use lockfile::{LOCKFILE, Locked, Lockfile};
 pub use manifest::{Manifest, PHP, REQUIRE, REQUIRE_DEV, Requirement, is_platform, requirements};
-pub use passes::{Databases, PASS_GRAPH, PASS_LOCKFILES, PASS_PROJECTS, Pass, Passes, defaults};
 pub use paths::{MANIFEST, ignored};
+pub use pipeline::{Databases, Pipeline, STAGE_GRAPH, STAGE_LOCKFILES, STAGE_PROJECTS, Stage, defaults};
 pub use resolve::Lock;
 
 use anyhow::{Context as _, Result};
@@ -62,7 +62,7 @@ use std::process::ExitCode;
 /// The built-in's name, which [`main`] reports its failures under.
 pub const EXTRACTOR: &str = "composer-dependencies";
 
-/// What the extraction can't tell, in its metadata: [`PASS_GRAPH`] adds one for each name several projects share.
+/// What the extraction can't tell, in its metadata: [`STAGE_GRAPH`] adds one for each name several projects share.
 pub const LIMITATIONS: [&str; 4] = [
     "Every composer.json is a project, outside vendor, node_modules and test fixture directories. Each is resolved with the composer.lock beside it, else with the lockfile of a project that installs it from a path repository; without either, its requirements are constraints with no versions and no packages of their own.",
     "A required name is the repository's own project when a lockfile installs it from a path repository, when some project's path repository installs from a project of that name, or when some project replaces it. Composer reads repositories from the root package only; any project's path repositories count here.",
@@ -70,34 +70,34 @@ pub const LIMITATIONS: [&str; 4] = [
     "Only the files are read: neither repositories other than path ones (VCS, Satis, private Packagist) nor Composer's resolution is consulted, so a project without a lockfile shows what it requires, not what Composer would install.",
 ];
 
-/// What passes share: the revision they read, its projects and lockfiles, and the entities, relationships and metadata
+/// What stages share: the revision they read, its projects and lockfiles, and the entities, relationships and metadata
 /// they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// Whether the revision has a `composer.json` under `inputs.root`, by [`PASS_PROJECTS`]: a revision without one has
+    /// Whether the revision has a `composer.json` under `inputs.root`, by [`STAGE_PROJECTS`]: a revision without one has
     /// no packages, and its extraction is absent.
     pub present: bool,
-    /// The projects, sorted by directory, by [`PASS_PROJECTS`].
+    /// The projects, sorted by directory, by [`STAGE_PROJECTS`].
     pub projects: Vec<Manifest>,
-    /// The manifests that couldn't be read, each `{path, reason}`, by [`PASS_PROJECTS`].
+    /// The manifests that couldn't be read, each `{path, reason}`, by [`STAGE_PROJECTS`].
     pub skipped: Vec<Value>,
-    /// Each project's lockfile, by [`PASS_LOCKFILES`].
+    /// Each project's lockfile, by [`STAGE_LOCKFILES`].
     pub locks: Vec<Lock>,
-    /// Each project's entity ID, with its index into [`Database::projects`], by [`PASS_GRAPH`].
+    /// Each project's entity ID, with its index into [`Database::projects`], by [`STAGE_GRAPH`].
     pub project_ids: BTreeMap<String, usize>,
     /// Each locked package's entity ID, with its lock's index into [`Database::locks`] and its index in that lockfile's
-    /// packages, by [`PASS_GRAPH`].
+    /// packages, by [`STAGE_GRAPH`].
     pub packages: BTreeMap<String, (usize, usize)>,
-    /// The extraction's entities and relationships, by [`PASS_GRAPH`]. [`extract`] sorts both by ID.
+    /// The extraction's entities and relationships, by [`STAGE_GRAPH`]. [`extract`] sorts both by ID.
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
-    /// The extraction's metadata, by [`PASS_GRAPH`].
+    /// The extraction's metadata, by [`STAGE_GRAPH`].
     pub metadata: Map<String, Value>,
 }
 
 impl<'c> Database<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
@@ -113,7 +113,7 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The projects pass: every `composer.json` under `inputs.root`, except those `inputs.exclude` matches, those under
+    /// The projects stage: every `composer.json` under `inputs.root`, except those `inputs.exclude` matches, those under
     /// vendor, node_modules and test fixture directories ([`ignored`]), and those in the root project's
     /// `config.vendor-dir`. One that can't be read is skipped, not a failure.
     pub fn read_projects(&mut self) -> Result<()> {
@@ -157,7 +157,7 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The lockfiles pass: the `composer.lock` beside each project, when the revision tracks one. One Composer can't
+    /// The lockfiles stage: the `composer.lock` beside each project, when the revision tracks one. One Composer can't
     /// have written fails, naming it.
     pub fn read_lockfiles(&mut self) -> Result<()> {
         let files = self.cx.files()?;
@@ -171,13 +171,13 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The graph pass: [`graph`] of the projects and lockfiles (each [`Lock::reindex`]ed first), with the metadata: the lockfiles read, the
+    /// The graph stage: [`graph`] of the projects and lockfiles (each [`Lock::reindex`]ed first), with the metadata: the lockfiles read, the
     /// requirements that resolved to nothing a lockfile locks, the [`LIMITATIONS`] and the manifests skipped.
     pub fn draw(&mut self) -> Result<()> {
         if !self.present {
             return Ok(());
         }
-        // A pass before this one may have edited the lockfiles' packages or the projects.
+        // A stage before this one may have edited the lockfiles' packages or the projects.
         for lock in &mut self.locks {
             lock.reindex(&self.projects);
         }
@@ -232,13 +232,13 @@ fn in_vendor_dir(root: Option<&Manifest>, relative: &str) -> bool {
         .is_some_and(|vendor| !vendor.is_empty() && relative.starts_with(&format!("{vendor}/")))
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`]. Its entities and
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`]. Its entities and
 /// relationships are sorted by ID.
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut database = Database::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut database)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut database)?;
     }
     database.entities.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
     database.relationships.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
@@ -246,8 +246,10 @@ pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
     Ok(extraction("graph/v0", database.entities, database.relationships, metadata))
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }

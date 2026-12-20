@@ -1,4 +1,4 @@
-decomposed:
+parts:
   extractors/terraform-infrastructure:
     library: [packages/extractors/terraform-plan]
     entry: [packages/extractors/terraform-infrastructure/src/lib.rs]

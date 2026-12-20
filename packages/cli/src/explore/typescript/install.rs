@@ -166,7 +166,7 @@ pub(in crate::explore) fn install_command(project: &Path, directory: &str) -> &'
 
 /// The ancestor of `directory` (project-relative, `""` for the project) whose `package.json` (`workspaces`) or
 /// `pnpm-workspace.yaml` lists it as a workspace member; the outermost one when several do.
-fn workspace_root<'a>(project: &Path, directory: &'a str) -> Option<&'a str> {
+pub(in crate::explore) fn workspace_root<'a>(project: &Path, directory: &'a str) -> Option<&'a str> {
     let ancestors: Vec<&str> = std::iter::successors(Some(directory), |path| {
         (!path.is_empty()).then(|| path.rsplit_once('/').map_or("", |(parent, _)| parent))
     })

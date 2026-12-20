@@ -2,30 +2,30 @@
 //! fork it: the revision's tracked and untracked nonignored files as a directory tree, each file with its size and,
 //! when asked, its lines, as `graph/v0`.
 //!
-//! The built-in is [`defaults`], a composition of named passes over [`Layout`]: [`PASS_OPTIONS`] reads the
-//! definition's inputs and entity limit ([`Options`]), [`PASS_FILES`] selects the files to map, each with its size
-//! ([`File`]), [`PASS_LINES`] counts each text file's lines when `inputs.lines` asks ([`line_count`]), and
-//! [`PASS_TREE`] draws the directories and files, each inside its parent. A team's conventions are passes of its own:
-//! one after [`PASS_FILES`] can leave files out, and the directories only they were in aren't drawn; one before
-//! [`PASS_TREE`] can add to what each file's entity shows ([`File::data`]). [`main`] runs a composition as an
+//! The built-in is [`defaults`], a composition of named stages over [`Layout`]: [`STAGE_OPTIONS`] reads the
+//! definition's inputs and entity limit ([`Options`]), [`STAGE_FILES`] selects the files to map, each with its size
+//! ([`File`]), [`STAGE_LINES`] counts each text file's lines when `inputs.lines` asks ([`line_count`]), and
+//! [`STAGE_TREE`] draws the directories and files, each inside its parent. A team's conventions are stages of its own:
+//! one after [`STAGE_FILES`] can leave files out, and the directories only they were in aren't drawn; one before
+//! [`STAGE_TREE`] can add to what each file's entity shows ([`File::data`]). [`main`] runs a composition as an
 //! extractor.
 //!
 //! ```no_run
-//! use projections_extractor_repository_layout::{PASS_FILES, Pass, defaults};
+//! use projections_extractor_repository_layout::{STAGE_FILES, Stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // The team's generators write under `generated/` directories, which aren't worth a place on the map.
-//!     let without_generated = Pass::new("without-generated", |layout| {
+//!     let without_generated = Stage::new("without-generated", |layout| {
 //!         layout.files.retain(|file| !file.path.split('/').any(|segment| segment == "generated"));
 //!         Ok(())
 //!     });
-//!     projections_extractor_repository_layout::main(defaults().after(PASS_FILES, [without_generated]))
+//!     projections_extractor_repository_layout::main(defaults().after(STAGE_FILES, [without_generated]))
 //! }
 //! ```
 
-mod passes;
+mod pipeline;
 
-pub use passes::{Layouts, PASS_FILES, PASS_LINES, PASS_OPTIONS, PASS_TREE, Pass, Passes, defaults};
+pub use pipeline::{Layouts, Pipeline, STAGE_FILES, STAGE_LINES, STAGE_OPTIONS, STAGE_TREE, Stage, defaults};
 
 use anyhow::{Result, bail, ensure};
 use projections_extractor_sdk::{Context, basename, extraction, globs, parent, relative_path};
@@ -156,36 +156,36 @@ pub struct File {
     pub size: u64,
     /// Whether it's a symlink, which is mapped without being followed.
     pub symlink: bool,
-    /// Its lines, by [`PASS_LINES`]: `None` unless `inputs.lines` asks, and for a symlink or a binary file.
+    /// Its lines, by [`STAGE_LINES`]: `None` unless `inputs.lines` asks, and for a symlink or a binary file.
     pub lines: Option<u64>,
-    /// More data its entity shows, beside its path, size and lines; a pass of a team's own adds to it.
+    /// More data its entity shows, beside its path, size and lines; a stage of a team's own adds to it.
     pub data: Map<String, Value>,
 }
 
-/// What passes share: the revision they read, the options, the files selected, and the entities, relationships and
+/// What stages share: the revision they read, the options, the files selected, and the entities, relationships and
 /// metadata they draw.
 pub struct Layout<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The definition's inputs and entity limit, by [`PASS_OPTIONS`].
+    /// The definition's inputs and entity limit, by [`STAGE_OPTIONS`].
     pub options: Options,
-    /// The files to map, in the revision's order, by [`PASS_FILES`].
+    /// The files to map, in the revision's order, by [`STAGE_FILES`].
     pub files: Vec<File>,
-    /// The extraction's entities, by [`PASS_TREE`].
+    /// The extraction's entities, by [`STAGE_TREE`].
     pub entities: Vec<Value>,
-    /// The extraction's relationships, by [`PASS_TREE`].
+    /// The extraction's relationships, by [`STAGE_TREE`].
     pub relationships: Vec<Value>,
-    /// The extraction's metadata, which the built-in writes none of; a pass of a team's own adds to it.
+    /// The extraction's metadata, which the built-in writes none of; a stage of a team's own adds to it.
     pub metadata: Map<String, Value>,
-    /// The error the revision's files stopped at: a path that leaves the repository (by [`PASS_FILES`]) or a file whose
-    /// lines can't be read (by [`PASS_LINES`]). Only the files before it are kept, and [`PASS_TREE`] fails with it once
+    /// The error the revision's files stopped at: a path that leaves the repository (by [`STAGE_FILES`]) or a file whose
+    /// lines can't be read (by [`STAGE_LINES`]). Only the files before it are kept, and [`STAGE_TREE`] fails with it once
     /// they are drawn, so an error an earlier file meets, such as the entity limit, is the one the extraction fails
     /// with, as when each file is read and drawn in turn.
     pub stopped: Option<anyhow::Error>,
 }
 
 impl<'c> Layout<'c> {
-    /// What passes start from for the revision `cx` examines.
+    /// What stages start from for the revision `cx` examines.
     pub fn new(cx: &'c Context) -> Self {
         Layout {
             cx,
@@ -198,7 +198,7 @@ impl<'c> Layout<'c> {
         }
     }
 
-    /// [`PASS_OPTIONS`]: lists the revision's files, so a list that can't be read is the error before any input, then
+    /// [`STAGE_OPTIONS`]: lists the revision's files, so a list that can't be read is the error before any input, then
     /// reads the definition's inputs and entity limit.
     pub fn read_options(&mut self) -> Result<()> {
         self.cx.files()?;
@@ -206,7 +206,7 @@ impl<'c> Layout<'c> {
         Ok(())
     }
 
-    /// [`PASS_FILES`]: the revision's files the options select, in its order, each with its size. A file it can't
+    /// [`STAGE_FILES`]: the revision's files the options select, in its order, each with its size. A file it can't
     /// stat is left out, and the files stop at the first path that leaves the repository ([`Layout::stopped`]).
     pub fn select_files(&mut self) -> Result<()> {
         let cx = self.cx;
@@ -232,18 +232,18 @@ impl<'c> Layout<'c> {
         Ok(())
     }
 
-    /// Fails, as [`PASS_TREE`] would once it drew them, when the files alone are more entities than the limit allows:
-    /// each file is one, beside the root. The built-in doesn't call it. A team's pass after [`PASS_FILES`] can, to fail
+    /// Fails, as [`STAGE_TREE`] would once it drew them, when the files alone are more entities than the limit allows:
+    /// each file is one, beside the root. The built-in doesn't call it. A team's stage after [`STAGE_FILES`] can, to fail
     /// before any file is read, though then the limit wins over an error a file before it would meet.
     pub fn check_file_limit(&self) -> Result<()> {
         ensure!(self.files.len() < self.options.limit, too_many(self.options.limit));
         Ok(())
     }
 
-    /// [`PASS_LINES`]: when `inputs.lines` asks, counts each file's lines ([`line_count`]), but a symlink's, which isn't
+    /// [`STAGE_LINES`]: when `inputs.lines` asks, counts each file's lines ([`line_count`]), but a symlink's, which isn't
     /// followed. The files stop at the first whose lines can't be read ([`Layout::stopped`]). Reading stops at the
-    /// file that takes the map past the entity limit, where [`PASS_TREE`] fails: that file is read, so an error reading
-    /// it still comes first, and none after it is. A pass that leaves files out belongs before this one.
+    /// file that takes the map past the entity limit, where [`STAGE_TREE`] fails: that file is read, so an error reading
+    /// it still comes first, and none after it is. A stage that leaves files out belongs before this one.
     pub fn count_lines(&mut self) -> Result<()> {
         if !self.options.lines {
             return Ok(());
@@ -270,7 +270,7 @@ impl<'c> Layout<'c> {
         Ok(())
     }
 
-    /// [`PASS_TREE`]: the root directory, then each file after the directories it's in that aren't drawn yet, each
+    /// [`STAGE_TREE`]: the root directory, then each file after the directories it's in that aren't drawn yet, each
     /// inside its parent, so only the directories some file is in are drawn. Fails once the entities are more than the
     /// limit, else with the error the files stopped at, if any ([`Layout::stopped`]).
     pub fn draw(&mut self) -> Result<()> {
@@ -340,12 +340,12 @@ fn too_many(limit: usize) -> String {
     )
 }
 
-/// The extraction `passes` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
-    passes.check()?;
+/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+    pipeline.check()?;
     let mut layout = Layout::new(cx);
-    for pass in &passes.0 {
-        pass.run(&mut layout)?;
+    for stage in &pipeline.0 {
+        stage.run(&mut layout)?;
     }
     // A composition without the tree still fails where the files stopped.
     if let Some(error) = layout.stopped.take() {
@@ -354,10 +354,12 @@ pub fn extract(cx: &Context, passes: Passes) -> Result<Value> {
     Ok(layout.extraction())
 }
 
-/// Runs `passes` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(passes: Passes) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, passes))
+pub fn main(pipeline: Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }
 
 #[cfg(test)]

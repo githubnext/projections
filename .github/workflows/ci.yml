@@ -54,6 +54,7 @@ jobs:
       renderer-coverage: ${{ steps.plan.outputs.renderer-coverage }}
       mutants-diff: ${{ steps.plan.outputs.mutants-diff }}
       actions-lock: ${{ steps.plan.outputs.actions-lock }}
+      advisories: ${{ steps.plan.outputs.advisories }}
       browser: ${{ steps.plan.outputs.browser }}
       browser-macos: ${{ steps.plan.outputs.browser-macos }}
     steps:
@@ -113,8 +114,7 @@ jobs:
           npx eslint --quiet docs
           npm run --silent check:boundaries
           npm run --silent check:casing
-          npm run --silent check:readmes
-          npm run --silent check:links
+          npm run --silent tools -- check --only readmes,links,decisions
           npm run --silent check:changelog
   public-product:
     needs: changes
@@ -234,19 +234,22 @@ jobs:
         run: |
           gh extension install github/gh-actions-lock --pin v0.4.1
           gh actions-lock --verify --ignore-local-actions
-  # Known advisories in what is already locked: OSV (GitHub's advisories for npm, RustSec's for crates) against the root
-  # package-lock.json and Cargo.lock, nightly and on main. Pull requests rely on dependency review above.
+  # Known advisories in what is already locked: OSV (GitHub's advisories, RustSec's for crates) against the root npm and
+  # Cargo lockfiles, NuGet lockfiles, go.mod files and Python requirements and lockfiles. It runs nightly, on main, and
+  # on a pull request that changes one of those ecosystems' manifests or lockfiles, since dependency review can pass a
+  # locked version OSV knows is affected. Other pull requests
+  # leave it out (unless they run everything), so an advisory published upstream doesn't block a change that can't fix
+  # it.
   advisories:
-    if: github.event_name != 'pull_request'
+    needs: changes
+    if: needs.changes.outputs.advisories == 'true'
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: .node-version
+        with: {node-version-file: .node-version}
       - run: npm run --silent check:advisories
   # Verus proves the Engine's verified crate and the mutation check plants one bug per specification clause
   # (packages/engine/VERIFICATION.md), when a change reaches the Engine's crates. It needs no npm install or build, so it
@@ -277,7 +280,10 @@ jobs:
   # suite. A change to renderers alone leaves the other renderers' tests out of the renderer harness. The harness's shards
   # deal each file's tests in turn (tools/cli/src/lib/ci-shard.ts): Playwright's own, contiguous runs in file order,
   # gave each project's first shard the renderers' specs, which run in every project, and its last the harness's, which
-  # mostly run in desktop Chromium alone (webkit-mobile 1/3 took 45 minutes, 3/3 13).
+  # mostly run in desktop Chromium alone (webkit-mobile 1/3 took 45 minutes, 3/3 13). Each harness shard builds for about
+  # 14 minutes before its tests, so the rules' shard counts give each project's slowest shard about 26 minutes of tests
+  # (December 2026: chromium-desktop's four shards held 138 minutes of tests, webkit-desktop's 125, webkit-mobile's 86,
+  # chromium-mobile's 74), keeping these jobs off the run's critical path.
   browser:
     needs: changes
     if: needs.changes.outputs.browser != '[]'
@@ -355,8 +361,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: $/.github/actions/windows-build
-        with:
-          cache-key: windows-test
+        with: {cache-key: windows-test, build: 'build:rust-suites'}
       - uses: $/.github/actions/rust-suites
         with:
           shard: ${{ matrix.shard }}/2
@@ -401,7 +406,8 @@ jobs:
           # run ends when the tests do, whatever handles a failed test left open.
           node --test --test-concurrency=1 --test-timeout=300000 --test-force-exit --test-reporter=tap \
             packages/cli/test/*.test.mjs || status=1
-          npm run test:installed || status=1
+          # The .NET helper must be embedded, so its run on Windows is never skipped: the image has a .NET SDK.
+          PROJECTIONS_REQUIRE_HELPERS=1 npm run test:installed || status=1
           exit $status
   # Native Windows, end to end, as two parallel jobs (windows-integration's matrix in .github/ci-rules.json). browser:
   # the CLI's browser suite (its view server, starter renderer and Inspector in Chromium) and one renderer's browser
@@ -472,9 +478,26 @@ jobs:
   # in turn between them: Playwright's own shards gave the first the renderers' specs (29 minutes of tests) and the
   # others the harness's, which mostly skip outside desktop Chromium (12 and 19). Like `browser`, it leaves the other
   # renderers' tests out for a change to renderers alone.
-  browser-macos:
+  #
+  # The shards build nothing: `browser-macos-build` builds the workspace once on macOS and each shard tests that build
+  # (the browser action's `prebuilt`), which saves six of seven 14-minute builds of every run's macOS minutes, the
+  # runners CI queues for. A shard checks the build is this run's and was made on its OS image and architecture, and
+  # fails rather than building; a failed build skips the shards, which fails ci-ok.
+  browser-macos-build:
     needs: changes
     if: needs.changes.outputs.browser-macos != '[]'
+    timeout-minutes: 40
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/browser-build
+        with:
+          name: browser-macos-build
+  browser-macos:
+    needs: [changes, browser-macos-build]
+    if: needs.changes.outputs.browser-macos != '[]' && needs.browser-macos-build.result == 'success'
     name: browser-macos (${{ matrix.name }})
     timeout-minutes: 60
     strategy:
@@ -492,6 +515,7 @@ jobs:
           project: ${{ matrix.project }}
           shard: ${{ matrix.shard }}
           grep-invert: ${{ matrix.grepInvert }}
+          prebuilt: browser-macos-build
   # The coverage gates (.cargo/coverage.json: the core Engine and default comparator, the rules comparator and the CLI's
   # structural verification), when a change reaches a gated crate or changes a file a gate watches
   # (packages/engine/TESTING.md). Every gate runs, each with its own tests: about 15 minutes, most of it building the
@@ -572,6 +596,7 @@ jobs:
       - windows
       - windows-node
       - windows-integration
+      - browser-macos-build
       - browser-macos
       - coverage
       - renderer-coverage
@@ -615,6 +640,7 @@ jobs:
       - windows
       - windows-node
       - windows-integration
+      - browser-macos-build
       - browser-macos
       - coverage
       - renderer-coverage

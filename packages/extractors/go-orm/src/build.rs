@@ -204,7 +204,7 @@ fn association(
 }
 
 /// The table a `<name>_id` column names: one given the name `<name>`, or GORM's plural of it, and only then one a
-/// pass renamed to either. A column is written against the names the code gives tables, so with a `shop_` prefix
+/// stage renamed to either. A column is written against the names the code gives tables, so with a `shop_` prefix
 /// `shop_user_id` is `ShopUser`'s (given `shop_users`), not `User`'s (now `shop_users`, or `shop_user`).
 fn named_table<'a>(column: &str, given: &BTreeMap<&str, &'a Table<'a>>, renamed: &BTreeMap<&str, &'a Table<'a>>) -> Option<&'a Table<'a>> {
     let name = column.strip_suffix(KEY_SUFFIX).filter(|name| !name.is_empty())?;

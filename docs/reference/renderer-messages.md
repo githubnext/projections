@@ -12,7 +12,7 @@ SDK's client instead of these messages directly.
 ### `AcceptedExtraction`
 
 ```ts
-type AcceptedExtraction<A extends Array<RendererAccepts>> = { [I in keyof A]: A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabulary: infer V extends "agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0"; } ? ExtractionOf<S, V> : A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; } ? ExtractionOf<S, never> : never; }[number]
+type AcceptedExtraction<A extends ReadonlyArray<RendererAccepts>> = { [I in keyof A]: A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabulary: infer V extends "agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0"; } ? ExtractionOf<S, V> : A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; } ? ExtractionOf<S, never> : never; }[number]
 ```
 
 The typed extraction a renderer that accepts `A` receives: the union of what each entry guarantees.
@@ -20,7 +20,7 @@ The typed extraction a renderer that accepts `A` receives: the union of what eac
 ### `acceptsExtraction`
 
 ```ts
-acceptsExtraction(accepts: Array<RendererAccepts> | undefined, extraction: { schema: string; vocabularies?: Array<string> | undefined }): boolean
+acceptsExtraction(accepts: ReadonlyArray<RendererAccepts> | undefined, extraction: { schema: string; vocabularies?: ReadonlyArray<string> | undefined }): boolean
 ```
 
 Whether a renderer that accepts `accepts` presents `extraction`. Every renderer without `accepts` does.
@@ -103,7 +103,7 @@ A badge's disc by default (`--projections-icon-badge`): a solid circle filling t
 ### `badgeIconNames`
 
 ```ts
-badgeIconNames: Array<"added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x">
+badgeIconNames: ReadonlyArray<"added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x">
 ```
 
 The icons drawn as badges by default, a solid disc with the glyph cut out of it so they read as marks rather than
@@ -187,7 +187,7 @@ A control's value: a choice's `value`, a toggle's boolean or a range's number.
 ### `controlValues`
 
 ```ts
-controlValues(controls: Array<RendererControl>, options?: RendererOptions): Record<string, ControlValue>
+controlValues(controls: ReadonlyArray<RendererControl>, options?: RendererOptions): Record<string, ControlValue>
 ```
 
 Each control's value from `options`, or its default when absent or invalid.
@@ -214,7 +214,7 @@ built-ins projection reads them as source; a renderer's `nounsOf` only refines t
 ### `defaultComparisonMode`
 
 ```ts
-defaultComparisonMode(modes: Array<"animated" | "diff" | "side-by-side" | "swipe">): "animated" | "diff" | "side-by-side" | "swipe"
+defaultComparisonMode(modes: ReadonlyArray<"animated" | "diff" | "side-by-side" | "swipe">): "animated" | "diff" | "side-by-side" | "swipe"
 ```
 
 The mode a comparison opens in: the renderer's first supported mode in
@@ -224,7 +224,7 @@ renderer chooses only which modes it supports.
 ### `defaultComparisonModes`
 
 ```ts
-defaultComparisonModes: Array<"animated" | "diff" | "side-by-side" | "swipe">
+defaultComparisonModes: ReadonlyArray<"animated" | "diff" | "side-by-side" | "swipe">
 ```
 
 The modes a renderer supports when it declares none: every progress-driven mode.
@@ -248,7 +248,7 @@ The default value of every token for a color mode.
 ### `defineControls`
 
 ```ts
-defineControls<T extends Array<RendererControl>>(controls: T): T
+defineControls<T extends ReadonlyArray<RendererControl>>(controls: T): T
 ```
 
 Validates control declarations up front, typed for `capabilities.controls`. Throws when any is invalid.
@@ -256,7 +256,7 @@ Validates control declarations up front, typed for `capabilities.controls`. Thro
 ### `describeAccepts`
 
 ```ts
-describeAccepts(accepts: Array<RendererAccepts>): string
+describeAccepts(accepts: ReadonlyArray<RendererAccepts>): string
 ```
 
 `accepts` in words: `` `database/v0` `` or `` `architecture/v0` with `dependency-injection/v0` ``.
@@ -601,7 +601,7 @@ Every other icon has one form, its glyph alone, which is `bare`.
 ### `iconVariantsOf`
 
 ```ts
-iconVariantsOf(name: string): Array<"bare" | "filled" | "outline">
+iconVariantsOf(name: string): ReadonlyArray<"bare" | "filled" | "outline">
 ```
 
 The variants an icon can be drawn in: all of them for a drawn icon (`variantIconNames`), else only `bare`.
@@ -748,7 +748,7 @@ app's own quiet rule rather than a 3:1 edge; renderers fall back to `color-divid
 ### `orderComparisonModes`
 
 ```ts
-orderComparisonModes(modes: Array<"animated" | "diff" | "side-by-side" | "swipe">): Array<"animated" | "diff" | "side-by-side" | "swipe">
+orderComparisonModes(modes: ReadonlyArray<"animated" | "diff" | "side-by-side" | "swipe">): Array<"animated" | "diff" | "side-by-side" | "swipe">
 ```
 
 Modes in the order hosts show them, whatever order a renderer declares
@@ -930,6 +930,7 @@ declared capability to its contract. Optional flags default to off, except `draw
 | `controls` | `controls?: Array<RendererControl>` | Controls the host draws for the renderer, in display order. Values arrive in `options` under each control's `id`; actions arrive as `action`. A renderer may replace them later with a `controls` message. |
 | `drawsRelationships` | `drawsRelationships?: boolean` | Whether the renderer draws relationships as elements marked with the relationship's ID in `data-entity-id`. Defaults to true; declare `false` only when it deliberately draws none, or shows them only as structure (nesting, order), so the renderer checks don't expect them. |
 | `filter` | `filter?: boolean` | Whether the renderer honors the host's `filter`. |
+| `groups` | `groups?: boolean` | Whether the renderer reads the comparison's `groups` (`Comparison.groups`), the changes it reads as one. Hosts strip `groups` from the comparison a renderer without it is sent, so a renderer that checks comparisons against an older schema, which closes `Comparison`, keeps working. Kit renderers declare it. |
 | `hover` | `hover?: boolean` | Whether the renderer reports and shows hover (`hover` in both directions). |
 | `ownTimeline` | `ownTimeline?: boolean` | Whether the renderer presents its own timeline; the host still owns progress. |
 | `pace` | `pace?: RendererPace` | The pace the renderer's motion reads best at: `stepMs`, how long one comparison step should take during playback (an integer from `rendererLimits.paceStepMs.min` to `.max`). Hosts that size playback by the step count use it in place of their default; the person's own speed setting still applies on top, and the host still owns progress. |
@@ -1402,7 +1403,7 @@ A noun of the renderer's domain, for one item and for any other count: `{singula
 ### `supportedComparisonModes`
 
 ```ts
-supportedComparisonModes(declared: undefined | { comparisonModes?: Array<"animated" | "diff" | "side-by-side" | "swipe"> | undefined }): Array<"animated" | "diff" | "side-by-side" | "swipe">
+supportedComparisonModes(declared: undefined | { comparisonModes?: ReadonlyArray<"animated" | "diff" | "side-by-side" | "swipe"> | undefined }): ReadonlyArray<"animated" | "diff" | "side-by-side" | "swipe">
 ```
 
 The comparison modes a renderer supports, in canonical order (see `defaultComparisonMode`).
@@ -1471,7 +1472,7 @@ A drawn icon's name (`variantIconNames`): one Projections draws itself, in every
 ### `variantIconNames`
 
 ```ts
-variantIconNames: Array<"added" | "blocked" | "breaking" | "changed" | "check" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "search" | "upgraded" | "x">
+variantIconNames: ReadonlyArray<"added" | "blocked" | "breaking" | "changed" | "check" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "search" | "upgraded" | "x">
 ```
 
 The icons Projections draws itself, each in every variant (`iconVariants`): the change kinds (`added` to `moved`,

@@ -64,6 +64,7 @@
       "summary": "Breaking: `A` was removed from the union; fragments on it no longer match; `B` was removed from the union; fragments on it no longer match."
     }
   ],
+  "groups": [],
   "metadata": {
     "compatibility": {
       "changes": {

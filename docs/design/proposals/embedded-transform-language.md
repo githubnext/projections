@@ -1,7 +1,13 @@
 # Proposal: an embedded transform language for built-in extractors
 
-Status: **proposed; nothing here is implemented.** It builds on the extractor
-model in [#1309](https://github.com/githubnext/projections/pull/1309) (the
+Status: **decision 1 taken, the rest proposed; nothing here is implemented.**
+The bundled Rust built-ins offer Starlark, `openapi-spec` first, marked
+experimental, once the `openapi` and `kubernetes` crates' stage-factory fix
+lands ([0038](../../../.decisions/0038-starlark-for-bundled-built-ins.md)).
+Where CEL ends and a script begins is
+[0039](../../../.decisions/0039-cel-and-starlark-boundary.md). Decisions 2 to 8
+are [open](#decisions-for-the-owner). It builds on the extractor model in
+[#1309](https://github.com/githubnext/projections/pull/1309) (the
 [extractor SDKs proposal](extractor-sdks.md), revised there). Whether an
 extractor offers an expression or scripting language is that extractor's choice,
 with optional utilities from the platform to help. This proposal designs one
@@ -1051,11 +1057,20 @@ a custom language (above).
 
 ## Decisions for the owner
 
-One at a time, in order; each later one assumes the earlier ones.
+One at a time, in order; each later one assumes the earlier ones. Decision 1 is
+taken; 2 to 8 are open.
 
 1. **Provide an embedded scripting utility at all**, for extractors written in
    Rust to offer, or leave customizing a built-in extractor to a local extractor
-   in Rust. Proposed: provide it.
+   in Rust. **Taken** (2026-12-19): provide it. The bundled Rust built-ins offer
+   Starlark, `openapi-spec` first, marked experimental, and only after the
+   stage-factory fix lands for the `openapi` and `kubernetes` crates
+   ([0038](../../../.decisions/0038-starlark-for-bundled-built-ins.md)). CEL
+   keeps a single predicate or value; anything that needs a stage is code
+   ([0039](../../../.decisions/0039-cel-and-starlark-boundary.md)).
+
+Open:
+
 2. **Which language.** Proposed: Starlark with starlark-rust; Rhai if its size
    is a blocker.
 3. **Which built-in extractors offer it.** Proposed: those for language-neutral

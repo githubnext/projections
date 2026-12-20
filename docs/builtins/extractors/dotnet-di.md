@@ -45,6 +45,12 @@ requires `--trust` (see [What it reads](#what-it-reads)). For NestJS use
 In most projects, you only need to set `project` to point at your application
 project:
 
+- **The .NET 10 runtime.** The extractor's prebuilt program, which composes
+  `DotnetDi.Defaults()`, runs on .NET 10 or later, beside the SDK your
+  repository selects: install the .NET 10 runtime alongside your app's SDK (for
+  example with `actions/setup-dotnet` and `dotnet-version: 10.0.x`).
+  `projections doctor` reports it when it's missing. A pre-exported snapshot
+  needs neither.
 - **The project's own build.** It runs `dotnet build` into a scratch directory
   using the .NET SDK (8.0.100 or newer) selected by `global.json`, or the
   executable specified in `dotnet`. A build that runs the application (an
@@ -148,17 +154,18 @@ it: `"paypal"`, `PaymentKind.Card`, `typeof(Gateway)` or
 
 ## Extending it with your conventions
 
-The built-in is composable: it is composed from the public
-[`dotnet-services`](../../../packages/extractors/dotnet-services/README.md)
+The built-in is composable: it is composed from the public C#
+[`GitHubNext.Projections.Extractors.DotnetServices`](../../../packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.DotnetServices/README.md)
 library. When your services follow a convention of your own, such as modules
 that your assembly scanning reads from an attribute, or a factory your
 `AddAcme…()` extension method registers that resolves services the container
-can't see, write it as a pass of your own and assemble it with the built-in's
-components in a small typed program, run as a custom extractor, without forking
-the built-in. The pass reads the facts the built-in reads (each registration,
-and each type's interfaces, attributes and constructors), and draws what it
-means alongside every service, registration and dependency the built-in draws.
-See [Extending](../../../packages/extractors/dotnet-di/README.md#extending).
+can't see, write it as a stage of your own and compose it with the built-in's
+stages in a small C# program, run as a custom extractor, without forking the
+built-in. The stage reads the service collection the built-in reads (each
+registration, and each type's interfaces, attributes and constructors), and
+draws what it means alongside every service, registration and dependency the
+built-in draws. See
+[Extending](../../../packages/extractors/dotnet-di/README.md#extending).
 
 ## What a comparison shows
 

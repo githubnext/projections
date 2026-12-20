@@ -219,6 +219,10 @@ fn the_runners_list_taken_before_prepare_is_the_revisions_files_in_every_mode() 
         )
         .unwrap();
         assert_eq!(cx.files().unwrap(), [".gitignore", "a.txt", "src/b.json"], "{mode}");
+        // What a prepare step left on disk is no part of the revision, a copy's included: nor its subject.
+        assert!(!cx.exists("generated.txt").unwrap(), "{mode}");
+        assert!(!cx.subject_exists("generated.txt").unwrap(), "{mode}");
+        assert!(cx.subject_exists("a.txt").unwrap(), "{mode}");
         // Prepare output stays on disk, to read by path.
         assert_eq!(fs::read_to_string(cx.root().join("node_modules/x/index.js")).unwrap(), "installed");
     }

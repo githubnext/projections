@@ -333,23 +333,23 @@ has `presence: "absent"`, no items, and the missing path in `missingInputs` (see
 [presence](extractions.md#presence)). A pull request that adds the subject then
 compares an absent base with a present head and shows it as added.
 
-The helpers do this for you. Check each anchor of the subject, meaning a path or
-glob that names it, with `subject_exists`/`subject_matches` in the Rust SDK,
-`request.subjectExists()`/`request.subjectMatches()` in Node, or
-`request.subject_exists()`/`request.subject_matches()` in Python, or
-`request.SubjectExists`/`request.SubjectMatches` in Go. Each one records a
-missing anchor in `missingInputs`. At the end, the extraction is `absent` when
-no anchor checked exists and `present` otherwise. An extractor that finds none
-of its subject but still returns items fails with a message naming the anchors.
-A path, or a glob without a wildcard, outside the definition's declared scope is
-an error, not a missing anchor, since the revision's files there aren't listed.
-An anchor a scope glob holds (`repository.declaredScope`) is absent at a
-revision without it. A glob with a wildcard is matched within the scope, as the
-scope's own globs name only what they match in each revision. Check auxiliary
-inputs, whose absence leaves the subject in place, with Rust's `input_exists`
-instead; they never affect `presence`. An extractor that checks no anchor
-reports no `presence` unless it sets it itself, and hosts read an unreported
-presence as unknown.
+The helpers do this for you. Check each anchor of the subject, a path or glob
+that names it, with each SDK's subject check (Rust's `subject_exists` and
+`subject_matches`; see [SDK consistency](#sdk-consistency) for the others),
+which records a missing anchor in `missingInputs`. At the end, the extraction is
+`absent` when no anchor checked exists and `present` otherwise. An extractor
+that finds none of its subject but still returns items fails with a message
+naming the anchors. A path, or a glob without a wildcard, outside the
+definition's declared scope is an error, not a missing anchor, since the
+revision's files there aren't listed. An anchor a scope glob holds
+(`repository.declaredScope`) is absent at a revision without it. An anchor
+exists when the revision's listing (`repository.files`, with
+`repository.buildOutputs`) holds it, never because a prepare step left it on
+disk. A glob with a wildcard is matched within the scope's listing. Check
+auxiliary inputs, whose absence leaves the subject in place, with Rust's
+`input_exists` instead; they never affect `presence`. An extractor that checks
+no anchor reports no `presence` unless it sets it itself, and hosts read an
+unreported presence as unknown.
 
 ## SDK consistency
 

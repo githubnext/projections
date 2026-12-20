@@ -1095,6 +1095,17 @@ fn a_programs_error_is_its_failure_and_what_it_said_before_is_logged() {
 }
 
 #[test]
+fn a_program_that_quotes_its_helpers_missing_runtime_fails_with_its_own_error() {
+    let fixture = with_programs("helper-runtime", "Projections.Program.dll");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    fake.failed_helper = Some(
+        "You must install or update .NET to run this application.\nFramework: 'Microsoft.NETCore.App', version '8.0.0'\nerror: The .NET helper failed to start\n".into(),
+    );
+    let error = format!("{:#}", fixture.program(&fake).unwrap_err());
+    assert_eq!(error, "The .NET helper failed to start");
+}
+
+#[test]
 fn a_programs_failure_report_is_its_failure_with_its_first_error_and_its_stderr_logged() {
     let fixture = with_programs("report", "Projections.Program.dll");
     let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);

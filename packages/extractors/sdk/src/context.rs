@@ -124,9 +124,11 @@ impl Context {
             // Tools resolve paths to their canonical spelling, so the request a helper
             // receives names the canonical root too.
             request["repository"]["root"] = Value::String(root.to_str().context("Extractor repository root is not UTF-8")?.to_owned());
+            // A copy without the runner's listing is read from disk; with one, the listing is the revision, in every
+            // mode: what a prepare step left on disk is no part of it (docs/contracts/extractors.md).
             Reader::Directory {
                 root,
-                listed: mode != "materialized",
+                listed: mode != "materialized" || request["repository"]["files"].get("file").is_some(),
             }
         };
         let project = match request["repository"].get("project") {

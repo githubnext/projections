@@ -1,3 +1,1 @@
-The .NET helper failed with System.UriFormatException. First: System.UriFormatException: Invalid URI: The format of the URI could not be determined.: Extractor tool <dotnet> failed: <dotnet> exited with exit code 1: System.UriFormatException: Invalid URI: The format of the URI could not be determined.
-System.UriFormatException: Invalid URI: The format of the URI could not be determined.
-
+The .NET helper failed with System.UriFormatException. First: System.UriFormatException: Invalid URI: The format of the URI could not be determined.

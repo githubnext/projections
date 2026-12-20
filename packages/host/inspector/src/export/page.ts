@@ -22,6 +22,7 @@ import {httpNotFound} from '../constants.js'
 import {holdStill} from './still.js'
 import {holdLoad} from './load-hold.js'
 import {exportEmbedding, type ExportEmbedding} from './embedding.js'
+import {withBundledFonts} from './fonts.js'
 
 /** The origin the page's transport names. It is never fetched: `.invalid` never resolves, and nothing here fetches. */
 const origin = 'https://projections.invalid'
@@ -104,6 +105,12 @@ export function exportAssets(data: ExportData, nonce: string): InspectorAssets {
   }
 }
 
+/** `data` with the bundled fonts its built-in renderer documents name by placeholder put back (`withBundledFonts`). */
+function withRendererFonts(data: ExportData): ExportData {
+  const documents = Object.fromEntries(Object.entries(data.renderers.documents).map(([name, source]) => [name, withBundledFonts(source)]))
+  return {...data, renderers: {...data.renderers, documents}}
+}
+
 /** Renderer frames open their documents as `srcdoc` from the start, by the URL each was given (`srcdocRenderer`). */
 function srcdocFrames(data: ExportData, nonce: string): void {
   const documents = new Map(
@@ -124,7 +131,8 @@ function srcdocFrames(data: ExportData, nonce: string): void {
  * Mounts the exported view into `element`, from the data the CLI wrote into the page, with the embedding bridge's
  * annotations and theme when a page frames it (`embedding`).
  */
-export function mountExport(element: HTMLElement, data: ExportData, nonce: string, embedding?: ExportEmbedding): MountedInspector {
+export function mountExport(element: HTMLElement, held: ExportData, nonce: string, embedding?: ExportEmbedding): MountedInspector {
+  const data = withRendererFonts(held)
   if (data.custom !== undefined) {
     const url = URL.createObjectURL(new Blob([rendererDocumentHtml(data.custom, nonce)], {type: 'text/html'}))
     relayRendererFrames(customRenderers, () => Promise.resolve(url))

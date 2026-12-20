@@ -1379,7 +1379,7 @@ fn rotations(catalog: Catalog) -> Stage {
 fn main() -> std::process::ExitCode {
     projections_extractor_sdk::main("rotations", |cx| {
         let catalog = Catalog::parse(&cx.read_source("catalog/services.yaml")?)?;
-        collect(cx, || defaults().after(STAGE_ACCESS, [rotations(catalog)]))
+        collect(cx, |options| defaults(options).after(STAGE_ACCESS, [rotations(catalog)]))
     })
 }
 ```

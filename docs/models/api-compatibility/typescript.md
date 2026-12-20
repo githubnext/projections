@@ -75,7 +75,7 @@ mutable arrays. Everything else stays undecided.
 | `parameter-rest` | A parameter becomes, or stops being, a rest parameter, so it takes its arguments differently | `unknown` |
 | `abstract`, `static`, `protected` | A class becomes abstract, a member changes static-ness or becomes protected | `breaking` |
 | `heritage` | A base or implemented type is removed; added: `additive` | `breaking` |
-| `type-parameter-default` | A generic parameter's default changes or goes: code leaving the argument out gets another type or fails. Gaining one: `additive`, or `unknown` for a class, where `new` may infer the default. Changed beside a rename: `unknown`, as the rename may be all that changed (`U = T` to `U = V`) | `breaking` |
+| `type-parameter-default` | A generic parameter's default changes or goes: code leaving the argument out gets another type or fails. Gaining one: `additive`, or `unknown` for a class, where `new` may infer the default. Changed while naming a renamed parameter: `unknown`, as the rename may be all that changed (`U = T` to `U = V`) | `breaking` |
 | `type-parameter-added` | A generic parameter is added without a default: code naming the type without it fails. With a default: `additive` | `breaking` |
 | `type-parameter-removed` | A generic parameter is removed: code passing it fails | `breaking` |
 | `type-parameter-renamed` | A generic parameter is renamed. A use may not follow it, or a name may now bind another type (an outer `T` the parameter shadowed), and the rules can't see the uses | `unknown` |

@@ -328,6 +328,30 @@
           ]
         }
       }
+    },
+    {
+      "id": "Unrelated",
+      "kind": "interface",
+      "label": "Unrelated",
+      "data": {
+        "signature": "interface Unrelated<T, U = string>",
+        "contract": {
+          "declaration": "interface",
+          "term": "interface",
+          "visibility": "public",
+          "typeParameters": [
+            {
+              "name": "T",
+              "constraints": []
+            },
+            {
+              "name": "U",
+              "constraints": [],
+              "default": "string"
+            }
+          ]
+        }
+      }
     }
   ],
   "relationships": []

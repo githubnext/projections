@@ -344,6 +344,30 @@
           ]
         }
       }
+    },
+    {
+      "id": "Unrelated",
+      "kind": "interface",
+      "label": "Unrelated",
+      "data": {
+        "signature": "interface Unrelated<V, U = number>",
+        "contract": {
+          "declaration": "interface",
+          "term": "interface",
+          "visibility": "public",
+          "typeParameters": [
+            {
+              "name": "V",
+              "constraints": []
+            },
+            {
+              "name": "U",
+              "constraints": [],
+              "default": "number"
+            }
+          ]
+        }
+      }
     }
   ],
   "relationships": []

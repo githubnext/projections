@@ -37,7 +37,7 @@
       "correspondence": "exact",
       "id": "Dependent",
       "status": "modified",
-      "summary": "Unknown: Type parameter `T` was renamed to `V`; the rules can't tell whether every use followed it; Type parameter `U`'s default changed from `T` to `V` beside a renamed type parameter, which may be all that changed."
+      "summary": "Unknown: Type parameter `T` was renamed to `V`; the rules can't tell whether every use followed it; Type parameter `U`'s default changed from `T` to `V`; it names a renamed type parameter, so the rename may be all that changed."
     },
     {
       "after": [
@@ -181,6 +181,19 @@
       "id": "Unrecorded",
       "status": "modified",
       "summary": "Compatible: Only the presentation of the signature changed."
+    },
+    {
+      "after": [
+        "Unrelated"
+      ],
+      "before": [
+        "Unrelated"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Unrelated",
+      "status": "modified",
+      "summary": "Breaking: Type parameter `U`'s default changed from `string` to `number`; code that leaves it out gets the new one."
     }
   ],
   "groups": [],
@@ -218,12 +231,12 @@
             },
             {
               "level": "unknown",
-              "reason": "Type parameter `U`'s default changed from `T` to `V` beside a renamed type parameter, which may be all that changed",
+              "reason": "Type parameter `U`'s default changed from `T` to `V`; it names a renamed type parameter, so the rename may be all that changed",
               "rule": "type-parameter-default"
             }
           ],
           "level": "unknown",
-          "reason": "Type parameter `T` was renamed to `V`; the rules can't tell whether every use followed it; Type parameter `U`'s default changed from `T` to `V` beside a renamed type parameter, which may be all that changed"
+          "reason": "Type parameter `T` was renamed to `V`; the rules can't tell whether every use followed it; Type parameter `U`'s default changed from `T` to `V`; it names a renamed type parameter, so the rename may be all that changed"
         },
         "Handler": {
           "findings": [
@@ -360,11 +373,27 @@
           ],
           "level": "compatible",
           "reason": "Only the presentation of the signature changed"
+        },
+        "Unrelated": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Type parameter `T` was renamed to `V`; the rules can't tell whether every use followed it",
+              "rule": "type-parameter-renamed"
+            },
+            {
+              "level": "breaking",
+              "reason": "Type parameter `U`'s default changed from `string` to `number`; code that leaves it out gets the new one",
+              "rule": "type-parameter-default"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Type parameter `U`'s default changed from `string` to `number`; code that leaves it out gets the new one"
         }
       },
       "counts": {
         "additive": 2,
-        "breaking": 4,
+        "breaking": 5,
         "compatible": 1,
         "unknown": 7
       },
@@ -394,7 +423,8 @@
         "Registry",
         "Renamed",
         "Swapped",
-        "Unrecorded"
+        "Unrecorded",
+        "Unrelated"
       ],
       "kind": "restructure"
     }

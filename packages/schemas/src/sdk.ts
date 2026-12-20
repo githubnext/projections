@@ -11,7 +11,6 @@ import {
   sdkMaxRequestBytes,
   sdkMaxStderr,
   sdkMaxStdout,
-  sdkMaxUpstreamBytes,
   sdkMaxWarnings,
 } from './constants.js'
 import {sdkConcepts} from './sdk-concepts.js'
@@ -86,13 +85,8 @@ export const sdkConstants: readonly SdkConstant[] = [
   {name: 'maxBasisPartBytes', description: 'The longest value of one basis part, in UTF-8 bytes.', value: sdkMaxBasisPartBytes},
   {
     name: 'maxRequestBytes',
-    description: 'The largest request an extractor reads, apart from its upstream extractions.',
+    description: 'The largest request an extractor reads.',
     value: {bytes: sdkMaxRequestBytes},
-  },
-  {
-    name: 'maxUpstreamBytes',
-    description: 'Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.',
-    value: {bytes: sdkMaxUpstreamBytes},
   },
   {
     name: 'defaultStdout',

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace GitHubNext.Projections.Extractor.Conformance;
@@ -76,7 +75,6 @@ internal static class ProtocolFamily
         "id" => request.Id,
         "definition" => request.Definition.DeepClone(),
         "inputs" => request.Inputs.DeepClone(),
-        "upstream" => JsonSerializer.SerializeToNode(request.UpstreamExtractions),
         "trusted" => request.Trusted,
         _ => throw new InvalidOperationException($"no accessor {name}"),
     };

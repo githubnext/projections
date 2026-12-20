@@ -3055,10 +3055,6 @@ var Request = class {
   get inputs() {
     return this.definition.inputs ?? {}
   }
-  /** The upstream built-in extractions the definition names, by name, or `{}`. */
-  get upstream() {
-    return this.toJSON().upstream ?? {}
-  }
   /** Whether the run is trusted (`--trust`). */
   get trusted() {
     const capabilities = this.toJSON().capabilities

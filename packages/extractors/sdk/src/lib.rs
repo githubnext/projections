@@ -33,7 +33,7 @@ mod tools;
 mod values;
 mod yaml;
 
-pub use context::{ComparisonRequest, Context, EXTRACTOR_CACHE, Invocation, MAX_REQUEST_BYTES, MAX_UPSTREAM_BYTES, TOOLCHAIN_CACHES};
+pub use context::{ComparisonRequest, Context, EXTRACTOR_CACHE, Invocation, MAX_REQUEST_BYTES, TOOLCHAIN_CACHES};
 pub use contract::{DEFAULT_SCHEMA, PROTOCOL_VERSION};
 pub use descriptor::{Access, Descriptor, Determinism, Program, Trust};
 pub use entry::{main, main_with, serve, serve_with};

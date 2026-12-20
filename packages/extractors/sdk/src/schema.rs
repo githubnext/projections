@@ -6,7 +6,6 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::collections::BTreeMap;
 
 /// The document an extractor receives on stdin.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -23,10 +22,6 @@ pub struct Request {
     /// Whether the run is trusted and may use the network.
     #[serde(rename = "capabilities")]
     pub capabilities: Capabilities,
-    /// The normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition
-    /// gives them. Present only when it declares some.
-    #[serde(rename = "upstream", default, skip_serializing_if = "Option::is_none")]
-    pub upstream: Option<BTreeMap<String, Extraction>>,
     /// Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
     #[serde(rename = "generations", default, skip_serializing_if = "Option::is_none")]
     pub generations: Option<GenerationSnapshot>,
@@ -147,6 +142,27 @@ pub struct Capabilities {
     /// Whether the run may use the network.
     #[serde(rename = "network")]
     pub network: bool,
+}
+
+/// Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct GenerationSnapshot {
+    /// A read-only JSON Lines snapshot of the generation store: one `{"path", "basis", "value"}` per line, keyed by a
+    /// generated declaration's `path` and its basis digest.
+    #[serde(rename = "file")]
+    pub file: String,
+}
+
+/// A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined
+/// revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under
+/// container isolation.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ExtractorCache {
+    /// A directory the extractor may write, also named in `PROJECTIONS_EXTRACTOR_CACHE`: the projection's own, kept
+    /// across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is
+    /// none.
+    #[serde(rename = "directory")]
+    pub directory: String,
 }
 
 /// One aspect of the code at one revision, as produced by an extractor on stdout.
@@ -383,27 +399,6 @@ pub enum Presence {
     Present,
     #[serde(rename = "absent")]
     Absent,
-}
-
-/// Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct GenerationSnapshot {
-    /// A read-only JSON Lines snapshot of the generation store: one `{"path", "basis", "value"}` per line, keyed by a
-    /// generated declaration's `path` and its basis digest.
-    #[serde(rename = "file")]
-    pub file: String,
-}
-
-/// A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined
-/// revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under
-/// container isolation.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ExtractorCache {
-    /// A directory the extractor may write, also named in `PROJECTIONS_EXTRACTOR_CACHE`: the projection's own, kept
-    /// across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is
-    /// none.
-    #[serde(rename = "directory")]
-    pub directory: String,
 }
 
 /// A field that may be absent or null: `None` when absent, `Some(None)` when null, so it's written back as it was read.

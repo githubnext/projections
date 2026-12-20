@@ -11,10 +11,8 @@ MAX_WARNINGS = 20
 MAX_BASIS_PARTS = 16
 #: The longest value of one basis part, in UTF-8 bytes.
 MAX_BASIS_PART_BYTES = 256
-#: The largest request an extractor reads, apart from its upstream extractions.
+#: The largest request an extractor reads.
 MAX_REQUEST_BYTES = 2 * 1024 * 1024
-#: Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
-MAX_UPSTREAM_BYTES = 256 * 1024 * 1024
 #: What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write.
 DEFAULT_STDOUT = 64 * 1024 * 1024
 #: The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.

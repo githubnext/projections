@@ -29,10 +29,10 @@ nested project, though never outside the repository itself.
 The core component fields work as follows:
 
 - `extractor` is either a built-in extractor ID or
-  `{command, access?, sources?, upstream?}`. `access: "files"` says the command
-  only reads the revision's files, as `projections init`'s starters do: another
-  commit is then a temporary copy, and the environment's prepare steps never run
-  for it. The default, `checkout`, may read what they install or generate.
+  `{command, access?, sources?}`. `access: "files"` says the command only reads
+  the revision's files, as `projections init`'s starters do: another commit is
+  then a temporary copy, and the environment's prepare steps never run for it.
+  The default, `checkout`, may read what they install or generate.
 - `comparator` is optional; when omitted, Projections uses the default
   comparator with no options. To use a custom comparator, point to a
   [comparator file](comparisons.md#comparator-files), named `comparator.yaml` or

@@ -34,14 +34,6 @@ public sealed partial class Request
     public required Capabilities Capabilities { get; set; }
 
     /// <summary>
-    /// The normalized extractions of the definition's <c>extractor.upstream</c> built-ins, keyed by the names the
-    /// definition gives them. Present only when it declares some.
-    /// </summary>
-    [JsonPropertyName("upstream")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Dictionary<string, Extraction>? Upstream { get; set; }
-
-    /// <summary>
     /// Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
     /// </summary>
     [JsonPropertyName("generations")]
@@ -246,6 +238,35 @@ public sealed partial class Capabilities
     /// </summary>
     [JsonPropertyName("network")]
     public required bool Network { get; set; }
+}
+
+/// <summary>
+/// Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
+/// </summary>
+public sealed partial class GenerationSnapshot
+{
+    /// <summary>
+    /// A read-only JSON Lines snapshot of the generation store: one <c>{"path", "basis", "value"}</c> per line, keyed
+    /// by a generated declaration's <c>path</c> and its basis digest.
+    /// </summary>
+    [JsonPropertyName("file")]
+    public required string File { get; set; }
+}
+
+/// <summary>
+/// A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined
+/// revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under
+/// container isolation.
+/// </summary>
+public sealed partial class ExtractorCache
+{
+    /// <summary>
+    /// A directory the extractor may write, also named in <c>PROJECTIONS_EXTRACTOR_CACHE</c>: the projection's own,
+    /// kept across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is
+    /// none.
+    /// </summary>
+    [JsonPropertyName("directory")]
+    public required string Directory { get; set; }
 }
 
 /// <summary>
@@ -682,33 +703,4 @@ public static class Presence
     /// <c>absent</c>.
     /// </summary>
     public const string Absent = "absent";
-}
-
-/// <summary>
-/// Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
-/// </summary>
-public sealed partial class GenerationSnapshot
-{
-    /// <summary>
-    /// A read-only JSON Lines snapshot of the generation store: one <c>{"path", "basis", "value"}</c> per line, keyed
-    /// by a generated declaration's <c>path</c> and its basis digest.
-    /// </summary>
-    [JsonPropertyName("file")]
-    public required string File { get; set; }
-}
-
-/// <summary>
-/// A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined
-/// revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under
-/// container isolation.
-/// </summary>
-public sealed partial class ExtractorCache
-{
-    /// <summary>
-    /// A directory the extractor may write, also named in <c>PROJECTIONS_EXTRACTOR_CACHE</c>: the projection's own,
-    /// kept across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is
-    /// none.
-    /// </summary>
-    [JsonPropertyName("directory")]
-    public required string Directory { get; set; }
 }

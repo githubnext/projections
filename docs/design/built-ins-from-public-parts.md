@@ -249,11 +249,11 @@ Every built-in is either declared or pending. The `pending` list is a ratchet:
   repository code that its trust rule doesn't describe, and couple its build to
   the team's module graph. A custom extractor that composes the library gets the
   same result under rules that already exist.
-- **Composition through upstream extractions.** A custom extractor can already
-  [build on built-in extractions](extractor-composition.md), which is the right
-  tool for adding facts to finished items. A convention that changes what the
-  built-in reaches (new entry points that it then follows through the call
-  graph) needs the built-in's facts before they are drawn.
+- **Composition through upstream extractions.** A custom extractor could receive
+  a built-in's finished extraction (`extractor.upstream`, since
+  [removed](extractor-composition.md)) and add facts to its items. A convention
+  that changes what the built-in reaches (new entry points that it then follows
+  through the call graph) needs the built-in's facts before they are drawn.
 
 ## Appendix: migration plan
 

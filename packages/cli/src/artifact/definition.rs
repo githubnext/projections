@@ -16,6 +16,12 @@ use super::{
 /// Where custom comparators are documented, for messages about the forms they replaced.
 pub const COMPARATOR_DOCS: &str = concat!(crate::docs_base!(), "docs/guides/comparators.md");
 
+/// Where composing a built-in's stages is documented, for the message about `extractor.upstream`, which it replaced.
+pub const STAGE_COMPOSITION_DOCS: &str = concat!(
+    crate::docs_base!(),
+    "docs/guides/write-an-extractor.md#7-add-your-own-stages-on-top"
+);
+
 /// A comparator file's path: relative to the project, named `comparator.yaml`
 /// or ending in `.comparator.yaml` (or `.yml`).
 fn comparator_file<'a>(value: &'a Value, label: &str) -> Result<&'a str> {
@@ -162,7 +168,16 @@ fn normalized_extractor(value: &Value) -> Result<Value> {
     Ok(if value["extractor"].is_string() {
         json!(text(&value["extractor"], "extractor")?)
     } else {
-        fields(&value["extractor"], &["command", "access", "sources", "upstream"], "extractor")?;
+        if value["extractor"].get("upstream").is_some() {
+            return Err(FieldError {
+                pointer: "/extractor/upstream".to_owned(),
+                message: format!(
+                    "`extractor.upstream` was removed: an extractor no longer receives other extractions. Build on a built-in by composing its stages within your extractor instead. See {STAGE_COMPOSITION_DOCS}"
+                ),
+            }
+            .into());
+        }
+        fields(&value["extractor"], &["command", "access", "sources"], "extractor")?;
         let command = value["extractor"]["command"]
             .as_array()
             .context("extractor.command must contain 1-256 executable argv elements")?;
@@ -180,9 +195,6 @@ fn normalized_extractor(value: &Value) -> Result<Value> {
         let mut extractor = json!({"command": command});
         super::prepare_fields::copy_access(&value["extractor"], &mut extractor)?;
         sources(&value["extractor"], &mut extractor, "extractor")?;
-        if let Some(upstream) = value["extractor"].get("upstream") {
-            extractor["upstream"] = super::upstream::normalized_upstream(upstream, value["id"].as_str().unwrap_or_default())?;
-        }
         extractor
     })
 }

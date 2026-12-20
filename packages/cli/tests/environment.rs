@@ -497,20 +497,6 @@ fn a_proposal_runs_the_working_trees_prepare_steps_on_commits_that_predate_them(
     assert!(ran.exists());
     let document = runner.show_by_default("cargo", &first, None).unwrap().0;
     assert_eq!(document["provenance"]["execution"]["prepared"][0]["id"], "metadata");
-    // So does the upstream extraction of a proposal that composes one, which runs as `composed.crates`.
-    let request = records.path().join("request.json");
-    let composed = json!({"id":"composed","renderer":"graph","extractor":{
-        "command":["/bin/sh","-c",format!("cat > '{}'; printf '%s' '{EXTRACTION}'", request.display())],"access":"files",
-        "upstream":{"crates":{"extractor":"cargo-dependencies","inputs":{"metadataPath":"cargo-metadata.json"}}}}});
-    // In fresh workspaces, which hold nothing an earlier step made.
-    let fresh = tempfile::tempdir().unwrap();
-    let runner = runner
-        .with_cache_base(fresh.path())
-        .with_trials(vec![cargo_proposal(), composed])
-        .unwrap();
-    runner.show_by_default("composed", &first, None).unwrap();
-    let request: Value = serde_json::from_slice(&fs::read(&request).unwrap()).unwrap();
-    assert_eq!(request["upstream"]["crates"]["entities"].as_array().unwrap().len(), 2, "{request}");
 }
 
 #[test]
@@ -635,45 +621,6 @@ fn a_definition_runs_only_the_prepare_steps_it_needs() {
             .any(|limitation| limitation.as_str().unwrap().contains("access: files")),
         "{limitations:?}"
     );
-    // An upstream built-in that reads a checkout runs the steps the definition names: none, so the broken one doesn't
-    // fail it; and every one when it names none.
-    probe["extractor"]["upstream"] = json!({"crates": {"extractor": "cargo-dependencies"}});
-    probe["execution"]["prepare"] = json!([]);
-    define(&probe);
-    show(true).unwrap();
-    probe["execution"] = json!({"environment": ["PROBE"]});
-    define(&probe);
-    let error = format!("{:#}", show(true).unwrap_err());
-    assert!(error.contains("Prepare step broken"), "{error}");
-}
-
-#[test]
-fn a_command_built_on_an_approximate_upstream_is_approximate_and_never_reused() {
-    // No environment: an upstream that reads a checkout borrows the working tree's dependencies, whose lockfile now
-    // differs from the commit's, so it is approximate.
-    let repository = Repository::new(INSTALL, false);
-    let path = repository.path();
-    let mut probe: Value = serde_json::from_slice(&fs::read(path.join(".projections/probe.json")).unwrap()).unwrap();
-    probe["extractor"]["access"] = json!("files");
-    probe["extractor"]["upstream"] = json!({"crates": {"extractor": "cargo-dependencies"}});
-    fs::write(path.join(".projections/probe.json"), serde_json::to_vec(&probe).unwrap()).unwrap();
-    let first = commit(path);
-    fs::write(path.join("src.txt"), "second").unwrap();
-    commit(path);
-    // Cargo's lockfile: a package-lock.json can't pin what `cargo-dependencies` reads.
-    fs::write(path.join("Cargo.lock"), "# changed").unwrap();
-    let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
-    let document = runner.show("probe", &first, None).unwrap();
-    assert_eq!(document["provenance"]["execution"]["fidelity"], "approximate", "{document}");
-    let limitations = document["provenance"]["limitations"].to_string();
-    assert!(
-        limitations.contains("an upstream extraction it builds on is approximate"),
-        "{limitations}"
-    );
-    // Not reused: the command runs again.
-    fs::remove_file(repository.requests.path().join("request.json")).unwrap();
-    runner.show("probe", &first, None).unwrap();
-    assert!(repository.requests.path().join("request.json").is_file());
 }
 
 #[test]

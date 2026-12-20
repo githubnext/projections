@@ -19,9 +19,6 @@ Request = TypedDict(
         "repository": "Repository",
         # Whether the run is trusted and may use the network.
         "capabilities": "Capabilities",
-        # The normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the
-        # definition gives them. Present only when it declares some.
-        "upstream": Mapping[str, "Extraction"],
         # Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
         "generations": "GenerationSnapshot",
         # A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the
@@ -143,6 +140,33 @@ Capabilities = TypedDict(
         "trusted": bool,
         # Whether the run may use the network.
         "network": bool,
+    },
+    total=False,
+)
+
+# Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
+# Required: file.
+GenerationSnapshot = TypedDict(
+    "GenerationSnapshot",
+    {
+        # A read-only JSON Lines snapshot of the generation store: one `{"path", "basis", "value"}` per line, keyed by a
+        # generated declaration's `path` and its basis digest.
+        "file": str,
+    },
+    total=False,
+)
+
+# A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined
+# revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under
+# container isolation.
+# Required: directory.
+ExtractorCache = TypedDict(
+    "ExtractorCache",
+    {
+        # A directory the extractor may write, also named in `PROJECTIONS_EXTRACTOR_CACHE`: the projection's own, kept
+        # across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is
+        # none.
+        "directory": str,
     },
     total=False,
 )
@@ -347,33 +371,6 @@ Tolerance = TypedDict(
 # predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not
 # reported, which is unknown, never present; v1 will require it. Part of the digest when written.
 Presence = Literal["present", "absent"]
-
-# Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
-# Required: file.
-GenerationSnapshot = TypedDict(
-    "GenerationSnapshot",
-    {
-        # A read-only JSON Lines snapshot of the generation store: one `{"path", "basis", "value"}` per line, keyed by a
-        # generated declaration's `path` and its basis digest.
-        "file": str,
-    },
-    total=False,
-)
-
-# A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined
-# revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under
-# container isolation.
-# Required: directory.
-ExtractorCache = TypedDict(
-    "ExtractorCache",
-    {
-        # A directory the extractor may write, also named in `PROJECTIONS_EXTRACTOR_CACHE`: the projection's own, kept
-        # across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is
-        # none.
-        "directory": str,
-    },
-    total=False,
-)
 
 # Required: signature.
 ApiExportData = TypedDict(

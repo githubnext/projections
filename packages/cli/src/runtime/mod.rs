@@ -47,7 +47,6 @@ mod stale_outputs;
 mod supplied;
 mod temporary;
 mod unprepared;
-mod upstream;
 mod verify;
 
 pub use batch::{DefinitionChoice, FoundRules, batch_document};

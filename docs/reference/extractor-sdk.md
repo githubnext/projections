@@ -73,7 +73,7 @@ The most of an extractor's error its entry point writes to stderr, well inside t
 pub const MAX_REQUEST_BYTES: usize = _
 ```
 
-The largest request an extractor reads, apart from its upstream extractions.
+The largest request an extractor reads.
 
 ### `contract::MAX_STDERR`
 
@@ -90,14 +90,6 @@ pub const MAX_STDOUT: usize = _
 ```
 
 The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
-
-### `contract::MAX_UPSTREAM_BYTES`
-
-```rust
-pub const MAX_UPSTREAM_BYTES: usize = _
-```
-
-Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
 
 ### `contract::MAX_WARNINGS`
 
@@ -1345,10 +1337,9 @@ The extractor SDK contract's constants and limits, which every SDK shares
 | `MAX_BASIS_PART_BYTES` | `pub const MAX_BASIS_PART_BYTES: usize = 256` | The longest value of one basis part, in UTF-8 bytes. |
 | `MAX_BASIS_PARTS` | `pub const MAX_BASIS_PARTS: usize = 16` | The most named parts one generated value's basis may have. |
 | `MAX_ERROR_BYTES` | `pub const MAX_ERROR_BYTES: usize = _` | The most of an extractor's error its entry point writes to stderr, well inside the runner's 64 KiB bound. |
-| `MAX_REQUEST_BYTES` | `pub const MAX_REQUEST_BYTES: usize = _` | The largest request an extractor reads, apart from its upstream extractions. |
+| `MAX_REQUEST_BYTES` | `pub const MAX_REQUEST_BYTES: usize = _` | The largest request an extractor reads. |
 | `MAX_STDERR` | `pub const MAX_STDERR: usize = _` | How much of a tool's stderr is kept: its end, as a build's warnings can run far longer. |
 | `MAX_STDOUT` | `pub const MAX_STDOUT: usize = _` | The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow. |
-| `MAX_UPSTREAM_BYTES` | `pub const MAX_UPSTREAM_BYTES: usize = _` | Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be. |
 | `MAX_WARNINGS` | `pub const MAX_WARNINGS: usize = 20` | The most warnings one extraction reports; the rest are dropped. |
 | `messages` | `pub mod messages` | The shared protocol messages, each with `{placeholder}`s the SDK fills. |
 | `PROTOCOL_VERSION` | `pub const PROTOCOL_VERSION: usize = 0` | The extractor protocol's version, of requests and extractions. |
@@ -1523,7 +1514,7 @@ The most named parts one generated value's basis may have.
 pub use projections_extractor_sdk::contract::MAX_REQUEST_BYTES;
 ```
 
-The largest request an extractor reads, apart from its upstream extractions.
+The largest request an extractor reads.
 
 ### `MAX_STDERR`
 
@@ -1540,14 +1531,6 @@ pub use projections_extractor_sdk::contract::MAX_STDOUT;
 ```
 
 The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
-
-### `MAX_UPSTREAM_BYTES`
-
-```rust
-pub use projections_extractor_sdk::contract::MAX_UPSTREAM_BYTES;
-```
-
-Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
 
 ### `MAX_WARNINGS`
 
@@ -1910,7 +1893,6 @@ same whoever starts it.
 | `subject_matches` | `pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool>` | `Context::subject_exists` for a glob anchor (in the grammar of `crate::glob`): whether it matches one of `files`, as the extractor lists them. One that matches none is recorded as a missing input. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `subject_matches_any` | `pub fn subject_matches_any(&self, patterns: &[&str], files: &[String]) -> Result<bool>` | `Context::subject_matches` for alternative globs an extractor discovers its subject with when its inputs don't name it, such as `**/*.csproj` and `**/*.fsproj`: whether any matches one of `files`. Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches, every one is. An alternative without a wildcard outside a declared scope isn't one this extractor can check, so it is left out, and it is an error only when every one is. |
 | `trusted` | `pub fn trusted(&self) -> bool` | Whether the invocation explicitly trusts repository code and ecosystem tools. |
-| `upstream` | `pub fn upstream(&self, name: &str) -> Option<&Value>` | The extraction of the upstream built-in the definition's `extractor.upstream` names `name`, normalized, of the same revision. |
 | `warn` | `pub fn warn(&self, warning: Diagnostic)` | Reports `warning` about the examined revision without failing: written with the extraction (or its failure report) as one of its `warnings`, which the runner records among the saved extraction's limitations, and on stderr. At most `crate::MAX_WARNINGS` are kept. |
 | `warnings` | `pub fn warnings(&self) -> Vec<Diagnostic>` | The warnings reported so far, in order. |
 | `with_comparisons` | `pub fn with_comparisons(self, comparisons: impl Fn(&ComparisonRequest<'_>) -> Result<Value> + Send + Sync + 'static) -> Self` | Compares extractions with `comparisons`, the runner's comparator sandbox, for `Context::compare`. Without it, `compare` fails. |
@@ -2748,7 +2730,6 @@ The document an extractor receives on stdin.
 | `projection` | `pub projection: Projection` | The projection's ID and definition. |
 | `protocol_version` | `pub protocol_version: i64` | The extractor protocol's version. |
 | `repository` | `pub repository: Repository` | Where the examined revision is and what it is. |
-| `upstream` | `pub upstream: Option<BTreeMap<String, Extraction>>` | The normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition gives them. Present only when it declares some. |
 
 ### `schema::Revision`
 

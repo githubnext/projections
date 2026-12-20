@@ -119,7 +119,7 @@ func (e Extraction) MarshalJSON() ([]byte, error) {
 	return marshal(e.document())
 }
 
-// UnmarshalJSON reads an extraction, such as an upstream one in a request, ignoring its protocolVersion.
+// UnmarshalJSON reads an extraction, ignoring its protocolVersion.
 // Numbers in its data and metadata are json.Number, so an integer beyond float64's precision is kept as written.
 func (e *Extraction) UnmarshalJSON(text []byte) error {
 	var d document

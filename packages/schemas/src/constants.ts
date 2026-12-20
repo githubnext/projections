@@ -187,8 +187,6 @@ export const maxRendererSourcePathLength = 512
 export const maxSources = 256
 /** The most arguments a command extractor's `command` has, the program included. */
 export const maxCommandArguments = 256
-/** The most built-in extractions a command extractor builds on (`upstream`). */
-export const maxUpstreamExtractions = 8
 /** The longest noun a kind's presentation gives it for the summary bar, in characters. */
 export const maxKindNounLength = 64
 /** The most kinds a definition's `presentation.kinds` presents. */
@@ -326,10 +324,8 @@ export const sdkMaxWarnings = 20
 export const sdkMaxBasisParts = 16
 /** The longest basis part, in UTF-8 bytes; the Engine's `MAX_BASIS_PART_BYTES`. */
 export const sdkMaxBasisPartBytes = 256
-/** The largest request an SDK reads, upstream extractions aside. */
+/** The largest request an SDK reads. */
 export const sdkMaxRequestBytes = 2 * mebibyte
-/** Room for upstream extractions: twice the Engine's 128 MiB extraction ceiling. */
-export const sdkMaxUpstreamBytes = 256 * mebibyte
 /** What a tool may write to stdout by default. */
 export const sdkDefaultStdout = 64 * mebibyte
 /** The most a tool may write to stdout: the Engine's extraction ceiling. */

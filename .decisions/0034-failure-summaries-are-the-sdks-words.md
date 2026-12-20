@@ -82,9 +82,9 @@ whole error is, and `fail` shares a reason.
   one, what the extractor was doing, in its author's words, and the summary
   leads with it in either mode, once
   (`Building the application failed: A command exited with exit code 1`). Its
-  author keeps tool output and secrets out of it. Rust (`Context::run`) and
-  .NET (`ToolCommand.Purpose`) take one first; the TypeScript, Python and Go
-  runners will.
+  author keeps tool output and secrets out of it. Rust (`Context::run`) and .NET
+  (`ToolCommand.Purpose`) take one first; the TypeScript, Python and Go runners
+  will.
 
 ## Rejected alternatives
 

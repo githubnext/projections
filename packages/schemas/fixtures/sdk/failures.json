@@ -1,6 +1,6 @@
 {
   "version": 0,
-  "description": "The failures family of the extractor SDK conformance suite: an extractor, reading a request the runner writes, that reports its `warnings` and then ends: with an error raised as its language raises one (`raise`: its message, then the message of the error it wraps or was caused by, and so on), or with the failure it says (`fail`: a summary and a first error, as the protocol family's). Every error is a failure report on stdout, never a line of stderr the runner must pick, and the extractor exits with status 1 having written the whole error to stderr, the run's log a shared summary points to. Its summary is only words the SDK or the author chose (.decisions/0034-failure-summaries-are-the-sdks-words.md): `fail`'s summary; a tool's failure in the SDK's own words; else the shared `extractorFailed`, which `summaryOfType` holds, followed by no more than ` with ` and the error's type, never a message, which `secrets` lists; a raised error's messages are all on stderr. A case with `summaries` `messages` opts into the SDK's public option that shares the error's messages instead (Rust's `Summaries::Messages`, and its equivalent in each SDK): its summary is the messages, outermost first and joined with `: `, but a failed tool still says only the SDK's words. A driver answers with that report, the exit status and what the extractor wrote to stderr (`{exit, report, stderr}`). The expected value is that report and status, its summary aside where the case says how it starts. A case's `maxOutputBytes` is its definition's `execution.maxOutputBytes`, which an SDK's tool runner bounds a tool's stdout by. A case that runs `tools` holds every SDK to the contract's rule that a shared summary never repeats what a failed tool was given or wrote (docs/contracts/extractors.md#failures-and-warnings), and to never parsing a command line (.decisions/0033-no-shell-string-parsing.md). Each tool is a program the runner writes, `{tool}` in its `command` (an argument list) or `shell` (a command line `sh` runs, or with `list`, the one element of an argument list a shell runs, where the language has that form), that writes `prints` to stdout, when it has it, and `writes` to stderr and exits with `exit`; with `runner`, the SDK's own tool runner runs it, where it has one, given its `purpose` when it has one (what the extractor was doing, in its author's words, which the summary leads with, as `{purpose} failed: `, in either mode). Its error, as the SDK's language raises a failed program's, goes through each of `wrap` in turn: `cause` (an error with these words, caused by it), `repeat` (an error whose message is these words, `: ` and its message, caused by it), `embed` (these words with its message in parentheses, caused by it), `quote` (these words, `: ` and the first 60 characters of what it wrote to stderr as the language holds that, caused by it), `stage` (a stage of the SDK's pipeline with this name, which raises it) and `aggregate` (the language's error holding several, whose message holds each one's: `padding` errors that say nothing, then each tool's error, which the first wrap takes together). The report must be a failure with exit status 1 holding none of `secrets`, whatever words the SDK chose instead; with `named` its summary names the first tool's program (its file name), which only an SDK's own tool runner knows, and with `unnamed` it never does, since a command line is never parsed for one; each tool leaves a file beside it when it runs, and a case whose tools didn't all run fails.",
+  "description": "The failures family of the extractor SDK conformance suite: an extractor, reading a request the runner writes, that reports its `warnings` and then ends: with an error raised as its language raises one (`raise`: its message, then the message of the error it wraps or was caused by, and so on), or with the failure it says (`fail`: a summary and a first error, as the protocol family's). Every error is a failure report on stdout, never a line of stderr the runner must pick, and the extractor exits with status 1 having written the whole error to stderr, the run's log a shared summary points to. Its summary is only words the SDK or the author chose (.decisions/0034-failure-summaries-are-the-sdks-words.md): `fail`'s summary; a tool's failure in the SDK's own words; else the shared `extractorFailed`, which `summaryOfType` holds, followed by no more than ` with ` and the error's type, never a message, which `secrets` lists; a raised error's messages are all on stderr. A case with `summaries` `messages` opts into the SDK's public option that shares the error's messages instead (Rust's `Summaries::Messages`, and its equivalent in each SDK): its summary is the messages, outermost first and joined with `: `, but a failed tool still says only the SDK's words. A driver answers with that report, the exit status and what the extractor wrote to stderr (`{exit, report, stderr}`). The expected value is that report and status, its summary aside where the case says how it starts. A case's `maxOutputBytes` is its definition's `execution.maxOutputBytes`, which an SDK's tool runner bounds a tool's stdout by. A case that runs `tools` holds every SDK to the contract's rule that a shared summary never repeats what a failed tool was given or wrote (docs/contracts/extractors.md#failures-and-warnings), and to never parsing a command line (.decisions/0033-no-shell-string-parsing.md). Each tool is a program the runner writes, `{tool}` in its `command` (an argument list) or `shell` (a command line `sh` runs, or with `list`, the one element of an argument list a shell runs, where the language has that form), that writes `prints` to stdout, when it has it, and `writes` to stderr and exits with `exit`; with `runner`, the SDK's own tool runner runs it, where it has one, given its `purpose` when it has one (what the extractor was doing, in its author's words, which the summary leads with, as `{purpose} failed: `, in either mode, said on one line with its whitespace runs made single spaces, and none when it is blank). Its error, as the SDK's language raises a failed program's, goes through each of `wrap` in turn: `cause` (an error with these words, caused by it), `repeat` (an error whose message is these words, `: ` and its message, caused by it), `embed` (these words with its message in parentheses, caused by it), `quote` (these words, `: ` and the first 60 characters of what it wrote to stderr as the language holds that, caused by it), `stage` (a stage of the SDK's pipeline with this name, which raises it) and `aggregate` (the language's error holding several, whose message holds each one's: `padding` errors that say nothing, then each tool's error, which the first wrap takes together). The report must be a failure with exit status 1 holding none of `secrets`, whatever words the SDK chose instead; with `named` its summary names the first tool's program (its file name), which only an SDK's own tool runner knows, and with `unnamed` it never does, since a command line is never parsed for one; each tool leaves a file beside it when it runs, and a case whose tools didn't all run fails.",
   "cases": [
     {
       "id": "an-error",
@@ -253,6 +253,64 @@
       "secrets": [
         "s3cr3t-purpose-argument",
         "s3cr3t-purpose-written"
+      ],
+      "expected": {
+        "exit": 1
+      }
+    },
+    {
+      "id": "a-failed-tool-with-a-purpose-and-messages-shared",
+      "summaries": "messages",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-purposed-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-purposed-written",
+          "exit": 3,
+          "runner": true,
+          "purpose": "Fetching the packages"
+        }
+      ],
+      "wrap": [
+        {
+          "cause": "Cannot fetch the packages"
+        }
+      ],
+      "summaryStartsWith": "Fetching the packages failed: Cannot fetch the packages: ",
+      "secrets": [
+        "s3cr3t-purposed-argument",
+        "s3cr3t-purposed-written"
+      ],
+      "expected": {
+        "exit": 1
+      }
+    },
+    {
+      "id": "a-blank-purpose-is-none",
+      "summaries": "messages",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-blank-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-blank-written",
+          "exit": 3,
+          "runner": true,
+          "purpose": " \n\t "
+        }
+      ],
+      "wrap": [
+        {
+          "cause": "Cannot fetch the packages"
+        }
+      ],
+      "summaryStartsWith": "Cannot fetch the packages: ",
+      "secrets": [
+        "s3cr3t-blank-argument",
+        "s3cr3t-blank-written"
       ],
       "expected": {
         "exit": 1

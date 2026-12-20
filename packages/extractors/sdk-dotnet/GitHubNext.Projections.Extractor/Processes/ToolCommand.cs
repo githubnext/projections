@@ -64,9 +64,10 @@ public sealed class ToolCommand
 
     /// <summary>
     /// What the extractor is doing by running the tool, in your words: when it fails, the failure's summary leads with
-    /// it (<c>Purpose = "Reading the project's packages"</c> gives <c>Reading the project's packages failed: dotnet exited
-    /// with exit code 1</c>). The summary is shared beyond the run's log, so never put a tool's output or a secret in it.
-    /// It is said on one line, its whitespace runs made single spaces; one with nothing in it is none.
+    /// it, whichever <see cref="Summaries"/> the extractor chose (<c>Purpose = "Reading the project's packages"</c> gives
+    /// <c>Reading the project's packages failed: dotnet exited with exit code 1</c>). The summary is shared beyond the
+    /// run's log: you are responsible for it holding no tool output and no secret. It is said on one line, its whitespace
+    /// runs made single spaces; a blank one is none.
     /// </summary>
     public string? Purpose { get; init; }
 

@@ -578,9 +578,10 @@ impl Context {
 
     /// Runs a tool without a shell and records its stderr as a diagnostic. Its
     /// stdout is bounded by [`Context::max_tool_output`]. When it fails, the failure's summary leads with `purpose`,
-    /// what the extractor was doing, in your words (`Some("Reading the project's packages")` gives `Reading the
-    /// project's packages failed: npm exited with exit status: 1`): never put a tool's output or a secret in it, since
-    /// the summary is shared beyond the run's log.
+    /// what the extractor was doing, in your words, in either [`crate::Summaries`] mode (`Some("Reading the project's
+    /// packages")` gives `Reading the project's packages failed: npm exited with exit status: 1`; a blank one is none).
+    /// You are responsible for it holding no tool output and no secret: the summary is shared beyond the run's log. The
+    /// error is still the tool's ([`crate::Failure`], [`crate::TooMuchOutput`]), with the purpose as its context.
     pub fn run(
         &self,
         cwd: &Path,

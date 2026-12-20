@@ -169,23 +169,25 @@ impl Failed {
     /// failed, not what it wrote, which stays on stderr.
     /// Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says
     /// only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words.
+    /// The `purpose` a failed tool's runner was given leads it ([`Failed::summarized`]).
     pub fn of(error: &anyhow::Error) -> Self {
-        // A failure added as context is found by the error, not by its chain.
-        if let Some(failed) = error
-            .downcast_ref::<Failed>()
-            .or_else(|| error.chain().find_map(|cause| cause.downcast_ref::<Failed>()))
-        {
-            return failed.clone();
+        Self::summarized(error, Summaries::Messages)
+    }
+
+    /// [`Summaries::Messages`], without the purpose that leads it.
+    fn in_messages(error: &anyhow::Error) -> Self {
+        if let Some(failed) = failed_in(error) {
+            return failed;
         }
-        // What the extractor was doing, as its author said, leads; it is said once, there.
-        let purpose = error.chain().find_map(|cause| cause.downcast_ref::<Purposed>());
-        let mut parts: Vec<String> = purpose.map(ToString::to_string).into_iter().collect();
-        for cause in error.chain().filter(|cause| !cause.is::<Purposed>()) {
+        // The purpose is said once, where it leads.
+        let purpose = error.downcast_ref::<Purposed>().map(ToString::to_string);
+        let mut parts: Vec<String> = vec![];
+        for cause in error.chain() {
             let part = match cause.downcast_ref::<crate::Failure>() {
                 Some(failure) => failure.message.clone(),
                 None => cause.to_string(),
             };
-            if !part.is_empty() && !parts.contains(&part) {
+            if !part.is_empty() && !parts.contains(&part) && purpose.as_ref() != Some(&part) {
                 parts.push(part);
             }
             if cause.is::<crate::Failure>() {
@@ -220,22 +222,25 @@ pub enum Summaries {
 }
 
 impl Failed {
-    /// The failure `error` reports, its summary as `summaries` says: the [`Failed`] in its chain whichever it is.
+    /// The failure `error` reports, its summary as `summaries` says: the [`Failed`] in its chain whichever it is. Either
+    /// way, the `purpose` a failed tool's runner was given ([`crate::Context::run`]) leads it, once:
+    /// `Reading the packages failed: npm exited with exit status: 1`.
     pub fn summarized(error: &anyhow::Error, summaries: Summaries) -> Self {
-        match summaries {
-            Summaries::Messages => Self::of(error),
+        let mut failed = match summaries {
+            Summaries::Messages => Self::in_messages(error),
             Summaries::Sdk => Self::in_sdk_words(error),
+        };
+        if let Some(purpose) = error.downcast_ref::<Purposed>() {
+            failed.summary = bounded(&format!("{purpose}: {}", failed.summary));
         }
+        failed
     }
 
     /// [`Summaries::Sdk`]: the [`Failed`] in `error`'s chain, else the SDK's words for a tool its runner ran
     /// ([`crate::Failure`] and the like), else the shared words. No other message is shared.
     fn in_sdk_words(error: &anyhow::Error) -> Self {
-        if let Some(failed) = error
-            .downcast_ref::<Failed>()
-            .or_else(|| error.chain().find_map(|cause| cause.downcast_ref::<Failed>()))
-        {
-            return failed.clone();
+        if let Some(failed) = failed_in(error) {
+            return failed;
         }
         let said = error.chain().find_map(crate::process::tool_said);
         Self {
@@ -243,6 +248,15 @@ impl Failed {
             first: None,
         }
     }
+}
+
+/// The [`Failed`] in `error`'s chain, if any.
+fn failed_in(error: &anyhow::Error) -> Option<Failed> {
+    // A failure added as context is found by the error, not by its chain.
+    error
+        .downcast_ref::<Failed>()
+        .or_else(|| error.chain().find_map(|cause| cause.downcast_ref::<Failed>()))
+        .cloned()
 }
 
 /// The error for an extractor that failed for `summary`, the first error being `first`: written as its failure report
@@ -339,36 +353,25 @@ pub(crate) fn reported_by_tool(cx: &crate::Context, error: anyhow::Error) -> any
     failed.into()
 }
 
-/// A tool's `error`, behind what the extractor was doing when it failed, `purpose`, in its author's words: one line, its
-/// whitespace runs made single spaces, said as `{purpose} failed` before the SDK's own words for the tool. A purpose
-/// with nothing in it is none.
+/// What the extractor was doing when a tool its runner ran failed, in its author's words: context on the tool's error,
+/// which stays its root (and so still downcasts to [`crate::Failure`] and the like), said as `{purpose} failed`.
 #[derive(Debug)]
-pub(crate) struct Purposed {
-    purpose: String,
-    error: anyhow::Error,
-}
+struct Purposed(String);
 
 impl std::fmt::Display for Purposed {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "{} failed", self.purpose)
+        write!(formatter, "{} failed", self.0)
     }
 }
 
-impl std::error::Error for Purposed {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        Some(self.error.as_ref())
-    }
-}
-
-/// `error` behind `purpose` ([`Purposed`]); as it is without one.
+/// `error` with `purpose` as its context ([`Purposed`]), on one line with its whitespace runs made single spaces; as it
+/// is when the purpose is missing, blank or only whitespace.
 pub(crate) fn purposed(purpose: Option<&str>, error: anyhow::Error) -> anyhow::Error {
-    let purpose = purpose
-        .map(|purpose| purpose.split_whitespace().collect::<Vec<_>>().join(" "))
-        .unwrap_or_default();
+    let purpose = purpose.unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ");
     if purpose.is_empty() {
         return error;
     }
-    Purposed { purpose, error }.into()
+    error.context(Purposed(purpose))
 }
 
 /// `text` without credentials ([`crate::redaction::without_credentials`]), then cut to [`MAX_TEXT_CHARS`] characters
@@ -413,6 +416,57 @@ mod tests {
             Failed::summarized(&error, Summaries::Sdk).summary,
             "Could not start /nonexistent/tool"
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_purpose_leads_either_summary_once_and_the_tool_s_error_stays_its_root() {
+        let argv = ["/nonexistent/tool".to_owned()];
+        let missing = crate::spawn_bounded(&argv, std::path::Path::new("/"), None, &Default::default(), 10).unwrap_err();
+        let purposed_twice = purposed(Some(" Reading\tthe\n packages "), purposed(Some("Reading the packages"), missing));
+        let error = crate::tool_failure("/nonexistent/tool", purposed_twice);
+        assert!(error.downcast_ref::<crate::process::NotStarted>().is_some(), "{error:#}");
+        assert_eq!(
+            Failed::summarized(&error, Summaries::Sdk).summary,
+            "Reading the packages failed: Could not start /nonexistent/tool"
+        );
+        let shared = Failed::of(&error).summary;
+        assert!(
+            shared.starts_with("Reading the packages failed: Extractor tool /nonexistent/tool failed"),
+            "{shared}"
+        );
+        assert_eq!(shared.matches("Reading the packages").count(), 1, "{shared}");
+        let exited = ["/bin/sh", "-c", "exit 3"].map(str::to_owned);
+        let failure = crate::spawn_bounded(&exited, std::path::Path::new("/"), None, &Default::default(), 10).unwrap_err();
+        let error = purposed(Some("Building the application"), failure);
+        assert!(error.downcast_ref::<crate::Failure>().is_some());
+        assert_eq!(
+            Failed::summarized(&error, Summaries::Sdk).summary,
+            "Building the application failed: /bin/sh exited with exit status: 3"
+        );
+        let wordy = ["/bin/sh", "-c", "echo too much"].map(str::to_owned);
+        let over = crate::spawn_bounded(&wordy, std::path::Path::new("/"), None, &Default::default(), 1).unwrap_err();
+        assert!(purposed(Some("Listing"), over).downcast_ref::<crate::TooMuchOutput>().is_some());
+    }
+
+    #[test]
+    fn a_failure_a_purposed_tool_reported_is_led_by_its_purpose() {
+        let error = purposed(
+            Some("Reading the helper's answer"),
+            fail("The helper failed", Some(Diagnostic::new("why"))),
+        );
+        let failed = Failed::summarized(&error, Summaries::Sdk);
+        assert_eq!(failed.summary, "Reading the helper's answer failed: The helper failed");
+        assert_eq!(failed.first, Some(Diagnostic::new("why")));
+    }
+
+    #[test]
+    fn a_blank_purpose_is_none() {
+        for blank in [None, Some(""), Some(" \n\t ")] {
+            let error = purposed(blank, anyhow::anyhow!("Cannot read the schema"));
+            assert_eq!(Failed::summarized(&error, Summaries::Sdk).summary, "The extractor failed");
+            assert_eq!(Failed::of(&error).summary, "Cannot read the schema");
+        }
     }
 
     #[test]

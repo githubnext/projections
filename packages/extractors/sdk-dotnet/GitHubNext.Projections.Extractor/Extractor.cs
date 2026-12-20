@@ -101,9 +101,23 @@ public static class Extractor
     /// outermost first, then which tool and how (<see cref="ToolException"/>: one that failed, didn't start or wrote too
     /// much), else that the extractor failed, with the exception's type (<see cref="TypeOf"/>). Never a message: one could
     /// repeat what a tool was given or wrote, or a secret, and the summary is shared beyond the run's log, which keeps the
-    /// whole error and which the runner's summary points to. Throw <see cref="Fail"/> to share a reason.
+    /// whole error and which the runner's summary points to. Throw <see cref="Fail"/> to share a reason. Either way, a
+    /// failed tool's <see cref="ToolCommand.Purpose"/>, the author's words, leads it, once: <c>Building the application
+    /// failed: dotnet exited with exit code 1</c>.
     /// </summary>
     internal static string Summary(Exception error, Summaries summaries = Summaries.Sdk)
+    {
+        var summary = Unpurposed(error, summaries);
+        if (ToolException.PurposeIn(error) is not { } purpose)
+        {
+            return summary;
+        }
+
+        return Bounded(WellFormed(string.Create(CultureInfo.InvariantCulture, $"{purpose} failed: {summary}")));
+    }
+
+    /// <summary><see cref="Summary"/> without the purpose that leads it.</summary>
+    private static string Unpurposed(Exception error, Summaries summaries)
     {
         var stages = new List<string>();
         var said = new List<string>();

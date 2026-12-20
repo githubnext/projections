@@ -9,6 +9,7 @@ use std::path::Path;
 
 /// Runs a tool with the base environment, the definition's granted variables and
 /// `overrides`, after checking trust when `requires_trust`, and returns its stdout.
+/// A failure's summary leads with `purpose`, as [`Context::run`]'s does.
 pub fn execute(
     cx: &Context,
     cwd: &Path,

@@ -57,14 +57,28 @@ public sealed class ProcessesTests
     }
 
     [Fact]
-    public void AToolThatDidNotStartLeadsWithItsPurposeOnce()
+    public void AToolThatDidNotStartLeadsEitherSummaryWithItsPurpose()
     {
         var missing = Path.Join(Path.GetTempPath(), "projections-no-such-tool");
 
         var error = Assert.Throws<ToolNotStartedException>(() => new ToolCommand(missing) { Purpose = " Reading\tthe packages\n" }.Run());
 
         Assert.Equal("Reading the packages", error.Purpose);
-        var summary = Extractor.Summary(new InvalidOperationException("The stage failed", error));
+        var wrapped = new InvalidOperationException("Cannot restore", error);
+        Assert.Equal($"Reading the packages failed: Could not start {missing}", Extractor.Summary(wrapped));
+        Assert.Equal($"Reading the packages failed: Cannot restore: Could not start {missing}", Extractor.Summary(wrapped, Summaries.Messages));
+    }
+
+    [Theory]
+    [InlineData(Summaries.Sdk)]
+    [InlineData(Summaries.Messages)]
+    public void APurposeSeveralFailedToolsShareIsSaidOnce(Summaries summaries)
+    {
+        var missing = Path.Join(Path.GetTempPath(), "projections-no-such-tool");
+        ToolException Failed() => Assert.Throws<ToolNotStartedException>(() => new ToolCommand(missing) { Purpose = "Reading the packages" }.Run());
+
+        var summary = Extractor.Summary(new InvalidOperationException("Cannot restore", new AggregateException(Failed(), Failed())), summaries);
+
         Assert.StartsWith("Reading the packages failed: ", summary, StringComparison.Ordinal);
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(summary, "Reading the packages"));
     }

@@ -13,6 +13,7 @@ import {CardLines, cardLinesLayout} from './card-lines.js'
 import type {Drawing} from './drawing.js'
 import {CardSubtitle} from './subtitle.js'
 import {CardIcon} from './card-icon.js'
+import {useMedium} from '../shell/frame.js'
 import {HeaderMetrics, metricWords} from './header-metrics.js'
 import {revisionMix} from './revision-mix.js'
 import {SvgIcon} from '../icons.js'
@@ -37,7 +38,9 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const synthetic = props.synthetic?.(node.id) ?? false
   const aliases = synthetic ? undefined : props.aliases?.(node.id)
   // A fold of mass changes presents its items to the host, as an entity element, and opens them, as a synthetic card.
-  const opens = synthetic || isMassFold(node.id) || isIdenticalGroup(node.id)
+  // In a still image nothing opens: the card shows what it stands for, as a picture (`useStillActions`).
+  const still = useMedium() === 'static'
+  const opens = (synthetic || isMassFold(node.id) || isIdenticalGroup(node.id)) && !still
   const action = opens ? (props.syntheticAction?.(entity) ?? {label: `Show ${entity.label}`}) : undefined
   const expander = action?.expanded !== undefined
   const compact = props.compact?.(node) ?? false
@@ -52,6 +55,8 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   // A source location belongs with the name, before the diff's field changes.
   const source = Boolean(subtitle && props.sourceSubtitle?.(entity, subtitle))
   const fieldOffset = source ? (props.subtitleGrowth?.get(node.id) ?? 0) : 0
+  // What opens something is a control, which the still-controls check looks for (`useMedium`).
+  const controlMark = action ? {'data-projections-control': ''} : {}
   const textBottom = card
     ? top + Math.max(0, ...card.lines.filter(line => !source || line.className.startsWith('node-label')).map(line => line.y))
     : text.labelBottom
@@ -70,6 +75,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
         ? {
             role: 'button',
             tabIndex: 0,
+            ...controlMark,
             'aria-pressed': action ? undefined : selectedId === node.id,
             'aria-expanded': action?.expanded,
             // A double click activates a card once: its second click would undo the first (closing the group it

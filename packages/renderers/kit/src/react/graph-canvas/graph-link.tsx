@@ -17,6 +17,7 @@ import {edgeDescription, type Drawing} from './drawing.js'
 import {isDrawn} from '../../policy/emphasis.js'
 import {presenceStatus} from '../../policy/presence.js'
 import {obstacleOpacity} from '../../constants/react.js'
+import {useMedium} from '../shell/frame.js'
 
 /** The defaults for optional list and set props: one each, so a default never changes between renders. */
 const none: readonly never[] = []
@@ -156,9 +157,10 @@ export function GraphLink({
   const menu = edge.shared || link.members !== undefined
   const synthetic = props.synthetic?.(edge.id) ?? false
   // Where nothing can be selected, only a synthetic relationship (its own action) is a control; one drawn by another's
-  // arrow is inspected through that arrow.
+  // arrow is inspected through that arrow. In a still image, none is.
   const merged = link.mergedInto !== undefined
-  const control = !merged && (synthetic || drawing.selectable)
+  const still = useMedium() === 'static'
+  const control = !merged && (synthetic || drawing.selectable) && !still
   // A selected or hovered card's relationships, drawn again over the others (`raisedLinks`).
   const incident = [props.selectedId, props.hoveredId].some(id => id !== null && (id === edge.fromId || id === edge.toId))
   return (

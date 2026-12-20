@@ -280,6 +280,17 @@ tab order, `onSelect` does nothing, and the SDK draws no hover or selection
 ring. Scope hover styles with `:where(:root:not([data-selectable='false']))`.
 The `read-only` check enforces all of this.
 
+## Controls in a still image
+
+In a still image (`useMedium()` is `'static'`), the kit's controls give way to
+what they say and the layout reflows into their room: `Fold` and grid folds draw
+their count as text with no glyph or Hide, `DataTable` draws plain headings with
+no sort arrow, graph cards keep a fold's label with no expander (and no room for
+one), and the graph footer's Inspect button and generated views' toggles are
+left out. Wrap a control of your own in `Interactive`, with a `still` form where
+its words still matter; the `still-controls` check finds any that remains.
+[Still images](still-images.md) has an example.
+
 ## Layout components
 
 If you compose your renderer from these primitives, you do not need any custom

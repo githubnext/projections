@@ -149,29 +149,22 @@ fn absent_subject(cx: &Context, contract: &Contract) -> Result<bool> {
     Ok(contract.composition && d["inputs"].get("assembly").is_some() && !cx.subject_exists(input(d, "assembly", None)?)?)
 }
 
-fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
+/// What [`preflight`] checked: the build configuration and the project, when the inputs name one.
+struct Checked<'a> {
+    configuration: &'a str,
+    project: Option<PathBuf>,
+}
+
+/// The checks before anything is built or run: trust, `inputs.dotnet` and `inputs.configuration`, then whether the
+/// revision has what the inputs name (`None` when it doesn't: it describes nothing), then the rest of the inputs.
+fn preflight<'a>(cx: &'a Context, contract: &Contract) -> Result<Option<Checked<'a>>> {
     let (root, d) = (cx.root(), cx.definition());
-    let parse = |value| -> Result<Read> {
-        let value = exported(value, contract.schema)?;
-        (contract.validate)(&value)?;
-        Ok(Read::Extraction(value))
-    };
-    // A revision without the declared snapshot, project or assembly (before it was
-    // added) describes nothing.
-    let absent = || parse(extraction(contract.schema, vec![], vec![], None));
-    if d["inputs"].get("snapshot").is_some() {
-        let snapshot = input(d, "snapshot", None)?;
-        if !cx.subject_exists(snapshot)? {
-            return absent();
-        }
-        return parse(read_json(root, snapshot)?);
-    }
     cx.require_trust()?;
     // Validates inputs.dotnet before anything else runs.
     Dotnet::executable(cx)?;
     let configuration = input(d, "configuration", Some("Release"))?;
     if absent_subject(cx, contract)? {
-        return absent();
+        return Ok(None);
     }
     let project = d["inputs"]
         .get("project")
@@ -206,6 +199,29 @@ fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
             }
         }
     }
+    Ok(Some(Checked { configuration, project }))
+}
+
+fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
+    let (root, d) = (cx.root(), cx.definition());
+    let parse = |value| -> Result<Read> {
+        let value = exported(value, contract.schema)?;
+        (contract.validate)(&value)?;
+        Ok(Read::Extraction(value))
+    };
+    // A revision without the declared snapshot, project or assembly (before it was
+    // added) describes nothing.
+    let absent = || parse(extraction(contract.schema, vec![], vec![], None));
+    if d["inputs"].get("snapshot").is_some() {
+        let snapshot = input(d, "snapshot", None)?;
+        if !cx.subject_exists(snapshot)? {
+            return absent();
+        }
+        return parse(read_json(root, snapshot)?);
+    }
+    let Some(Checked { configuration, project }) = preflight(cx, contract)? else {
+        return absent();
+    };
     let helper = helper(cx)?;
     let scratch = Scratch::temporary("dotnet")?;
     let artifacts = scratch.0.join("application");
@@ -331,14 +347,13 @@ pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Valu
     if cx.definition()["inputs"].get("snapshot").is_some() {
         return collect(cx, contract);
     }
-    cx.require_trust()?;
-    let executable = Dotnet::executable(cx)?;
-    input(cx.definition(), "configuration", Some("Release"))?;
+    // The inputs are checked as the helper's own extractors check them, before the program is looked up or started.
     // A revision without the project or assembly the inputs name describes nothing, on any machine: the program, and
     // the .NET it runs on, aren't needed for it.
-    if absent_subject(cx, contract)? {
+    if preflight(cx, contract)?.is_none() {
         return exported(extraction(contract.schema, vec![], vec![], None), contract.schema);
     }
+    let executable = Dotnet::executable(cx)?;
     let helper = helper(cx)?;
     let program = program_path(cx, contract.id, assembly)?;
     let mut environment = cx.environment(&cx.granted()?);

@@ -102,8 +102,9 @@ function interpolated(source, at, quote, verbatim, dollars) {
     if (!raw && !verbatim && character === '\n') return [index + 1, `${out}\n`]
     // An escape, `""` in a verbatim string, or a run of braces too short to open a hole is text.
     const escaped = (!raw && !verbatim && character === '\\') || (verbatim && character === '"')
+    // In a regular or verbatim string, an odd run of braces is escaped pairs and then a hole's opener.
     const braces = run(source, index, '{')
-    const hole = raw ? braces >= dollars : braces === 1
+    const hole = raw ? braces >= dollars : braces % 2 === 1
     if (escaped || (braces > 0 && !hole)) {
       const width = escaped ? 2 : braces
       out += blank(source.slice(index, index + width))
@@ -123,7 +124,10 @@ function interpolated(source, at, quote, verbatim, dollars) {
   return [source.length, out]
 }
 
-/** Code from `at` up to the `}` that closes an interpolation hole: `[masked, index of that brace]`. */
+/**
+ * Code from `at` up to the `}` that closes an interpolation hole: `[masked, index of that brace]`. The hole's format
+ * (after a `:` outside any bracket, not a `::` qualifier) is text, so it is masked too.
+ */
 function codeUntilClose(source, at) {
   let out = ''
   let depth = 0
@@ -134,10 +138,17 @@ function codeUntilClose(source, at) {
       index = literal[0]
       continue
     }
-    if (source[index] === '}' && depth === 0) return [out, index]
-    if (source[index] === '{') depth++
-    if (source[index] === '}') depth--
-    out += source[index++]
+    const character = source[index]
+    if (character === '}' && depth === 0) return [out, index]
+    const qualifier = source[index + 1] === ':' || source[index - 1] === ':'
+    if (character === ':' && depth === 0 && !qualifier) {
+      const close = until(source, '}', index)
+      return [out + blank(source.slice(index, close)), close]
+    }
+    if ('([{'.includes(character)) depth++
+    if (')]}'.includes(character)) depth--
+    out += character
+    index++
   }
   return [out, source.length]
 }

@@ -102,6 +102,21 @@ public class DefaultsTests
         Assert.Single(Relationships(extraction, DotnetDi.DependsOn));
         Assert.Contains(extraction.Entities, entity => entity.Id == clock);
 
+        // Registered again with another implementation, the service has only the new registration, which alone feeds the
+        // later stages.
+        var replaced = DotnetDi.Defaults().Before(DotnetDi.StageImplementations, new Stage<ServicesContext>("other-clock", context =>
+        {
+            context.Remove(clock);
+            context.Register(Registration.OfType("A:A.IClock", "Singleton", "A:A.OtherClock"));
+        }));
+        extraction = DotnetDi.Draw(Greeter(), replaced);
+        Assert.Equal(
+            [$"{clock}:registration:A:A.OtherClock"],
+            extraction.Entities.Where(entity => entity.Kind == DotnetDi.RegistrationKind && entity.Id.StartsWith(clock, StringComparison.Ordinal)).Select(entity => entity.Id));
+        Assert.DoesNotContain(extraction.Entities, entity => entity.Id == DotnetDi.ImplementationId("A:A.Clock"));
+        var ordinal = Assert.Single(extraction.Relationships, relationship => relationship.From == clock && relationship.Kind == DotnetDi.RegistrationRelationship);
+        Assert.Equal(0, ordinal.Data!["ordinal"]!.GetValue<int>());
+
         // Without the implementations it would draw them from, it draws no dependencies.
         Assert.Empty(Relationships(DotnetDi.Draw(Greeter(), DotnetDi.Defaults().Without(DotnetDi.StageImplementations)), DotnetDi.DependsOn));
     }

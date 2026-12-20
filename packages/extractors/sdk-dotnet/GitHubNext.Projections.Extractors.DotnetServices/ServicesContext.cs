@@ -154,11 +154,25 @@ public sealed class ServicesContext
 
     /// <summary>
     /// Removes the entity <paramref name="id"/>, every relationship to or from it, and the registration drawn as it, if
-    /// it is one: a service no drawn registration registers any more serves no dependency drawn after.
+    /// it is one: a service no drawn registration registers any more serves no dependency drawn after. A service is
+    /// removed with its registrations, which then feed no later stage, and one registered again starts afresh.
     /// </summary>
     /// <param name="id">The entity's ID.</param>
     public void Remove(string id)
     {
+        foreach (var registration in _registered.Where(registered => registered.Service == id).Select(registered => registered.Id).ToList())
+        {
+            Remove(registration);
+        }
+
+        if (_ordinals.Remove(id))
+        {
+            foreach (var binding in _occurrences.Keys.Where(key => key.Service == id).ToList())
+            {
+                _occurrences.Remove(binding);
+            }
+        }
+
         _drawn.Remove(id);
         _entities.RemoveAll(entity => entity.Id == id);
         _relationships.RemoveAll(relationship => relationship.From == id || relationship.To == id);

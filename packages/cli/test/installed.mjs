@@ -335,6 +335,10 @@ try {
     // dotnet-di over a service collection from the ASP.NET Core shared framework, which downloads no package.
     const runtimes = invoke('dotnet', ['--list-runtimes'], repo)
     const programRuntime = [...runtimes.matchAll(/^Microsoft\.NETCore\.App (\d+)\./gmu)].some(([, major]) => Number(major) >= 10)
+    // Where every helper is required, the programs are too, and the runtime they run on: their extraction isn't skipped.
+    if (programsShipped && process.env.PROJECTIONS_REQUIRE_HELPERS === '1') {
+      assert.ok(programRuntime, `The .NET built-ins' programs ship, but dotnet has no .NET 10 runtime to run them on:\n${runtimes}`)
+    }
     if (programsShipped && programRuntime) {
       await mkdir(path.join(repo, 'dotnet-di'))
       await writeFile(

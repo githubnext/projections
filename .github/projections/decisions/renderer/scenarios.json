@@ -1,0 +1,32 @@
+{
+  "format": "projections.scenarios",
+  "version": 0,
+  "title": "Decisions",
+  "renderer": "decisions",
+  "scenarios": [
+    {
+      "id": "supersede",
+      "title": "A new record supersedes another, and a governed path's files change",
+      "description": "Synthetic, the projection's fixture revisions before and after: 0004 is added, superseding 0002, which is now superseded; files under src/** change, which 0003 governs.",
+      "before": "../fixtures/before.json",
+      "after": "../fixtures/after.json"
+    },
+    {
+      "id": "rewritten",
+      "title": "Accepted records rewritten",
+      "description": "Synthetic, the projection's fixture revisions before and rewritten: 0001's Decision is rewritten and both it and 0003 go back to proposed; 0002 is deleted.",
+      "before": "../fixtures/before.json",
+      "after": "../fixtures/rewritten.json"
+    },
+    {
+      "id": "one-revision",
+      "title": "One revision",
+      "extraction": "../fixtures/after.json"
+    },
+    {
+      "id": "empty",
+      "title": "No records",
+      "extraction": "fixtures/empty.json"
+    }
+  ]
+}

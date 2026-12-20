@@ -171,10 +171,10 @@ test('each fixture revision extracts to its golden extraction, which comparator.
   }
 })
 
-test('a Decision keeps what its code spans and HTML say, so a change inside them is a change', () => {
+test('a Decision keeps its code spans, backticks and all, and its HTML, so a change inside them is a change', () => {
   const decision = body => readRecord('.decisions/0001-a.md', recordText("id: '0001'", `## Decision\n\n${body}\n`), parseYaml).decision
   assert.notEqual(decision('Use `Result<Before>`.'), decision('Use `Result<After>`.'))
-  assert.equal(decision('Use `Result<Before>` and <kbd>Ctrl</kbd>.'), 'Use Result<Before> and <kbd>Ctrl</kbd>.')
+  assert.equal(decision('Use `Result<Before>` and <kbd>Ctrl</kbd>.'), 'Use `Result<Before>` and <kbd>Ctrl</kbd>.')
 })
 
 test('a body links to what its links name outside code: inline, with a title, or by a reference definition', () => {

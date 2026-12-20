@@ -31,15 +31,15 @@ function frontMatter(yaml, parseYaml) {
 }
 
 /**
- * A Markdown text as plain text on one line: links, code spans and emphasis reduced to their words. Anything else,
- * HTML included, stays as written, so a change inside it still changes the text.
+ * A Markdown text as plain text on one line: links and emphasis reduced to their words. Code spans keep their
+ * backticks, so a card can set them as code, and anything else, HTML included, stays as written, so a change inside
+ * it still changes the text.
  */
 export function plain(markdown) {
   return markdown
     .replaceAll(/!\[([^\]]*)\]\([^)]*\)/gu, '$1')
     .replaceAll(/\[([^\]]+)\]\([^)]*\)/gu, '$1')
     .replaceAll(/\[([^\]]+)\]\[[^\]]*\]/gu, '$1')
-    .replaceAll(/\x60([^\x60]*)\x60/gu, '$1')
     .replaceAll(/(\*\*|__)(.*?)\1/gu, '$2')
     .replaceAll(/\s+/gu, ' ')
     .trim()

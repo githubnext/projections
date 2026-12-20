@@ -71,7 +71,6 @@
     "packages/extractors/composer",
     "packages/extractors/django",
     "packages/extractors/django-models",
-    "packages/extractors/dotnet-services",
     "packages/extractors/drizzle",
     "packages/extractors/ecto",
     "packages/extractors/github-actions",

@@ -47,17 +47,19 @@ export function elementsOf(ts: typeof TypeScript, statement: Node): readonly Nod
 }
 
 /**
- * Whether a class has a member compared by where the class is declared: private (`private`, `#x`) or protected. With
- * `instanceOnly`, as for a class exported only as a type, its constructors and statics, which aren't exported, don't count.
+ * Whether a class has a member compared by where the class is declared: private (`private`, `#x`) or protected,
+ * including a constructor's parameter properties, which are instance members. With `instanceOnly`, as for a class
+ * exported only as a type, its constructors and statics, which aren't exported, don't count themselves.
  */
 export function hasNominalMembers(ts: typeof TypeScript, declaration: TypeScript.ClassDeclaration, instanceOnly = false): boolean {
-  return declaration.members.some(
-    member =>
-      !(instanceOnly && valueSide(ts, member)) &&
-      ((member.name !== undefined && ts.isPrivateIdentifier(member.name)) ||
-        (ts.canHaveModifiers(member) &&
-          (ts.getModifiers(member) ?? []).some(m => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword))),
-  )
+  const restricted = (node: Node) =>
+    ts.canHaveModifiers(node) &&
+    (ts.getModifiers(node) ?? []).some(m => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword)
+  return declaration.members.some(member => {
+    if (ts.isConstructorDeclaration(member) && member.parameters.some(restricted)) return true
+    if (instanceOnly && valueSide(ts, member)) return false
+    return (member.name !== undefined && ts.isPrivateIdentifier(member.name)) || restricted(member)
+  })
 }
 
 /** The name a member's name resolves to (`m`, `'m'` and `"m"` are one; `1` and `1.0` are one), or none when computed. */

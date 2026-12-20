@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import path from 'node:path'
 import test from 'node:test'
 import type {ApiStage, Extraction, Json} from '@githubnext/projections-sdk/extractors/typescript-public-api'
 import {extract, PACKAGE} from './typescript-public-api/package.ts'
@@ -89,6 +90,20 @@ test('a class exported only as a type compares by where it is declared only for 
   assert.equal(
     await printedAt('src/other.ts', 'export { Token } from "./other.js";\n'),
     'export { Token } from "src/other.ts";\nexport declare class Token {\n    private static marker;\n}',
+  )
+  // A private constructor's parameter property is an instance member, so it still pins the module.
+  const badge = 'export class Badge {\n  private constructor(private brand: string) {}\n}\n'
+  const badgeAt = async (file: string) =>
+    texts(await extract(t, {[file]: badge, 'src/index.ts': `export type { Badge } from "./${path.basename(file, '.ts')}.js";\n`})).get(
+      'Badge',
+    )
+  assert.equal(
+    await badgeAt('src/token.ts'),
+    'export type { Badge } from "src/token.ts";\nexport declare class Badge {\n    private brand;\n}',
+  )
+  assert.equal(
+    await badgeAt('src/other.ts'),
+    'export type { Badge } from "src/other.ts";\nexport declare class Badge {\n    private brand;\n}',
   )
 })
 

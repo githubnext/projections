@@ -214,10 +214,29 @@ has the full checklist. In short:
   its own before or after it, or replace it.
 - The built-in is the library's default pipeline, for example
   `collect(cx, defaults())` in `sql-schema/src/lib.rs`.
+- Each stage has a public factory that makes it, named for the stage, such as
+  `pub fn schemas() -> Stage`. A stage with settings takes its typed part of the
+  options, which it keeps from then on (`extensions(options.extensions)`), and
+  `defaults(options: &Options)` is built from the factories alone
+  ([decision 0019](../../.decisions/0019-extractors-are-stage-pipelines.md);
+  `openapi` and `kubernetes` are the models).
+- The definition's `inputs` are read once, by the library's options module
+  (`options.rs`, `options.ts` or `options.go`, or a directory `options/`; in C#
+  `Options.cs` or `<Name>Options.cs`), into a typed `Options`. No other library
+  code reads them, and no stage reads them while it runs.
 - A conformance test composes a sample convention on top of the default
   composition through the library alone (`sql-ddl/tests/extend.rs`).
 - The library's README has an `## Extending` section with a complete, working
   example.
+
+`npm run check:built-ins` checks the last two from source: a factory is a public
+function (or, in C#, a `public static` property) that returns a stage and names
+the stage's exported constant (`STAGE_SCHEMAS`, `PRISMA.TABLES`, `StageTables`)
+in its body, and a read of the inputs is code such as `definition["inputs"]`,
+the SDK's `input(…)`, `request.inputs` or `DecodeInputs`. Libraries that don't
+follow them yet are listed in `.built-ins/stages-pending.json`, which only
+shrinks: a new violation fails, and so does a listed library that now follows
+the rule until you remove it.
 
 ### The descriptor
 

@@ -20,11 +20,7 @@ export interface ShapeLines {
  * (`MotionFrame.squareRoutes`) are `square`, the rest `other`. None where no switch can be recorded (see `switchable`)
  * or one never lands (`scope-switch` reports that).
  */
-export async function movingShapeLines(
-  driver: CheckDriver,
-  subject: StageSubject,
-  {modes}: Settings,
-): Promise<ShapeLines> {
+export async function movingShapeLines(driver: CheckDriver, subject: StageSubject, {modes}: Settings): Promise<ShapeLines> {
   let filter
   try {
     filter = await switchable(driver, subject, modes)

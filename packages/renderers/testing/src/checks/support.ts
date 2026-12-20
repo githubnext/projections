@@ -25,6 +25,16 @@ export class ProbeUnanswered extends Error {
 export function unanswered(error: unknown): boolean {
   return error instanceof ProbeUnanswered || (error instanceof Error && error.name === 'ProbeUnanswered')
 }
+/** Findings a check reports as advice, not failures: craft notes on what a renderer may have reason to draw its own way. */
+export class Advised extends Error {
+  readonly details: string[]
+
+  constructor(details: string[]) {
+    super('advised')
+    this.details = details
+  }
+}
+
 /** A pass with details to report, such as the reviewed exceptions `unchecked-surfaces` passed. */
 export class Passed extends Error {
   readonly details: string[]
@@ -72,16 +82,4 @@ export function label(progress: number): string {
   return progress === 1 ? 'After (progress 1)' : `progress ${progress}`
 }
 
-/**
- * What an advisory check (`adviceChecks`) found that fails all the same: a rule the renderer keeps elsewhere, broken
- * here, as `link-shape` fails a route drawn square at rest that leaves its shape while it moves.
- */
-export interface Binding {
-  binding: true
-  details: string[]
-}
-
-/** `details` as findings that fail even an advisory check (see `Binding`). */
-export const binding = (details: string[]): Binding => ({binding: true, details})
-
-export type Checks = Record<CheckId, (driver: CheckDriver, subject: StageSubject, options: Settings) => Promise<string[] | Binding>>
+export type Checks = Record<CheckId, (driver: CheckDriver, subject: StageSubject, options: Settings) => Promise<string[]>>

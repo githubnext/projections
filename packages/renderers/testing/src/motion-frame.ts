@@ -15,6 +15,8 @@ export interface MotionFrame {
    * the recording asks for routes (`motionStart`'s `routes`), for `link-shape`.
    */
   routes?: Record<string, string>
+  /** The keys of the routes in `routes` that declare they are drawn square (`data-projections-route-shape`). */
+  squareRoutes?: string[]
   /** The keys of items drawn part-transparent, fading in or out (`motionFadingOpacity`). */
   fading?: string[]
   /**

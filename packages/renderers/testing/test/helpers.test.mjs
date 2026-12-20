@@ -2439,7 +2439,7 @@ test('a small shift drawn as a brief S passes link-shape; stretched into a long 
   assert.ok(swoop.swoops[0].extent > 40, JSON.stringify(swoop))
 })
 
-test('link-shape advises on links that are not straight runs joined by standard turns, and skips a renderer that routes none', async () => {
+test('link-shape fails on links declared square that are not straight runs and standard turns, advises on others, and skips a renderer that routes none', async () => {
   const routesDriver = measurement => ({
     async load() {
       return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
@@ -2453,8 +2453,14 @@ test('link-shape advises on links that are not straight runs joined by standard 
   assert.equal(clear.status, 'pass', clear.details.join('\n'))
   const shape = [{id: 'api->db', diagonal: [72.1], curves: [{degrees: 140, radius: 36}], radii: [8], kinks: 1}]
   const [bent] = await runChecks(routesDriver({count: 2, crossing: [], shape}), subject, {checks: ['link-shape']})
-  // Advice, not a failure: the built-in renderers' harness holds them to it (`heldAdvice` in checks.spec.ts).
+  // A link that doesn't declare it is drawn square (`routeMark`'s `shape`) is advised on.
   assert.equal(bent.status, 'advice')
+  // One that does fails, and only its findings are reported.
+  const square = [...shape.map(link => ({...link, square: true})), {id: 'web->api', diagonal: [5], square: false}]
+  const [failed] = await runChecks(routesDriver({count: 2, crossing: [], shape: square}), subject, {checks: ['link-shape']})
+  assert.equal(failed.status, 'fail')
+  assert.match(failed.details.join('\n'), /api->db runs diagonally/u)
+  assert.doesNotMatch(failed.details.join('\n'), /web->api/u)
   assert.match(bent.details.join('\n'), /api->db runs diagonally \(72\.1px\)/u)
   assert.match(bent.details.join('\n'), /curves 140° at a radius of 36px/u)
   assert.match(bent.details.join('\n'), /turns at a radius of 8px: turn at 20px/u)

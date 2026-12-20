@@ -3,7 +3,7 @@ import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol
 import type {CheckId, CheckResult, StageState, StageSubject} from '../types.js'
 import {adviceChecks, checkTitles, allChecks, ownCraftChecks, type CheckDriver, type CheckOptions} from './catalog.js'
 import {defaultMaxEntities, defaultPhoneWidth, stageOverflowWidths} from '../constants.js'
-import {Skip, Passed, progressModes, unanswered, type Settings, type Checks} from './support.js'
+import {Advised, Skip, Passed, progressModes, unanswered, type Settings, type Checks} from './support.js'
 import {styleChecks} from './style.js'
 import {comparisonChecks} from './comparison.js'
 import {frameChecks} from './frame.js'
@@ -56,6 +56,7 @@ const run: Checks = {
  */
 function thrownOutcome(error: unknown): Pick<CheckResult, 'status' | 'details'> {
   if (error instanceof Passed) return {status: 'pass', details: error.details}
+  if (error instanceof Advised) return {status: 'advice', details: error.details}
   if (error instanceof Skip) return {status: 'skip', details: [error.message]}
   const message = error instanceof Error ? error.message : String(error)
   if (unanswered(error)) return {status: 'inconclusive', details: [message]}
@@ -94,10 +95,8 @@ export async function runChecks(stage: CheckDriver, subject: StageSubject, optio
     // A look check passes subtrees marked off the design system by, and lists them (`withOffSystem`).
     const listing = checkGroups[id] === 'look' ? listingOffSystem(driver) : undefined
     try {
-      const findings = await run[id](listing?.driver ?? driver, subject, settings)
-      const failures = Array.isArray(findings) ? findings : findings.details
-      // An advisory check advises, but on what it finds binding (`Binding`).
-      const found = adviceChecks.includes(id) && Array.isArray(findings) ? 'advice' : 'fail'
+      const failures = await run[id](listing?.driver ?? driver, subject, settings)
+      const found = adviceChecks.includes(id) ? 'advice' : 'fail'
       result = {id, title: checkTitles[id], status: failures.length ? found : 'pass', details: failures, durationMs: 0}
     } catch (error) {
       result = {id, title: checkTitles[id], ...thrownOutcome(error), durationMs: 0}

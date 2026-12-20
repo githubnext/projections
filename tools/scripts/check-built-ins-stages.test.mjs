@@ -97,10 +97,10 @@ test('a stage name without a public factory that names it breaks rule (e)', () =
 test('reading the inputs outside the options module breaks rule (f), at its line', () => {
   const lib = `${crate}/src/lib.rs`
   const reads = {
-    'definition()["inputs"]': 'let inputs = &cx.definition()["inputs"];',
+    'cx.definition()["inputs"]': 'let inputs = &cx.definition()["inputs"];',
     'definition["inputs"]': 'let prefix = definition["inputs"].get("prefix");',
-    '["definition"]["inputs"]': 'let inputs = &request["definition"]["inputs"];',
-    'definition().pointer("/inputs': 'let prefix = cx.definition().pointer("/inputs/prefix");',
+    'request["definition"]["inputs"]': 'let inputs = &request["definition"]["inputs"];',
+    'cx.definition().pointer("/inputs': 'let prefix = cx.definition().pointer("/inputs/prefix");',
     '.inputs()': 'let inputs = cx.inputs();',
     'input(': 'let prefix = input(cx.definition(), "prefix", None)?;',
     'projections_extractor_sdk::input(': 'let prefix = projections_extractor_sdk::input(definition, "prefix", None)?;',
@@ -111,11 +111,11 @@ test('reading the inputs outside the options module breaks rule (f), at its line
     assert.equal(findings.options.length, 1, text)
     assert.ok(findings.options[0].startsWith(`${lib}:9 reads the definition's inputs (\`${text}`), findings.options[0])
   }
-  // Not a read: a comment, a string, another value's `inputs` (rustdoc's), a test or a function named `input`.
+  // Not a read: a comment, a string, another document's `inputs` (rustdoc's), a test or a function named `input`.
   const quiet = [
     '// cx.definition()["inputs"]',
     'let note = r#"cx.definition()["inputs"]"#;',
-    'let parameters = &declaration["inputs"];',
+    'let parameters = &declaration["sig"]["inputs"];',
     'fn input(x: u8) -> u8 { x }',
     '#[cfg(test)]\nfn read() { let _ = cx.definition()["inputs"]; }',
   ]
@@ -130,6 +130,30 @@ test('reading the inputs outside the options module breaks rule (f), at its line
     [`${crate}/src/options/paths.rs`]: 'pub fn paths(definition: &Value) { let _ = &definition["inputs"]; }',
   }
   assert.deepEqual(stageFindings(repository(nested), crate).options, [])
+})
+
+test("a Rust read of the inputs counts however the definition is reached, but not another document's inputs", () => {
+  const lib = `${crate}/src/lib.rs`
+  const findings = body =>
+    stageFindings(repository({...rustFiles, [lib]: `${rustFiles[lib]}\n${body}\n`}), crate).options.map(
+      problem => /\(\x60([^\x60]*)\x60\)/u.exec(problem)[1],
+    )
+  // A variable bound from the definition, in a tuple too, and a parameter that holds it.
+  assert.deepEqual(findings('fn read(cx: &Context) {\n    let d = cx.definition();\n    let _ = d["inputs"].get("x");\n}'), ['d["inputs"]'])
+  assert.deepEqual(
+    findings('fn read(cx: &Context) {\n    let (root, d) = (cx.root(), cx.definition());\n    let _ = d.get("inputs");\n}'),
+    ['d.get("inputs")'],
+  )
+  assert.deepEqual(findings('fn scope(d: &Value) { let _ = d.pointer("/inputs/scope"); }'), ['d.pointer("/inputs'])
+  assert.deepEqual(findings('fn scope(d: &Value) { let _ = &d["inputs"]["scope"]; }'), ['d["inputs"]'])
+  // Another document's `inputs` field: an index into it, or a variable bound from one of its fields.
+  for (const body of [
+    'fn sig(value: &Value) { let _ = &value["sig"]["inputs"]; }',
+    'fn args(value: &Value) {\n    if let Some(parenthesized) = value.get("parenthesized") {\n        let _ = &parenthesized["inputs"];\n    }\n}',
+    'fn args(value: &Value) {\n    let inner = &value["type"];\n    let _ = inner.get("inputs");\n}',
+  ]) {
+    assert.deepEqual(findings(body), [], body)
+  }
 })
 
 test('Rust library code keeps its lines and literals, without comments or tests', () => {

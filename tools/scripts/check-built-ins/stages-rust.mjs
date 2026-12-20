@@ -2,7 +2,8 @@
 // custom extractor can name through the crate's root (stages-rust-modules.mjs), and where it reads the definition's
 // inputs, from source and without a toolchain.
 import {rustLibraryModules, rustReach} from './stages-rust-modules.mjs'
-import {lineAt, matching} from './stages-text.mjs'
+import {rustReads} from './stages-rust-reads.mjs'
+import {matching} from './stages-text.mjs'
 
 export {rustLibraryCode} from './stages-rust-code.mjs'
 export {rustLibraryModules, rustReach, rustUseTree} from './stages-rust-modules.mjs'
@@ -35,18 +36,6 @@ export function rustFunctions(masked) {
   return out
 }
 
-/**
- * Reads of the definition's inputs: indexing it (`definition["inputs"]`, `cx.definition()["inputs"]`,
- * `request["definition"]["inputs"]`), `get` or `pointer` on it, an `inputs()` method, and the SDK's `input` helper.
- */
-const inputReads = [
-  /\bdefinition(?:\(\s*\))?\s*\[\s*"inputs"\s*\]/gu,
-  /\[\s*"definition"\s*\]\s*\[\s*"inputs"\s*\]/gu,
-  /\bdefinition(?:\(\s*\))?\s*\.\s*(?:get|pointer)\s*\(\s*"\/?inputs\b/gu,
-  /\.\s*inputs\s*\(\s*\)/gu,
-  /(?<!\bfn\s+)(?<![\w.])(?:\w+::)*input\s*\(/gu,
-]
-
 /** The library's entry declaration: `pub fn main`, which runs a composition as an extractor and may read the inputs. */
 const entry = 'main'
 
@@ -67,12 +56,7 @@ export function rustStages(repo, library) {
     // The options module (`options.rs`, `options/`, or an inline `mod options`) parses the inputs.
     if (path.includes('options')) continue
     const entries = functions.filter(({name}) => name === entry)
-    for (const pattern of inputReads) {
-      for (const read of code.matchAll(pattern)) {
-        if (entries.some(({open, close}) => read.index > open && read.index < close)) continue
-        reads.push({file, line: lineAt(code, read.index), text: read[0].trim()})
-      }
-    }
+    reads.push(...rustReads(file, code, entries))
   }
   return {names, built, reads}
 }

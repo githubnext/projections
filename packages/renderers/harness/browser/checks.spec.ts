@@ -76,7 +76,7 @@ const scopeJumps: Record<string, string> = {
   ...Object.fromEntries(
     ['delivery', 'fanout', 'many', 'pipeline', 'release', 'steps', 'wide'].map(id => [`github-actions/${id}`, actionsScopeJump]),
   ),
-  ...Object.fromEntries(['aspire-ordering', 'long-identifiers'].map(id => [`graph/${id}`, graphScopeJump])),
+  ...Object.fromEntries(['aspire-ordering', 'long-identifiers', 'service-containers'].map(id => [`graph/${id}`, graphScopeJump])),
   'graph/large-workspace':
     "Past the graph canvas's entity limit, switching scope draws some cards and relationships at their new places for a frame before the move draws them back where they were; not yet investigated.",
   'database/laravel-helpdesk':

@@ -166,6 +166,11 @@ const knownIssues: Record<string, Partial<Record<CheckId, string | ScopedIssue>>
       },
     ]),
   ),
+  'dependency-injection/large-shop': {
+    'link-shape': movingShape(
+      'Switching from All to the Changes scope, late in the move (1403 ms in), CI read one turn of the ReviewsRepository → ShopDbContext arrow at a radius of 17.2 px, not a standard turn: read once on Linux Chromium, never in 28 local runs, some under heavy load. Not yet investigated.',
+    ),
+  },
   'graph/bicep-private-endpoint': {'link-craft': canvasBoundaries},
   'graph/boundary-transports': {'link-craft': canvasBoundaries},
   'graph/go-request-flows': {'link-craft': canvasBoundaries},

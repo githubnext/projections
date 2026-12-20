@@ -54,7 +54,7 @@ pub mod values;
 
 pub use apply::{Rules, apply, ignorable, is_data};
 pub use dialect::{Detection, Dialect};
-pub use files::{BOOKKEEPING, Kind, SqlFile, bookkeeping};
+pub use files::{BOOKKEEPING, Kind, SqlFile, bookkeeping, sqlc_config};
 pub use layout::{Layout, Migration, Ordered};
 pub use pipeline::{Databases, Pipeline, STAGE_APPLY, STAGE_DIALECT, STAGE_FILES, STAGE_TABLES, Stage, defaults};
 pub use schema::{Column, Constraint, Default, ForeignKey, Generated, Identity, Named, Origin, Schema, Skipped, Table};

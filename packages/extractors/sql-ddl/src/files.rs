@@ -113,6 +113,15 @@ pub const DISCOVERED: [&str; 7] = [
     "**/sqlc.json",
 ];
 
+/// The one sqlc configuration among `files` whose `schema` and `engine` the files stage reads without inputs: the only
+/// `sqlc.yaml`, `sqlc.yml` or `sqlc.json` outside test, fixture and vendored directories. With none or several, it reads
+/// none of them.
+pub fn sqlc_config(files: &[String]) -> Option<&String> {
+    let mut configs = files.iter().filter(|f| SQLC.contains(&name(f)) && !ignored(f));
+    let config = configs.next()?;
+    configs.next().is_none().then_some(config)
+}
+
 fn ignored(path: &str) -> bool {
     path.split('/').rev().skip(1).any(|segment| IGNORED.contains(&segment))
 }
@@ -301,8 +310,7 @@ impl Database<'_> {
     /// project's.
     fn discover(&mut self, files: &[String], schemas: &mut Vec<String>, groups: &mut Vec<Vec<String>>) -> Result<bool> {
         let cx = self.cx;
-        let configs: Vec<&String> = files.iter().filter(|f| SQLC.contains(&name(f)) && !ignored(f)).collect();
-        if let [config] = configs.as_slice() {
+        if let Some(config) = sqlc_config(files) {
             cx.subject_found(config, true);
             let (paths, dialect) = sqlc(cx, config)?;
             self.dialect = self.dialect.or(dialect);

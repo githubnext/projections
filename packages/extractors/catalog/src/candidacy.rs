@@ -24,5 +24,7 @@ pub use projections_extractor_python_public_api::interpreter as python_interpret
 pub use projections_extractor_python_public_api::layout as python_public_api;
 /// The Python a project requires, which `python-public-api`'s interpreter must be at least to parse it.
 pub use projections_extractor_python_public_api::requires as python_requires;
+/// The one sqlc configuration `sql-schema` reads its schema and its dialect (`engine`) from, when inputs name none.
+pub use projections_extractor_sql_schema::sqlc_config;
 /// How `typescript-public-api` reads a package's public API from `package.json`.
 pub use projections_extractor_typescript_public_api::manifest as typescript_public_api;

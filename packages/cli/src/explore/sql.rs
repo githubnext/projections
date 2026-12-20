@@ -9,6 +9,7 @@
 use super::committed::Committed;
 use super::policies::Policy;
 use manifests::{OTHER, reader};
+use projections_extractor_catalog::candidacy::sqlc_config;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
@@ -47,10 +48,9 @@ fn proposed_dialect(definition: &Value, adopted: Option<&Value>, files: &[String
     if named(definition) || adopted.is_some_and(named) {
         return None;
     }
-    // The repository's one sqlc configuration chooses the dialect by its `engine`, as the extractor reads it; with
-    // several, the extractor reads none of them, and the manifests still say.
-    let sqlc = |file: &&String| ["sqlc.yaml", "sqlc.yml", "sqlc.json"].contains(&file.rsplit('/').next().unwrap_or(file));
-    if files.iter().filter(|file| !ignored(file)).filter(sqlc).count() == 1 {
+    // The sqlc configuration the extractor reads chooses the dialect by its `engine`; with none it reads, the manifests
+    // say.
+    if sqlc_config(files).is_some() {
         return None;
     }
     let mut families = BTreeSet::new();
@@ -164,6 +164,14 @@ mod tests {
             ("worker/sqlc.yaml", sqlc.1),
         ];
         assert_eq!(proposed(&several), Some("postgresql"));
+        // One the extractor leaves out (a `tmp` copy) doesn't make a second.
+        let scratch = [
+            SQL,
+            ("package.json", r#"{"dependencies": {"pg": "8"}}"#),
+            sqlc,
+            ("tmp/sqlc.yaml", sqlc.1),
+        ];
+        assert_eq!(proposed(&scratch), None);
         // An example application's driver doesn't count.
         let example = ("examples/mysql/package.json", r#"{"dependencies": {"mysql2": "3"}}"#);
         assert_eq!(

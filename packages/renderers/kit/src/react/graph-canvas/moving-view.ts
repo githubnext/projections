@@ -153,6 +153,11 @@ export function useViewChange(
     if (kept) setHeld({key: {scope: scopeKey}, scale: last.scale, below: true})
     if (!reducedMotion && !anchored && !kept) setMorph(moveFrom(previous, last))
   }
+  // The scope a move is heading to laid out again mid-move (its cards measured for it, say), with no new move started
+  // here (an activation's, above): the move goes on to the new layout from where it started, rather than ending in a
+  // frame with the new layout drawn at rest.
+  const retargeted = relaid && !anchored && !scope.rescoped && scope.key === scopeKey && morph?.to === last.transition && morph.mix < 1
+  if (retargeted) setMorph({...morph, to: transition})
   if (scoped !== scope) setScope(scoped)
   const moving = morph?.to === transition && morph.mix < 1
   const frame = moving ? morphFrames(morph.from, target, morph.mix, morph.folds) : target

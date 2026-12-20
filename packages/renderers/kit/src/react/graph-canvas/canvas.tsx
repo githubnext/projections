@@ -68,6 +68,8 @@ function useCardTextScale(): number {
 interface Laid {
   inputs: readonly unknown[]
   source: unknown
+  /** The cap the layout was laid out for: what it includes, and what its notice says is left out. */
+  cap: GraphCap
   transition?: GraphTransition
   error?: Error
 }
@@ -295,10 +297,10 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
       ...(relationshipColor ? {drawn: relationshipColor} : {}),
     }).then(
       transition => {
-        if (current) setLaid({inputs, source, transition})
+        if (current) setLaid({inputs, source, cap, transition})
       },
       (error: unknown) => {
-        if (current) setLaid({inputs, source, error: error instanceof Error ? error : new Error(String(error))})
+        if (current) setLaid({inputs, source, cap, error: error instanceof Error ? error : new Error(String(error))})
       },
     )
     return () => {
@@ -307,6 +309,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   }, [
     inputs,
     source,
+    cap,
     model,
     schedule,
     orientation,
@@ -328,7 +331,8 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   // While a new step order, or a new view of the same document, is laid out, the current layout stays rather than
   // flashing empty, so cards keep their focus.
   const same = laid && (laid.inputs[0] === model || (source !== undefined && laid.source === source))
-  const transition = same ? laid.transition : undefined
+  const drawable = same ? laid : undefined
+  const transition = drawable?.transition
   // While another document is laid out, the graph drawn last stays as it was (its rendered acknowledgement waits for
   // the new one), so presenting another document is one change, not empty and then drawn. Another document is drawn
   // afresh (framed and zoomed as it opens); a new layout or view of the same one keeps the view.
@@ -345,7 +349,9 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
           props: latest,
           transition,
           orientation,
-          cap,
+          // The layout's own cap, not the props': while a new scope is laid out, the notice above the drawing still says
+          // what the drawing leaves out, so the stage doesn't refit the old layout around a notice for the new one.
+          cap: drawable.cap,
           fields,
           cards,
           textScale,

@@ -55,10 +55,6 @@ const graphMovingShape = movingShape(
   "For a frame or two of a scope switch, a route's end sits a unit or two off its last run and the arrowhead's lead-in bends onto it, or a turn near the end is drawn tighter than the kit's: the kit carries square routes square (morphRoute, followEndpoints), but the cause of this offset at the end isn't yet found.",
 )
 
-/** Why the graph canvas jumps switching back to the Changes scope (`scopeJumps`, `unsettledScopeJumps`). */
-const graphScopeJump =
-  "Switching from All back to the Changes scope, the graph canvas draws some cards and relationships at their new places in one frame (from Changes to All they move). Its view change (useViewChange) runs, its mix stepping from 0 to 1 over the move, with the same card kept in view as the other way, yet the cards are drawn where they end from its first frame; the cause between the move and its drawing isn't yet found."
-
 /**
  * The scenarios whose switch between the Changes scope and All still jumps (`scope-switch`), each with what jumps and
  * why, until its renderer moves it. Merged into `knownIssues`.
@@ -86,17 +82,13 @@ const scopeJumps: Record<string, string> = {
   ...Object.fromEntries(
     ['delivery', 'fanout', 'many', 'pipeline', 'release', 'steps', 'wide'].map(id => [`github-actions/${id}`, actionsScopeJump]),
   ),
-  ...Object.fromEntries(['long-identifiers', 'service-containers'].map(id => [`graph/${id}`, graphScopeJump])),
-  'graph/large-workspace':
-    "Past the graph canvas's entity limit, switching scope draws some cards and relationships at their new places for a frame before the move draws them back where they were; not yet investigated.",
   'database/laravel-helpdesk':
     "Switching scope, the schema's natural height changes and the stage centres it again at once: a whole table and its rows shift about 30 px in one frame while the schema's own move (useFrameMorph) carries them within it.",
 }
 
 /**
  * The scenarios whose switch between the Changes scope and All jumps in a single element (a key's marker, a constraint
- * row, a link or a table drawn another way in the new layout), or the graph canvas's switch back to Changes, in the
- * long frame the picture is laid out in: whether that frame
+ * row, a link or a table drawn another way in the new layout), in the long frame the picture is laid out in: whether that frame
  * is short enough for `scope-switch` to read the jump (`motionJumpMs`) depends on the machine and the engine, so it
  * fails on some runs. Its failure is waived, but not required, until the schema's move carries those elements.
  */
@@ -107,15 +99,8 @@ const unsettledScopeJumps: Record<string, string> = {
       "Switching scope, the schema draws a key's marker, a constraint row, a link or a table at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
     ]),
   ),
-  // Read in some runs only (WebKit in CI passed go-request-flows once, and aspire-ordering once; python-uv-workspace
-  // failed once, in Linux Chromium).
-  ...Object.fromEntries(
-    ['aspire-ordering', 'go-request-flows', 'go-request-flows-band', 'python-uv-workspace'].map(id => [`graph/${id}`, graphScopeJump]),
-  ),
-  'graph/storage-module':
-    'Switching scope, the graph canvas draws a rewired relationship (its `:after` link) at its new place at once in the frame it lays out the new scope in, read on a slow machine only (macOS WebKit in CI).',
-  'graph/composer-monorepo-update':
-    "Switching from All to the Changes scope, the graph canvas draws a dependency at its new place at once in the frame it lays out the new scope in, read on a slow machine only (Chromium's phone view in CI).",
+  'graph/module-graph-layered':
+    'Switching from All to the Changes scope under load (once in five runs, with four workers), a rewired link (`CoreNotes->BaseIndexing:before`) is drawn at its new place from one frame to the next; alone it moves. The cause is not yet found.',
   'graph/npm-bundler-migration':
     'Switching from the Changes scope to All, the graph canvas draws a changed dependency (webpack, drawn as its Before and After) 283 px further on in one 33 ms frame, read on Linux Chromium in CI only (two runs of many; never in 52 local runs): not yet investigated.',
 }

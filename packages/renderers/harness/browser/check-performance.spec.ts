@@ -68,10 +68,6 @@ const budgets = [
 const canvasBoundaries =
   "The graph canvas routes relationships round cards, not yet round its compound boundaries: some cross a module's heading or pass through a module that holds neither end."
 
-/** Why the large architecture fails `scope-switch`: the graph canvas's All-to-Changes jump (see checks.spec.ts). */
-const graphScopeJump =
-  'Switching from All back to the Changes scope, the graph canvas draws some cards and relationships at their new places in one frame (from Changes to All they move); the cause in its view change (useViewChange) is not yet found.'
-
 const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
   'large/architecture': {'link-craft': canvasBoundaries},
   'large/architecture-now': {'link-craft': canvasBoundaries},
@@ -85,7 +81,6 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
  * enough for `scope-switch` to read the jump depends on the machine, so each failure is waived when read, never required.
  */
 const unsettledScopeJumps: Record<string, string> = {
-  'large/architecture': graphScopeJump,
   'large/schema':
     "Switching from the Changes scope to All, tables of a schema this large are drawn at their new places in one frame: the schema's own move (useFrameMorph) doesn't carry them; not yet investigated.",
 }

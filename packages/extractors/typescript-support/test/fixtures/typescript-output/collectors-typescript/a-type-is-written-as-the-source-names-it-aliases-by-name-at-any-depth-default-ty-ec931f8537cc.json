@@ -374,7 +374,8 @@
                 "typeParameters": [
                   {
                     "name": "T",
-                    "constraints": []
+                    "constraints": [],
+                    "default": "string"
                   }
                 ]
               }

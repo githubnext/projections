@@ -98,13 +98,22 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
   }
   const textFact = (written: string): Json => ({text: written, union: [{text: written}]})
   const named = (node: ts.TypeNode): string => text.written(node, new Set()) ?? type(checker.getTypeFromTypeNode(node), new Set())
-  /** Generic parameters as api/v0 contract facts: each name, its constraint and its default. */
+  /**
+   * Generic parameters as api/v0 contract facts: each name, its constraint and its default, which merged declarations
+   * may give in any of them (`interface Box<T> {}` then `interface Box<T = string> {}`).
+   */
   const typeParameterFacts = (parameters: readonly ts.TypeParameterDeclaration[] | undefined): Json[] =>
-    (parameters ?? []).map(parameter => ({
-      name: parameter.name.text,
-      constraints: parameter.constraint ? [named(parameter.constraint)] : [],
-      ...(parameter.default ? {default: named(parameter.default)} : {}),
-    }))
+    (parameters ?? []).map(parameter => {
+      const declarations = (checker.getTypeAtLocation(parameter).symbol as ts.Symbol | undefined)?.declarations
+      const merged = declarations?.filter(ts.isTypeParameterDeclaration) ?? [parameter]
+      const constraint = merged.find(declaration => declaration.constraint)?.constraint
+      const fallback = merged.find(declaration => declaration.default)?.default
+      return {
+        name: parameter.name.text,
+        constraints: constraint ? [named(constraint)] : [],
+        ...(fallback ? {default: named(fallback)} : {}),
+      }
+    })
   /** One call signature's parameters and return type, for callers. */
   const declaredSignatureFact = (value: ts.Signature, declaration: ts.SignatureDeclaration | undefined): Json => {
     const predicate = checker.getTypePredicateOfSignature(value)

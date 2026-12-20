@@ -243,6 +243,72 @@
           "visibility": "public"
         }
       }
+    },
+    {
+      "id": "Swapped",
+      "kind": "interface",
+      "label": "Swapped",
+      "data": {
+        "signature": "interface Swapped<T, U>",
+        "contract": {
+          "declaration": "interface",
+          "term": "interface",
+          "visibility": "public",
+          "typeParameters": [
+            {
+              "name": "T",
+              "constraints": []
+            },
+            {
+              "name": "U",
+              "constraints": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Dependent",
+      "kind": "interface",
+      "label": "Dependent",
+      "data": {
+        "signature": "interface Dependent<T, U = T>",
+        "contract": {
+          "declaration": "interface",
+          "term": "interface",
+          "visibility": "public",
+          "typeParameters": [
+            {
+              "name": "T",
+              "constraints": []
+            },
+            {
+              "name": "U",
+              "constraints": [],
+              "default": "T"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "Inserted",
+      "kind": "interface",
+      "label": "Inserted",
+      "data": {
+        "signature": "interface Inserted<T>",
+        "contract": {
+          "declaration": "interface",
+          "term": "interface",
+          "visibility": "public",
+          "typeParameters": [
+            {
+              "name": "T",
+              "constraints": []
+            }
+          ]
+        }
+      }
     }
   ],
   "relationships": []

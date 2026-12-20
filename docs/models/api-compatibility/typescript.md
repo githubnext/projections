@@ -24,7 +24,7 @@ Contract (`typescript`):
 | `optional`, `readonly`, `static`, `abstract` | members | The member's modifiers |
 | `visibility` | all | `protected` for a `protected` member or constructor; otherwise `public` |
 | `supertypes` | classes, interfaces | The heritage clauses' types, as `extends` or `implements` |
-| `typeParameters` | classes, interfaces, aliases; signatures | Each generic parameter in order: its name, its constraint and its default (`T extends object = {}`). A declaration from an extraction before they were recorded has none though its signature writes them, which says nothing about them |
+| `typeParameters` | classes, interfaces, aliases; signatures | Each generic parameter in order: its name, its constraint and its default (`T extends object = {}`), from whichever merged declaration gives them. A declaration from an extraction before they were recorded has none though its signature writes them, which says nothing about them |
 | `native.nominalBrand`, `native.staticNominalBrand` | classes | It has private instance (static) members, so TypeScript compares it nominally |
 | `native.members` | namespaces of types | Its exported members' declaration text, so changing one is a contract change no rule explains (`unknown`) |
 | `printed` | all, with the `printed` stage | The declaration as declaration emit prints it: an export's re-export hops, then every declaration merged into it, without the members drawn as entities of their own. The built-in doesn't write it yet |
@@ -75,10 +75,10 @@ mutable arrays. Everything else stays undecided.
 | `parameter-rest` | A parameter becomes, or stops being, a rest parameter, so it takes its arguments differently | `unknown` |
 | `abstract`, `static`, `protected` | A class becomes abstract, a member changes static-ness or becomes protected | `breaking` |
 | `heritage` | A base or implemented type is removed; added: `additive` | `breaking` |
-| `type-parameter-default` | A class's, interface's or alias's generic parameter's default changes or goes: code that leaves the argument out gets the new type or fails. Gaining one: `additive` | `breaking` |
+| `type-parameter-default` | A class's, interface's or alias's generic parameter's default changes or goes: code that leaves the argument out gets the new type or fails. Gaining one: `additive`. Beside a renamed parameter a changed default is `unknown`, as the rename may be all that changed (`U = T` to `U = V`) | `breaking` |
 | `type-parameter-added` | A generic parameter is added without a default: code naming the type without it fails. With a default: `additive` | `breaking` |
 | `type-parameter-removed` | A generic parameter is removed: code passing it fails | `breaking` |
-| `type-parameter-renamed` | A generic parameter is renamed: arguments are passed by position | `compatible` |
+| `type-parameter-renamed` | A generic parameter is renamed to a fresh name: arguments are passed by position, and the declaration's uses follow it. To a name the other revision gives another parameter (a swap, or one inserted before it): `unknown`, as its uses may now mean another argument | `compatible` |
 | `type-parameter-constraint` | A generic parameter's constraint changes, which may admit more or fewer arguments | `unknown` |
 
 Not reproduced: structural comparison between two different object types,

@@ -11,7 +11,7 @@ import {equalColumns, reachesFrameEnd, tableTracks} from './data-table-tracks.js
 import {useEqualColumns} from './data-table-equal.js'
 import {absentAt, groupPresence, rowPresence} from './data-table-presence.js'
 import {Fold, useFoldState} from './fold.js'
-import {useSelectable} from './shell/frame.js'
+import {useMedium, useSelectable} from './shell/frame.js'
 import {useDrawnItem, useDrawnPart} from './drawn-report.js'
 import {nothingDrawn} from '../drawn.js'
 import {unitProgress} from '../motion.js'
@@ -298,6 +298,8 @@ export function DataTable<T>({
   const equal = useMemo(() => equalColumns(columns), [columns])
   useEqualColumns(table, equal, entries)
   const sorted = sort && columns.some(column => column.id === sort.column && isSortable(column)) ? sort : null
+  // In a still image a heading is its text: nothing can sort the table there, so no button and no sort mark.
+  const sorts = useMedium() !== 'static' && onSortChange !== undefined
   return (
     <div className="pk-table-frame">
       <div className="pk-table-scroll">
@@ -324,8 +326,13 @@ export function DataTable<T>({
                   aria-sort={direction}
                   {...columnMarks(column, index, framed && index === columns.length - 1)}
                 >
-                  {onSortChange && isSortable(column) ? (
-                    <button type="button" className="pk-table-sort" onClick={() => onSortChange(nextSort(sorted, column))}>
+                  {sorts && isSortable(column) ? (
+                    <button
+                      type="button"
+                      className="pk-table-sort"
+                      onClick={() => onSortChange(nextSort(sorted, column))}
+                      data-projections-control=""
+                    >
                       <LineLimitedText
                         className="pk-table-text"
                         label

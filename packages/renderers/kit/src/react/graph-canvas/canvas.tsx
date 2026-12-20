@@ -13,6 +13,7 @@ import type {DiffCardText} from '../../diff-card/metrics.js'
 import type {FieldLine} from '../../diff/lines.js'
 import {relationshipFieldLines} from '../../graph-canvas/relationship-fields.js'
 import {graphEntityLimit, type GraphCanvasProps} from './props.js'
+import {useStillActions} from './still-actions.js'
 import {bandMetrics, cssPrecision, defaultTextSize, focusedEntityLimit, expanderGap} from '../../constants.js'
 import {graphCap, type GraphCap} from '../../graph-canvas/cap.js'
 import {LaidOutGraph} from './laid-out-graph.js'
@@ -86,7 +87,8 @@ interface Laid {
 export function GraphCanvas(props: GraphCanvasProps) {
   // A card's kind line says the definition's word for its kind first, then the renderer's (`useKindLabel`).
   const kindLabel = useKindLabel(props.kindLabel)
-  const latest = useIdenticalGroups(useMassFolds(useNeighbourGroups({...props, kindLabel})))
+  const grouped = useIdenticalGroups(useMassFolds(useNeighbourGroups({...props, kindLabel})))
+  const latest = useStillActions(grouped)
   return <Canvas props={useSettledCallbacks(latest)} latest={latest} />
 }
 

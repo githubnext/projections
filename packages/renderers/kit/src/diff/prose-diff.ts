@@ -124,22 +124,86 @@ export function proseDiff(before: string, after: string): ProseDiffResult {
   const steps = alignItems(was.map(keyOf), now.map(keyOf), proseDiffMaxTokens).map(step => ({op: step.op, part: partOf(step.text)}))
   const kept = steps.filter(step => step.op === 'same').map(step => step.part)
   if (isRewrite(kept, was, now)) return {kind: 'rewrite', before, after}
-  const runs = gatherChanges(steps)
+  return {kind: 'runs', runs: keyedRuns(gatherChanges(steps))}
+}
+
+/** Gathered runs ready to draw: each keyed by where it starts, its parts joined, spaced from the run it replaces. */
+function keyedRuns(runs: readonly Gathered[]): ProseRun[] {
   const at = {before: 0, after: 0}
-  return {
-    kind: 'runs',
-    runs: runs.map((run, index) => {
-      const side = run.op === 'added' ? 'after' : 'before'
-      const key = `${run.op}:${at[side]}`
-      if (run.op !== 'added') at.before += run.parts.length
-      if (run.op !== 'removed') at.after += run.parts.length
-      const replaced = runs[index - 1]
-      const spaced =
-        run.op === 'added' &&
-        replaced?.op === 'removed' &&
-        !endsWithSpace.test(textOf(replaced.parts)) &&
-        !startsWithSpace.test(textOf(run.parts))
-      return {key, op: run.op, parts: joined(run.parts), spaced}
-    }),
+  return runs.map((run, index) => {
+    const side = run.op === 'added' ? 'after' : 'before'
+    const key = `${run.op}:${at[side]}`
+    if (run.op !== 'added') at.before += run.parts.length
+    if (run.op !== 'removed') at.after += run.parts.length
+    const replaced = runs[index - 1]
+    const spaced =
+      run.op === 'added' &&
+      replaced?.op === 'removed' &&
+      !endsWithSpace.test(textOf(replaced.parts)) &&
+      !startsWithSpace.test(textOf(run.parts))
+    return {key, op: run.op, parts: joined(run.parts), spaced}
+  })
+}
+
+/** One piece of a passage diffed piece by piece (`proseDiffPieces`): its two wordings, and whether it changed. */
+export interface ProsePiece {
+  /** The piece as Before words it, its spaces included. */
+  before: string
+  /** The piece as After words it, its spaces included. */
+  after: string
+  /** Whether the piece changed: an unchanged one is drawn as it is, whatever spaces its two sides differ by. */
+  changed: boolean
+}
+
+/** The spaces at a text's start and end. */
+const edges = (text: string) => ({lead: text.slice(0, text.length - text.trimStart().length), trail: text.slice(text.trimEnd().length)})
+
+/**
+ * An unchanged piece's wording, drawn once: its words as both sides have them, with the wider of their spaces at each
+ * end, so a space only one side has between two sentences still separates them. `undefined` for a piece whose words
+ * differ.
+ */
+function unchangedWording(piece: ProsePiece): string | undefined {
+  if (piece.changed || piece.before.trim() !== piece.after.trim()) return undefined
+  const [was, now] = [edges(piece.before), edges(piece.after)]
+  const wider = (a: string, b: string) => (a.length >= b.length ? a : b)
+  return wider(was.lead, now.lead) + piece.after.trim() + wider(was.trail, now.trail)
+}
+
+/**
+ * A word diff of a passage in pieces (a passage diff's sentences, `PassageDiff`): an unchanged piece's words kept as
+ * they are, and each changed piece compared on its own (`proseDiff`), so a rewrite, or the size limit, applies to that
+ * piece alone: struck through then followed by its new wording, inline, never taking the unchanged sentences around it.
+ */
+export function proseDiffPieces(pieces: readonly ProsePiece[]): ProseDiffResult {
+  const gathered: Gathered[] = []
+  const push = (op: ProseRun['op'], parts: ProsePart[]) => {
+    if (!parts.length) return
+    const last = gathered.at(-1)
+    if (op !== 'same' || last?.op !== 'same') {
+      gathered.push({op, parts})
+      return
+    }
+    // One by one: an unchanged piece isn't bounded by `proseDiffMaxTokens`, and a long one would overflow a spread.
+    for (const part of parts) last.parts.push(part)
   }
+  for (const piece of pieces) {
+    const kept = unchangedWording(piece)
+    if (kept !== undefined) {
+      push('same', proseTokens(kept))
+      continue
+    }
+    const diff = proseDiff(piece.before, piece.after)
+    if (diff.kind === 'rewrite') {
+      // The spaces around the piece stay outside its marks, kept as both sides have them.
+      const [was, now] = [edges(diff.before), edges(diff.after)]
+      push('same', proseTokens(was.lead.length >= now.lead.length ? was.lead : now.lead))
+      push('removed', proseTokens(diff.before.trim()))
+      push('added', proseTokens(diff.after.trim()))
+      push('same', proseTokens(was.trail.length >= now.trail.length ? was.trail : now.trail))
+    } else {
+      for (const run of diff.runs) push(run.op, run.parts)
+    }
+  }
+  return {kind: 'runs', runs: keyedRuns(gathered)}
 }

@@ -38,5 +38,5 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {
-    extract(cx, defaults())
+    extract(cx, defaults)
 }

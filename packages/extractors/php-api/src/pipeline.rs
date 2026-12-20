@@ -1,10 +1,10 @@
 //! Stages: the steps that turn a Composer package's sources into the extraction. [`defaults`] is the `php-public-api`
 //! built-in; an extension is the defaults with stages of its own put before or after a named one, or one replaced.
 
-use crate::Api;
+use crate::{Api, Options};
 use projections_extractor_sdk::pipeline;
 
-/// Reads the inputs, `composer.json` and the sources it autoloads.
+/// Reads `composer.json` in [`Options::root`](crate::Options::root) and the sources it autoloads.
 pub const STAGE_MANIFEST: &str = "php-public-api/manifest";
 /// Reads each source's declarations.
 pub const STAGE_PARSE: &str = "php-public-api/parse";
@@ -24,11 +24,27 @@ pub type Stage = pipeline::Stage<Apis>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<Apis>;
 
-/// The `php-public-api` built-in: its stages, in order.
-pub fn defaults() -> Pipeline {
+/// The manifest stage ([`STAGE_MANIFEST`]): `composer.json` in `root` and the sources it autoloads, the API scoped to
+/// `namespaces` ([`Options`]).
+pub fn manifest(root: String, namespaces: Vec<String>) -> Stage {
+    Stage::new(STAGE_MANIFEST, move |api| api.read_manifest(&root, &namespaces))
+}
+
+/// The parse stage ([`STAGE_PARSE`]): each source's declarations.
+pub fn parse() -> Stage {
+    Stage::new(STAGE_PARSE, |api| api.parse())
+}
+
+/// The declarations stage ([`STAGE_DECLARATIONS`]): the public declarations, as `api/v0`.
+pub fn declarations() -> Stage {
+    Stage::new(STAGE_DECLARATIONS, |api| api.declare())
+}
+
+/// The `php-public-api` built-in: its stages, in order, the manifest stage given [`Options`].
+pub fn defaults(options: &Options) -> Pipeline {
     Pipeline::from(vec![
-        Stage::new(STAGE_MANIFEST, |api| api.read_manifest()),
-        Stage::new(STAGE_PARSE, |api| api.parse()),
-        Stage::new(STAGE_DECLARATIONS, |api| api.declare()),
+        manifest(options.root.clone(), options.namespaces.clone()),
+        parse(),
+        declarations(),
     ])
 }

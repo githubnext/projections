@@ -10,7 +10,7 @@ encode its own conventions on top of it rather than fork it. The built-in is
 this crate's default composition:
 
 ```rust
-projections_extractor_php_api::extract(cx, projections_extractor_php_api::defaults())
+projections_extractor_php_api::extract(cx, projections_extractor_php_api::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_php_api::main(defaults().after(STAGE_PARSE, [stable_only()]))
+    projections_extractor_php_api::main(|options| defaults(options).after(STAGE_PARSE, [stable_only()]))
 }
 ```
 
@@ -75,13 +75,19 @@ constructor's signature still lists the parameter.
 
 ## Stages
 
-`defaults()` runs these stages over an `Api`, in order:
+`defaults(options)` runs these stages over an `Api`, in order:
 
 | Stage                                                | What it does                                                                                                                                                                                                      |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `php-public-api/manifest` (`STAGE_MANIFEST`)         | Reads `inputs.root`, `inputs.namespaces`, `composer.json` and the sources its `autoload` names. A revision without `composer.json` is absent, and later stages do nothing; a manifest without an `autoload` fails |
 | `php-public-api/parse` (`STAGE_PARSE`)               | Reads each source's declarations (`Api::parsed`); a file it can't read is warned of and listed in `metadata.unresolved`                                                                                           |
 | `php-public-api/declarations` (`STAGE_DECLARATIONS`) | Writes the public declarations of the namespaces read, and the protected members of classes that can be extended, leaving out `@internal` ones                                                                    |
+
+Each stage has a factory that makes it: `manifest(root, namespaces)`, `parse()`
+and `declarations()`. `defaults(options)` builds the pipeline from them, giving
+a stage its part of `Options`, the package's directory and namespaces (`root`,
+`namespaces`), which `options(definition)` reads once from the definition's
+inputs; no stage reads the inputs while it runs.
 
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or
@@ -108,7 +114,7 @@ fn main() -> std::process::ExitCode {
         });
         Ok(())
     });
-    projections_extractor_php_api::main(defaults().after(STAGE_PARSE, [stable_only]))
+    projections_extractor_php_api::main(|options| defaults(options).after(STAGE_PARSE, [stable_only]))
 }
 ```
 

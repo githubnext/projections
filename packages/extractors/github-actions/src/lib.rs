@@ -2,20 +2,24 @@
 //! its jobs and their `needs`, and what each job runs on, how long it may take, the actions it uses and the runs its
 //! matrix expands to).
 //!
-//! Each step is a named [`Stage`] over a [`Workflow`]; [`defaults`] composes the built-in, and a team puts its own
-//! stages before or after them ([`Pipeline`]). Reading a workflow runs nothing.
+//! Each step is a named [`Stage`] over a [`Workflow`], made by its factory: [`workflow`] ([`STAGE_WORKFLOW`]), given
+//! [`Options::workflow_path`], [`jobs`] ([`STAGE_JOBS`]) and [`graph`] ([`STAGE_GRAPH`]). [`defaults`] composes the
+//! built-in from them, and a team puts its own stages before or after them ([`Pipeline`]). The definition's inputs are
+//! read once, into [`Options`]. Reading a workflow runs nothing.
 
 pub mod constants;
 pub mod expression;
 pub mod job;
 pub mod matrix;
+mod options;
 mod pipeline;
 
-pub use pipeline::{Pipeline, STAGE_GRAPH, STAGE_JOBS, STAGE_WORKFLOW, Stage, Workflows, defaults};
+pub use options::{Options, options};
+pub use pipeline::{Pipeline, STAGE_GRAPH, STAGE_JOBS, STAGE_WORKFLOW, Stage, Workflows, defaults, graph, jobs, workflow};
 
 use anyhow::{Result, bail, ensure};
 use constants::*;
-use projections_extractor_sdk::{Context, LabelFormat, extraction, input, key, label_format, object, parse_yaml, relationship, strings};
+use projections_extractor_sdk::{Context, LabelFormat, extraction, key, label_format, object, parse_yaml, relationship, strings};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
@@ -56,7 +60,7 @@ impl Job {
 pub struct Workflow<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The workflow file, relative to the repository (`inputs.workflowPath`), by [`STAGE_WORKFLOW`].
+    /// The workflow file, relative to the repository ([`Options::workflow_path`]), by [`STAGE_WORKFLOW`].
     pub path: String,
     /// Whether the revision lacks the workflow (before it was added): later stages do nothing, and the extraction is
     /// absent.
@@ -90,11 +94,11 @@ impl<'c> Workflow<'c> {
         }
     }
 
-    /// [`STAGE_WORKFLOW`]: reads `inputs.workflowPath`, parses the workflow and reads its events. Malformed YAML and
-    /// duplicate keys fail.
-    pub fn read(&mut self) -> Result<()> {
+    /// [`STAGE_WORKFLOW`]: parses the workflow at `path` ([`Options::workflow_path`]) and reads its events. Malformed
+    /// YAML and duplicate keys fail.
+    pub fn read(&mut self, path: &str) -> Result<()> {
         let cx = self.cx;
-        self.path = input(cx.definition(), WORKFLOW_PATH, None)?.to_owned();
+        self.path = path.to_owned();
         self.metadata.insert("source".to_owned(), json!(SOURCE));
         self.metadata.insert("workflow".to_owned(), json!(self.path));
         self.metadata.insert("limitations".to_owned(), json!([LIMITATION]));
@@ -217,8 +221,10 @@ impl<'c> Workflow<'c> {
     }
 }
 
-/// The extraction `pipeline` build from the revision `cx` examines.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` builds from the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first.
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut workflow = Workflow::new(cx);
     for stage in &pipeline.0 {
@@ -227,12 +233,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(workflow.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// One cycle among the jobs' `needs`, as job IDs from its first job back to it.

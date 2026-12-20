@@ -10,7 +10,7 @@ can encode its own package conventions on top of it rather than fork it. The
 built-in is this crate's default composition:
 
 ```rust
-projections_extractor_mix::extract(cx, projections_extractor_mix::defaults())
+projections_extractor_mix::extract(cx, projections_extractor_mix::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_mix::main(defaults().after(STAGE_GRAPH, [ownership()]))
+    projections_extractor_mix::main(|options| defaults(options).after(STAGE_GRAPH, [ownership()]))
 }
 ```
 
@@ -61,13 +61,19 @@ context (`cx`), whether the revision is `present`, the `root`, the `projects`
 `lockfile`, the `packages` drawn, and the `entities`, `relationships` and
 `metadata`. `database.project(id)` is the `Project` an entity is drawn from, and
 `database.locked(id)` the `Locked` package behind a package's entity.
-`defaults()` is, in order:
+`defaults(options)` is, in order:
 
 | Stage                       | What it does                                                                          |
 | --------------------------- | ------------------------------------------------------------------------------------- |
 | `mix-dependencies/projects` | Reads the root's `mix.exs` in `inputs.root` and, for an umbrella, each application's. |
 | `mix-dependencies/lockfile` | Reads `mix.lock` beside the root's `mix.exs`.                                         |
 | `mix-dependencies/graph`    | Draws the projects, the packages and what depends on what, with the metadata.         |
+
+Each stage has a factory that makes it: `projects(root)`, `lockfile()` and
+`graph_stage()`. `defaults(options)` builds the pipeline from them, giving a
+stage its part of `Options`, the project's directory (`root`), which
+`options(definition)` reads once from the definition's inputs; no stage reads
+the inputs while it runs.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -121,7 +127,7 @@ fn ownership() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_mix::main(defaults().after(STAGE_GRAPH, [ownership()]))
+    projections_extractor_mix::main(|options| defaults(options).after(STAGE_GRAPH, [ownership()]))
 }
 ```
 

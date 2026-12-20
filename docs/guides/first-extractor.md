@@ -442,6 +442,14 @@ fn main() -> std::process::ExitCode {
 }
 ```
 
+If `collect` returns an error, the failure's summary is only the SDK's words
+(`The extractor failed`), never the error's message, which can hold a tool's
+output or a secret; the whole error goes to stderr, the run's log the summary
+points to. To share why it failed, return `projections_extractor_sdk::fail` with
+a reason in your own words. `main_with(Summaries::Messages, …)` designates your
+errors' messages for output instead: keeping tool output and secrets out of them
+is then yours.
+
 Point `extractor.command` at the compiled binary and list its crate in
 `sources`. For a complete example with tests, see
 [`examples/extractors/cargo-features`](../../examples/extractors/cargo-features/README.md).

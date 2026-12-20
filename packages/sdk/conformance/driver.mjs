@@ -2,7 +2,7 @@
 // `{"family", "case"}`, on stdin and writes `{"value"}` or `{"error"}` on stdout. It runs the SDK's source as an
 // extractor imports it. A protocol case runs as an extractor does, in a process of its own with the request on stdin,
 // so `result()` and `fail()` write and exit as they do for the runner.
-import {spawnSync} from 'node:child_process'
+import {execFileSync, execSync, spawnSync} from 'node:child_process'
 import {closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -11,7 +11,10 @@ import * as contract from '../src/extractor/constants/contract.generated.ts'
 import {Context, Pipeline} from '../src/extractor/pipeline.ts'
 import {compose} from '../src/extractor/testing.ts'
 import {estimateTokens, tokenPieces} from '../src/extractor/tokens.ts'
-import {fail, readRequest, request, result, warn} from '../src/extractor.ts'
+import {fail, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
+
+/** How many characters of what a failed tool wrote a failures case's `quote` keeps. */
+const QUOTED_CHARS = 60
 
 /** A contract constant's name as this SDK spells it: `maxWarnings` is `MAX_WARNINGS`. */
 const screaming = name => name.replaceAll(/[A-Z]/gu, letter => `_${letter}`).toUpperCase()
@@ -88,6 +91,78 @@ async function preservation(testCase) {
   return {value: {added}}
 }
 
+/** A failures case, run as an extractor runs: its failure report, exit status and stderr. */
+function failures(testCase) {
+  const run = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), '--failure'], {
+    input: JSON.stringify(testCase.stdin),
+    encoding: 'utf8',
+    env: {...process.env, PROJECTIONS_CONFORMANCE_CASE: JSON.stringify(testCase)},
+  })
+  return {value: {exit: run.status, report: JSON.parse(run.stdout), stderr: run.stderr}}
+}
+
+/** The error a failures case's tool ends with, as Node raises a failed child process's. */
+function toolError(tool) {
+  try {
+    // JavaScript has no argument list a shell runs: a `list` command line runs as any other.
+    if (tool.command) execFileSync(tool.command[0], tool.command.slice(1), {stdio: 'pipe'})
+    else execSync(tool.shell, {stdio: 'pipe'})
+  } catch (error) {
+    return error
+  }
+  throw new Error(`the tool ${JSON.stringify(tool)} succeeded`)
+}
+
+/** A failures case's tools' errors, through each of its `wrap` in turn. */
+async function wrapped(testCase) {
+  const errors = testCase.tools.map(toolError)
+  let error = errors[0]
+  for (const wrap of testCase.wrap ?? []) {
+    if (wrap.aggregate) {
+      // The case's padding is errors that say nothing.
+      // eslint-disable-next-line unicorn/error-message
+      const padding = Array.from({length: wrap.aggregate.padding}, () => new Error(''))
+      const held = [...padding, ...errors]
+      error = new AggregateError(held, held.map(each => each.message).join('\n'))
+    } else if (wrap.cause !== undefined) {
+      error = new Error(wrap.cause, {cause: error})
+    } else if (wrap.repeat !== undefined) {
+      error = new Error(`${wrap.repeat}: ${error.message}`, {cause: error})
+    } else if (wrap.embed !== undefined) {
+      error = new Error(`${wrap.embed} (${error.message})`, {cause: error})
+    } else if (wrap.quote !== undefined) {
+      // What the first tool wrote, wherever its error now is.
+      error = new Error(`${wrap.quote}: ${`${errors[0].stderr}`.slice(0, QUOTED_CHARS)}`, {cause: error})
+    } else {
+      const raised = error
+      try {
+        await new Pipeline([
+          {
+            name: wrap.stage,
+            run: () => {
+              throw raised
+            },
+          },
+        ]).run(new Context([], []))
+      } catch (failed) {
+        error = failed
+      }
+    }
+  }
+  return error
+}
+
+/** A failures case's extractor: it reads the request, warns, then fails as it says or throws its error, uncaught. */
+async function failing(testCase) {
+  if (testCase.summaries) setSummaries(testCase.summaries)
+  void request.root
+  for (const warning of testCase.warnings ?? []) warn(warning)
+  if (testCase.fail) fail(...testCase.fail)
+  if (testCase.tools) throw await wrapped(testCase)
+  // Each message caused by the next, as JavaScript chains errors.
+  throw testCase.raise.toReversed().reduce((cause, message) => new Error(message, cause ? {cause} : undefined), undefined)
+}
+
 const families = {
   protocol,
   'scope-globs': protocol,
@@ -97,6 +172,7 @@ const families = {
       : {value: structuredClone(testCase.value)},
   composition,
   preservation,
+  failures,
   contract: testCase => ({value: contract[screaming(testCase.name)] ?? null}),
   tokens: testCase => {
     const settings = {estimator: testCase.estimator, ...(testCase.family ? {family: testCase.family} : {})}
@@ -104,7 +180,10 @@ const families = {
   },
 }
 
-if (process.argv.includes('--extract')) {
+if (process.argv.includes('--failure')) {
+  // Uncaught, its rejection is the extractor's failure.
+  void failing(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
+} else if (process.argv.includes('--extract')) {
   try {
     extract(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
   } catch (error) {

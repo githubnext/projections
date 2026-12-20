@@ -20,6 +20,13 @@ const MAX_PROJECTS: usize = 64;
 const PROGRAMS: [&str; 2] = ["dotnet-di", "efcore-schema"];
 const PROGRAM_RUNTIME: u64 = 10;
 
+/// Whether the checkout at `project` has what `inputs` name for a program to read: its project, or, read from an
+/// assembly alone, that assembly.
+fn subject_present(project: &Path, inputs: &Value) -> bool {
+    let named = |name: &str| inputs[name].as_str().map(|path| project.join(path).exists());
+    named("project").or_else(|| named("assembly")).unwrap_or(true)
+}
+
 /// What `installed` has instead of a .NET runtime the C# programs run on (`PROGRAM_RUNTIME` or later), when it lacks one.
 fn program_runtime_missing(installed: &[(String, String)]) -> Option<String> {
     const FRAMEWORK: &str = "Microsoft.NETCore.App";
@@ -56,7 +63,9 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
     let inputs = &definition["inputs"];
     let dotnet = executable(root, inputs)?.ok()?;
     let mut installed: Option<Option<Vec<(String, String)>>> = None;
-    if PROGRAMS.contains(&id) {
+    // A definition whose project or assembly the checkout lacks is empty without running the program, as the bridge
+    // returns it.
+    if PROGRAMS.contains(&id) && subject_present(project, inputs) {
         let listed = installed.get_or_insert_with(|| runtimes(&dotnet)).as_deref();
         if let Some(missing) = listed.and_then(program_runtime_missing) {
             return Some(format!(
@@ -289,6 +298,18 @@ mod tests {
                 .unwrap()
                 .starts_with("dotnet-di runs on the .NET 10 runtime, but ")
         );
+        // A snapshot, a missing project and a missing assembly run no program.
+        let skipped = |inputs: serde_json::Value| {
+            let directory = tools.path().join("skipped");
+            std::fs::create_dir_all(&directory).unwrap();
+            let dotnet = fake_dotnet(&directory, "8.0.400", &["Microsoft.NETCore.App 8.0.12"]);
+            let mut inputs = inputs;
+            inputs["dotnet"] = json!(dotnet.display().to_string());
+            super::runtime_need(checkout, checkout, &json!({"extractor": "dotnet-di", "inputs": inputs}))
+        };
+        assert_eq!(skipped(json!({"snapshot": "exports/di.json"})), None);
+        assert_eq!(skipped(json!({"project": "Missing/Missing.csproj"})), None);
+        assert_eq!(skipped(json!({"assembly": "bin/Missing.dll"})), None);
         // The built-ins the helper alone draws need only the SDK.
         assert_eq!(need("dotnet-public-api", &["Microsoft.NETCore.App 8.0.12"], "helper"), None);
     }

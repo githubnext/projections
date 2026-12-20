@@ -33,6 +33,13 @@ network and no `--trust`, so it is quick on any commit in your history. It shows
 what the document says, so a generated document has to be regenerated and
 committed for a code change to show up.
 
+What the document says and what the code serves can disagree. In a NestJS
+application, [`nestjs-routes`](nestjs-routes.md) lists the routes the
+controllers' decorators declare: a handler added without updating a hand-written
+document shows there and not here, and a document `@nestjs/swagger` generates
+when the application runs, and never commits, shows only there. A repository
+with both can keep both projections to see the drift.
+
 ## What it reads
 
 Point `document` at the file. `projections explore` proposes one projection per
@@ -167,6 +174,8 @@ The summary bar shows the total count and changes (`25 declarations +4 −1 ~3`)
   schemas.
 - [`rails-routes`](rails-routes.md) — a Rails application's routes, read from
   `config/routes.rb`.
+- [`nestjs-routes`](nestjs-routes.md) — a NestJS application's routes, read from
+  its controllers rather than a document.
 - [The default comparator](../comparators/default.md) — determines what changed
   between revisions.
 

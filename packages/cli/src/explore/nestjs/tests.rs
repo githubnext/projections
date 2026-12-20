@@ -39,6 +39,30 @@ fn only_a_project_that_uses_nest_is_proposed() {
 }
 
 #[test]
+fn routes_are_proposed_for_nest_controllers_and_not_angularjs_ones() {
+    let root = tempfile::tempdir().unwrap();
+    let write = |path: &str, text: &str| {
+        let path = root.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    write("web/package.json", r#"{"dependencies": {"angular": "^1.8.0"}}"#);
+    write(
+        "web/app/cart.controller.ts",
+        "angular.module('shop').controller('Cart', CartController)\n",
+    );
+    let mut files: Vec<String> = ["web/package.json", "web/app/cart.controller.ts"].map(str::to_owned).into();
+    let controller = files[1].clone();
+    let matched = vec![("**/*.controller.ts", &controller)];
+    assert!(excluded(ROUTES, root.path(), &files, &matched));
+    // A package that depends on `@nestjs/common` alone is enough: the extractor reads only its decorators.
+    write("api/package.json", r#"{"dependencies": {"@nestjs/common": "^11.0.0"}}"#);
+    files.push("api/package.json".to_owned());
+    assert!(!excluded(ROUTES, root.path(), &files, &matched));
+    assert!(excluded(EXTRACTOR, root.path(), &files, &matched));
+}
+
+#[test]
 fn an_application_in_a_workspace_package_is_found_with_its_own_typescript() {
     let root = tempfile::tempdir().unwrap();
     let write = |path: &str, text: &str| {

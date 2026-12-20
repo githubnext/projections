@@ -68,6 +68,21 @@ Each part is public and typed, and usable without the others:
   `read(files, dialect, rules)` applies files in order without a revision.
   `Schema::finish` resolves foreign keys that name no columns to their target's
   primary key.
+- **Types**: `types::unknown(schema, dialect, declared)` lists the columns whose
+  type PostgreSQL or MySQL doesn't have and nothing declares, most often a typo
+  that still parses (`ADD COLUM oops` adds a column `colum` of type `oops`).
+  `types::declarations(sources)` names the types, tables and extensions the
+  files' text creates (`CREATE TYPE`, `CREATE DOMAIN`, `CREATE TABLE`,
+  `CREATE VIEW` and `CREATE EXTENSION`, in a `DO` block too), past comments and
+  without taking a string literal's text for an extension. A column changed to a
+  new type is reported where its type was last set (`Column::type_origin`).
+  Enums, tables and views count as declared, and so do the column types of
+  widely used extensions (`citext`, `hstore`, PostGIS, pgvector and others:
+  `types::POSTGRES_EXTENSION_TYPES`), whether or not the files create them. A
+  schema-qualified or quoted type is taken as declared elsewhere. The check
+  stays off when the dialect is assumed rather than chosen or shown by the
+  files' syntax, for SQLite (which takes any name as a type), SQL Server and
+  Oracle, and when a file creates an extension whose types it doesn't know.
 - **Model**: `model::draw(schema, evidence, emitter)` draws the schema with the
   SDK's [`Emitter`](../sdk/README.md); `table_id`, `enum_id`, `shown_type`,
   `column_data`, `table_data`, `constraint` and `foreign_key_data` are each
@@ -79,14 +94,15 @@ A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the SQL `files` in order (each a `SqlFile`: its `path`, the
 `sql` that runs, its `version` and `kind`), the `layout`, `ignored` files, the
 `dialect` and its `detection`, the `rules` and `handlers` statements are applied
-with, the `schema` applied, the `emitter` and more `metadata`. `defaults()` is,
-in order:
+with, the `schema` applied, the more type names the database has (`types`), the
+`emitter` and more `metadata`. `defaults()` is, in order:
 
 | Stage                | What it does                                                                                                  |
 | -------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `sql-schema/files`   | Finds the schema files and migration directories (inputs, sqlc's configuration or discovery) and orders them. |
 | `sql-schema/dialect` | Chooses the dialect: `inputs.dialect`, one already set (sqlc's `engine`, or a stage's), else detected.        |
 | `sql-schema/apply`   | Applies each file's statements with `handlers`, then `apply` by `rules`; lists those it doesn't read.         |
+| `sql-schema/types`   | Reports each column whose type the dialect doesn't have and nothing declares (`types::unknown`).              |
 | `sql-schema/tables`  | Draws the enums, tables, views, columns, keys, indexes, checks and foreign keys.                              |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A

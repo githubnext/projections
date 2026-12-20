@@ -79,6 +79,8 @@ export const messages = {
   diagnosticFieldNotPositive: "{label}'s {field} must be a whole number from 1, not {value}",
   /** Said when a failure's summary is not a nonempty string. */
   failNeedsSummary: "{function} needs a summary, a nonempty string, not {summary}",
+  /** Said when an extractor ends with an error that says nothing, which its failure report names. */
+  extractorFailed: "The extractor failed",
   /** Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have. */
   stageMissing: "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}",
   /** Said when a pipeline has two stages with one name. */

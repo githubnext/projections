@@ -452,7 +452,7 @@
       "cells": {
         "typescript": ["Request.run()"],
         "python": ["Request.run()"],
-        "rust": ["Context::run", "execute"],
+        "rust": ["Context::run","execute"],
         "go": ["Request.Run"],
         "dotnet": ["Request.Run()"]
       }

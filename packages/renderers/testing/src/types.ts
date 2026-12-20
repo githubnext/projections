@@ -12,6 +12,7 @@ import type {
   RendererFocus,
   RendererProjection,
 } from '@githubnext/projections-renderer-sdk/protocol'
+import type {CheckId} from './types/check-id.js'
 
 /** What a stage presents. Comparisons are computed before loading (in the browser, or by a test). */
 export type StageSubject =
@@ -771,67 +772,7 @@ export interface CraftReport {
   }[]
 }
 
-/** A built-in renderer check, by ID; `checkTitles` and `checkDescriptions` describe each. */
-export type CheckId =
-  | 'neutral-endpoints'
-  | 'step-holds'
-  | 'highlight-scope'
-  | 'diff-changes'
-  | 'diff-neutral'
-  | 'diff-clipping'
-  | 'affordances'
-  | 'rings'
-  | 'legend'
-  | 'summary'
-  | 'phone-overflow'
-  | 'stage-overflow'
-  | 'selection'
-  | 'read-only'
-  | 'still-controls'
-  | 'identifiers'
-  | 'stable-layout'
-  | 'status-text'
-  | 'quiet-endpoints'
-  | 'extraction-status'
-  | 'card-insets'
-  | 'header-counts'
-  | 'scope-hidden'
-  | 'scope-switch'
-  | 'content-top'
-  | 'opens-fitted'
-  | 'relationships'
-  | 'palette'
-  | 'stage-surface'
-  | 'stage-insets'
-  | 'stage-frame'
-  | 'foot-clear'
-  | 'type-scale'
-  | 'spacing'
-  | 'nested-accents'
-  | 'dashes-removed'
-  | 'frame-edges'
-  | 'region-insets'
-  | 'label-centring'
-  | 'centred-pixels'
-  | 'link-routes'
-  | 'link-craft'
-  | 'link-shape'
-  | 'touching'
-  | 'repeated-headers'
-  | 'status-bands'
-  | 'pane-marks'
-  | 'unchecked-surfaces'
-  | 'chip-density'
-  | 'mixed-treatments'
-  | 'code-font'
-  | 'text-breaks'
-  | 'kind-lines'
-  | 'subject-icons'
-  | 'changes-shown'
-  | 'change-values'
-  | 'label-lines'
-  | 'wrap-before-cut'
-  | 'drawn-reported'
+export type {CheckId} from './types/check-id.js'
 
 /**
  * One check's outcome (`runChecks`): `skip` when it doesn't apply to the subject or renderer, `fail` when it found a

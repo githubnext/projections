@@ -173,7 +173,7 @@ pub(crate) fn gradle(
         None,
         env.clone(),
         true,
-        Some("Building the application and reading its runtime classpath"),
+        None,
     )
         .map_err(|error| {
             unavailable(
@@ -217,23 +217,15 @@ pub(crate) fn maven(
         "process-classes".into(),
         "dependency:build-classpath".into(),
     ];
-    execute(
-        cx,
-        project,
-        argv,
-        None,
-        env.clone(),
-        true,
-        Some("Compiling the application and reading its runtime classpath"),
-    )
-    .map_err(|error| {
-        unavailable(
-            error,
-            &executable,
-            "spring-di runs the project's Maven build: commit the Maven wrapper (mvnw) or put mvn on PATH",
-        )
-    })
-    .context("The project's Maven build failed")?;
+    execute(cx, project, argv, None, env.clone(), true, None)
+        .map_err(|error| {
+            unavailable(
+                error,
+                &executable,
+                "spring-di runs the project's Maven build: commit the Maven wrapper (mvnw) or put mvn on PATH",
+            )
+        })
+        .context("The project's Maven build failed")?;
     let text = fs::read_to_string(&report).context("Maven did not report the runtime classpath")?;
     // The project's own classes come first, as Spring Boot's launcher orders them.
     let classes = project.join("target").join("classes");

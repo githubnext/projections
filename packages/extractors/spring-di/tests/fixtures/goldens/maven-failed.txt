@@ -1,2 +1,2 @@
-The project's Maven build failed: Extractor tool mvn failed: Compiling the application and reading its runtime classpath failed: mvn exited with exit status: 1: [ERROR] No compiler is provided in this environment
+The project's Maven build failed: Extractor tool mvn failed: mvn exited with exit status: 1: [ERROR] No compiler is provided in this environment
 

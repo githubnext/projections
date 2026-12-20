@@ -7,6 +7,7 @@ import {classifyChange} from '../emphasis.js'
 import type {ComparisonModel} from '../model.js'
 import type {GraphTransitionOptions} from '../graph-transition.js'
 import type {Timing} from './timing.js'
+import {declaredKindLabels, mergeGroups} from '../graph-canvas/edge-labels.js'
 
 /** Lays out the rows in `active` at `moment` (undefined for the union of both revisions). */
 export type StageLayout = (
@@ -30,6 +31,7 @@ export function stageLayout(
 ): StageLayout {
   const {displayed, edgeAliases} = timing
   const orientation = options.orientation ?? 'vertical'
+  const kindLabel = declaredKindLabels(model)
   /**
    * Relationships a layout places. Between the endpoints (`bridge`), a
    * relationship of either revision whose endpoints are both present keeps
@@ -69,7 +71,12 @@ export function stageLayout(
         result.push({...next, id: `${change.id}:after`, kind: change.after!.kind, ...bundle(old ? 'added' : own, displayed(change, 1))})
       }
     }
-    return result
+    // Relationships drawn as one labelled arrow are laid out as one (`LayoutEdge.merge`).
+    const merges = mergeGroups(result, kindLabel)
+    return result.map(edge => {
+      const merge = merges.get(edge.id)
+      return merge === undefined ? edge : {...edge, merge}
+    })
   }
 
   const compound = options.compound ?? false

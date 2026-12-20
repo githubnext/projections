@@ -20,22 +20,39 @@ export function assignPorts(geometry: RoutingGeometry, state: RoutingState): Rou
  * parts (two routes enter at its thirds), never closer than `portInset` to
  * its corners (see `spreadPorts`), so converging routes keep their order,
  * their arrowheads stand well apart, and a lone route arrives in the middle.
+ * Relationships drawn as one labelled arrow (`Segment.merge`) are one route
+ * here: they share a port, the one their first takes in the order.
  */
 export function assign(ctx: RoutingContext, target: string, ordered: readonly Segment[]): void {
   const {across, at, box, breadth, inFace} = ctx
   const middle = across(box(target))
+  // One port for each route, or each group of routes drawn as one arrow, in the order of its first.
+  const groups: Segment[][] = []
+  const groupOf = new Map<string, Segment[]>()
+  for (const segment of ordered) {
+    const known = segment.merge === undefined ? undefined : groupOf.get(segment.merge)
+    if (known) {
+      known.push(segment)
+      continue
+    }
+    const group = [segment]
+    groups.push(group)
+    if (segment.merge !== undefined) groupOf.set(segment.merge, group)
+  }
   const offsets = ctx.input.blocks?.has(target)
     ? blockPorts(
-        ordered.map(segment => across(segment.start) - middle),
+        groups.map(([first]) => across(first!.start) - middle),
         breadth(target),
       )
-    : spreadPorts(ordered.length, breadth(target), breadth(target) / (ordered.length + 1))
-  for (const [index, segment] of ordered.entries()) {
-    const end = at(inFace(target), middle + offsets[index]!)
-    const moved = !segment.end || Math.hypot(segment.end.x - end.x, segment.end.y - end.y) > layoutEpsilon
-    replan(segment, {end})
-    // A route already built follows its port.
-    if (moved && segment.route) build(ctx, segment)
+    : spreadPorts(groups.length, breadth(target), breadth(target) / (groups.length + 1))
+  for (const [index, group] of groups.entries()) {
+    const end = at(inFace(target), middle + (offsets[index] ?? 0))
+    for (const segment of group) {
+      const moved = !segment.end || Math.hypot(segment.end.x - end.x, segment.end.y - end.y) > layoutEpsilon
+      replan(segment, {end})
+      // A route already built follows its port.
+      if (moved && segment.route) build(ctx, segment)
+    }
   }
 }
 

@@ -1005,3 +1005,33 @@ test('an S whose offset is just under two full turns still ends on its finish', 
   const end = route.at(-1)
   assert.ok(Math.abs(end.x - 440) < 1e-6 && Math.abs(end.y - 47.09) < 1e-6)
 })
+
+test('relationships drawn as one labelled arrow are laid out as one: they enter their target at its middle', async () => {
+  const {mergeGroups} = await import('../dist/graph-canvas/edge-labels.js')
+  const nodes = await sizedNodes([
+    {id: 'web', kind: 'project', label: 'web'},
+    {id: 'api', kind: 'project', label: 'api'},
+  ])
+  const kindLabel = kind => ({references: 'references', 'waits-for': 'waits for'})[kind]
+  const edges = [
+    {id: 'r', kind: 'references', from: 'web', to: 'api'},
+    {id: 'w', kind: 'waits-for', from: 'web', to: 'api'},
+  ]
+  const merges = mergeGroups(edges, kindLabel)
+  assert.equal(merges.get('r'), merges.get('w'))
+  assert.ok(merges.get('r'))
+  // Two kinds drawn differently, or one no vocabulary names, are drawn as an arrow each.
+  assert.equal(mergeGroups([edges[0], {...edges[1], bundle: 'added'}], kindLabel).size, 0)
+  assert.equal(mergeGroups(edges, kind => (kind === 'references' ? 'references' : undefined)).size, 0)
+  const middle = layout => layout.points.get('api').x
+  const merged = await layoutGraph(
+    nodes,
+    edges.map(edge => ({...edge, merge: merges.get(edge.id)})),
+  )
+  for (const id of ['r', 'w']) {
+    assert.ok(Math.abs(merged.routes.get(id).at(-1).x - middle(merged)) < 0.5, `${id} enters off its target's middle`)
+  }
+  // Apart, each takes a port of its own, at the face's thirds.
+  const apart = await layoutGraph(nodes, edges)
+  assert.notEqual(Math.round(apart.routes.get('r').at(-1).x), Math.round(apart.routes.get('w').at(-1).x))
+})

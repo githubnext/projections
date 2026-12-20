@@ -24,6 +24,11 @@ export interface LayoutEdge {
    * another's, hidden under it.
    */
   bundle?: string
+  /**
+   * The group of relationships drawn as one labelled arrow it belongs to (`mergeGroups`): its members enter their target
+   * at one port, as the one arrow they are drawn as, so it arrives where a lone route would.
+   */
+  merge?: string
 }
 
 /** A laid-out graph from `layoutGraph`, in layout units (CSS px at a zoom of 1). Shared: never change it. */

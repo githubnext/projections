@@ -212,6 +212,13 @@
       "after": "fixtures/laravel-after.json"
     },
     {
+      "id": "nestjs-orders",
+      "title": "Orders routes (NestJS)",
+      "description": "The nestjs-routes extraction of a NestJS orders service's controllers, read from their decorators under the global prefix, URI versioning and a RouterModule path: the orders controller gains GET and DELETE /api/orders/:id (the delete returns 204 and requires the admin role), cancel moves from PATCH to POST, admin reports gain a CSV export with its Content-Type header, and an events controller arrives with a server-sent events stream. Guards and interceptors on a controller are recorded on each of its routes.",
+      "before": "fixtures/nestjs-before.json",
+      "after": "fixtures/nestjs-after.json"
+    },
+    {
       "id": "long-type-one-property",
       "title": "A long type changes one property",
       "description": "A type alias of about 2,800 characters, with nested objects and unions, where one property gains a union member: only that member is marked, not the whole type.",

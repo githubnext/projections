@@ -272,7 +272,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                     column_position,
                 } => self.redefine_column(
                     &table,
-                    (&old_name.value, &new_name.value),
+                    (old_name, &new_name.value),
                     data_type,
                     options,
                     column_position.as_ref(),
@@ -285,7 +285,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                     column_position,
                 } => self.redefine_column(
                     &table,
-                    (&col_name.value, &col_name.value),
+                    (col_name, &col_name.value),
                     data_type,
                     options,
                     column_position.as_ref(),

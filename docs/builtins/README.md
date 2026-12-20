@@ -60,6 +60,7 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`phoenix-routes`](extractors/phoenix-routes.md) | A Phoenix router: each route's verb, path, controller or LiveView action and pipelines. | `api/v0` | [`api`](renderers/api.md) |
 | [`laravel-schema`](extractors/laravel-schema.md) | The tables a Laravel application's migrations build: columns, keys, indexes and foreign keys. | `database/v0` | [`database`](renderers/database.md) |
 | [`laravel-routes`](extractors/laravel-routes.md) | A Laravel application's routes: each route's verbs, path, controller action, name and middleware. | `api/v0` | [`api`](renderers/api.md) |
+| [`nestjs-routes`](extractors/nestjs-routes.md) | A NestJS application's controllers: each route's method, path, controller handler, version and guards. | `api/v0` | [`api`](renderers/api.md) |
 | [`go-orm-schema`](extractors/go-orm-schema.md) | Tables, columns, keys and indexes of the xorm and GORM models a Go application registers, read from their struct tags. | `database/v0` | [`database`](renderers/database.md) |
 | [`sql-schema`](extractors/sql-schema.md) | The tables a schema written in SQL declares, or its migrations build: columns, keys, indexes, checks, foreign keys, views and enums. | `database/v0` | [`database`](renderers/database.md) |
 | [`openapi-spec`](extractors/openapi-spec.md) | The operations, schemas, shared parameters and responses, and security schemes an OpenAPI 3.x or Swagger 2.0 document declares, read from the committed JSON or YAML. | `api/v0` | [`api`](renderers/api.md) |

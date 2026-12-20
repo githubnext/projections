@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:githubnext:projections:dotnet-facts:api.assembly",
+  "title": "The .NET extractors' fact: api.assembly",
+  "description": "The assembly a C# project compiles, whose public API was read. Its ID is `api:` and its name.",
+  "type": "object",
+  "required": ["kind", "id", "name"],
+  "properties": {
+    "kind": {
+      "description": "The fact's kind.",
+      "type": "string",
+      "const": "api.assembly"
+    },
+    "id": {
+      "$ref": "urn:githubnext:projections:dotnet-facts:facts#/$defs/id"
+    },
+    "name": {
+      "description": "The assembly's name.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

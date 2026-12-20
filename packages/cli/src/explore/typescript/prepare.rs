@@ -11,7 +11,7 @@ pub(in crate::explore) mod shell;
 pub(in crate::explore) use installs::installs;
 
 use select::selected;
-use shell::commands;
+use shell::command;
 
 /// The prepare steps the project's environment file declares, as the working tree has it; none when it has none, or
 /// can't be read.
@@ -34,37 +34,26 @@ pub(in crate::explore) fn steps(project: &Path) -> Vec<Step> {
 }
 
 /// Whether a prepare step builds the package `name` in `directory` (project-relative), which it then does in every
-/// revision's workspace. Each of its commands (each of a `sh -c` script's too, after any `cd`) is read by its program:
-/// a TypeScript compile that emits (`tsc`, `tsc -b`, not `tsc --noEmit` or `tsc -b --dry`), or a package manager or
-/// task runner running a build task (`build`, `build:types`, `compile`). Without a selection it builds what is in its
-/// directory (its `--dir`, `--prefix` or `--cwd`, or the project `tsc` names), which must be the package's or one above
-/// it. A selection (`--filter`, `--workspace`, `--scope`, `--projects`) must name the package or its directory, or be a
-/// pattern matching either, and must not exclude it. One this can't resolve, by dependency (`pkg...`) or by change
-/// (`[main]`, `nx affected`), doesn't count, and nor does a script this can't read (with substitutions or
-/// redirections). A step's own script may build less than this says, which only its failure would show.
+/// revision's workspace. Its argument list is read by its program: a TypeScript compile that emits (`tsc`, `tsc -b`,
+/// not `tsc --noEmit` or `tsc -b --dry`), or a package manager or task runner running a build task (`build`,
+/// `build:types`, `compile`). Without a selection it builds what is in its directory (its `--dir`, `--prefix` or
+/// `--cwd`, or the project `tsc` names), which must be the package's or one above it. A selection (`--filter`,
+/// `--workspace`, `--scope`, `--projects`) must name the package or its directory, or be a pattern matching either, and
+/// must not exclude it. One this can't resolve, by dependency (`pkg...`) or by change (`[main]`, `nx affected`),
+/// doesn't count, and nor does a shell script (`sh -c`, `cmd /c`), which explore doesn't read. A build task may build
+/// less than this says, which only the step's failure would show.
 pub(super) fn builds(step: &Step, name: &str, directory: &str) -> bool {
     let package = repository_relative(directory);
-    let Some(commands) = commands(&step.run) else {
+    let Some(command) = command(&step.run) else {
         return false;
     };
-    let mut from = join("", &step.directory);
-    for command in commands {
-        if command[0] == "cd" {
-            from = join(&from, command.get(1).map_or("", String::as_str));
-            continue;
-        }
-        let built = match program(&command, &from) {
-            Builds::No => false,
-            Builds::In(directories) => directories
-                .iter()
-                .any(|directory| directory.is_empty() || package == *directory || package.starts_with(&format!("{directory}/"))),
-            Builds::Selected { selectors, bare, from } => selected(&selectors, bare, name, &package, &from),
-        };
-        if built {
-            return true;
-        }
+    match program(command, &join("", &step.directory)) {
+        Builds::No => false,
+        Builds::In(directories) => directories
+            .iter()
+            .any(|directory| directory.is_empty() || package == *directory || package.starts_with(&format!("{directory}/"))),
+        Builds::Selected { selectors, bare, from } => selected(&selectors, bare, name, &package, &from),
     }
-    false
 }
 
 /// What one command builds.
@@ -91,14 +80,10 @@ fn repository_relative(directory: &str) -> String {
     }
 }
 
-/// A command's program, by its name without a directory or Windows extension (`npm` for `npm.cmd`), and its
-/// arguments, past any `NAME=value` assignments.
+/// A command's program, its first word by its name without a directory or Windows extension (`npm` for `npm.cmd`), and
+/// its arguments. A leading `NAME=value` is that program too: no shell runs the step to read it as an assignment.
 fn program_of(command: &[String]) -> Option<(&str, &[String])> {
-    let start = command
-        .iter()
-        .position(|word| !(word.contains('=') && word.starts_with(|first: char| first.is_ascii_alphabetic() || first == '_')))
-        .unwrap_or(command.len());
-    let (program, args) = command[start..].split_first()?;
+    let (program, args) = command.split_first()?;
     let program = basename(program);
     let program = program
         .strip_suffix(".cmd")
@@ -107,7 +92,7 @@ fn program_of(command: &[String]) -> Option<(&str, &[String])> {
     Some((program, args))
 }
 
-/// What a command run in `from` builds, by its program, past any `NAME=value` assignments.
+/// What a command run in `from` builds, by its program.
 fn program(command: &[String], from: &str) -> Builds {
     let Some((program, args)) = program_of(command) else {
         return Builds::No;

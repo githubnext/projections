@@ -46,13 +46,17 @@ export function elementsOf(ts: typeof TypeScript, statement: Node): readonly Nod
   return []
 }
 
-/** Whether a class has a member compared by where the class is declared: private (`private`, `#x`) or protected. */
-export function hasNominalMembers(ts: typeof TypeScript, declaration: TypeScript.ClassDeclaration): boolean {
+/**
+ * Whether a class has a member compared by where the class is declared: private (`private`, `#x`) or protected. With
+ * `instanceOnly`, as for a class exported only as a type, its constructors and statics, which aren't exported, don't count.
+ */
+export function hasNominalMembers(ts: typeof TypeScript, declaration: TypeScript.ClassDeclaration, instanceOnly = false): boolean {
   return declaration.members.some(
     member =>
-      (member.name !== undefined && ts.isPrivateIdentifier(member.name)) ||
-      (ts.canHaveModifiers(member) &&
-        (ts.getModifiers(member) ?? []).some(m => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword)),
+      !(instanceOnly && valueSide(ts, member)) &&
+      ((member.name !== undefined && ts.isPrivateIdentifier(member.name)) ||
+        (ts.canHaveModifiers(member) &&
+          (ts.getModifiers(member) ?? []).some(m => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword))),
   )
 }
 

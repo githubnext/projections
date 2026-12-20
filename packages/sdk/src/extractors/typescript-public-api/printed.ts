@@ -131,8 +131,11 @@ class Printer {
     const declarations = (symbol.declarations ?? []).toSorted(
       (a, b) => a.getSourceFile().fileName.localeCompare(b.getSourceFile().fileName) || a.pos - b.pos,
     )
-    const nominal = declarations.find(declaration => ts.isClassDeclaration(declaration) && hasNominalMembers(ts, declaration))
-    const {hops, typeOnly} = source ? this.#routes.route(checker, source, item.name, nominal) : {hops: [], typeOnly: false}
+    const nominalFor = (instanceOnly: boolean) =>
+      declarations.find(declaration => ts.isClassDeclaration(declaration) && hasNominalMembers(ts, declaration, instanceOnly))
+    const routed = source ? this.#routes.route(checker, source, item.name, nominalFor(false)) : {hops: [], typeOnly: false}
+    // Exported only as a type, a class is nominal by its instance members alone: its constructors and statics aren't exported.
+    const {hops, typeOnly} = source && routed.typeOnly ? this.#routes.route(checker, source, item.name, nominalFor(true)) : routed
     // Exported as a type only, a class has no value: its constructors and statics aren't the export's API.
     const kept = <T extends Node>(members: readonly T[]) =>
       members.filter(member => !removed.has(elementKey(ts, member) ?? '') && !(typeOnly && valueSide(ts, member)))

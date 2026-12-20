@@ -59,10 +59,36 @@ test("a class exported only as a type leaves its constructor and statics out of 
     await widget('import type { Widget } from "./impl.js";\nexport { Widget };\n'),
     `export { Widget };\nimport type { Widget } from "<module>";\n${empty}`,
   )
+  const defaulted = texts(
+    await extract(
+      t,
+      {'src/impl.ts': impl, 'src/index.ts': 'import type { Widget } from "./impl.js";\nexport default Widget;\n'},
+      {stage: runtimeUndrawn},
+    ),
+  )
+  assert.equal(defaulted.get('default'), `export default Widget;\nimport type { Widget } from "<module>";\n${empty}`)
   // Exported as a value, a class's undrawn constructor and statics are its API, and its text keeps them.
+  const runtime = 'export declare class Widget {\n    constructor(name: string);\n    static readonly version = 1;\n}'
+  assert.equal(await widget('export { Widget } from "./impl.js";\n'), `export { Widget } from "<module>";\n${runtime}`)
+  // A value star makes the class a value, whichever star comes first.
+  for (const index of [
+    'export type * from "./impl.js";\nexport * from "./impl.js";\n',
+    'export * from "./impl.js";\nexport type * from "./impl.js";\n',
+  ]) {
+    assert.equal(await widget(index), `export * from "<module>";\n${runtime}`)
+  }
+})
+
+test('a class exported only as a type compares by where it is declared only for its instance members', async t => {
+  const token = 'export class Token {\n  private static marker = 1;\n  value = 1;\n}\n'
+  const printedAt = async (file: string, index: string) => texts(await extract(t, {[file]: token, 'src/index.ts': index})).get('Token')
+  // Its private static isn't exported, so the class is structural and moving it isn't a change.
+  const typeOnly = 'export type { Token } from "<module>";\nexport declare class Token {\n}'
+  assert.equal(await printedAt('src/token.ts', 'export type { Token } from "./token.js";\n'), typeOnly)
+  assert.equal(await printedAt('src/other.ts', 'export type { Token } from "./other.js";\n'), typeOnly)
   assert.equal(
-    await widget('export { Widget } from "./impl.js";\n'),
-    'export { Widget } from "<module>";\nexport declare class Widget {\n    constructor(name: string);\n    static readonly version = 1;\n}',
+    await printedAt('src/other.ts', 'export { Token } from "./other.js";\n'),
+    'export { Token } from "src/other.ts";\nexport declare class Token {\n    private static marker;\n}',
   )
 })
 

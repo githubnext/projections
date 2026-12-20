@@ -66,6 +66,11 @@ export class Routes {
   /** The hops when `statement` exports `name` itself: by declaring it, by a named export, or as a namespace. */
   #local(walk: Walk, statements: readonly Statement[], statement: Statement, name: string): string[] | undefined {
     const ts = this.#ts
+    // `export default Local` of an imported `Local` goes on through the import, which may be type-only.
+    if (name === 'default' && ts.isExportAssignment(statement) && ts.isIdentifier(statement.expression)) {
+      const imported = this.#imported(walk, statements, statement.expression.text)
+      if (imported.length) return [this.#print(statement, statement.getSourceFile()), ...imported]
+    }
     if (declares(ts, statement, name)) return []
     if (!ts.isExportDeclaration(statement) || !statement.exportClause) return undefined
     const clause = statement.exportClause
@@ -79,10 +84,12 @@ export class Routes {
     return [hop, ...this.#imported(walk, statements, imported)]
   }
 
-  /** The hops through the first `export * from` whose module exports `name`. */
+  /** The hops through the first `export * from` whose module exports `name`, a value one before a type-only one. */
   #star(walk: Walk, statements: readonly Statement[], name: string): string[] | undefined {
     const ts = this.#ts
-    for (const statement of statements) {
+    // A value star exporting the name makes it a value, whatever type-only star exports it too.
+    const stars = statements.toSorted((a, b) => Number(typeOnlyStar(ts, a)) - Number(typeOnlyStar(ts, b)))
+    for (const statement of stars) {
       if (!ts.isExportDeclaration(statement) || statement.exportClause || !statement.moduleSpecifier) continue
       const target = walk.checker.getSymbolAtLocation(statement.moduleSpecifier)
       if (!target || !walk.checker.getExportsOfModule(target).some(item => item.name === name)) continue
@@ -164,4 +171,9 @@ export class Routes {
     if (!written.startsWith('.')) return ts.factory.createStringLiteral(written)
     return ts.factory.createStringLiteral(walk.nominal ? this.relative(walk.nominal.getSourceFile().fileName) : ELIDED_MODULE)
   }
+}
+
+/** Whether a statement is a type-only star export, `export type * from`. */
+function typeOnlyStar(ts: typeof TypeScript, statement: Statement): boolean {
+  return ts.isExportDeclaration(statement) && !statement.exportClause && statement.isTypeOnly
 }

@@ -106,7 +106,7 @@ impl Fake {
                         };
                         if let Some(said) = said {
                             return Err(Failure {
-                                message: format!("{} exited with exit status: 1", argv[0]),
+                                message: format!("{} exited with exit code 1", argv[0]),
                                 stdout: said.into_bytes(),
                                 stderr: Vec::new(),
                             }
@@ -123,7 +123,7 @@ impl Fake {
                     }
                     Some("build") if failed_build.is_some() => {
                         return Err(Failure {
-                            message: format!("{} exited with exit status: 1", argv[0]),
+                            message: format!("{} exited with exit code 1", argv[0]),
                             stdout: failed_build.clone().unwrap().into_bytes(),
                             stderr: Vec::new(),
                         }
@@ -141,7 +141,7 @@ impl Fake {
                     }
                     _ if failed_helper.is_some() => {
                         return Err(Failure {
-                            message: format!("{} exited with exit status: 1", argv[0]),
+                            message: format!("{} exited with exit code 1", argv[0]),
                             stdout: Vec::new(),
                             stderr: failed_helper.clone().unwrap().into_bytes(),
                         }
@@ -452,7 +452,7 @@ fn a_failure_is_told_by_its_first_error_even_past_the_end_its_message_keeps() {
         "  Determining projects to restore...\n".repeat(200)
     );
     let error: anyhow::Error = Failure {
-        message: "dotnet exited with exit status: 1: [earlier output omitted]\n/r/App.csproj : error NU1102: Unable to find package Later."
+        message: "dotnet exited with exit code 1: [earlier output omitted]\n/r/App.csproj : error NU1102: Unable to find package Later."
             .into(),
         stdout: output.into_bytes(),
         stderr: Vec::new(),
@@ -468,7 +468,7 @@ fn a_failure_is_told_by_its_first_error_even_past_the_end_its_message_keeps() {
 #[test]
 fn an_error_with_an_applications_own_code_is_an_error() {
     let error: anyhow::Error = Failure {
-        message: "dotnet exited with exit status: 1".into(),
+        message: "dotnet exited with exit code 1".into(),
         stdout: b"/r/App.csproj : error MissingVersion: Example has no version. [/r/App.csproj]\n\
                   /r/App.csproj : error ERR_CONFIG: The configuration is broken. [/r/App.csproj]\n"
             .to_vec(),
@@ -488,7 +488,7 @@ fn an_error_with_an_applications_own_code_is_an_error() {
 fn a_warning_that_says_error_is_no_error() {
     let failed = |stdout: &str| -> anyhow::Error {
         Failure {
-            message: "dotnet exited with exit status: 1".into(),
+            message: "dotnet exited with exit code 1".into(),
             stdout: stdout.as_bytes().to_vec(),
             stderr: Vec::new(),
         }
@@ -727,7 +727,7 @@ fn missing_dotnet_reports_the_runtime_requirement() {
 #[test]
 fn a_missing_sdk_leads_with_the_version_global_json_requests() {
     // As `dotnet nuget` reports it, the SDK among the reasons a command couldn't load.
-    let said = "dotnet exited with exit status: 155: The command could not be loaded, possibly because:\n  * You intended to execute a .NET application:\n      The application 'nuget' does not exist or is not a managed .dll or .exe.\n  * You intended to execute a .NET SDK command:\n      A compatible .NET SDK was not found.\n\nRequested SDK version: 10.0.0\nglobal.json file: /tmp/x/global.json\n\nLearn about SDK resolution:\nhttps://aka.ms/dotnet/sdk-not-found\n";
+    let said = "dotnet exited with exit code 155: The command could not be loaded, possibly because:\n  * You intended to execute a .NET application:\n      The application 'nuget' does not exist or is not a managed .dll or .exe.\n  * You intended to execute a .NET SDK command:\n      A compatible .NET SDK was not found.\n\nRequested SDK version: 10.0.0\nglobal.json file: /tmp/x/global.json\n\nLearn about SDK resolution:\nhttps://aka.ms/dotnet/sdk-not-found\n";
     let error = toolchain::sdk_not_found(anyhow::anyhow!(said).context("Extractor tool dotnet failed"));
     assert!(
         error
@@ -739,8 +739,8 @@ fn a_missing_sdk_leads_with_the_version_global_json_requests() {
         format!("{error:#}").contains("The application 'nuget' does not exist"),
         "what dotnet said is kept"
     );
-    let error = toolchain::sdk_not_found(anyhow::anyhow!("dotnet exited with exit status: 1: error CS0246"));
-    assert_eq!(error.to_string(), "dotnet exited with exit status: 1: error CS0246");
+    let error = toolchain::sdk_not_found(anyhow::anyhow!("dotnet exited with exit code 1: error CS0246"));
+    assert_eq!(error.to_string(), "dotnet exited with exit code 1: error CS0246");
 }
 
 #[test]
@@ -788,7 +788,7 @@ fn a_failed_build_names_its_errors_before_the_warnings_after_them() {
     );
     // What the build said, errors first, stays on stderr.
     let shown = cx.diagnostics();
-    let said = shown.split_once("exited with exit status: 1: ").unwrap().1;
+    let said = shown.split_once("exited with exit code 1: ").unwrap().1;
     assert!(said.starts_with(error("value0").trim_end()), "{said}");
     assert!(said.contains("error CS0103: The name 'value1' does not exist"), "{said}");
     assert!(!said.contains("[earlier output omitted]"), "it fits whole: {said}");

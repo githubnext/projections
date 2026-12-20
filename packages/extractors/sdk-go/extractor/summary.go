@@ -138,17 +138,26 @@ func led(program error, summary string) string {
 	return bounded(oneLine(ran.Purpose) + " failed: " + summary)
 }
 
-// withoutTool is message without what program, a tool [Request.Run] ran, wrote: cut back to the part before its
-// message, or before what it said, wherever either is in it.
+// withoutTool is message without the whole message of program, a tool [Request.Run] ran, which ends with what it
+// wrote: cut back to where that message starts, at message's start or after a ": " or "(", wherever it does. A message
+// that quotes only part of what the tool wrote is the author's own text, as in every SDK.
 func withoutTool(message string, program error) string {
 	ran, ok := program.(*ToolError)
 	if !ok {
 		return message
 	}
-	for _, text := range []string{strings.TrimSpace(ran.Error()), ran.said()} {
-		if at := strings.Index(message, text); text != "" && at >= 0 {
-			message = strings.TrimRight(message[:at], " \t\n:(")
+	whole := strings.TrimSpace(ran.Error())
+	for from := 0; whole != "" && from <= len(message); {
+		at := strings.Index(message[from:], whole)
+		if at < 0 {
+			break
 		}
+		at += from
+		before := message[:at]
+		if before == "" || strings.HasSuffix(before, ": ") || strings.HasSuffix(before, "(") {
+			return strings.TrimRight(before, " \t\n:(")
+		}
+		from = at + 1
 	}
 	return message
 }

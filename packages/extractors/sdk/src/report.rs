@@ -10,6 +10,8 @@
 use serde_json::{Map, Value, json};
 use std::sync::Mutex;
 
+mod tool_text;
+
 /// A message about the examined revision, located where the extractor knows where: the file (relative to the
 /// project, `/`-separated), and line and column (from 1) in it, and the tool's code for it (`TS2353`, `CS0246`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -181,22 +183,21 @@ impl Failed {
         }
         // The purpose is said once, where it leads.
         let purpose = error.downcast_ref::<Purposed>().map(ToString::to_string);
-        // What a failed tool wrote, in its message or on its own: no other message may share it.
-        let wrote: Vec<String> = error
+        // A failed tool's whole message, which ends with what it wrote: no other message may share it.
+        let wrote: Option<String> = error
             .chain()
             .find_map(|cause| cause.downcast_ref::<crate::Failure>())
-            .map(|failure| [failure.to_string(), failure.said()].map(|text| text.trim().to_owned()).to_vec())
-            .unwrap_or_default();
+            .map(|failure| failure.to_string().trim().to_owned());
         let causes: Vec<_> = error.chain().collect();
         let mut parts: Vec<String> = vec![];
         for (index, cause) in causes.iter().enumerate() {
             let part = match cause.downcast_ref::<crate::Failure>() {
                 Some(failure) => failure.message.clone(),
                 // Behind a failed tool, a message is its own words alone; any other chain is said as it is.
-                None if wrote.is_empty() => cause.to_string(),
-                None => without(
-                    &own_words(cause.to_string(), causes.get(index + 1).map(ToString::to_string)),
-                    &wrote,
+                None if wrote.is_none() => cause.to_string(),
+                None => tool_text::without(
+                    &tool_text::own_words(cause.to_string(), causes.get(index + 1).map(ToString::to_string)),
+                    wrote.as_deref().unwrap_or_default(),
                 ),
             };
             if !part.is_empty() && !parts.contains(&part) && purpose.as_ref() != Some(&part) {
@@ -236,7 +237,7 @@ pub enum Summaries {
 impl Failed {
     /// The failure `error` reports, its summary as `summaries` says: the [`Failed`] in its chain whichever it is. Either
     /// way, the `purpose` a failed tool's runner was given ([`crate::Context::run`]) leads it, once:
-    /// `Reading the packages failed: npm exited with exit status: 1`.
+    /// `Reading the packages failed: npm exited with exit code 1`.
     pub fn summarized(error: &anyhow::Error, summaries: Summaries) -> Self {
         let mut failed = match summaries {
             Summaries::Messages => Self::in_messages(error),
@@ -260,36 +261,6 @@ impl Failed {
             first: None,
         }
     }
-}
-
-/// `message` without its cause's message, `next`: nothing when it is that message, and only what comes before it when it
-/// ends with `: ` and it.
-fn own_words(message: String, next: Option<String>) -> String {
-    let message = message.trim();
-    let Some(said) = next else {
-        return message.to_owned();
-    };
-    let said = said.trim();
-    if message == said {
-        return String::new();
-    }
-    message
-        .strip_suffix(said)
-        .and_then(|before| before.strip_suffix(": "))
-        .unwrap_or(message)
-        .trim()
-        .to_owned()
-}
-
-/// `message` cut back to before the first of `wrote`, a failed tool's text, it holds.
-fn without(message: &str, wrote: &[String]) -> String {
-    let mut message = message;
-    for text in wrote.iter().filter(|text| !text.is_empty()) {
-        if let Some(at) = message.find(text.as_str()) {
-            message = message[..at].trim_end_matches([' ', '\t', '\n', ':', '(']);
-        }
-    }
-    message.to_owned()
 }
 
 /// The [`Failed`] in `error`'s chain, if any.
@@ -484,32 +455,11 @@ mod tests {
         assert!(error.downcast_ref::<crate::Failure>().is_some());
         assert_eq!(
             Failed::summarized(&error, Summaries::Sdk).summary,
-            "Building the application failed: /bin/sh exited with exit status: 3"
+            "Building the application failed: /bin/sh exited with exit code 3"
         );
         let wordy = ["/bin/sh", "-c", "echo too much"].map(str::to_owned);
         let over = crate::spawn_bounded(&wordy, std::path::Path::new("/"), None, &Default::default(), 1).unwrap_err();
         assert!(purposed(Some("Listing"), over).downcast_ref::<crate::TooMuchOutput>().is_some());
-    }
-
-    #[test]
-    fn a_message_that_holds_a_failed_tool_s_message_shares_none_of_its_text() {
-        let tool = crate::Failure {
-            message: "/bin/sh exited with exit status: 3".into(),
-            stdout: vec![],
-            stderr: b"Authorization: Bearer s3cr3t\n".to_vec(),
-        };
-        let failed = anyhow::Error::new(tool);
-        let whole = failed.to_string();
-        let error = failed.context(whole.clone()).context("Building failed");
-        assert_eq!(Failed::of(&error).summary, "Building failed: /bin/sh exited with exit status: 3");
-        let tool = crate::Failure {
-            message: "/bin/sh exited with exit status: 3".into(),
-            stdout: vec![],
-            stderr: b"Authorization: Bearer s3cr3t\n".to_vec(),
-        };
-        let embedded = anyhow::Error::new(tool);
-        let embedded = embedded.context(format!("Building failed ({whole}) again"));
-        assert_eq!(Failed::of(&embedded).summary, "Building failed: /bin/sh exited with exit status: 3");
     }
 
     #[test]
@@ -570,7 +520,7 @@ mod tests {
     #[test]
     fn a_failed_tool_s_output_is_no_part_of_the_failure_an_error_reports() {
         let tool = crate::Failure {
-            message: "dotnet exited with exit status: 1".into(),
+            message: "dotnet exited with exit code 1".into(),
             stdout: b"pj-canary-stdout".to_vec(),
             stderr: b"Unhandled exception: pj-canary-stderr".to_vec(),
         };
@@ -578,13 +528,10 @@ mod tests {
         assert!(format!("{error:#}").contains("pj-canary-stderr"), "the run's log keeps it");
         // Sharing its messages, the error says the context's words and the tool's, never what the tool wrote.
         let failed = Failed::of(&error);
-        assert_eq!(failed.summary, "Extractor tool dotnet failed: dotnet exited with exit status: 1");
+        assert_eq!(failed.summary, "Extractor tool dotnet failed: dotnet exited with exit code 1");
         assert!(!failed.to_string().contains("pj-canary"), "{failed}");
         // In the SDK's words, only the tool's.
-        assert_eq!(
-            Failed::summarized(&error, Summaries::Sdk).summary,
-            "dotnet exited with exit status: 1"
-        );
+        assert_eq!(Failed::summarized(&error, Summaries::Sdk).summary, "dotnet exited with exit code 1");
         // A failure the extractor reported is reported as it is, the context around it aside.
         let reported = fail("It failed", Some(Diagnostic::new("why"))).context("outer");
         assert_eq!(Failed::of(&reported).to_string(), "It failed. First: why");

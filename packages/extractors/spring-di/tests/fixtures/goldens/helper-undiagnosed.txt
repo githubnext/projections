@@ -1,2 +1,2 @@
-Extractor tool java failed: Starting the application's Spring context failed: java exited with exit status: 1: Error: Could not find or load main class projections.spring.Extractor
+Extractor tool java failed: Starting the application's Spring context failed: java exited with exit code 1: Error: Could not find or load main class projections.spring.Extractor
 

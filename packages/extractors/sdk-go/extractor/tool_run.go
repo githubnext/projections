@@ -109,7 +109,8 @@ func (e *ToolError) said() string {
 // Unwrap is os/exec's error, when it has one.
 func (e *ToolError) Unwrap() error { return e.Err }
 
-// signalNames are the signals every platform Go runs on names, by their POSIX names.
+// signalNames are the signals every platform Go runs on names, by their POSIX names; [platformSignals] has the rest a
+// platform names.
 var signalNames = map[syscall.Signal]string{
 	syscall.SIGHUP: "SIGHUP", syscall.SIGINT: "SIGINT", syscall.SIGQUIT: "SIGQUIT", syscall.SIGILL: "SIGILL",
 	syscall.SIGTRAP: "SIGTRAP", syscall.SIGABRT: "SIGABRT", syscall.SIGBUS: "SIGBUS", syscall.SIGFPE: "SIGFPE",
@@ -128,6 +129,9 @@ func stoppedBy(state *os.ProcessState) string {
 		return "a signal"
 	}
 	if name, known := signalNames[status.Signal()]; known {
+		return name
+	}
+	if name, known := platformSignals[status.Signal()]; known {
 		return name
 	}
 	return fmt.Sprintf("signal %d", int(status.Signal()))

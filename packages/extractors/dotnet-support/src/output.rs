@@ -280,7 +280,7 @@ mod tests {
         let stderr = "app log\nProjections.Dotnet failure:\nSystem.InvalidOperationException: Login failed: Password=pj-canary-dotnet;\n";
         let error = helper_summary_first(
             Failure {
-                message: "dotnet exited with exit status: 1".into(),
+                message: "dotnet exited with exit code 1".into(),
                 stdout: vec![],
                 stderr: stderr.as_bytes().to_vec(),
             }

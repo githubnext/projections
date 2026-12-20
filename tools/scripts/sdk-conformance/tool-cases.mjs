@@ -73,9 +73,9 @@ export function keptSecrets(testCase, answer) {
   const program = basename(testCase.tools[0].ran, RAN_SUFFIX)
   if (testCase.named && !summary.includes(program)) return `expected the summary to name ${program}, got ${JSON.stringify(summary)}`
   if (testCase.unnamed && summary.includes(program)) return `expected the summary not to name ${program}, got ${JSON.stringify(summary)}`
-  // A tool a signal stopped is said to be, by the signal's name.
-  if (testCase.stoppedBy !== undefined && !summary.includes(testCase.stoppedBy)) {
-    return `expected the summary to say the tool was stopped by ${testCase.stoppedBy}, got ${JSON.stringify(summary)}`
+  // How the tool ended, in the words every SDK uses.
+  if (testCase.ended !== undefined && !summary.includes(` ${testCase.ended}`)) {
+    return `expected the summary to say the tool ${testCase.ended}, got ${JSON.stringify(summary)}`
   }
   // The SDK's words for the tool come last: nothing a wrapper said of it follows where they name its program.
   const named = testCase.tools[0].command?.[0] ?? program

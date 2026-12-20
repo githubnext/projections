@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -222,5 +223,29 @@ func TestAToolASignalStoppedSaysWhich(t *testing.T) {
 	}
 	if got := stoppedBy(nil); got != "a signal" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+func TestWhatAToolWroteCutsBackOnlyAMessageThatHoldsItsWholeMessage(t *testing.T) {
+	needsShell(t)
+	failed := toolErr(t, requestFor(t, nil, true), shell("echo e >&2; exit 3"))
+	if got := failedWith(fmt.Errorf("Reading the schema: %w", failed), SummariesMessages).Summary; got != "Reading the schema: /bin/sh exited with exit code 3" {
+		t.Fatalf("summary %q", got)
+	}
+	// Quoting part of what it wrote is the author's own text.
+	quoted := fmt.Errorf("Reading the schema (it said e): %w", failed)
+	if got := failedWith(quoted, SummariesMessages).Summary; got != "Reading the schema (it said e): /bin/sh exited with exit code 3" {
+		t.Fatalf("summary %q", got)
+	}
+}
+
+func TestAToolAUnixSignalStoppedSaysWhichByName(t *testing.T) {
+	needsShell(t)
+	if runtime.GOOS == "windows" {
+		t.Skip("a Unix signal")
+	}
+	failed := toolErr(t, requestFor(t, nil, true), shell("kill -USR1 $$"))
+	if got := failedOf(failed).Summary; got != "/bin/sh was stopped by SIGUSR1" {
+		t.Fatalf("summary %q", got)
 	}
 }

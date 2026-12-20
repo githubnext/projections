@@ -383,7 +383,7 @@ test('a label that moves or fades while its cards stand still keeps a switch fro
   }
 })
 
-test('link-shape reads the routes drawn while a switch moves them, and fails a renderer whose routes are square at rest', async () => {
+test('link-shape reads the routes drawn while a switch moves them, and fails those marked square', async () => {
   const {runChecks} = await import('../dist/src/checks/runner.js')
   const extraction = ids => ({
     protocolVersion: 0,
@@ -404,11 +404,14 @@ test('link-shape reads the routes drawn while a switch moves them, and fails a r
   const square = 'M0,0 C0,33 0,67 0,100'
   // Mid-switch the route is blended point by point into a diagonal: from straight down to straight down further right.
   const slanted = 'M0,0 C10,30 20,60 30,90'
-  const frames = [
+  const unmarked = [
     {ms: 0, items: {}, routes: {link: square}},
     {ms: 16, items: {}, routes: {link: slanted}},
     {ms: 600, items: {}, routes: {link: 'M60,0 C60,33 60,67 60,100'}},
   ]
+  // The renderer marks the link square (`routeMark`'s `shape`), as the recording notes in each frame.
+  const marked = frames => frames.map(frame => ({...frame, squareRoutes: ['link']}))
+  const frames = marked(unmarked)
   const driver = (resting, recorded = frames) => ({
     load: async () => ({capabilities: {changesScope: 'supported'}}),
     filter: async () => undefined,
@@ -421,15 +424,18 @@ test('link-shape reads the routes drawn while a switch moves them, and fails a r
     },
     sleep: async () => undefined,
   })
-  const [binding] = await runChecks(driver([]), subject, {checks: ['link-shape']})
-  assert.equal(binding.status, 'fail', 'routes square at rest bind it')
-  assert.match(binding.details[0], /^Switching from the Changes scope to All, 16 ms in, link runs diagonally/u)
-  const [advice] = await runChecks(driver([{id: 'other', diagonal: [12]}]), subject, {checks: ['link-shape']})
-  assert.equal(advice.status, 'advice', 'a renderer whose routes break the shape at rest is advised')
+  const [failed] = await runChecks(driver([]), subject, {checks: ['link-shape']})
+  assert.equal(failed.status, 'fail', 'a link marked square fails when it leaves its shape mid-move')
+  assert.match(failed.details[0], /^Switching from the Changes scope to All, 16 ms in, link runs diagonally/u)
+  // Another link breaking the shape at rest, unmarked, doesn't excuse the marked one: each link answers for itself.
+  const [mixed] = await runChecks(driver([{id: 'other', diagonal: [12]}]), subject, {checks: ['link-shape']})
+  assert.equal(mixed.status, 'fail', 'an unmarked link at rest leaves a marked one failing')
+  const [advice] = await runChecks(driver([], unmarked), subject, {checks: ['link-shape']})
+  assert.equal(advice.status, 'advice', 'a link not marked square is advised')
   assert.ok(advice.details.some(detail => detail.startsWith('Switching')))
-  // Square in the scope it opens in, but slanted at rest in the one a switch lands in: that is resting, so advice.
-  const landsSlanted = [...frames.slice(0, -1), {ms: 600, items: {}, routes: {link: 'M60,0 C70,30 80,60 90,90'}}]
+  // Square in the scope it opens in, but slanted at rest in the one a switch lands in: read at rest there.
+  const landsSlanted = marked([...unmarked.slice(0, -1), {ms: 600, items: {}, routes: {link: 'M60,0 C70,30 80,60 90,90'}}])
   const [elsewhere] = await runChecks(driver([], landsSlanted), subject, {checks: ['link-shape']})
-  assert.equal(elsewhere.status, 'advice', 'a route breaking the shape at rest in the other scope is read at rest')
+  assert.equal(elsewhere.status, 'fail', 'a marked route breaking the shape at rest in the other scope fails')
   assert.match(elsewhere.details[0], /^At rest after switching from the Changes scope to All, link runs diagonally/u)
 })

@@ -84,8 +84,13 @@ function drawnLabels(cache: OpacityCache): Pick<MotionFrame, 'labels' | 'fadingL
   return {...(Object.keys(labels).length ? {labels} : {}), ...(fading.length ? {fadingLabels: fading} : {})}
 }
 
-/** Each routed link drawn now, by its key, as its path data (see `shownRoutes`). */
-const drawnRoutes = (): Record<string, string> => Object.fromEntries(shownRoutes().map(({key, d}) => [key, d]))
+/** Each routed link drawn now, by its key, as its path data, and the keys of those drawn square (see `shownRoutes`). */
+function drawnRoutes(): Pick<MotionFrame, 'routes' | 'squareRoutes'> {
+  const shown = shownRoutes()
+  const square = shown.filter(route => route.square).map(({key}) => key)
+  const routes = Object.fromEntries(shown.map(({key, d}) => [key, d]))
+  return square.length ? {routes, squareRoutes: square} : {routes}
+}
 
 /**
  * Starts recording where every item is drawn in each animation frame, from this one on, ending any recording before;
@@ -96,7 +101,7 @@ export function motionStart({routes = false}: {routes?: boolean} = {}): void {
   const frames: MotionFrame[] = []
   const start = performance.now()
   let handle = 0
-  const drawn = (ms: number): MotionFrame => (routes ? {ms, ...drawnItems(), routes: drawnRoutes()} : {ms, ...drawnItems()})
+  const drawn = (ms: number): MotionFrame => (routes ? {ms, ...drawnItems(), ...drawnRoutes()} : {ms, ...drawnItems()})
   const record = (now: number) => {
     frames.push(drawn(now - start))
     handle = requestAnimationFrame(record)

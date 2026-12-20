@@ -604,3 +604,8 @@ export const motionRestTimeoutMs = 10_000
  * A frame that followed the renderer's height would grow and shrink with the scope, and refit what it draws.
  */
 export const motionFrame = {width: 1280, height: 800} as const
+
+// checks/frame/routes.ts
+
+/** Half way through an animated comparison: a frame its routes are moving in, where `link-shape` reads them too. */
+export const midMove = 0.5

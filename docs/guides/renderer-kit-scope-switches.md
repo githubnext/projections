@@ -48,9 +48,10 @@ drawn.
 
 A route the kit drew square (runs across and along the page joined by turns)
 must stay square in every frame. The `link-shape` check reads every frame of the
-move, and the routes at rest in both scopes, and fails a renderer whose routes
-are square at rest when one turns diagonal while it moves. Move routes with the
-kit, never by blending their points:
+move, and the routes at rest in both scopes, and fails a route marked square
+(`routeMark(crosses, {shape: 'square'})`, as the kit's graph canvas marks every
+route) that turns diagonal while it moves. Move routes with the kit, never by
+blending their points:
 
 - `morphRoute(from, to, mix)` moves a square route corner by corner, a jog only
   one route has widening out of its run, and draws each frame with standard

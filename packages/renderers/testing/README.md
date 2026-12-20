@@ -290,10 +290,11 @@ Build the bundle before the tests. The checks:
   a boundary that holds neither of its ends. Lengths are in the route's drawing
   units. Checked in the diff and at the end of the animation; skipped for a
   renderer that routes no links.
-- `link-shape` (advice): Every routed link is square runs and quarter turns of
+- `link-shape`: Every routed link is square runs and quarter turns of
   `routeRadius` (20 px) with no kink, smaller only to meet a turn, its start or
-  lead-in, or a brief S. Checked where `link-routes` is. The built-in renderers'
-  harness holds them to it, with today's routes listed as known issues.
+  lead-in, or a brief S. Fails on links marked square (`routeMark`'s `shape`, as
+  the built-ins mark theirs), at rest and half way through the animation;
+  advises on other links. Checked where `link-routes` is.
 - `status-glyphs`: Change status is drawn with the kit's change icons
   (`statusIcons`), never a text character. Fails for a glyph (`+`, `−`, `-`,
   `~`, `±`, `→` or `−/+`) drawn before a status word (`− Removed`), and, where a

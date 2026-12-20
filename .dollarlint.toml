@@ -351,6 +351,10 @@ file = ".built-ins/*/*.yaml"
 schema = "./packages/schemas/internal/built-ins.json"
 
 [[schemas.associations]]
+file = ".built-ins/stages-pending.json"
+schema = "./packages/schemas/internal/stages-pending.json"
+
+[[schemas.associations]]
 file = ".silent-failures.yaml"
 schema = "./packages/schemas/internal/silent-failures.json"
 

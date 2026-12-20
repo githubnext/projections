@@ -182,7 +182,10 @@ impl<'c> Routing<'c> {
     fn router_files(&self, router: Option<&[String]>) -> Result<Vec<String>> {
         let cx = self.cx;
         let selected = match router {
-            Some(selected) => selected.to_vec(),
+            Some(selected) => {
+                options::some_router(selected)?;
+                selected.to_vec()
+            }
             None => {
                 let found: Vec<String> = cx.files()?.iter().filter(|f| !ignored(f) && discovered(f)).cloned().collect();
                 // A revision without any (before the application was added) has no routes.

@@ -24,10 +24,9 @@ pub type Stage = pipeline::Stage<Apis>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<Apis>;
 
-/// The manifest stage ([`STAGE_MANIFEST`]): `composer.json` in `root` and the sources it autoloads, the API scoped to
-/// `namespaces` ([`Options`]).
-pub fn manifest(root: String, namespaces: Vec<String>) -> Stage {
-    Stage::new(STAGE_MANIFEST, move |api| api.read_manifest(&root, &namespaces))
+/// The manifest stage ([`STAGE_MANIFEST`]): `composer.json` in `root` ([`Options::root`]) and the sources it autoloads.
+pub fn manifest(root: String) -> Stage {
+    Stage::new(STAGE_MANIFEST, move |api| api.read_manifest(&root))
 }
 
 /// The parse stage ([`STAGE_PARSE`]): each source's declarations.
@@ -35,16 +34,17 @@ pub fn parse() -> Stage {
     Stage::new(STAGE_PARSE, |api| api.parse())
 }
 
-/// The declarations stage ([`STAGE_DECLARATIONS`]): the public declarations, as `api/v0`.
-pub fn declarations() -> Stage {
-    Stage::new(STAGE_DECLARATIONS, |api| api.declare())
+/// The declarations stage ([`STAGE_DECLARATIONS`]): the public declarations in `namespaces` ([`Options::namespaces`];
+/// none for every namespace), as `api/v0`.
+pub fn declarations(namespaces: Vec<String>) -> Stage {
+    Stage::new(STAGE_DECLARATIONS, move |api| api.declare(&namespaces))
 }
 
 /// The `php-public-api` built-in: its stages, in order, the manifest stage given [`Options`].
 pub fn defaults(options: &Options) -> Pipeline {
     Pipeline::from(vec![
-        manifest(options.root.clone(), options.namespaces.clone()),
+        manifest(options.root.clone()),
         parse(),
-        declarations(),
+        declarations(options.namespaces.clone()),
     ])
 }

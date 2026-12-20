@@ -53,8 +53,6 @@ pub struct Api<'c> {
     pub cx: &'c Context,
     /// The package's directory, relative to the repository ([`Options::root`]), by [`STAGE_MANIFEST`]; empty for its root.
     pub root: String,
-    /// The namespaces [`Options::namespaces`] scopes the API to, by [`STAGE_MANIFEST`]; empty for every namespace.
-    pub namespaces: Vec<String>,
     /// Whether the revision lacks `composer.json` (before the package was added): later stages do nothing, and the
     /// extraction is absent.
     pub absent: bool,
@@ -79,7 +77,6 @@ impl<'c> Api<'c> {
         Api {
             cx,
             root: String::new(),
-            namespaces: Vec::new(),
             absent: false,
             manifest: Value::Null,
             sources: Vec::new(),
@@ -91,12 +88,11 @@ impl<'c> Api<'c> {
         }
     }
 
-    /// [`STAGE_MANIFEST`]: reads `composer.json` in `root` and the sources its `autoload` names, scoping the API to
-    /// `namespaces` ([`Options`]). A manifest without an `autoload` fails: there is no API to read.
-    pub fn read_manifest(&mut self, root: &str, namespaces: &[String]) -> Result<()> {
+    /// [`STAGE_MANIFEST`]: reads `composer.json` in `root` ([`Options::root`]), normalized as `inputs.root` is, and the
+    /// sources its `autoload` names. A manifest without an `autoload` fails: there is no API to read.
+    pub fn read_manifest(&mut self, root: &str) -> Result<()> {
         let cx = self.cx;
-        self.root = root.to_owned();
-        self.namespaces = namespaces.to_vec();
+        self.root = options::package_root(root)?;
         let manifest_path = composer::join(&self.root, COMPOSER_JSON);
         // The manifest is the subject: a revision without it (before the package was added) has no API.
         if !cx.subject_exists(&manifest_path)? {
@@ -161,16 +157,16 @@ impl<'c> Api<'c> {
         }
     }
 
-    /// [`STAGE_DECLARATIONS`]: writes the public declarations of the namespaces read, the protected members of the
+    /// [`STAGE_DECLARATIONS`]: writes the public declarations in `namespaces` (every one when it names none), the protected members of the
     /// classes that can be extended, as `api/v0`, leaving out `@internal` ones. A declaration declared again is
     /// warned of; the first, by path, is shown.
-    pub fn declare(&mut self) -> Result<()> {
+    pub fn declare(&mut self, namespaces: &[String]) -> Result<()> {
         if self.absent {
             return Ok(());
         }
         let mut api = emit::Api::default();
         for parsed in &self.parsed {
-            api.declarations(&parsed.path, &parsed.declarations, &self.namespaces);
+            api.declarations(&parsed.path, &parsed.declarations, namespaces);
         }
         for (path, line, id) in &api.duplicates {
             let message = format!("{id} is declared again; the first declaration, by path, is shown");

@@ -85,11 +85,12 @@ impl<'c> Api<'c> {
         }
     }
 
-    /// [`STAGE_PACKAGES`]: reads the manifest in `root` and finds the packages ([`layout::locate`]): those `names`
-    /// names, else those the manifest publishes ([`Options::root`], [`Options::packages`]).
+    /// [`STAGE_PACKAGES`]: reads the manifest in `root`, normalized as `inputs.root` is, and finds the packages
+    /// ([`layout::locate`]): those `names` names, else those the manifest publishes ([`Options::root`],
+    /// [`Options::packages`]).
     pub fn find_packages(&mut self, root: &str, names: &[String]) -> Result<()> {
         let cx = self.cx;
-        self.root = root.to_owned();
+        self.root = options::project_root(root)?;
         self.names = names.to_vec();
         let manifest_path = join(&self.root, PYPROJECT);
         let files = cx.files()?;

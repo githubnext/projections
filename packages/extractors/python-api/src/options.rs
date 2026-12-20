@@ -24,7 +24,7 @@ pub struct Options {
 pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     let root = match inputs.get("root") {
-        Some(value) => repository_path(text(value, "inputs.root")?).context("inputs.root must be a directory relative to the project")?,
+        Some(value) => project_root(text(value, "inputs.root")?)?,
         None => String::new(),
     };
     let packages = match inputs.get("packages") {
@@ -42,4 +42,9 @@ pub fn options(definition: &Value) -> Result<Options> {
         .map(|value| text(value, "inputs.python").map(str::to_owned))
         .transpose()?;
     Ok(Options { root, packages, python })
+}
+
+/// The project's directory `root` as a repository path, as `inputs.root` gives it and the packages stage reads it.
+pub(crate) fn project_root(root: &str) -> Result<String> {
+    repository_path(root).context("inputs.root must be a directory relative to the project")
 }

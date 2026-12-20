@@ -146,14 +146,43 @@ test("a Rust read of the inputs counts however the definition is reached, but no
   )
   assert.deepEqual(findings('fn scope(d: &Value) { let _ = d.pointer("/inputs/scope"); }'), ['d.pointer("/inputs'])
   assert.deepEqual(findings('fn scope(d: &Value) { let _ = &d["inputs"]["scope"]; }'), ['d["inputs"]'])
-  // Another document's `inputs` field: an index into it, or a variable bound from one of its fields.
+  // Another document's `inputs` field: an index into it by another key, or a read its line (or the line above) marks.
   for (const body of [
     'fn sig(value: &Value) { let _ = &value["sig"]["inputs"]; }',
-    'fn args(value: &Value) {\n    if let Some(parenthesized) = value.get("parenthesized") {\n        let _ = &parenthesized["inputs"];\n    }\n}',
-    'fn args(value: &Value) {\n    let inner = &value["type"];\n    let _ = inner.get("inputs");\n}',
+    'fn args(value: &Value) {\n    if let Some(parenthesized) = value.get("parenthesized") {\n        // projections: not the definition\'s inputs (rustdoc JSON)\n        let _ = &parenthesized["inputs"];\n    }\n}',
+    'fn args(inner: &Value) {\n    let _ = inner.get("inputs"); // projections: not the definition\'s inputs (rustdoc JSON)\n}',
   ]) {
     assert.deepEqual(findings(body), [], body)
   }
+})
+
+test('the Rust read scanner reads the forms rustfmt writes, and needs a marker, not a guess, for another document', () => {
+  const lib = `${crate}/src/lib.rs`
+  const findings = body =>
+    stageFindings(repository({...rustFiles, [lib]: `${rustFiles[lib]}\n${body}\n`}), crate).options.map(
+      problem => /\(\x60([^\x60]*)\x60\)/u.exec(problem)[1],
+    )
+  // A trailing comma, and an argument on its own line.
+  assert.deepEqual(findings('fn read(d: &Value) { let _ = d.get("inputs" ,); }'), ['d.get("inputs",)'])
+  assert.deepEqual(findings('fn read(d: &Value) {\n    let _ = d.get(\n        "inputs",\n    );\n}'), ['d.get("inputs",)'])
+  // Only the first segment `/inputs` is the inputs.
+  assert.deepEqual(findings('fn read(d: &Value) { let _ = d.pointer("/inputs"); }'), ['d.pointer("/inputs'])
+  assert.deepEqual(findings('fn read(d: &Value) { let _ = d.pointer("/inputs-schema/x"); }'), [])
+  // A receiver across lines: a chain into another document stays exempt; the definition's read is still found.
+  assert.deepEqual(findings('fn sig(value: &Value) {\n    let _ = &value["sig"]\n        ["inputs"];\n}'), [])
+  assert.deepEqual(findings('fn read(cx: &Context) {\n    let _ = cx\n        .definition()\n        .get("inputs");\n}'), [
+    'cx.definition().get("inputs")',
+  ])
+  // An array literal has no receiver: it reads nothing.
+  assert.deepEqual(findings('fn keys() { let keys = ["inputs"]; let more = vec!["inputs", "extractor"]; }'), [])
+  // A variable named like one bound from another document elsewhere is no exemption.
+  assert.deepEqual(
+    findings('fn sig(value: &Value) {\n    let d = &value["sig"];\n    let _ = d;\n}\nfn read(d: &Value) {\n    let _ = &d["inputs"];\n}'),
+    ['d["inputs"]'],
+  )
+  // The marker counts on the read's line or the line above, not further.
+  const marker = "// projections: not the definition's inputs (rustdoc JSON)"
+  assert.deepEqual(findings(`fn args(inner: &Value) {\n    ${marker}\n\n    let _ = &inner["inputs"];\n}`), ['inner["inputs"]'])
 })
 
 test('Rust library code keeps its lines and literals, without comments or tests', () => {

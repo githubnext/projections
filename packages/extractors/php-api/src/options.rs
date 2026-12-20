@@ -6,8 +6,8 @@ use anyhow::{Context as _, Result, ensure};
 use projections_extractor_sdk::{repository_path, strings, text};
 use serde_json::Value;
 
-/// The built-in's inputs, the part [`crate::manifest`] takes. The default reads the package at the repository's root,
-/// every namespace.
+/// The built-in's inputs: [`crate::manifest`] takes the root, [`crate::declarations`] the namespaces. The default reads
+/// the package at the repository's root, every namespace.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Options {
     /// `inputs.root`: the package's directory, relative to the repository; `""` for its root.
@@ -20,7 +20,7 @@ pub struct Options {
 pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     let root = match inputs.get("root") {
-        Some(value) => repository_path(text(value, "inputs.root")?).context("inputs.root must be a directory relative to the project")?,
+        Some(value) => package_root(text(value, "inputs.root")?)?,
         None => String::new(),
     };
     let namespaces = match inputs.get("namespaces") {
@@ -34,4 +34,9 @@ pub fn options(definition: &Value) -> Result<Options> {
         );
     }
     Ok(Options { root, namespaces })
+}
+
+/// The package's directory `root` as a repository path, as `inputs.root` gives it and the manifest stage reads it.
+pub(crate) fn package_root(root: &str) -> Result<String> {
+    repository_path(root).context("inputs.root must be a directory relative to the project")
 }

@@ -56,7 +56,7 @@ export function rustStages(repo, library) {
     // The options module (`options.rs`, `options/`, or an inline `mod options`) parses the inputs.
     if (path.includes('options')) continue
     const entries = functions.filter(({name}) => name === entry)
-    reads.push(...rustReads(file, code, entries))
+    reads.push(...rustReads(file, code, entries, (repo.read(file) ?? '').split('\n')))
   }
   return {names, built, reads}
 }

@@ -20,9 +20,14 @@ pub fn options(definition: &Value) -> Result<Options> {
         Some(value) => Some(strings(value, "inputs.router")?),
         None => None,
     };
-    ensure!(
-        router.as_ref().is_none_or(|router| !router.is_empty()),
-        "inputs.router must name at least one router file"
-    );
+    if let Some(router) = &router {
+        some_router(router)?;
+    }
     Ok(Options { router })
+}
+
+/// That `router` names at least one router file, as `inputs.router` must, and the files stage checks too.
+pub(crate) fn some_router(router: &[String]) -> Result<()> {
+    ensure!(!router.is_empty(), "inputs.router must name at least one router file");
+    Ok(())
 }

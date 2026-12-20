@@ -77,17 +77,18 @@ constructor's signature still lists the parameter.
 
 `defaults(options)` runs these stages over an `Api`, in order:
 
-| Stage                                                | What it does                                                                                                                                                                                                      |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `php-public-api/manifest` (`STAGE_MANIFEST`)         | Reads `inputs.root`, `inputs.namespaces`, `composer.json` and the sources its `autoload` names. A revision without `composer.json` is absent, and later stages do nothing; a manifest without an `autoload` fails |
-| `php-public-api/parse` (`STAGE_PARSE`)               | Reads each source's declarations (`Api::parsed`); a file it can't read is warned of and listed in `metadata.unresolved`                                                                                           |
-| `php-public-api/declarations` (`STAGE_DECLARATIONS`) | Writes the public declarations of the namespaces read, and the protected members of classes that can be extended, leaving out `@internal` ones                                                                    |
+| Stage                                                | What it does                                                                                                                                                                                             |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `php-public-api/manifest` (`STAGE_MANIFEST`)         | Reads `composer.json` in the package's directory and the sources its `autoload` names. A revision without `composer.json` is absent, and later stages do nothing; a manifest without an `autoload` fails |
+| `php-public-api/parse` (`STAGE_PARSE`)               | Reads each source's declarations (`Api::parsed`); a file it can't read is warned of and listed in `metadata.unresolved`                                                                                  |
+| `php-public-api/declarations` (`STAGE_DECLARATIONS`) | Writes the public declarations of the namespaces selected (every one by default), and the protected members of classes that can be extended, leaving out `@internal` ones                                |
 
-Each stage has a factory that makes it: `manifest(root, namespaces)`, `parse()`
-and `declarations()`. `defaults(options)` builds the pipeline from them, giving
-a stage its part of `Options`, the package's directory and namespaces (`root`,
-`namespaces`), which `options(definition)` reads once from the definition's
-inputs; no stage reads the inputs while it runs.
+Each stage has a factory that makes it: `manifest(root)`, `parse()` and
+`declarations(namespaces)`. `defaults(options)` builds the pipeline from them,
+giving the manifest stage the package's directory (`root`) and the declarations
+stage the namespaces (`namespaces`) of `Options`, which `options(definition)`
+reads once from the definition's inputs; no stage reads the inputs while it
+runs.
 
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or

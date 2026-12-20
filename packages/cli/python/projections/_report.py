@@ -4,10 +4,14 @@ report on stdout (docs/contracts/extractors.md#failures-and-warnings). The TypeS
 same shapes."""
 
 import json
+import os
+import subprocess
 import sys
+import threading
 from collections.abc import Mapping
 
 from ._contract import MAX_WARNINGS, PROTOCOL_VERSION
+from ._failed_tools import _next, _stored, _tool_failure
 from ._messages import _described, _quoted, _say
 
 _warnings = []
@@ -62,6 +66,11 @@ def warn(warning):
         _warnings.append(checked)
 
 
+# Held while a document goes to stdout and is recorded as written: an extraction, a failure report, or an uncaught
+# exception's, from any thread, so two never interleave and only the first is written.
+_stdout_lock = threading.RLock()
+
+
 def fail(summary, first=None):
     """Ends the extractor because it failed for `summary`, the first error it found being `first` (a message, or a dict
     as `warn()` takes): writes the failure report to stdout, with the warnings reported so far, and the failure to
@@ -75,8 +84,151 @@ def fail(summary, first=None):
     report = {"protocolVersion": PROTOCOL_VERSION, "failure": failure}
     if _warnings:
         report["warnings"] = _warnings
+    with _stdout_lock:
+        # Unless stdout already holds its one document, as when an exception's report came first.
+        if not _extracted:
+            _write_stdout(json.dumps(_well_formed(report), ensure_ascii=False, separators=(",", ":")))
+            # Stdout holds its one document now: an exception raised while the extractor exits is the log's alone.
+            _extracted.append(True)
+    stop = "" if summary.endswith((".", "!", "?", ":")) else "."
+    said = f"{summary}{stop} First: {_diagnostic_text(located)}" if located is not None else summary
+    try:
+        sys.stderr.write(f"error: {said}\n")
+        sys.stderr.flush()
+    except BaseException:  # noqa: BLE001, S110 - whatever logging raised, even a SystemExit(0), the extractor fails
+        pass
+    raise SystemExit(1)
+
+
+# How many errors deep a failure's summary follows an exception's cause (`raise … from …`): a cycle ends there.
+_MAX_CAUSES = 16
+# The longest class name a failure's summary says.
+_MAX_TYPE_CHARS = 128
+# The most characters a summary of an uncaught exception keeps, as the Rust SDK's: a reason is one line someone reads.
+_MAX_SUMMARY_CHARS = 1000
+# Unicode's White_Space characters, where a summary may be cut: what ends a URL in running text for the runner's
+# credential redaction (Rust's `char::is_whitespace`). `str.isspace` also takes the information separators U+001C to
+# U+001F, which can be inside a URL's password.
+_WHITE_SPACE = frozenset(
+    "\t\n\v\f\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
+    "\u2028\u2029\u202f\u205f\u3000"
+)
+# Whether stdout holds its one document, the extraction `result()` wrote or a failure report: a failure after it is the
+# log's alone.
+_extracted = []
+
+
+# What a failure report's summary shares: `"sdk"` or `"messages"` (`set_summaries`).
+_SUMMARIES = ["sdk"]
+
+
+def set_summaries(summaries):
+    """Makes a failure report's summary share what `summaries` says, of an exception the extractor doesn't report with
+    `fail()` (.decisions/0034-failure-summaries-are-the-sdks-words.md): `"sdk"`, only the SDK's words (the default), or
+    `"messages"`, the exception's message, then its causes' (`raise … from …`), outermost first, a failed subprocess still
+    said only in the SDK's words. Choosing `"messages"` designates your exceptions' messages for output, shared beyond the
+    run's log (a pull request comment, a CI artifact): you are responsible for none of them holding a subprocess's
+    output or a secret. Either way the
+    traceback goes to stderr. Call it before reading the request."""
+    if summaries not in ("sdk", "messages"):
+        raise ValueError(f"Summaries are 'sdk' or 'messages', not {summaries!r}")
+    _SUMMARIES[0] = summaries
+
+
+def _message_of(error):
+    """`error`'s message, for `"messages"` summaries; nothing when it can't be had, as a `__str__` that raises."""
+    try:
+        said = str(error)
+        return said.strip() if type(said) is str else ""
+    except BaseException:  # noqa: BLE001 - a message that can't be had says nothing
+        return ""
+
+
+def _type_of(error):
+    """The class `error` is (`RuntimeError`), as a failure's summary may say it: a name, never text; `None` when its
+    class has none, asked of its type, never its own `__class__`."""
+    try:
+        # `type`'s own descriptor, never a metaclass's `__name__`, which could say anything.
+        name = type.__dict__["__name__"].__get__(type(error), type)
+        return name if type(name) is str and name.isidentifier() and len(name) <= _MAX_TYPE_CHARS else None
+    except BaseException:  # noqa: BLE001 - a class whose name can't be read leaves it unsaid
+        return None
+
+
+def _failure_summary(error):
+    """A failure's summary, in the SDK's words alone (.decisions/0034-failure-summaries-are-the-sdks-words.md): how a
+    failed subprocess the exception holds ended (`_tool_failure`), through its causes (`raise … from …`) and the
+    exceptions it was raised while handling, else the exception's class (`_type_of`). Never a message: one could repeat
+    what a subprocess was given or wrote, or a secret, and the summary is shared beyond the run's log, which keeps the
+    whole error and which the runner's summary points to. Report a reason you want shared with `fail()`."""
+    visited = set()
+    messages = []
+    at = error
+    for _ in range(_MAX_CAUSES):
+        if at is None or id(at) in visited:
+            break
+        visited.add(id(at))
+        said = _tool_failure(at)
+        if said:
+            if _SUMMARIES[0] != "messages":
+                return _bounded(said)
+            # With messages shared, a failed subprocess follows the words around it, its own message never.
+            return _bounded(": ".join([*_own_words(messages, _message_of(at)), said]))
+        # An exception's text is asked for only when it may be shared: a `__str__` can write or wait.
+        message = _message_of(at) if _SUMMARIES[0] == "messages" else ""
+        if message and message not in messages:
+            messages.append(message)
+        try:
+            at = _next(at)
+        except BaseException:  # noqa: BLE001 - a chain that can't be read ends here
+            break
+    if _SUMMARIES[0] == "messages":
+        own = _own_words(messages)
+        return _bounded(": ".join(own)) if own else _say("extractor_failed")
+    kind = _type_of(error)
+    failed = _say("extractor_failed")
+    return f"{failed} with {kind}" if kind else failed
+
+
+def _own_words(messages, last=""):
+    """`messages`, outermost first, each without the next's when it repeats it after `: ` (the chain says it next), the
+    last without `last`'s; those left with nothing are left out. `last` itself never is one of them."""
+    own = []
+    for index, message in enumerate(messages):
+        said = messages[index + 1] if index + 1 < len(messages) else last
+        if said and message.endswith(f": {said}"):
+            message = message[: -len(f": {said}")].rstrip()
+        if message:
+            own.append(message)
+    return own
+
+
+def _bounded(text):
+    """`text` when it has at most `_MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an
+    ellipsis, as the Rust SDK cuts a summary. A cut inside a word keeps none of that word: a URL cut before its `@host`
+    would keep credentials no redaction can recognise."""
+    if len(text) <= _MAX_SUMMARY_CHARS:
+        return text
+    end = _MAX_SUMMARY_CHARS
+    while end > 0 and text[end] not in _WHITE_SPACE:
+        end -= 1
+    return f"{text[:end].rstrip(''.join(_WHITE_SPACE))}…"
+
+
+def _well_formed(value):
+    """`value` with every string in it UTF-8 can encode: a lone surrogate (`\\udcff`, from an undecodable byte) is
+    written out as that escape's text, as a summary shows it, rather than losing the report when it is encoded."""
+    if isinstance(value, str):
+        return value.encode("utf-8", "backslashreplace").decode("utf-8")
+    if isinstance(value, dict):
+        return {_well_formed(key): _well_formed(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_well_formed(item) for item in value]
+    return value
+
+
+def _write_stdout(text):
     # UTF-8 whatever the locale's encoding, as `result()` writes the extraction.
-    text = json.dumps(report, ensure_ascii=False, separators=(",", ":"))
     sys.stdout.flush()
     buffer = getattr(sys.stdout, "buffer", None)
     if buffer is not None:
@@ -85,8 +237,86 @@ def fail(summary, first=None):
     else:
         sys.stdout.write(text)
         sys.stdout.flush()
-    stop = "" if summary.endswith((".", "!", "?", ":")) else "."
-    said = f"{summary}{stop} First: {_diagnostic_text(located)}" if located is not None else summary
-    sys.stderr.write(f"error: {said}\n")
-    sys.stderr.flush()
-    raise SystemExit(1)
+
+
+def _report_uncaught(error):
+    """Writes an uncaught exception's failure report, unless stdout already holds its document, and its line on stderr."""
+    summary = _failure_summary(error)
+    with _stdout_lock:
+        if not _extracted:
+            report = {"protocolVersion": PROTOCOL_VERSION, "failure": {"summary": summary}}
+            if _warnings:
+                report["warnings"] = _warnings
+            _write_stdout(json.dumps(_well_formed(report), ensure_ascii=False, separators=(",", ":")))
+            _extracted.append(True)
+    sys.stderr.write(f"error: {summary}\n")
+    _log_subprocess_output(error)
+
+
+def _log_subprocess_output(error):
+    """Writes to stderr, the run's log, what each failed or timed-out subprocess `error` holds captured
+    (`capture_output=True`),
+    which Python's traceback leaves out: the log is where the summary points for the whole error."""
+    visited = set()
+    at = error
+    for _ in range(_MAX_CAUSES):
+        if at is None or id(at) in visited:
+            break
+        visited.add(id(at))
+        try:
+            if issubclass(type(at), (subprocess.CalledProcessError, subprocess.TimeoutExpired)):
+                for name in ("stdout", "stderr"):
+                    # Both keep stdout as `output`.
+                    said = _stored(at, "output" if name == "stdout" else name)
+                    if isinstance(said, bytes):
+                        said = said.decode("utf-8", "replace")
+                    if isinstance(said, str) and said.strip():
+                        sys.stderr.write(f"The failed command's {name}:\n{said.rstrip()}\n")
+            at = _next(at)
+        except BaseException:  # noqa: BLE001 - the log keeps what it could write
+            break
+
+
+def _report_failures():
+    """Makes every exception the extractor doesn't catch a failure report, as `fail()` writes one: its summary is only
+    the SDK's words (`_failure_summary`), with the warnings reported so far, on stdout, and the traceback on stderr, the
+    run's log the summary points to; the
+    extractor then exits as Python does. That includes a `BaseException` such as `KeyboardInterrupt`; Python never hooks
+    `SystemExit`, the extractor's own exit. An exception a worker thread doesn't catch ends the extractor too, with status
+    1, so it can't go on to write a partial extraction. Reading the request from stdin calls it."""
+    if getattr(sys.excepthook, "_projections", False):
+        return
+    shown = sys.excepthook
+    shown_in_thread = threading.excepthook
+
+    def hook(kind, error, traceback):
+        _report_uncaught(error)
+        shown(kind, error, traceback)
+
+    def end(status):
+        # The extractor ends here whatever showing the error did: a hook or stderr that raises can't let it go on.
+        try:
+            sys.stderr.flush()
+        except BaseException:  # noqa: BLE001 - the exit still comes
+            pass
+        os._exit(status)
+
+    def thread_hook(uncaught):
+        if issubclass(uncaught.exc_type, SystemExit):
+            # fail() in a worker ends the extractor with its status, as it would on the main thread.
+            code = uncaught.exc_value.code
+            if code not in (None, 0):
+                # Not while another thread writes stdout's one document: the process would end mid-document.
+                with _stdout_lock:
+                    end(code if isinstance(code, int) else 1)
+            shown_in_thread(uncaught)
+            return
+        try:
+            _report_uncaught(uncaught.exc_value)
+            shown_in_thread(uncaught)
+        finally:
+            end(1)
+
+    hook._projections = True
+    sys.excepthook = hook
+    threading.excepthook = thread_hook

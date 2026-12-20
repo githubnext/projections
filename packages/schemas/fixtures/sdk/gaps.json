@@ -1,7 +1,7 @@
 {
   "version": 0,
   "description": "Per SDK, each conformance case it does not run (<family>/<case>) and why: a case about values its types rule out, or behaviour it does not implement yet. The runner (tools/scripts/sdk-conformance.mjs) fails a gap for a case that no longer exists. ceiling is how many there are: a gap can only be removed, lowering it.",
-  "ceiling": 84,
+  "ceiling": 64,
   "gaps": {
     "go": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a slice",
@@ -63,32 +63,12 @@
       "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a List<string>"
     },
     "python": {
-      "failures/an-error": "The Python SDK reports only fail(); reporting every error is a later change",
-      "failures/an-error-and-its-cause": "The Python SDK reports only fail(); reporting every error is a later change",
-      "failures/an-error-in-three-layers": "The Python SDK reports only fail(); reporting every error is a later change",
-      "failures/an-error-that-says-nothing": "The Python SDK reports only fail(); reporting every error is a later change",
-      "failures/the-warnings-before-an-error": "The Python SDK reports only fail(); reporting every error is a later change",
-      "failures/a-failure-the-extractor-said": "The Python SDK reports only fail(); reporting every error is a later change",
-      "failures/a-failure-the-extractor-said-after-warnings": "The Python SDK reports only fail(); reporting every error is a later change",
-      "failures/a-failed-tool": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-failed-tool-as-a-cause": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-message-that-repeats-a-failed-tool": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-message-that-embeds-a-failed-tool": "The Python SDK's driver runs failed tools in a later change",
       "failures/a-failed-tool-in-a-stage": "The Python SDK's driver runs failed tools in a later change",
-      "failures/failed-tools-held-together": "The Python SDK's driver runs failed tools in a later change",
-      "failures/failed-tools-whose-output-overlaps": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-failed-tool-past-many-errors": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-quote-of-a-failed-tool-past-many-errors": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-message-that-quotes-part-of-what-a-failed-tool-wrote": "The Python SDK's driver runs failed tools in a later change",
       "failures/a-failed-tool-the-sdk-ran-is-named": "The Python SDK's driver runs failed tools in a later change",
       "failures/a-failed-tool-the-sdk-ran-leads-with-its-purpose": "The Python SDK's driver runs failed tools in a later change",
       "failures/a-failed-tool-with-a-purpose-and-messages-shared": "The Python SDK's driver runs failed tools in a later change",
       "failures/a-blank-purpose-is-none": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-tool-the-sdk-ran-that-wrote-too-much": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-command-line-is-never-parsed": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-command-line-given-as-a-list-is-never-parsed": "The Python SDK's driver runs failed tools in a later change",
-      "failures/an-error-and-its-cause-with-messages-shared": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-failed-tool-with-messages-shared": "The Python SDK's driver runs failed tools in a later change"
+      "failures/a-tool-the-sdk-ran-that-wrote-too-much": "The Python SDK has no tool runner, which bounds a tool's stdout"
     },
     "typescript": {
       "failures/a-failed-tool-the-sdk-ran-is-named": "The TypeScript SDK has no tool runner, and a program is named only from one",

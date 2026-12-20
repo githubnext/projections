@@ -1,0 +1,1 @@
+migrations/002_add_notes.sql:1: not a schema statement Projections reads (DO): DO $$ BEGIN

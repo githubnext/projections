@@ -1,0 +1,1 @@
+package.json is not a TypeScript file (.ts, .mts or .cts)

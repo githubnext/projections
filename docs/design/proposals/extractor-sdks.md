@@ -124,6 +124,7 @@ TypeScript (`@githubnext/projections-sdk`, for `typescript-public-api`,
 | `django-migrations`                                                        | `django`                                                | Rust                    | Rust reads migrations                   |
 | `rails-routes`, `rails-schema`                                             | `rails-routing`, `active-record`                        | Rust                    | Rust reads Ruby                         |
 | `phoenix-routes`, `ecto-schema`                                            | `phoenix-routing`, `ecto`                               | Rust                    | Rust reads Elixir                       |
+| `nestjs-routes`                                                            | `nestjs-routing`                                        | Rust                    | Rust reads TypeScript controllers       |
 | `swift-public-api`                                                         | `swift-api`                                             | Rust                    | Rust reads Swift symbol graphs          |
 | `prisma-schema`, `go-orm-schema`                                           | `prisma`, `go-orm`                                      | Rust                    | Rust reads the schema or Go source      |
 | `github-actions-jobs`, `terraform-*` and the other configuration built-ins | see [configuration](#built-ins-that-read-configuration) | Rust                    | Rust reads configuration                |

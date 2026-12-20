@@ -1,0 +1,669 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": "ReportsController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [
+          "AdminGuard"
+        ],
+        "handler": "daily",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [
+          "AuditInterceptor"
+        ],
+        "parameters": [],
+        "params": [],
+        "path": "/api/admin/reports/daily",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "string",
+        "signature": "ReportsController.daily guards [AdminGuard] interceptors [AuditInterceptor]",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 10
+          },
+          "source": "src/admin/reports.controller.ts"
+        }
+      ],
+      "id": "route:/api/admin/reports/daily GET",
+      "kind": "route",
+      "label": "GET /api/admin/reports/daily"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": "ReportsController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [
+          "AdminGuard"
+        ],
+        "handler": "export",
+        "headers": [
+          "Content-Type: text/csv"
+        ],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [
+          "AuditInterceptor"
+        ],
+        "parameters": [],
+        "params": [],
+        "path": "/api/admin/reports/export",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "string",
+        "signature": "ReportsController.export guards [AdminGuard] interceptors [AuditInterceptor] header Content-Type: text/csv",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 16
+          },
+          "source": "src/admin/reports.controller.ts"
+        }
+      ],
+      "id": "route:/api/admin/reports/export GET",
+      "kind": "route",
+      "label": "GET /api/admin/reports/export"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": "EventsController",
+        "decorator": "Sse",
+        "decorators": [],
+        "filters": [],
+        "guards": [],
+        "handler": "orders",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [],
+        "params": [],
+        "path": "/api/events/orders",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "Observable<MessageEvent>",
+        "signature": "EventsController.orders sse",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 7
+          },
+          "source": "src/events/events.controller.ts"
+        }
+      ],
+      "id": "route:/api/events/orders GET",
+      "kind": "route",
+      "label": "GET /api/events/orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": "OrdersController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [
+          "JwtAuthGuard"
+        ],
+        "handler": "findAll",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [
+          "@Query() query: ListOrdersQuery"
+        ],
+        "params": [],
+        "path": "/api/orders",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "Order[]",
+        "signature": "OrdersController.findAll guards [JwtAuthGuard]",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 25
+          },
+          "source": "src/orders/orders.controller.ts"
+        }
+      ],
+      "id": "route:/api/orders GET",
+      "kind": "route",
+      "label": "GET /api/orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": "OrdersController",
+        "decorator": "Post",
+        "decorators": [],
+        "filters": [],
+        "guards": [
+          "JwtAuthGuard"
+        ],
+        "handler": "create",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [
+          "@Body() dto: CreateOrderDto"
+        ],
+        "params": [],
+        "path": "/api/orders",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "Promise<Order>",
+        "signature": "OrdersController.create guards [JwtAuthGuard] status HttpStatus.ACCEPTED",
+        "status": "HttpStatus.ACCEPTED",
+        "verbs": [
+          "POST"
+        ],
+        "versioning": "URI",
+        "versions": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 36
+          },
+          "source": "src/orders/orders.controller.ts"
+        }
+      ],
+      "id": "route:/api/orders POST",
+      "kind": "route",
+      "label": "POST /api/orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": "OrdersController",
+        "decorator": "Delete",
+        "decorators": [
+          "@Roles('admin')"
+        ],
+        "filters": [],
+        "guards": [
+          "JwtAuthGuard"
+        ],
+        "handler": "remove",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [
+          "@Param('id', ParseUUIDPipe) id: string"
+        ],
+        "params": [
+          "id"
+        ],
+        "path": "/api/orders/:id",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "Promise<void>",
+        "signature": "OrdersController.remove guards [JwtAuthGuard] status 204",
+        "status": 204,
+        "verbs": [
+          "DELETE"
+        ],
+        "versioning": "URI",
+        "versions": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 49
+          },
+          "source": "src/orders/orders.controller.ts"
+        }
+      ],
+      "id": "route:/api/orders/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /api/orders/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": "OrdersController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [
+          "JwtAuthGuard"
+        ],
+        "handler": "findOne",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [
+          "@Param('id', ParseUUIDPipe) id: string"
+        ],
+        "params": [
+          "id"
+        ],
+        "path": "/api/orders/:id",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "Order | undefined",
+        "signature": "OrdersController.findOne guards [JwtAuthGuard]",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 30
+          },
+          "source": "src/orders/orders.controller.ts"
+        }
+      ],
+      "id": "route:/api/orders/:id GET",
+      "kind": "route",
+      "label": "GET /api/orders/:id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": "OrdersController",
+        "decorator": "Post",
+        "decorators": [],
+        "filters": [],
+        "guards": [
+          "JwtAuthGuard"
+        ],
+        "handler": "cancel",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [
+          "@Param('id') id: string"
+        ],
+        "params": [
+          "id"
+        ],
+        "path": "/api/orders/:id/cancel",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "Promise<Order>",
+        "signature": "OrdersController.cancel guards [JwtAuthGuard]",
+        "status": null,
+        "verbs": [
+          "POST"
+        ],
+        "versioning": "URI",
+        "versions": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 42
+          },
+          "source": "src/orders/orders.controller.ts"
+        }
+      ],
+      "id": "route:/api/orders/:id/cancel POST",
+      "kind": "route",
+      "label": "POST /api/orders/:id/cancel"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": "CustomersController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [],
+        "handler": "findAll",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [],
+        "params": [],
+        "path": "/api/v1/customers",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "string[]",
+        "signature": "CustomersController.findAll",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": [
+          "1"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 9
+          },
+          "source": "src/customers/customers.controller.ts"
+        }
+      ],
+      "id": "route:/api/v1/customers GET",
+      "kind": "route",
+      "label": "GET /api/v1/customers"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": "CustomersController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [],
+        "handler": "orders",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [
+          "@Param('customerId') customerId: string"
+        ],
+        "params": [
+          "customerId"
+        ],
+        "path": "/api/v1/customers/:customerId/orders",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "string[]",
+        "signature": "CustomersController.orders",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": [
+          "1"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 15
+          },
+          "source": "src/customers/customers.controller.ts"
+        }
+      ],
+      "id": "route:/api/v1/customers/:customerId/orders GET",
+      "kind": "route",
+      "label": "GET /api/v1/customers/:customerId/orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": "CustomersController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [],
+        "handler": "findAll",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [],
+        "params": [],
+        "path": "/api/v1/customers/list",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "string[]",
+        "signature": "CustomersController.findAll",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": [
+          "1"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 9
+          },
+          "source": "src/customers/customers.controller.ts"
+        }
+      ],
+      "id": "route:/api/v1/customers/list GET",
+      "kind": "route",
+      "label": "GET /api/v1/customers/list"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": "CustomersController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [],
+        "handler": "orders",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [
+          "@Param('customerId') customerId: string"
+        ],
+        "params": [
+          "customerId"
+        ],
+        "path": "/api/v2/customers/:customerId/orders",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "string[]",
+        "signature": "CustomersController.orders",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": [
+          "2"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 15
+          },
+          "source": "src/customers/customers.controller.ts"
+        }
+      ],
+      "id": "route:/api/v2/customers/:customerId/orders GET",
+      "kind": "route",
+      "label": "GET /api/v2/customers/:customerId/orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": "HealthController",
+        "decorator": "Get",
+        "decorators": [],
+        "filters": [],
+        "guards": [],
+        "handler": "check",
+        "headers": [],
+        "hosts": [],
+        "inheritedFrom": null,
+        "interceptors": [],
+        "parameters": [],
+        "params": [],
+        "path": "/health",
+        "pipes": [],
+        "redirect": null,
+        "render": null,
+        "returns": "{ status: string }",
+        "signature": "HealthController.check",
+        "status": null,
+        "verbs": [
+          "GET"
+        ],
+        "versioning": "URI",
+        "versions": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "src/health/health.controller.ts"
+        }
+      ],
+      "id": "route:/health GET",
+      "kind": "route",
+      "label": "GET /health"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "bootstraps": [
+          "src/main.ts"
+        ],
+        "globalPrefix": {
+          "exclude": [
+            {
+              "method": null,
+              "path": "health"
+            }
+          ],
+          "prefix": "api"
+        },
+        "modulePaths": null,
+        "root": "",
+        "versioning": {
+          "carrier": null,
+          "defaultVersion": null,
+          "prefix": "v",
+          "type": "URI"
+        }
+      }
+    ],
+    "authority": "NestJS controllers' decorators, read statically by Projections",
+    "controllers": [
+      {
+        "class": "ReportsController",
+        "file": "src/admin/reports.controller.ts"
+      },
+      {
+        "class": "CustomersController",
+        "file": "src/customers/customers.controller.ts"
+      },
+      {
+        "class": "EventsController",
+        "file": "src/events/events.controller.ts"
+      },
+      {
+        "class": "HealthController",
+        "file": "src/health/health.controller.ts"
+      },
+      {
+        "class": "OrdersController",
+        "file": "src/orders/orders.controller.ts"
+      }
+    ],
+    "framework": "nestjs",
+    "limitations": [
+      "The routes the controllers' decorators declare, read statically: a path, version or option given as a constant, a template string with substitutions, a call or a spread isn't evaluated; a handler whose path depends on one is listed as unresolved.",
+      "Every route of an application whose global prefix, versioning or RouterModule paths the source doesn't show (a computed argument, calls that disagree, a call outside every application's directory) is unresolved, never given NestJS's default; inputs.globalPrefix supplies a prefix.",
+      "A controller is a class decorated with @Controller imported from @nestjs/common, with the handlers of the classes it extends, found by name among the files read (a base class elsewhere, or a mixin, is a warning); a handler a nearer class overrides without a decorator is unresolved.",
+      "Every controller read is listed, whether or not a module the application boots imports it; RouterModule.register paths apply to the controllers of the modules they name, matched by class name.",
+      "Each application is a file that calls NestFactory.create; the setGlobalPrefix and enableVersioning calls in its directory configure its controllers' routes. A global prefix's exclusions match `:param` segments and a trailing wildcard, as path-to-regexp does, and no other patterns.",
+      "Controllers are read from TypeScript (.ts, .mts, .cts); one in .tsx or JavaScript is a warning, not read. A file nesting brackets or template literals deeper than 256 is skipped, with a warning.",
+      "Routes added outside controllers (middleware, the HTTP adapter's own routes, a document @nestjs/swagger serves) and GraphQL resolvers, microservice message patterns and WebSocket gateways aren't listed.",
+      "Routes are listed by path, not in the order NestJS registers them; of several request method decorators on one method, the first (outermost) is read, as NestJS applies it last."
+    ],
+    "unresolved": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

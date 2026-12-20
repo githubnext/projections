@@ -15,6 +15,8 @@
   <ItemGroup>
     <!-- The .NET extractors' private facts format, internal source they compile in, as each of them compiles it. -->
     <Compile Include="../../GitHubNext.Projections.Extractors.Dotnet/Facts/**/*.cs" LinkBase="Dotnet/Facts" />
+    <!-- The helper's writer types, which HelperAgreementTests holds to the reader. -->
+    <Compile Include="../../../dotnet-support/helper/FactKinds.cs" Link="Helper/FactKinds.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj" />

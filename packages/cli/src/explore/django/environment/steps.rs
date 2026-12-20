@@ -2,36 +2,24 @@
 //! installs them into.
 
 use crate::environment::Step;
-use std::collections::BTreeSet;
-use std::path::Path;
+use crate::explore::typescript::prepare::shell::command;
 
 mod destination;
-mod effects;
-mod shell;
+mod redirects;
 
 use destination::destination;
-use shell::{REDIRECTS, Shell};
+use redirects::{REDIRECTS, redirected};
 
-/// Whether a prepare step's command installs Python packages: one of its commands runs an installer (uv, pip, Poetry,
-/// Pipenv or PDM) with its install subcommand. A script this can't read installs them when its text names one, so its
-/// need says to set `inputs.python` rather than add a step.
+/// Whether a prepare step may install Python packages: its command runs an installer (uv, pip, Poetry, Pipenv or PDM)
+/// with its install subcommand. A shell script (`sh -c`, `cmd /c`), which explore doesn't read, may install them, so
+/// its need says to set `inputs.python` rather than add a step.
 pub(super) fn installs(run: &[String]) -> bool {
-    let Some(commands) = commands(run) else {
-        let line = run.join(" ");
-        return [
-            "uv sync",
-            "pip install",
-            "pip3 install",
-            "poetry install",
-            "pipenv install",
-            "pipenv sync",
-            "pdm install",
-            "pdm sync",
-        ]
-        .iter()
-        .any(|installer| line.contains(installer));
-    };
-    commands.iter().any(|command| installer(command))
+    opaque(run) || command(run).is_some_and(installer)
+}
+
+/// Whether a step runs a shell script (`sh -c`, `cmd /c`), which explore doesn't read.
+pub(super) fn opaque(run: &[String]) -> bool {
+    !run.is_empty() && command(run).is_none()
 }
 
 /// Whether a command runs an installer with its install subcommand.
@@ -69,31 +57,25 @@ fn is_pip(program: &str) -> bool {
         .is_some_and(|version| version.chars().all(|character| character.is_ascii_digit() || character == '.'))
 }
 
-/// A command's program, its file name without a `.exe` extension, lowercase, and its arguments: the words after any
-/// leading `NAME=value` assignments.
+/// A command's program, the file name of its first word without a `.exe` extension, lowercase, and its arguments. A
+/// leading `NAME=value` is that program too: no shell runs the step to read it as an assignment.
 fn program(command: &[String]) -> Option<(String, &[String])> {
-    let at = command.iter().position(|word| !word.contains('='))?;
-    let name = command[at].rsplit(['/', '\\']).next().unwrap_or(&command[at]).to_ascii_lowercase();
+    let (program, arguments) = command.split_first()?;
+    let name = program.rsplit(['/', '\\']).next().unwrap_or(program).to_ascii_lowercase();
     let name = match name.strip_suffix(".exe") {
         Some(stem) => stem.to_owned(),
         None => name,
     };
-    Some((name, &command[at + 1..]))
+    Some((name, arguments))
 }
 
-/// The virtual environment a prepare step installs into, from the project's root. Its commands are read in order, and
-/// each installer's destination is the one that tool picks: a venv's own `pip` or `python -m pip` installs into that
-/// venv, `uv sync` into `.venv` or its `UV_PROJECT_ENVIRONMENT`, an in-project Poetry or Pipenv into `.venv`, and pip,
-/// `uv pip`, Poetry and Pipenv otherwise into the environment `activate` entered, else (`uv pip`, Poetry, Pipenv) the
-/// `.venv` the step created. None when any installer's destination is ambiguous or they name several, or the script
-/// can't be read, changes directory, runs a command only when another fails or in a pipeline or the background, or
-/// sits outside the project: then the person sets `inputs.python`. `root` is the repository's, where the step's
-/// directory is.
-pub(super) fn venv(step: &Step, root: &Path) -> Option<String> {
-    let commands = commands(&step.run)?;
-    if commands.iter().any(|command| matches!(command[0].as_str(), "cd" | "pushd")) || !sequential(&step.run)? {
-        return None;
-    }
+/// The virtual environment a prepare step installs into, from the project's root, read from its argument list: where
+/// its installer installs by that tool's rules. A venv's own `pip` or `python -m pip` installs into that venv, and
+/// `uv sync` into `.venv`. None when the step runs a shell script (`sh -c`, `cmd /c`), which explore doesn't read, runs
+/// no installer, installs where its tool picks or a setting passed in may move, or sits outside the project: then the
+/// person sets `inputs.python`.
+pub(super) fn venv(step: &Step) -> Option<String> {
+    let command = command(&step.run)?;
     if step
         .environment
         .iter()
@@ -101,22 +83,11 @@ pub(super) fn venv(step: &Step, root: &Path) -> Option<String> {
     {
         return None;
     }
-    // Poetry reads a `poetry.toml` beside the project it finds from its directory, which may keep it from any `.venv`.
-    let directory = root.join(&step.directory);
-    let settings = directory
-        .ancestors()
-        .take_while(|ancestor| ancestor.starts_with(root))
-        .any(|ancestor| ancestor.join("poetry.toml").is_file());
-    let cmd = is_cmd(&step.run);
-    let mut shell = Shell::default();
-    let mut installed = BTreeSet::new();
-    for command in &commands {
-        shell.follow(command, cmd)?;
-        if installer(command) {
-            installed.insert(tidy(&destination(command, &shell, settings)?));
-        }
+    let (program, arguments) = program(command)?;
+    if !installer(command) || redirected(&program, arguments) {
+        return None;
     }
-    let name = (installed.len() == 1).then(|| installed.into_iter().next()).flatten()?;
+    let name = tidy(&destination(command)?);
     // One outside the step's directory (absolute, or above it) isn't found from the project's root.
     if name.starts_with('/') || name.contains(':') || name.split('/').any(|part| part == "..") || name.is_empty() {
         return None;
@@ -135,35 +106,9 @@ pub(super) fn venv(step: &Step, root: &Path) -> Option<String> {
     )
 }
 
-/// Whether a step runs a `cmd /c` script (`cmd`, `cmd.exe` or a path to it).
-fn is_cmd(run: &[String]) -> bool {
-    matches!(run, [shell, flag, _] if program(std::slice::from_ref(shell)).is_some_and(|(name, _)| name == "cmd") && flag.eq_ignore_ascii_case("/c"))
-}
-
-/// Whether every command of a step runs, one after another in its shell: its commands are joined only by `&&`, `;` or
-/// a newline (cmd's `&`). None for a script this can't read.
-fn sequential(run: &[String]) -> Option<bool> {
-    let operators = match run {
-        [_, _, script] if is_cmd(run) => super::cmd::operators(script)?,
-        _ => crate::explore::typescript::prepare::shell::operators(run)?,
-    };
-    let joins = if is_cmd(run) { ["&&", "&"] } else { ["&&", ";"] };
-    Some(operators.iter().all(|operator| joins.contains(&operator.as_str())))
-}
-
 /// A directory's path with `/` separators and without `.` or empty parts, `/`-led when absolute.
 fn tidy(name: &str) -> String {
     let parts: Vec<&str> = name.split(['/', '\\']).filter(|part| !part.is_empty() && *part != ".").collect();
     let lead = if name.starts_with(['/', '\\']) { "/" } else { "" };
     format!("{lead}{}", parts.join("/"))
-}
-
-/// A step's commands, each its words: a `cmd /c` script's (`cmd`, `cmd.exe` or a path to it) as
-/// [`super::cmd::commands`] reads it, or as the shared reader reads a `sh -c` script and any other command. None for a
-/// script this can't read.
-fn commands(run: &[String]) -> Option<Vec<Vec<String>>> {
-    match run {
-        [_, _, script] if is_cmd(run) => super::cmd::commands(script),
-        _ => crate::explore::typescript::prepare::shell::commands(run),
-    }
 }

@@ -96,13 +96,14 @@ pub(super) fn maven(text: &str) -> Vec<&'static str> {
         .collect()
 }
 
-/// A Gradle build's dependency coordinates, outside comments and `exclude` lines: each quoted `group:artifact[:version]`,
+/// A Gradle build's dependency coordinates, outside comments and `exclude` clauses: each quoted `group:artifact[:version]`,
 /// and `group: '...', name: '...'` maps.
 pub(super) fn gradle(text: &str) -> Vec<&'static str> {
     let text = without_line_comments(&without_blocks(text, "/*", "*/"), "//");
     let quoted = |line: &str| -> Vec<String> { line.split(['"', '\'']).skip(1).step_by(2).map(str::to_owned).collect() };
     let mut found = Vec::new();
-    for line in text.lines().filter(|line| !line.contains("exclude")) {
+    // A declaration's inline exclusions follow it: only what comes before `exclude` on a line is declared.
+    for line in text.lines().map(|line| line.split("exclude").next().unwrap_or(line)) {
         let strings = quoted(line);
         if let (Some(group), Some(name)) = (named(line, "group"), named(line, "name")) {
             found.extend(coordinate(&group, &name));
@@ -157,5 +158,7 @@ mod tests {
               implementation group: 'org.mariadb.jdbc', name: 'mariadb-java-client', version: '3'\n\
             }\n";
         assert_eq!(gradle(build), ["mysql", "mysql"]);
+        let inline = "runtimeOnly('org.postgresql:postgresql:42.7.3') { exclude group: 'com.h2database', module: 'h2' }\n";
+        assert_eq!(gradle(inline), ["postgresql"]);
     }
 }

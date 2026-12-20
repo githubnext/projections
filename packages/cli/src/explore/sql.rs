@@ -47,9 +47,10 @@ fn proposed_dialect(definition: &Value, adopted: Option<&Value>, files: &[String
     if named(definition) || adopted.is_some_and(named) {
         return None;
     }
-    // sqlc's `engine` already chooses the dialect the extractor reads its schema in.
+    // The repository's one sqlc configuration chooses the dialect by its `engine`, as the extractor reads it; with
+    // several, the extractor reads none of them, and the manifests still say.
     let sqlc = |file: &&String| ["sqlc.yaml", "sqlc.yml", "sqlc.json"].contains(&file.rsplit('/').next().unwrap_or(file));
-    if files.iter().filter(|file| !ignored(file)).any(|file| sqlc(&file)) {
+    if files.iter().filter(|file| !ignored(file)).filter(sqlc).count() == 1 {
         return None;
     }
     let mut families = BTreeSet::new();
@@ -156,6 +157,13 @@ mod tests {
         // sqlc's engine chooses the dialect.
         let sqlc = ("sqlc.yaml", "version: \"2\"\nsql:\n  - engine: sqlite\n    schema: schema.sql\n");
         assert_eq!(proposed(&[SQL, ("package.json", r#"{"dependencies": {"pg": "8"}}"#), sqlc]), None);
+        let several = [
+            SQL,
+            ("package.json", r#"{"dependencies": {"pg": "8"}}"#),
+            ("api/sqlc.yaml", sqlc.1),
+            ("worker/sqlc.yaml", sqlc.1),
+        ];
+        assert_eq!(proposed(&several), Some("postgresql"));
         // An example application's driver doesn't count.
         let example = ("examples/mysql/package.json", r#"{"dependencies": {"mysql2": "3"}}"#);
         assert_eq!(

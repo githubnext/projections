@@ -209,6 +209,15 @@ missing contracts or an unrecognized ecosystem.
 | A declaration is added | `additive`, unless an ecosystem rule below says adding it breaks | `added` |
 | Only a declaration's attributes (`data.attributes`) change, such as the crate a Rust item is re-exported from | `compatible` | `attributes` |
 | A declaration changes and no rule explains it | `unknown` | `unclassified` |
+| A declaration as its toolchain prints it (`contract.printed`) changes, and no finding beside it is breaking | `unknown` | `printed` |
+
+`contract.printed` is the declaration as the ecosystem's own toolchain prints
+it, such as TypeScript's declaration emit
+([decision 0043](../../.decisions/0043-public-api-fidelity.md)). It makes a
+change the other facts miss visible, as `unknown`, rather than leaving it out.
+It is compared only when both sides have it: an older extraction, or one whose
+extractor doesn't print it, says nothing, and the Engine doesn't count the fact
+appearing or disappearing as a change.
 
 ## Each ecosystem's rules
 

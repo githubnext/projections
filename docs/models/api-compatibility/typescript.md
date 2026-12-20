@@ -26,6 +26,7 @@ Contract (`typescript`):
 | `supertypes` | classes, interfaces | The heritage clauses' types, as `extends` or `implements` |
 | `native.nominalBrand`, `native.staticNominalBrand` | classes | It has private instance (static) members, so TypeScript compares it nominally |
 | `native.members` | namespaces of types | Its exported members' declaration text, so changing one is a contract change no rule explains (`unknown`) |
+| `printed` | all, with the `printed` stage | The declaration as declaration emit prints it: an export's re-export hops, then every declaration merged into it, without the members drawn as entities of their own. The built-in doesn't write it yet |
 
 Every type is shaped as `{text, union: [{text, primitive?, array?}]}` — the
 checker's canonical text plus its union constituents (a single entry for

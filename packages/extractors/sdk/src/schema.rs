@@ -521,6 +521,11 @@ pub mod api {
         /// What an associated type must satisfy, each as the language writes it.
         #[serde(rename = "constraints", default, skip_serializing_if = "Option::is_none")]
         pub constraints: Option<Vec<String>>,
+        /// The declaration as its language's own toolchain prints it (TypeScript's declaration emit), normalized: a
+        /// container's text leaves out the members drawn as declarations of their own. A change only this fact shows is
+        /// still a change, classified `unknown`; a `printed` present on only one side of a comparison is ignored.
+        #[serde(rename = "printed", default, skip_serializing_if = "Option::is_none")]
+        pub printed: Option<String>,
         /// Ecosystem-specific facts, read only by that ecosystem's compatibility rules. Each public API extractor
         /// documents its own.
         #[serde(rename = "native", default, skip_serializing_if = "Option::is_none")]

@@ -447,6 +447,10 @@ ApiContract = TypedDict(
         "supertypes": list["ApiSupertype"],
         # What an associated type must satisfy, each as the language writes it.
         "constraints": list[str],
+        # The declaration as its language's own toolchain prints it (TypeScript's declaration emit), normalized: a
+        # container's text leaves out the members drawn as declarations of their own. A change only this fact shows is
+        # still a change, classified `unknown`; a `printed` present on only one side of a comparison is ignored.
+        "printed": str,
         # Ecosystem-specific facts, read only by that ecosystem's compatibility rules. Each public API extractor
         # documents its own.
         "native": Mapping[str, Any],

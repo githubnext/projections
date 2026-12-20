@@ -234,6 +234,32 @@ cases:
           summary: 'Unknown: Parameter `items` changed from `ReadonlyArray<string>` to `Array<string>`.'
     snapshot: snapshots/typescript-readonly-arrays.json
 
+  - name: TypeScript declarations as their toolchain prints them
+    # `contract.printed` catches what the other facts miss. A change only it shows is
+    # unknown, and so is one beside findings that aren't breaking, since the rules can't
+    # tell which part of the text they explain. Beside a breaking finding it adds nothing,
+    # and on one side only (an older extraction) it says nothing.
+    before: fixtures/typescript-printed-before.json
+    after: fixtures/typescript-printed-after.json
+    expect:
+      metadata:
+        compatibility:
+          counts: {breaking: 1, additive: 0, compatible: 3, unknown: 2}
+      changes:
+        - id: breaks
+          summary: 'Breaking: Its type changed from `string` to `number`; it is both read and written, so it must stay the same.'
+        - id: only
+          summary: "Unknown: Its declaration as its toolchain prints it changed in a way the rules don't classify."
+        - id: beside
+          summary: "Unknown: Its declaration as its toolchain prints it changed in a way the rules don't classify."
+        - id: oneSided
+          summary: 'Compatible: Only the presentation of the signature changed.'
+        - id: dropped
+          summary: 'Compatible: Only the presentation of the signature changed.'
+        - id: same
+          summary: 'Compatible: Is no longer `readonly`.'
+    snapshot: snapshots/typescript-printed.json
+
   - name: Rust parameter names
     # Rust has no named arguments: a rename alone is compatible, as in TypeScript and Go.
     before:

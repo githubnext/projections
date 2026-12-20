@@ -739,16 +739,42 @@ functions:
     variables:
       - name: found
         expression: changed(ecosystem, before, after)
+      - name: facts
+        expression: "changedFacts(facts(before), facts(after)).filter(name, name != 'printed')"
+      - name: printed
+        expression: printedChanged(before, after)
     body: |-
       cond({
-        size(variables.found) > 0: variables.found,
+        size(variables.found) > 0: variables.found + collect({
+          variables.printed && !variables.found.exists(f, f.level == 'breaking'): printedFinding(),
+        }),
         ecosystem == null: [unknown('unclassified',
           "The declaration changed, and no ecosystem's rules apply to classify the change")],
         !hasContract(before) || !hasContract(after): [unknown('unclassified',
           'The declaration changed, and it has no contract facts to classify the change')],
-        size(changedFacts(facts(before), facts(after))) == 0: [presentation(ecosystem, before, after)],
+        size(variables.facts) == 0 && variables.printed: [printedFinding()],
+        size(variables.facts) == 0: [presentation(ecosystem, before, after)],
       }, [unknown('unclassified', template("Its contract changed ({facts}) in a way the rules don't classify",
-        {'facts': codes(changedFacts(facts(before), facts(after)))}))])
+        {'facts': codes(variables.facts)}))])
+  printedChanged:
+    description: >-
+      Whether the declaration as its toolchain prints it (`contract.printed`) changed: both
+      sides have it and it differs. On one side only, an older extraction or one whose
+      extractor leaves its stage out, it says nothing.
+    params: ['before', 'after']
+    variables:
+      - name: old
+        expression: facts(before).?printed.orValue(null)
+      - name: new
+        expression: facts(after).?printed.orValue(null)
+    body: 'variables.old != null && variables.new != null && variables.old != variables.new'
+  printedFinding:
+    description: >-
+      A change only the printed declaration shows, or one beside findings that aren't
+      breaking: the rules can't tell which part of the text a finding explains.
+    params: []
+    body: |-
+      unknown('printed', "Its declaration as its toolchain prints it changed in a way the rules don't classify")
   findings:
     description: The findings for one entity change; an added or removed one has one side.
     params: ['ecosystem', 'change', 'olds', 'news']

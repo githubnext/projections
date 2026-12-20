@@ -1409,6 +1409,35 @@ test('a name shared in one revision is the readable ID in both, so it does not r
   assert.doesNotMatch(row, /<del>ts-api/u, 'no struck-through name')
 })
 
+test('a printed declaration that changed shows the lines it lost and gained, and one printed on one side only shows nothing', () => {
+  const printed = (text, readonly = false) => ({
+    ...declaration('Widget', 'class Widget'),
+    data: {
+      signature: 'class Widget',
+      contract: {
+        declaration: 'class',
+        term: 'class',
+        visibility: 'public',
+        ...(readonly ? {readonly} : {}),
+        ...(text === undefined ? {} : {printed: text}),
+      },
+    },
+  })
+  assert.deepEqual(
+    dataChanges(
+      printed('export { Widget } from "./impl";\nexport declare class Widget {\n}'),
+      printed('export type { Widget } from "./impl";\nexport declare class Widget {\n}'),
+    ),
+    [
+      {path: 'printed', before: 'export { Widget } from "./impl";', after: undefined},
+      {path: 'printed', before: undefined, after: 'export type { Widget } from "./impl";'},
+    ],
+  )
+  assert.deepEqual(dataChanges(printed(undefined), printed('export declare class Widget {\n}', true)), [
+    {path: 'contract.readonly', before: undefined, after: true},
+  ])
+})
+
 test('a modified declaration shows what changed besides its signature', async () => {
   const tool = (description, attributes, signature = 'search(query: string)') => ({
     ...declaration('search', signature),

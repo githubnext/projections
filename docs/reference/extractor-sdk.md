@@ -2318,6 +2318,7 @@ Facts only one ecosystem's rules read are in `native`.
 | `native` | `pub native: Option<Map<String, Value>>` | Ecosystem-specific facts, read only by that ecosystem's compatibility rules. Each public API extractor documents its own. |
 | `non_exhaustive` | `pub non_exhaustive: Option<bool>` | It may gain members without a breaking change, so consumers may not match every variant or name every field in literals and patterns: Rust `#[non_exhaustive]`. |
 | `optional` | `pub optional: Option<bool>` | It may be absent: a TypeScript optional (`?`) member. |
+| `printed` | `pub printed: Option<String>` | The declaration as its language's own toolchain prints it (TypeScript's declaration emit), normalized: a container's text leaves out the members drawn as declarations of their own. A change only this fact shows is still a change, classified `unknown`; a `printed` present on only one side of a comparison is ignored. |
 | `readonly` | `pub readonly: Option<bool>` | Consumers can read it but not assign it: .NET `readonly` fields, TypeScript `readonly` properties, Rust statics that aren't `mut`. |
 | `required` | `pub required: Option<bool>` | Code creating an instance must set it: .NET `required` members. |
 | `sealed` | `pub sealed: Option<bool>` | Consumers can't inherit or implement it: a .NET type that is sealed, static or has no accessible constructor; a Rust trait with a supertrait outside the public API; a Go interface with unexported methods. |

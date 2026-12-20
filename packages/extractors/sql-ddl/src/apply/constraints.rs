@@ -44,9 +44,12 @@ fn order(column: &IndexColumn) -> Option<String> {
     }
 }
 
-/// Whether a name is in `names` more than once.
-fn repeats(names: &[String]) -> bool {
-    names.iter().enumerate().any(|(at, name)| names[..at].contains(name))
+/// Whether a name is in `names` more than once, in any case when `case_insensitive`.
+fn repeats(names: &[String], case_insensitive: bool) -> bool {
+    names
+        .iter()
+        .enumerate()
+        .any(|(at, name)| names[..at].iter().any(|other| same(other, name, case_insensitive)))
 }
 
 /// Adds what `declaration` declares to `table`, the foreign key to `foreign_keys`. A primary key makes its columns
@@ -108,7 +111,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             names.push(name);
         }
         // Options by column can't tell a column listed twice with collations apart: such a list is an expression.
-        if !collations.is_empty() && repeats(&names) {
+        if !collations.is_empty() && repeats(&names, self.dialect.case_insensitive_columns()) {
             return self.index_expression(columns, open);
         }
         let mut data = Map::new();

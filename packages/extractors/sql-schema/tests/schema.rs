@@ -803,17 +803,17 @@ ALTER TABLE t RENAME COLUMN a TO name;\n",
         assert!(data.contains(&expected), "{expected} in {data:?}");
     }
     assert_eq!(dangling(&postgres), Vec::<String>::new());
-    // A column listed twice with collations is an expression.
+    // A column listed twice with collations, in any case where the dialect matches names so, is an expression.
     let (sqlite, _) = extract(
         &[(
             "schema.sql",
-            "CREATE TABLE t (a TEXT);\nCREATE INDEX ix ON t (a COLLATE NOCASE, a COLLATE BINARY);\n",
+            "CREATE TABLE t (a TEXT);\nCREATE INDEX ix ON t (a COLLATE NOCASE, A COLLATE BINARY);\n",
         )],
         json!({"dialect": "sqlite"}),
     );
     let index = &constraint(&sqlite, "t", "ix").unwrap()["data"];
     assert_eq!(
         (&index["expression"], &index["columns"]),
-        (&json!("a COLLATE NOCASE, a COLLATE BINARY"), &json!([]))
+        (&json!("a COLLATE NOCASE, A COLLATE BINARY"), &json!([]))
     );
 }

@@ -76,7 +76,7 @@ const scopeJumps: Record<string, string> = {
   ...Object.fromEntries(
     ['delivery', 'fanout', 'many', 'pipeline', 'release', 'steps', 'wide'].map(id => [`github-actions/${id}`, actionsScopeJump]),
   ),
-  ...Object.fromEntries(['aspire-ordering', 'long-identifiers', 'service-containers'].map(id => [`graph/${id}`, graphScopeJump])),
+  ...Object.fromEntries(['long-identifiers', 'service-containers'].map(id => [`graph/${id}`, graphScopeJump])),
   'graph/large-workspace':
     "Past the graph canvas's entity limit, switching scope draws some cards and relationships at their new places for a frame before the move draws them back where they were; not yet investigated.",
   'database/laravel-helpdesk':
@@ -97,8 +97,11 @@ const unsettledScopeJumps: Record<string, string> = {
       "Switching scope, the schema draws a key's marker, a constraint row, a link or a table at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
     ]),
   ),
-  // Read in some runs only (WebKit in CI passed go-request-flows once; python-uv-workspace failed once, in Linux Chromium).
-  ...Object.fromEntries(['go-request-flows', 'go-request-flows-band', 'python-uv-workspace'].map(id => [`graph/${id}`, graphScopeJump])),
+  // Read in some runs only (WebKit in CI passed go-request-flows once, and aspire-ordering once; python-uv-workspace
+  // failed once, in Linux Chromium).
+  ...Object.fromEntries(
+    ['aspire-ordering', 'go-request-flows', 'go-request-flows-band', 'python-uv-workspace'].map(id => [`graph/${id}`, graphScopeJump]),
+  ),
   'graph/storage-module':
     'Switching scope, the graph canvas draws a rewired relationship (its `:after` link) at its new place at once in the frame it lays out the new scope in, read on a slow machine only (macOS WebKit in CI).',
   // Read in Chromium's phone view in CI only. Until the kit's scope-switch transition fix, which moves the graph

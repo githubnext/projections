@@ -59,7 +59,7 @@ internal static class ProtocolFamily
     }
 
     /// <summary>A case's warning or first error: a message, or a diagnostic's fields.</summary>
-    private static Diagnostic Diagnostic(JsonNode? given) => given switch
+    internal static Diagnostic Diagnostic(JsonNode? given) => given switch
     {
         JsonValue message => message.GetValue<string>(),
         _ => given.Deserialize<Diagnostic>() ?? throw new InvalidOperationException("a diagnostic is null"),

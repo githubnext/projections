@@ -1,6 +1,16 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {alignedItems, alignSequences, lineDiff, removalsFirst, splitLines, wordTokens} from '../dist/presentation.js'
+import {
+  alignedItems,
+  alignSequences,
+  keptShare,
+  lineDiff,
+  passageDiff,
+  removalsFirst,
+  sentenceTokens,
+  splitLines,
+  wordTokens,
+} from '../dist/presentation.js'
 
 /** Steps as a compact string: `=` kept, `-` removed, `+` added, each with its index or indices. */
 const spelled = steps =>
@@ -181,4 +191,113 @@ test('lineDiff compares lines with their terminators, removals first', () => {
   const diff = lineDiff('a\nb\nc\n', 'a\nB\nc')
   assert.equal(diff.minimal, true)
   assert.equal(spelled(diff.steps), '=0.0 -1 -2 +1 +2')
+})
+
+test('sentenceTokens spells its passage and never ends a sentence inside inline code', () => {
+  const passage = 'Call `client.send()` once. Is it done?  Yes!\nThen `a. b` waits.'
+  const sentences = sentenceTokens(passage)
+  assert.deepEqual(sentences, ['Call `client.send()` once. ', 'Is it done?  ', 'Yes!\n', 'Then `a. b` waits.'])
+  assert.equal(sentences.join(''), passage)
+  // An unclosed backtick is literal, so a sentence may end after it.
+  assert.deepEqual(sentenceTokens('Type ` here. Then go.'), ['Type ` here. ', 'Then go.'])
+  // Every line break ends a sentence, a lone carriage return as well as a line feed.
+  for (const lineBreak of ['\n', '\r\n', '\r']) {
+    assert.deepEqual(sentenceTokens(`First line${lineBreak}Second line`), [`First line${lineBreak}`, 'Second line'])
+  }
+})
+
+test("keptShare is the share of the longer side's words kept in order, punctuation aside", () => {
+  assert.equal(keptShare('The cache holds orders.', 'The cache holds orders!'), 1)
+  assert.equal(keptShare('The cache holds orders.', 'The cache holds every order.'), 3 / 5)
+  assert.equal(keptShare('Alpha beta.', 'Gamma delta.'), 0)
+  assert.equal(keptShare('', 'Gamma.'), 0)
+})
+
+/** A passage of `count` numbered sentences, with `edits` replacing some of them by index. */
+const passage = (count, edits = {}) =>
+  Array.from({length: count}, (_, index) => edits[index] ?? `Sentence ${index} stays as it is.`).join(' ')
+
+test('passageDiff draws a change with one sentence of context on each side and counts the rest', () => {
+  const diff = passageDiff(passage(10), passage(10, {5: 'Sentence 5 stays as it was.'}))
+  assert.equal(diff.hunks.length, 1)
+  const [hunk] = diff.hunks
+  assert.equal(hunk.earlier, 4)
+  assert.deepEqual(
+    hunk.parts.map(part => part.op),
+    ['same', 'changed', 'same'],
+  )
+  assert.deepEqual(hunk.parts[0], {op: 'same', before: 'Sentence 4 stays as it is. ', after: 'Sentence 4 stays as it is. '})
+  assert.deepEqual(hunk.parts[1], {
+    op: 'changed',
+    before: 'Sentence 5 stays as it is. ',
+    after: 'Sentence 5 stays as it was. ',
+    rewrite: false,
+  })
+  assert.equal(diff.later, 3)
+})
+
+test('passageDiff keeps changes whose context would meet in one hunk, and counts what lies between others', () => {
+  const near = passageDiff(passage(10), passage(10, {2: 'Two changed.', 4: 'Four changed.'}))
+  assert.equal(near.hunks.length, 1)
+  assert.deepEqual(
+    near.hunks[0].parts.map(part => part.op),
+    ['same', 'changed', 'same', 'changed', 'same'],
+  )
+  const far = passageDiff(passage(12), passage(12, {2: 'Two changed.', 8: 'Eight changed.'}))
+  assert.deepEqual(
+    far.hunks.map(hunk => hunk.earlier),
+    [1, 3],
+  )
+  assert.equal(far.later, 2)
+})
+
+test('passageDiff marks a change that keeps under half the words a rewrite', () => {
+  const before = 'Orders wait in a queue. The worker takes the oldest first and retries twice.'
+  const after = 'Orders wait in a queue. Each region runs its own pool, which scales with demand.'
+  const changed = passageDiff(before, after).hunks[0].parts.find(part => part.op === 'changed')
+  assert.equal(changed.rewrite, true)
+  const light = passageDiff(before, 'Orders wait in a queue. The worker takes the newest first and retries twice.')
+  assert.equal(light.hunks[0].parts.find(part => part.op === 'changed').rewrite, false)
+  // Sentences only added or only removed are never a rewrite.
+  const added = passageDiff(before, `${before} It logs each retry.`)
+  assert.deepEqual(added.hunks[0].parts.at(-1), {op: 'changed', before: '', after: 'It logs each retry.', rewrite: false})
+})
+
+test('keptShare and passageDiff of very long passages stay within the default limits', () => {
+  const words = prefix => Array.from({length: 40_000}, (_, index) => `${prefix}${index}`).join(' ')
+  const started = performance.now()
+  assert.equal(keptShare(`Same start ${words('a')} same end`, `Same start ${words('b')} same end`), 4 / 40_004)
+  const many = count => Array.from({length: count}, (_, index) => `Sentence ${index} stays.`).join(' ')
+  const diff = passageDiff(many(20_000), many(20_000).replace('Sentence 10000 stays.', 'Sentence 10000 moved.'))
+  assert.equal(diff.hunks.length, 1)
+  assert.ok(performance.now() - started < 5000, 'the limits bound the work')
+})
+
+test("passageDiff keeps each side's wording of an unchanged sentence, so both sides rejoin", () => {
+  const [hunk] = passageDiff('One. Two.', 'One.').hunks
+  assert.deepEqual(hunk.parts, [
+    {op: 'same', before: 'One. ', after: 'One.'},
+    {op: 'changed', before: 'Two.', after: '', rewrite: false},
+  ])
+  const side = name => hunk.parts.map(part => part[name]).join('')
+  assert.equal(side('before'), 'One. Two.')
+  assert.equal(side('after'), 'One.')
+})
+
+test('sentenceTokens of a long passage with many code spans stays fast', () => {
+  const coded = Array.from({length: 40_000}, (_, index) => `Call \`step.${index}\` now.`).join(' ')
+  const started = performance.now()
+  assert.equal(sentenceTokens(coded).length, 40_000)
+  assert.ok(performance.now() - started < 1000, 'one pass over the code spans')
+  // A long run of punctuation with no space after it is one sentence, found without backtracking.
+  const dots = `Wait${'.'.repeat(64_000)}then go. On.`
+  assert.deepEqual(sentenceTokens(dots), [`Wait${'.'.repeat(64_000)}then go. `, 'On.'])
+  assert.deepEqual(sentenceTokens('Really?! Yes... fine.'), ['Really?! ', 'Yes... ', 'fine.'])
+  assert.ok(performance.now() - started < 1000, 'linear in the passage')
+})
+
+test('passageDiff of the same passage has no hunks and counts every sentence', () => {
+  assert.deepEqual(passageDiff(passage(3), passage(3)), {hunks: [], later: 3})
+  // A sentence that only gained or lost the space after it is the same sentence.
+  assert.deepEqual(passageDiff('One. Two.', 'One. Two. ').hunks, [])
 })

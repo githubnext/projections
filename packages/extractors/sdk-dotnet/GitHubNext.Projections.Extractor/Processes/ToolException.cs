@@ -41,6 +41,9 @@ public class ToolException : Exception
 /// <summary>A tool that didn't start: it doesn't exist, isn't executable, or its working directory is missing.</summary>
 public sealed class ToolNotStartedException : ToolException
 {
+    /// <summary>What a summary says of one whose tool isn't known.</summary>
+    internal const string Unnamed = "A tool could not start";
+
     /// <summary>A tool that didn't start, for no stated reason.</summary>
     public ToolNotStartedException()
     {
@@ -71,6 +74,9 @@ public sealed class ToolNotStartedException : ToolException
 /// </summary>
 public sealed class ToolFailedException : ToolException
 {
+    /// <summary>What a failure's summary says of one made without the tool's name and exit code.</summary>
+    internal const string Unnamed = "A tool failed";
+
     /// <summary>A failed tool, for no stated reason.</summary>
     public ToolFailedException()
     {
@@ -181,7 +187,11 @@ public sealed class ToolOutputTooLargeException : ToolException
     /// <summary>How much the tool wrote, in bytes, or <see langword="null" /> when that was more than <see cref="Contract.MaxStdout" />.</summary>
     public long? Written { get; }
 
-    private static string Described(string tool, int limit, long? written)
+    /// <summary>What a summary says of one whose tool isn't known.</summary>
+    internal const string Unnamed = "A tool wrote more to stdout than the extraction may read";
+
+    /// <summary>What <paramref name="tool" /> writing <paramref name="written" /> bytes, over <paramref name="limit" />, says.</summary>
+    internal static string Described(string tool, int limit, long? written)
     {
         var max = ToolRunner.Size(Contract.MaxStdout);
         if (written is not { } bytes)

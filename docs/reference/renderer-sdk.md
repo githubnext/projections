@@ -1027,6 +1027,16 @@ isScopeChange(row: Pick<ScopeRow, "correspondence" | "status">): boolean
 
 Whether a row is one of a comparison's changes: its status, or its identity (a rename, split or merge), changed.
 
+### `keptShare`
+
+```ts
+keptShare(before: string, after: string): number
+```
+
+The share of the longer passage's words that both keep, in order (their longest common subsequence of words): 1 for
+the same words, 0 when they share none or either has none. Spaces and punctuation don't count. Passages too far
+apart to compare within `alignSequences`' default limits keep only the words they start and end with.
+
 ### `keyed`
 
 ```ts
@@ -1196,6 +1206,65 @@ ownViewChangeAttribute: "data-projections-own-view-change"
 Marks the root of a subtree that moves itself across a view change, such as a canvas laid out by the renderer: the
 kit's page glide carries the element only as far as the block it sits in moves, and leaves its own move, and what is
 inside it, to the renderer. Spread `ownViewChange` onto it.
+
+### `passageDiff`
+
+```ts
+passageDiff(before: string, after: string, options?: PassageDiffOptions): PassageDiffResult
+```
+
+Two versions of a passage of prose compared sentence by sentence (`sentenceTokens`, aligned by `alignSequences`):
+each run of changed sentences whole, with `context` unchanged sentences on each side of it, in hunks; the unchanged
+sentences between and around them counted rather than drawn. Runs whose context would meet share a hunk, so no count
+is ever 0. Sentences compare without the space after them, so a sentence that only moved to the passage's end is the
+same sentence. A change keeping under `rewriteShare` of the longer side's words is a rewrite (`PassagePart`).
+
+### `PassageDiffOptions`
+
+```ts
+interface PassageDiffOptions
+```
+
+How a passage diff reads: how much context it draws, and where a change becomes a rewrite.
+
+| Member | Signature | Description |
+|---|---|---|
+| `context` | `context?: number` | Unchanged sentences drawn on each side of a change, for context. Defaults to `passageContextSentences`. |
+| `rewriteShare` | `rewriteShare?: number` | The share of the longer side's words a change must keep (`keptShare`) to read word by word; below it, it is a rewrite. Defaults to `passageRewriteShare`. |
+
+### `PassageDiffResult`
+
+```ts
+interface PassageDiffResult
+```
+
+Two versions of a passage compared sentence by sentence (`passageDiff`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `hunks` | `hunks: Array<PassageHunk>` | The changed stretches, in order; none when no sentence changed. |
+| `later` | `later: number` | How many unchanged sentences come after the last hunk, not drawn: every sentence, when none changed. |
+
+### `PassageHunk`
+
+```ts
+interface PassageHunk
+```
+
+A stretch of a passage diff that is drawn: changes, with the unchanged sentences around them for context.
+
+| Member | Signature | Description |
+|---|---|---|
+| `earlier` | `earlier: number` | How many unchanged sentences come between the previous hunk (or the passage's start) and this one, not drawn. |
+| `parts` | `parts: Array<PassagePart>` | The hunk in reading order: its context and any unchanged sentences between its changes, and its changes. |
+
+### `PassagePart`
+
+```ts
+type PassagePart = { after: string; before: string; op: "changed"; rewrite: boolean } | { after: string; before: string; op: "same" }
+```
+
+One part of a passage diff's hunk: unchanged sentences drawn for context, or a change.
 
 ### `phaseProgress`
 
@@ -1646,6 +1715,16 @@ scopeRows(presented: Pick<PresentedChanges, "entities" | "relationships">): Arra
 ```
 
 A presented comparison's rows (`presentComparison`) as `changeContext` reads them.
+
+### `sentenceTokens`
+
+```ts
+sentenceTokens(text: string): Array<string>
+```
+
+Splits a passage of prose into its sentences, each with the space after it, so they spell the passage: a sentence
+ends after `.`, `!` or `?` and a space, or at a line break, never inside inline code (a backtick span, as `Prose`
+reads it), so `` `a.b` `` stays one sentence's.
 
 ### `sharedUnit`
 

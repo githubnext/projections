@@ -20,14 +20,17 @@ public class ExtendTests
     private const string Module = "Fernhollow:Fernhollow.Platform.ModuleAttribute";
     private const string Client = "Fernhollow:Fernhollow.Platform.FernhollowServiceCollectionExtensions::AddFernhollowClient<";
     private const string Channel = "Fernhollow:Fernhollow.Platform.IChannel";
-    private const string Clock = "Fernhollow:Fernhollow.Platform.IClock";
+    private const string ClockService = "Fernhollow:Fernhollow.Platform.IClock";
     private const string ParcelHandler = "Fernhollow:Fernhollow.Shipping.ParcelHandler";
 
-    /// <summary>Each module a handler declares is a <c>module</c> that provides the handler's registrations.</summary>
-    private static readonly Stage<ServicesContext> Modules = new("fernhollow-modules", context =>
+    /// <summary>
+    /// Each module a handler declares with the attribute <paramref name="attribute"/> is a <c>module</c> that provides
+    /// the handler's registrations: the stage's option, which its factory takes.
+    /// </summary>
+    private static Stage<ServicesContext> Modules(string attribute) => new("fernhollow-modules", context =>
     {
         var provided = context.Registered
-            .Select(registered => (registered.Id, Name: context.Model.Type(registered.Registration.Constructed ?? "")?.Attribute(Module)?.Arguments is [var name, ..] ? name.Text : null))
+            .Select(registered => (registered.Id, Name: context.Model.Type(registered.Registration.Constructed ?? "")?.Attribute(attribute)?.Arguments is [var name, ..] ? name.Text : null))
             .Where(each => each.Name is not null)
             .ToList();
         foreach (var (registration, name) in provided)
@@ -39,7 +42,7 @@ public class ExtendTests
     });
 
     /// <summary>Each typed client's factory is an implementation that depends on the shared channel it creates the client over.</summary>
-    private static readonly Stage<ServicesContext> Clients = new("fernhollow-clients", context =>
+    private static Stage<ServicesContext> Clients() => new("fernhollow-clients", context =>
     {
         var factories = context.Registered
             .Where(registered => registered.Registration.Factory?.Binds.StartsWith(Client, StringComparison.Ordinal) == true)
@@ -57,14 +60,14 @@ public class ExtendTests
     });
 
     /// <summary>The host's own service provider supplies the clock, which the collection doesn't hold.</summary>
-    private static readonly Stage<ServicesContext> ClockStage = new("fernhollow-clock", context =>
-        context.Register(Registration.OfType(Clock, "Singleton", "Fernhollow:Fernhollow.Platform.SystemClock")));
+    private static Stage<ServicesContext> Clock() => new("fernhollow-clock", context =>
+        context.Register(Registration.OfType(ClockService, "Singleton", "Fernhollow:Fernhollow.Platform.SystemClock")));
 
     [Fact]
     public void ConventionsComposeOnTheDefaultsAndKeepTheBuiltInsItems()
     {
         var model = Gathered.Fernhollow();
-        var conventions = DotnetDi.Defaults.After(DotnetDi.StageDependencies, Modules, Clients);
+        var conventions = DotnetDi.Defaults().After(DotnetDi.StageDependencies, Modules(Module), Clients());
 
         var composition = Preservation.Compose(() => DotnetDi.Draw(model), () => DotnetDi.Draw(model, conventions));
         var extended = composition.Extraction;
@@ -105,18 +108,18 @@ public class ExtendTests
         Assert.Equal(["channel"], Parameters(DotnetDi.Draw(model)));
         // Registered before the dependencies are drawn, the clock makes the greedier constructor the one the container
         // calls.
-        Assert.Equal(["channel", "clock"], Parameters(DotnetDi.Draw(model, DotnetDi.Defaults.Before(DotnetDi.StageDependencies, ClockStage))));
+        Assert.Equal(["channel", "clock"], Parameters(DotnetDi.Draw(model, DotnetDi.Defaults().Before(DotnetDi.StageDependencies, Clock()))));
         // After them, it is drawn, but the dependencies already are.
-        var after = DotnetDi.Draw(model, DotnetDi.Defaults.After(DotnetDi.StageDependencies, ClockStage));
+        var after = DotnetDi.Draw(model, DotnetDi.Defaults().After(DotnetDi.StageDependencies, Clock()));
         Assert.Equal(["channel"], Parameters(after));
-        Assert.Contains(after.Entities, entity => entity.Id == DotnetDi.ServiceId(Clock, DotnetDi.Unkeyed));
+        Assert.Contains(after.Entities, entity => entity.Id == DotnetDi.ServiceId(ClockService, DotnetDi.Unkeyed));
     }
 
     [Fact]
-    public void StagesAreReplacedAndLeftOutByNameAndReadTheirOwnInputs()
+    public void StagesAreReplacedAndLeftOutByNameAndTakeTheirOptionsFromTheirFactories()
     {
         var model = Gathered.Fernhollow();
-        Assert.False(DotnetDi.Draw(model, DotnetDi.Defaults.Without(DotnetDi.StageLimitations)).Metadata!.ContainsKey(DotnetDi.LimitationsKey));
+        Assert.False(DotnetDi.Draw(model, DotnetDi.Defaults().Without(DotnetDi.StageLimitations)).Metadata!.ContainsKey(DotnetDi.LimitationsKey));
 
         // Only the handlers' registrations, by a registrations stage of the team's own.
         var handlersOnly = new Stage<ServicesContext>(DotnetDi.StageRegistrations, context =>
@@ -126,13 +129,13 @@ public class ExtendTests
                 context.Register(registration);
             }
         });
-        var replaced = DotnetDi.Draw(model, DotnetDi.Defaults.Replace(DotnetDi.StageRegistrations, handlersOnly));
+        var replaced = DotnetDi.Draw(model, DotnetDi.Defaults().Replace(DotnetDi.StageRegistrations, handlersOnly));
         Assert.Equal(2, replaced.Entities.Count(entity => entity.Kind == DotnetDi.ServiceKind));
 
-        // A stage's own inputs come from the definition.
-        string? read = null;
-        var inputs = new Stage<ServicesContext>("inputs", context => read = context.Inputs["moduleAttribute"]?.GetValue<string>());
-        DotnetDi.Draw(model, DotnetDi.Defaults.After(DotnetDi.StageLimitations, inputs), new JsonObject { ["moduleAttribute"] = Module });
-        Assert.Equal(Module, read);
+        // A stage's options are fixed when it is made: an attribute that nothing declares draws no module.
+        var unknown = DotnetDi.Draw(model, DotnetDi.Defaults().After(DotnetDi.StageDependencies, Modules("Fernhollow:Fernhollow.Platform.Unknown")));
+        Assert.DoesNotContain(unknown.Entities, entity => entity.Kind == "module");
+        // Each call of a factory makes a stage of its own.
+        Assert.NotSame(DotnetDi.Registrations(), DotnetDi.Registrations());
     }
 }

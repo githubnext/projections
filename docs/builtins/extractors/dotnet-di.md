@@ -46,9 +46,9 @@ In most projects, you only need to set `project` to point at your application
 project:
 
 - **The .NET 10 runtime.** The extractor's prebuilt program, which composes
-  `DotnetDi.Defaults`, runs on .NET 10 or later, beside the SDK your repository
-  selects: install the .NET 10 runtime alongside your app's SDK (for example
-  with `actions/setup-dotnet` and `dotnet-version: 10.0.x`).
+  `DotnetDi.Defaults()`, runs on .NET 10 or later, beside the SDK your
+  repository selects: install the .NET 10 runtime alongside your app's SDK (for
+  example with `actions/setup-dotnet` and `dotnet-version: 10.0.x`).
   `projections doctor` reports it when it's missing. A pre-exported snapshot
   needs neither.
 - **The project's own build.** It runs `dotnet build` into a scratch directory

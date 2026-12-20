@@ -87,13 +87,13 @@ public class DefaultsTests
         Assert.Single(Relationships(DotnetDi.Draw(Greeter()), DotnetDi.DependsOn));
 
         // A service a stage removes serves no constructor, so the one that asks for it can't be called.
-        var withoutClock = DotnetDi.Defaults.Before(DotnetDi.StageDependencies, new Stage<ServicesContext>("no-clock", context => context.Remove(clock)));
+        var withoutClock = DotnetDi.Defaults().Before(DotnetDi.StageDependencies, new Stage<ServicesContext>("no-clock", context => context.Remove(clock)));
         var extraction = DotnetDi.Draw(Greeter(), withoutClock);
         Assert.Empty(Relationships(extraction, DotnetDi.DependsOn));
         Assert.Equal("""["A:A.Greeter"]""", extraction.Metadata![DotnetDi.UnconstructableImplementations]!.ToJsonString());
 
         // Registered again, it is drawn again, and serves again.
-        var again = DotnetDi.Defaults.Before(DotnetDi.StageImplementations, new Stage<ServicesContext>("clock-again", context =>
+        var again = DotnetDi.Defaults().Before(DotnetDi.StageImplementations, new Stage<ServicesContext>("clock-again", context =>
         {
             context.Remove(clock);
             context.Register(Registration.OfType("A:A.IClock", "Singleton", "A:A.Clock"));
@@ -103,7 +103,7 @@ public class DefaultsTests
         Assert.Contains(extraction.Entities, entity => entity.Id == clock);
 
         // Without the implementations it would draw them from, it draws no dependencies.
-        Assert.Empty(Relationships(DotnetDi.Draw(Greeter(), DotnetDi.Defaults.Without(DotnetDi.StageImplementations)), DotnetDi.DependsOn));
+        Assert.Empty(Relationships(DotnetDi.Draw(Greeter(), DotnetDi.Defaults().Without(DotnetDi.StageImplementations)), DotnetDi.DependsOn));
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public class DefaultsTests
             context.Register(Registration.OfType("A:A.IAudit", "Singleton", "A:A.Audit"));
         });
 
-        var extraction = DotnetDi.Draw(Greeter(), DotnetDi.Defaults.After(DotnetDi.StageRegistrations, skipping));
+        var extraction = DotnetDi.Draw(Greeter(), DotnetDi.Defaults().After(DotnetDi.StageRegistrations, skipping));
 
         Assert.Single(extraction.Entities, entity => entity.Id == DotnetDi.ServiceId("A:A.IAudit", DotnetDi.Unkeyed));
         var link = Assert.Single(extraction.Relationships, relationship => relationship.From == DotnetDi.ServiceId("A:A.IAudit", DotnetDi.Unkeyed));
@@ -141,7 +141,7 @@ public class DefaultsTests
         var early = new Stage<ServicesContext>("early", context =>
             context.Implementation(context.Registered.Single(registered => registered.Registration.Service == "A:A.IClock").Id, "A:A.Clock"));
 
-        var extraction = DotnetDi.Draw(Greeter(), DotnetDi.Defaults.Before(DotnetDi.StageImplementations, early));
+        var extraction = DotnetDi.Draw(Greeter(), DotnetDi.Defaults().Before(DotnetDi.StageImplementations, early));
 
         Assert.Single(extraction.Relationships, relationship => relationship.Kind == DotnetDi.Implements && relationship.To == DotnetDi.ImplementationId("A:A.Clock"));
         Assert.Equal(extraction.Relationships.Count, extraction.Relationships.Select(relationship => relationship.Id).Distinct().Count());
@@ -160,7 +160,7 @@ public class DefaultsTests
             Assert.False(context.Change("missing", label: "x"));
         });
 
-        var extraction = DotnetDi.Draw(Greeter(), DotnetDi.Defaults.After(DotnetDi.StageLimitations, annotate));
+        var extraction = DotnetDi.Draw(Greeter(), DotnetDi.Defaults().After(DotnetDi.StageLimitations, annotate));
 
         var drawn = Assert.Single(extraction.Entities, entity => entity.Id == clock);
         Assert.Equal("The clock", drawn.Label);

@@ -131,7 +131,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 }
 
 /// The built-in's program (`packages/extractors/sdk-dotnet/cmd/dotnet-di`), which composes
-/// `GitHubNext.Projections.Extractors.DotnetServices`'s `DotnetDi.Defaults`. Interim, as the bridge that runs it is
+/// `GitHubNext.Projections.Extractors.DotnetServices`'s `DotnetDi.Defaults()`. Interim, as the bridge that runs it is
 /// (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
 const PROGRAM: &str = "Projections.DotnetDi.dll";
 

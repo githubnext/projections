@@ -8,7 +8,7 @@ namespace GitHubNext.Projections.Extractors.EfCore;
 /// <summary>
 /// The <c>efcore-schema</c> extractor, decomposed: <see cref="ReadModel"/>, which builds the project and reads the
 /// application's EF Core model with the .NET helper, the stages that draw its relational model, and
-/// <see cref="Defaults"/>, which compose them as the built-in does.
+/// <see cref="Defaults()"/>, which compose them as the built-in does.
 /// A team's convention is a stage of its own, added with <see cref="Pipeline{TContext}.Before"/> or
 /// <see cref="Pipeline{TContext}.After"/>, or one of these replaced or left out.
 /// </summary>
@@ -21,25 +21,25 @@ public static class EfCoreSchema
     public const string Schema = "database/v0";
 
     /// <summary>The name of the stage that draws each table.</summary>
-    public const string StageTables = "tables";
+    public const string StageTables = "efcore-schema/tables";
 
     /// <summary>The name of the stage that draws each column, contained by its table.</summary>
-    public const string StageColumns = "columns";
+    public const string StageColumns = "efcore-schema/columns";
 
     /// <summary>The name of the stage that draws each primary and unique key, and the columns it covers.</summary>
-    public const string StageKeys = "keys";
+    public const string StageKeys = "efcore-schema/keys";
 
     /// <summary>The name of the stage that draws each index, and the columns it covers.</summary>
-    public const string StageIndexes = "indexes";
+    public const string StageIndexes = "efcore-schema/indexes";
 
     /// <summary>The name of the stage that draws each check constraint.</summary>
-    public const string StageCheckConstraints = "check-constraints";
+    public const string StageCheckConstraints = "efcore-schema/check-constraints";
 
     /// <summary>The name of the stage that draws each foreign key, a relation between two tables.</summary>
-    public const string StageForeignKeys = "foreign-keys";
+    public const string StageForeignKeys = "efcore-schema/foreign-keys";
 
     /// <summary>The name of the stage that reports what the extraction doesn't represent.</summary>
-    public const string StageLimitations = "limitations";
+    public const string StageLimitations = "efcore-schema/limitations";
 
     /// <summary>What the extraction reads from, and so doesn't represent, in its metadata's limitations.</summary>
     public const string Limitation =
@@ -49,7 +49,7 @@ public static class EfCoreSchema
     public static IReadOnlyList<string> Reserved { get; } = ["table", "edge"];
 
     /// <summary>Draws each table of the model: labelled <c>schema.name</c>, or its name without a schema.</summary>
-    public static Stage<SchemaContext> Tables { get; } = new(StageTables, context =>
+    public static Stage<SchemaContext> Tables() => new(StageTables, context =>
     {
         foreach (var table in context.Model.Tables)
         {
@@ -63,7 +63,7 @@ public static class EfCoreSchema
     });
 
     /// <summary>Draws each column of the model, and its table's <c>contains</c> link to it.</summary>
-    public static Stage<SchemaContext> Columns { get; } = new(StageColumns, context =>
+    public static Stage<SchemaContext> Columns() => new(StageColumns, context =>
     {
         foreach (var column in context.Model.Columns)
         {
@@ -94,7 +94,7 @@ public static class EfCoreSchema
     /// Draws each key of the model, a <c>primary-key</c> or <c>unique-key</c>, with its table's <c>constraint</c> link
     /// to it and its <c>key-column</c> links to the columns it covers.
     /// </summary>
-    public static Stage<SchemaContext> Keys { get; } = new(StageKeys, context =>
+    public static Stage<SchemaContext> Keys() => new(StageKeys, context =>
     {
         foreach (var key in context.Model.Keys)
         {
@@ -114,7 +114,7 @@ public static class EfCoreSchema
     /// Draws each index of the model, with its table's <c>index</c> link to it and its <c>index-column</c> links to the
     /// columns it covers.
     /// </summary>
-    public static Stage<SchemaContext> Indexes { get; } = new(StageIndexes, context =>
+    public static Stage<SchemaContext> Indexes() => new(StageIndexes, context =>
     {
         foreach (var index in context.Model.Indexes)
         {
@@ -134,7 +134,7 @@ public static class EfCoreSchema
     });
 
     /// <summary>Draws each check constraint of the model, with its table's <c>constraint</c> link to it.</summary>
-    public static Stage<SchemaContext> CheckConstraints { get; } = new(StageCheckConstraints, context =>
+    public static Stage<SchemaContext> CheckConstraints() => new(StageCheckConstraints, context =>
     {
         foreach (var check in context.Model.CheckConstraints)
         {
@@ -144,7 +144,7 @@ public static class EfCoreSchema
     });
 
     /// <summary>Draws each foreign key of the model: a <c>relation</c> from its table to the table it refers to.</summary>
-    public static Stage<SchemaContext> ForeignKeys { get; } = new(StageForeignKeys, context =>
+    public static Stage<SchemaContext> ForeignKeys() => new(StageForeignKeys, context =>
     {
         foreach (var foreignKey in context.Model.ForeignKeys)
         {
@@ -167,18 +167,20 @@ public static class EfCoreSchema
     });
 
     /// <summary>Reports <see cref="Limitation"/>.</summary>
-    public static Stage<SchemaContext> Limitations { get; } = new(StageLimitations, context => context.Limitations.Add(Limitation));
-
-    /// <summary>The built-in's stages, in its order: what <c>efcore-schema</c> draws.</summary>
-    public static Pipeline<SchemaContext> Defaults { get; } =
-        new(Tables, Columns, Keys, Indexes, CheckConstraints, ForeignKeys, Limitations);
+    public static Stage<SchemaContext> Limitations() => new(StageLimitations, context => context.Limitations.Add(Limitation));
 
     /// <summary>
-    /// Runs the extractor as a process, with <paramref name="stages"/> (by default <see cref="Defaults"/>):
-    /// <c>return EfCoreSchema.Main(EfCoreSchema.Defaults.After(EfCoreSchema.StageKeys, conventions));</c>. It reads the
+    /// The built-in's stages, in its order: what <c>efcore-schema</c> draws, each made by its factory. None takes options:
+    /// the stages draw the model as it is.
+    /// </summary>
+    public static Pipeline<SchemaContext> Defaults() => new(Tables(), Columns(), Keys(), Indexes(), CheckConstraints(), ForeignKeys(), Limitations());
+
+    /// <summary>
+    /// Runs the extractor as a process, with <paramref name="stages"/> (by default <see cref="Defaults()"/>):
+    /// <c>return EfCoreSchema.Main(EfCoreSchema.Defaults().After(EfCoreSchema.StageKeys, conventions));</c>. It reads the
     /// model (<see cref="ReadModel"/>), runs the stages over it and writes the extraction.
     /// </summary>
-    /// <param name="stages">The stages to run; <see cref="Defaults"/> when null.</param>
+    /// <param name="stages">The stages to run; <see cref="Defaults()"/> when null.</param>
     /// <returns>The process's exit code.</returns>
     public static int Main(Pipeline<SchemaContext>? stages = null) =>
         global::GitHubNext.Projections.Extractor.Extractor.Main(request => Extract(request, stages), keepReceivedJson: true);
@@ -188,7 +190,7 @@ public static class EfCoreSchema
     /// from the model <see cref="ReadModel"/> reads, or the extraction it gives as it is.
     /// </summary>
     /// <param name="request">The extractor request, read keeping its JSON as received.</param>
-    /// <param name="stages">The stages to run; <see cref="Defaults"/> when null.</param>
+    /// <param name="stages">The stages to run; <see cref="Defaults()"/> when null.</param>
     public static Extraction Extract(Request request, Pipeline<SchemaContext>? stages = null)
     {
         var read = ReadModel(request);
@@ -236,13 +238,13 @@ public static class EfCoreSchema
         }
     }
 
-    /// <summary>The extraction <paramref name="stages"/> (by default <see cref="Defaults"/>) draw from <paramref name="model"/>.</summary>
+    /// <summary>The extraction <paramref name="stages"/> (by default <see cref="Defaults()"/>) draw from <paramref name="model"/>.</summary>
     /// <param name="model">The application's EF Core model.</param>
-    /// <param name="stages">The stages to run; <see cref="Defaults"/> when null.</param>
+    /// <param name="stages">The stages to run; <see cref="Defaults()"/> when null.</param>
     public static Extraction Draw(SchemaModel model, Pipeline<SchemaContext>? stages = null)
     {
         var context = new SchemaContext(model);
-        (stages ?? Defaults).Run(context);
+        (stages ?? Defaults()).Run(context);
         return context.ToExtraction();
     }
 

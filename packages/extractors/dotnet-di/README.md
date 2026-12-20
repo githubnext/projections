@@ -18,7 +18,7 @@ adapter contract and validation described in
 [.NET support](../dotnet-support/README.md).
 
 It requires the **.NET 10 runtime** beside the repository's SDK: its program,
-which composes the library's `DotnetDi.Defaults`, runs on it, while the helper
+which composes the library's `DotnetDi.Defaults()`, runs on it, while the helper
 and the application still run on the .NET the repository selects (8 or newer).
 Without it, it fails with a report that names the requirement. A pre-exported
 `inputs.snapshot` needs neither.
@@ -32,7 +32,7 @@ your own composed on top of the built-in. The built-in is a thin composition of
 [`GitHubNext.Projections.Extractors.DotnetServices`](../sdk-dotnet/GitHubNext.Projections.Extractors.DotnetServices/README.md):
 `DotnetDi.ReadModel` reads the application's service collection with the .NET
 helper (each registration, and each type's interfaces, attributes and
-constructors), and `DotnetDi.Defaults` (`dotnet-di/registrations`,
+constructors), and `DotnetDi.Defaults()` (`dotnet-di/registrations`,
 `dotnet-di/implementations`, `dotnet-di/dependencies`, `dotnet-di/limitations`)
 draw the extraction from it. A team's conventions are stages composed on top, in
 a program of their own that calls `DotnetDi.Main(stages)`; it draws every item

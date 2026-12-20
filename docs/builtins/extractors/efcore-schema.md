@@ -37,7 +37,7 @@ For Django use [`django-schema`](django-schema.md), and for Prisma use
 ## What it reads
 
 It needs the **.NET 10 runtime**: its prebuilt program, which composes
-`EfCoreSchema.Defaults`, runs on .NET 10 or later, beside the SDK your
+`EfCoreSchema.Defaults()`, runs on .NET 10 or later, beside the SDK your
 repository selects. Install the .NET 10 runtime alongside your app's SDK (for
 example with `actions/setup-dotnet` and `dotnet-version: 10.0.x`);
 `projections doctor` reports it when it's missing. A pre-exported snapshot needs

@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The dotnet-di built-in's program: DotnetDi.Defaults as an extractor process. It ships prebuilt and
+  <!-- The dotnet-di built-in's program: DotnetDi.Defaults() as an extractor process. It ships prebuilt and
        framework-dependent with the CLI, beside the .NET helper, and the dotnet-di crate runs it with the
        repository's own dotnet (packages/extractors/dotnet-support/scripts/publish.mjs publishes it). -->
   <PropertyGroup>

@@ -8,7 +8,7 @@ namespace GitHubNext.Projections.Extractors.DotnetServices;
 /// <summary>
 /// The <c>dotnet-di</c> extractor, decomposed: <see cref="ReadModel"/>, which builds the project and reads the
 /// application's executed service collection with the .NET helper, the stages that draw the services it registers and
-/// the constructor graph the container composes from them, and <see cref="Defaults"/>, which compose them as the
+/// the constructor graph the container composes from them, and <see cref="Defaults()"/>, which compose them as the
 /// built-in does. A team's convention is a stage of its own, added with <see cref="Pipeline{TContext}.Before"/> or
 /// <see cref="Pipeline{TContext}.After"/>, or one of these replaced or left out: a registration it adds before
 /// <see cref="StageDependencies"/> (<see cref="ServicesContext.Register"/>) serves constructors as the collection's own
@@ -128,7 +128,7 @@ public static class DotnetDi
     ];
 
     /// <summary>Draws each registration of the collection, in order (<see cref="ServicesContext.Register"/>).</summary>
-    public static Stage<ServicesContext> Registrations { get; } = new(StageRegistrations, context =>
+    public static Stage<ServicesContext> Registrations() => new(StageRegistrations, context =>
     {
         foreach (var registration in context.Model.Registrations)
         {
@@ -140,7 +140,7 @@ public static class DotnetDi
     /// Draws the implementation type each drawn type or instance registration binds its service to
     /// (<see cref="ServicesContext.Implementation"/>).
     /// </summary>
-    public static Stage<ServicesContext> Implementations { get; } = new(StageImplementations, context =>
+    public static Stage<ServicesContext> Implementations() => new(StageImplementations, context =>
     {
         var bound = context.Registered
             .Where(registered => registered.Registration is { Binding: TypeBinding or InstanceBinding, Implementation: not null })
@@ -157,7 +157,7 @@ public static class DotnetDi
     /// would call (<see cref="ServicesContext.Constructor"/>, <see cref="ServicesContext.Depend"/>). Those it can't
     /// construct are listed in <c>metadata.unconstructableImplementations</c>.
     /// </summary>
-    public static Stage<ServicesContext> Dependencies { get; } = new(StageDependencies, context =>
+    public static Stage<ServicesContext> Dependencies() => new(StageDependencies, context =>
     {
         var unconstructable = new List<string>();
         foreach (var (id, implementation) in context.Constructed())
@@ -187,18 +187,21 @@ public static class DotnetDi
     });
 
     /// <summary>Says what the extraction always leaves out (<see cref="KnownLimitations"/>), in <c>metadata.limitations</c>.</summary>
-    public static Stage<ServicesContext> Limitations { get; } =
+    public static Stage<ServicesContext> Limitations() =>
         new(StageLimitations, context => context.Metadata[LimitationsKey] = ServicesContext.Strings(KnownLimitations));
 
-    /// <summary>The built-in's stages, in its order: what <c>dotnet-di</c> draws.</summary>
-    public static Pipeline<ServicesContext> Defaults { get; } = new(Registrations, Implementations, Dependencies, Limitations);
+    /// <summary>
+    /// The built-in's stages, in its order: what <c>dotnet-di</c> draws, each made by its factory. None takes options: the
+    /// stages draw the collection as it is.
+    /// </summary>
+    public static Pipeline<ServicesContext> Defaults() => new(Registrations(), Implementations(), Dependencies(), Limitations());
 
     /// <summary>
-    /// Runs the extractor as a process, with <paramref name="stages"/> (by default <see cref="Defaults"/>):
-    /// <c>return DotnetDi.Main(DotnetDi.Defaults.After(DotnetDi.StageDependencies, conventions));</c>. It reads the
+    /// Runs the extractor as a process, with <paramref name="stages"/> (by default <see cref="Defaults()"/>):
+    /// <c>return DotnetDi.Main(DotnetDi.Defaults().After(DotnetDi.StageDependencies, conventions));</c>. It reads the
     /// collection (<see cref="ReadModel"/>), runs the stages over it and writes the extraction.
     /// </summary>
-    /// <param name="stages">The stages to run; <see cref="Defaults"/> when null.</param>
+    /// <param name="stages">The stages to run; <see cref="Defaults()"/> when null.</param>
     /// <returns>The process's exit code.</returns>
     public static int Main(Pipeline<ServicesContext>? stages = null) =>
         global::GitHubNext.Projections.Extractor.Extractor.Main(request => Extract(request, stages), keepReceivedJson: true);
@@ -208,7 +211,7 @@ public static class DotnetDi
     /// from the collection <see cref="ReadModel"/> reads, or the extraction it gives as it is, declaring the vocabulary.
     /// </summary>
     /// <param name="request">The extractor request, read keeping its JSON as received.</param>
-    /// <param name="stages">The stages to run; <see cref="Defaults"/> when null.</param>
+    /// <param name="stages">The stages to run; <see cref="Defaults()"/> when null.</param>
     public static Extraction Extract(Request request, Pipeline<ServicesContext>? stages = null)
     {
         var read = ReadModel(request);
@@ -218,7 +221,7 @@ public static class DotnetDi
             return given;
         }
 
-        return Draw(read.Model!, stages, request.Projection.Definition["inputs"] as JsonObject);
+        return Draw(read.Model!, stages);
     }
 
     /// <summary>
@@ -248,17 +251,13 @@ public static class DotnetDi
     /// <summary>What the extractor reads from the helper; its extraction has no check of its own.</summary>
     private static readonly HelperContract Contract = new(Id, Schema, Composition: true, _ => { });
 
-    /// <summary>
-    /// The extraction <paramref name="stages"/> (by default <see cref="Defaults"/>) draw from <paramref name="model"/>,
-    /// for a definition with <paramref name="inputs"/>.
-    /// </summary>
+    /// <summary>The extraction <paramref name="stages"/> (by default <see cref="Defaults()"/>) draw from <paramref name="model"/>.</summary>
     /// <param name="model">The application's service collection.</param>
-    /// <param name="stages">The stages to run; <see cref="Defaults"/> when null.</param>
-    /// <param name="inputs">The definition's inputs, which an extension's stage may read; none when null.</param>
-    public static Extraction Draw(ServicesModel model, Pipeline<ServicesContext>? stages = null, JsonObject? inputs = null)
+    /// <param name="stages">The stages to run; <see cref="Defaults()"/> when null.</param>
+    public static Extraction Draw(ServicesModel model, Pipeline<ServicesContext>? stages = null)
     {
-        var context = new ServicesContext(model, (JsonObject?)inputs?.DeepClone());
-        (stages ?? Defaults).Run(context);
+        var context = new ServicesContext(model);
+        (stages ?? Defaults()).Run(context);
         return context.ToExtraction();
     }
 

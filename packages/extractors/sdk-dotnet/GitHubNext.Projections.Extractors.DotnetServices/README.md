@@ -33,7 +33,7 @@ extraction it gives as it is. How the helper hands the collection over is the
 extractor's own ([facts](../../../../docs/contracts/facts.md)); the model's
 types are its public API.
 
-`DotnetDi.Defaults` are the extractor's stages, in order:
+`DotnetDi.Defaults()` are the extractor's stages, in order:
 
 | Stage                       | What it draws                                                                                                                                                                           |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -56,14 +56,15 @@ container also injects an empty sequence for an `IEnumerable<T>` nothing serves,
 which this counts as unserved. `DotnetDi.ServiceId`, `ImplementationId` and
 `EdgeId` write the built-in's IDs; items an extension adds use an ID prefix of
 its own, never the built-in's (`service:`, `implementation:`, and `edge:` for
-relationships). A stage reads the definition's `Inputs`, so it can take inputs
-of its own.
+relationships). The context holds data, never settings: a stage with settings
+(the attribute a convention reads, say) takes them from the factory that makes
+it, as each of the built-in's stages is made by its own
+(`DotnetDi.Registrations()` and so on).
 
-`DotnetDi.Draw(model, stages, inputs)` runs the stages and returns the
-extraction. `DotnetDi.Main(stages)` is the whole extractor: it reads the
-collection, runs the stages and writes the extraction. The built-in is
-`DotnetDi.Main()` with `Defaults`
-([`cmd/dotnet-di`](../cmd/dotnet-di/Program.cs)).
+`DotnetDi.Draw(model, stages)` runs the stages and returns the extraction.
+`DotnetDi.Main(stages)` is the whole extractor: it reads the collection, runs
+the stages and writes the extraction. The built-in is `DotnetDi.Main()` with
+`Defaults` ([`cmd/dotnet-di`](../cmd/dotnet-di/Program.cs)).
 
 ## Extending
 
@@ -84,10 +85,10 @@ using GitHubNext.Projections.Extractors.DotnetServices;
 const string Module = "Fernhollow:Fernhollow.Platform.ModuleAttribute";
 const string Client = "Fernhollow:Fernhollow.Platform.FernhollowServiceCollectionExtensions::AddFernhollowClient<";
 
-var modules = new Stage<ServicesContext>("fernhollow-modules", context =>
+static Stage<ServicesContext> Modules(string attribute) => new("fernhollow-modules", context =>
 {
     var provided = context.Registered
-        .Select(registered => (registered.Id, Name: context.Model.Type(registered.Registration.Constructed ?? "")?.Attribute(Module)?.Arguments is [var name, ..] ? name.Text : null))
+        .Select(registered => (registered.Id, Name: context.Model.Type(registered.Registration.Constructed ?? "")?.Attribute(attribute)?.Arguments is [var name, ..] ? name.Text : null))
         .Where(each => each.Name is not null)
         .ToList();
     foreach (var (registration, name) in provided)
@@ -98,7 +99,7 @@ var modules = new Stage<ServicesContext>("fernhollow-modules", context =>
     }
 });
 
-var clients = new Stage<ServicesContext>("fernhollow-clients", context =>
+static Stage<ServicesContext> Clients() => new("fernhollow-clients", context =>
 {
     var factories = context.Registered
         .Where(registered => registered.Registration.Factory?.Binds.StartsWith(Client, StringComparison.Ordinal) == true)
@@ -115,7 +116,7 @@ var clients = new Stage<ServicesContext>("fernhollow-clients", context =>
     }
 });
 
-return DotnetDi.Main(DotnetDi.Defaults.After(DotnetDi.StageDependencies, modules, clients));
+return DotnetDi.Main(DotnetDi.Defaults().After(DotnetDi.StageDependencies, Modules(Module), Clients()));
 ```
 
 Reading isn't a stage: `ReadModel` runs before the pipeline, because a snapshot
@@ -133,7 +134,7 @@ return Extractor.Main(request =>
         return given;
     }
 
-    return DotnetDi.Draw(read.Model!, stages, request.Projection.Definition["inputs"] as JsonObject);
+    return DotnetDi.Draw(read.Model!, stages);
 }, keepReceivedJson: true);
 ```
 

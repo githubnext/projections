@@ -5,8 +5,7 @@ using GitHubNext.Projections.Extractor;
 namespace GitHubNext.Projections.Extractors.DotnetServices;
 
 /// <summary>
-/// What the stages share: the service collection the helper read (<see cref="Model"/>), the definition's inputs, the
-/// registrations drawn so far (<see cref="Registered"/>, in the collection's order), and the extraction's entities,
+/// What the stages share: the service collection the helper read (<see cref="Model"/>), the registrations drawn so far (<see cref="Registered"/>, in the collection's order), and the extraction's entities,
 /// relationships and metadata, with the utilities that draw an item as the built-in does, so an extension's items read
 /// alike.
 /// </summary>
@@ -31,21 +30,19 @@ public sealed class ServicesContext
     /// <summary>The registrations whose key has no stable identity.</summary>
     private readonly SortedSet<string> _unidentified = new(StringComparer.Ordinal);
 
-    /// <summary>A context for <paramref name="model"/>, for a definition with <paramref name="inputs"/>, before any stage runs.</summary>
+    /// <summary>
+    /// A context for <paramref name="model"/>, before any stage runs. It holds data, never settings: a stage that has
+    /// settings takes them from the factory that makes it.
+    /// </summary>
     /// <param name="model">The application's service collection, as <see cref="DotnetDi.ReadModel"/> reads it.</param>
-    /// <param name="inputs">The definition's inputs; none when null.</param>
-    public ServicesContext(ServicesModel model, JsonObject? inputs = null)
+    public ServicesContext(ServicesModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
         Model = model;
-        Inputs = inputs ?? [];
     }
 
     /// <summary>The application's service collection.</summary>
     public ServicesModel Model { get; }
-
-    /// <summary>The definition's <c>inputs</c>, so an extension's stage reads inputs of its own.</summary>
-    public JsonObject Inputs { get; }
 
     /// <summary>The registrations drawn so far, in the order they were drawn.</summary>
     public IReadOnlyList<RegisteredService> Registered => _registered;

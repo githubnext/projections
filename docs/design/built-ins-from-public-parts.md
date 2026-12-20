@@ -117,9 +117,9 @@ its source is its own. `efcore-schema`'s library is
 which loads the application and hands over its EF Core model in a format private
 to the extractor ([facts](../contracts/facts.md)), and its stages draw from the
 model's public types. Its entry is its Rust crate and a C# `Program.cs` that
-composes `EfCoreSchema.Defaults`. `dotnet-di`'s is
+composes `EfCoreSchema.Defaults()`. `dotnet-di`'s is
 `GitHubNext.Projections.Extractors.DotnetServices`, the same way, over the
-application's service collection (`DotnetDi.Defaults`). When a built-in's
+application's service collection (`DotnetDi.Defaults()`). When a built-in's
 library moves to its ecosystem's SDK, the Rust library it replaces is removed in
 the same release, with a migration note.
 

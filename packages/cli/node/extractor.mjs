@@ -4,8 +4,8 @@ import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {AsyncLocalStorage} from 'node:async_hooks'
 import {inspect} from 'node:util'
-import {constants, tmpdir} from 'node:os'
 import {isNativeError} from 'node:util/types'
+import {constants, tmpdir} from 'node:os'
 import {closeSync, fstatSync, lstatSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, writeSync} from 'node:fs'
 import {execFileSync, spawnSync} from 'node:child_process'
 import {join, sep} from 'node:path'
@@ -308,10 +308,10 @@ const MEBIBYTE = KIBIBYTE * KIBIBYTE
 const SHOWN_TOOL_BYTES = 3 * KIBIBYTE
 // src/extractor/scope-glob-nfa.ts
 /** The byte `/`. */
-const SEPARATOR = '/'.charCodeAt(0)
+const SEPARATOR$1 = '/'.charCodeAt(0)
 const ACCEPT = 0
-const isSeparator = byte => byte === SEPARATOR
-const notSeparator = byte => byte !== SEPARATOR
+const isSeparator = byte => byte === SEPARATOR$1
+const notSeparator = byte => byte !== SEPARATOR$1
 const anyByte = () => true
 /**
  * The bytes a class holds, as globset writes it in a byte regular expression: each member's UTF-8 bytes, and a range
@@ -691,9 +691,14 @@ var ToolNotStartedError = class extends ToolError {
     super(`Could not start ${tool}`, tool, `Could not start ${tool}`, options)
   }
 }
+/**
+ * What stopped a process, said after `was stopped by`: `signal`'s name when Node knows it (`SIGKILL`), else `a signal`,
+ * as for one Node can't name (SIGEMT on macOS, a real-time signal on Linux), which it gives as `''`, with no number.
+ */
+const stoppedBy = signal => (typeof signal === 'string' && Object.hasOwn(constants.signals, signal) ? signal : 'a signal')
 /** How `ending` ended, in the SDK's words, after `tool`. */
 const endedWords = (tool, ending) =>
-  ending.exitCode === null ? `${tool} was stopped by ${ending.signal ?? 'a signal'}` : `${tool} exited with exit code ${ending.exitCode}`
+  ending.exitCode === null ? `${tool} was stopped by ${stoppedBy(ending.signal)}` : `${tool} exited with exit code ${ending.exitCode}`
 /** A tool that ran and failed (exited with a status other than 0, or a signal stopped it); its message ends with what it said. */
 var ToolFailedError = class extends ToolError {
   /** Its exit code, or null when a signal stopped it. */
@@ -787,7 +792,7 @@ function toolFailure(thrown) {
   if (!(outputs === true && pid !== void 0 && status !== void 0) && typeof cmd !== 'string' && argv !== true) return void 0
   const ended = typeof status === 'number' ? status : code
   if (typeof ended === 'number' && Number.isSafeInteger(ended)) return `${A_COMMAND} exited with exit code ${ended}`
-  if (typeof signal === 'string' && Object.hasOwn(constants.signals, signal)) return `${A_COMMAND} was stopped by ${signal}`
+  if (typeof signal === 'string') return `${A_COMMAND} was stopped by ${stoppedBy(signal)}`
   return `${A_COMMAND} failed`
 }
 // src/extractor/shared.ts
@@ -929,12 +934,20 @@ function messageOf(thrown) {
     return ''
   }
 }
-/** `message` without its cause's message when it repeats it, alone or after `: `: the chain says it next. */
+/** What may separate a message's own words from its cause's message it repeats: white space and these marks. */
+const SEPARATOR = /[\s:;,-]/u
+/** The separators that end a message's own words. */
+const TRAILING_SEPARATORS = /[\s:;,-]+$/u
+/**
+ * `message` without its cause's message when it ends with it whole, after nothing or a separator (white space, `:`,
+ * `;`, `,` or `-`): the chain says it next. What's left loses its trailing separators, and says nothing when none of it
+ * remains. Words that only end as the cause's message does are the author's own.
+ */
 function ownWords(message, cause) {
   const said = cause === void 0 || cause === null ? '' : messageOf(cause).trim()
-  if (!said) return message
-  if (message === said) return ''
-  return message.endsWith(`: ${said}`) ? message.slice(0, -`: ${said}`.length).trimEnd() : message
+  if (!said || !message.endsWith(said)) return message
+  const before = message.slice(0, -said.length)
+  return before === '' || SEPARATOR.test(before.at(-1) ?? '') ? before.replace(TRAILING_SEPARATORS, '') : message
 }
 /**
  * A failure's summary, in the SDK's words alone: which stages failed (`stageWords`), outermost first, then how a failed

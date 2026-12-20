@@ -41,6 +41,7 @@ type tool struct {
 type wrap struct {
 	Cause     *string `json:"cause"`
 	Same      bool    `json:"same"`
+	Dashed    *string `json:"dashed"`
 	Repeat    *string `json:"repeat"`
 	Embed     *string `json:"embed"`
 	Quote     *string `json:"quote"`
@@ -87,6 +88,8 @@ func wrapped(request *extractor.Request, c failureOf) error {
 			err = errors.Join(append(held, errs...)...)
 		case w.Cause != nil:
 			err = fmt.Errorf("%s: %w", *w.Cause, err)
+		case w.Dashed != nil:
+			err = fmt.Errorf("%s - %w", *w.Dashed, err)
 		case w.Same:
 			err = fmt.Errorf("%w", err)
 		case w.Repeat != nil:

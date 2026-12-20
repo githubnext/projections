@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
 import {mkdtempSync, rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -123,4 +124,28 @@ test("a tool that writes more to stderr than stdout may hold still runs, and onl
 test('a tool a signal stopped says which, by its name', {skip: process.platform === 'win32'}, () => {
   const stopped = thrown(() => requestFor().run(...node("process.kill(process.pid, 'SIGKILL')")))
   assert.equal(failureSummary(stopped, 'sdk'), `${process.execPath} was stopped by SIGKILL`)
+})
+
+/** A signal Node can't name on this platform: SIGEMT on macOS, a real-time signal on Linux. */
+const UNNAMED_SIGNAL: Partial<Record<NodeJS.Platform, number>> = {darwin: 7, linux: 34}
+
+test('a tool a signal Node cannot name stopped says only that a signal did', {skip: UNNAMED_SIGNAL[process.platform] === undefined}, () => {
+  const script = `process.kill(process.pid, ${UNNAMED_SIGNAL[process.platform]})`
+  const stopped = thrown(() => requestFor().run(...node(script)))
+  assert.equal(failureSummary(stopped, 'sdk'), `${process.execPath} was stopped by a signal`)
+  const unnamed = thrown(() => execFileSync(process.execPath, ['-e', script], {stdio: 'pipe'}))
+  assert.equal(failureSummary(unnamed, 'sdk'), 'A command was stopped by a signal')
+})
+
+test("a message that ends with its cause's whole message says only its own words, whatever separates them", () => {
+  const failed = thrown(() => requestFor().run(...node("process.stderr.write('token=s3cr3t\\n'); process.exit(3)")))
+  const message = failed instanceof Error ? failed.message : ''
+  const ended = `${process.execPath} exited with exit code 3`
+  for (const separator of [' - ', '\n', '; ', ' ', ': ']) {
+    assert.equal(failureSummary(new Error(`build failed${separator}${message}`, {cause: failed}), 'messages'), `build failed: ${ended}`)
+  }
+  // Words that only end as a cause's message does are the author's own.
+  assert.equal(failureSummary(new Error('Reading the schema', {cause: new Error('a')}), 'messages'), 'Reading the schema: a')
+  const wroteE = thrown(() => requestFor().run(...node("process.stderr.write('e\\n'); process.exit(3)")))
+  assert.equal(failureSummary(new Error('Reading the schema', {cause: wroteE}), 'messages'), `Reading the schema: ${ended}`)
 })

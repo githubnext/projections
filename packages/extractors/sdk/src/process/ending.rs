@@ -2,7 +2,7 @@
 
 /// How `tool`, which ended as `status` says, ended, in the words every SDK uses: `npm exited with exit code 1`, else
 /// `npm was stopped by SIGKILL` ([`stopped_by`]).
-pub(super) fn ended(tool: &str, status: std::process::ExitStatus) -> String {
+pub(crate) fn ended(tool: &str, status: std::process::ExitStatus) -> String {
     if let Some(code) = status.code() {
         return format!("{tool} exited with exit code {code}");
     }
@@ -19,9 +19,51 @@ pub(super) fn ended(tool: &str, status: std::process::ExitStatus) -> String {
 pub(crate) fn stopped_by(number: i32) -> String {
     SIGNALS
         .iter()
+        .chain(PLATFORM_SIGNALS)
         .find(|(signal, _)| *signal == number)
         .map_or_else(|| format!("signal {number}"), |(_, name)| (*name).to_owned())
 }
+
+/// The signals Darwin and the BSDs name beyond the other Unixes', as Python names them there.
+#[cfg(any(
+    target_os = "macos",
+    target_os = "ios",
+    target_os = "freebsd",
+    target_os = "openbsd",
+    target_os = "netbsd",
+    target_os = "dragonfly"
+))]
+const PLATFORM_SIGNALS: &[(i32, &str)] = &[(libc::SIGEMT, "SIGEMT"), (libc::SIGINFO, "SIGINFO")];
+
+/// The signals Linux names beyond the other Unixes', as Python names them there: SIGSTKFLT everywhere but MIPS and SPARC.
+#[cfg(all(
+    any(target_os = "linux", target_os = "android"),
+    not(any(target_arch = "mips", target_arch = "mips64", target_arch = "sparc", target_arch = "sparc64"))
+))]
+const PLATFORM_SIGNALS: &[(i32, &str)] = &[(libc::SIGPWR, "SIGPWR"), (libc::SIGSTKFLT, "SIGSTKFLT")];
+
+/// The signals Linux names beyond the other Unixes' on MIPS and SPARC, which have no SIGSTKFLT.
+#[cfg(all(
+    any(target_os = "linux", target_os = "android"),
+    any(target_arch = "mips", target_arch = "mips64", target_arch = "sparc", target_arch = "sparc64")
+))]
+const PLATFORM_SIGNALS: &[(i32, &str)] = &[(libc::SIGPWR, "SIGPWR")];
+
+/// No signals beyond the POSIX ones elsewhere.
+#[cfg(all(
+    unix,
+    not(any(
+        target_os = "macos",
+        target_os = "ios",
+        target_os = "freebsd",
+        target_os = "openbsd",
+        target_os = "netbsd",
+        target_os = "dragonfly",
+        target_os = "linux",
+        target_os = "android"
+    ))
+))]
+const PLATFORM_SIGNALS: &[(i32, &str)] = &[];
 
 /// The POSIX signals, by name.
 #[cfg(unix)]
@@ -74,5 +116,16 @@ mod tests {
         assert_eq!(ended("kill -KILL $$"), "/bin/sh was stopped by SIGKILL");
         assert_eq!(ended("kill -USR1 $$"), "/bin/sh was stopped by SIGUSR1");
         assert_eq!(super::stopped_by(200), "signal 200");
+        #[cfg(any(
+            target_os = "macos",
+            target_os = "ios",
+            target_os = "freebsd",
+            target_os = "openbsd",
+            target_os = "netbsd",
+            target_os = "dragonfly"
+        ))]
+        assert_eq!([libc::SIGEMT, libc::SIGINFO].map(super::stopped_by), ["SIGEMT", "SIGINFO"]);
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        assert_eq!(super::stopped_by(libc::SIGPWR), "SIGPWR");
     }
 }

@@ -12,7 +12,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread;
 
-mod ending;
+pub(crate) mod ending;
 
 /// Captured output of a completed tool process.
 #[derive(Debug)]

@@ -81,6 +81,25 @@ public sealed class ProcessesTests
     }
 
     [Theory]
+    [InlineData(" - ")]
+    [InlineData("\n")]
+    [InlineData("; ")]
+    [InlineData(" ")]
+    [InlineData(": ")]
+    public void AMessageThatEndsWithItsCausesWholeMessageSaysOnlyItsOwnWords(string separator)
+    {
+        var failed = Assert.Throws<ToolFailedException>(() => Shell("echo token=s3cr3t 1>&2", "exit 3").Run());
+        var ended = $"{failed.Tool} exited with exit code 3";
+
+        Assert.Equal($"build failed: {ended}", Extractor.Summary(new InvalidOperationException($"build failed{separator}{failed.Message}", failed), Summaries.Messages));
+
+        // Words that only end as a cause's message does are the author's own.
+        Assert.Equal("Reading the schema: a", Extractor.Summary(new InvalidOperationException("Reading the schema", new InvalidOperationException("a")), Summaries.Messages));
+        var wroteE = Assert.Throws<ToolFailedException>(() => Shell("echo e 1>&2", "exit 3").Run());
+        Assert.Equal($"Reading the schema: {ended}", Extractor.Summary(new InvalidOperationException("Reading the schema", wroteE), Summaries.Messages));
+    }
+
+    [Theory]
     [InlineData(Summaries.Sdk)]
     [InlineData(Summaries.Messages)]
     public void APurposeSeveralFailedToolsShareIsSaidOnce(Summaries summaries)

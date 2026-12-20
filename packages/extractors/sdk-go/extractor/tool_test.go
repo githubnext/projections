@@ -249,3 +249,19 @@ func TestAToolAUnixSignalStoppedSaysWhichByName(t *testing.T) {
 		t.Fatalf("summary %q", got)
 	}
 }
+
+func TestAMessageThatEndsWithItsCausesWholeMessageSaysOnlyItsOwnWords(t *testing.T) {
+	needsShell(t)
+	failed := toolErr(t, requestFor(t, nil, true), shell("echo token=s3cr3t >&2; exit 3"))
+	for _, separator := range []string{" - ", "\n", "; ", " ", ": "} {
+		got := failedWith(fmt.Errorf("build failed"+separator+"%w", failed), SummariesMessages).Summary
+		if got != "build failed: /bin/sh exited with exit code 3" {
+			t.Fatalf("with %q: summary %q", separator, got)
+		}
+	}
+	// Only the cause's whole message is cut: a tool that wrote "e" leaves the author's words whole.
+	wroteE := toolErr(t, requestFor(t, nil, true), shell("echo e >&2; exit 3"))
+	if got := failedWith(fmt.Errorf("Reading the schema - %w", wroteE), SummariesMessages).Summary; got != "Reading the schema: /bin/sh exited with exit code 3" {
+		t.Fatalf("summary %q", got)
+	}
+}

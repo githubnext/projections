@@ -171,9 +171,9 @@ test("'messages' summaries share the error's messages, a failed child process st
     thrown = error
   }
   assert.equal(failureSummary(new Error('Cannot fetch', {cause: thrown}), 'messages'), 'Cannot fetch: A command exited with exit code 3')
-  // A signal Node doesn't know is no signal's name.
+  // A signal Node doesn't know is no signal's name: the process was stopped by a signal it can't say.
   const invented = Object.assign(new Error('Command failed'), {output: [null, '', ''], pid: 1, status: null, signal: 'SIGS3CR3T'})
-  assert.equal(failureSummary(invented), 'A command failed')
+  assert.equal(failureSummary(invented), 'A command was stopped by a signal')
 })
 
 test('every copy of the SDK knows stdout holds its one document', async () => {

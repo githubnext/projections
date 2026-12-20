@@ -1,23 +1,23 @@
 //! What a shared summary keeps of a message behind a failed tool: its own words, never the tool's message, which ends
 //! with what the tool wrote.
 
-/// `message` without its cause's message, `next`: nothing when it is that message, and only what comes before it when it
-/// ends with `: ` and it.
+/// The marks besides white space that may separate a message's own words from its cause's message.
+const SEPARATORS: [char; 4] = [':', ';', ',', '-'];
+
+/// `message` without its cause's message, `next`, when it ends with it whole, after nothing or a separator (white space,
+/// `:`, `;`, `,` or `-`): the chain says it next. What's left loses its trailing separators. Words that only end as the
+/// cause's message does are the author's own.
 pub(super) fn own_words(message: String, next: Option<String>) -> String {
     let message = message.trim();
-    let Some(said) = next else {
-        return message.to_owned();
-    };
+    let said = next.unwrap_or_default();
     let said = said.trim();
-    if message == said {
-        return String::new();
+    let separator = |character: char| character.is_whitespace() || SEPARATORS.contains(&character);
+    match message.strip_suffix(said) {
+        Some(before) if !said.is_empty() && before.chars().next_back().is_none_or(separator) => {
+            before.trim_end_matches(separator).to_owned()
+        }
+        _ => message.to_owned(),
     }
-    message
-        .strip_suffix(said)
-        .and_then(|before| before.strip_suffix(": "))
-        .unwrap_or(message)
-        .trim()
-        .to_owned()
 }
 
 /// `message` without `whole`, a failed tool's whole message, which ends with what it wrote: cut back to where it starts, at
@@ -38,6 +38,32 @@ pub(super) fn without(message: &str, whole: &str) -> String {
 #[cfg(test)]
 mod tests {
     use crate::Failed;
+
+    #[test]
+    fn a_message_that_ends_with_its_cause_s_whole_message_says_only_its_own_words() {
+        let failed = || {
+            anyhow::Error::new(crate::Failure {
+                message: "/bin/sh exited with exit code 3".into(),
+                stdout: vec![],
+                stderr: b"token=s3cr3t\n".to_vec(),
+            })
+        };
+        for separator in [" - ", "\n", "; ", " ", ": "] {
+            let error = failed();
+            let whole = error.to_string();
+            let error = error.context(format!("build failed{separator}{whole}"));
+            assert_eq!(
+                Failed::of(&error).summary,
+                "build failed: /bin/sh exited with exit code 3",
+                "{separator:?}"
+            );
+        }
+        // Words that only end as a cause's message does are the author's own.
+        assert_eq!(
+            super::own_words("Reading the schema".into(), Some("a".into())),
+            "Reading the schema"
+        );
+    }
 
     #[test]
     fn a_message_that_holds_a_failed_tool_s_message_shares_none_of_its_text() {

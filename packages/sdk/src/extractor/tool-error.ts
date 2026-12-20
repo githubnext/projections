@@ -3,6 +3,7 @@
 // (.decisions/0034-failure-summaries-are-the-sdks-words.md), led by the purpose the extractor gave the run. The words
 // are kept in one registry for the process, under a registered symbol, as a stage's failure's are (stage-failure.ts):
 // a copy of this module knows them too, and an error can't carry words of its own into it.
+import {constants} from 'node:os'
 import {KIBIBYTE, MEBIBYTE} from './constants.ts'
 import {MAX_STDOUT} from './constants/contract.generated.ts'
 
@@ -107,9 +108,16 @@ export interface ToolEnding {
   readonly said: string
 }
 
+/**
+ * What stopped a process, said after `was stopped by`: `signal`'s name when Node knows it (`SIGKILL`), else `a signal`,
+ * as for one Node can't name (SIGEMT on macOS, a real-time signal on Linux), which it gives as `''`, with no number.
+ */
+export const stoppedBy = (signal: unknown): string =>
+  typeof signal === 'string' && Object.hasOwn(constants.signals, signal) ? signal : 'a signal'
+
 /** How `ending` ended, in the SDK's words, after `tool`. */
 const endedWords = (tool: string, ending: ToolEnding): string =>
-  ending.exitCode === null ? `${tool} was stopped by ${ending.signal ?? 'a signal'}` : `${tool} exited with exit code ${ending.exitCode}`
+  ending.exitCode === null ? `${tool} was stopped by ${stoppedBy(ending.signal)}` : `${tool} exited with exit code ${ending.exitCode}`
 
 /** A tool that ran and failed (exited with a status other than 0, or a signal stopped it); its message ends with what it said. */
 export class ToolFailedError extends ToolError {

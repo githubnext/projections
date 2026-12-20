@@ -128,13 +128,18 @@ func stoppedBy(state *os.ProcessState) string {
 	if !ok || !status.Signaled() {
 		return "a signal"
 	}
-	if name, known := signalNames[status.Signal()]; known {
+	return signalName(status.Signal())
+}
+
+// signalName is signal's name when the platform knows it (SIGKILL), else "signal" and its number.
+func signalName(signal syscall.Signal) string {
+	if name, known := signalNames[signal]; known {
 		return name
 	}
-	if name, known := platformSignals[status.Signal()]; known {
+	if name, known := platformSignals[signal]; known {
 		return name
 	}
-	return fmt.Sprintf("signal %d", int(status.Signal()))
+	return fmt.Sprintf("signal %d", int(signal))
 }
 
 // tooMuch is what tool writing written bytes (-1: more than [MaxStdout]) past limit says.

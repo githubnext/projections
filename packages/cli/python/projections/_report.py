@@ -196,17 +196,30 @@ def _led(purpose, summary):
     return _bounded(f"{purpose} failed: {summary}" if purpose else summary)
 
 
+# What may separate a message's own words from its cause's message it repeats, besides white space.
+_SEPARATORS = ":;,-"
+
+
+def _without_repeat(message, said):
+    """`message` without `said`, its cause's message, when it ends with it whole, after nothing or a separator (white
+    space, `:`, `;`, `,` or `-`): the chain says it next. What's left loses its trailing separators. Words that only end as
+    the cause's message does are the author's own."""
+    if not said or not message.endswith(said):
+        return message
+    before = message[: -len(said)]
+    if before and not (before[-1] in _WHITE_SPACE or before[-1] in _SEPARATORS):
+        return message
+    return before.rstrip(_SEPARATORS + "".join(_WHITE_SPACE))
+
+
 def _own_words(messages, last=""):
-    """`messages`, outermost first, each without the next's when it repeats it whole or after `: ` (the chain says it
-    next: `raise X(str(error)) from error`), the last without `last`'s; those left with nothing are left out. `last`
-    itself never is one of them."""
+    """`messages`, outermost first, each without the next's when it ends with it whole (`_without_repeat`: the chain
+    says it next, as `raise X(str(error)) from error` or `raise X(f"failed - {error}") from error` repeat it), the last
+    without `last`'s; those left with nothing are left out. `last` itself never is one of them."""
     own = []
     for index, message in enumerate(messages):
         said = messages[index + 1] if index + 1 < len(messages) else last
-        if said and message == said:
-            message = ""
-        elif said and message.endswith(f": {said}"):
-            message = message[: -len(f": {said}")].rstrip()
+        message = _without_repeat(message, said)
         if message:
             own.append(message)
     return own

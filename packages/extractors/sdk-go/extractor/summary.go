@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // bounded is text when it has at most maxSummaryChars characters, else at most that many of them followed by an
@@ -109,12 +110,7 @@ func messagesOf(err error, program error) string {
 			next = wrapper.Unwrap()
 		}
 		if next != nil {
-			// A message that is its cause's says nothing of its own; one that ends with it, only what comes before.
-			said := strings.TrimSpace(next.Error())
-			message = strings.TrimSpace(strings.TrimSuffix(message, ": "+said))
-			if message == said {
-				message = ""
-			}
+			message = withoutRepeat(message, strings.TrimSpace(next.Error()))
 		}
 		message = withoutTool(message, program)
 		if message != "" && !slices.Contains(said, message) {
@@ -136,6 +132,26 @@ func led(program error, summary string) string {
 		return summary
 	}
 	return bounded(oneLine(ran.Purpose) + " failed: " + summary)
+}
+
+// separators are the marks besides white space that may separate a message's own words from its cause's message.
+const separators = ":;,-"
+
+// withoutRepeat is message without said, its cause's message, when it ends with it whole, after nothing or a separator
+// (white space, ":", ";", "," or "-"): the chain says it next. What's left loses its trailing separators. Words that only
+// end as the cause's message does are the author's own.
+func withoutRepeat(message, said string) string {
+	before, repeats := strings.CutSuffix(message, said)
+	if said == "" || !repeats {
+		return message
+	}
+	last, _ := utf8.DecodeLastRuneInString(before)
+	if before != "" && !unicode.IsSpace(last) && !strings.ContainsRune(separators, last) {
+		return message
+	}
+	return strings.TrimRightFunc(before, func(character rune) bool {
+		return unicode.IsSpace(character) || strings.ContainsRune(separators, character)
+	})
 }
 
 // withoutTool is message without the whole message of program, a tool [Request.Run] ran, which ends with what it

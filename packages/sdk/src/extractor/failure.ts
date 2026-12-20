@@ -96,12 +96,21 @@ function messageOf(thrown: unknown): string {
   }
 }
 
-/** `message` without its cause's message when it repeats it, alone or after `: `: the chain says it next. */
+/** What may separate a message's own words from its cause's message it repeats: white space and these marks. */
+const SEPARATOR = /[\s:;,-]/u
+/** The separators that end a message's own words. */
+const TRAILING_SEPARATORS = /[\s:;,-]+$/u
+
+/**
+ * `message` without its cause's message when it ends with it whole, after nothing or a separator (white space, `:`,
+ * `;`, `,` or `-`): the chain says it next. What's left loses its trailing separators, and says nothing when none of it
+ * remains. Words that only end as the cause's message does are the author's own.
+ */
 function ownWords(message: string, cause: unknown): string {
   const said = cause === undefined || cause === null ? '' : messageOf(cause).trim()
-  if (!said) return message
-  if (message === said) return ''
-  return message.endsWith(`: ${said}`) ? message.slice(0, -`: ${said}`.length).trimEnd() : message
+  if (!said || !message.endsWith(said)) return message
+  const before = message.slice(0, -said.length)
+  return before === '' || SEPARATOR.test(before.at(-1) ?? '') ? before.replace(TRAILING_SEPARATORS, '') : message
 }
 
 /**

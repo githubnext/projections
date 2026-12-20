@@ -260,25 +260,27 @@ public static class Extractor
     }
 
     /// <summary>
-    /// <paramref name="message"/> without <paramref name="inner"/>'s message when it repeats it, alone or after
-    /// <c>: </c>: the chain says it next.
+    /// <paramref name="message"/> without <paramref name="inner"/>'s message when it ends with it whole, after nothing or a
+    /// separator (white space, <c>:</c>, <c>;</c>, <c>,</c> or <c>-</c>): the chain says it next. What's left loses its
+    /// trailing separators. Words that only end as the inner message does are the author's own.
     /// </summary>
     private static string OwnWords(string message, Exception? inner)
     {
         var said = inner is null ? "" : MessageOf(inner).Trim();
-        if (said.Length == 0)
+        if (said.Length == 0 || !message.EndsWith(said, StringComparison.Ordinal))
         {
             return message;
         }
 
-        if (string.Equals(message, said, StringComparison.Ordinal))
-        {
-            return "";
-        }
-
-        var repeated = ": " + said;
-        return message.EndsWith(repeated, StringComparison.Ordinal) ? message[..^repeated.Length].TrimEnd() : message;
+        var before = message[..^said.Length];
+        return before.Length == 0 || IsSeparator(before[^1]) ? before.TrimEnd().TrimEnd(Separators).TrimEnd() : message;
     }
+
+    /// <summary>The marks besides white space that may separate a message's own words from its cause's message.</summary>
+    private static readonly char[] Separators = [':', ';', ',', '-', ' ', '\t', '\n', '\r'];
+
+    /// <summary>Whether <paramref name="character"/> may end a message's own words before its cause's message.</summary>
+    private static bool IsSeparator(char character) => char.IsWhiteSpace(character) || Separators.Contains(character);
 
     /// <summary>
     /// <paramref name="error"/>'s message; nothing when reading it throws, as an override of <see cref="Exception.Message"/>

@@ -132,6 +132,18 @@ class ToolTest(unittest.TestCase):
             untrusted.run(*python(""))
         self.assertEqual(untrusted.run(*python("print('ok', end='')"), require_trust=False).stdout, "ok")
 
+    def test_a_message_that_ends_with_its_causes_whole_message_says_only_its_own_words(self):
+        script = "import sys; sys.stderr.write('token=s3cr3t\\n'); sys.exit(3)"
+        error = self.failed(request_for(self.root), *python(script))
+        ended = f"{sys.executable} exited with exit code 3"
+        for separator in (" - ", "\n", "; ", " ", ": "):
+            said = summary(caused(f"build failed{separator}{error}", error), "messages")
+            self.assertEqual(said, f"build failed: {ended}")
+        # Words that only end as a cause's message does are the author's own.
+        self.assertEqual(summary(caused("Reading the schema", RuntimeError("a")), "messages"), "Reading the schema: a")
+        wrote_e = self.failed(request_for(self.root), *python("import sys; sys.stderr.write('e\\n'); sys.exit(3)"))
+        self.assertEqual(summary(caused("Reading the schema", wrote_e), "messages"), f"Reading the schema: {ended}")
+
     def test_only_the_end_of_a_tools_stderr_is_kept_from_the_start_of_a_line(self):
         self.assertEqual(_tail(b"one\ntwo\nthree\n", 8), "[earlier output omitted]\nthree\n")
         self.assertEqual(_tail(b"short\n", 8), "short\n")

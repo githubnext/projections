@@ -108,7 +108,7 @@ internal static class FailuresFamily
     }
 
     /// <summary>
-    /// <paramref name="error"/> as a <c>cause</c>, <c>same</c>, <c>repeat</c>, <c>quote</c> or <c>embed</c> wrap raises it; a quote is of
+    /// <paramref name="error"/> as a <c>cause</c>, <c>same</c>, <c>dashed</c>, <c>repeat</c>, <c>quote</c> or <c>embed</c> wrap raises it; a quote is of
     /// what the first tool, <paramref name="tool"/>, wrote, wherever its exception now is.
     /// </summary>
     private static InvalidOperationException Raised(JsonObject wrap, Exception error, ToolException tool)
@@ -116,6 +116,11 @@ internal static class FailuresFamily
         if (wrap["cause"] is JsonValue cause)
         {
             return new InvalidOperationException(cause.GetValue<string>(), error);
+        }
+
+        if (wrap["dashed"] is JsonValue dashed)
+        {
+            return new InvalidOperationException($"{dashed.GetValue<string>()} - {error.Message}", error);
         }
 
         if (wrap["same"] is not null)

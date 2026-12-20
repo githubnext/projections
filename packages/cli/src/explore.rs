@@ -50,6 +50,7 @@ mod python_api;
 mod rust;
 mod scip;
 mod spring;
+mod sql;
 mod steps;
 mod templates;
 mod terraform;

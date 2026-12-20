@@ -52,10 +52,10 @@
     ],
     "warnings": [
       {
+        "message": "The services of the Layer `DatabaseLive` didn't resolve (`unknown`), so the graph leaves out what it provides or requires. TypeScript reported TS2304 here",
         "path": "app.ts",
         "line": 4,
-        "code": "TS2304",
-        "message": "The services of the Layer `DatabaseLive` didn't resolve (`unknown`), so the graph leaves out what it provides or requires. First: Cannot find name 'Database'."
+        "code": "TS2304"
       }
     ]
   }

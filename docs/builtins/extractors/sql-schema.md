@@ -68,6 +68,9 @@ sqlc's `engine` decides, or the syntax the files hold: backticks and
 `AUTOINCREMENT` and `WITHOUT ROWID` SQLite's, `GO` lines, `[bracketed]` names
 and `NVARCHAR` SQL Server's, and `VARCHAR2`, `NUMBER(` and `/` lines Oracle's.
 When the syntax is ambiguous, a diagnostic says which dialect it assumed.
+`projections explore` proposes `dialect` when the application names exactly one
+database: its driver in `package.json`, a `Gemfile`, Python requirements,
+`go.mod`, a Maven or Gradle build or a .NET project, or a Prisma datasource.
 
 It follows each database's rules: PostgreSQL's lower-case and Oracle's
 upper-case unquoted names, names SQL Server and SQLite match in any case, T-SQL

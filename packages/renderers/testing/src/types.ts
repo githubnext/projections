@@ -223,6 +223,22 @@ export type ProbeCall =
   | 'textCuts'
   | 'viewport'
   | 'frameState'
+  | 'motionStart'
+  | 'motionRead'
+  | 'motionFrames'
+  | 'motionStill'
+
+/**
+ * One animation frame of a recording (the probe's `motionStart` and `motionRead`): when it was drawn, ms from the
+ * recording's start, and each item drawn near the view (`data-entity-id`, a repeat of an ID keyed `id#1`, and so on)
+ * by its box on screen, CSS px: `[x, y, width, height]`.
+ */
+export interface MotionFrame {
+  /** When it was drawn, ms from the recording's start. */
+  ms: number
+  /** Each item's box on screen, CSS px: `[x, y, width, height]`, by its key. */
+  items: Record<string, [number, number, number, number]>
+}
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
 export interface EntitySample {
@@ -773,6 +789,7 @@ export type CheckId =
   | 'card-insets'
   | 'header-counts'
   | 'scope-hidden'
+  | 'scope-switch'
   | 'content-top'
   | 'opens-fitted'
   | 'relationships'

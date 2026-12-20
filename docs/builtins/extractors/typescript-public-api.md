@@ -399,9 +399,8 @@ reasons, and **Breaking only** (`breakingOnly` in
 `presentation.rendererOptions`) hides everything else. Counts are exposed in
 `metadata.compatibility` for tools that report on them.
 
-See
-[API compatibility](../../models/api-compatibility.md#typescript-assignability-over-the-checkers-types)
-for the complete rule list.
+See [API compatibility](../../models/api-compatibility/typescript.md) for the
+complete rule list.
 
 ## Start from this definition
 

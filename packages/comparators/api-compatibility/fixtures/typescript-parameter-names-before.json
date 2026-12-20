@@ -1,0 +1,72 @@
+{
+  "protocolVersion": 0,
+  "schema": "api/v0",
+  "metadata": {
+    "ecosystem": "typescript"
+  },
+  "entities": [
+    {
+      "id": "fail",
+      "kind": "export",
+      "label": "fail",
+      "data": {
+        "signature": "fail(status: number): never",
+        "contract": {
+          "declaration": "function",
+          "term": "function",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "status",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "returns": {
+                "text": "never"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "retry",
+      "kind": "export",
+      "label": "retry",
+      "data": {
+        "signature": "retry(attempts: number): void",
+        "contract": {
+          "declaration": "function",
+          "term": "function",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "attempts",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "number"
+                  }
+                }
+              ],
+              "returns": {
+                "text": "void"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "relationships": []
+}

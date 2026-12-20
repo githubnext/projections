@@ -26,6 +26,6 @@ record's compiler-generated members (`Equals`, `ToString`, `Deconstruct`,
 extraction declares `metadata.ecosystem: "dotnet"`. The built-in
 [`api-compatibility` comparator](../../comparators/api-compatibility), which
 explore proposes it with, classifies changes from them; see
-[API compatibility](../../../docs/models/api-compatibility.md#net-apicompats-default-mode-reproduced).
+[API compatibility](../../../docs/models/api-compatibility/dotnet.md).
 `tests/fixtures/compatibility` holds a before and after library whose every
 change the native test classifies.

@@ -214,7 +214,7 @@ compares nominally. The extraction declares `metadata.ecosystem: "typescript"`.
 The built-in
 [`api-compatibility` comparator](../../comparators/api-compatibility), which
 explore proposes it with, classifies changes from them; see
-[API compatibility](../../../docs/models/api-compatibility.md#typescript-assignability-over-the-checkers-types).
+[API compatibility](../../../docs/models/api-compatibility/typescript.md).
 
 The shared TypeScript input contract and runtime requirements (Node.js and the
 repository's own `typescript`) are described in

@@ -804,7 +804,7 @@ end
 - **Rhai is close**, but missing keys are `()` rather than errors, and its
   constants need `global::` inside functions.
 - **Luau needs care for determinism**: every map iteration is sorted by hand,
-  and forgetting to is a nondeterministic extraction, not an error.
+  and forgetting to sort is a nondeterministic extraction, not an error.
 - **Jsonnet and its family need an edits contract**: each stage returns
   `remove`, `add`, `relate` and `warn` lists that core applies. It works, but
   it's a second contract beside the stages, and a later stage in the same script

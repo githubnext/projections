@@ -5,7 +5,7 @@
     "(tools/scripts/check-built-ins/stages.mjs). factories: a stage name without an exported factory that",
     "builds it. options: the definition's inputs read outside the library's options module. Converting a",
     "library removes it here: the lists only shrink, so a new or changed library follows the rules.",
-    "Tracked in the follow-up issue to the openapi and kubernetes conversion (link it here once filed)."
+    "Tracked in https://github.com/githubnext/projections/issues/1494."
   ],
   "factories": [
     "@githubnext/projections-sdk/extractors/effect-di",

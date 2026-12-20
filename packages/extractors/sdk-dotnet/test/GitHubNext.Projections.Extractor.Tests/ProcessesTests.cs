@@ -69,6 +69,17 @@ public sealed class ProcessesTests
         Assert.Equal($"Reading the packages failed: Cannot restore: Could not start {missing}", Extractor.Summary(wrapped, Summaries.Messages));
     }
 
+    [Fact]
+    public void ThePurposeOfTheToolAnAggregateHoldsAfterOtherErrorsLeadsItsSharedSummary()
+    {
+        var missing = Path.Join(Path.GetTempPath(), "projections-no-such-tool");
+        var failed = Assert.Throws<ToolNotStartedException>(() => new ToolCommand(missing) { Purpose = "Reading the packages" }.Run());
+
+        var held = new AggregateException(new InvalidOperationException("padding"), failed);
+
+        Assert.Equal($"Reading the packages failed: Cannot restore: Could not start {missing}", Extractor.Summary(new InvalidOperationException("Cannot restore", held), Summaries.Messages));
+    }
+
     [Theory]
     [InlineData(Summaries.Sdk)]
     [InlineData(Summaries.Messages)]

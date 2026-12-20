@@ -107,8 +107,8 @@ public static class Extractor
     /// </summary>
     internal static string Summary(Exception error, Summaries summaries = Summaries.Sdk)
     {
-        var summary = Unpurposed(error, summaries);
-        if (ToolException.PurposeIn(error) is not { } purpose)
+        var (summary, tool) = Unpurposed(error, summaries);
+        if (tool?.Purpose is not { } purpose)
         {
             return summary;
         }
@@ -116,8 +116,10 @@ public static class Extractor
         return Bounded(WellFormed(string.Create(CultureInfo.InvariantCulture, $"{purpose} failed: {summary}")));
     }
 
-    /// <summary><see cref="Summary"/> without the purpose that leads it.</summary>
-    private static string Unpurposed(Exception error, Summaries summaries)
+    /// <summary>
+    /// <see cref="Summary"/> without the purpose that leads it, and the failed tool it says, whose purpose that is.
+    /// </summary>
+    private static (string Summary, ToolException? Tool) Unpurposed(Exception error, Summaries summaries)
     {
         var stages = new List<string>();
         var said = new List<string>();
@@ -130,7 +132,16 @@ public static class Extractor
             {
                 case ToolException tool:
                     // With messages shared, a tool's error follows the words around it, its own never.
-                    return Bounded(WellFormed(string.Join(": ", [.. summaries == Summaries.Messages ? said : stages, ToolSummary(tool)])));
+                    return (Bounded(WellFormed(string.Join(": ", [.. summaries == Summaries.Messages ? said : stages, ToolSummary(tool)]))), tool);
+                case AggregateException aggregate when summaries == Summaries.Messages && ToolIn(aggregate) is (var held, var whole) && (held is not null || !whole):
+                    // Its message holds each of its exceptions', a tool's output among them: the tool is said instead, and
+                    // none of it past the search's bound, where a tool may be.
+                    if (held is not null)
+                    {
+                        return (Bounded(WellFormed(string.Join(": ", [.. said, ToolSummary(held)]))), held);
+                    }
+
+                    break;
                 case StageFailedException stage:
                     var words = string.Create(CultureInfo.InvariantCulture, $"The stage `{stage.StageName}` failed");
                     if (!stages.Contains(words, StringComparer.Ordinal))
@@ -163,7 +174,7 @@ public static class Extractor
         if (summaries == Summaries.Messages)
         {
             var shared = string.Join(": ", said);
-            return shared.Length == 0 ? Messages.ExtractorFailed : Bounded(WellFormed(shared));
+            return (shared.Length == 0 ? Messages.ExtractorFailed : Bounded(WellFormed(shared)), null);
         }
 
         var failed = Messages.ExtractorFailed;
@@ -174,7 +185,45 @@ public static class Extractor
         }
 
         stages.Add(type is null ? failed : string.Create(CultureInfo.InvariantCulture, $"{failed} with {type}"));
-        return Bounded(WellFormed(string.Join(": ", stages)));
+        return (Bounded(WellFormed(string.Join(": ", stages))), null);
+    }
+
+    /// <summary>
+    /// The first <see cref="ToolException"/> <paramref name="aggregate"/> holds, however deep among its exceptions and
+    /// their inner ones, looking at no more than <see cref="Limits.MaxFailureCauses"/> of them (<see langword="null"/>
+    /// for none), and whether that search saw them all.
+    /// </summary>
+    private static (ToolException? Tool, bool Whole) ToolIn(AggregateException aggregate)
+    {
+        var seen = new HashSet<Exception>(ReferenceEqualityComparer.Instance) { aggregate };
+        var pending = new Queue<Exception>(aggregate.InnerExceptions);
+        while (pending.Count > 0 && seen.Count <= Limits.MaxFailureCauses)
+        {
+            var at = pending.Dequeue();
+            if (!seen.Add(at))
+            {
+                continue;
+            }
+
+            if (at is ToolException tool)
+            {
+                return (tool, true);
+            }
+
+            if (at is AggregateException nested)
+            {
+                foreach (var next in nested.InnerExceptions)
+                {
+                    pending.Enqueue(next);
+                }
+            }
+            else if (at.InnerException is { } inner)
+            {
+                pending.Enqueue(inner);
+            }
+        }
+
+        return (null, pending.Count == 0);
     }
 
     /// <summary>

@@ -42,26 +42,6 @@ public class ToolException : Exception
     /// <see langword="null" /> when it said nothing. A failure's summary leads with it.
     /// </summary>
     public string? Purpose { get; internal set; }
-
-    /// <summary>
-    /// The <see cref="Purpose" /> of the first tool error in <paramref name="error" />'s chain of inner exceptions (an
-    /// <see cref="AggregateException" />'s first), as a failure's summary reads the chain; <see langword="null" /> when
-    /// there's none.
-    /// </summary>
-    internal static string? PurposeIn(Exception error)
-    {
-        var seen = new HashSet<Exception>(ReferenceEqualityComparer.Instance);
-        var at = error;
-        for (var depth = 0; at is not null && depth < Limits.MaxFailureCauses && seen.Add(at); depth++, at = at.InnerException)
-        {
-            if (at is ToolException tool)
-            {
-                return tool.Purpose;
-            }
-        }
-
-        return null;
-    }
 }
 
 /// <summary>A tool that didn't start: it doesn't exist, isn't executable, or its working directory is missing.</summary>

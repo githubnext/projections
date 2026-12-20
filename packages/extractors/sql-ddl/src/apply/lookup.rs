@@ -39,21 +39,29 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         })
     }
 
-    /// Oracle's index named `name` that `schema` owns, on whichever table: one named without its owner is the
-    /// current user's.
+    /// Oracle's index named `name` that `schema` owns, on whichever table. A name without its owner is the current
+    /// user's, or, for a key declared with its table (not one `CREATE INDEX` made), its table's owner's.
     fn owned_index(&self, schema: Option<&str>, name: &str) -> Option<(usize, usize)> {
-        let owned = |table: &Table, written: &str| {
-            let (owner, local) = split(written);
-            let same_owner = match (owner, schema) {
-                (None, None) => true,
-                (Some(a), Some(b)) => self.schema.same(a, b),
-                _ => false,
-            };
-            same_owner && table.same(&unquoted(local), name)
+        let same_schema = |a: Option<&str>| match (a, schema) {
+            (None, None) => true,
+            (Some(a), Some(b)) => self.schema.same(a, b),
+            _ => false,
         };
-        self.schema.tables.iter().enumerate().find_map(|(at, table)| {
-            let named = |c: &Constraint| c.kind != "check" && c.name.as_deref().is_some_and(|n| owned(table, n));
-            table.constraints.iter().position(named).map(|index| (at, index))
-        })
+        // The first index named `name` on any table, of an owner `owned` accepts: its table, it, and the owner it's
+        // named with.
+        let find = |owned: &dyn Fn(&Table, &Constraint, Option<&str>) -> bool| {
+            self.schema.tables.iter().enumerate().find_map(|(at, table)| {
+                let named = |c: &Constraint| {
+                    c.kind != "check"
+                        && c.name.as_deref().is_some_and(|n| {
+                            let (owner, local) = split(n);
+                            owned(table, c, owner) && table.same(&unquoted(local), name)
+                        })
+                };
+                table.constraints.iter().position(named).map(|index| (at, index))
+            })
+        };
+        find(&|_, _, owner| same_schema(owner))
+            .or_else(|| find(&|table, c, owner| owner.is_none() && c.kind != "index" && same_schema(split(&table.name).0)))
     }
 }

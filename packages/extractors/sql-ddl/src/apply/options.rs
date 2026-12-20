@@ -33,14 +33,3 @@ impl ByColumn {
             .collect()
     }
 }
-
-/// `names`, each once, in any case when `case_insensitive`: a key on a column listed twice is a key on that column.
-pub(super) fn once(names: Vec<String>, case_insensitive: bool) -> Vec<String> {
-    let mut unique: Vec<String> = Vec::with_capacity(names.len());
-    for name in names {
-        if !unique.iter().any(|other| same(other, &name, case_insensitive)) {
-            unique.push(name);
-        }
-    }
-    unique
-}

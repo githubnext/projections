@@ -719,7 +719,9 @@ fn an_oracle_index_is_its_owner_s() {
         &[(
             "schema.sql",
             "CREATE TABLE t (a NUMBER, b NUMBER);\nCREATE INDEX s1.ix ON t (a);\nCREATE INDEX s2.ix ON t (b);
-CREATE INDEX ix ON t (a);\nDROP INDEX s2.ix;\nALTER INDEX s1.ix RENAME TO iy;\n",
+CREATE INDEX ix ON t (a);\nDROP INDEX s2.ix;\nALTER INDEX s1.ix RENAME TO iy;
+CREATE INDEX \"ix.part\" ON t (b);\nDROP INDEX \"ix.part\";\nALTER INDEX ix RENAME TO \"ix.whole\";
+CREATE TABLE s1.u (a NUMBER, CONSTRAINT uq UNIQUE (a));\nALTER INDEX s1.uq RENAME TO ux;\n",
         )],
         json!({"dialect": "oracle"}),
     );
@@ -729,7 +731,9 @@ CREATE INDEX ix ON t (a);\nDROP INDEX s2.ix;\nALTER INDEX s1.ix RENAME TO iy;\n"
         .map(|e| e["data"]["databaseName"].as_str().unwrap().to_owned())
         .collect();
     names.sort();
-    assert_eq!(names, ["IX", "S1.IY"]);
+    // A quoted name with a dot in it is one name, unqualified, and a key declared with its table is its table's owner's.
+    assert_eq!(names, ["\"ix.whole\"", "S1.IY"]);
+    assert!(constraint(&oracle, "S1.U", "UX").is_some());
     assert_eq!(oracle["metadata"]["notes"], json!([]));
     assert_eq!(oracle["metadata"]["skippedCount"], 0, "{}", oracle["metadata"]["skipped"]);
 }
@@ -839,6 +843,29 @@ ALTER TABLE t RENAME COLUMN a TO name;\n",
     assert_eq!(tables["column:table%3Ak/a"]["data"]["primaryKey"], true);
     assert_eq!(key["metadata"]["skippedCount"], 0, "{}", key["metadata"]["skipped"]);
     assert_eq!(dangling(&key), Vec::<String>::new());
+    // SQLite's key on a column listed twice is two of its columns: not the rowid, and two to reference.
+    let (twice, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE p (a INTEGER, PRIMARY KEY (a COLLATE BINARY, a DESC));
+CREATE TABLE c (x INTEGER, y INTEGER, FOREIGN KEY (x, y) REFERENCES p);\n",
+        )],
+        json!({"dialect": "sqlite"}),
+    );
+    let tables = entities(&twice);
+    assert_eq!(tables["column:table%3Ap/a"]["data"]["nullable"], true);
+    assert!(
+        tables.contains_key("constraint:table%3Ap/primary-key/%5B%22a%22%5D"),
+        "{:?}",
+        tables.keys()
+    );
+    let key = tables.values().find(|e| e["data"]["type"] == "foreign-key").unwrap();
+    assert_eq!(key["data"]["references"], json!(["a", "a"]));
+    for column in ["x", "y"] {
+        let from = format!("column:table%3Ac/{column}");
+        assert!(related(&twice, "foreign-key", &from, "column:table%3Ap/a"), "{column}");
+    }
+    assert_eq!(dangling(&twice), Vec::<String>::new());
     // A column listed twice with collations, in any case where the dialect matches names so, is an expression.
     let (sqlite, _) = extract(
         &[(

@@ -2,7 +2,7 @@
 //! renames.
 
 use super::Applier;
-use super::options::{ByColumn, once};
+use super::options::ByColumn;
 use super::tables::primary;
 use crate::dialect::Dialect;
 use crate::schema::{Constraint, ForeignKey, Table, same};
@@ -186,9 +186,10 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         let mut data = Map::new();
         let (kind, name, columns) = match constraint {
             TableConstraint::PrimaryKey(key) => {
-                // A column listed twice is still that column, once in the key.
+                // As listed, a column listed twice twice: SQLite's rowid and a foreign key to the table follow every
+                // occurrence. It's drawn once (`model::draw`).
                 let (columns, data) = self.key_columns(&key.columns)?;
-                let mut key_constraint = primary(once(columns, self.dialect.case_insensitive_columns()), origin);
+                let mut key_constraint = primary(columns, origin);
                 key_constraint.name = key.name.as_ref().map(|name| name.value.clone());
                 key_constraint.data = data;
                 return Some(Declaration::PrimaryKey(key_constraint));

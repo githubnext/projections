@@ -17,11 +17,8 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             (schema, Some(unquoted(local).into_owned()))
         });
         let oracle = self.dialect == Dialect::Oracle;
-        // Oracle's index is named with its owner when the statement names one: `s1.ix` and `s2.ix` are two.
-        let name = match (oracle, schema) {
-            (true, Some(_)) => written.clone(),
-            _ => local.clone(),
-        };
+        // Oracle's index is named as written, with its owner when the statement names one: `s1.ix` and `s2.ix` are two.
+        let name = if oracle { written.clone() } else { local.clone() };
         let mut table = self.name(&index.table_name);
         // SQLite qualifies the index, not its table: `CREATE INDEX aux.ix ON t (c)` is on `aux.t`.
         if self.dialect == Dialect::Sqlite && split(&table).0.is_none() {
@@ -166,15 +163,10 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             return false;
         };
         let constraint = &mut self.schema.tables[table].constraints[at];
-        // An Oracle index named with its owner stays its owner's.
-        let owner = constraint
-            .name
-            .as_deref()
-            .and_then(|n| split(n).0)
-            .filter(|_| self.dialect == Dialect::Oracle);
-        constraint.name = Some(match owner {
-            Some(owner) => qualify(Some(owner), &quoted(&to)),
-            None => to,
+        // An Oracle index is named as written, and one named with its owner stays its owner's.
+        constraint.name = Some(match self.dialect {
+            Dialect::Oracle => qualify(constraint.name.as_deref().and_then(|n| split(n).0), &quoted(&to)),
+            _ => to,
         });
         true
     }

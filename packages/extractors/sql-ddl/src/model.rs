@@ -7,12 +7,13 @@
 //! `constraint:<table ID>/<kind>/<name, else expression, else columns>`, with a foreign key's
 //! `constraint:<table ID>/foreign-key/<columns>/<target ID>`. Items an extension adds use prefixes of their own.
 
-use crate::schema::{BY_COLUMN, Column, Constraint, ForeignKey, Identity, Schema, Table};
+use crate::schema::{BY_COLUMN, Column, Constraint, ForeignKey, Identity, Schema, Table, same};
 use crate::values::object;
 use projections_extractor_sdk::database::{self as db, Emitter, Origin, item_id};
 use projections_extractor_sdk::stable;
 use serde_json::{Map, Value, json};
 use sqlparser::ast::{ArrayElemTypeDef, DataType};
+use std::borrow::Cow;
 
 /// The ID of a table, or a view's: `table:<name>`, `view:<name>`.
 pub fn table_id(table: &Table) -> String {
@@ -166,6 +167,25 @@ fn columns_discriminator(item: &Constraint) -> String {
     stable(&json!([item.columns, options]))
 }
 
+/// A primary key with each of its columns once: one listed twice (SQLite's `PRIMARY KEY (a COLLATE NOCASE, a)`) is
+/// a key on that column.
+fn drawn_once(item: &Constraint, case_insensitive: bool) -> Cow<'_, Constraint> {
+    let repeated = |at: usize| {
+        item.columns[..at]
+            .iter()
+            .any(|other| same(other, &item.columns[at], case_insensitive))
+    };
+    if item.kind != "primary-key" || !(0..item.columns.len()).any(repeated) {
+        return Cow::Borrowed(item);
+    }
+    let mut once = item.clone();
+    once.columns = (0..item.columns.len())
+        .filter(|at| !repeated(*at))
+        .map(|at| item.columns[at].clone())
+        .collect();
+    Cow::Owned(once)
+}
+
 /// A foreign key's data, beside its `table`, `type`, `columns`, `target` and `references`: `databaseName`,
 /// `onDelete`, `onUpdate`, and `notValid` and `deferrable` when set.
 pub fn foreign_key_data(key: &ForeignKey) -> Map<String, Value> {
@@ -242,7 +262,8 @@ pub fn draw(schema: &Schema, evidence: &str, emitter: &mut Emitter) {
             }
         }
         for item in &table.constraints {
-            emitter.constraint(card, constraint(item), origin(evidence, &item.origin));
+            let item = drawn_once(item, table.case_insensitive);
+            emitter.constraint(card, constraint(&item), origin(evidence, &item.origin));
         }
     }
     for key in &schema.foreign_keys {

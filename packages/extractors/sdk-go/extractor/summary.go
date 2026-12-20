@@ -76,10 +76,10 @@ func failedWith(err error, summaries Summaries) (failed *Failed) {
 	}
 	program, _ := held(err, isProgram)
 	if summaries == SummariesMessages {
-		return &Failed{Summary: messagesOf(err, program)}
+		return &Failed{Summary: led(program, messagesOf(err, program))}
 	}
 	if program != nil {
-		return &Failed{Summary: ended(program)}
+		return &Failed{Summary: led(program, ended(program))}
 	}
 	if kind := typeOf(err); kind != "" {
 		return &Failed{Summary: messageExtractorFailed + " with " + kind}
@@ -122,8 +122,21 @@ func messagesOf(err error, program error) string {
 	return ended(program)
 }
 
-// ended is how program, an error [isProgram] holds, ended.
+// led is summary led by the purpose of program, a tool [Request.Run] ran, when it has one: the author's words for what
+// the extractor was doing, cut as [bounded] cuts a summary.
+func led(program error, summary string) string {
+	ran, ok := program.(*ToolError)
+	if !ok || oneLine(ran.Purpose) == "" {
+		return summary
+	}
+	return bounded(oneLine(ran.Purpose) + " failed: " + summary)
+}
+
+// ended is how program, an error [isProgram] holds, ended: for a tool [Request.Run] ran, which tool and how.
 func ended(program error) string {
+	if ran, ok := program.(*ToolError); ok {
+		return ran.Summary()
+	}
 	exited, ok := program.(*exec.ExitError)
 	if !ok {
 		return commandFailed

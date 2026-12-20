@@ -110,7 +110,16 @@ class _Group(Exception):
 
 
 def _tool_error(tool):
-    """The error a failures case's tool ends with, as Python runs a program: `CalledProcessError`."""
+    """The error a failures case's tool ends with: as the SDK's runner raises it, given its purpose, with `runner`; else
+    as Python runs a program, `CalledProcessError`."""
+    import projections
+
+    if tool.get("runner"):
+        try:
+            projections.request.run(tool["command"][0], tool["command"][1:], purpose=tool.get("purpose"))
+        except projections.ToolError as error:
+            return error
+        raise AssertionError(f"the tool {tool!r} succeeded")
     try:
         if "command" in tool:
             subprocess.run(tool["command"], capture_output=True, check=True)

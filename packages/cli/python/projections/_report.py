@@ -11,7 +11,7 @@ import threading
 from collections.abc import Mapping
 
 from ._contract import MAX_WARNINGS, PROTOCOL_VERSION
-from ._failed_tools import _next, _stored, _tool_failure
+from ._failed_tools import _next, _stored, _tool_failure, _tool_purpose
 from ._messages import _described, _quoted, _say
 
 _warnings = []
@@ -170,10 +170,11 @@ def _failure_summary(error):
         visited.add(id(at))
         said = _tool_failure(at)
         if said:
+            # The purpose a tool's run was given leads either way.
             if _SUMMARIES[0] != "messages":
-                return _bounded(said)
+                return _led(_tool_purpose(at), said)
             # With messages shared, a failed subprocess follows the words around it, its own message never.
-            return _bounded(": ".join([*_own_words(messages, _message_of(at)), said]))
+            return _led(_tool_purpose(at), ": ".join([*_own_words(messages, _message_of(at)), said]))
         # An exception's text is asked for only when it may be shared: a `__str__` can write or wait.
         message = _message_of(at) if _SUMMARIES[0] == "messages" else ""
         if message and message not in messages:
@@ -188,6 +189,11 @@ def _failure_summary(error):
     kind = _type_of(error)
     failed = _say("extractor_failed")
     return f"{failed} with {kind}" if kind else failed
+
+
+def _led(purpose, summary):
+    """`summary` led by `purpose`, the author's words for what the extractor was doing, when there is one; bounded."""
+    return _bounded(f"{purpose} failed: {summary}" if purpose else summary)
 
 
 def _own_words(messages, last=""):

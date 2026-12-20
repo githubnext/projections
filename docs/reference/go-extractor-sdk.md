@@ -157,6 +157,38 @@ const SummariesSDK Summaries = 0
 SummariesSDK, the default, shares only the SDK's words: how a program that failed ended, else the error's type.
 Report a reason you want shared with `Fail`.
 
+### `ToolExited`
+
+```go
+const ToolExited ToolFailure = 2
+```
+
+ToolExited is a tool that ran and exited with a status other than 0, or that a signal stopped.
+
+### `ToolNotStarted`
+
+```go
+const ToolNotStarted ToolFailure = 1
+```
+
+ToolNotStarted is a tool that didn't start: it doesn't exist, isn't executable, or its directory is missing.
+
+### `ToolOutputNotUTF8`
+
+```go
+const ToolOutputNotUTF8 ToolFailure = 4
+```
+
+ToolOutputNotUTF8 is a tool whose stdout isn't UTF-8.
+
+### `ToolOutputTooLarge`
+
+```go
+const ToolOutputTooLarge ToolFailure = 3
+```
+
+ToolOutputTooLarge is a tool that wrote more to stdout than the extraction may read.
+
 ## Functions
 
 ### `BasisDigest`
@@ -316,6 +348,16 @@ func TokenEstimators() []string
 ```
 
 TokenEstimators lists the token estimator versions this SDK ships, oldest first.
+
+### `ToolEnvironment`
+
+```go
+func ToolEnvironment(names []string) map[string]string
+```
+
+ToolEnvironment is the environment a tool runs with: the base one (a UTF-8 locale, UTC, and PATH, SystemRoot, the
+temporary directory and toolchain caches the runner gives the extractor, and on Windows its machine locations and
+user folder stand-ins) plus each of names this process has, all with this process's values.
 
 ### `Verbatim`
 
@@ -630,14 +672,18 @@ Request is the document an extractor receives on stdin.
 | `Files` | `func (*Request) Files() ([]string, error)` | Files is the project's files in the examined revision: project-relative, /-separated and in byte order, only those in Repository.Scope when it declares one. They are the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the definition declares (Repository.BuildOutputs), even where Git ignores it. The runner lists them before any prepare step runs (Repository.Files), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Without the runner's list, a checkout is listed as Git lists it and a copy (materialized, which has no .git) whole. List the revision's files with this rather than walking the root or running git ls-files yourself, which fails in a copy. |
 | `Finish` | `func (*Request) Finish(e Extraction) (Extraction, error)` | Finish is e with what the extractor found of its subject through `Request.SubjectExists` and `Request.SubjectMatches`: the anchors it lacks added to MissingInputs and, when it checked any and e doesn't report its Presence itself, Presence: `Absent` when none exists, else `Present`. It fails when none exists but e has items, as an absent subject has none. `Main` calls it, as the Rust SDK's serve calls Context::finish; call it yourself before `Result` when you don't use Main. |
 | `Generations` | `Generations *GenerationSnapshot` | Generations is earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates. |
+| `GrantedVariables` | `func (*Request) GrantedVariables() ([]string, error)` | GrantedVariables is the names of the environment variables the definition grants its tools (execution.environment). |
 | `ID` | `func (*Request) ID() string` | ID is the projection's ID. |
 | `Inputs` | `func (*Request) Inputs() map[string]any` | Inputs is the definition's inputs, never nil. Their numbers are json.Number, as written; `Request.DecodeInputs` decodes them into your own types. |
+| `MaxToolOutput` | `func (*Request) MaxToolOutput() int` | MaxToolOutput is the most a tool may write to stdout: what the extractor itself may write, the definition's execution.maxOutputBytes (`DefaultStdout` unless it says otherwise, never more than `MaxStdout`). |
 | `Project` | `func (*Request) Project() string` | Project is the definition's project, relative to the repository's root and /-separated; "" for the root. |
 | `Projection` | `Projection Projection` | Projection is the projection's ID and definition. |
 | `ProtocolVersion` | `ProtocolVersion int` | ProtocolVersion is the extractor protocol's version. |
 | `Repository` | `Repository Repository` | Repository is where the examined revision is and what it is. |
 | `RepositoryRoot` | `func (*Request) RepositoryRoot() (string, error)` | RepositoryRoot is the examined revision's root directory, Repository.Root. A request in git-objects mode has none, which is an error. |
+| `RequireTrust` | `func (*Request) RequireTrust() error` | RequireTrust fails unless the run is trusted (--trust): call it immediately before running ecosystem tools or repository code. `Request.Run` calls it unless told the tool runs no repository code. |
 | `Root` | `func (*Request) Root() (string, error)` | Root is the project's directory in the examined revision: read its files here, and give evidence relative to it. |
+| `Run` | `func (*Request) Run(command ToolCommand) (ToolOutput, error)` | Run runs command's tool with its arguments, each passed as it is, never through a shell, and waits for it: after checking trust (unless SkipTrustCheck), in the project's directory unless Dir names another, with `ToolEnvironment` of the definition's grants and its own Env over them, and stdout bounded by `Request.MaxToolOutput`. When it fails the error is a `*ToolError`, which a failure's summary says only in the SDK's words, led by its Purpose. |
 | `SubjectExists` | `func (*Request) SubjectExists(path string) (bool, error)` | SubjectExists is whether path, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `Request.Files` or a folder holding some. One that isn't is recorded as a missing input, and `Request.Finish` reports the subject's presence: `Absent` when no anchor checked exists (the extraction must then have no items), else `Present`. Don't check inputs whose absence leaves the subject in place this way. |
 | `SubjectMatches` | `func (*Request) SubjectMatches(pattern string) (bool, error)` | SubjectMatches is `Request.SubjectExists` for a glob anchor: whether pattern (* within a folder, ** across folders, ? one character) matches one of the project's `Request.Files`. One that matches none is recorded as a missing input. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `Trusted` | `func (*Request) Trusted() bool` | Trusted is whether the run is trusted (--trust): call it before running repository code or ecosystem tools. |
@@ -713,6 +759,70 @@ both sides are beyond.
 | `Factor` | `Factor *float64` | Factor scales the spread bound; defaults to 1. Requires `spread`. |
 | `Relative` | `Relative *float64` | Relative is within when `\|after − before\| ≤ relative × max(\|before\|, \|after\|)`. |
 | `Spread` | `Spread string` | Spread is a pointer under `/data/` into the same item naming the spread the extractor recorded, such as a standard deviation. Within when `\|after − before\| ≤ factor × √(spread_before² + spread_after²)`; a spread missing or not a finite nonnegative number on either side can't hold. Its `*` segments take the keys the path's `*` segments matched, in order. |
+
+### `ToolCommand`
+
+```go
+type ToolCommand struct
+```
+
+ToolCommand is a tool to run with `Request.Run`, without a shell.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Args` | `Args []string` | Args are its arguments, each passed as it is. |
+| `Dir` | `Dir string` | Dir is the directory it runs in: the project's directory (`Request.Root`) when empty. |
+| `Env` | `Env map[string]string` | Env is its own environment variables, set over the base environment and the definition's grants. |
+| `MaxStdout` | `MaxStdout int` | MaxStdout is the most it may write to stdout, in bytes: `Request.MaxToolOutput` when 0, and never more. |
+| `Purpose` | `Purpose string` | Purpose is what the extractor is doing by running it, in your words: when it fails, the failure's summary leads with it, whichever `Summaries` the extractor chose ("Building the application" gives "Building the application failed: npm exited with exit code 1"). The summary is shared beyond the run's log: you are responsible for it holding no tool output and no secret. It is said on one line, its whitespace runs made single spaces; a blank one is none. |
+| `SkipTrustCheck` | `SkipTrustCheck bool` | SkipTrustCheck runs it in an untrusted run too: only for a tool that runs no repository code. |
+| `Stdin` | `Stdin []byte` | Stdin is what it reads on stdin; nothing when nil. |
+| `Tool` | `Tool string` | Tool is the program: a path, or a name found on PATH. |
+
+### `ToolError`
+
+```go
+type ToolError struct
+```
+
+ToolError is a tool `Request.Run` ran that couldn't run to a usable result. A failure's summary says only which tool
+and how (`ToolError.Summary`), led by its Purpose; its message, for the run's log, ends with what the tool said.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Err` | `Err error` | Err is os/exec's error, when it has one. |
+| `Error` | `func (*ToolError) Error() string` | Error is its `ToolError.Summary` then, for a tool that exited, what it said: the end of its stderr or, when that is blank, of its stdout. |
+| `ExitCode` | `ExitCode int` | ExitCode is its exit code, -1 when a signal stopped it (with `ToolExited`). |
+| `Failure` | `Failure ToolFailure` | Failure is how it failed. |
+| `Limit` | `Limit int` | Limit is the most it could write to stdout (with `ToolOutputTooLarge`). |
+| `Purpose` | `Purpose string` | Purpose is what the extractor was doing when it failed, as the command's Purpose said it, on one line. |
+| `Stderr` | `Stderr string` | Stderr is the end of what it wrote to stderr, as `ToolOutput.Stderr` keeps it. |
+| `Stdout` | `Stdout []byte` | Stdout is what it wrote to stdout, up to the limit it was held to. |
+| `Summary` | `func (*ToolError) Summary() string` | Summary is what a failure's summary says of it, in the SDK's words: which tool and how, never what it was given or wrote. |
+| `Tool` | `Tool string` | Tool is the program, as the command named it. |
+| `Unwrap` | `func (*ToolError) Unwrap() error` | Unwrap is os/exec's error, when it has one. |
+| `Written` | `Written int` | Written is how much it wrote to stdout, -1 when that was more than `MaxStdout` (with `ToolOutputTooLarge`). |
+
+### `ToolFailure`
+
+```go
+type ToolFailure int
+```
+
+ToolFailure is how a tool the SDK's runner ran failed.
+
+### `ToolOutput`
+
+```go
+type ToolOutput struct
+```
+
+ToolOutput is what a tool wrote, when it ran to a usable result.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Stderr` | `Stderr string` | Stderr is the end of its stderr: its last `MaxStderr` bytes, from the start of a line, after a note when it wrote more. |
+| `Stdout` | `Stdout string` | Stdout is its stdout, as UTF-8. |
 
 ### `Volatile`
 

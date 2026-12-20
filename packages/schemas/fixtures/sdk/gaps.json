@@ -1,7 +1,7 @@
 {
   "version": 0,
   "description": "Per SDK, each conformance case it does not run (<family>/<case>) and why: a case about values its types rule out, or behaviour it does not implement yet. The runner (tools/scripts/sdk-conformance.mjs) fails a gap for a case that no longer exists. ceiling is how many there are: a gap can only be removed, lowering it.",
-  "ceiling": 64,
+  "ceiling": 49,
   "gaps": {
     "go": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a slice",
@@ -16,12 +16,7 @@
       "protocol/an-entity-without-a-label": "Label is a string, and an empty label is allowed",
       "protocol/a-field-an-extraction-has-not": "Extraction is a struct",
       "protocol/missing-inputs-that-are-not-an-array-are-left-for-the-runner": "MissingInputs is a []string",
-      "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a []string",
-      "failures/a-failed-tool-the-sdk-ran-is-named": "The Go SDK's driver runs failed tools in a later change",
-      "failures/a-failed-tool-the-sdk-ran-leads-with-its-purpose": "The Go SDK's driver runs failed tools in a later change",
-      "failures/a-failed-tool-with-a-purpose-and-messages-shared": "The Go SDK's driver runs failed tools in a later change",
-      "failures/a-blank-purpose-is-none": "The Go SDK's driver runs failed tools in a later change",
-      "failures/a-tool-the-sdk-ran-that-wrote-too-much": "The Go SDK has no public tool runner, which bounds a tool's stdout"
+      "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a []string"
     },
     "rust": {
       "protocol/items-that-are-a-string": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
@@ -63,19 +58,8 @@
       "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a List<string>"
     },
     "python": {
-      "failures/a-failed-tool-in-a-stage": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-failed-tool-the-sdk-ran-is-named": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-failed-tool-the-sdk-ran-leads-with-its-purpose": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-failed-tool-with-a-purpose-and-messages-shared": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-blank-purpose-is-none": "The Python SDK's driver runs failed tools in a later change",
-      "failures/a-tool-the-sdk-ran-that-wrote-too-much": "The Python SDK has no tool runner, which bounds a tool's stdout"
+      "failures/a-failed-tool-in-a-stage": "The Python SDK's driver runs failed tools in a later change"
     },
-    "typescript": {
-      "failures/a-failed-tool-the-sdk-ran-is-named": "The TypeScript SDK has no tool runner, and a program is named only from one",
-      "failures/a-failed-tool-the-sdk-ran-leads-with-its-purpose": "The TypeScript SDK has no tool runner, which a purpose is given to",
-      "failures/a-failed-tool-with-a-purpose-and-messages-shared": "The TypeScript SDK has no tool runner, which a purpose is given to",
-      "failures/a-blank-purpose-is-none": "The TypeScript SDK has no tool runner, which a purpose is given to",
-      "failures/a-tool-the-sdk-ran-that-wrote-too-much": "The TypeScript SDK has no tool runner, which bounds a tool's stdout"
-    }
+    "typescript": {}
   }
 }

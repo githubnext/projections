@@ -7,6 +7,7 @@ import {errorMessage, isError} from './errors.ts'
 import {say} from './messages.ts'
 import {shared, type Summaries} from './shared.ts'
 import {stageWords} from './stage-failure.ts'
+import {toolWords} from './tool-error.ts'
 
 /**
  * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
@@ -20,6 +21,11 @@ function bounded(text: string): string {
   let end = MAX_SUMMARY_CHARS
   while (end > 0 && !WHITE_SPACE.test(characters[end] ?? ' ')) end--
   return `${characters.slice(0, end).join('').trimEnd()}…`
+}
+
+/** `summary` led by `purpose`, the author's words for what the extractor was doing, when there is one; bounded. */
+function led(purpose: string | undefined, summary: string): string {
+  return bounded(purpose === undefined ? summary : `${purpose} failed: ${summary}`)
 }
 
 /** An error's cause, or none when it can't be read: the chain ends there. */
@@ -113,8 +119,9 @@ export function failureSummary(error: unknown, chosen: Summaries = shared.summar
   for (let depth = 0; at !== undefined && at !== null && depth < MAX_FAILURE_CAUSES && !visited.has(at); depth++) {
     visited.add(at)
     const tool = toolFailure(at)
-    // A failed child process says only how it ended; with messages shared, after the words around it.
-    if (tool !== undefined) return bounded([...(chosen === 'messages' ? said : stages), tool].join(': '))
+    // A failed child process says only how it ended; with messages shared, after the words around it. The purpose its
+    // run was given leads either way.
+    if (tool !== undefined) return led(toolWords(at)?.purpose, [...(chosen === 'messages' ? said : stages), tool].join(': '))
     const stage = stageWords(at)
     const cause = causeOf(at)
     if (stage === undefined) type ??= typeOf(at)

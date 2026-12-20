@@ -101,11 +101,15 @@ function failures(testCase) {
   return {value: {exit: run.status, report: JSON.parse(run.stdout), stderr: run.stderr}}
 }
 
-/** The error a failures case's tool ends with, as Node raises a failed child process's. */
+/**
+ * The error a failures case's tool ends with: as the SDK's runner raises it, given its purpose, with `runner`; else as
+ * Node raises a failed child process's.
+ */
 function toolError(tool) {
   try {
     // JavaScript has no argument list a shell runs: a `list` command line runs as any other.
-    if (tool.command) execFileSync(tool.command[0], tool.command.slice(1), {stdio: 'pipe'})
+    if (tool.runner) request.run(tool.command[0], tool.command.slice(1), {purpose: tool.purpose})
+    else if (tool.command) execFileSync(tool.command[0], tool.command.slice(1), {stdio: 'pipe'})
     else execSync(tool.shell, {stdio: 'pipe'})
   } catch (error) {
     return error

@@ -262,6 +262,14 @@ and secrets out of it:
 exceptions' messages for output instead: keeping tool output and secrets out of
 them is then yours.
 
+Run a tool with `request.run(program, arguments, purpose=...)`: an argument
+list, never a shell, with the base environment and the variables the definition
+grants, its stdout bounded by `execution.maxOutputBytes`. When it fails, the
+summary says which tool and how, led by your purpose
+(`Reading the packages failed: npm exited with exit code 1`), in either mode.
+The purpose is shared too: you are responsible for it holding no tool output and
+no secret.
+
 Because the default comparator matches entities by `id`, pick IDs that stay
 stable when unrelated code changes. `flag:checkout-v2` is durable; `flag:3` (an
 array index) isn't. Keep mutable attributes like version numbers out of IDs and

@@ -221,8 +221,8 @@ seconds (up to a maximum of an hour, 3600000 ms). Stdout, the extraction, is
 capped at 64 MiB and the extraction at 50,000 entities by default; a definition
 raises them with `execution.maxOutputBytes` (up to 128 MiB) and
 `execution.maxEntities` (up to 250,000), and an extraction over either fails
-with an error naming the setting and the value it needs. A tool run through the
-Rust SDK (`Context::run`, `execute`, `run`) is held to the same
+with an error naming the setting and the value it needs. A tool run through an
+SDK's tool runner (an argument list, never a shell) is held to the same
 `execution.maxOutputBytes` on its stdout, and one over it fails with that
 advice. Stderr is never a failure, however long: the runner keeps its last 1 MiB
 for diagnostics and writes all of it to a log in the per-user cache (`logs/`,
@@ -389,6 +389,7 @@ rather than the table:
 | Installed dependencies | `Request.checkout` | `Request.checkout` | `Context::checkout` | `Request.Checkout` | `Request.Checkout` |
 | The extractor's cache | `Request.cacheDirectory` | `Request.cache_directory` | `Context::cache_directory` | `Request.CacheDirectory` | `Request.CacheDirectory` |
 | Trust | `Request.trusted` | `Request.trusted` | `Context::trusted` | `Request.Trusted` | `Request.Trusted` |
+| Run a tool, with a purpose | `Request.run()` | `Request.run()` | `Context::run`, `execute` | `Request.Run` | `Request.Run()` |
 | Upstream extractions | `Request.upstream` | `Request.upstream` | `Context::upstream` | `Request.Upstream` | `Request.UpstreamExtractions` |
 | A subject anchor, a path | `Request.subjectExists()` | `Request.subject_exists()` | `Context::subject_exists` | `Request.SubjectExists` | `Request.SubjectExists()` |
 | A subject anchor, a glob | `Request.subjectMatches()` | `Request.subject_matches()` | `Context::subject_matches` | `Request.SubjectMatches` | `Request.SubjectMatches()` |

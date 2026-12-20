@@ -3,6 +3,8 @@
 
 import subprocess
 
+from ._tools import ToolError
+
 
 # What a failure's summary calls a failed subprocess: Projections names a program only from its own tool runner
 # (.decisions/0033-no-shell-string-parsing.md).
@@ -10,7 +12,8 @@ _A_COMMAND = "A command"
 
 
 def _tool_failure(error):
-    """What a subprocess that failed (`CalledProcessError`, `TimeoutExpired`) says: how it ended, never its program, its
+    """What a tool the SDK's runner ran says when it failed (`ToolError`): which tool and how, in the SDK's words. What a
+    subprocess that failed (`CalledProcessError`, `TimeoutExpired`) says: how it ended, never its program, its
     command or what it wrote. Those can hold a token, and the summary is shared beyond the run's log, which keeps the
     whole error. Its program isn't named either: `cmd` is a command line or an argument list, and a list given with
     `shell=True` is a command line too, which Projections never parses. `None` for any other exception. Its class is
@@ -18,6 +21,10 @@ def _tool_failure(error):
     kind = type(error)
     if not issubclass(kind, subprocess.SubprocessError):
         return None
+    if issubclass(kind, ToolError):
+        # A tool the SDK's own runner ran is named: the runner was given an argument list.
+        words = _stored(error, "_words")
+        return words if type(words) is str else f"{_A_COMMAND} failed"
     if issubclass(kind, subprocess.TimeoutExpired):
         return f"{_A_COMMAND} timed out"
     try:
@@ -30,6 +37,14 @@ def _tool_failure(error):
     except BaseException:  # noqa: BLE001 - how it ended can't be read or said: it failed
         pass
     return f"{_A_COMMAND} failed"
+
+
+def _tool_purpose(error):
+    """The `purpose` a tool the SDK's runner ran was given, on one line, when `error` is one and it was; else `None`."""
+    if not issubclass(type(error), ToolError):
+        return None
+    purpose = _stored(error, "purpose")
+    return purpose if type(purpose) is str and purpose else None
 
 
 def _stored(error, name):

@@ -436,17 +436,22 @@ protocol still work; `JSON.stringify(request)` writes the request as it came.
 | `estimateTokens` | `estimateTokens(text: string, { family }?: { family?: string }): TokenEstimate` | Estimates how many tokens a language model counts in `text`, with the estimator version and family the definition's `tokens` names (`family` overrides its family). A definition without `tokens` is an error: the version is never implicit, so an extraction's estimates are the same in every release. |
 | `files` | `files(): Array<string>` | The project's files in the examined revision: project-relative, `/`-separated and in byte order, only those in `repository.scope` when it declares one. They are the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the definition declares (`repository.buildOutputs`), even where Git ignores it. The runner lists them before any prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. List the revision's files with this rather than walking `root` or running `git ls-files` yourself, which fails in a copy. |
 | `generations` | `readonly generations: ExtractorRequest["generations"]` | `generations`: the generation store's snapshot, when it holds values to reuse. |
+| `grantedVariables` | `readonly grantedVariables: Array<string>` | The names of the environment variables the definition grants its tools (`execution.environment`). |
 | `id` | `readonly id: string` | The projection's ID. |
 | `inputs` | `readonly inputs: Record<string, Json>` | The definition's `inputs`, or `{}`. |
+| `maxToolOutput` | `readonly maxToolOutput: number` | The most a tool may write to stdout: what the extractor itself may write, the definition's `execution.maxOutputBytes` (`DEFAULT_STDOUT` unless it says otherwise, never more than `MAX_STDOUT`). |
 | `project` | `readonly project: string` | The definition's project, relative to the repository's root and `/`-separated; `""` for the root. |
 | `projection` | `readonly projection: ExtractorRequest["projection"]` | `projection`: the projection's `id` and `definition`. |
 | `protocolVersion` | `readonly protocolVersion: ExtractorRequest["protocolVersion"]` | `protocolVersion`: the extractor protocol's version. |
 | `repository` | `readonly repository: ExtractorRequest["repository"]` | `repository`: where the examined revision is and what it is. |
 | `repositoryRoot` | `readonly repositoryRoot: string` | The examined revision's root directory (`repository.root`). |
+| `requireTrust` | `requireTrust(): void` | Fails unless the run is trusted (`--trust`): call it immediately before running ecosystem tools or repository code. |
 | `root` | `readonly root: string` | The project's directory in the examined revision: read its files here, and give evidence relative to it. |
+| `run` | `run(tool: string, args?: Array<string>, options?: ToolOptions): ToolOutput` | Runs `tool` (a path, or a name found on `PATH`) with `args`, each passed as it is, never through a shell, and waits for it: after checking trust (unless `requireTrust` is `false`), in the project's directory unless `cwd` names another, with {@link Request.toolEnvironment} of the definition's grants and `environment` over them, and stdout bounded by {@link Request.maxToolOutput}. When it fails it throws a `ToolError` (`ToolNotStartedError`, `ToolFailedError`, `ToolOutputTooLargeError`), which a failure's summary says only in the SDK's words, led by your `purpose`: `request.run('npm', ['ls', '--json'], {purpose: 'Reading the packages'})`. |
 | `subjectExists` | `subjectExists(path: string): boolean` | Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `files()` or a folder holding some. One that isn't is recorded as a missing input, and `result()` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then have no items), else `present`. Don't check inputs whose absence leaves the subject in place this way. |
 | `subjectMatches` | `subjectMatches(pattern: string): boolean` | `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `toJSON` | `toJSON(): ExtractorRequest` | The request's JSON object. |
+| `toolEnvironment` | `toolEnvironment(names?: Array<string>): Record<string, string>` | The environment a tool runs with: the base one (a UTF-8 locale, UTC, and `PATH`, `SystemRoot`, the temporary directory and toolchain caches the runner gives the extractor, and on Windows its machine locations and user folder stand-ins) plus each of `names` (by default the definition's grants) this process has, all with this process's values. |
 | `trusted` | `readonly trusted: boolean` | Whether the run is trusted (`--trust`). |
 | `upstream` | `readonly upstream: Readonly<Record<string, Extraction>>` | The upstream built-in extractions the definition names, by name, or `{}`. |
 
@@ -567,6 +572,146 @@ Which estimator version to estimate with, and which of its families (the version
 |---|---|---|
 | `estimator` | `estimator: string` |  |
 | `family` | `family?: string \| undefined` |  |
+
+### `ToolEnding`
+
+```ts
+interface ToolEnding
+```
+
+How a tool that ran and failed ended, and what it wrote.
+
+| Member | Signature | Description |
+|---|---|---|
+| `exitCode` | `readonly exitCode: null \| number` | Its exit code, or null when a signal stopped it. |
+| `said` | `readonly said: string` | What it said about its failure: the end of its stderr or, when that's blank, of its stdout. |
+| `signal` | `readonly signal: Signals \| null` | The signal that stopped it, or null. |
+| `stderr` | `readonly stderr: string` | The end of what it wrote to stderr, as {@link ToolOutput.stderr} keeps it. |
+| `stdout` | `readonly stdout: string` | What it wrote to stdout, up to the limit it was held to, as UTF-8 (invalid bytes replaced). |
+
+### `ToolError`
+
+```ts
+class ToolError extends Error
+```
+
+A tool that couldn't run to a usable result: it didn't start ({@link ToolNotStartedError}), failed
+({@link ToolFailedError}), wrote more than the extraction may read ({@link ToolOutputTooLargeError}), or wrote stdout
+that isn't UTF-8. A failure's summary says only which tool and how, led by its {@link ToolError.purpose}.
+
+| Member | Signature | Description |
+|---|---|---|
+| `captureStackTrace` | `static captureStackTrace(targetObject: object, constructorOpt?: Function): void` |  |
+| `cause` | `cause?: unknown` |  |
+| `constructor` | `new (message: string, tool: string, words: string, options?: { cause?: unknown; purpose?: string \| undefined }): ToolError` |  |
+| `message` | `message: string` |  |
+| `name` | `name: string` |  |
+| `prepareStackTrace` | `static prepareStackTrace(err: Error, stackTraces: Array<CallSite>): any` |  |
+| `purpose` | `readonly purpose: string \| undefined` | What the extractor was doing when it failed, as the run's `purpose` said it, on one line; undefined without one. |
+| `stack` | `stack?: string` |  |
+| `stackTraceLimit` | `static stackTraceLimit: number` |  |
+| `tool` | `readonly tool: string` | The tool, as the command named it. |
+
+### `ToolFailedError`
+
+```ts
+class ToolFailedError extends ToolError<ToolFailedError>
+```
+
+A tool that ran and failed (exited with a status other than 0, or a signal stopped it); its message ends with what it said.
+
+| Member | Signature | Description |
+|---|---|---|
+| `captureStackTrace` | `static captureStackTrace(targetObject: object, constructorOpt?: Function): void` |  |
+| `cause` | `cause?: unknown` |  |
+| `constructor` | `new (tool: string, ending: ToolEnding, options?: { purpose?: string \| undefined }): ToolFailedError` |  |
+| `exitCode` | `readonly exitCode: null \| number` | Its exit code, or null when a signal stopped it. |
+| `message` | `message: string` |  |
+| `name` | `name: string` |  |
+| `prepareStackTrace` | `static prepareStackTrace(err: Error, stackTraces: Array<CallSite>): any` |  |
+| `purpose` | `readonly purpose: string \| undefined` | What the extractor was doing when it failed, as the run's `purpose` said it, on one line; undefined without one. |
+| `said` | `readonly said: string` | What it said about its failure: the end of its stderr or, when that's blank, of its stdout. |
+| `signal` | `readonly signal: Signals \| null` | The signal that stopped it, or null. |
+| `stack` | `stack?: string` |  |
+| `stackTraceLimit` | `static stackTraceLimit: number` |  |
+| `stderr` | `readonly stderr: string` | The end of what it wrote to stderr. |
+| `stdout` | `readonly stdout: string` | What it wrote to stdout, up to the limit it was held to, as UTF-8 (invalid bytes replaced). |
+| `tool` | `readonly tool: string` | The tool, as the command named it. |
+
+### `ToolNotStartedError`
+
+```ts
+class ToolNotStartedError extends ToolError<ToolNotStartedError>
+```
+
+A tool that didn't start: it doesn't exist, isn't executable, or its working directory is missing.
+
+| Member | Signature | Description |
+|---|---|---|
+| `captureStackTrace` | `static captureStackTrace(targetObject: object, constructorOpt?: Function): void` |  |
+| `cause` | `cause?: unknown` |  |
+| `constructor` | `new (tool: string, options?: { cause?: unknown; purpose?: string \| undefined }): ToolNotStartedError` |  |
+| `message` | `message: string` |  |
+| `name` | `name: string` |  |
+| `prepareStackTrace` | `static prepareStackTrace(err: Error, stackTraces: Array<CallSite>): any` |  |
+| `purpose` | `readonly purpose: string \| undefined` | What the extractor was doing when it failed, as the run's `purpose` said it, on one line; undefined without one. |
+| `stack` | `stack?: string` |  |
+| `stackTraceLimit` | `static stackTraceLimit: number` |  |
+| `tool` | `readonly tool: string` | The tool, as the command named it. |
+
+### `ToolOptions`
+
+```ts
+interface ToolOptions
+```
+
+How to run a tool: what `Request.run` takes besides the program and its arguments.
+
+| Member | Signature | Description |
+|---|---|---|
+| `cwd` | `readonly cwd?: string \| undefined` | The directory it runs in: the project's directory (`request.root`) unless this says otherwise. |
+| `environment` | `readonly environment?: Readonly<Record<string, string>> \| undefined` | Its own environment variables, set over the base environment and the definition's grants. |
+| `maxStdout` | `readonly maxStdout?: number \| undefined` | The most it may write to stdout, in bytes: never more than the request's `maxToolOutput`. |
+| `purpose` | `readonly purpose?: string \| undefined` | What the extractor is doing by running it, in your words: when it fails, the failure's summary leads with it, whichever summaries the extractor chose (`'Building the application'` gives `Building the application failed: npm exited with exit code 1`). The summary is shared beyond the run's log: you are responsible for it holding no tool output and no secret. It's said on one line, its whitespace runs made single spaces; a blank one is none. |
+| `requireTrust` | `readonly requireTrust?: boolean \| undefined` | Whether to check trust first (the default); `false` for a tool that runs no repository code. |
+| `stdin` | `readonly stdin?: Uint8Array \| string \| undefined` | What it reads on stdin: a string as UTF-8, or bytes as they are; nothing without it. |
+
+### `ToolOutput`
+
+```ts
+interface ToolOutput
+```
+
+What a tool wrote, when it ran to a usable result.
+
+| Member | Signature | Description |
+|---|---|---|
+| `stderr` | `readonly stderr: string` | The end of its stderr: its last `MAX_STDERR` bytes, from the start of a line, after a note when it wrote more. |
+| `stdout` | `readonly stdout: string` | Its stdout, as UTF-8. |
+
+### `ToolOutputTooLargeError`
+
+```ts
+class ToolOutputTooLargeError extends ToolError<ToolOutputTooLargeError>
+```
+
+A tool that wrote more to stdout than the extraction may read: not a missing or broken tool, so its message says which
+setting (the definition's `execution.maxOutputBytes`) raises the limit, or that none can.
+
+| Member | Signature | Description |
+|---|---|---|
+| `captureStackTrace` | `static captureStackTrace(targetObject: object, constructorOpt?: Function): void` |  |
+| `cause` | `cause?: unknown` |  |
+| `constructor` | `new (tool: string, limit: number, written: number \| undefined, options?: { purpose?: string \| undefined }): ToolOutputTooLargeError` |  |
+| `limit` | `readonly limit: number` | The limit it was held to, in bytes. |
+| `message` | `message: string` |  |
+| `name` | `name: string` |  |
+| `prepareStackTrace` | `static prepareStackTrace(err: Error, stackTraces: Array<CallSite>): any` |  |
+| `purpose` | `readonly purpose: string \| undefined` | What the extractor was doing when it failed, as the run's `purpose` said it, on one line; undefined without one. |
+| `stack` | `stack?: string` |  |
+| `stackTraceLimit` | `static stackTraceLimit: number` |  |
+| `tool` | `readonly tool: string` | The tool, as the command named it. |
+| `written` | `readonly written: number \| undefined` | How much it wrote, in bytes, or undefined when that was more than `MAX_STDOUT`. |
 
 ### `warn`
 

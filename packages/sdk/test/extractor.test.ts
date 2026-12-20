@@ -129,6 +129,12 @@ test('an extraction explains what is wrong with its items', () => {
     [() => void Reflect.apply(extraction, undefined, [{protocolVersion: 1}]), /no field "protocolVersion"/u],
   ]
   for (const [call, message] of cases) assert.throws(call, message)
+  // A duplicate ID names both items, so a reader can find the two declarations: by label, or a relationship's
+  // endpoints, and where their first evidence is.
+  const located = {...entity, evidence: [{kind: 'source', source: 'src/a.ts', location: {line: 3}}]}
+  assert.throws(() => extraction({entities: [located], relationships: [{id: 'a', kind: 'k', from: 'a', to: 'a'}]}), {
+    message: 'Two items have the id "a": "A" (src/a.ts:3) and "a" \u2192 "a"; entities and relationships share one set of IDs',
+  })
 })
 
 // A module specifier: a file URL, which a Windows path (D:\...) is not.

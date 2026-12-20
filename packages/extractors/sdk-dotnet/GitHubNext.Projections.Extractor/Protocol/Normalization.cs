@@ -23,14 +23,36 @@ internal static class Normalization
             "relationship",
             relationship => relationship?.Id,
             Fields<Relationship>(("kind", relationship => relationship.Kind), ("from", relationship => relationship.From), ("to", relationship => relationship.To)));
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var id in extraction.Entities.Select(entity => entity.Id).Concat(extraction.Relationships.Select(relationship => relationship.Id)))
+        var seen = new Dictionary<string, string>(StringComparer.Ordinal);
+        var items = extraction.Entities.Select(entity => (entity.Id, Name: Named(Words.Quoted(entity.Label), entity.Evidence)))
+            .Concat(extraction.Relationships.Select(relationship => (relationship.Id, Name: Named(
+                relationship.Label is null
+                    ? $"{Words.Quoted(relationship.From)} \u2192 {Words.Quoted(relationship.To)}"
+                    : Words.Quoted(relationship.Label),
+                relationship.Evidence))));
+        foreach (var (id, name) in items)
         {
-            if (!seen.Add(id))
+            if (seen.TryGetValue(id, out var first))
             {
-                throw new ArgumentException(Messages.Say(Messages.DuplicateId, ("id", Words.Quoted(id))));
+                throw new ArgumentException(Messages.Say(Messages.DuplicateId, ("id", Words.Quoted(id)), ("first", first), ("second", name)));
             }
+
+            seen[id] = name;
         }
+    }
+
+    /// <summary>
+    /// An item as a duplicate ID's message names it, as the Engine does: its <paramref name="name"/>, and where its first
+    /// evidence is.
+    /// </summary>
+    internal static string Named(string name, List<Evidence>? evidence)
+    {
+        if (evidence is not [var first, ..])
+        {
+            return name;
+        }
+
+        return first.Location is null ? $"{name} ({first.Source})" : $"{name} ({first.Source}:{first.Location.Line})";
     }
 
     private static (string Name, Func<T, string?> Of)[] Fields<T>(params (string Name, Func<T, string?> Of)[] fields) => fields;

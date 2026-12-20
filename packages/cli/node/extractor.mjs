@@ -55,7 +55,7 @@ const messages$1 = {
   /** Said when an item lacks a field its kind of item needs, or has one that is not a string. */
   itemNeedsField: 'The {item} {id} needs {field}, a string',
   /** Said when two items share an ID. */
-  duplicateId: 'Two items have the id {id}; entities and relationships share one set of IDs',
+  duplicateId: 'Two items have the id {id}: {first} and {second}; entities and relationships share one set of IDs',
   /** Said when the extraction names something other than a domain schema. */
   schemaNotDomain: 'schema must name a domain schema, such as {defaultSchema}, not {schema}',
   /** Said when the extraction has a field the protocol does not define. */
@@ -1121,12 +1121,31 @@ function sortedItems(entities, relationships) {
     entities: listed$1(entities, 'entities'),
     relationships: listed$1(relationships, 'relationships'),
   }
-  const seen = /* @__PURE__ */ new Set()
+  const seen = /* @__PURE__ */ new Map()
   for (const item of [...sorted.entities, ...sorted.relationships]) {
-    if (seen.has(item.id)) throw new RangeError(say('duplicateId', {id: quoted(item.id)}))
-    seen.add(item.id)
+    const first = seen.get(item.id)
+    if (first !== void 0)
+      throw new RangeError(
+        say('duplicateId', {
+          id: quoted(item.id),
+          first,
+          second: itemNamed(item),
+        }),
+      )
+    seen.set(item.id, itemNamed(item))
   }
   return sorted
+}
+/**
+ * An item as a duplicate ID's message names it, as the Engine does: its label (a relationship without one, its
+ * endpoints), and where its first evidence is.
+ */
+function itemNamed(item) {
+  const name = item.label === void 0 && 'from' in item ? `${quoted(item.from)} \u2192 ${quoted(item.to)}` : quoted(item.label)
+  const [evidence] = item.evidence ?? []
+  if (evidence === void 0) return name
+  const line = evidence.location?.line
+  return `${name} (${evidence.source}${line === void 0 ? '' : `:${line}`})`
 }
 /**
  * The extraction `result()` writes, without writing it: `protocolVersion` and `schema` (default `graph/v0`) filled

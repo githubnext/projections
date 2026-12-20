@@ -127,6 +127,8 @@ export const sdkCodes: readonly SdkCode[] = [
 
 const value = 'the value, quoted as JSON'
 const kind = 'the value described as its kind: null, a boolean, a number, a string, an array or an object'
+const item =
+  'an item: its label quoted as JSON (a relationship without one, its `from` and `to` quoted and joined by ` → `), then ` (source:line)` for its first evidence (` (source)` without a location), the way the Engine names it'
 
 /** The shared protocol messages (packages/schemas/fixtures/sdk/protocol.json holds the SDKs to them). */
 export const sdkMessages: readonly SdkMessage[] = [
@@ -220,8 +222,12 @@ export const sdkMessages: readonly SdkMessage[] = [
   {
     name: 'duplicateId',
     when: 'two items share an ID',
-    template: 'Two items have the id {id}; entities and relationships share one set of IDs',
-    placeholders: {id: value},
+    template: 'Two items have the id {id}: {first} and {second}; entities and relationships share one set of IDs',
+    placeholders: {
+      id: value,
+      first: `the first, ${item}`,
+      second: `the second, ${item}`,
+    },
   },
   {
     name: 'schemaNotDomain',

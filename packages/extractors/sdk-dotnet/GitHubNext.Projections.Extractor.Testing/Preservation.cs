@@ -143,17 +143,23 @@ public static class Preservation
     private static JsonObject Normalize(JsonObject snapshot)
     {
         var json = snapshot.DeepClone().AsObject();
-        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var ids = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var collection in new[] { Entities, Relationships })
         {
             List<JsonObject> sorted = [.. Items(json, collection).Select(item => item.DeepClone().AsObject())];
             sorted.Sort((left, right) => string.CompareOrdinal(Id(left), Id(right)));
             foreach (var item in sorted)
             {
-                if (!ids.Add(Id(item)))
+                if (ids.TryGetValue(Id(item), out var first))
                 {
-                    throw new PreservationException(Messages.Say(Messages.DuplicateId, ("id", JsonSerializer.Serialize(Id(item)))));
+                    throw new PreservationException(Messages.Say(
+                        Messages.DuplicateId,
+                        ("id", JsonSerializer.Serialize(Id(item))),
+                        ("first", first),
+                        ("second", Named(item))));
                 }
+
+                ids[Id(item)] = Named(item);
             }
 
             json[collection] = new JsonArray([.. sorted]);
@@ -207,6 +213,24 @@ public static class Preservation
         extraction[collection]?.AsArray().Select(item => item!.AsObject()) ?? [];
 
     private static string Id(JsonObject item) => Text(item, "id");
+
+    /// <summary>
+    /// An item as a duplicate ID's message names it, as the Engine does: its label (a relationship without one, its
+    /// endpoints), and where its first evidence is.
+    /// </summary>
+    private static string Named(JsonObject item)
+    {
+        var name = item["label"] is null && item["from"] is not null
+            ? $"{JsonSerializer.Serialize(Text(item, "from"))} \u2192 {JsonSerializer.Serialize(Text(item, "to"))}"
+            : JsonSerializer.Serialize(Text(item, "label"));
+        if (item["evidence"] is not JsonArray [JsonObject first, ..])
+        {
+            return name;
+        }
+
+        var line = first["location"]?["line"];
+        return line is null ? $"{name} ({Text(first, "source")})" : $"{name} ({Text(first, "source")}:{line.ToJsonString()})";
+    }
 
     private static string Text(JsonObject item, string field) => item[field]?.GetValue<string>() ?? "";
 }

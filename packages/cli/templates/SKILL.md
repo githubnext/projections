@@ -660,7 +660,8 @@ missing path in `missingInputs` when the subject doesn't exist.
 - **IDs must be stable**: the comparator matches items across revisions by
   ID. Use names (`route:GET /orders`), never positions or hashes of content;
   keep changing values in `data`. Declare a rename with `previousIds`.
-- **IDs must be unique** in an extraction; duplicates fail with `duplicate-id`.
+- **IDs must be unique** in an extraction; duplicates fail with `duplicate-id`,
+  naming both items by label and where their first evidence is.
   Registries often have multiple entries with the same name (variants behind
   feature flags, per-platform or per-version entries), so check for repeats
   before using a name as an ID. Merge them into one entity with the variants in

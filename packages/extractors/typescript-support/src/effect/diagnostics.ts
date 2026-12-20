@@ -54,9 +54,12 @@ export function unresolvedWarnings(project: Project, items: readonly Unresolved[
     const summary = `The services of ${item.subject} didn't resolve${what}, so the graph leaves out what it provides or requires`
     const error = relevantError(project, item.node)
     if (error) {
-      // TypeScript's message can quote the sources, and warnings may be shared: its code and place say which it is.
+      // TypeScript's message can quote the sources, and warnings may be shared: its code and place say which it is, and
+      // the message goes to stderr, the run's log.
       const {code: errorCode, ...place} = attributed(project.root, error)
       warnings.push({...place, code: errorCode, message: `${summary}. TypeScript reported ${errorCode} here`})
+      const {message} = located(project.root, error)
+      process.stderr.write(`Warning: ${summary}. ${place.path ?? ''}:${place.line ?? ''}: ${errorCode}: ${message}\n`)
       continue
     }
     const file = item.node.getSourceFile()

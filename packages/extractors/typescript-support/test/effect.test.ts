@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url'
 import {test} from 'node:test'
 import type {Extraction} from '../src/types.ts'
 import {effect4Checkout, mixedCheckout, effectRequest, unsupportedCheckout} from './effect-runs.ts'
+import {runHelper} from './helper.ts'
 import {collectTypeScript, HelperFailure} from './support.ts'
 
 const byText = (a: unknown, b: unknown): number => JSON.stringify(a).localeCompare(JSON.stringify(b))
@@ -127,6 +128,10 @@ test('A Layer whose tag did not resolve is reported where TypeScript says why, n
         "The services of the Layer `DatabaseLive` didn't resolve (`unknown`), so the graph leaves out what it provides or requires. TypeScript reported TS2304 here",
     },
   ])
+  // TypeScript's message, which the shared warning leaves out, is in the run's log.
+  const request = effectRequest('effect-unresolved', ['app.ts', 'tags.ts'])
+  const run = await runHelper(request.extractor, request.input, request.checkout)
+  assert.match(run.stderr, /app\.ts:4: TS2304: Cannot find name 'Database'\./u)
 })
 
 test('Effect 4: a Context.Service provided through Layer.effect depends on the service its make yields (#874)', async () => {

@@ -11,6 +11,7 @@ import {
   Group,
   Identifier,
   Inline,
+  Interactive,
   Stack,
   Text,
   useFrameSizing,
@@ -169,11 +170,14 @@ export function GalleryView(props: Props) {
           />
           <Details scenario={scenario} was={diff && row.status === 'modified' && row.before ? scenarioOf(row.before) : undefined} />
           {diff && row.status === 'modified' && row.before && row.after && (
-            <RevisionChoice
-              chosen={side ?? 'after'}
-              onChoose={choice => setSides(previous => ({...previous, [row.id]: choice}))}
-              title={entity.label}
-            />
+            // A still image draws the after revision, with no choice of revision: nothing presses it there.
+            <Interactive>
+              <RevisionChoice
+                chosen={side ?? 'after'}
+                onChoose={choice => setSides(previous => ({...previous, [row.id]: choice}))}
+                title={entity.label}
+              />
+            </Interactive>
           )}
         </div>
       </EntityCard>
@@ -268,6 +272,7 @@ function RevisionChoice({
           type="button"
           className="gl-revision"
           data-projections-action=""
+          data-projections-control=""
           aria-pressed={chosen === side}
           onClick={() => onChoose(side)}
         >

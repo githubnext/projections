@@ -23,6 +23,9 @@ You need Node.js 22.18 or later (it runs `.ts` files directly), npm, the
 [Projections CLI](../setup/install.md), and a Git repository with at least one
 commit, since Projections reads revisions through Git.
 
+The pipeline, options, and testing examples require Projections v0.10.0 or
+later.
+
 ## 1. Install the SDK
 
 Put the extractor in a directory of its own in the repository it describes, as
@@ -55,13 +58,7 @@ any your repository already has), and give it its own `package.json`:
 }
 ```
 
-Install `@githubnext/projections-sdk` as a development dependency. It isn't on
-npm yet; each
-[GitHub release](https://github.com/githubnext/projections/releases) attaches it
-as `githubnext-projections-sdk-<version>.tgz`. Use the version of your CLI,
-since the two release together:
-
-From the repository's root:
+From the repository root, install the SDK tarball that shipped with your CLI:
 
 ```sh
 npm install   # once, so npm knows the new workspace
@@ -70,12 +67,15 @@ npm install --save-dev --workspace tools/turbo-extractor "https://github.com/git
 npm install --save-dev --workspace tools/turbo-extractor jsonc-parser typebox typescript @types/node
 ```
 
-npm fetches the SDK from github.com and its dependencies through your registry
-as usual;
-[installing the SDK](develop-a-renderer.md#install-githubnextprojections-sdk)
-has the details. When Projections runs an extractor with `node`, it gives it
-`@githubnext/projections-sdk/extractor` at the CLI's own version, so keep the
-installed package on the same version as `projections --version`.
+For [early access](../setup/early-access.md), use
+`dist/dogfood/githubnext-projections-sdk.tgz` from the same checkout as your
+CLI. To commit the install, copy the tarball into the repository (for example,
+`vendor/`) and install from that copy in place of the release URL.
+
+Only a bare `node` command gets the CLI's
+`@githubnext/projections-sdk/extractor`. An absolute Node path uses the
+installed SDK, as do `/extractor/options` and `/extractor/testing` with either
+form.
 
 Node runs TypeScript by removing its types, so the code uses only syntax that
 can be removed (no `enum`, no parameter properties) and imports its own files

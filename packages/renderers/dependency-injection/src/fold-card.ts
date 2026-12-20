@@ -11,14 +11,15 @@ export function foldCount(count: number): string {
 }
 
 /**
- * A fold card's size and its label as drawn: as wide as its icon, `label` and expander need between its insets,
+ * A fold card's size and its label as drawn: as wide as its icon, `label` and expander (none in a still image, where
+ * nothing opens it: `expander: false`) need between its insets,
  * rounded up to an even number so its centre falls on a whole pixel, and at most as wide as the renderer's other cards
  * (`diMetrics.width`, where the kit caps a compact card at its graph cards' widest, too narrow for "21 unchanged
  * registrations"), the label cut to fit that.
  */
-export function foldCard(label: string): {width: number; height: number; label: string} {
+export function foldCard(label: string, expands = true): {width: number; height: number; label: string} {
   const {inset, gap, expander, height} = foldCardMetrics
-  const chrome = 2 * inset + cardIconRoom + gap + expander
+  const chrome = 2 * inset + cardIconRoom + (expands ? gap + expander : 0)
   const wanted = chrome + label.length * cardTextMetrics.proseAdvance
   const width = Math.min(diMetrics.width, 2 * Math.ceil(wanted / 2))
   return {width, height, label: cutText(label, Math.floor((width - chrome) / cardTextMetrics.proseAdvance))}

@@ -2,6 +2,7 @@
 import {createContext, use} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {isMassFold} from '@githubnext/projections-renderer-kit'
+import {useMedium} from '@githubnext/projections-renderer-kit/react'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 
 /** The items a closed fold presents (`MassFolding.aliases`). */
@@ -17,11 +18,13 @@ export const isOpenFold = (entity: Entity) => entity.data?.open === true
  */
 export function useFoldAttributes(entity: Entity | undefined): Record<string, string> {
   const aliases = use(FoldAliases)
+  // In a still image a fold opens nothing: it presents what it folds, but isn't an action.
+  const still = useMedium() === 'static'
   if (!entity || !isMassFold(entity.id)) return {}
   const presents = aliases(entity.id)
   return {
     'data-fold': isOpenFold(entity) ? 'open' : 'closed',
-    'data-projections-action': '',
+    ...(still ? {} : {'data-projections-action': ''}),
     ...(presents !== undefined && presents.length > 0 ? {[entityAliasesAttribute]: JSON.stringify(presents)} : {}),
   }
 }

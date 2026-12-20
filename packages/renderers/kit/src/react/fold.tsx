@@ -6,6 +6,7 @@ import {useScopeKept} from './shell/scope.js'
 import {surfaceMark} from '../surfaces.js'
 import {kindCountText, listedMark} from '../counts.js'
 import {useDrawnItem} from './drawn-report.js'
+import {useMedium} from './shell/frame.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
@@ -65,7 +66,8 @@ export function useFolds<T>(
  * a `tr` puts the button in one cell spanning `columns`). Given an `id`, the fold is an item the host sees, and while
  * closed it presents the items it folds (`presents`, in `data-entity-aliases`), so the host's selection, hover and
  * filter of one find it. It is a kit band (`surfaceMark`), so the renderer checks see it as one of the kit's primitives,
- * however it spans its list or grid.
+ * however it spans its list or grid. In a still image (`useMedium`) it says what it folds, as text where the button
+ * was, with no glyph and no "Hide": nothing can open it there.
  */
 export function Fold({
   count,
@@ -100,9 +102,23 @@ export function Fold({
 } & FoldWords) {
   // Closed, it is one thing drawn in the place of the run it folds; open, its items are, and it is their control.
   useDrawnItem(false, !open)
-  const label = said === undefined ? foldWords(count, open, noun, kind, singular) : `${open ? 'Hide ' : ''}${said}`
-  const button = (
-    <button type="button" className="pk-fold-button" onClick={onToggle} aria-expanded={open} title={open ? label : `Show ${label}`}>
+  const still = useMedium() === 'static'
+  const hides = open && !still
+  const action = still ? {} : {'data-projections-action': ''}
+  const label = said === undefined ? foldWords(count, hides, noun, kind, singular) : `${hides ? 'Hide ' : ''}${said}`
+  const button = still ? (
+    <span className="pk-fold-button" data-still="">
+      <span className="pk-fold-label">{label}</span>
+    </span>
+  ) : (
+    <button
+      type="button"
+      className="pk-fold-button"
+      onClick={onToggle}
+      aria-expanded={open}
+      title={open ? label : `Show ${label}`}
+      data-projections-control=""
+    >
       <FoldGlyph open={open} />
       <span className="pk-fold-label">{label}</span>
     </button>
@@ -113,7 +129,7 @@ export function Fold({
       data-fold={open ? 'open' : 'closed'}
       {...surfaceMark('band')}
       {...listedMark(open ? 0 : count)}
-      {...(id === undefined ? {} : {'data-entity-id': id, 'data-projections-action': ''})}
+      {...(id === undefined ? {} : {'data-entity-id': id, ...action})}
       {...(id === undefined || open || presents === undefined || presents.length === 0
         ? {}
         : {[entityAliasesAttribute]: JSON.stringify(presents)})}

@@ -49,6 +49,14 @@ anywhere. There are no fixed hook points and no single facts slot. The stages
 run in the team's process, in its language, which is why an extractor is written
 in its ecosystem's language.
 
+**Extractors don't depend on each other**
+([self-contained](#extractors-are-self-contained)). Within one extractor, a team
+may compose stages, utilities and primitives from any published extractors
+however it likes; we don't prevent it and don't particularly encourage it. What
+isn't allowed is one extractor running another and feeding on its output: only
+an explicit downstream extractor receives separately produced extractions,
+through `extractor.upstream`.
+
 **No facts layer in core.** Core sees only extractions. How an extractor reads
 its source, and any helper it runs, are its own: the .NET extractors still run a
 helper that loads the application and passes JSON to their C# code, but that
@@ -504,15 +512,26 @@ versions it.
 ### Extractors are self-contained
 
 An extractor reads its own sources and returns its own extraction; it never
-refers to another extraction's items. Composing a published extractor's public
-stages into a local extractor is how a team customizes one
-([a pipeline of named stages](#an-extractor-is-a-pipeline-of-named-stages)), and
-produces a single extraction, so it isn't combining. Combining separately
-produced extractions happens only in an explicit downstream extractor that
-declares the others under `extractor.upstream` and owns the merge, including any
-convention for matching IDs
+refers to another extraction's items.
+
+Within one extractor, a team may compose any stages, utilities and primitives
+from any published extractors, however it likes: one extractor's default
+pipeline with a stage of its own, which is how a team customizes a built-in
+([a pipeline of named stages](#an-extractor-is-a-pipeline-of-named-stages)), or
+parts drawn from several extractors at once. Projections doesn't prevent mixing
+parts, and doesn't particularly encourage it either; whether a mix makes sense
+is the team's call. However many packages its parts come from, the result is one
+extractor producing one extraction, so it isn't a dependency between extractors
+([0037](../../../.decisions/0037-compose-parts-of-any-extractors.md)).
+
+What extractors don't do is depend on each other: an extractor never runs
+another extractor and feeds that extractor's output into itself, downstream of
+it. `extractor.upstream` covers only extractions produced separately: the runner
+produces each upstream extraction under its own identity, and an explicit
+downstream extractor that declares them receives them and owns the merge,
+including any convention for matching IDs
 ([upstream extractions](../extractor-composition.md): built-ins only, at most
-eight, with no upstreams of their own).
+eight, with no upstreams of their own). Composing parts never needs it.
 
 That has one consequence here: a built-in that moves out to a packaged extractor
 must keep working as an `upstream` source, so packaged built-ins count as
@@ -1930,11 +1949,13 @@ The owner's decisions:
     extractors run in the job that runs its tests, and the commenting step only
     reads artifacts ([trust](#trust)).
 18. **Extractors are self-contained** (2026-12-18). An extractor never refers to
-    another extraction's items. Composing a published extractor's public stages
-    into a local extractor is allowed, and is how teams customize; combining
-    separately produced extractions happens only in a downstream extractor that
-    declares `extractor.upstream` and owns the merge. Packaged built-ins count
-    as built-ins for `upstream`
+    another extraction's items, and never runs another extractor to feed on its
+    output. Within one extractor, a team may compose any stages, utilities and
+    primitives from any published extractors however it likes; Projections
+    doesn't prevent it and doesn't particularly encourage it (2026-12-19).
+    Separately produced extractions are combined only in a downstream extractor
+    that declares `extractor.upstream` and owns the merge. Packaged built-ins
+    count as built-ins for `upstream`
     ([extractors are self-contained](#extractors-are-self-contained)).
 19. **CEL isn't a central tier** (2026-12-18). Whether an extractor's options
     accept an expression language is that extractor's own design, with no

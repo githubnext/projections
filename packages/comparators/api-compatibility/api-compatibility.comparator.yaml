@@ -2021,10 +2021,15 @@ functions:
         'no': breaking('alias-narrowed', 'No longer allows every value of ' + typeCode(oldType)),
       }, unknown('alias', typescriptChange(oldType, newType)))
   typescriptMadeReadonly:
-    description: Whether an array among a type's constituents became the readonly array of the same elements.
+    description: >-
+      Whether a type now allows the readonly array of an array it allowed, which it didn't
+      allow before.
     params: ['oldType', 'newType']
+    variables:
+      - name: olds
+        expression: typescriptConstituents(oldType)
     body: |-
-      typescriptConstituents(oldType).exists(c, c.a == 'mutable'
+      variables.olds.exists(c, c.a == 'mutable' && !variables.olds.exists(o, o.t == 'Readonly' + c.t)
         && typescriptConstituents(newType).exists(t, t.a == 'readonly' && t.t == 'Readonly' + c.t))
   typescriptDefined:
     description: "A type's constituent texts other than `undefined`."

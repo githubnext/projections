@@ -786,6 +786,32 @@
           }
         }
       }
+    },
+    {
+      "id": "Already",
+      "kind": "type",
+      "label": "Already",
+      "data": {
+        "signature": "type Already = Array<string> | ReadonlyArray<string>",
+        "contract": {
+          "declaration": "alias",
+          "term": "alias",
+          "visibility": "public",
+          "type": {
+            "text": "Array<string> | ReadonlyArray<string>",
+            "union": [
+              {
+                "text": "Array<string>",
+                "array": "mutable"
+              },
+              {
+                "text": "ReadonlyArray<string>",
+                "array": "readonly"
+              }
+            ]
+          }
+        }
+      }
     }
   ],
   "relationships": [

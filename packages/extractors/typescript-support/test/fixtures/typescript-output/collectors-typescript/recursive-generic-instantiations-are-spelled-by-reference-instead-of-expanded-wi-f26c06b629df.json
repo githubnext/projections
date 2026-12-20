@@ -136,7 +136,8 @@
                   "text": "Array<Nested>",
                   "union": [
                     {
-                      "text": "Array<Nested>"
+                      "text": "Array<Nested>",
+                      "array": "mutable"
                     }
                   ]
                 }

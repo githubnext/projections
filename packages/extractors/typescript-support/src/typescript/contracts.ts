@@ -57,11 +57,15 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
   /** One constituent: its text, the primitive it is or widens to, and the language's own array it is. */
   const constituent = (value: ts.Type, expand?: ts.Symbol): {text: string; primitive?: string; array?: ArrayKind} => {
     const kind = primitive(value)
-    // Only an array written as one (`Array<E>`, `ReadonlyArray<E>`, its elements in the text) is marked: one written by
-    // an alias's name is judged where the alias is declared, and the alias's own type is written out.
-    const written = value.aliasSymbol === undefined || value.aliasSymbol === expand
-    const array = written ? arrayKind(checker, value) : undefined
-    return {text: type(value, new Set(), expand), ...(kind ? {primitive: kind} : {}), ...(array ? {array} : {})}
+    const printed = type(value, new Set(), expand)
+    // Only an array written as one (`Array<E>`, `ReadonlyArray<E>`, its elements in the text) is marked: the text is its
+    // alias written out, as the printer writes an alias it doesn't spell by name. One spelled by an alias's name is
+    // judged where the alias is declared.
+    const array = arrayKind(checker, value)
+    const written =
+      array !== undefined &&
+      (value.aliasSymbol === undefined || value.aliasSymbol === expand || printed === type(value, new Set(), value.aliasSymbol))
+    return {text: printed, ...(kind ? {primitive: kind} : {}), ...(written ? {array} : {})}
   }
   /** A type a declaration writes by reference (`ClientOptions['options']`), as its signature writes it, and its members. */
   const writtenFact = (node: ts.TypeNode): Json | undefined => {

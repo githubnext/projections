@@ -2,6 +2,19 @@
   "changes": [
     {
       "after": [
+        "Already"
+      ],
+      "before": [
+        "Already"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Already",
+      "status": "modified",
+      "summary": "Additive: Now also allows values outside `Array<string> | ReadonlyArray<string>`; exhaustive checks over it may fail."
+    },
+    {
+      "after": [
         "Hooks"
       ],
       "before": [
@@ -288,6 +301,17 @@
   "metadata": {
     "compatibility": {
       "changes": {
+        "Already": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Now also allows values outside `Array<string> | ReadonlyArray<string>`; exhaustive checks over it may fail",
+              "rule": "alias-widened"
+            }
+          ],
+          "level": "additive",
+          "reason": "Now also allows values outside `Array<string> | ReadonlyArray<string>`; exhaustive checks over it may fail"
+        },
         "Hooks": {
           "findings": [
             {
@@ -531,7 +555,7 @@
         }
       },
       "counts": {
-        "additive": 3,
+        "additive": 4,
         "breaking": 6,
         "compatible": 4,
         "unknown": 8
@@ -549,6 +573,7 @@
   "steps": [
     {
       "changes": [
+        "Already",
         "Hooks",
         "Items",
         "Mixed",

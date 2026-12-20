@@ -199,7 +199,7 @@ cases:
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 6, additive: 3, compatible: 4, unknown: 8}
+          counts: {breaking: 6, additive: 4, compatible: 4, unknown: 8}
       changes:
         - id: accept
           summary: 'Additive: Parameter `urls` now also accepts `ReadonlyArray<string>`.'

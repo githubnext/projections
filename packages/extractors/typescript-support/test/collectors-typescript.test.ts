@@ -694,6 +694,29 @@ test('a readonly array is written as one, so making an array readonly or writabl
     type: {text: 'ReadonlyArray<number>', union: [{text: 'ReadonlyArray<number>', array: 'readonly'}]},
   })
   assert.deepEqual(modifiedLabels(await compareExtractions(before, after), after), new Set(['Hooks', 'send', 'statusCodes']))
+  // An unexported alias the printer writes out is marked: its text names its elements.
+  const hidden = await collectTypeScript(
+    await fixture(t, {'index.ts': 'type Items = readonly string[];\nexport function take(items: Items): void {}'}, 'typescript-public-api'),
+  )
+  assert.deepEqual(hidden.entities.find(node => node.label === 'take')?.data?.contract, {
+    declaration: 'function',
+    term: 'function',
+    visibility: 'public',
+    signatures: [
+      {
+        parameters: [
+          {
+            name: 'items',
+            optional: false,
+            variadic: false,
+            passing: 'value',
+            type: {text: 'ReadonlyArray<string>', union: [{text: 'ReadonlyArray<string>', array: 'readonly'}]},
+          },
+        ],
+        returns: {text: 'void', union: [{text: 'void', primitive: 'void'}]},
+      },
+    ],
+  })
   // A project's own type named like one is no array: compatibility mustn't judge it as one.
   const own = await collectTypeScript(
     await fixture(

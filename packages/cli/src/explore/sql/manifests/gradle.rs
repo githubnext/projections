@@ -2,17 +2,27 @@
 //! tooling.
 
 use super::jvm_go::coordinate;
-use lexer::without_comments;
+use lexer::{Language, without_comments};
 use tooling::without_tooling;
 
 mod lexer;
 mod tooling;
 
+/// A Groovy Gradle build's (`build.gradle`) dependency coordinates, as [`coordinates`] reads them.
+pub(super) fn groovy(text: &str) -> Vec<&'static str> {
+    coordinates(text, Language::Groovy)
+}
+
+/// A Kotlin Gradle build's (`build.gradle.kts`) dependency coordinates, as [`coordinates`] reads them.
+pub(super) fn kotlin(text: &str) -> Vec<&'static str> {
+    coordinates(text, Language::Kotlin)
+}
+
 /// A Gradle build's dependency coordinates, outside comments, `exclude` clauses and the build's own tooling (its
 /// `buildscript` block and `classpath` declarations): each quoted `group:artifact[:version]`, and
 /// `group: '...', name: '...'` maps.
-pub(super) fn gradle(text: &str) -> Vec<&'static str> {
-    let text = without_tooling(&without_comments(text));
+fn coordinates(text: &str, language: Language) -> Vec<&'static str> {
+    let text = without_tooling(&without_comments(text, language), language);
     let quoted = |line: &str| -> Vec<String> { line.split(['"', '\'']).skip(1).step_by(2).map(str::to_owned).collect() };
     let mut found = Vec::new();
     // A declaration's inline exclusions follow it: only what comes before `exclude` on a line is declared.

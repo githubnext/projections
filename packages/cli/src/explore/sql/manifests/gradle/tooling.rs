@@ -2,7 +2,7 @@
 //! blocks and its `classpath` declarations in every form (`classpath 'g:a:v'`, `classpath("g:a:v")`,
 //! `add("classpath", "g:a:v")`, `"classpath"("g:a:v")`), each whole and found outside quoted strings.
 
-use super::lexer::{Kind, pieces};
+use super::lexer::{Kind, Language, pieces};
 use std::ops::Range;
 
 /// The block that configures the build itself, whose dependencies are its tooling.
@@ -14,9 +14,9 @@ const CLASSPATH: &str = "classpath";
 /// The method that adds a dependency to a configuration it names.
 const ADD: &str = "add";
 
-/// `text` without the build's own tooling.
-pub(super) fn without_tooling(text: &str) -> String {
-    let script = Script::new(text);
+/// `text`, a script in `language` without comments, without the build's own tooling.
+pub(super) fn without_tooling(text: &str, language: Language) -> String {
+    let script = Script::new(text, language);
     let mut spans: Vec<Range<usize>> = script.buildscripts().chain(script.classpaths()).collect();
     spans.sort_by_key(|span| span.start);
     let mut kept = String::with_capacity(text.len());
@@ -42,10 +42,10 @@ struct Script<'a> {
 }
 
 impl<'a> Script<'a> {
-    fn new(text: &'a str) -> Self {
+    fn new(text: &'a str, language: Language) -> Self {
         let mut quoted = vec![false; text.len()];
         let mut strings = Vec::new();
-        for (range, kind) in pieces(text) {
+        for (range, kind) in pieces(text, language) {
             if kind != Kind::Code {
                 quoted[range.clone()].fill(true);
                 strings.push(range);

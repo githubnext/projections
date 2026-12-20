@@ -1860,10 +1860,12 @@ functions:
         expression: listed(before, 'typeParameters')
       - name: news
         expression: listed(after, 'typeParameters')
+      - name: renamed
+        expression: lists.zip(variables.olds, variables.news).exists(pair, pair[0].name != pair[1].name)
     body: |-
       unrecordedTypeParameters(before, after) ? [] :
       lists.zip(variables.olds, variables.news)
-        .map(pair, typescriptTypeParameter(pair[0], pair[1], variables.olds, variables.news)).flatten()
+        .map(pair, typescriptTypeParameter(pair[0], pair[1], variables.renamed, kind(after) == 'class')).flatten()
       + (size(variables.olds) > size(variables.news) ? typescriptSkip(variables.olds, size(variables.news)) : [])
         .map(p, breaking('type-parameter-removed',
           template('Type parameter {name} was removed; code passing it fails', {'name': prose.code(p.name)})))
@@ -1880,13 +1882,14 @@ functions:
           {'name': prose.code(p.name)}))
   typescriptTypeParameter:
     description: >-
-      One generic parameter, as `old` and `new` at the same position of `olds` and `news`. A
-      changed or lost default changes or fails the code that leaves it out. A rename is harmless
-      only to a fresh name, which the declaration's uses must follow; a name the other side gives
-      another parameter may rebind them (`Pair<T, U>` to `Pair<U, T>`), and beside any rename a
-      changed default may be the rename alone (`U = T` to `U = V`). A changed constraint may admit
-      more or fewer arguments, which the rules can't tell apart.
-    params: ['old', 'new', 'olds', 'news']
+      One generic parameter, as `old` and `new` at the same position; `renamed` when any of the
+      declaration's parameters was. A changed or lost default changes or fails the code that
+      leaves it out. A rename can't be proven harmless: a use may not follow it, or a name may
+      now bind another type (an outer `T` a parameter shadowed), and beside one a changed
+      default may be the rename alone (`U = T` to `U = V`). A default gained by a class may
+      change what a `new` expression infers. A changed constraint may admit more or fewer
+      arguments, which the rules can't tell apart.
+    params: ['old', 'new', 'renamed', 'isClass']
     variables:
       - name: name
         expression: prose.code(new.name)
@@ -1894,34 +1897,30 @@ functions:
         expression: old.?default.orValue(null)
       - name: now
         expression: new.?default.orValue(null)
-      - name: renamed
-        expression: lists.zip(olds, news).exists(pair, pair[0].name != pair[1].name)
-      - name: reused
-        expression: new.name in olds.map(p, p.name) || old.name in news.map(p, p.name)
+      - name: changed
+        expression: variables.was != null && variables.now != null && variables.was != variables.now
     body: |-
       collect({
-        old.name != new.name && !variables.reused: compatible('type-parameter-renamed', template(
-          'Type parameter {old} was renamed to {new}; arguments are passed by position',
-          {'old': prose.code(old.name), 'new': variables.name})),
-        old.name != new.name && variables.reused: unknown('type-parameter-renamed', template(
-          "Type parameter {old} became {new}, another parameter's name in the other revision, so its uses may mean another argument",
+        old.name != new.name: unknown('type-parameter-renamed', template(
+          "Type parameter {old} was renamed to {new}; the rules can't tell whether every use followed it",
           {'old': prose.code(old.name), 'new': variables.name})),
         old.constraints != new.constraints: unknown('type-parameter-constraint', template(
           "Type parameter {name}'s constraint changed from {old} to {new}",
           {'name': variables.name, 'old': typescriptConstraints(old.constraints), 'new': typescriptConstraints(new.constraints)})),
-        variables.was != null && variables.now != null && variables.was != variables.now && !variables.renamed:
-          breaking('type-parameter-default', template(
-            "Type parameter {name}'s default changed from {old} to {new}; code that leaves it out gets the new one",
-            {'name': variables.name, 'old': prose.code(variables.was), 'new': prose.code(variables.now)})),
-        variables.was != null && variables.now != null && variables.was != variables.now && variables.renamed:
-          unknown('type-parameter-default', template(
-            "Type parameter {name}'s default changed from {old} to {new} beside a renamed type parameter, which may be all that changed",
-            {'name': variables.name, 'old': prose.code(variables.was), 'new': prose.code(variables.now)})),
+        variables.changed && !renamed: breaking('type-parameter-default', template(
+          "Type parameter {name}'s default changed from {old} to {new}; code that leaves it out gets the new one",
+          {'name': variables.name, 'old': prose.code(variables.was), 'new': prose.code(variables.now)})),
+        variables.changed && renamed: unknown('type-parameter-default', template(
+          "Type parameter {name}'s default changed from {old} to {new} beside a renamed type parameter, which may be all that changed",
+          {'name': variables.name, 'old': prose.code(variables.was), 'new': prose.code(variables.now)})),
         variables.was != null && variables.now == null: breaking('type-parameter-default', template(
           'Type parameter {name} lost its default {old}; code that leaves it out fails',
           {'name': variables.name, 'old': prose.code(variables.was)})),
-        variables.was == null && variables.now != null: additive('type-parameter-default', template(
+        variables.was == null && variables.now != null && !isClass: additive('type-parameter-default', template(
           'Type parameter {name} gained the default {new}; code may leave it out',
+          {'name': variables.name, 'new': prose.code(variables.now)})),
+        variables.was == null && variables.now != null && isClass: unknown('type-parameter-default', template(
+          'Type parameter {name} gained the default {new}; a `new` expression that inferred it may now infer the default',
           {'name': variables.name, 'new': prose.code(variables.now)})),
       })
   typescriptConstraints:

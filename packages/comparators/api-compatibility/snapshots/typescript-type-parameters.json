@@ -37,7 +37,7 @@
       "correspondence": "exact",
       "id": "Dependent",
       "status": "modified",
-      "summary": "Unknown: Type parameter `U`'s default changed from `T` to `V` beside a renamed type parameter, which may be all that changed."
+      "summary": "Unknown: Type parameter `T` was renamed to `V`; the rules can't tell whether every use followed it; Type parameter `U`'s default changed from `T` to `V` beside a renamed type parameter, which may be all that changed."
     },
     {
       "after": [
@@ -63,7 +63,20 @@
       "correspondence": "exact",
       "id": "Inserted",
       "status": "modified",
-      "summary": "Unknown: Type parameter `T` became `D`, another parameter's name in the other revision, so its uses may mean another argument."
+      "summary": "Unknown: Type parameter `T` was renamed to `D`; the rules can't tell whether every use followed it."
+    },
+    {
+      "after": [
+        "Lazy"
+      ],
+      "before": [
+        "Lazy"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Lazy",
+      "status": "modified",
+      "summary": "Unknown: Type parameter `T` gained the default `string`; a `new` expression that inferred it may now infer the default."
     },
     {
       "after": [
@@ -141,7 +154,7 @@
       "correspondence": "exact",
       "id": "Renamed",
       "status": "modified",
-      "summary": "Compatible: Type parameter `T` was renamed to `U`; arguments are passed by position."
+      "summary": "Unknown: Type parameter `T` was renamed to `U`; the rules can't tell whether every use followed it."
     },
     {
       "after": [
@@ -154,7 +167,7 @@
       "correspondence": "exact",
       "id": "Swapped",
       "status": "modified",
-      "summary": "Unknown: Type parameter `T` became `U`, another parameter's name in the other revision, so its uses may mean another argument; Type parameter `U` became `T`, another parameter's name in the other revision, so its uses may mean another argument."
+      "summary": "Unknown: Type parameter `T` was renamed to `U`; the rules can't tell whether every use followed it; Type parameter `U` was renamed to `T`; the rules can't tell whether every use followed it."
     },
     {
       "after": [
@@ -199,8 +212,8 @@
         "Dependent": {
           "findings": [
             {
-              "level": "compatible",
-              "reason": "Type parameter `T` was renamed to `V`; arguments are passed by position",
+              "level": "unknown",
+              "reason": "Type parameter `T` was renamed to `V`; the rules can't tell whether every use followed it",
               "rule": "type-parameter-renamed"
             },
             {
@@ -210,7 +223,7 @@
             }
           ],
           "level": "unknown",
-          "reason": "Type parameter `U`'s default changed from `T` to `V` beside a renamed type parameter, which may be all that changed"
+          "reason": "Type parameter `T` was renamed to `V`; the rules can't tell whether every use followed it; Type parameter `U`'s default changed from `T` to `V` beside a renamed type parameter, which may be all that changed"
         },
         "Handler": {
           "findings": [
@@ -227,7 +240,7 @@
           "findings": [
             {
               "level": "unknown",
-              "reason": "Type parameter `T` became `D`, another parameter's name in the other revision, so its uses may mean another argument",
+              "reason": "Type parameter `T` was renamed to `D`; the rules can't tell whether every use followed it",
               "rule": "type-parameter-renamed"
             },
             {
@@ -242,7 +255,18 @@
             }
           ],
           "level": "unknown",
-          "reason": "Type parameter `T` became `D`, another parameter's name in the other revision, so its uses may mean another argument"
+          "reason": "Type parameter `T` was renamed to `D`; the rules can't tell whether every use followed it"
+        },
+        "Lazy": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Type parameter `T` gained the default `string`; a `new` expression that inferred it may now infer the default",
+              "rule": "type-parameter-default"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Type parameter `T` gained the default `string`; a `new` expression that inferred it may now infer the default"
         },
         "Legacy": {
           "findings": [
@@ -302,29 +326,29 @@
         "Renamed": {
           "findings": [
             {
-              "level": "compatible",
-              "reason": "Type parameter `T` was renamed to `U`; arguments are passed by position",
+              "level": "unknown",
+              "reason": "Type parameter `T` was renamed to `U`; the rules can't tell whether every use followed it",
               "rule": "type-parameter-renamed"
             }
           ],
-          "level": "compatible",
-          "reason": "Type parameter `T` was renamed to `U`; arguments are passed by position"
+          "level": "unknown",
+          "reason": "Type parameter `T` was renamed to `U`; the rules can't tell whether every use followed it"
         },
         "Swapped": {
           "findings": [
             {
               "level": "unknown",
-              "reason": "Type parameter `T` became `U`, another parameter's name in the other revision, so its uses may mean another argument",
+              "reason": "Type parameter `T` was renamed to `U`; the rules can't tell whether every use followed it",
               "rule": "type-parameter-renamed"
             },
             {
               "level": "unknown",
-              "reason": "Type parameter `U` became `T`, another parameter's name in the other revision, so its uses may mean another argument",
+              "reason": "Type parameter `U` was renamed to `T`; the rules can't tell whether every use followed it",
               "rule": "type-parameter-renamed"
             }
           ],
           "level": "unknown",
-          "reason": "Type parameter `T` became `U`, another parameter's name in the other revision, so its uses may mean another argument; Type parameter `U` became `T`, another parameter's name in the other revision, so its uses may mean another argument"
+          "reason": "Type parameter `T` was renamed to `U`; the rules can't tell whether every use followed it; Type parameter `U` was renamed to `T`; the rules can't tell whether every use followed it"
         },
         "Unrecorded": {
           "findings": [
@@ -341,8 +365,8 @@
       "counts": {
         "additive": 2,
         "breaking": 4,
-        "compatible": 2,
-        "unknown": 5
+        "compatible": 1,
+        "unknown": 7
       },
       "ecosystem": "typescript",
       "notices": [],
@@ -362,6 +386,7 @@
         "Dependent",
         "Handler",
         "Inserted",
+        "Lazy",
         "Legacy",
         "List",
         "Loosened",

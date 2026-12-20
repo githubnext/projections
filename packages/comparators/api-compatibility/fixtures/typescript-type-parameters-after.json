@@ -324,6 +324,26 @@
           ]
         }
       }
+    },
+    {
+      "id": "Lazy",
+      "kind": "class",
+      "label": "Lazy",
+      "data": {
+        "signature": "class Lazy<T = string>",
+        "contract": {
+          "declaration": "class",
+          "term": "class",
+          "visibility": "public",
+          "typeParameters": [
+            {
+              "name": "T",
+              "constraints": [],
+              "default": "string"
+            }
+          ]
+        }
+      }
     }
   ],
   "relationships": []

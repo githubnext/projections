@@ -1,6 +1,6 @@
 // A picture laid out for each scope in the background, across a switch between Changes and All: the old scope's layout
 // stays drawn until the new one's arrives, then the view moves from one to the other (`useViewMorph`).
-import {useLayoutEffect, useState} from 'react'
+import {useLayoutEffect, useRef} from 'react'
 import {useMachine} from '@githubnext/projections-machine/react'
 import {scopeLayoutMachine, scopeLayoutStart} from './scope-layout-lifecycle.js'
 
@@ -24,8 +24,13 @@ export interface LaidOutScope<L> {
  */
 export function useLaidOutScope<L>(scope: string, laidOut: L | undefined): LaidOutScope<L> {
   const [state, send] = useMachine(scopeLayoutMachine, {state: scopeLayoutStart(scope)})
-  const [held, setHeld] = useState(laidOut)
-  if (laidOut !== undefined && held !== laidOut) setHeld(laidOut)
+  // The last layout drawn, kept past a commit rather than set in render, so one made afresh each render never loops.
+  const last = useRef(laidOut)
+  useLayoutEffect(() => {
+    if (laidOut !== undefined) last.current = laidOut
+  })
+  // eslint-disable-next-line react-hooks/refs -- the layout last committed, drawn while a new scope is laid out; held in state, a layout made afresh each render would set it again in every render
+  const held = laidOut ?? last.current
   useLayoutEffect(() => send({type: 'asked', scope}), [scope, send])
   useLayoutEffect(() => {
     if (laidOut !== undefined) send({type: 'laid', scope})

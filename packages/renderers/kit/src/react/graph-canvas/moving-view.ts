@@ -151,13 +151,22 @@ export function useViewChange(
     const kept = stays !== undefined && keep(last, previous, stays, stays)
     // At the scale drawn, even below the new scope's fit, so the card that stays keeps its size too.
     if (kept) setHeld({key: {scope: scopeKey}, scale: last.scale, below: true})
-    if (!reducedMotion && !anchored && !kept) setMorph(moveFrom(previous, last))
+    else if (!anchored) {
+      // No card stays: an earlier move's hold would otherwise undo a zoom the person chose since, as the new fit arrives.
+      setHeld(undefined)
+      if (!reducedMotion) setMorph(moveFrom(previous, last))
+    }
   }
   // The scope a move is heading to laid out again mid-move (its cards measured for it, say), with no new move started
-  // here (an activation's, above): the move goes on to the new layout from where it started, rather than ending in a
-  // frame with the new layout drawn at rest.
+  // here (an activation's, above): the move goes on to the new layout from the frame drawn now, so a card the new layout
+  // places elsewhere carries on from where it is, and the card kept in place is anchored there again (`change`), rather
+  // than the move ending in a frame with the new layout drawn at rest.
   const retargeted = relaid && !anchored && !scope.rescoped && scope.key === scopeKey && morph?.to === last.transition && morph.mix < 1
-  if (retargeted) setMorph({...morph, to: transition})
+  if (retargeted) {
+    const stays = change?.to
+    const kept = stays !== undefined && keep(last, previous, stays, stays)
+    if (!kept) setMorph(moveFrom(previous, last))
+  }
   if (scoped !== scope) setScope(scoped)
   const moving = morph?.to === transition && morph.mix < 1
   const frame = moving ? morphFrames(morph.from, target, morph.mix, morph.folds) : target

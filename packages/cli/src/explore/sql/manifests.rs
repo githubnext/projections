@@ -4,6 +4,8 @@
 
 use serde_json::Value;
 
+mod jvm_go;
+
 /// A database family a manifest names: one of `sql-schema`'s dialects (`inputs.dialect`), or a database it doesn't
 /// read (H2, CockroachDB), which makes the families ambiguous all the same.
 pub(super) const OTHER: &str = "other";
@@ -52,35 +54,6 @@ const PYPI: &[(&str, &str)] = &[
     ("pymssql", "sqlserver"),
 ];
 
-/// Text in a Go, Maven or Gradle manifest, outside its comments, that names a driver, and its family.
-const DRIVERS: &[(&str, &str)] = &[
-    // Go modules
-    ("github.com/jackc/pgx", "postgresql"),
-    ("github.com/lib/pq", "postgresql"),
-    ("gorm.io/driver/postgres", "postgresql"),
-    ("github.com/go-sql-driver/mysql", "mysql"),
-    ("gorm.io/driver/mysql", "mysql"),
-    ("github.com/mattn/go-sqlite3", "sqlite"),
-    ("modernc.org/sqlite", "sqlite"),
-    ("gorm.io/driver/sqlite", "sqlite"),
-    ("github.com/microsoft/go-mssqldb", "sqlserver"),
-    ("github.com/denisenkom/go-mssqldb", "sqlserver"),
-    ("gorm.io/driver/sqlserver", "sqlserver"),
-    ("github.com/godror/godror", "oracle"),
-    // Maven and Gradle coordinates
-    ("org.postgresql", "postgresql"),
-    ("mysql-connector-j", "mysql"),
-    ("mysql-connector-java", "mysql"),
-    ("org.mariadb.jdbc", "mysql"),
-    ("org.xerial:sqlite-jdbc", "sqlite"),
-    ("<artifactId>sqlite-jdbc<", "sqlite"),
-    ("mssql-jdbc", "sqlserver"),
-    ("com.oracle.database.jdbc", "oracle"),
-    ("com.h2database", OTHER),
-    ("org.hsqldb", OTHER),
-    ("org.apache.derby", OTHER),
-];
-
 /// Prisma's datasource providers and their families.
 const PRISMA_PROVIDERS: &[(&str, &str)] = &[
     ("postgresql", "postgresql"),
@@ -119,9 +92,9 @@ pub(super) fn reader(file: &str) -> Option<Reader> {
         "gemfile" => Some(gems),
         "pyproject.toml" => Some(pyproject),
         "pipfile" => Some(pipfile),
-        "go.mod" => Some(|text| drivers(&without_line_comments(text, "//"))),
-        "pom.xml" => Some(|text| drivers(&without_blocks(text, "<!--", "-->"))),
-        "build.gradle" | "build.gradle.kts" => Some(|text| drivers(&without_line_comments(&without_blocks(text, "/*", "*/"), "//"))),
+        "go.mod" => Some(jvm_go::go_mod),
+        "pom.xml" => Some(jvm_go::maven),
+        "build.gradle" | "build.gradle.kts" => Some(jvm_go::gradle),
         _ if lower.ends_with(".prisma") => Some(prisma),
         _ if lower.starts_with("requirements") && lower.ends_with(".txt") => Some(requirements),
         _ if lower.ends_with(".csproj") || lower.ends_with(".fsproj") || lower.ends_with(".vbproj") => Some(dotnet),
@@ -135,7 +108,7 @@ fn family(table: &[(&str, &'static str)], name: &str) -> Option<&'static str> {
 }
 
 /// `text` without the spans from each `open` to its `close` (XML's and block comments).
-fn without_blocks(text: &str, open: &str, close: &str) -> String {
+pub(super) fn without_blocks(text: &str, open: &str, close: &str) -> String {
     let mut kept = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(start) = rest.find(open) {
@@ -149,7 +122,7 @@ fn without_blocks(text: &str, open: &str, close: &str) -> String {
 }
 
 /// `text` with each line cut at `marker` outside a double-quoted string (`//` in Go, Gradle and Prisma).
-fn without_line_comments(text: &str, marker: &str) -> String {
+pub(super) fn without_line_comments(text: &str, marker: &str) -> String {
     text.lines().map(|line| cut(line, marker)).collect::<Vec<_>>().join("\n")
 }
 
@@ -245,15 +218,6 @@ fn pipfile(text: &str) -> Vec<&'static str> {
         .collect()
 }
 
-/// The drivers a Go, Maven or Gradle manifest names, its comments removed, by the text that names each.
-fn drivers(text: &str) -> Vec<&'static str> {
-    DRIVERS
-        .iter()
-        .filter(|(names, _)| text.contains(names))
-        .map(|(_, family)| *family)
-        .collect()
-}
-
 /// A .NET project's `PackageReference`s outside its comments, by the start of each `Include`, in either quote.
 fn dotnet(text: &str) -> Vec<&'static str> {
     let text = without_blocks(text, "<!--", "-->");
@@ -264,7 +228,12 @@ fn dotnet(text: &str) -> Vec<&'static str> {
             let value = element.split("Include").nth(1)?.trim_start().strip_prefix('=')?.trim_start();
             let quote = value.chars().next().filter(|c| *c == '"' || *c == '\'')?;
             let id = value[1..].split(quote).next()?;
-            NUGET.iter().find(|(prefix, _)| id.starts_with(prefix)).map(|(_, family)| *family)
+            // NuGet IDs match whatever their case.
+            let id = id.to_ascii_lowercase();
+            NUGET
+                .iter()
+                .find(|(prefix, _)| id.starts_with(&prefix.to_ascii_lowercase()))
+                .map(|(_, family)| *family)
         })
         .collect()
 }
@@ -334,7 +303,7 @@ mod tests {
         assert_eq!(
             read(
                 "pom.xml",
-                "<!-- <groupId>org.postgresql</groupId> --><groupId>org.mariadb.jdbc</groupId>"
+                "<!-- <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency> --><dependency><groupId>org.mariadb.jdbc</groupId><artifactId>mariadb-java-client</artifactId></dependency>"
             ),
             ["mysql"]
         );

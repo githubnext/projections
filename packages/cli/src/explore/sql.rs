@@ -47,6 +47,11 @@ fn proposed_dialect(definition: &Value, adopted: Option<&Value>, files: &[String
     if named(definition) || adopted.is_some_and(named) {
         return None;
     }
+    // sqlc's `engine` already chooses the dialect the extractor reads its schema in.
+    let sqlc = |file: &&String| ["sqlc.yaml", "sqlc.yml", "sqlc.json"].contains(&file.rsplit('/').next().unwrap_or(file));
+    if files.iter().filter(|file| !ignored(file)).any(|file| sqlc(&file)) {
+        return None;
+    }
     let mut families = BTreeSet::new();
     for file in files.iter().filter(|file| !ignored(file)) {
         let Some(read) = reader(file) else { continue };
@@ -136,7 +141,10 @@ mod tests {
         // A production and a test database, an unsupported one, and npm's dev dependencies.
         let both = r#"{"dependencies": {"pg": "8", "better-sqlite3": "9"}}"#;
         assert_eq!(proposed(&[SQL, ("package.json", both)]), None);
-        let h2 = "<artifactId>postgresql</artifactId><groupId>org.postgresql</groupId><groupId>com.h2database</groupId>";
+        let h2 = "<dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency>\
+                  <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>test</scope></dependency>";
+        let postgres_only = "<dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency>";
+        assert_eq!(proposed(&[SQL, ("pom.xml", postgres_only)]), Some("postgresql"));
         assert_eq!(proposed(&[SQL, ("pom.xml", h2)]), None);
         let cockroach = "datasource db {\n  provider = \"cockroachdb\"\n}\n";
         assert_eq!(proposed(&[SQL, ("schema.prisma", cockroach)]), None);
@@ -145,6 +153,9 @@ mod tests {
         // Prose that mentions a database names no requirement.
         let prose = "[project]\ndescription = \"Talks to postgres\"\ndependencies = [\"mysqlclient>=2\"]\n";
         assert_eq!(proposed(&[SQL, ("pyproject.toml", prose)]), Some("mysql"));
+        // sqlc's engine chooses the dialect.
+        let sqlc = ("sqlc.yaml", "version: \"2\"\nsql:\n  - engine: sqlite\n    schema: schema.sql\n");
+        assert_eq!(proposed(&[SQL, ("package.json", r#"{"dependencies": {"pg": "8"}}"#), sqlc]), None);
         // An example application's driver doesn't count.
         let example = ("examples/mysql/package.json", r#"{"dependencies": {"mysql2": "3"}}"#);
         assert_eq!(

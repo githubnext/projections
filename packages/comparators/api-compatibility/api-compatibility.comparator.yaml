@@ -760,14 +760,15 @@ functions:
         {'facts': codes(variables.facts)}))])
   unrecordedTypeParameters:
     description: >-
-      Whether one side has no `typeParameters` while its signature writes generic parameters
-      (`interface Job<T>`): an extraction from before declarations recorded them, which says
-      nothing about them.
+      Whether one side has no `typeParameters` while its signature's header writes generic
+      parameters (`interface Job<T>`, not a generic method in its body): an extraction from
+      before declarations recorded them, which says nothing about them.
     params: ['before', 'after']
     body: |-
       [[before, after], [after, before]].exists(sides, size(listed(sides[0], 'typeParameters')) == 0
         && size(listed(sides[1], 'typeParameters')) > 0
-        && sides[0].item.data.?signature.orValue('').contains(' ' + sides[0].item.label + '<'))
+        && ['type ', 'interface ', 'class ', 'abstract class ', 'type class '].exists(header,
+          sides[0].item.data.?signature.orValue('').startsWith(header + sides[0].item.label + '<')))
   printedChanged:
     description: >-
       Whether the declaration as its toolchain prints it (`contract.printed`) changed: both

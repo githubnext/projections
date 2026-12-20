@@ -267,13 +267,14 @@ cases:
     # it, or now bind an outer type), and beside one a changed default may be the rename
     # alone, unless it names no renamed parameter (`Unrelated`). A class gaining a default
     # may change what `new` infers; a constraint is undecided. An extraction from before
-    # declarations recorded them (`Unrecorded`) says nothing.
+    # declarations recorded them (`Unrecorded`, its header generic) says nothing; a generic
+    # method in a body (`Job`) isn't a header.
     before: fixtures/typescript-type-parameters-before.json
     after: fixtures/typescript-type-parameters-after.json
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 5, additive: 2, compatible: 1, unknown: 7}
+          counts: {breaking: 6, additive: 2, compatible: 1, unknown: 7}
       changes:
         - id: Handler
           summary: "Breaking: Type parameter `T`'s default changed from `string` to `number`; code that leaves it out gets the new one."
@@ -303,6 +304,8 @@ cases:
           summary: "Unknown: Type parameter `T`'s constraint changed from `object` to `string`."
         - id: Loosened
           summary: "Unknown: Type parameter `T`'s constraint changed from `object` to none."
+        - id: Job
+          summary: 'Breaking: Type parameter `U` was added without a default; code naming the type without it fails.'
         - id: Unrecorded
           summary: 'Compatible: Only the presentation of the signature changed.'
     snapshot: snapshots/typescript-type-parameters.json

@@ -368,6 +368,33 @@
           ]
         }
       }
+    },
+    {
+      "id": "Job",
+      "kind": "alias",
+      "label": "Job",
+      "data": {
+        "signature": "type Job<U> = { Job<T>(value: T): void; }",
+        "contract": {
+          "declaration": "alias",
+          "term": "alias",
+          "visibility": "public",
+          "type": {
+            "text": "{ Job<T>(value: T): void; }",
+            "union": [
+              {
+                "text": "{ Job<T>(value: T): void; }"
+              }
+            ]
+          },
+          "typeParameters": [
+            {
+              "name": "U",
+              "constraints": []
+            }
+          ]
+        }
+      }
     }
   ],
   "relationships": []

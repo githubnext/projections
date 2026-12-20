@@ -67,6 +67,19 @@
     },
     {
       "after": [
+        "Job"
+      ],
+      "before": [
+        "Job"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Job",
+      "status": "modified",
+      "summary": "Breaking: Type parameter `U` was added without a default; code naming the type without it fails."
+    },
+    {
+      "after": [
         "Lazy"
       ],
       "before": [
@@ -270,6 +283,17 @@
           "level": "unknown",
           "reason": "Type parameter `T` was renamed to `D`; the rules can't tell whether every use followed it"
         },
+        "Job": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Type parameter `U` was added without a default; code naming the type without it fails",
+              "rule": "type-parameter-added"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Type parameter `U` was added without a default; code naming the type without it fails"
+        },
         "Lazy": {
           "findings": [
             {
@@ -393,7 +417,7 @@
       },
       "counts": {
         "additive": 2,
-        "breaking": 5,
+        "breaking": 6,
         "compatible": 1,
         "unknown": 7
       },
@@ -415,6 +439,7 @@
         "Dependent",
         "Handler",
         "Inserted",
+        "Job",
         "Lazy",
         "Legacy",
         "List",

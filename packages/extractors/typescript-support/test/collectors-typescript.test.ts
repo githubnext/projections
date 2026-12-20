@@ -2637,3 +2637,205 @@ test('type-only class re-exports omit runtime construction and static members wh
     assert.ok(modifiedLabels(comparison, state).has('Widget'), `${label}: Widget modified`)
   }
 })
+test('diamond, mixed and circular re-exports preserve type-only and runtime class semantics', async t => {
+  const widget = [
+    'export interface WidgetOptions { label: string }',
+    'export class Widget {',
+    '  private secret = 1;',
+    '  static create(id: string): Widget { return new Widget(id); }',
+    '  constructor(public readonly id: string) {}',
+    '  render(): string { return this.id; }',
+    '}',
+  ].join('\n')
+  const extract = async (files: Record<string, string>) =>
+    collectTypeScript(await fixture(t, {'widget.ts': widget, ...files}, 'typescript-public-api'))
+  const assertTypeOnly = (state: Extraction, label: string) => {
+    const cls = state.entities.find(node => node.label === 'Widget')
+    assert.ok(cls, `${label}: Widget should exist`)
+    assert.equal(cls.kind, 'type', `${label}: Widget should be a type entity`)
+    assert.equal(stringData(cls, 'signature'), 'type class Widget', `${label}: signature`)
+    assert.deepEqual(
+      cls.data?.contract,
+      {declaration: 'class', term: 'type-only class', visibility: 'public', native: {nominalBrand: true}},
+      `${label}: contract`,
+    )
+    assert.ok(!state.entities.some(node => node.id.endsWith(':Widget:constructor')), `${label}: constructor omitted`)
+    assert.ok(!state.entities.some(node => node.id.endsWith(':Widget:static:create')), `${label}: static omitted`)
+    assert.ok(
+      state.entities.some(node => node.id.endsWith(':Widget:instance:id')),
+      `${label}: instance property kept`,
+    )
+    assert.ok(
+      state.entities.some(node => node.id.endsWith(':Widget:instance:render')),
+      `${label}: instance method kept`,
+    )
+  }
+  const assertRuntime = (state: Extraction, label: string) => {
+    const cls = state.entities.find(node => node.label === 'Widget')
+    assert.ok(cls, `${label}: Widget should exist`)
+    assert.equal(cls.kind, 'export', `${label}: Widget should be a runtime export`)
+    assert.equal(stringData(cls, 'signature'), 'class Widget', `${label}: signature`)
+    assert.deepEqual(
+      cls.data?.contract,
+      {declaration: 'class', term: 'class', visibility: 'public', native: {nominalBrand: true}},
+      `${label}: contract`,
+    )
+    assert.ok(
+      state.entities.some(node => node.id.endsWith(':Widget:constructor')),
+      `${label}: constructor kept`,
+    )
+    assert.ok(
+      state.entities.some(node => node.id.endsWith(':Widget:static:create')),
+      `${label}: static kept`,
+    )
+    assert.ok(
+      state.entities.some(node => node.id.endsWith(':Widget:instance:id')),
+      `${label}: instance property kept`,
+    )
+    assert.ok(
+      state.entities.some(node => node.id.endsWith(':Widget:instance:render')),
+      `${label}: instance method kept`,
+    )
+  }
+  const typeOnlyCases: Record<string, Record<string, string>> = {
+    'diamond export * converging on export type named': {
+      'types.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+      'barrelA.ts': `export * from './types.js';`,
+      'barrelB.ts': `export * from './types.js';`,
+      'index.ts': `export * from './barrelA.js';\nexport * from './barrelB.js';`,
+    },
+    'diamond export * converging on export type *': {
+      'types.ts': `export type * from './widget.js';`,
+      'barrelA.ts': `export * from './types.js';`,
+      'barrelB.ts': `export * from './types.js';`,
+      'index.ts': `export * from './barrelA.js';\nexport * from './barrelB.js';`,
+    },
+    'circular export * with type-only source from cycle entry': {
+      'types.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+      'a.ts': `export * from './b.js';\nexport * from './types.js';`,
+      'b.ts': `export * from './a.js';`,
+      'index.ts': `export * from './a.js';`,
+    },
+    'circular export * with type-only source from peer': {
+      'types.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+      'a.ts': `export * from './b.js';\nexport * from './types.js';`,
+      'b.ts': `export * from './a.js';`,
+      'index.ts': `export * from './b.js';`,
+    },
+  }
+  for (const [label, files] of Object.entries(typeOnlyCases)) {
+    assertTypeOnly(await extract(files), label)
+  }
+  const runtimeCases: Record<string, Record<string, string>> = {
+    'mixed diamond (type-only then runtime)': {
+      'types.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+      'barrelA.ts': `export * from './types.js';`,
+      'barrelB.ts': `export * from './widget.js';`,
+      'index.ts': `export * from './barrelA.js';\nexport * from './barrelB.js';`,
+    },
+    'mixed diamond (runtime then type-only)': {
+      'types.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+      'barrelA.ts': `export * from './types.js';`,
+      'barrelB.ts': `export * from './widget.js';`,
+      'index.ts': `export * from './barrelB.js';\nexport * from './barrelA.js';`,
+    },
+    'mixed export type * and export * on shared barrel': {
+      'mid.ts': `export * from './widget.js';`,
+      'index.ts': `export type * from './mid.js';\nexport * from './mid.js';`,
+    },
+    'circular export * with runtime source': {
+      'a.ts': `export * from './b.js';\nexport * from './widget.js';`,
+      'b.ts': `export * from './a.js';`,
+      'index.ts': `export * from './b.js';`,
+    },
+    'circular export * mixing type-only and runtime branches': {
+      'types.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+      'a.ts': `export * from './b.js';\nexport * from './types.js';`,
+      'b.ts': `export * from './a.js';\nexport * from './widget.js';`,
+      'index.ts': `export * from './a.js';`,
+    },
+  }
+  for (const [label, files] of Object.entries(runtimeCases)) {
+    assertRuntime(await extract(files), label)
+  }
+})
+test('wildcard subpaths preserve distinct type-only and runtime export surfaces without duplicate declarations', async t => {
+  const widget = [
+    'export interface WidgetOptions { label: string }',
+    'export class Widget {',
+    '  private secret = 1;',
+    '  static create(id: string): Widget { return new Widget(id); }',
+    '  constructor(public readonly id: string) {}',
+    '  render(): string { return this.id; }',
+    '}',
+  ].join('\n')
+  const pkg = JSON.stringify({name: 'library', exports: {'.': './src/index.ts', './*': './src/*.ts'}})
+  const topLevel = (state: Extraction): string[] =>
+    state.entities
+      .filter(node => node.kind !== 'member')
+      .map(node => `${stringData(node, 'subpath')} ${node.kind} ${node.label}`)
+      .toSorted()
+  // Fixed `.` exports Widget type-only while `./*` exposes the runtime class file and duplicate re-exports.
+  const typeOnlyRoot = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'package.json': pkg,
+        'src/widget.ts': widget,
+        'src/index.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+        'src/reexport.ts': `export { Widget } from './widget.js';`,
+        'src/types.ts': `export type { Widget } from './widget.js';`,
+      },
+      'typescript-public-api',
+    ),
+  )
+  assert.deepEqual(topLevel(typeOnlyRoot), ['. type Widget', '. type WidgetOptions', './widget export Widget'])
+  const entityAt = (state: Extraction, subpath: string, label: string): Entity | undefined =>
+    state.entities.find(node => node.kind !== 'member' && node.label === label && stringData(node, 'subpath') === subpath)
+  const rootWidget = entityAt(typeOnlyRoot, '.', 'Widget')
+  assert.ok(rootWidget)
+  assert.equal(stringData(rootWidget, 'signature'), 'type class Widget')
+  assert.ok(!typeOnlyRoot.entities.some(node => node.id === `${rootWidget.id}:constructor`))
+  assert.ok(!typeOnlyRoot.entities.some(node => node.id === `${rootWidget.id}:static:create`))
+  assert.ok(typeOnlyRoot.entities.some(node => node.id === `${rootWidget.id}:instance:id`))
+  const wildcardWidget = entityAt(typeOnlyRoot, './widget', 'Widget')
+  assert.ok(wildcardWidget)
+  assert.equal(stringData(wildcardWidget, 'signature'), 'class Widget')
+  assert.ok(typeOnlyRoot.entities.some(node => node.id === `${wildcardWidget.id}:constructor`))
+  assert.ok(typeOnlyRoot.entities.some(node => node.id === `${wildcardWidget.id}:static:create`))
+  assert.ok(typeOnlyRoot.entities.some(node => node.id === `${wildcardWidget.id}:instance:id`))
+  // Fixed `.` exports runtime Widget while wildcard `./types` exposes a distinct type-only surface (deduplicated across wildcards).
+  const runtimeRoot = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'package.json': pkg,
+        'src/widget.ts': widget,
+        'src/index.ts': `export { Widget } from './widget.js';\nexport type { WidgetOptions } from './widget.js';`,
+        'src/types-a.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+        'src/types-b.ts': `export type { Widget } from './widget.js';`,
+      },
+      'typescript-public-api',
+    ),
+  )
+  assert.deepEqual(topLevel(runtimeRoot), ['. export Widget', '. type WidgetOptions', './types-a type Widget'])
+  const runtimeRootWidget = entityAt(runtimeRoot, '.', 'Widget')
+  const wildcardTypesWidget = entityAt(runtimeRoot, './types-a', 'Widget')
+  assert.ok(runtimeRootWidget && wildcardTypesWidget)
+  assert.ok(runtimeRoot.entities.some(node => node.id === `${runtimeRootWidget.id}:constructor`))
+  assert.ok(!runtimeRoot.entities.some(node => node.id === `${wildcardTypesWidget.id}:constructor`))
+  assert.ok(runtimeRoot.entities.some(node => node.id === `${wildcardTypesWidget.id}:instance:id`))
+  // When both `.` and `./*` expose only the runtime surface, Widget is reported once under `.`.
+  const runtimeOnly = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'package.json': pkg,
+        'src/widget.ts': widget,
+        'src/index.ts': `export { Widget, WidgetOptions } from './widget.js';`,
+      },
+      'typescript-public-api',
+    ),
+  )
+  assert.deepEqual(topLevel(runtimeOnly), ['. export Widget', '. type WidgetOptions'])
+})

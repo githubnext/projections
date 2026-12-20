@@ -11,6 +11,7 @@ import {
   extraction,
   ExtractorFailure,
   foundPackage,
+  hasRuntimeSurface,
   id,
   isTypeOnlyExport,
   MemberNodes,
@@ -106,7 +107,7 @@ export function exportsOf(api: Api): Export[] {
     if (aliases.length) api.listed.add(entry)
     return aliases.map((alias): Omit<Export, 'reported'> => {
       const symbol = resolve(checker, alias)
-      const typeOnly = isTypeOnlyExport(checker, module, alias.name)
+      const typeOnly = hasRuntimeSurface(symbol) && isTypeOnlyExport(checker, module, alias.name)
       return {
         entry,
         name: alias.name,
@@ -127,7 +128,10 @@ export function exportsOf(api: Api): Export[] {
  */
 function reporting(found: readonly Omit<Export, 'reported'>[]): Export[] {
   const reports = wildcardReporters(found)
-  return found.map(item => ({...item, reported: item.declaration === undefined || reports(item.entry, item.name, item.declaration)}))
+  return found.map(item => ({
+    ...item,
+    reported: item.declaration === undefined || reports(item.entry, item.name, item.declaration, item.typeOnly),
+  }))
 }
 
 const declarations = own(TYPESCRIPT_PUBLIC_API.DECLARATIONS, context => {

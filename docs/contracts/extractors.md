@@ -160,18 +160,27 @@ The runner gives the extractor process a minimal, explicit environment, which
 find and run programs, a private temporary directory, the toolchain caches
 Projections keeps and the variables its definition grants.
 
-For custom extractors, `PYTHONPATH` starts with the directory of the bundled
-`projections` Python module, followed by the runner's own `PYTHONPATH` if
-`execution.environment` includes it. The runner unpacks this module into its
-per-user cache so a Python extractor can read requests and emit extractions
+For custom extractors, `PYTHONPATH` starts with a directory the runner unpacks
+into its per-user cache, followed by the runner's own `PYTHONPATH` if
+`execution.environment` includes it. That directory holds a copy of the Python
+extractor SDK, the `projections` module, and a `sitecustomize.py` that Python
+runs as it starts, so a Python extractor can read requests and emit extractions
 without hand-writing JSON or installing packages:
 `from projections import request, result`, then
 `result(entities=..., relationships=...)` (see
-[first extractor](../guides/first-extractor.md#1-write-the-program)). You can
-run `projections __python-path` to print that directory when testing an
-extractor manually. Built-in extractors do not receive it, and the underlying
-protocol remains plain JSON over stdin and stdout so any language works
-directly.
+[first extractor](../guides/first-extractor.md#1-write-the-program)). The SDK
+the extractor's environment installed (`githubnext-projections`, the version it
+pins, in a virtual environment or on the passed-through `PYTHONPATH`) always
+comes first; only when nothing on `sys.path` provides `projections` as a module
+or a regular package does the bundled copy load (an installed one that fails to
+import fails as it would without the runner). As such an extractor exits, the
+bundled copy writes a warning that it ran as the last line of stderr, and the
+runner keeps it among the extraction's limitations, since the project didn't
+choose that version. Python run with `-S` or `-I` skips `sitecustomize.py`, and
+so the fallback. You can run `projections __python-path` to print that directory
+when testing an extractor manually. Built-in extractors do not receive it, and
+the underlying protocol remains plain JSON over stdin and stdout so any language
+works directly.
 
 Custom extractors whose program is the bare name `node` get the same helpers for
 JavaScript and TypeScript. Before the command's own arguments, the runner
@@ -382,16 +391,17 @@ unreported presence as unknown.
 ## SDK consistency
 
 Projections has an extractor SDK per language: TypeScript
-(`@githubnext/projections-sdk/extractor`), Python (the `projections` module the
-runner provides), Rust (`projections-extractor-sdk`) and Go
-(`packages/extractors/sdk-go`), and expects more. They differ only where a
-language's idioms require it, so an extractor reads the same in each. Names
-follow TypeScript's, in each language's case: Python and Rust use snake_case,
-and Go's exported names are capitalized. Messages use the same words, the SDK
-contract's shared messages, and every SDK runs the same cases
-([conformance](#conformance)). Each adds the inputs it records as missing to
-those an extractor gives, as one set in byte order, and leaves a `missingInputs`
-that isn't an array of strings for the runner to report.
+(`@githubnext/projections-sdk/extractor`), Python (`githubnext-projections`, the
+`projections` module, which the runner also bundles), Rust
+(`projections-extractor-sdk`) and Go (`packages/extractors/sdk-go`), and expects
+more. They differ only where a language's idioms require it, so an extractor
+reads the same in each. Names follow TypeScript's, in each language's case:
+Python and Rust use snake_case, and Go's exported names are capitalized.
+Messages use the same words, the SDK contract's shared messages, and every SDK
+runs the same cases ([conformance](#conformance)). Each adds the inputs it
+records as missing to those an extractor gives, as one set in byte order, and
+leaves a `missingInputs` that isn't an array of strings for the runner to
+report.
 
 Swift has no extractor SDK yet. Its `projections init` starter speaks the
 protocol directly: it decodes the request and encodes the extraction with

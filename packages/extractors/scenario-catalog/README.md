@@ -10,7 +10,7 @@ team can encode its own conventions on top of it rather than fork it. The
 built-in is this crate's default composition:
 
 ```rust
-projections_extractor_scenario_catalog::extract(cx, projections_extractor_scenario_catalog::defaults())
+projections_extractor_scenario_catalog::extract(cx, projections_extractor_scenario_catalog::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_scenario_catalog::main(defaults().after(STAGE_DOCUMENTS, [ours()]))
+    projections_extractor_scenario_catalog::main(|options| defaults(options).after(STAGE_DOCUMENTS, [ours()]))
 }
 ```
 
@@ -33,8 +33,9 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 
 ## The core
 
-- `Options::read(inputs)` reads `inputs.include` (default `**/scenarios.json`)
-  and `inputs.exclude`; `Options::selects(path)` says whether a path is read.
+- `options(definition)` (or `Options::read(inputs)`) reads `inputs.include`
+  (default `**/scenarios.json`) and `inputs.exclude` once into `Options`;
+  `Options::selects(path)` says whether a path is read.
 - `read_document(cx, path)` reads a
   [`projections.scenarios`](../../../docs/contracts/scenarios.md) document, or
   leaves out a file of another format with a diagnostic.
@@ -60,16 +61,19 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 ## Stages
 
 A `Stage` is a named step over the `Catalog` stages share: the extractor's
-context (`cx`), the `options`, the `files` to read, the `documents` read, and
-the `entities`, `relationships` and more `metadata` they draw. `defaults()` is,
-in order:
+context (`cx`), the `files` to read, the `documents` read, and the `entities`,
+`relationships` and more `metadata` they draw. `defaults(options)` is, in order:
 
 | Stage                          | What it does                                                                                             |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `renderer-scenarios/options`   | Reads `inputs.include` and `inputs.exclude`.                                                             |
-| `renderer-scenarios/files`     | Selects the revision's files the options name, in its order.                                             |
+| `renderer-scenarios/files`     | Selects the revision's files the options name (`inputs.include` and `inputs.exclude`), in its order.     |
 | `renderer-scenarios/documents` | Reads each document in turn, with its scenarios, their extractions, comparisons and reviews.             |
 | `renderer-scenarios/entities`  | Draws each document's `scenarios` entity, then its `scenario` entities, each linked to it by `contains`. |
+
+Each stage has a factory that makes it: `files(options)`, `documents()` and
+`entities()`. `defaults(options)` builds the pipeline from them, giving the
+files stage the `Options`, which `options(definition)` reads once from the
+definition's inputs; no stage reads the inputs while it runs.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -122,7 +126,7 @@ fn owners() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_scenario_catalog::main(defaults().after(STAGE_DOCUMENTS, [without_drafts(), owners()]))
+    projections_extractor_scenario_catalog::main(|options| defaults(options).after(STAGE_DOCUMENTS, [without_drafts(), owners()]))
 }
 ```
 

@@ -7,18 +7,6 @@
     "library removes it here: the lists only shrink, so a new or changed library follows the rules.",
     "Tracked in https://github.com/githubnext/projections/issues/1494."
   ],
-  "factories": [
-    "packages/extractors/code-counts",
-    "packages/extractors/django",
-    "packages/extractors/openrewrite",
-    "packages/extractors/repository-layout",
-    "packages/extractors/scenario-catalog"
-  ],
-  "options": [
-    "packages/extractors/code-counts",
-    "packages/extractors/django",
-    "packages/extractors/openrewrite",
-    "packages/extractors/repository-layout",
-    "packages/extractors/scenario-catalog"
-  ]
+  "factories": [],
+  "options": []
 }

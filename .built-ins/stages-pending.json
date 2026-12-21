@@ -21,7 +21,6 @@
     "packages/extractors/repository-layout",
     "packages/extractors/rust-api",
     "packages/extractors/scenario-catalog",
-    "packages/extractors/sql-ddl",
     "packages/extractors/spring-beans",
     "packages/extractors/xcode-project"
   ],
@@ -39,7 +38,6 @@
     "packages/extractors/repository-layout",
     "packages/extractors/rust-api",
     "packages/extractors/scenario-catalog",
-    "packages/extractors/sql-ddl",
     "packages/extractors/spring-beans",
     "packages/extractors/xcode-project"
   ]

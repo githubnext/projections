@@ -15,7 +15,7 @@ reader [`active-record`](../active-record/README.md) reads Rails'
 The built-in is this crate's default composition:
 
 ```rust
-projections_extractor_sql_ddl::extract(cx, projections_extractor_sql_ddl::defaults())
+projections_extractor_sql_ddl::extract(cx, projections_extractor_sql_ddl::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -23,7 +23,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_sql_ddl::main(defaults().after(STAGE_APPLY, [tags()]))
+    projections_extractor_sql_ddl::main(|options| defaults(options).after(STAGE_APPLY, [tags()]))
 }
 ```
 
@@ -109,15 +109,24 @@ context (`cx`), the SQL `files` in order (each a `SqlFile`: its `path`, the
 `sql` that runs, its `version` and `kind`), the `layout`, `ignored` files, the
 `dialect` and its `detection`, the `rules` and `handlers` statements are applied
 with, the `schema` applied, the more type names the database has (`types`), the
-`emitter` and more `metadata`. `defaults()` is, in order:
+`emitter` and more `metadata`. `defaults(options)` is, in order:
 
 | Stage                | What it does                                                                                                  |
 | -------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `sql-schema/files`   | Finds the schema files and migration directories (inputs, sqlc's configuration or discovery) and orders them. |
-| `sql-schema/dialect` | Chooses the dialect: `inputs.dialect`, one already set (sqlc's `engine`, or a stage's), else detected.        |
+| `sql-schema/dialect` | Chooses the dialect: the one given, one already set (sqlc's `engine`, or a stage's), else detected.           |
 | `sql-schema/apply`   | Applies each file's statements with `handlers`, then `apply` by `rules`; lists those it doesn't read.         |
 | `sql-schema/types`   | Reports each column whose type the dialect doesn't have and nothing declares (`types::unknown`).              |
 | `sql-schema/tables`  | Draws the enums, tables, views, columns, keys, indexes, checks and foreign keys.                              |
+
+Each stage has a factory that makes it: `files(schema, migrations, layout)`,
+`dialect_stage(dialect)`, `apply_stage(exclude)`, `types_stage(types)` and
+`tables()`. `defaults(options)` builds the pipeline from them, giving each stage
+its part of `Options`, which `options(definition)` reads once from the
+definition's inputs; no stage reads the inputs while it runs. Each stage checks
+what it's given as its input is checked, entry by entry, before it reads
+anything (the files stage resolves its paths against the project as the inputs'
+are), and the apply stage adds the exclusions to `Database::rules` when it runs.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have fails, naming the stages it has.
@@ -181,8 +190,9 @@ fn audit_triggers() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    let pipeline = defaults().before(STAGE_APPLY, [audit_triggers()]).after(STAGE_APPLY, [tags()]);
-    projections_extractor_sql_ddl::main(pipeline)
+    projections_extractor_sql_ddl::main(|options| {
+        defaults(options).before(STAGE_APPLY, [audit_triggers()]).after(STAGE_APPLY, [tags()])
+    })
 }
 ```
 

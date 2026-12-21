@@ -61,7 +61,8 @@ impl Project {
     /// The objects of the project file `text`, the ID of its project object (`rootObject`) and its `objectVersion`.
     fn objects(text: &str) -> Result<(Map<String, Value>, String, String)> {
         let mut document = plist::parse(text).context("Not a property list")?;
-        let Value::Object(objects) = document["objects"].take() else {
+        // Not indexed mutably: a property list whose root isn't a dictionary has no objects, which isn't a panic.
+        let Some(Value::Object(objects)) = document.get_mut("objects").map(Value::take) else {
             bail!("No objects");
         };
         let root = document["rootObject"].as_str().context("No rootObject")?.to_owned();

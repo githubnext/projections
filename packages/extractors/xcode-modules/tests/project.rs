@@ -219,6 +219,15 @@ fn a_project_file_that_does_not_parse_says_what_to_do_at_it() {
     let first = failed.first.unwrap();
     assert_eq!(first.path.as_deref(), Some("Harbor.xcodeproj/project.pbxproj"));
     assert!(first.message.starts_with("Not a property list: "), "{}", first.message);
+    // A property list whose root isn't a dictionary fails the same way, rather than panicking.
+    let error = collect_edited(|_| "()".to_owned()).unwrap_err();
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert!(
+        failed.summary.starts_with("A project.pbxproj isn't an Xcode project file"),
+        "{}",
+        failed.summary
+    );
+    assert_eq!(failed.first.unwrap().message, "No objects");
 }
 
 fn copy(source: &Path, destination: &Path) {

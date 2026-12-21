@@ -28,21 +28,29 @@ pub(in crate::runtime::lending) fn only_tracked(root: &Path, directory: &Path, r
 /// Each `node_modules` in a directory of the workspace at `root` the revision tracks nothing in (`seen` holds the
 /// directories it does, repository-relative), an ignored one such as generated output, where Node resolves the imports
 /// of what was generated there first: with the directory holding it. Found walking the workspace's own directories,
-/// never through a link, into another file system, or into a `node_modules` or `.git`. One `kept` keeps (an install
-/// the run could use, left in a directory a sparse checkout no longer holds) is left alone.
+/// never through a link, into another file system, into another repository (a submodule, a nested checkout: whatever
+/// holds a `.git`), or into a `node_modules` or `.git`. A directory the revision tracks files in is told by identity as
+/// well as spelling, as a case-insensitive file system may spell it another way. One `kept` keeps (an install the run
+/// could use, left in a directory a sparse checkout no longer holds) is left alone.
 pub(super) fn ignored(root: &Path, seen: &BTreeSet<PathBuf>, kept: impl Fn(&str, &Path) -> bool) -> Result<Stale> {
     let device = cleanup::device(root);
+    let mounts: BTreeSet<PathBuf> = super::super::mounts::mount_points().into_iter().collect();
+    let tracked: BTreeSet<_> = seen
+        .iter()
+        .filter_map(|directory| cleanup::identity(&root.join(directory)))
+        .collect();
     let mut found = Vec::new();
     let mut pending = vec![PathBuf::new()];
     while let Some(relative) = pending.pop() {
         let directory = root.join(&relative);
+        let holds_tracked = seen.contains(&relative) || cleanup::identity(&directory).is_some_and(|identity| tracked.contains(&identity));
         let unreadable = || format!("Cannot read {}, which may hold packages an earlier run left", directory.display());
         for entry in fs::read_dir(&directory).with_context(unreadable)? {
             let entry = entry.with_context(unreadable)?;
             let name = entry.file_name();
             if name == "node_modules" {
                 let slashed = super::super::slashed(&relative);
-                if !seen.contains(&relative) && !kept(&slashed, &entry.path()) {
+                if !holds_tracked && !kept(&slashed, &entry.path()) {
                     found.push((entry.path(), slashed));
                 }
                 continue;
@@ -50,7 +58,10 @@ pub(super) fn ignored(root: &Path, seen: &BTreeSet<PathBuf>, kept: impl Fn(&str,
             if name == ".git" || !entry.file_type().with_context(unreadable)?.is_dir() {
                 continue;
             }
-            if cleanup::device(&entry.path()) == device {
+            let path = entry.path();
+            let nested = fs::symlink_metadata(path.join(".git")).is_ok();
+            let mount = !mounts.is_empty() && fs::canonicalize(&path).is_ok_and(|canonical| mounts.contains(&canonical));
+            if !nested && !mount && cleanup::device(&path) == device {
                 pending.push(relative.join(name));
             }
         }

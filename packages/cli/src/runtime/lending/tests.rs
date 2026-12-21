@@ -611,7 +611,42 @@ fn removal_stops_at_another_file_system() {
     let error = cleanup::remove_entry(&stale, Some(device.wrapping_add(1))).unwrap_err();
     assert!(error.to_string().contains("another file system"), "{error}");
     assert!(stale.join("dep/inner/index.js").is_file());
-    assert_eq!(cleanup::mounted(&stale, Some(device)).unwrap(), None);
+    assert_eq!(mounts::mounted(&stale, Some(device)).unwrap(), None);
     cleanup::remove_entry(&stale, Some(device)).unwrap();
     assert!(fs::symlink_metadata(&stale).is_err());
+}
+
+/// A mount point `/proc/self/mountinfo` lists with its spaces escaped reads back as the directory it is.
+#[test]
+fn a_listed_mount_point_reads_back_unescaped() {
+    assert_eq!(mounts::unescaped(r"/work/my\040repo/node_modules"), "/work/my repo/node_modules");
+    assert_eq!(mounts::unescaped(r"/a\134b"), r"/a\b");
+    assert_eq!(mounts::unescaped(r"/plain\0x"), r"/plain\0x");
+}
+
+/// Discovery never walks into another repository (a submodule or nested checkout, with a `.git` file or directory),
+/// whose tracked files the revision doesn't list, and tells a directory the revision tracks files in by identity, so a
+/// case-insensitive file system's other spelling of it isn't taken for an ignored one.
+#[test]
+fn discovery_leaves_nested_repositories_and_tracked_directories_spelled_another_way() {
+    let copy = tempfile::tempdir().unwrap();
+    let slot = tempfile::tempdir().unwrap();
+    let records = crate::environment::Records::new(slot.path().to_path_buf());
+    for nested in ["vendor/sub", "tools/checkout"] {
+        fs::create_dir_all(copy.path().join(nested).join("node_modules/dep")).unwrap();
+    }
+    fs::write(copy.path().join("vendor/sub/.git"), "gitdir: ../../.git/modules/sub").unwrap();
+    fs::create_dir_all(copy.path().join("tools/checkout/.git")).unwrap();
+    // The revision tracks app/node_modules/vendor.js; the file system spells its directory App.
+    fs::create_dir_all(copy.path().join("App/node_modules")).unwrap();
+    fs::write(copy.path().join("App/node_modules/vendor.js"), "").unwrap();
+    let insensitive = copy.path().join("app/node_modules/vendor.js").exists();
+    let mut files = vec!["index.js".to_owned()];
+    if insensitive {
+        files.push("app/node_modules/vendor.js".to_owned());
+    }
+    retained::settle(copy.path(), &files, &records, |_, _| false).unwrap();
+    assert!(copy.path().join("vendor/sub/node_modules/dep").is_dir());
+    assert!(copy.path().join("tools/checkout/node_modules/dep").is_dir());
+    assert_eq!(copy.path().join("App/node_modules/vendor.js").is_file(), insensitive);
 }

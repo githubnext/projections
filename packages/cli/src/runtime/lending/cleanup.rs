@@ -11,6 +11,8 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
+
+use super::mounts::{mounted, mounted_on_the_way};
 use serde_json::{Value, json};
 
 /// Which file system object something is, not following a link: its device and inode on Unix, its volume serial number
@@ -64,7 +66,9 @@ impl Made {
         match self.found() {
             Found::Gone => true,
             // Removing a directory removes the links in it, not their targets.
-            Found::Made => remove_entry(&self.directory, device(&self.root)).is_ok(),
+            Found::Made => {
+                mounted_on_the_way(&self.root, &self.directory).is_none() && remove_entry(&self.directory, device(&self.root)).is_ok()
+            }
             Found::Unknown => false,
         }
     }
@@ -107,7 +111,9 @@ impl Linked {
         }
         match fs::symlink_metadata(&self.link) {
             Err(error) if error.kind() == ErrorKind::NotFound => Found::Gone,
-            Ok(metadata) if metadata.is_symlink() && fs::read_link(&self.link).is_ok_and(|target| target == self.target) => Found::Made,
+            Ok(metadata) if metadata.is_symlink() && fs::read_link(&self.link).is_ok_and(|target| same_target(&target, &self.target)) => {
+                Found::Made
+            }
             _ => Found::Unknown,
         }
     }
@@ -117,9 +123,27 @@ impl Linked {
     pub(super) fn remove(&self) -> bool {
         match self.found() {
             Found::Gone => true,
-            Found::Made => remove_link(&self.link).is_ok(),
+            Found::Made => mounted_on_the_way(&self.root, &self.link).is_none() && remove_link(&self.link).is_ok(),
             Found::Unknown => false,
         }
+    }
+}
+
+/// Whether a link's target `read` back is `made`, the one it was made with: on Windows, a verbatim path (`\\?\C:\…`,
+/// what canonicalizing gives) may read back without its prefix, or with the NT one (`\??\`).
+fn same_target(read: &Path, made: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        let plain = |path: &Path| {
+            let text = path.to_string_lossy();
+            let text = text.strip_prefix(r"\\?\").or_else(|| text.strip_prefix(r"\??\")).unwrap_or(&text);
+            text.to_lowercase()
+        };
+        plain(read) == plain(made)
+    }
+    #[cfg(not(windows))]
+    {
+        read == made
     }
 }
 
@@ -222,33 +246,6 @@ pub(super) fn remove_entry(path: &Path, device: Option<u64>) -> io::Result<()> {
         )));
     }
     fs::remove_dir_all(path)
-}
-
-/// The first directory in or at `path` (a real directory) on another device than `device`, not following links.
-#[cfg(unix)]
-pub(super) fn mounted(path: &Path, device: Option<u64>) -> io::Result<Option<PathBuf>> {
-    let Some(device) = device else {
-        return Ok(Some(path.to_path_buf()));
-    };
-    let mut pending = vec![path.to_path_buf()];
-    while let Some(directory) = pending.pop() {
-        if self::device(&directory) != Some(device) {
-            return Ok(Some(directory));
-        }
-        for entry in fs::read_dir(&directory)? {
-            let entry = entry?;
-            if entry.file_type()?.is_dir() {
-                pending.push(entry.path());
-            }
-        }
-    }
-    Ok(None)
-}
-
-/// On Windows another volume is mounted at a reparse point, which is never a real directory.
-#[cfg(not(unix))]
-pub(super) fn mounted(_path: &Path, _device: Option<u64>) -> io::Result<Option<PathBuf>> {
-    Ok(None)
 }
 
 /// Removes the link or file at `path` itself, never its target: Windows removes a link to a directory (or a junction)

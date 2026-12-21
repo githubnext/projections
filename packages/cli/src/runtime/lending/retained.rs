@@ -356,7 +356,7 @@ fn current(lockfile: &str, blob: &str, held: impl Fn(&str) -> Option<String>, di
 /// the way to it is checked again first, as one may have become a link since it was found.
 fn remove(root: &Path, path: &Path) -> Result<()> {
     let on_the_way = path.strip_prefix(root).ok().and_then(Path::parent);
-    if !on_the_way.is_some_and(|parent| super::within(root, parent)) {
+    if !on_the_way.is_some_and(|parent| super::within(root, parent)) || super::mounts::mounted_on_the_way(root, path).is_some() {
         bail!(unremovable(path));
     }
     // A link itself, never its target; a directory with what it holds, never past another file system mounted in it.

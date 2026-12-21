@@ -396,6 +396,7 @@ fn link_entry(target: &Path, link: &Path) -> std::io::Result<()> {
 mod beside;
 mod cleanup;
 mod lockfile;
+mod mounts;
 mod predict;
 pub(super) mod retained;
 

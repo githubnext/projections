@@ -124,7 +124,15 @@ function ServicePart({
             )),
           )}
         {layout.collection && (
-          <g {...(collectionPresence === undefined ? {} : {opacity: collectionPresence})}>
+          // Partway through a scope switch, clipped to the service part as drawn: a line shows only as room opens for it.
+          <g {...(collectionPresence === undefined ? {} : {opacity: collectionPresence, clipPath: `url(#${clipId}-service)`})}>
+            {collectionPresence !== undefined && (
+              <defs>
+                <clipPath id={`${clipId}-service`}>
+                  <rect {...box} />
+                </clipPath>
+              </defs>
+            )}
             {shownRevisions(layout.collection, show).flatMap(({lines, tone}) =>
               lines.map(line => (
                 <text key={`${tone ?? ''}:${line.y}`} className="node-detail di-collection" x={textX} y={top + line.y}>

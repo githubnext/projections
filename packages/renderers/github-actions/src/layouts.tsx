@@ -104,18 +104,18 @@ interface DiffMeasured {
  */
 export function ScopeMeasure({nodes, drawn, frame}: {nodes: Graph['nodes']; drawn: Frame; frame: Frame}) {
   const moving = nodes.filter(row => movingNote(drawn.hiddenNeeds?.get(row.id)))
+  // Drawn in the pane the cards are drawn in (its `HeldPane`), as they are; measured, not shown, so they aren't among
+  // what the picture draws (`DrawnContext`).
   return (
-    <HeldPane value={undefined}>
-      <DrawnContext value={undefined}>
-        <div className="gha-scope-measure" data-gha-scope-measure="" aria-hidden="true" inert>
-          {moving.map(row => (
-            <ul key={row.id} className="gha-node" data-gha-measure-for={row.id}>
-              <JobCard row={row} frame={frame} />
-            </ul>
-          ))}
-        </div>
-      </DrawnContext>
-    </HeldPane>
+    <DrawnContext value={undefined}>
+      <div className="gha-scope-measure" data-gha-scope-measure="" aria-hidden="true" inert>
+        {moving.map(row => (
+          <ul key={row.id} className="gha-node" data-gha-measure-for={row.id}>
+            <JobCard row={row} frame={frame} />
+          </ul>
+        ))}
+      </div>
+    </DrawnContext>
   )
 }
 

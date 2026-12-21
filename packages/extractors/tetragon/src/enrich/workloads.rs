@@ -70,7 +70,13 @@ pub fn workloads(
                 error,
             )
         };
-        let source = read_source(root, file).map_err(unreadable)?;
+        let source = read_source(root, file).map_err(|error| {
+            failing(
+                "A workload manifest can't be read: save it as UTF-8, at most 32 MiB, or leave it out of inputs.workloadPaths",
+                Some(file),
+                error,
+            )
+        })?;
         if !kinds.iter().any(|kind| source.contains(kind.kind.as_str())) {
             continue;
         }

@@ -234,7 +234,7 @@ impl<'c> Database<'c> {
         for path in &paths {
             let text = cx.read_source(path).map_err(|error| {
                 failing(
-                    "A data table can't be read: fix it, or leave it out of inputs.tables",
+                    "A data table can't be read: save it as UTF-8, at most 32 MiB, or leave it out of inputs.tables",
                     Some(path),
                     error,
                 )

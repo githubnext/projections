@@ -163,7 +163,13 @@ fn kept(cx: &Context, files: &[String], found: Vec<&String>) -> Result<Vec<Strin
         }
         let application = format!("{root}config/application.rb");
         let sql = match files.contains(&application) {
-            true => sql_format(&cx.read_source(&application)?).unwrap_or(false),
+            true => {
+                let summary = "An application's config/application.rb can't be read: save it as UTF-8, at most 32 MiB, or name the schema files to read with inputs.schemas";
+                let source = cx
+                    .read_source(&application)
+                    .map_err(|error| failure::failing(summary, Some(&application), error))?;
+                sql_format(&source).unwrap_or(false)
+            }
             false => false,
         };
         if is_sql(file) == sql {
@@ -240,7 +246,14 @@ pub fn inflections(cx: &Context, files: &[String], schemas: &[String], named: Op
     let Some(path) = path.filter(|p| cx.input_exists(p).unwrap_or(false)) else {
         return Ok((inflections, None));
     };
-    let statements = parse(&cx.read_source(&path)?, &path).map_err(|error| {
+    let source = cx.read_source(&path).map_err(|error| {
+        failure::failing(
+            "The inflections initializer can't be read: save it as UTF-8, at most 32 MiB, or name another with inputs.inflections",
+            Some(&path),
+            error,
+        )
+    })?;
+    let statements = parse(&source, &path).map_err(|error| {
         failure::unparsed(
             "The inflections initializer doesn't parse as Ruby: fix it, or report it if Ruby runs it",
             &path,
@@ -322,7 +335,16 @@ impl<'c> Database<'c> {
         (self.inflections, self.inflections_path) = (inflections, path);
         self.sources = paths
             .into_iter()
-            .map(|file| Ok((file.clone(), cx.read_source(&file)?)))
+            .map(|file| {
+                let source = cx.read_source(&file).map_err(|error| {
+                    failure::failing(
+                        "A schema file can't be read: save it as UTF-8, at most 32 MiB, or dump the schema again",
+                        Some(&file),
+                        error,
+                    )
+                })?;
+                Ok((file, source))
+            })
             .collect::<Result<Vec<_>>>()?;
         Ok(())
     }

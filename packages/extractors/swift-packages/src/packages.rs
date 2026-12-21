@@ -107,7 +107,13 @@ pub fn read(cx: &Context, root: &str, mode: &Mode) -> Result<Vec<Package>> {
 
 /// The root package's manifest from the dump-package output in the project-relative `file`.
 fn imported(cx: &Context, file: &str) -> Result<Manifest> {
-    let read = cx.read_source(file)?;
+    let read = cx.read_source(file).map_err(|error| {
+        failing(
+            "The imported manifest can't be read: save it as UTF-8, at most 32 MiB, or export it again",
+            Some(file),
+            error,
+        )
+    })?;
     projections_extractor_sdk::parse_json(projections_extractor_sdk::without_bom(&read))
         .context("Cannot read JSON input")
         .and_then(|document| dump::read(&document).context("Not `swift package dump-package` output"))
@@ -123,7 +129,13 @@ fn imported(cx: &Context, file: &str) -> Result<Manifest> {
 /// The manifest in `dir`, read without running it.
 pub fn statically(cx: &Context, dir: &str) -> Result<Manifest> {
     let file = join(dir, MANIFEST);
-    let source = cx.read_source(&file)?;
+    let source = cx.read_source(&file).map_err(|error| {
+        failing(
+            "A Package.swift can't be read: save it as UTF-8, at most 32 MiB",
+            Some(&file),
+            error,
+        )
+    })?;
     statics::read(&source).map_err(|error| {
         let line = error.line.map(|line| line as u64);
         fail(

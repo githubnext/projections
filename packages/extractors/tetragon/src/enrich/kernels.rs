@@ -49,7 +49,14 @@ fn version(value: &str) -> Option<(u64, u64)> {
 /// Kernel profiles of the nodes policies load on, and which hooks and actions
 /// each can't support.
 pub fn kernels(model: &mut Model, root: &Path, path: &str) -> Result<()> {
-    let documents = parse_yaml_documents(&read_source(root, path)?, path)?;
+    let source = read_source(root, path).map_err(|error| {
+        crate::failure::failing(
+            "The kernel profiles can't be read: save them as UTF-8, at most 32 MiB, or leave out inputs.kernelProfilesPath",
+            Some(path),
+            error,
+        )
+    })?;
+    let documents = parse_yaml_documents(&source, path)?;
     let document = documents.into_iter().find(|document| !document.is_null()).unwrap_or(json!({}));
     let declared = document["profiles"].as_array().context("profiles must be a list")?;
     ensure!(!declared.is_empty(), "It declares no kernel profiles");

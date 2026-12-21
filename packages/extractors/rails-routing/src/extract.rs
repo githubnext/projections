@@ -96,10 +96,20 @@ impl<'c> Routing<'c> {
         }
     }
 
-    /// The revision's file `path`, `None` when it doesn't have it.
+    /// The revision's file `path`, `None` when it doesn't have it; one that can't be read fails as a routes file
+    /// another draws does.
     pub fn read(&self, path: &str) -> Result<Option<String>> {
+        self.read_or_fail(path, "A routes file can't be read: save it as UTF-8, at most 32 MiB")
+    }
+
+    /// The revision's file `path`, `None` when it doesn't have it, failing with `summary` when it can't be read.
+    fn read_or_fail(&self, path: &str, summary: &str) -> Result<Option<String>> {
         if self.cx.files()?.iter().any(|f| f == path) {
-            self.cx.read_source(path).map(Some)
+            let source = self
+                .cx
+                .read_source(path)
+                .map_err(|error| crate::failure::failing(summary, Some(path), error))?;
+            Ok(Some(source))
         } else {
             Ok(None)
         }
@@ -140,7 +150,9 @@ impl<'c> Routing<'c> {
             Some(path) => path.to_owned(),
             None => format!("{root}config/initializers/inflections.rb"),
         };
-        if let Some(source) = self.read(&initializer)? {
+        let summary =
+            "The inflections initializer can't be read: save it as UTF-8, at most 32 MiB, or name another with inputs.inflections";
+        if let Some(source) = self.read_or_fail(&initializer, summary)? {
             let statements = parse(&source, &initializer).map_err(|error| {
                 crate::failure::unparsed(
                     "The inflections initializer doesn't parse as Ruby: fix it, or report it if Ruby runs it",
@@ -167,10 +179,17 @@ impl<'c> Routing<'c> {
         for path in self.routes_files(routes)? {
             let root = application_root(&path).unwrap_or_default().to_owned();
             let inflections = self.inflections(&root, inflections)?;
+            let summary = "An application's config/application.rb can't be read: save it as UTF-8, at most 32 MiB";
             let api_only = self
-                .read(&format!("{root}config/application.rb"))?
+                .read_or_fail(&format!("{root}config/application.rb"), summary)?
                 .is_some_and(|source| api_only(&source));
-            let source = self.cx.read_source(&path)?;
+            let source = self.cx.read_source(&path).map_err(|error| {
+                crate::failure::failing(
+                    "A routes file can't be read: save it as UTF-8, at most 32 MiB, or name the routes files to read with inputs.routes",
+                    Some(&path),
+                    error,
+                )
+            })?;
             self.files.push(RoutesFile {
                 root,
                 path,

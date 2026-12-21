@@ -99,7 +99,13 @@ impl<'c> Api<'c> {
             self.absent = true;
             return Ok(());
         }
-        self.manifest = composer::manifest(&cx.read_source(&manifest_path)?).map_err(|error| {
+        let source = cx.read_source(&manifest_path).map_err(|error| {
+            fail(
+                "The package's manifest can't be read: save it as UTF-8, at most 32 MiB",
+                Some(Diagnostic::new(format!("{error:#}")).at(&manifest_path, None)),
+            )
+        })?;
+        self.manifest = composer::manifest(&source).map_err(|error| {
             let line = error
                 .chain()
                 .find_map(|cause| cause.downcast_ref::<serde_json::Error>())

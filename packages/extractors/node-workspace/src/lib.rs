@@ -104,7 +104,14 @@ impl<'c> Dependencies<'c> {
     fn read_text(&self, name: &str) -> Result<Option<String>> {
         let file = format!("{}{name}", self.base);
         if self.cx.files()?.contains(&file) {
-            Ok(Some(without_bom(&self.cx.read_source(&file)?).to_owned()))
+            let text = self.cx.read_source(&file).map_err(|error| {
+                failure::failing(
+                    "A package manager's file can't be read: save it as UTF-8, at most 32 MiB, or install again to rewrite a lockfile",
+                    Some(&file),
+                    error,
+                )
+            })?;
+            Ok(Some(without_bom(&text).to_owned()))
         } else {
             Ok(None)
         }

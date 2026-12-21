@@ -263,7 +263,13 @@ impl<'c> Database<'c> {
         for (directory, modules) in kept {
             let apps_py = format!("{directory}/apps.py");
             let source = match files.binary_search(&apps_py) {
-                Ok(_) => Some(cx.read_source(&apps_py)?),
+                Ok(_) => Some(cx.read_source(&apps_py).map_err(|error| {
+                    failure::failing(
+                        "An app's apps.py can't be read: save it as UTF-8, at most 32 MiB, or leave the app out with inputs.exclude",
+                        Some(&apps_py),
+                        error,
+                    )
+                })?),
                 Err(_) => None,
             };
             let label = label(&directory, source.as_deref().map(|s| (apps_py.as_str(), s))).map_err(|error| {
@@ -275,7 +281,16 @@ impl<'c> Database<'c> {
             })?;
             let migrations = modules
                 .into_iter()
-                .map(|path| Ok((path.clone(), cx.read_source(&path)?)))
+                .map(|path| {
+                    let source = cx.read_source(&path).map_err(|error| {
+                        failure::failing(
+                            "A migration can't be read: save it as UTF-8, at most 32 MiB, or leave its app out with inputs.exclude",
+                            Some(&path),
+                            error,
+                        )
+                    })?;
+                    Ok((path, source))
+                })
                 .collect::<Result<Vec<_>>>()?;
             self.apps.push(AppSource {
                 label,

@@ -21,15 +21,20 @@ impl Crds {
     pub fn read(root: &Path, paths: &[String], kinds: &[&str]) -> Result<Self> {
         let mut schemas = BTreeMap::new();
         for path in paths {
-            let documents = read_source(root, path)
-                .and_then(|source| parse_yaml_documents(&source, path))
-                .map_err(|error| {
-                    failing(
-                        "A CRD file isn't valid YAML: fix it, or set inputs.crdPath to another",
-                        Some(path),
-                        error,
-                    )
-                })?;
+            let source = read_source(root, path).map_err(|error| {
+                failing(
+                    "A CRD file can't be read: save it as UTF-8, at most 32 MiB, or set inputs.crdPath to another",
+                    Some(path),
+                    error,
+                )
+            })?;
+            let documents = parse_yaml_documents(&source, path).map_err(|error| {
+                failing(
+                    "A CRD file isn't valid YAML: fix it, or set inputs.crdPath to another",
+                    Some(path),
+                    error,
+                )
+            })?;
             let listed = documents.iter().flat_map(|document| match document["items"].as_array() {
                 Some(items) if document["kind"].as_str().is_some_and(|kind| kind.ends_with("List")) => items.iter().collect(),
                 _ => vec![document],

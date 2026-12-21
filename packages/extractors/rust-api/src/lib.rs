@@ -259,7 +259,10 @@ pub struct Documentation {
 /// Whether a `Cargo.toml` in the revision names package `name` in its `[package]` table.
 fn declares_package(cx: &Context, name: &str) -> Result<bool> {
     for file in cx.files()?.iter().filter(|file| file.rsplit('/').next() == Some("Cargo.toml")) {
-        if package_name(&cx.read_source(file)?).as_deref() == Some(name) {
+        let manifest = cx
+            .read_source(file)
+            .map_err(|error| failure::failing("A Cargo.toml can't be read: save it as UTF-8, at most 32 MiB", Some(file), error))?;
+        if package_name(&manifest).as_deref() == Some(name) {
             return Ok(true);
         }
     }

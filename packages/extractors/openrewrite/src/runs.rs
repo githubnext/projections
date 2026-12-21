@@ -58,7 +58,14 @@ fn run_timestamp(name: &str) -> bool {
 fn coverage(cx: &Context, files: &[&String], options: &Drawing, strict: bool) -> Result<BTreeSet<String>> {
     let mut covered = BTreeSet::new();
     for file in files {
-        let table = match cx.read_source(file).and_then(|text| tables::read(file, &text)) {
+        let unreadable = |error| {
+            crate::failure::failing(
+                "A data table can't be read: save it as UTF-8, at most 32 MiB, or leave it out of inputs.tables",
+                Some(file),
+                error,
+            )
+        };
+        let table = match cx.read_source(file).map_err(unreadable).and_then(|text| tables::read(file, &text)) {
             Ok(Some(table)) => table,
             Ok(None) => continue,
             Err(error) if strict => return Err(error),

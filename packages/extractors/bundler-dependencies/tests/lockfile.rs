@@ -270,3 +270,21 @@ fn a_named_gemspec_reads_its_own_directory_and_several_need_a_name() {
         ))
     );
 }
+
+#[test]
+fn a_lockfile_that_isnt_utf8_says_what_to_do() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    fs::write(root.join("Gemfile"), "source \"https://rubygems.org\"\n").unwrap();
+    fs::write(
+        root.join("Gemfile.lock"),
+        b"GEM\n  remote: https://rubygems.org/\n  specs:\n    caf\xe9 (1.0)\n",
+    )
+    .unwrap();
+    let failed = Failed::summarized(&testing::extract(&context(root, json!({})), collect).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "The lockfile can't be read: save it as UTF-8, at most 32 MiB, or run bundle install to rewrite it"
+    );
+    assert_eq!(failed.first.and_then(|first| first.path).as_deref(), Some("Gemfile.lock"));
+}

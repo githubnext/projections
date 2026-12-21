@@ -170,6 +170,12 @@ pub fn default_connection(config: &str) -> Option<String> {
     }
 }
 
+/// The source at `path`, failing with `summary` when it can't be read as one.
+fn read(cx: &Context, path: &str, summary: &str) -> Result<String> {
+    cx.read_source(path)
+        .map_err(|error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None))))
+}
+
 /// The schema dump an application starts from: its only `database/schema/*-schema.sql`, or, when it has several, the
 /// default connection's.
 fn dump_file(cx: &Context, files: &[String], root: &str) -> Result<Option<String>> {
@@ -187,7 +193,11 @@ fn dump_file(cx: &Context, files: &[String], root: &str) -> Result<Option<String
         several => {
             let config = format!("{root}config/database.php");
             let connection = match files.contains(&config) {
-                true => default_connection(&cx.read_source(&config)?),
+                true => default_connection(&read(
+                    cx,
+                    &config,
+                    "An application's config/database.php can't be read: save it as UTF-8, at most 32 MiB, or select a schema dump with inputs.dump",
+                )?),
                 false => None,
             };
             let chosen = connection.map(|c| format!("{directory}{c}-schema.sql"));
@@ -301,10 +311,19 @@ impl<'c> Schema<'c> {
             listed.extend(dump.iter().cloned());
             let migrations = paths
                 .into_iter()
-                .map(|path| Ok((path.clone(), cx.read_source(path)?)))
+                .map(|path| {
+                    Ok((
+                        path.clone(),
+                        read(cx, path, "A migration can't be read: save it as UTF-8, at most 32 MiB")?,
+                    ))
+                })
                 .collect::<Result<Vec<_>>>()?;
             let dump = match dump {
-                Some(path) => Some((path.clone(), cx.read_source(&path)?)),
+                Some(path) => {
+                    let summary =
+                        "A schema dump can't be read: save it as UTF-8, at most 32 MiB, or dump it again with php artisan schema:dump";
+                    Some((path.clone(), read(cx, &path, summary)?))
+                }
                 None => None,
             };
             if dump.is_some() || !migrations.is_empty() {

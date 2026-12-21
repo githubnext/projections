@@ -192,10 +192,17 @@ fn migration_directories(files: &[String]) -> Vec<String> {
     found
 }
 
+/// The source at `path`, failing with `summary` when it can't be read as one.
+fn read(cx: &Context, path: &str, summary: &str) -> Result<String> {
+    cx.read_source(path)
+        .map_err(|error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None))))
+}
+
 /// Where sqlc reads the schema from, and its engine: the first `sql` (version 2) or `packages` (version 1) entry of a
 /// configuration, its `schema` paths relative to the configuration's directory.
 fn sqlc(cx: &Context, path: &str) -> Result<(Vec<String>, Option<Dialect>)> {
-    let source = cx.read_source(path)?;
+    let summary = "sqlc's configuration can't be read: save it as UTF-8, at most 32 MiB, or set inputs.schema or inputs.migrations";
+    let source = read(cx, path, summary)?;
     // YAML's errors name the file; JSON's don't.
     let config = match path.ends_with(".json") {
         true => parse_json(&source).map_err(|error| Diagnostic::new(format!("{error:#}")).at(path, None)),
@@ -288,7 +295,11 @@ impl Database<'_> {
             }
         }
         for path in schemas {
-            let sql = cx.read_source(&path)?;
+            let sql = read(
+                cx,
+                &path,
+                "A schema file can't be read: save it as UTF-8, at most 32 MiB, or leave it out with inputs.schema",
+            )?;
             self.files.push(crate::SqlFile {
                 path,
                 sql,
@@ -302,7 +313,10 @@ impl Database<'_> {
                 .filter(|file| file.ends_with(".sql") || file.ends_with(".go") || RECORDS.contains(&name(file)))
                 // Only SQL is read: a Go migration and a tool's record are listed.
                 .map(|file| match file.ends_with(".sql") {
-                    true => Ok((file.clone(), cx.read_source(file)?)),
+                    true => Ok((
+                        file.clone(),
+                        read(cx, file, "A migration can't be read: save it as UTF-8, at most 32 MiB")?,
+                    )),
                     false => Ok((file.clone(), String::new())),
                 })
                 .collect::<Result<Vec<_>>>()?;
@@ -312,7 +326,8 @@ impl Database<'_> {
             self.layout = Some(layout);
             let lock = found.iter_mut().find(|(path, _)| name(path) == REYLO_LOCK);
             if let Some((path, text)) = lock.filter(|_| layout == Layout::Reylo) {
-                *text = cx.read_source(path)?;
+                let summary = "Reylo Migrate's lock can't be read: save it as UTF-8, at most 32 MiB, or set inputs.schema to read the schema file instead";
+                *text = read(cx, path, summary)?;
             }
             let ordered = layout.order(&found)?;
             self.ignored.extend(ordered.ignored);

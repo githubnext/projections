@@ -11,7 +11,14 @@ use std::path::Path;
 /// The Tetragon agent's configuration from its Helm values file
 /// (`install/kubernetes/tetragon/values.yaml` keys), with the chart's defaults.
 pub fn agent(model: &mut Model, root: &Path, path: &str) -> Result<()> {
-    let documents = parse_yaml_documents(&read_source(root, path)?, path)?;
+    let source = read_source(root, path).map_err(|error| {
+        crate::failure::failing(
+            "The Tetragon agent's Helm values can't be read: save them as UTF-8, at most 32 MiB, or leave out inputs.agentValuesPath",
+            Some(path),
+            error,
+        )
+    })?;
+    let documents = parse_yaml_documents(&source, path)?;
     let values = documents.into_iter().find(|document| !document.is_null()).unwrap_or(json!({}));
     let flag = |keys: &[&str], default: bool| -> Result<bool> {
         match lookup(&values, keys) {

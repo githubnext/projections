@@ -154,7 +154,8 @@ impl<'c> Database<'c> {
     pub fn read(&mut self) -> Result<()> {
         match &self.subject {
             Some(Subject::Lockfile(path)) => {
-                let lockfile = lockfile::parse(&self.cx.read_source(path)?).map_err(|error| {
+                let summary = "The lockfile can't be read: save it as UTF-8, at most 32 MiB, or run bundle install to rewrite it";
+                let lockfile = lockfile::parse(&source(self.cx, path, summary)?).map_err(|error| {
                     let first = match error.downcast_ref::<lockfile::Unreadable>() {
                         Some(unreadable) => Diagnostic::new(&unreadable.problem).at(path, Some(unreadable.line as u64)),
                         None => Diagnostic::new(format!("{error:#}")).at(path, None),
@@ -166,7 +167,10 @@ impl<'c> Database<'c> {
                 })?;
                 self.lockfile = Some(lockfile);
             }
-            Some(Subject::Gemspec(path)) => self.gemspec = Some(gemspec::parse(&self.cx.read_source(path)?)),
+            Some(Subject::Gemspec(path)) => {
+                let text = source(self.cx, path, "The gemspec can't be read: save it as UTF-8, at most 32 MiB")?;
+                self.gemspec = Some(gemspec::parse(&text));
+            }
             None => {}
         }
         Ok(())
@@ -193,6 +197,12 @@ impl<'c> Database<'c> {
         let spec = lockfile.specs.get(*self.gems.get(id)?)?;
         Some((spec, lockfile.sources.get(spec.source)?))
     }
+}
+
+/// The source at `path`, failing with `summary` when it can't be read as one.
+fn source(cx: &Context, path: &str, summary: &str) -> Result<String> {
+    cx.read_source(path)
+        .map_err(|error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None))))
 }
 
 /// A gem's entity ID, `package:<name>`, as the built-in draws it; two versions of one name in one lockfile, which

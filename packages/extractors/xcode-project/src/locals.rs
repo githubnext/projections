@@ -29,7 +29,8 @@ pub(crate) fn local_products(cx: &Context, project: &Project) -> Result<BTreeMap
         if !cx.exists(&manifest)? {
             continue;
         }
-        let Ok(read) = statics::read(&cx.read_source(&manifest)?) else {
+        let summary = "A local package's Package.swift can't be read: save it as UTF-8, at most 32 MiB";
+        let Ok(read) = statics::read(&crate::read(cx, &manifest, summary)?) else {
             continue;
         };
         for product in read.products {

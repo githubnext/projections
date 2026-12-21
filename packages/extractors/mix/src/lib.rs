@@ -154,7 +154,11 @@ impl<'c> Database<'c> {
         self.present = true;
         let read_manifest = |path: &str| -> Result<Option<Manifest>> {
             Ok(if files.contains(path) {
-                Some(read::manifest(&cx.read_source(path)?))
+                Some(read::manifest(&source(
+                    cx,
+                    path,
+                    "A mix.exs can't be read: save it as UTF-8, at most 32 MiB",
+                )?))
             } else {
                 None
             })
@@ -210,7 +214,8 @@ impl<'c> Database<'c> {
         }
         let path = &self.lock_path;
         if self.cx.input_exists(path)? {
-            let lockfile = read::lockfile(&self.cx.read_source(path)?).map_err(|error| {
+            let summary = "The lockfile can't be read: save it as UTF-8, at most 32 MiB, or run mix deps.get to rewrite it";
+            let lockfile = read::lockfile(&source(self.cx, path, summary)?).map_err(|error| {
                 let first = match error.downcast_ref::<term::Unreadable>() {
                     Some(unreadable) => Diagnostic::new(&unreadable.problem).at(path, Some(unreadable.line as u64)),
                     None => Diagnostic::new(format!("{error:#}")).at(path, None),
@@ -248,6 +253,12 @@ impl<'c> Database<'c> {
     pub fn locked(&self, id: &str) -> Option<&Locked> {
         self.lockfile.as_ref()?.get(*self.packages.get(id)?)
     }
+}
+
+/// The source at `path`, failing with `summary` when it can't be read as one.
+fn source(cx: &Context, path: &str, summary: &str) -> Result<String> {
+    cx.read_source(path)
+        .map_err(|error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None))))
 }
 
 /// The object `value` is, or an empty one.

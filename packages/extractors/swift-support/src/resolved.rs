@@ -23,7 +23,13 @@ pub struct Pin {
 /// The pins the revision's `Package.resolved` at `path` records, sorted by identity, failing as the Swift built-ins
 /// report it: one that doesn't parse, or of a version it doesn't read, says what to do.
 pub fn read_file(cx: &Context, path: &str) -> Result<Vec<Pin>> {
-    let source = cx.read_source(path)?;
+    let source = cx.read_source(path).map_err(|error| {
+        failing(
+            "Package.resolved can't be read: save it as UTF-8, at most 32 MiB, or resolve the packages again to rewrite it",
+            Some(path),
+            error,
+        )
+    })?;
     let document = parse_json(without_bom(&source))
         .context("Cannot read JSON input")
         .map_err(|error| failing(UNREADABLE, Some(path), error))?;

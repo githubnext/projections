@@ -314,7 +314,13 @@ fn read_snapshot(cx: &Context, path: &str, migration: &str) -> Result<Snapshot> 
             error,
         )
     };
-    let source = cx.read_source(path).map_err(read)?;
+    let source = cx.read_source(path).map_err(|error| {
+        failure::failing(
+            "A drizzle-kit snapshot can't be read: save it as UTF-8, at most 32 MiB, or generate the migrations again with drizzle-kit",
+            Some(path),
+            error,
+        )
+    })?;
     let json = parse_json(without_bom(&source)).map_err(read)?;
     Ok(Snapshot {
         path: path.to_owned(),

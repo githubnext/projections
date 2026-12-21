@@ -213,7 +213,13 @@ impl<'c> Routing<'c> {
     /// source.
     pub fn read_files(&mut self, router: Option<&[String]>) -> Result<()> {
         for path in self.router_files(router)? {
-            let source = self.cx.read_source(&path)?;
+            let source = self.cx.read_source(&path).map_err(|error| {
+                failure::failing(
+                    "A router file can't be read: save it as UTF-8, at most 32 MiB, or name the routers to read with inputs.router",
+                    Some(&path),
+                    error,
+                )
+            })?;
             self.files.push(RouterFile { path, source });
         }
         Ok(())

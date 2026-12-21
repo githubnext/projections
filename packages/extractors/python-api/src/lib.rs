@@ -103,7 +103,13 @@ impl<'c> Api<'c> {
             cx.exists(&manifest_path)?
         };
         if manifest_exists {
-            let text = cx.read_source(&manifest_path)?;
+            let text = cx.read_source(&manifest_path).map_err(|error| {
+                failure::failing(
+                    "A pyproject.toml can't be read: save it as UTF-8, at most 32 MiB",
+                    Some(&manifest_path),
+                    error,
+                )
+            })?;
             let manifest = layout::manifest(&text)
                 .map_err(|error| failure::toml("A pyproject.toml doesn't parse as TOML: fix it", &manifest_path, &text, error))?;
             self.manifest = Some(manifest);
@@ -145,7 +151,13 @@ impl<'c> Api<'c> {
         let files = self.cx.files()?;
         for package in &self.packages {
             for module in modules::modules(package, files) {
-                let source = self.cx.read_source(&module.path)?;
+                let source = self.cx.read_source(&module.path).map_err(|error| {
+                    failure::failing(
+                        "A module can't be read: save it as UTF-8, at most 32 MiB",
+                        Some(&module.path),
+                        error,
+                    )
+                })?;
                 self.modules.push(Module {
                     name: module.name,
                     path: module.path,

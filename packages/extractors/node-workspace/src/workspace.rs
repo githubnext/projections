@@ -23,7 +23,13 @@ pub struct Package {
 impl Package {
     /// The package whose manifest is `manifest_path`, in `directory`. A byte order mark is ignored, as npm ignores it.
     pub(crate) fn read(cx: &Context, directory: String, manifest_path: String) -> Result<Self> {
-        let source = cx.read_source(&manifest_path)?;
+        let source = cx.read_source(&manifest_path).map_err(|error| {
+            failing(
+                "A package.json can't be read: save it as UTF-8, at most 32 MiB",
+                Some(&manifest_path),
+                error,
+            )
+        })?;
         let source = without_bom(&source);
         let manifest = parse_json(source)
             .with_context(|| format!("Cannot read JSON input {manifest_path}"))

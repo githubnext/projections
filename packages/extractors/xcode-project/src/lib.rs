@@ -114,12 +114,11 @@ impl<'c> Xcode<'c> {
         self.projects.clear();
         for path in project_paths(cx, paths)? {
             let file = join(&path, "project.pbxproj");
-            let text = cx.read_source(&file).map_err(|error| {
-                projections_extractor_sdk::fail(
-                    "A project.pbxproj can't be read: save it as UTF-8, at most 32 MiB, or open the project in Xcode to rewrite it",
-                    Some(projections_extractor_sdk::Diagnostic::new(format!("{error:#}")).at(&file, None)),
-                )
-            })?;
+            let text = read(
+                cx,
+                &file,
+                "A project.pbxproj can't be read: save it as UTF-8, at most 32 MiB, or open the project in Xcode to rewrite it",
+            )?;
             self.projects.push(Project::read(&path, &text)?);
         }
         Ok(())
@@ -287,6 +286,16 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// `main(|options| defaults(options)…)` with stages of its own.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
     projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+}
+
+/// The source at `path`, failing with `summary` when it can't be read as one.
+pub(crate) fn read(cx: &Context, path: &str, summary: &str) -> Result<String> {
+    cx.read_source(path).map_err(|error| {
+        projections_extractor_sdk::fail(
+            summary,
+            Some(projections_extractor_sdk::Diagnostic::new(format!("{error:#}")).at(path, None)),
+        )
+    })
 }
 
 /// `name` in the directory `dir` (empty for the project's root).

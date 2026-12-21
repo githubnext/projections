@@ -59,7 +59,7 @@ pub use resolve::Lock;
 
 use anyhow::Result;
 use paths::join;
-use projections_extractor_sdk::{Context, basename, extraction, globs};
+use projections_extractor_sdk::{Context, Diagnostic, basename, extraction, fail, globs};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -144,7 +144,12 @@ impl<'c> Database<'c> {
         let mut projects = vec![];
         for (file, relative) in &candidates {
             let directory = relative.strip_suffix(MANIFEST).unwrap_or_default().trim_end_matches('/');
-            match Manifest::parse(file, directory, &cx.read_source(file)?) {
+            let source = read(
+                cx,
+                file,
+                "A composer.json can't be read: save it as UTF-8, at most 32 MiB, or leave it out with inputs.exclude",
+            )?;
+            match Manifest::parse(file, directory, &source) {
                 Ok(manifest) => projects.push(manifest),
                 // One unreadable manifest (a template's, with placeholders) doesn't hide the rest.
                 Err(error) => self.skipped.push(json!({"path": file, "reason": format!("{error:#}")})),
@@ -169,7 +174,8 @@ impl<'c> Database<'c> {
         for (index, project) in self.projects.iter().enumerate() {
             let path = format!("{}{LOCKFILE}", project.path.strip_suffix(MANIFEST).unwrap_or_default());
             if files.binary_search(&path).is_ok() {
-                let lockfile = Lockfile::parse(&path, &self.cx.read_source(&path)?)?;
+                let summary = "A composer.lock can't be read: save it as UTF-8, at most 32 MiB, or run composer update to rewrite it";
+                let lockfile = Lockfile::parse(&path, &read(self.cx, &path, summary)?)?;
                 self.locks.push(Lock::new(index, lockfile, &self.projects));
             }
         }
@@ -228,6 +234,12 @@ impl<'c> Database<'c> {
         let lock = self.locks.get(lock)?;
         Some((lock, lock.lockfile.packages.get(index)?))
     }
+}
+
+/// The source at `path`, failing with `summary` when it can't be read as one.
+fn read(cx: &Context, path: &str, summary: &str) -> Result<String> {
+    cx.read_source(path)
+        .map_err(|error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None))))
 }
 
 /// A manifest a project's root `composer.json` doesn't let Composer install into: its `config.vendor-dir`.

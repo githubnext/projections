@@ -126,11 +126,15 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The revision's file `path`, when it has it.
-    fn read(&self, path: &str) -> Result<Option<String>> {
+    /// The revision's file `path`, when it has it, failing with `summary` when it can't be read.
+    fn read(&self, path: &str, summary: &str) -> Result<Option<String>> {
         // The revision's files are in byte order.
         if self.cx.files()?.binary_search_by(|file| file.as_str().cmp(path)).is_ok() {
-            Ok(Some(self.cx.read_source(path)?))
+            Ok(Some(
+                self.cx
+                    .read_source(path)
+                    .map_err(|error| failure::failing(summary, Some(path), error))?,
+            ))
         } else {
             Ok(None)
         }
@@ -168,7 +172,7 @@ impl<'c> Database<'c> {
             return Ok(());
         }
         self.present = true;
-        let manifest = match self.read(&manifest_path)? {
+        let manifest = match self.read(&manifest_path, UNREADABLE_MANIFEST)? {
             Some(text) => Some(Manifest {
                 document: lockfile::toml(&text, &manifest_path).map_err(|error| failure::toml(NOT_TOML, &manifest_path, &text, error))?,
                 path: manifest_path,
@@ -185,11 +189,22 @@ impl<'c> Database<'c> {
     /// declaring [`apply`]d to them. A lockfile its manager can't have written fails, naming it.
     pub fn read_lockfile(&mut self) -> Result<()> {
         let lockfile = match self.manager {
-            Some(Manager::Requirements) => Some(lockfile::requirements::parse(&self.requirement_files, &|file| self.read(file))?),
+            Some(Manager::Requirements) => {
+                let read = |file: &str| {
+                    let summary =
+                        "A requirements file can't be read: save it as UTF-8, at most 32 MiB, or leave it out with inputs.requirements";
+                    self.read(file, summary)
+                };
+                Some(lockfile::requirements::parse(&self.requirement_files, &read)?)
+            }
             Some(manager) => {
                 let name = manager.lockfile().unwrap_or_default();
                 let path = format!("{}{name}", self.base);
-                match self.read(&path)? {
+                let summary = format!(
+                    "The lockfile can't be read: save it as UTF-8, at most 32 MiB, or lock again with {} to rewrite it",
+                    manager.name()
+                );
+                match self.read(&path, &summary)? {
                     Some(text) => Some(
                         match manager {
                             Manager::Uv => lockfile::uv::parse(&path, &text),
@@ -436,7 +451,9 @@ pub fn projects(cx: &Context, files: &[String], base: &str, manifest: Option<&Ma
         directories.sort();
         for directory in directories {
             let path = format!("{base}{directory}/pyproject.toml");
-            let text = cx.read_source(&path)?;
+            let text = cx
+                .read_source(&path)
+                .map_err(|error| failure::failing(UNREADABLE_MANIFEST, Some(&path), error))?;
             let member = Manifest {
                 document: lockfile::toml(&text, &path).map_err(|error| failure::toml(NOT_TOML, &path, &text, error))?,
                 path,
@@ -465,6 +482,9 @@ pub fn project(manifest: &Manifest, directory: &str) -> Result<Project> {
 
 /// The summary of a `pyproject.toml` that isn't TOML.
 const NOT_TOML: &str = "A pyproject.toml doesn't parse as TOML: fix it";
+
+/// The summary of a `pyproject.toml` that can't be read.
+const UNREADABLE_MANIFEST: &str = "A pyproject.toml can't be read: save it as UTF-8, at most 32 MiB";
 
 fn read_project(manifest: &Manifest, directory: &str) -> Result<Project> {
     Ok(Project {

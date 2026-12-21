@@ -40,7 +40,7 @@ refused under `--offline` (R3 and R4). Every R2 row is shown by `explore`,
 | 7 | `packages/cli/src/history/pulls.rs:136-153` (`git fetch origin refs/pull/N/head`), served as `POST /api/pulls/pair` (`packages/cli/src/service/routes/mod.rs:116-123`) | The person's `origin` | R1 remote (choosing a pull request) | `network::git_fetch` |
 | 8 | `packages/cli/src/runtime/partial.rs:189-224` (`git fetch --filter=blob:none --stdin`) | A partial clone's promisor remote | R1 clone | `network::git_fetch`, announced with the remote and the count; skipped under `--offline` |
 | 9 | Every Git read the runner makes in a partial clone (`packages/cli/src/runtime/process.rs:336-379`, `git_supervised`) | The promisor remote, through Git's own lazy fetches | R1 clone | Not a call site of its own: `GIT_NO_LAZY_FETCH=1` under `--offline` |
-| 10 | `packages/cli/src/runtime/install.rs:150-171` (`npm ci`, `pnpm install`, `yarn install`, `bun install`), run from `packages/cli/src/runtime/placement.rs:346-395` | The package registry | R1 switch: needs `--remote` as well as `--trust` | `network::install`; see [the open decision](#needs-a-product-decision) |
+| 10 | `packages/cli/src/runtime/install.rs:150-171` (`npm ci`, `pnpm install`, `yarn install`, `bun install`), run from `packages/cli/src/runtime/placement.rs:346-395` | The package registry | R1 switch: needs `--remote` as well as `--trust` | `network::install`; see [deferred](#deferred) |
 | 11 | `packages/cli/src/environment/run.rs:329` (declared prepare steps, by `projections prepare` and implicitly by a workspace extraction) | Whatever a step runs | R1 remote for `prepare`; R2 otherwise | Steps run with the offline variables under `--offline` |
 | 12 | `packages/cli/src/renderer_builds/run.rs:106-124` (a renderer's `build.command`, or `npm run <script>`) | Whatever the build runs | R2 (the repository's own build) | Offline variables under `--offline` |
 | 13 | `packages/cli/src/runtime/container.rs:140-145` (`--pull never`, `--network none`) | Nothing | None | Kept: the model for enforcement |
@@ -83,14 +83,14 @@ None of these run without `--trust`. A request's `capabilities.network`
   the canvas ask the CLI, which lint enforces
   ([rules of our own](../maintainers/linting.md#rules-of-our-own)).
 
-## Needs a product decision
+## Deferred
 
-Row 10, the runner's install of a revision's Node packages. The proposal moves
-it behind `--remote` and, without `--remote`, fails the comparison instead of
-borrowing the working tree's packages, naming `--remote` and "hold the extractor
-fixed" as remedies. Failing rather than borrowing is the local-comparison rule
-decided in
+Row 10, the runner's install of a revision's Node packages, moves behind
+`--remote` as well as `--trust`. Without `--remote`, the side keeps today's
+fallback: it borrows the working tree's packages, is labelled `approximate`, and
+its remedy names `--remote`. The proposal goes further and fails the comparison
+instead, offering "hold the extractor fixed" as the way out. That is the
+local-comparison rule decided in
 [the extractor SDKs proposal](proposals/extractor-sdks.md#comparisons-pin-each-side)
-(decided points 21 and 2 of its local comparisons), and the "hold the extractor
-fixed" mode it names as the way out isn't built. Until that is decided, the gate
-lands without changing what a comparison does when the install doesn't run.
+(its decided point 21), and the mode isn't built yet, so it is tracked apart in
+[#1567](https://github.com/githubnext/projections/issues/1567).

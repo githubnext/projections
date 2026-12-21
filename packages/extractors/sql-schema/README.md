@@ -285,7 +285,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_sql_ddl::main(defaults().after(STAGE_APPLY, [tags]))
+    projections_extractor_sql_ddl::main(|options| defaults(options).after(STAGE_APPLY, [tags]))
 }
 ```
 

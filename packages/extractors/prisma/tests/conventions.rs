@@ -1,7 +1,7 @@
 //! The built-in's conventions fail to load, naming the problem, and need no trust.
 
 use projections_extractor_prisma::conventions::{check, hook};
-use projections_extractor_prisma::{defaults, extract};
+use projections_extractor_prisma::{Options, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -103,7 +103,7 @@ fn a_hook_that_fails_when_it_runs_fails_the_extraction_naming_the_item() {
     let definition = json!({"id": "database", "extractor": "prisma-schema",
         "inputs": {"conventions": {"fields": {"retentionDays": {"on": ["column"], "value": hook}}}}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    let error = format!("{:#}", testing::extract(&cx, |cx| extract(cx, defaults())).unwrap_err());
+    let error = format!("{:#}", testing::extract(&cx, |cx| extract(cx, defaults)).unwrap_err());
     assert!(error.contains("/inputs/conventions/fields/retentionDays/value"), "{error}");
     assert!(error.contains("column `Customer.phone`, schema.prisma:9"), "{error}");
 }
@@ -126,10 +126,10 @@ fn an_extractions_hooks_share_one_budget_whether_declared_or_composed() {
         database.budget = Meter::new(0);
         Ok(())
     });
-    let composed = defaults().after(
+    let composed = defaults(&Options::default()).after(
         STAGE_ENTITIES,
         [spend, hook("upper", &["table"], "model.name.upperAscii()").unwrap()],
     );
-    let error = format!("{:#}", testing::extract(&cx(), |cx| extract(cx, composed)).unwrap_err());
+    let error = format!("{:#}", testing::extract(&cx(), |cx| extract(cx, |_| composed)).unwrap_err());
     assert!(error.contains("cost budget"), "{error}");
 }

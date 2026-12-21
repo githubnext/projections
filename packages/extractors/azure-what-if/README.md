@@ -137,8 +137,9 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    let pipeline = defaults().before(STAGE_RESOURCES, [peppers]).after(STAGE_REFERENCES, [vaults]);
-    projections_extractor_arm::main(pipeline)
+    projections_extractor_arm::main(|options| {
+        defaults(options).before(STAGE_RESOURCES, [peppers]).after(STAGE_REFERENCES, [vaults])
+    })
 }
 ```
 

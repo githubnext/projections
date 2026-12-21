@@ -1,8 +1,9 @@
 //! The manifests to read: rendered by helm or kustomize, an already rendered
 //! file, or the repository's YAML files that mention `TracingPolicy`.
 
+use crate::options::{Helm, Kustomize, Sources, check_sources, entries};
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, globs, path, read_source, strings, text};
+use projections_extractor_sdk::{Context, globs, path, read_source};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -19,36 +20,28 @@ pub struct Source {
     pub globbed: bool,
 }
 
-/// Renders a chart or kustomization with the user's own tool, without a shell.
-fn rendered(root: &Path, definition: &Value, cx: &Context) -> Result<Vec<Source>> {
-    let inputs = &definition["inputs"];
+/// Renders a chart and a kustomization with the user's own tools, without a shell.
+fn rendered(root: &Path, helm: Option<&Helm>, kustomize: Option<&Kustomize>, cx: &Context) -> Result<Vec<Source>> {
     let mut sources = vec![];
-    let field = |object: &Value, name: &str, label: &str| -> Result<Option<String>> {
-        object
-            .get(name)
-            .filter(|v| !v.is_null())
-            .map(|v| text(v, &format!("{label}.{name}")).map(str::to_owned))
-            .transpose()
-    };
     let inside = |relative: &str| -> Result<String> {
         path(root, relative, false, false)?;
         Ok(relative.to_owned())
     };
-    if let Some(helm) = inputs.get("helm").filter(|v| !v.is_null()) {
+    if let Some(helm) = helm {
         cx.require_trust()?;
-        let chart = field(helm, "chart", "inputs.helm")?.context("inputs.helm.chart is required")?;
+        let chart = helm.chart.as_deref().context("inputs.helm.chart is required")?;
         // A revision without the chart (before it was added) renders nothing from it.
-        if cx.subject_exists(&chart)? {
-            sources.push(helm_template(cx, root, helm, &chart, &field, &inside)?);
+        if cx.subject_exists(chart)? {
+            sources.push(helm_template(cx, root, helm, chart, &inside)?);
         }
     }
-    if let Some(kustomize) = inputs.get("kustomize").filter(|v| !v.is_null()) {
+    if let Some(kustomize) = kustomize {
         cx.require_trust()?;
-        let directory = field(kustomize, "path", "inputs.kustomize")?.context("inputs.kustomize.path is required")?;
-        if cx.subject_exists(&directory)? {
-            let directory = inside(&directory)?;
+        let directory = kustomize.path.as_deref().context("inputs.kustomize.path is required")?;
+        if cx.subject_exists(directory)? {
+            let directory = inside(directory)?;
             let text = cx
-                .tool(field(kustomize, "kustomizePath", "inputs.kustomize")?.unwrap_or_else(|| "kustomize".into()))
+                .tool(kustomize.kustomize_path.as_deref().unwrap_or("kustomize"))
                 .args(["build", directory.as_str()])
                 .dir(root)
                 .purpose("Rendering the kustomization's manifests")
@@ -64,31 +57,27 @@ fn rendered(root: &Path, definition: &Value, cx: &Context) -> Result<Vec<Source>
     Ok(sources)
 }
 
-type Field<'a> = dyn Fn(&Value, &str, &str) -> Result<Option<String>> + 'a;
 type Inside<'a> = dyn Fn(&str) -> Result<String> + 'a;
 
 /// `helm template` of the chart, with the values files the revision has.
-fn helm_template(cx: &Context, root: &Path, helm: &Value, chart: &str, field: &Field<'_>, inside: &Inside<'_>) -> Result<Source> {
+fn helm_template(cx: &Context, root: &Path, helm: &Helm, chart: &str, inside: &Inside<'_>) -> Result<Source> {
     let chart = inside(chart)?;
-    let helm_path = field(helm, "helmPath", "inputs.helm")?.unwrap_or_else(|| "helm".into());
     let mut argv = vec![
         "template".to_owned(),
-        field(helm, "releaseName", "inputs.helm")?.unwrap_or_else(|| "release".into()),
+        helm.release_name.clone().unwrap_or_else(|| "release".into()),
         chart.clone(),
         "--skip-tests".into(),
     ];
-    if let Some(namespace) = field(helm, "namespace", "inputs.helm")? {
-        argv.extend(["--namespace".into(), namespace]);
+    if let Some(namespace) = &helm.namespace {
+        argv.extend(["--namespace".into(), namespace.clone()]);
     }
-    if let Some(values) = helm.get("values").filter(|v| !v.is_null()) {
-        for file in strings(values, "inputs.helm.values")? {
-            if cx.input_exists(&file)? {
-                argv.extend(["--values".into(), inside(&file)?]);
-            }
+    for file in &helm.values {
+        if cx.input_exists(file)? {
+            argv.extend(["--values".into(), inside(file)?]);
         }
     }
     let text = cx
-        .tool(helm_path)
+        .tool(helm.helm_path.as_deref().unwrap_or("helm"))
         .args(argv)
         .dir(root)
         .purpose("Rendering the chart's manifests")
@@ -101,25 +90,26 @@ fn helm_template(cx: &Context, root: &Path, helm: &Value, chart: &str, field: &F
     })
 }
 
-/// The declared globs that match some file of the revision. One that matches
-/// none (the revision predates what it selects) is recorded as missing; when
-/// they select the policies themselves (`subject`), they are the anchors of the
-/// extraction's subject ([`Context::subject_matches`]).
-pub fn matching(cx: &Context, files: &[String], patterns: &Value, label: &str, subject: bool) -> Result<Value> {
+/// The declared globs `patterns` (each checked as an entry of the input `label` is) that match some file of the
+/// revision. One that matches none (the revision predates what it selects) is recorded as missing; when they select
+/// the policies themselves (`subject`), they are the anchors of the extraction's subject
+/// ([`Context::subject_matches`]).
+pub fn matching(cx: &Context, files: &[String], patterns: &[String], label: &str, subject: bool) -> Result<Value> {
+    entries(patterns, label)?;
     let mut present = vec![];
-    for pattern in strings(patterns, label)? {
+    for pattern in patterns {
         let matches = if subject {
-            cx.subject_matches(&pattern, files)?
+            cx.subject_matches(pattern, files)?
         } else {
-            let glob = projections_extractor_sdk::glob(&pattern)?;
+            let glob = projections_extractor_sdk::glob(pattern)?;
             let matches = files.iter().any(|file| glob.is_match(file));
             if !matches {
-                cx.missing_input(&pattern);
+                cx.missing_input(pattern);
             }
             matches
         };
         if matches {
-            present.push(pattern);
+            present.push(pattern.clone());
         }
     }
     Ok(json!(present))
@@ -128,36 +118,33 @@ pub fn matching(cx: &Context, files: &[String], patterns: &Value, label: &str, s
 /// The manifests to read, and whether the policy set is present: whether any of
 /// what selects it (rendered manifests, a chart, a kustomization, `paths` or the
 /// default globs) exists at the revision.
-pub fn sources(root: &Path, files: &[String], definition: &Value, cx: &Context) -> Result<(Vec<Source>, bool)> {
-    let inputs = &definition["inputs"];
-    if let Some(path) = inputs.get("renderedManifestsPath").filter(|v| !v.is_null()) {
-        let path = text(path, "inputs.renderedManifestsPath")?;
-        if !cx.subject_exists(path)? {
-            return Ok((vec![], false));
+pub fn sources(root: &Path, files: &[String], selection: &Sources, cx: &Context) -> Result<(Vec<Source>, bool)> {
+    check_sources(selection)?;
+    let (helm, kustomize, paths, exclude) = match selection {
+        Sources::Rendered(path) => {
+            if !cx.subject_exists(path)? {
+                return Ok((vec![], false));
+            }
+            let source = Source {
+                label: path.to_owned(),
+                text: read_source(root, path)?,
+                globbed: false,
+            };
+            return Ok((vec![source], true));
         }
-        let source = Source {
-            label: path.to_owned(),
-            text: read_source(root, path)?,
-            globbed: false,
-        };
-        return Ok((vec![source], true));
-    }
-    let renders = ["helm", "kustomize"]
-        .iter()
-        .any(|tool| inputs.get(*tool).is_some_and(|value| !value.is_null()));
-    let mut sources = rendered(root, definition, cx)?;
-    // A source is rendered only from a chart or kustomization the revision has.
+        Sources::Selected {
+            helm,
+            kustomize,
+            paths,
+            exclude,
+        } => (helm, kustomize, paths, exclude),
+    };
+    let renders = helm.is_some() || kustomize.is_some();
+    let mut sources = rendered(root, helm.as_ref(), kustomize.as_ref(), cx)?;
     let rendered = !sources.is_empty();
-    let explicit = inputs
-        .get("paths")
-        .filter(|v| !v.is_null())
-        .map(|paths| {
-            anyhow::ensure!(
-                paths.as_array().is_none_or(|paths| !paths.is_empty()),
-                "inputs.paths must name at least one glob"
-            );
-            matching(cx, files, paths, "inputs.paths", true)
-        })
+    let explicit = paths
+        .as_deref()
+        .map(|paths| matching(cx, files, paths, "inputs.paths", true))
         .transpose()?;
     // With a chart or kustomization, files are read only when `paths` selects them.
     if renders && explicit.is_none() {
@@ -175,7 +162,7 @@ pub fn sources(root: &Path, files: &[String], definition: &Value, cx: &Context) 
             cx.subject_matches_any(DEFAULT_PATHS, files)?,
         ),
     };
-    let exclude = globs(inputs.get("exclude").filter(|v| !v.is_null()), "inputs.exclude")?;
+    let exclude = globs(Some(&json!(exclude)), "inputs.exclude")?;
     let mut matched: Vec<&String> = files
         .iter()
         .filter(|file| include.iter().any(|glob| glob.is_match(file)))

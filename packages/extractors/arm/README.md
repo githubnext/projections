@@ -10,7 +10,7 @@ encode its own conventions on top of it rather than fork it. The built-in is
 this crate's default composition:
 
 ```rust
-projections_extractor_arm::extract(cx, projections_extractor_arm::defaults())
+projections_extractor_arm::extract(cx, projections_extractor_arm::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_arm::main(defaults().after(STAGE_REFERENCES, [vaults()]))
+    projections_extractor_arm::main(|options| defaults(options).after(STAGE_REFERENCES, [vaults()]))
 }
 ```
 
@@ -53,7 +53,7 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 - `Expressions { template }.evaluate(text)` evaluates the literal template
   expressions Bicep emits in names and `dependsOn`: string literals, `format`,
   `concat`, `parameters` with literal defaults, `variables` and `resourceId`.
-- `native(root, definition, cx)` runs the user's Azure CLI (with trust):
+- `native(root, native, cx)` runs the user's Azure CLI (with trust):
   `az deployment <scope> what-if`, and `az bicep build` for a Bicep template.
 - `listed`, `contain`, `references`, `template_dependencies` and
   `reference_edges` are what the stages run, over the `Resources` (each with its
@@ -72,7 +72,7 @@ built-in's.
 A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the what-if `document` and compiled `template`, the `secrets`
 and `back_references` rules, and the `resources`, `entities`, `relationships`,
-`references` and metadata they draw. `defaults()` is, in order:
+`references` and metadata they draw. `defaults(options)` is, in order:
 
 | Stage                        | What it does                                                                                                           |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -81,6 +81,14 @@ and `back_references` rules, and the `resources`, `entities`, `relationships`,
 | `azure-what-if/containment`  | Draws each resource's entity inside its nearest listed ancestor, else its resource group, with the groups it needs.    |
 | `azure-what-if/references`   | Joins resources by the resource IDs in their payloads, except `back_references`; counts those outside the deployment.  |
 | `azure-what-if/dependencies` | With a template, marks the references its `dependsOn` declares and adds the dependencies it declares alone.            |
+
+Each stage has a factory that makes it: `what_if(what_if)`, `resources()`,
+`containment()`, `references_stage()` and `dependencies()`. `defaults(options)`
+builds the pipeline from them, giving the what-if stage its part of `Options`,
+where the what-if result comes from (a `WhatIf`: a JSON document, or the Azure
+CLI's what-if of a template, a `Native`), which `options(definition)` reads once
+from the definition's inputs; no stage reads the inputs while it runs. The
+what-if stage and `native` check it as the inputs are, before anything runs.
 
 The references are drawn after every stage, so a stage after `references` adds
 its own to `database.references`. Compose with `before`, `after`, `replace` and
@@ -122,8 +130,9 @@ fn vaults() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    let pipeline = defaults().before(STAGE_RESOURCES, [peppers()]).after(STAGE_REFERENCES, [vaults()]);
-    projections_extractor_arm::main(pipeline)
+    projections_extractor_arm::main(|options| {
+        defaults(options).before(STAGE_RESOURCES, [peppers()]).after(STAGE_REFERENCES, [vaults()])
+    })
 }
 ```
 

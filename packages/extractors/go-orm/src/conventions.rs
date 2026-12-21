@@ -9,7 +9,8 @@
 use crate::{Database, Stage};
 use anyhow::{Result, anyhow};
 use projections_extractor_conventions::constants::{COLUMNS, NAMING, TABLES};
-use projections_extractor_conventions::naming::{self, Rule, Targets};
+pub use projections_extractor_conventions::naming::Rule;
+use projections_extractor_conventions::naming::{self, Targets};
 use projections_extractor_conventions::{Environment, Unread, pointer, root};
 
 pub use projections_extractor_conventions::naming::Case;
@@ -74,11 +75,11 @@ pub fn table_hook(source: &str) -> Result<Stage, Problems> {
     Rule::hook(source, &Environment::new()).map(tables)
 }
 
-/// The conventions stage of the default pipeline: the definition's table naming rule, read again and applied.
-pub(crate) fn run(database: &mut Database) -> Result<()> {
-    let rule = read(&database.cx.definition()["inputs"]).map_err(|problems| anyhow!("{problems}"))?;
+/// The conventions stage of the default pipeline ([`crate::conventions()`]): the definition's table naming rule `rule`
+/// ([`crate::Options::naming`]), applied.
+pub(crate) fn run(rule: Option<&Rule>, database: &mut Database) -> Result<()> {
     match rule {
-        Some(rule) => apply(&rule, database),
+        Some(rule) => apply(rule, database),
         None => Ok(()),
     }
 }

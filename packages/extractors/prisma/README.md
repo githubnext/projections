@@ -10,7 +10,7 @@ encode its own schema conventions on top of it rather than fork it. The built-in
 is this crate's default composition:
 
 ```rust
-projections_extractor_prisma::extract(cx, projections_extractor_prisma::defaults())
+projections_extractor_prisma::extract(cx, projections_extractor_prisma::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_prisma::main(defaults().after(STAGE_ENTITIES, [conventions()]))
+    projections_extractor_prisma::main(|options| defaults(options).after(STAGE_ENTITIES, [conventions()]))
 }
 ```
 
@@ -46,7 +46,7 @@ serde_json = "1"
   memory. `table_id(model)`, `column_id(model, field)` and
   `enum_id(schema, index)` are the IDs it draws them under, and `database_type`
   the type it shows for a field.
-- `schema_files(cx, files, definition)` finds the schema files as the built-in
+- `schema_files(cx, files, selected)` finds the schema files as the built-in
   does.
 
 ### Documentation comments
@@ -65,7 +65,7 @@ A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the schema files' `sources`, their parsed `files`, the resolved
 `schema`, the `entities`, `relationships` and more `metadata`, the `budget` its
 conventions' hooks share and the entities as `drawn` before them, which those
-hooks see. `defaults()` is, in order:
+hooks see. `defaults(options)` is, in order:
 
 | Stage                       | What it does                                                                                       |
 | --------------------------- | -------------------------------------------------------------------------------------------------- |
@@ -74,6 +74,14 @@ hooks see. `defaults()` is, in order:
 | `prisma-schema/resolve`     | Resolves the blocks into one validated data model.                                                 |
 | `prisma-schema/entities`    | Draws each table and view, its columns, keys and indexes, the relations, and the enums.            |
 | `prisma-schema/conventions` | Draws the definition's `inputs.conventions` on the entities; nothing without them.                 |
+
+Each stage has a factory that makes it: `files(schemas)`, `parse_stage()`,
+`resolve_stage()`, `entities()` and `conventions(fields)`. `defaults(options)`
+builds the pipeline from them, giving the files stage the schema files and the
+conventions stage the definition's field conventions of `Options`, which
+`options(definition)` reads once from the definition's inputs, conventions
+included; no stage reads the inputs while it runs. The files stage and
+`schema_files` check the schemas as the inputs are checked.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -126,7 +134,7 @@ fn conventions() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_prisma::main(defaults().after(STAGE_ENTITIES, [conventions()]))
+    projections_extractor_prisma::main(|options| defaults(options).after(STAGE_ENTITIES, [conventions()]))
 }
 ```
 

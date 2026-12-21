@@ -1,7 +1,7 @@
 //! Stages: the steps that turn a revision's manifests into the extraction. [`defaults`] is the `tetragon-policies`
 //! built-in; an extension is the defaults with stages of its own put before or after a named one, or one replaced.
 
-use crate::Database;
+use crate::{Database, Options, Sources};
 use projections_extractor_sdk::pipeline;
 
 /// Finds the manifests to read: rendered ones, a chart or kustomization rendered with trust, or the YAML files that
@@ -31,14 +31,49 @@ pub type Stage = pipeline::Stage<Databases>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<Databases>;
 
-/// The `tetragon-policies` built-in: its stages, in order.
-pub fn defaults() -> Pipeline {
+/// The sources stage ([`STAGE_SOURCES`]): the manifests `selection` selects ([`Options::sources`]).
+pub fn sources_stage(selection: Sources) -> Stage {
+    Stage::new(STAGE_SOURCES, move |database| database.find_sources(&selection))
+}
+
+/// The CRDs stage ([`STAGE_CRDS`]): the policy CRDs `paths` names ([`Options::crd_paths`]).
+pub fn crds(paths: Option<Vec<String>>) -> Stage {
+    Stage::new(STAGE_CRDS, move |database| database.read_crds(paths.as_deref()))
+}
+
+/// The policies stage ([`STAGE_POLICIES`]): every policy, a namespaced one without a namespace in `namespace`
+/// ([`Options::namespace`]).
+pub fn policies(namespace: Option<String>) -> Stage {
+    Stage::new(STAGE_POLICIES, move |database| database.read_policies(namespace.as_deref()))
+}
+
+/// The agent stage ([`STAGE_AGENT`]): the Tetragon agent from the Helm values `path` names
+/// ([`Options::agent_values_path`]).
+pub fn agent_stage(path: Option<String>) -> Stage {
+    Stage::new(STAGE_AGENT, move |database| database.add_agent(path.as_deref()))
+}
+
+/// The kernels stage ([`STAGE_KERNELS`]): the kernel profiles `path` describes ([`Options::kernel_profiles_path`]).
+pub fn kernels_stage(path: Option<String>) -> Stage {
+    Stage::new(STAGE_KERNELS, move |database| database.add_kernels(path.as_deref()))
+}
+
+/// The workloads stage ([`STAGE_WORKLOADS`]): the workloads in the files `patterns` selects
+/// ([`Options::workload_paths`]), a namespaced one without a namespace in `namespace` ([`Options::namespace`]).
+pub fn workloads_stage(patterns: Option<Vec<String>>, namespace: Option<String>) -> Stage {
+    Stage::new(STAGE_WORKLOADS, move |database| {
+        database.add_workloads(patterns.as_deref(), namespace.as_deref())
+    })
+}
+
+/// The `tetragon-policies` built-in: its stages, in order, each given its part of [`Options`].
+pub fn defaults(options: &Options) -> Pipeline {
     Pipeline::from(vec![
-        Stage::new(STAGE_SOURCES, |database| database.find_sources()),
-        Stage::new(STAGE_CRDS, |database| database.read_crds()),
-        Stage::new(STAGE_POLICIES, |database| database.read_policies()),
-        Stage::new(STAGE_AGENT, |database| database.add_agent()),
-        Stage::new(STAGE_KERNELS, |database| database.add_kernels()),
-        Stage::new(STAGE_WORKLOADS, |database| database.add_workloads()),
+        sources_stage(options.sources.clone()),
+        crds(options.crd_paths.clone()),
+        policies(options.namespace.clone()),
+        agent_stage(options.agent_values_path.clone()),
+        kernels_stage(options.kernel_profiles_path.clone()),
+        workloads_stage(options.workload_paths.clone(), options.namespace.clone()),
     ])
 }

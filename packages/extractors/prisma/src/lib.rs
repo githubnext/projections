@@ -3,9 +3,11 @@
 //! own Prisma Schema Language parser. Prisma publishes no stable programmatic API for its schema (its schema engine's
 //! WebAssembly interface changes without notice), and the schema language itself is a stable, documented format.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] finds and reads the
-//! schema files, [`STAGE_PARSE`] parses them into blocks, [`STAGE_RESOLVE`] resolves the blocks into one data model,
-//! [`STAGE_ENTITIES`] draws it and [`STAGE_CONVENTIONS`] draws the definition's [`conventions`] on it. Each block, field
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory: [`files`]
+//! ([`STAGE_FILES`]) finds and reads the schema files ([`Options::schemas`]), [`parse_stage`] ([`STAGE_PARSE`]) parses
+//! them into blocks, [`resolve_stage`] ([`STAGE_RESOLVE`]) resolves the blocks into one data model, [`entities`]
+//! ([`STAGE_ENTITIES`]) draws it and [`conventions()`] ([`STAGE_CONVENTIONS`]) draws the definition's
+//! [`conventions`](mod@conventions) on it ([`Options::conventions`]). Each block, field
 //! and enum value keeps its documentation comments (`/// text`), where teams write their conventions, since Prisma
 //! accepts no attributes of their own. A team's conventions are data in the definition (tier 1), CEL hooks (tier 2) or
 //! stages of its own (tier 3): one after [`STAGE_ENTITIES`] can read the model's docs and annotate the entities they
@@ -30,23 +32,28 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_prisma::main(defaults().after(STAGE_ENTITIES, [pii]))
+//!     projections_extractor_prisma::main(|options| defaults(options).after(STAGE_ENTITIES, [pii]))
 //! }
 //! ```
 
 pub mod conventions;
 mod extract;
 mod model;
+mod options;
 mod parse;
 mod pipeline;
 
 pub use extract::{column_id, database_type, enum_id, extraction, table_id};
 pub use model::{Enum, File, Index, IndexField, IndexKind, Kind, Model, ModelField, Relation, Schema, resolve};
+pub use options::{Options, options};
 pub use parse::{Arg, Arity, Attribute, Block, BlockKind, EnumValue, Expr, Field, Span, TypeName, parse};
-pub use pipeline::{Databases, Pipeline, STAGE_CONVENTIONS, STAGE_ENTITIES, STAGE_FILES, STAGE_PARSE, STAGE_RESOLVE, Stage, defaults};
+pub use pipeline::{
+    Databases, Pipeline, STAGE_CONVENTIONS, STAGE_ENTITIES, STAGE_FILES, STAGE_PARSE, STAGE_RESOLVE, Stage, conventions, defaults,
+    entities, files, parse_stage, resolve_stage,
+};
 
 use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, database_extraction, pre_exported_schema, strings};
+use projections_extractor_sdk::{Context, database_extraction, pre_exported_schema};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -65,13 +72,15 @@ pub const LIMITATIONS: [&str; 5] = [
 /// The schema files discovered without `inputs.schema` or `inputs.schemas`.
 const DISCOVERED: &str = "**/*.prisma";
 
-/// Repository-relative schema files: each selected path is a file or a schema
-/// folder, whose `.prisma` files (including nested folders) form one schema.
-pub fn schema_files(cx: &Context, files: &[String], definition: &Value) -> Result<Vec<String>> {
-    let selected = definition["inputs"].get("schemas").or_else(|| definition["inputs"].get("schema"));
+/// Repository-relative schema files: each path `selected` names ([`Options::schemas`], checked as `inputs.schemas` is)
+/// is a file or a schema folder, whose `.prisma` files (including nested folders) form one schema; without a
+/// selection, every `.prisma` file.
+pub fn schema_files(cx: &Context, files: &[String], selected: Option<&[String]>) -> Result<Vec<String>> {
     let selected = match selected {
-        Some(Value::String(s)) => vec![s.clone()],
-        Some(v) => strings(v, "Prisma schemas")?,
+        Some(selected) => {
+            options::check_schemas(selected)?;
+            selected.to_vec()
+        }
         None => {
             // A revision without any (before Prisma was adopted) has no schema.
             if !cx.subject_matches(DISCOVERED, files)? {
@@ -82,10 +91,6 @@ pub fn schema_files(cx: &Context, files: &[String], definition: &Value) -> Resul
             return Ok(discovered);
         }
     };
-    ensure!(
-        !selected.is_empty(),
-        "Prisma requires inputs.schema, inputs.schemas, or repository .prisma files"
-    );
     let mut result = Vec::new();
     for selection in selected {
         let trimmed = selection.trim_end_matches('/');
@@ -151,11 +156,14 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files stage: the schema files `inputs.schema` or `inputs.schemas` names (a folder's `.prisma` files,
-    /// nested ones included), or every `.prisma` file, read.
-    pub fn read_files(&mut self) -> Result<()> {
+    /// The files stage: the schema files `schemas` names ([`Options::schemas`], checked as `inputs.schemas` is: a
+    /// folder's `.prisma` files, nested ones included), or every `.prisma` file, read.
+    pub fn read_files(&mut self, schemas: Option<&[String]>) -> Result<()> {
+        if let Some(schemas) = schemas {
+            options::check_schemas(schemas)?;
+        }
         let (cx, files) = (self.cx, self.cx.files()?);
-        self.sources = schema_files(cx, files, cx.definition())?
+        self.sources = schema_files(cx, files, schemas)?
             .into_iter()
             .map(|file| {
                 let source = cx.read_source(&file)?;
@@ -225,13 +233,15 @@ pub fn extract_sources(sources: &[(String, String)]) -> Result<Value> {
     Ok(assemble(sources, entities, relationships, Map::new()))
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`]. With
-/// `inputs.snapshot`, it is the pre-exported schema, read without parsing.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`]. With a snapshot ([`Options::snapshot`]), it is the pre-exported schema, read
+/// without parsing.
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let options = options(cx.definition())?;
+    let pipeline = compose(&options);
     pipeline.check()?;
-    let definition = cx.definition();
-    if definition["inputs"].get("snapshot").is_some() {
-        return pre_exported_schema(cx, definition);
+    if options.snapshot.is_some() {
+        return pre_exported_schema(cx, cx.definition());
     }
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -245,10 +255,8 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     ))
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }

@@ -10,9 +10,11 @@
 //! and each field's class, bases and the names of its options. The convention facts are structural, never values: a
 //! running project can take any value from its settings, environment or secrets.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Schema`]: [`STAGE_TABLES`] draws each table, its
-//! columns and their own keys, [`STAGE_CONSTRAINTS`] the keys, indexes and constraints a model declares,
-//! [`STAGE_RELATIONS`] its foreign keys and [`STAGE_METADATA`] the metadata. A team's convention is a stage of its own that
+//! The built-in is [`defaults`], a composition of named stages over a [`Schema`], each made by its factory:
+//! [`tables_stage`] ([`STAGE_TABLES`]) draws each table, its columns and their own keys, [`constraints_stage`]
+//! ([`STAGE_CONSTRAINTS`]) the keys, indexes and constraints a model declares, [`relations_stage`] ([`STAGE_RELATIONS`])
+//! its foreign keys and [`metadata_stage`] ([`STAGE_METADATA`]) the metadata. None of them takes a setting: the
+//! definition's inputs, read once into [`Options`], say how [`read`] runs the helper. A team's convention is a stage of its own that
 //! reads the same facts: a custom field type, a soft-delete mixin, a table naming rule. [`main`] runs a composition as
 //! an extractor.
 //!
@@ -37,12 +39,13 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_django_models::main(defaults().after(STAGE_TABLES, [conventions]))
+//!     projections_extractor_django_models::main(|options| defaults(options).after(STAGE_TABLES, [conventions]))
 //! }
 //! ```
 
 mod constants;
 mod facts;
+mod options;
 mod pipeline;
 mod run;
 mod schema;
@@ -52,7 +55,11 @@ pub use constants::{
     LIMITATIONS, REFERENCES, RELATION, SCHEMA, STAGE_CONSTRAINTS, STAGE_METADATA, STAGE_RELATIONS, STAGE_TABLES, TABLE,
 };
 pub use facts::{Constraint, Deconstructed, Facts, Field, Index, Model, Pair, Relation, Target};
-pub use pipeline::{Pipeline, Stage, column, constraints, defaults, metadata, relations, table, tables};
+pub use options::{Options, options};
+pub use pipeline::{
+    Pipeline, Stage, column, constraints, constraints_stage, defaults, metadata, metadata_stage, relations, relations_stage, table, tables,
+    tables_stage,
+};
 pub use run::{Read, read, settings_exist};
 pub use schema::{Graph, Schema, column_id, constraint_id, edge_id, identity, table_id};
 
@@ -68,23 +75,23 @@ pub fn build(facts: Facts, pipeline: &Pipeline) -> Result<Value> {
     schema.into_extraction()
 }
 
-/// The extraction `pipeline` draw from the model registry of the Django project the definition names, at the revision
-/// `cx` examines, as the built-in reads it: a pre-exported snapshot (`inputs.snapshot`) as it is, and an empty
-/// extraction for a revision without the settings module.
-pub fn collect(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` draws from the model registry of the Django project the definition names, at the
+/// revision `cx` examines, as the built-in reads it, the definition's inputs read into [`Options`] first: a pre-exported
+/// snapshot ([`Options::snapshot`]) as it is, and an empty extraction for a revision without the settings module.
+pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let options = options(cx.definition())?;
+    let pipeline = compose(&options);
     pipeline.check()?;
-    match read(cx)? {
+    match read(cx, &options)? {
         Read::Extraction(extraction) => Ok(extraction),
         Read::Facts(facts) => build(Facts::from_value(facts)?, &pipeline),
     }
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]). The built-in is `main(defaults())`.
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        collect(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| collect(cx, compose))
 }
 
 #[cfg(test)]

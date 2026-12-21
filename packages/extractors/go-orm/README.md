@@ -10,7 +10,7 @@ encode its own schema conventions on top of it rather than fork it. The built-in
 is this crate's default composition:
 
 ```rust
-projections_extractor_go_orm::extract(cx, projections_extractor_go_orm::defaults())
+projections_extractor_go_orm::extract(cx, projections_extractor_go_orm::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_go_orm::main(defaults().after(STAGE_MODELS, [prefix()]))
+    projections_extractor_go_orm::main(|options| defaults(options).after(STAGE_MODELS, [prefix()]))
 }
 ```
 
@@ -60,7 +60,7 @@ A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the Go `sources` read and the `registering` ones, the `modules`,
 whether to `infer` foreign keys, the `models` and the `unresolved` references,
 the `entities`, `relationships` and more `metadata`, and the `budget` its
-conventions' hooks share. `defaults()` is, in order:
+conventions' hooks share. `defaults(options)` is, in order:
 
 | Stage                       | What it does                                                                                  |
 | --------------------------- | --------------------------------------------------------------------------------------------- |
@@ -68,6 +68,14 @@ conventions' hooks share. `defaults()` is, in order:
 | `go-orm-schema/models`      | Resolves the registered models into tables, named by their `TableName()` or the ORM's naming. |
 | `go-orm-schema/conventions` | Applies the definition's `inputs.conventions` (a table naming rule); nothing without them.    |
 | `go-orm-schema/entities`    | Draws each table, its columns, keys and indexes, and the foreign keys between them.           |
+
+Each stage has a factory that makes it: `files(paths, exclude)`,
+`models_stage()`, `conventions(naming)` and `entities(infer)`.
+`defaults(options)` builds the pipeline from them, giving each stage its part of
+`Options` (the paths and exclusions, the table naming rule, whether to infer
+foreign keys), which `options(definition)` reads once from the definition's
+inputs, conventions included; no stage reads the inputs while it runs. The files
+stage checks its paths as the inputs' are.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -105,7 +113,7 @@ fn prefix() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_go_orm::main(defaults().after(STAGE_MODELS, [prefix()]))
+    projections_extractor_go_orm::main(|options| defaults(options).after(STAGE_MODELS, [prefix()]))
 }
 ```
 

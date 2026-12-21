@@ -6,7 +6,7 @@
 //! `django-schema/tests/output.rs` pins them, so this test needs no Django.
 
 use projections_extractor_django_models::{
-    Facts, Pipeline, STAGE_CONSTRAINTS, STAGE_METADATA, STAGE_RELATIONS, STAGE_TABLES, Stage, build, column_id, defaults, table_id,
+    Facts, Options, Pipeline, STAGE_CONSTRAINTS, STAGE_METADATA, STAGE_RELATIONS, STAGE_TABLES, Stage, build, column_id, defaults, table_id,
 };
 use serde_json::{Value, json};
 use std::path::Path;
@@ -76,7 +76,7 @@ fn facts() -> Facts {
 
 /// Thistledown's conventions on top of the built-in.
 fn thistledown() -> Pipeline {
-    defaults()
+    defaults(&Options::default())
         .after(STAGE_TABLES, [encrypted(), soft_delete()])
         .after(STAGE_METADATA, [naming()])
 }
@@ -103,7 +103,7 @@ fn without_conventions(mut extraction: Value) -> Value {
 
 #[test]
 fn a_team_composes_its_conventions_on_the_built_in() {
-    let built_in = build(facts(), &defaults()).unwrap();
+    let built_in = build(facts(), &defaults(&Options::default())).unwrap();
     let extended = build(facts(), &thistledown()).unwrap();
 
     assert_eq!(
@@ -160,7 +160,7 @@ fn a_model_declares_only_the_meta_options_of_its_own_meta() {
 #[test]
 fn passes_are_replaced_and_left_out_by_name() {
     // Without relations, no foreign key is drawn; everything else is.
-    let keyless = build(facts(), &defaults().without(STAGE_RELATIONS)).unwrap();
+    let keyless = build(facts(), &defaults(&Options::default()).without(STAGE_RELATIONS)).unwrap();
     let types: Vec<&Value> = (keyless["entities"].as_array().unwrap().iter())
         .map(|entity| &entity["data"]["type"])
         .collect();
@@ -168,10 +168,14 @@ fn passes_are_replaced_and_left_out_by_name() {
     assert!(types.contains(&&json!("primary-key")));
 
     // Thistledown's models declare no keys, indexes or constraints of their own, so without that stage it draws the same.
-    let replaced = build(facts(), &defaults().replace(STAGE_CONSTRAINTS, Stage::new("none", |_| Ok(())))).unwrap();
-    assert_eq!(replaced, build(facts(), &defaults()).unwrap());
+    let replaced = build(
+        facts(),
+        &defaults(&Options::default()).replace(STAGE_CONSTRAINTS, Stage::new("none", |_| Ok(()))),
+    )
+    .unwrap();
+    assert_eq!(replaced, build(facts(), &defaults(&Options::default())).unwrap());
 
-    let error = build(facts(), &defaults().before("views", [naming()])).unwrap_err();
+    let error = build(facts(), &defaults(&Options::default()).before("views", [naming()])).unwrap_err();
     assert_eq!(
         format!("{error:#}"),
         "the pipeline was to run a stage before `views`, which it doesn't have; its stages are django-schema/tables, django-schema/constraints, django-schema/relations, django-schema/metadata"

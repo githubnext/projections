@@ -15,9 +15,11 @@
 //!   still parses.
 //! - **model** ([`model`]): the schema as `database/v0` entities and relationships, the `database` renderer's.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] finds the schema
-//! files and migrations and orders them, [`STAGE_DIALECT`] chooses the dialect, [`STAGE_APPLY`] applies each statement,
-//! [`STAGE_TYPES`] reports columns of types nothing declares and [`STAGE_TABLES`] draws the tables. A team's conventions are stages of its own: a statement only it writes is a
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory from its
+//! part of the [`Options`]: [`files`] ([`STAGE_FILES`]) finds the schema files and migrations and orders them,
+//! [`dialect_stage`] ([`STAGE_DIALECT`]) chooses the dialect, [`apply_stage`] ([`STAGE_APPLY`]) applies each statement,
+//! [`types_stage`] ([`STAGE_TYPES`]) reports columns of types nothing declares and [`tables`] ([`STAGE_TABLES`]) draws
+//! the tables. A team's conventions are stages of its own: a statement only it writes is a
 //! [`Handler`] it adds before [`STAGE_APPLY`]; what its comments or names mean is a stage after it that reads
 //! [`Database::schema`]. [`main`] runs a composition as an extractor. Nothing here executes SQL or connects to a
 //! database.
@@ -36,7 +38,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_sql_ddl::main(defaults().after(STAGE_APPLY, [owners]))
+//!     projections_extractor_sql_ddl::main(|options| defaults(options).after(STAGE_APPLY, [owners]))
 //! }
 //! ```
 
@@ -49,6 +51,7 @@ pub mod layout;
 pub mod model;
 pub mod names;
 pub mod normalize;
+mod options;
 mod pipeline;
 pub mod schema;
 pub mod script;
@@ -60,15 +63,19 @@ pub use apply::{Rules, apply, ignorable, is_data};
 pub use dialect::{Detection, Dialect};
 pub use files::{BOOKKEEPING, Kind, SqlFile, bookkeeping, sqlc_config};
 pub use layout::{Layout, Migration, Ordered};
-pub use pipeline::{Databases, Pipeline, STAGE_APPLY, STAGE_DIALECT, STAGE_FILES, STAGE_TABLES, STAGE_TYPES, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{
+    Databases, Pipeline, STAGE_APPLY, STAGE_DIALECT, STAGE_FILES, STAGE_TABLES, STAGE_TYPES, Stage, apply_stage, defaults, dialect_stage,
+    files, tables, types_stage,
+};
 pub use schema::{Column, Constraint, Default, ForeignKey, Generated, Identity, Named, Origin, Schema, Skipped, Table};
 pub use script::{Comment, Script, Statement};
 pub use sqlparser;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use constants::{MAX_DIAGNOSTICS, MAX_LISTED_UNKNOWN_TYPES};
 use projections_extractor_sdk::database::Emitter;
-use projections_extractor_sdk::{Context, database_extraction, strings as input_strings, text as input_text};
+use projections_extractor_sdk::{Context, database_extraction};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -102,8 +109,8 @@ pub struct Database<'c> {
     pub dialect: Option<Dialect>,
     /// How [`STAGE_DIALECT`] chose it, when it detected it.
     pub detection: Option<Detection>,
-    /// What [`STAGE_APPLY`] applies: by default every statement it knows, without [`BOOKKEEPING`] tables or those
-    /// `inputs.exclude` names.
+    /// What [`STAGE_APPLY`] applies: by default every statement it knows, without [`BOOKKEEPING`] tables or those the
+    /// apply stage's exclusions name ([`Options::exclude`]), which it adds.
     pub rules: Rules,
     /// The team's own statements, tried before the default applier.
     pub handlers: Vec<Handler>,
@@ -141,13 +148,10 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The dialect stage: `inputs.dialect`, else one already chosen, else the one the files' syntax shows.
-    pub fn choose_dialect(&mut self) -> Result<()> {
-        if let Some(name) = self.cx.definition()["inputs"].get("dialect") {
-            let name = input_text(name, "inputs.dialect")?;
-            let Some(dialect) = Dialect::named(name) else {
-                bail!("inputs.dialect is {name}; it can be postgresql, mysql, sqlite, sqlserver or oracle");
-            };
+    /// The dialect stage: `dialect` ([`Options::dialect`]), else one already chosen, else the one the files' syntax
+    /// shows.
+    pub fn choose_dialect(&mut self, dialect: Option<Dialect>) -> Result<()> {
+        if let Some(dialect) = dialect {
             self.dialect = Some(dialect);
         }
         if self.dialect.is_none() {
@@ -165,9 +169,15 @@ impl<'c> Database<'c> {
     }
 
     /// The apply stage: each file's statements in order, each by the first [`Database::handlers`] that reads it, else
-    /// (unless [`ignorable`]) [`apply()`] by [`Database::rules`]. A statement neither reads is listed; a file whose text can't be tokenized
+    /// (unless [`ignorable`]) [`apply()`] by [`Database::rules`], to which it adds the tables `exclude` names
+    /// ([`Options::exclude`], checked as `inputs.exclude` is). A statement neither reads is listed; a file whose text can't be tokenized
     /// (an unclosed string or comment) is a note, and the files after it are still applied.
-    pub fn apply(&mut self) -> Result<()> {
+    pub fn apply(&mut self, exclude: &[String]) -> Result<()> {
+        if !exclude.is_empty() {
+            let excluded = options::exclusions(exclude)?;
+            let rules = std::mem::take(&mut self.rules);
+            self.rules = rules.excluding(excluded);
+        }
         let dialect = self.dialect.unwrap_or(Dialect::Postgres);
         // A declarative project's objects first, then every file in order, each statement once.
         let declarative = self.files.iter().any(|file| file.kind == Kind::Declarative);
@@ -231,10 +241,9 @@ impl<'c> Database<'c> {
     /// The types stage: one diagnostic for each type a column has that the dialect doesn't, nothing in the files
     /// declares and [`Database::types`] doesn't name ([`types::unknown`]), and every such column in
     /// `metadata.unknownTypes`. Only when the dialect was chosen, or shown by syntax only it writes ([`types::SHARED_SIGNALS`]).
-    pub fn check_types(&mut self) -> Result<()> {
-        if let Some(names) = self.cx.definition()["inputs"].get("types") {
-            self.types.extend(input_strings(names, "inputs.types")?);
-        }
+    pub fn check_types(&mut self, types: &[String]) -> Result<()> {
+        options::check_types(types)?;
+        self.types.extend(types.iter().cloned());
         // Chosen, or shown by syntax only that dialect writes: `DOUBLE PRECISION` alone could be SQL Server's.
         let confident = self.detection.as_ref().is_none_or(|detection| {
             detection.assumed.is_none() && detection.signals.iter().any(|signal| !types::SHARED_SIGNALS.contains(signal))
@@ -429,8 +438,10 @@ pub fn read(files: &[(String, String)], dialect: Dialect, rules: &Rules) -> Sche
     schema
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -439,10 +450,8 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     database.extraction()
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }

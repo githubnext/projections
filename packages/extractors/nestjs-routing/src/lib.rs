@@ -33,7 +33,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_nestjs_routing::main(defaults().after(STAGE_CONTROLLERS, [api_controllers]))
+//!     projections_extractor_nestjs_routing::main(|options| defaults(options).after(STAGE_CONTROLLERS, [api_controllers]))
 //! }
 //! ```
 
@@ -45,6 +45,7 @@ pub mod controllers;
 mod inheritance;
 pub mod lexer;
 pub mod modules;
+mod options;
 pub mod pipeline;
 pub mod routes;
 pub mod scan;
@@ -56,8 +57,10 @@ pub use application::{Application, Exclusion, GlobalPrefix, Setting, Unread, Ver
 pub use build::{entities, signature};
 pub use controllers::{Controller, Enhancers, Handler, METHODS, NEST_COMMON, NEST_CORE, Nest, Paths, Redirect, Status, Version, Versions};
 pub use modules::{Module, ModulePath};
+pub use options::{Options, global_prefix, options};
 pub use pipeline::{
-    Pipeline, Routings, STAGE_APPLICATIONS, STAGE_CONTROLLERS, STAGE_ENTITIES, STAGE_FILES, STAGE_ROUTES, STAGE_SCAN, Stage, defaults,
+    Pipeline, Routings, STAGE_APPLICATIONS, STAGE_CONTROLLERS, STAGE_ENTITIES, STAGE_FILES, STAGE_ROUTES, STAGE_SCAN, Stage, applications,
+    controllers_stage, defaults, entities_stage, files, routes_stage, scan_stage,
 };
 pub use routes::{Route, Unresolved};
 pub use scan::{Call, Class, Decorator, Import, Method, Parameter, Problem, Scanned, scan};
@@ -138,9 +141,10 @@ impl<'c> Routing<'c> {
         }
     }
 
-    /// The files stage: each TypeScript file `inputs.sources` selects, or discovery finds, and its source.
-    pub fn read_files(&mut self) -> Result<()> {
-        let (paths, skipped) = sources::select(self.cx, &self.cx.definition()["inputs"])?;
+    /// The files stage: each TypeScript file `sources` selects ([`Options::sources`], checked as `inputs.sources` is), or
+    /// discovery finds, and its source.
+    pub fn read_files(&mut self, sources: Option<&[String]>) -> Result<()> {
+        let (paths, skipped) = sources::select(self.cx, sources)?;
         for path in skipped {
             let extension = path.rsplit_once('.').map_or("", |(_, extension)| extension);
             let message = format!("not read: nestjs-routes reads TypeScript controllers (.ts, .mts, .cts), not .{extension}");
@@ -233,14 +237,17 @@ impl<'c> Routing<'c> {
     }
 }
 
-/// The extraction `pipeline` makes of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let options = options(cx.definition())?;
+    let pipeline = compose(&options);
     pipeline.check()?;
     let mut routing = Routing::new(cx);
     for stage in &pipeline.0 {
         stage.run(&mut routing)?;
     }
-    if cx.definition()["inputs"].get("sources").is_none() {
+    if options.sources.is_none() {
         // Discovered, the subject is the files that declare a controller: a revision without one (before the
         // application had any) is absent.
         let declaring: Vec<String> = routing.controllers.iter().map(|controller| controller.file.clone()).collect();
@@ -251,6 +258,6 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
 
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

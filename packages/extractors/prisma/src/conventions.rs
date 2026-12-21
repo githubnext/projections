@@ -13,7 +13,8 @@ use crate::parse::{Arity, Span};
 use crate::{Database, Stage};
 use anyhow::{Result, anyhow};
 use projections_extractor_conventions::constants::FIELDS;
-use projections_extractor_conventions::fields::{self, Field, Kind, Source, Spec};
+pub use projections_extractor_conventions::fields::Field;
+use projections_extractor_conventions::fields::{self, Kind, Source, Spec};
 use projections_extractor_conventions::tags::{self, Tags};
 use projections_extractor_conventions::{Environment, Scope, Ty, Unread, list, map, pointer, root};
 
@@ -179,10 +180,9 @@ pub fn hook(key: &str, on: &[&str], source: &str) -> Result<Stage, Problems> {
     Field::hook(key, on, source, &spec(&environment)).map(stage)
 }
 
-/// The conventions stage of the default pipeline: the definition's conventions, read again and each applied.
-pub(crate) fn run(database: &mut Database) -> Result<()> {
-    let inputs = &database.cx.definition()["inputs"];
-    let fields = read(inputs).map_err(|problems| anyhow!("{problems}"))?;
+/// The conventions stage of the default pipeline ([`crate::conventions()`]): the definition's conventions `fields`
+/// ([`crate::Options::conventions`]), each applied.
+pub(crate) fn run(fields: &[Field], database: &mut Database) -> Result<()> {
     let fields: Vec<&Field> = fields.iter().collect();
     apply(&fields, database)
 }

@@ -1,0 +1,68 @@
+//! The factories and helpers work as their inputs do: they reject what the definition's inputs reject, and read the
+//! global prefix as `inputs.globalPrefix` is read.
+
+use projections_extractor_nestjs_routing::pipeline::Pipeline;
+use projections_extractor_nestjs_routing::{
+    Options, applications, controllers_stage, defaults, entities_stage, extract, files, global_prefix, options, routes_stage, scan_stage,
+    sources,
+};
+use projections_extractor_sdk::{repository_files, testing};
+use serde_json::{Value, json};
+use std::fs;
+use std::path::Path;
+
+fn run(root: &Path, compose: impl FnOnce(&Options) -> Pipeline) -> anyhow::Result<Value> {
+    let definition = json!({"id": "routes", "extractor": "nestjs-routes", "inputs": {}});
+    let cx = testing::context(root, definition).with_files(repository_files(root).unwrap());
+    testing::extract(&cx, |cx| extract(cx, compose))
+}
+
+fn by_hand(sources: Option<Vec<String>>, prefix: Option<&str>) -> Pipeline {
+    Pipeline::from(vec![
+        files(sources),
+        scan_stage(),
+        controllers_stage(),
+        applications(prefix.map(str::to_owned)),
+        routes_stage(),
+        entities_stage(),
+    ])
+}
+
+#[test]
+fn the_files_stage_and_select_reject_what_inputs_sources_rejects() {
+    let root = tempfile::tempdir().unwrap();
+    let list = |sources: &[&str]| sources.iter().map(|source| (*source).to_owned()).collect::<Vec<_>>();
+    for (given, inputs) in [
+        (list(&[]), json!({"sources": []})),
+        (list(&[""]), json!({"sources": ""})),
+        (list(&[" "]), json!({"sources": " "})),
+        (list(&["src", "a\0b"]), json!({"sources": ["src", "a\0b"]})),
+    ] {
+        let input = options(&json!({"inputs": inputs})).unwrap_err();
+        let failure = run(root.path(), |_| by_hand(Some(given.clone()), None)).expect_err(&inputs.to_string());
+        assert_eq!(format!("{failure:#}"), format!("{input:#}"), "{inputs}");
+        let definition = json!({"id": "routes", "extractor": "nestjs-routes", "inputs": {}});
+        let cx = testing::context(root.path(), definition).with_files(vec![]);
+        let helper = sources::select(&cx, Some(&given)).expect_err(&inputs.to_string());
+        assert_eq!(format!("{helper:#}"), format!("{input:#}"), "{inputs}");
+    }
+}
+
+#[test]
+fn the_applications_stage_reads_its_prefix_as_inputs_global_prefix_is() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("src")).unwrap();
+    let controller = "import { Controller, Get } from '@nestjs/common';\n\n@Controller('orders')\nexport class OrdersController {\n  @Get()\n  list() {}\n}\n";
+    fs::write(root.path().join("src/orders.controller.ts"), controller).unwrap();
+    for prefix in ["api", "", "/"] {
+        let declared = Options {
+            global_prefix: Some(prefix.into()),
+            ..Options::default()
+        };
+        let built_in = run(root.path(), |_| defaults(&declared)).unwrap();
+        assert_eq!(run(root.path(), |_| by_hand(None, Some(prefix))).unwrap(), built_in, "{prefix:?}");
+    }
+    assert_eq!(global_prefix(Some("//")), Some(None));
+    assert_eq!(global_prefix(Some("api")), Some(Some("api".to_owned())));
+    assert_eq!(global_prefix(None), None);
+}

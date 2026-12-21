@@ -1,9 +1,10 @@
 //! Running the helper: the inputs it reads, the environment it runs in and the facts it writes, or the extraction a
 //! definition needs no Django for.
 
-use crate::constants::{DEFAULT_PYTHON, HELPER_DIRECTORY, HELPER_FILE, INSTALLED_HELPER, SCHEMA};
-use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{Context, extraction, input, parse_json, pre_exported_schema, strings};
+use crate::Options;
+use crate::constants::{HELPER_DIRECTORY, HELPER_FILE, INSTALLED_HELPER, SCHEMA};
+use anyhow::{Result, ensure};
+use projections_extractor_sdk::{Context, extraction, parse_json, pre_exported_schema, strings};
 use serde_json::Value;
 use std::path::Path;
 
@@ -15,18 +16,16 @@ pub enum Read {
     Facts(Value),
 }
 
-/// Reads what the definition `cx` runs names: its pre-exported snapshot, nothing for a revision without its settings
-/// module, or else the facts the helper writes after initializing Django with the project's own Python.
-pub fn read(cx: &Context) -> Result<Read> {
+/// Reads what the definition `cx` runs names, as `options` say ([`crate::Options`], checked as their inputs are before
+/// anything runs): its pre-exported snapshot, nothing for a revision without its settings module, or else the facts the
+/// helper writes after initializing Django with the project's own Python.
+pub fn read(cx: &Context, options: &Options) -> Result<Read> {
+    crate::options::check(options)?;
     let (root, d) = (cx.root(), cx.definition());
-    if d["inputs"].get("snapshot").is_some() {
+    if options.snapshot.is_some() {
         return Ok(Read::Extraction(pre_exported_schema(cx, d)?));
     }
     cx.require_trust()?;
-    ensure!(
-        d["inputs"].get("env").is_none(),
-        "Django environment values must come from the per-invocation source via execution.environment, never inputs.env"
-    );
     let names = d["execution"]
         .get("environment")
         .map(|v| strings(v, "execution.environment"))
@@ -34,20 +33,14 @@ pub fn read(cx: &Context) -> Result<Read> {
         .unwrap_or_default();
     let mut env = cx.environment(&names);
     env.insert("PYTHONDONTWRITEBYTECODE".into(), "1".into());
-    if d["inputs"].get("settings").is_some() {
-        env.insert("DJANGO_SETTINGS_MODULE".into(), input(d, "settings", None)?.into());
+    if let Some(settings) = &options.settings {
+        env.insert("DJANGO_SETTINGS_MODULE".into(), settings.clone());
     }
     ensure!(
         env.get("DJANGO_SETTINGS_MODULE").is_some_and(|s| !s.trim().is_empty()),
         "Django requires inputs.settings or an explicitly supplied DJANGO_SETTINGS_MODULE environment variable"
     );
-    let root_input = match d["inputs"].get("root") {
-        Some(value) => Some(projections_extractor_sdk::text(value, "inputs.root")?),
-        None => None,
-    };
-    if let Some(directory) = root_input {
-        projections_extractor_sdk::relative_path(directory).context("inputs.root must be a directory relative to the project")?;
-    }
+    let root_input = options.root.as_deref();
     // A revision without the settings module (before the project was added) has no
     // schema. Without inputs.root its file may be anywhere Python could import it
     // from (a `src/` layout, beside `manage.py`), so only a revision with none
@@ -62,7 +55,7 @@ pub fn read(cx: &Context) -> Result<Read> {
     ensure!(helper.is_file(), "Django collection requires the installed Python helper assets");
     let request = serde_json::to_string(&cx.request())?;
     let output = cx
-        .tool(input(d, "python", Some(DEFAULT_PYTHON))?)
+        .tool(&options.python)
         .arg(helper.to_string_lossy())
         .dir(root)
         .stdin(request)
@@ -77,6 +70,9 @@ pub fn read(cx: &Context) -> Result<Read> {
 /// `<module path>.py` or `<module path>/__init__.py` at any depth, or in `root`
 /// when the definition names the import root.
 pub fn settings_exist(cx: &Context, module: &str, root: Option<&str>) -> Result<bool> {
+    if let Some(root) = root {
+        crate::options::check_root(root)?;
+    }
     let path = module.replace('.', "/");
     // `site/.`, `./site/` and, on Windows, `site\.` are `site`, as Python resolves them.
     let under = match root.map(projections_extractor_sdk::repository_path).transpose()? {

@@ -10,7 +10,7 @@ can encode its own conventions on top of it rather than fork it. The built-in is
 this crate's default composition:
 
 ```rust
-projections_extractor_django::extract(cx, projections_extractor_django::defaults())
+projections_extractor_django::extract(cx, projections_extractor_django::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,9 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_django::main(defaults().before(STAGE_STATE, [audit()]))
+    projections_extractor_django::main(|options| {
+        defaults(options).replace(STAGE_STATE, state_stage(options.swappable.clone(), audit()))
+    })
 }
 ```
 
@@ -36,8 +38,10 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 
 - `discover(files)` finds the apps (directories with a `migrations/` package)
   and their migration modules, `label` an app's label (its `apps.py`
-  `AppConfig`'s, else its directory's), and `Options` the backend, user model,
-  swappable models and custom field classes the inputs give.
+  `AppConfig`'s, else its directory's), and `options(definition)` reads the
+  inputs once into `Options`: the apps and exclusions, the backend, the
+  swappable models (a `Swappable`: the user model and other settings' models)
+  and the custom field classes.
 - Each `Migration` is read with its dependencies and its operations, every name
   in them resolved through the module's imports to a dotted path (a `Call` of an
   `Expr::Name`), and ordered by its dependencies across apps. Both are public
@@ -62,57 +66,65 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 ## Stages
 
 A `Stage` is a named step over the `Database` stages share: the extractor's
-context (`cx`), the `options`, the `apps`, the `operations`, the ordered
-`migrations`, the `state`, and the `entities`, `relationships`, `opaque`
-content, `external` models, `notes` and more `metadata`. `defaults()` is, in
-order:
+context (`cx`), the `apps`, the ordered `migrations`, the `state`, and the
+`entities`, `relationships`, `opaque` content, `external` models, `notes` and
+more `metadata`, with the `backend` and `user_model` they were drawn with.
+`defaults(options)` is, in order:
 
-| Stage                          | What it does                                                                                          |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `django-migrations/files`      | Reads the options, and finds the apps `inputs.apps` and `inputs.exclude` choose and their migrations. |
-| `django-migrations/migrations` | Parses the migrations and orders them by their dependencies; two apps with one label fail.            |
-| `django-migrations/state`      | Replays their operations, in order, with `Database::operations`.                                      |
-| `django-migrations/entities`   | Draws each table, its columns, keys, indexes and constraints, and the keys between them.              |
+| Stage                          | What it does                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `django-migrations/files`      | Finds the apps `inputs.apps` and `inputs.exclude` choose and their migrations.                   |
+| `django-migrations/migrations` | Parses the migrations and orders them by their dependencies; two apps with one label fail.       |
+| `django-migrations/state`      | Replays their operations, in order, with the `Operations` it's given (Django's in the built-in). |
+| `django-migrations/entities`   | Draws each table, its columns, keys, indexes and constraints, and the keys between them.         |
+
+Each stage has a factory that makes it: `files(apps, exclude)`,
+`migrations_stage(swappable)`, `state_stage(swappable, operations)` and
+`entities(backend, swappable, fields)`. `defaults(options)` builds the pipeline
+from them, giving each stage its part of `Options` and the state stage
+`Operations::django()`; no stage reads the inputs while it runs. Each stage
+checks what it's given as its input is checked before it reads anything.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
-fails, naming the stages it has. Define operations before `state`; change the
-state after it, or the entities after `entities`.
+fails, naming the stages it has. Make the state stage with operations of your
+own; change the state after it, or the entities after `entities`.
 
 ## Extending
 
 A project's own operation class, or another library's, is opaque to the
-built-in: its migrations' changes are lost. This stage teaches the reader one:
-`CreateAuditTrigger('model')` installs a trigger that records who last changed a
-row, in the `changed_by` column it adds:
+built-in: its migrations' changes are lost. The state stage made with these
+operations teaches the reader one: `CreateAuditTrigger('model')` installs a
+trigger that records who last changed a row, in the `changed_by` column it adds:
 
 ```rust
-use projections_extractor_django::{Operation, STAGE_STATE, Stage, defaults};
+use projections_extractor_django::{Operation, Operations, STAGE_STATE, defaults, state_stage};
 
-fn audit() -> Stage {
-    Stage::new("audit", |database| {
-        database.operations.define(
-            "shop.migrations.operations.CreateAuditTrigger",
-            Operation::new(|state, op| {
-                let Some(model) = op.call.arg(0, "model_name").and_then(|model| model.as_str()) else {
-                    return Ok(());
-                };
-                op.expand(state, &format!("migrations.AddField({model:?}, 'changed_by', models.TextField(null=True))"))
-            }),
-        );
-        Ok(())
-    })
+fn audit() -> Operations {
+    let mut operations = Operations::django();
+    operations.define(
+        "shop.migrations.operations.CreateAuditTrigger",
+        Operation::new(|state, op| {
+            let Some(model) = op.call.arg(0, "model_name").and_then(|model| model.as_str()) else {
+                return Ok(());
+            };
+            op.expand(state, &format!("migrations.AddField({model:?}, 'changed_by', models.TextField(null=True))"))
+        }),
+    );
+    operations
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_django::main(defaults().before(STAGE_STATE, [audit()]))
+    projections_extractor_django::main(|options| {
+        defaults(options).replace(STAGE_STATE, state_stage(options.swappable.clone(), audit()))
+    })
 }
 ```
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes this stage on top of the default and checks that the column is
-added at the operation's line, that the operation is no longer opaque, and that
-every entity the built-in draws is unchanged.
+test: it composes these operations on top of the default and checks that the
+column is added at the operation's line, that the operation is no longer opaque,
+and that every entity the built-in draws is unchanged.
 
 ## Tests
 

@@ -10,7 +10,7 @@ encode its own conventions on top of it rather than fork it. The built-in is
 this crate's default composition:
 
 ```rust
-projections_extractor_repository_layout::extract(cx, projections_extractor_repository_layout::defaults())
+projections_extractor_repository_layout::extract(cx, projections_extractor_repository_layout::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_repository_layout::main(defaults().after(STAGE_FILES, [without_generated()]))
+    projections_extractor_repository_layout::main(|options| defaults(options).after(STAGE_FILES, [without_generated()]))
 }
 ```
 
@@ -34,12 +34,13 @@ serde_json = "1"
 
 ## The core
 
-- `Options::read(definition)` reads the definition's inputs (`include`,
-  `exclude` and `lines`, in that order; the first that isn't valid is the error)
-  and its entity limit (`execution.maxEntities`, else `DEFAULT_MAX_ENTITIES`,
-  50,000). `selects(path)` says whether a path is mapped: it isn't in a `.git`
-  directory (`in_git_directory`), matches an include when there are any, and
-  matches no exclude.
+- `options(definition)` (or `Options::read(definition)`) reads the definition's
+  inputs once into `Options` (`include`, `exclude` and `lines`, in that order;
+  the first that isn't valid is the error) and its entity limit
+  (`execution.maxEntities`, else `DEFAULT_MAX_ENTITIES`, 50,000).
+  `selects(include, exclude, path)` (and `Options::selects(path)`) says whether
+  a path is mapped: it isn't in a `.git` directory (`in_git_directory`), matches
+  an include when there are any, and matches no exclude.
 - `line_count(bytes)` counts a text file's lines, newline-terminated ones plus a
   final unterminated one, or gives `None` for binary content: a NUL in its first
   `SNIFFED_BYTES` (8,000), as Git decides. Files are read up to
@@ -52,17 +53,22 @@ serde_json = "1"
 ## Stages
 
 A `Stage` is a named step over the `Layout` stages share: the extractor's
-context (`cx`), the `options`, the `files` selected (each a `File`: its `path`,
-its `size` in bytes, whether it's a `symlink`, its `lines` and more `data` for
-its entity), the `entities`, `relationships` and `metadata` drawn, and the error
-the files `stopped` at, if any. `defaults()` is, in order:
+context (`cx`), the `files` selected (each a `File`: its `path`, its `size` in
+bytes, whether it's a `symlink`, its `lines` and more `data` for its entity),
+the `entities`, `relationships` and `metadata` drawn, and the error the files
+`stopped` at, if any. `defaults(options)` is, in order:
 
-| Stage                    | What it does                                                                                                                                              |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `repository-map/options` | Lists the revision's files, then reads the definition's inputs and entity limit.                                                                          |
-| `repository-map/files`   | Selects the files to map, in the revision's order, each with its size; they stop at a path that leaves the repository.                                    |
-| `repository-map/lines`   | When `inputs.lines` asks, counts each file's lines, but a symlink's, up to the file that passes the entity limit; they stop at a file that can't be read. |
-| `repository-map/tree`    | Draws the root, each directory some file is in and each file, inside its parent; fails past the entity limit, else where the files stopped.               |
+| Stage                  | What it does                                                                                                                                              |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repository-map/files` | Selects the files to map, in the revision's order, each with its size; they stop at a path that leaves the repository.                                    |
+| `repository-map/lines` | When `inputs.lines` asks, counts each file's lines, but a symlink's, up to the file that passes the entity limit; they stop at a file that can't be read. |
+| `repository-map/tree`  | Draws the root, each directory some file is in and each file, inside its parent; fails past the entity limit, else where the files stopped.               |
+
+Each stage has a factory that makes it: `files(include, exclude)`,
+`lines(count, limit)` and `tree(limit)`. `defaults(options)` builds the pipeline
+from them, giving each stage its part of `Options`, which `options(definition)`
+reads once, after the revision's files are listed (so a list that can't be read
+is the error before any input); no stage reads the inputs while it runs.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -71,10 +77,10 @@ only they were in aren't drawn, and no relationship points at them. Add to what
 a file's entity shows before `tree` (`File::data`). The files stop at an error
 rather than fail there, so the extraction fails with the error the earliest file
 meets, the entity limit included, as when each file is read and drawn in turn. A
-stage after `files` can call `Layout::check_file_limit` to fail before any file
-is read when the files alone are more than the limit allows; the built-in
-doesn't. Items an extension adds use an ID prefix of its own, never the
-built-in's (`directory:`, `file:` and `contains:`).
+stage after `files` can call `Layout::check_file_limit(limit)` with the options'
+`limit` to fail before any file is read when the files alone are more than the
+limit allows; the built-in doesn't. Items an extension adds use an ID prefix of
+its own, never the built-in's (`directory:`, `file:` and `contains:`).
 
 ## Extending
 
@@ -119,11 +125,11 @@ fn owners() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_repository_layout::main(
-        defaults()
+    projections_extractor_repository_layout::main(|options| {
+        defaults(options)
             .after(STAGE_FILES, [without_generated()])
-            .before(STAGE_TREE, [owners()]),
-    )
+            .before(STAGE_TREE, [owners()])
+    })
 }
 ```
 

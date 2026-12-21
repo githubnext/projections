@@ -2,10 +2,11 @@
 //! fork it: the revision's tracked and untracked nonignored files as a directory tree, each file with its size and,
 //! when asked, its lines, as `graph/v0`.
 //!
-//! The built-in is [`defaults`], a composition of named stages over [`Layout`]: [`STAGE_OPTIONS`] reads the
-//! definition's inputs and entity limit ([`Options`]), [`STAGE_FILES`] selects the files to map, each with its size
-//! ([`File`]), [`STAGE_LINES`] counts each text file's lines when `inputs.lines` asks ([`line_count`]), and
-//! [`STAGE_TREE`] draws the directories and files, each inside its parent. A team's conventions are stages of its own:
+//! The built-in is [`defaults`], a composition of named stages over [`Layout`], each made by its factory, the
+//! definition's inputs and entity limit read once into [`Options`] ([`options`]): [`STAGE_FILES`] ([`files`]) selects
+//! the files to map, each with its size ([`File`]), [`STAGE_LINES`] ([`lines`]) counts each text file's lines when
+//! `inputs.lines` asks ([`line_count`]), and [`STAGE_TREE`] ([`tree`]) draws the directories and files, each inside its
+//! parent. A team's conventions are stages of its own:
 //! one after [`STAGE_FILES`] can leave files out, and the directories only they were in aren't drawn; one before
 //! [`STAGE_TREE`] can add to what each file's entity shows ([`File::data`]). [`main`] runs a composition as an
 //! extractor.
@@ -19,16 +20,18 @@
 //!         layout.files.retain(|file| !file.path.split('/').any(|segment| segment == "generated"));
 //!         Ok(())
 //!     });
-//!     projections_extractor_repository_layout::main(defaults().after(STAGE_FILES, [without_generated]))
+//!     projections_extractor_repository_layout::main(|options| defaults(options).after(STAGE_FILES, [without_generated]))
 //! }
 //! ```
 
+mod options;
 mod pipeline;
 
-pub use pipeline::{Layouts, Pipeline, STAGE_FILES, STAGE_LINES, STAGE_OPTIONS, STAGE_TREE, Stage, defaults};
+pub use options::{Options, options, selects};
+pub use pipeline::{Layouts, Pipeline, STAGE_FILES, STAGE_LINES, STAGE_TREE, Stage, defaults, files, lines, tree};
 
-use anyhow::{Result, bail, ensure};
-use projections_extractor_sdk::{Context, basename, extraction, globs, parent, relative_path};
+use anyhow::{Result, ensure};
+use projections_extractor_sdk::{Context, basename, extraction, parent, relative_path};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -66,61 +69,6 @@ pub const MAX_LINE_BYTES: usize = 256 * 1024 * 1024;
 
 /// How many of a file's first bytes are read for a NUL, which makes it binary, as Git decides.
 pub const SNIFFED_BYTES: usize = 8000;
-
-/// What the definition's inputs ask for: which files to map, whether to count their lines, and the entity limit.
-#[derive(Debug, Clone)]
-pub struct Options {
-    /// `inputs.include`: when any, only matching paths are mapped.
-    pub include: Vec<Regex>,
-    /// `inputs.exclude`: matching paths aren't mapped.
-    pub exclude: Vec<Regex>,
-    /// `inputs.lines`: also count the lines of each text file.
-    pub lines: bool,
-    /// The definition's entity limit, `execution.maxEntities`, else [`DEFAULT_MAX_ENTITIES`].
-    pub limit: usize,
-}
-
-impl Default for Options {
-    fn default() -> Self {
-        Options {
-            include: vec![],
-            exclude: vec![],
-            lines: false,
-            limit: DEFAULT_MAX_ENTITIES,
-        }
-    }
-}
-
-impl Options {
-    /// Reads `definition`'s inputs, in order `include`, `exclude` and `lines` (the first that isn't valid is the error),
-    /// and its entity limit.
-    pub fn read(definition: &Value) -> Result<Self> {
-        let inputs = &definition["inputs"];
-        let include = globs(inputs.get("include"), "inputs.include")?;
-        let exclude = globs(inputs.get("exclude"), "inputs.exclude")?;
-        let lines = match inputs.get("lines") {
-            None | Some(Value::Null) => false,
-            Some(Value::Bool(value)) => *value,
-            Some(_) => bail!("inputs.lines must be a boolean"),
-        };
-        let limit = definition["execution"]["maxEntities"]
-            .as_u64()
-            .map_or(DEFAULT_MAX_ENTITIES, |limit| limit as usize);
-        Ok(Options {
-            include,
-            exclude,
-            lines,
-            limit,
-        })
-    }
-
-    /// Whether `path` is mapped: it isn't in a [`GIT_DIRECTORY`], matches an include (when there are any) and no
-    /// exclude.
-    pub fn selects(&self, path: &str) -> bool {
-        let included = self.include.is_empty() || self.include.iter().any(|pattern| pattern.is_match(path));
-        !in_git_directory(path) && included && !self.exclude.iter().any(|pattern| pattern.is_match(path))
-    }
-}
 
 /// Whether `path` is in a [`GIT_DIRECTORY`], at any depth.
 pub fn in_git_directory(path: &str) -> bool {
@@ -162,13 +110,11 @@ pub struct File {
     pub data: Map<String, Value>,
 }
 
-/// What stages share: the revision they read, the options, the files selected, and the entities, relationships and
-/// metadata they draw.
+/// What stages share: the revision they read, the files selected, and the entities, relationships and metadata they
+/// draw.
 pub struct Layout<'c> {
-    /// The extractor's context: the revision's files and the definition's inputs.
+    /// The extractor's context: the revision's files.
     pub cx: &'c Context,
-    /// The definition's inputs and entity limit, by [`STAGE_OPTIONS`].
-    pub options: Options,
     /// The files to map, in the revision's order, by [`STAGE_FILES`].
     pub files: Vec<File>,
     /// The extraction's entities, by [`STAGE_TREE`].
@@ -189,7 +135,6 @@ impl<'c> Layout<'c> {
     pub fn new(cx: &'c Context) -> Self {
         Layout {
             cx,
-            options: Options::default(),
             files: vec![],
             entities: vec![],
             relationships: vec![],
@@ -198,20 +143,13 @@ impl<'c> Layout<'c> {
         }
     }
 
-    /// [`STAGE_OPTIONS`]: lists the revision's files, so a list that can't be read is the error before any input, then
-    /// reads the definition's inputs and entity limit.
-    pub fn read_options(&mut self) -> Result<()> {
-        self.cx.files()?;
-        self.options = Options::read(self.cx.definition())?;
-        Ok(())
-    }
-
-    /// [`STAGE_FILES`]: the revision's files the options select, in its order, each with its size. A file it can't
-    /// stat is left out, and the files stop at the first path that leaves the repository ([`Layout::stopped`]).
-    pub fn select_files(&mut self) -> Result<()> {
+    /// [`STAGE_FILES`]: the revision's files the globs `include` and `exclude` select ([`selects`]), in its order, each
+    /// with its size. A file it can't stat is left out, and the files stop at the first path that leaves the repository
+    /// ([`Layout::stopped`]).
+    pub fn select_files(&mut self, include: &[Regex], exclude: &[Regex]) -> Result<()> {
         let cx = self.cx;
         for path in cx.files()? {
-            if !self.options.selects(path) {
+            if !selects(include, exclude, path) {
                 continue;
             }
             if let Err(error) = relative_path(path) {
@@ -232,20 +170,22 @@ impl<'c> Layout<'c> {
         Ok(())
     }
 
-    /// Fails, as [`STAGE_TREE`] would once it drew them, when the files alone are more entities than the limit allows:
-    /// each file is one, beside the root. The built-in doesn't call it. A team's stage after [`STAGE_FILES`] can, to fail
-    /// before any file is read, though then the limit wins over an error a file before it would meet.
-    pub fn check_file_limit(&self) -> Result<()> {
-        ensure!(self.files.len() < self.options.limit, too_many(self.options.limit));
+    /// Fails, as [`STAGE_TREE`] would once it drew them, when the files alone are more entities than `limit`
+    /// ([`Options::limit`]) allows: each file is one, beside the root. The built-in doesn't call it. A team's stage after
+    /// [`STAGE_FILES`] can, to fail before any file is read, though then the limit wins over an error a file before it
+    /// would meet.
+    pub fn check_file_limit(&self, limit: usize) -> Result<()> {
+        ensure!(self.files.len() < limit, too_many(limit));
         Ok(())
     }
 
-    /// [`STAGE_LINES`]: when `inputs.lines` asks, counts each file's lines ([`line_count`]), but a symlink's, which isn't
-    /// followed. The files stop at the first whose lines can't be read ([`Layout::stopped`]). Reading stops at the
-    /// file that takes the map past the entity limit, where [`STAGE_TREE`] fails: that file is read, so an error reading
-    /// it still comes first, and none after it is. A stage that leaves files out belongs before this one.
-    pub fn count_lines(&mut self) -> Result<()> {
-        if !self.options.lines {
+    /// [`STAGE_LINES`]: when `count` asks ([`Options::lines`]), counts each file's lines ([`line_count`]), but a
+    /// symlink's, which isn't followed. The files stop at the first whose lines can't be read ([`Layout::stopped`]).
+    /// Reading stops at the file that takes the map past the entity `limit`, where [`STAGE_TREE`] fails: that file is
+    /// read, so an error reading it still comes first, and none after it is. A stage that leaves files out belongs
+    /// before this one.
+    pub fn count_lines(&mut self, count: bool, limit: usize) -> Result<()> {
+        if !count {
             return Ok(());
         }
         let mut drawn = BTreeSet::from([ROOT.to_owned()]);
@@ -263,7 +203,7 @@ impl<'c> Layout<'c> {
                     }
                 }
             }
-            if entities > self.options.limit {
+            if entities > limit {
                 break;
             }
         }
@@ -271,9 +211,9 @@ impl<'c> Layout<'c> {
     }
 
     /// [`STAGE_TREE`]: the root directory, then each file after the directories it's in that aren't drawn yet, each
-    /// inside its parent, so only the directories some file is in are drawn. Fails once the entities are more than the
-    /// limit, else with the error the files stopped at, if any ([`Layout::stopped`]).
-    pub fn draw(&mut self) -> Result<()> {
+    /// inside its parent, so only the directories some file is in are drawn. Fails once the entities are more than
+    /// `limit` ([`Options::limit`]), else with the error the files stopped at, if any ([`Layout::stopped`]).
+    pub fn draw(&mut self, limit: usize) -> Result<()> {
         self.entities.push(json!({"id":directory_id(ROOT),"kind":DIRECTORY,"label":ROOT}));
         let mut directories = BTreeSet::from([ROOT.to_owned()]);
         for file in &self.files {
@@ -292,7 +232,7 @@ impl<'c> Layout<'c> {
                 "label":basename(path),"data":data,"evidence":[{"kind":"file","source":path}]}));
             self.relationships
                 .push(json!({"id":format!("{CONTAINS}:{}", file_id(path)),"from":directory_id(p),"to":file_id(path),"kind":CONTAINS}));
-            ensure!(self.entities.len() <= self.options.limit, too_many(self.options.limit));
+            ensure!(self.entities.len() <= limit, too_many(limit));
         }
         self.stopped.take().map_or(Ok(()), Err)
     }
@@ -340,8 +280,12 @@ fn too_many(limit: usize) -> String {
     )
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs and entity limit read
+/// into [`Options`] first (after the revision's files are listed, so a list that can't be read is the error before any
+/// input): the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    cx.files()?;
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut layout = Layout::new(cx);
     for stage in &pipeline.0 {
@@ -354,12 +298,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(layout.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

@@ -111,6 +111,12 @@ def resolve(
     `given`, the path as the extractor gave it, when it differs from `relative`."""
     given = relative if given is None else given
     segments = _segments(relative)
+    if not segments:
+        # The repository's root itself: it exists, as a directory, unless that may be missing.
+        entry = _entry(root, relative, given, allow_missing)
+        if entry is not None and not stat.S_ISDIR(os.stat(root).st_mode):
+            raise ExtractorInputError(f"Cannot access extractor input {relative}", given)
+        return root
     cursor = root
     for index, segment in enumerate(segments):
         cursor = os.path.join(cursor, segment)
@@ -141,38 +147,61 @@ def _open_beneath_posix(root: str, segments: list[str], flags: int) -> int:
 
 
 def _open_beneath_windows(root: str, segments: list[str]) -> int:
-    """Each directory opened to read as itself (a reparse point's own handle, never its target) and held open without
-    delete sharing, so none can be renamed or replaced, then checked through that handle to be a plain directory; then
-    the file opened as itself too, so a reparse point or a directory in its place is refused as no regular file. As the
-    C# SDK's `NoFollow.OpenBeneath` does."""
+    """Each component opened relative to the handle of the directory before it (`NtCreateFile` with a root directory),
+    as itself, never a reparse point's target, and checked through its own handle: a directory that becomes a junction
+    after it was checked is never traversed, as the name looked up is always the next one, in the directory already
+    open. The file is opened so too, so a reparse point or a directory in its place is refused as no regular file."""
     import ctypes
     import msvcrt
     from ctypes import wintypes
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    create = kernel32.CreateFileW
-    create.argtypes = [
-        wintypes.LPCWSTR,
-        wintypes.DWORD,
-        wintypes.DWORD,
-        wintypes.LPVOID,
-        wintypes.DWORD,
-        wintypes.DWORD,
-        wintypes.HANDLE,
-    ]
-    create.restype = wintypes.HANDLE
-    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-    invalid = wintypes.HANDLE(-1).value
-    generic_read = 0x80000000
-    # Others may read and write, never delete or rename, while the handle is held.
-    share = 0x1 | 0x2
-    open_existing, backup_semantics, open_reparse_point = 3, 0x02000000, 0x00200000
+    class UnicodeString(ctypes.Structure):
+        _fields_ = [("Length", wintypes.USHORT), ("MaximumLength", wintypes.USHORT), ("Buffer", wintypes.LPWSTR)]
 
-    def opened(path: str, access: int, flags: int) -> int:
-        handle = create(path, access, share, None, open_existing, flags, None)
-        if handle in (None, invalid):
-            raise ctypes.WinError(ctypes.get_last_error())
-        return handle
+    class ObjectAttributes(ctypes.Structure):
+        _fields_ = [
+            ("Length", wintypes.ULONG),
+            ("RootDirectory", wintypes.HANDLE),
+            ("ObjectName", ctypes.POINTER(UnicodeString)),
+            ("Attributes", wintypes.ULONG),
+            ("SecurityDescriptor", wintypes.LPVOID),
+            ("SecurityQualityOfService", wintypes.LPVOID),
+        ]
+
+    class IoStatusBlock(ctypes.Structure):
+        _fields_ = [("Status", ctypes.c_void_p), ("Information", ctypes.c_size_t)]
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    ntdll = ctypes.WinDLL("ntdll")
+    create_file = kernel32.CreateFileW
+    create_file.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE
+    ]
+    create_file.restype = wintypes.HANDLE
+    nt_create_file = ntdll.NtCreateFile
+    nt_create_file.argtypes = [
+        ctypes.POINTER(wintypes.HANDLE),
+        wintypes.ULONG,
+        ctypes.POINTER(ObjectAttributes),
+        ctypes.POINTER(IoStatusBlock),
+        ctypes.c_void_p,
+        wintypes.ULONG,
+        wintypes.ULONG,
+        wintypes.ULONG,
+        wintypes.ULONG,
+        ctypes.c_void_p,
+        wintypes.ULONG,
+    ]
+    nt_create_file.restype = ctypes.c_long
+    ntdll.RtlNtStatusToDosError.argtypes = [ctypes.c_long]
+    ntdll.RtlNtStatusToDosError.restype = wintypes.ULONG
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    generic_read, list_directory, read_attributes, synchronize = 0x80000000, 0x1, 0x80, 0x100000
+    # Others may read and write, never delete or rename, while a handle is held.
+    share = 0x1 | 0x2
+    open_existing, backup_semantics = 3, 0x02000000
+    file_open, case_insensitive = 1, 0x40
+    directory_file, synchronous, open_reparse_point = 0x1, 0x20, 0x00200000
 
     def descriptor(handle: int) -> int:
         try:
@@ -181,17 +210,40 @@ def _open_beneath_windows(root: str, segments: list[str]) -> int:
             kernel32.CloseHandle(handle)
             raise
 
-    held = []
+    def beneath(parent: int, name: str, access: int, options: int) -> int:
+        buffer = ctypes.create_unicode_buffer(name)
+        length = len(name) * ctypes.sizeof(ctypes.c_wchar)
+        named = UnicodeString(length, length + ctypes.sizeof(ctypes.c_wchar), ctypes.cast(buffer, wintypes.LPWSTR))
+        attributes = ObjectAttributes(ctypes.sizeof(ObjectAttributes), parent, ctypes.pointer(named), case_insensitive, None, None)
+        handle = wintypes.HANDLE()
+        status = nt_create_file(
+            ctypes.byref(handle),
+            access | synchronize,
+            ctypes.byref(attributes),
+            ctypes.byref(IoStatusBlock()),
+            None,
+            0,
+            share,
+            file_open,
+            options | synchronous | open_reparse_point,
+            None,
+            0,
+        )
+        if status < 0:
+            raise ctypes.WinError(ntdll.RtlNtStatusToDosError(status))
+        return descriptor(handle.value)
+
+    top = create_file(root, list_directory | read_attributes, share, None, open_existing, backup_semantics, None)
+    if top in (None, wintypes.HANDLE(-1).value):
+        raise ctypes.WinError(ctypes.get_last_error())
+    held = [descriptor(top)]
     try:
-        path = root
         for segment in segments[:-1]:
-            path = os.path.join(path, segment)
-            held.append(descriptor(opened(path, generic_read, backup_semantics | open_reparse_point)))
-            # Asked of the handle held, the directory itself: a reparse point opened as itself says it is one.
+            held.append(beneath(msvcrt.get_osfhandle(held[-1]), segment, list_directory | read_attributes, directory_file))
             entry = os.fstat(held[-1])
             if _is_link(entry) or not stat.S_ISDIR(entry.st_mode):
-                raise OSError(f"{path} is not a directory reached without a reparse point")
-        return descriptor(opened(os.path.join(path, segments[-1]), generic_read, backup_semantics | open_reparse_point))
+                raise OSError(f"{segment} is not a directory reached without a reparse point")
+        return beneath(msvcrt.get_osfhandle(held[-1]), segments[-1], generic_read | read_attributes, 0)
     finally:
         for each in held:
             os.close(each)
@@ -200,7 +252,8 @@ def _open_beneath_windows(root: str, segments: list[str]) -> int:
 def _open_beneath(root: str, segments: list[str]) -> int:
     """A descriptor to read the file `segments` names under `root`, reached without following a symlink at any component
     below `root`, even one swapped in after the path was checked: on POSIX through `openat` with `O_NOFOLLOW`, on
-    Windows through handles held on each directory. Refused elsewhere, which has no safe way to open it."""
+    Windows through `NtCreateFile` relative to each directory's handle. Refused elsewhere, which has no safe way to open
+    it."""
     flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
     if _WINDOWS:
         return _open_beneath_windows(root, segments)

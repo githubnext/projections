@@ -173,14 +173,17 @@ class Request(dict):
         normalized = self.repository_path(relative)
         scope = self.repository.get("scope")
         if scope is not None:
-            # A scope's globs can list thousands of paths: indexed once, each read checks the path and its parents.
-            if getattr(self, "_scope", (None,))[0] is not scope:
-                self._scope = (scope, [_paths.normalize(entry) for entry in scope])
-                self._scope_index = set(self._scope[1])
+            # A scope's globs can list thousands of paths: indexed once for the scope as it is, each read checks the
+            # path and its parents. The runner writes each repository-relative and `/`-separated.
+            key = tuple(scope)
+            cached = getattr(self, "_scope_index", None)
+            if cached is None or cached[0] != key:
+                cached = (key, {"/".join(part for part in entry.split("/") if part not in ("", ".")) for entry in key})
+                self._scope_index = cached
             parts = normalized.split("/")
-            if not any("/".join(parts[:end]) in self._scope_index for end in range(1, len(parts) + 1)):
+            if not any("/".join(parts[:end]) in cached[1] for end in range(1, len(parts) + 1)):
                 raise _paths.ExtractorInputError(
-                    f"The extractor read {normalized}, outside its declared scope ({', '.join(self._scope[1])}); "
+                    f"The extractor read {normalized}, outside its declared scope ({', '.join(key)}); "
                     "declare it in the definition's scope",
                     relative,
                 )

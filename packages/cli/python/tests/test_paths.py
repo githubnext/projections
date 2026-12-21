@@ -85,6 +85,20 @@ class PathsTest(unittest.TestCase):
             request.resolve_path("./src/../gone.py")
         self.assertEqual((str(raised.exception), raised.exception.path), ("Cannot access extractor input api/gone.py", "./src/../gone.py"))
 
+    def test_the_repository_root_must_exist_too(self):
+        gone = os.path.join(self.root, "gone")
+        with self.assertRaisesRegex(ExtractorInputError, "Cannot access extractor input"):
+            request_for(gone).resolve_path(".")
+        self.assertEqual(request_for(gone).resolve_path(".", allow_missing=True), gone)
+        self.assertEqual(request_for(self.root).resolve_path("."), self.root)
+
+    def test_a_scope_changed_in_place_is_read_again(self):
+        request = request_for(self.root, scope=["web"])
+        with self.assertRaisesRegex(ExtractorInputError, "outside its declared scope"):
+            request.read_bytes("api/src/app.py")
+        request["repository"]["scope"].append("api/src")
+        self.assertEqual(request.read_bytes("api/src/app.py"), b"print('hi')\n")
+
     def test_a_directory_in_a_files_place_is_no_file_to_read(self):
         descriptors = len(os.listdir("/dev/fd")) if os.path.isdir("/dev/fd") else None
         with self.assertRaisesRegex(OSError, "Not a regular file"):

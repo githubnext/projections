@@ -5,6 +5,7 @@ import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {mutedPaint} from '../src/accent.js'
 import {Circles, type Drawn} from '../src/circles.js'
+import {visibleFill} from '../src/ring.js'
 import {openStage, type EntitySample} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector, openRenderer, samples} from '@githubnext/projections-renderer-harness/playwright'
 import {weightedFiles} from '../../kit/browser/fixtures.js'
@@ -372,5 +373,102 @@ test("a small changed file's ring never touches its fill: a pixel of ground part
     expect(touching).toEqual([])
   } finally {
     await context.close()
+  }
+})
+
+test("a file's icon alone lies on its uncovered fill, and a folder's status clear of everything inside it, at every size", async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const crossing: string[] = []
+  const small = new Set<string>()
+  for (const scenario of ['file-packing/sample-app', 'file-packing/opensource-tree']) {
+    const stage = await openStage(page, harnessInspector(), {scenario, progress: 1, comparisonMode: 'diff'})
+    for (const width of [390, 1280]) {
+      await stage.setWidth(width)
+      await stage.measure('settle')
+      const measured = await stage.frame.locator('.pk').evaluate(root => {
+        const disc = (node: Element) => {
+          const surface = node.querySelector(':scope > .fp-surface')
+          const box = surface?.getBoundingClientRect()
+          const r = Number(surface?.getAttribute('r'))
+          const gap = node.querySelector(':scope > .fp-gap')
+          return {
+            id: node.getAttribute('data-entity-id') ?? '',
+            folder: node.classList.contains('fp-folder'),
+            x: (box?.left ?? 0) + (box?.width ?? 0) / 2,
+            y: (box?.top ?? 0) + (box?.height ?? 0) / 2,
+            radius: (box?.width ?? 0) / 2,
+            r,
+            // Where the fill shows, drawn: the inner edge of its gap of ground.
+            gapInner: gap ? Number(gap.getAttribute('r')) - Number(gap.getAttribute('stroke-width')) / 2 : undefined,
+          }
+        }
+        const nodes = [...root.querySelectorAll('.fp-node')].map(disc)
+        // A file's icon alone (`.fp-glyph`), and a folder's status, line or icon.
+        const icons = [...root.querySelectorAll('.fp-labels [data-label-for] .pk-svg-icon rect')]
+          .filter(rect => {
+            const id = rect.closest('[data-label-for]')?.getAttribute('data-label-for') ?? ''
+            return rect.closest('.fp-glyph') !== null || root.querySelector(`.fp-folder[data-entity-id="${CSS.escape(id)}"]`) !== null
+          })
+          .map(rect => {
+            const box = rect.getBoundingClientRect()
+            return {
+              id: rect.closest('[data-label-for]')?.getAttribute('data-label-for') ?? '',
+              box: {left: box.left, right: box.right, top: box.top, bottom: box.bottom},
+            }
+          })
+        return {nodes, icons}
+      })
+      const byId = new Map(measured.nodes.map(node => [node.id, node]))
+      for (const node of measured.nodes) {
+        if (!node.folder && node.radius >= 5 && node.radius <= 12) small.add(`${scenario}@${width}:${node.id}`)
+      }
+      for (const {id, box} of measured.icons) {
+        const node = byId.get(id)
+        if (!node) continue
+        const where = `${scenario} at ${width} px: ${id}`
+        const corners = [
+          [box.left, box.top],
+          [box.right, box.top],
+          [box.left, box.bottom],
+          [box.right, box.bottom],
+        ] as const
+        if (!node.folder) {
+          // Drawn scale, CSS px per layout unit, and the fill its ring and gap leave (a removed file's, which has no gap, as laid out).
+          const scale = node.radius / node.r
+          const fill = (node.gapInner ?? visibleFill(node.r, {folder: false, changed: true})) * scale
+          const out = Math.max(...corners.map(([x, y]) => Math.hypot(x - node.x, y - node.y))) - fill
+          if (out > 0.5) crossing.push(`${where} (r ${node.radius.toFixed(1)}): its icon reaches ${out.toFixed(1)} px past its fill`)
+          continue
+        }
+        for (const other of measured.nodes) {
+          if (other === node || Math.hypot(other.x - node.x, other.y - node.y) + other.radius > node.radius + 0.5) continue
+          const x = Math.min(Math.max(other.x, box.left), box.right),
+            y = Math.min(Math.max(other.y, box.top), box.bottom)
+          if (Math.hypot(other.x - x, other.y - y) < other.radius - 0.5) {
+            crossing.push(`${where}: its folder's icon is drawn over ${other.id}`)
+          }
+        }
+      }
+    }
+  }
+  expect(small.size, 'files drawn at r 5 to 12 px').toBeGreaterThan(0)
+  expect(crossing).toEqual([])
+})
+
+test("a settings map's change marks, flags' included, are never a filled badge", async ({page}) => {
+  const stage = await openStage(page, harnessInspector(), {scenario: 'file-packing/settings-map', progress: 1, comparisonMode: 'diff'})
+  // Its circles are small: where one has room on its fill for its icon, the icon is bare.
+  for (const width of [390, 1280]) {
+    await stage.setWidth(width)
+    await stage.measure('settle')
+    const variants = await stage.frame
+      .locator('.fp-labels .pk-svg-icon')
+      .evaluateAll(nodes => nodes.map(node => node.getAttribute('data-icon-variant')))
+    expect(
+      variants.filter(variant => variant !== 'bare'),
+      `at ${width} px`,
+    ).toEqual([])
   }
 })

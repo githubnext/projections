@@ -3,7 +3,8 @@ import {classifyChange, isDrawn, otherToken} from '@githubnext/projections-rende
 import {categoryOf, identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Circle} from './transition.js'
 import {plainBorderProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
-import {flagLimit, flagDotMetrics, offsetRing, offsetRingShare, removedGhostFade, ringClearance, ringUnderlay} from './constants.js'
+import {flagLimit, flagDotMetrics, offsetRing, removedGhostFade, ringClearance} from './constants.js'
+import {fillInset, gapRing, ringRoom} from './ring.js'
 import type {ChangePart} from './changes.js'
 import {StatusGlyph, StatusLine} from './status.js'
 import type {Ink} from './ink.js'
@@ -91,42 +92,6 @@ export interface Drawn {
   muted: MutedPaint | undefined
   /** Whether its status lies on its fill (`liesWithin`), where it takes its label's accent rather than its change's hue. */
   statusOnFill: boolean
-}
-
-/**
- * The room a change ring and its gap take inside a circle's edge (less on a small circle). Every file's flag dots keep
- * clear of it, changed or not, so they sit in the same place at every step and in every comparison.
- */
-export const ringRoom = (r: number) => Math.min(offsetRing.width + offsetRing.gap, r * offsetRingShare)
-
-/**
- * How far in from a changed file's edge its fill shows: past the change ring and the gap of ground color drawn over the
- * fill inside it (`gapRing`), so the ring stands apart from the fill (less on a small circle); none for anything else.
- * The fill itself is always the whole circle, so nothing moves or resizes when status appears.
- */
-export function fillInset(r: number, {folder, changed}: {folder: boolean; changed: boolean}): number {
-  return folder || !changed ? 0 : ringRoom(r)
-}
-
-/**
- * The radius of a file's fill its change ring and gap leave uncovered (`fillInset`, at least the ring and its underlay),
- * where its name and status lie on its fill; the whole circle for anything unchanged.
- */
-export function visibleFill(r: number, drawn: {folder: boolean; changed: boolean}): number {
-  const inset = fillInset(r, drawn)
-  return inset === 0 ? r : Math.max(0, r - Math.max(inset, offsetRing.width + ringUnderlay))
-}
-
-/**
- * The gap of ground color between a changed file's ring and its fill, as a stroke: its radius and width. However small
- * the circle, it is at least `ringUnderlay` wide, so the ring never touches the fill; where the ring leaves less fill
- * than that, the gap covers all of it. None for an unchanged file (`inset` 0) or where the ring covers the whole circle.
- */
-export function gapRing(r: number, inset: number): {r: number; width: number} | undefined {
-  const inside = r - offsetRing.width
-  if (inset <= 0 || inside <= 0) return undefined
-  const width = Math.min(Math.max(inset - offsetRing.width, ringUnderlay), inside)
-  return {r: inside - width / 2, width}
 }
 
 /**

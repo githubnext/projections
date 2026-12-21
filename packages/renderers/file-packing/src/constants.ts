@@ -201,6 +201,8 @@ export const folderArc = 1.92
 /** Room around a status line, and around a status's icons alone, CSS px. */
 export const statusLinePadding = 6
 export const glyphPadding = 4
+/** The least room between a folder's status and a circle inside the folder, CSS px: a folder's status is never drawn over its contents. */
+export const folderStatusClearance = 1
 /**
  * Where a changed circle's status may go and from what radius: a filled circle's status line (its chord measured
  * `chordDepth` ems down, drawn `y` ems below the centre), a named one's glyph above the name, an unnamed one's glyph at

@@ -23,7 +23,8 @@ import {
   weightOf,
 } from '../node_modules/.cache/test/files.js'
 import {changeWords, listWords, packingDocument, packingPalette, withHolders} from '../node_modules/.cache/test/document.js'
-import {fillInset, flagDots, gapRing, visibleFill} from '../node_modules/.cache/test/circles.js'
+import {flagDots} from '../node_modules/.cache/test/circles.js'
+import {fillInset, gapRing, visibleFill} from '../node_modules/.cache/test/ring.js'
 import {packSnapshot} from '../node_modules/.cache/test/pack/packing.js'
 import {createPackingTransition, diffPacking} from '../node_modules/.cache/test/transition.js'
 import {sideSnapshot} from '../node_modules/.cache/test/snapshots.js'
@@ -410,6 +411,41 @@ test('a modified file takes the most complete wording that fits, else its icon b
   const tight = placed(31)
   assert.equal(tight.status, 'glyph')
   assert.ok(tight.statusY > tight.labelY, `the icon sits below the lifted name (${tight.statusY}, ${tight.labelY})`)
+})
+
+test("an icon alone lies on a file's uncovered fill or isn't drawn, and a folder's status keeps off what it holds", () => {
+  const entity = (id, kind) => ({id, kind, label: id})
+  const added = (id, kind) => ({id, status: 'added', after: entity(id, kind)})
+  const file = (r, x = 0, y = 0, id = 'f') => ({
+    id,
+    row: added(id, 'file'),
+    x,
+    y,
+    r,
+    value: 1,
+    depth: 2,
+    filled: true,
+    local: 1,
+    opacity: 1,
+  })
+  // An unnamed file's icon: none until the fill its ring and gap leave holds the whole 12 px icon, centred.
+  // Below the radius a file is named from (`nameRadius`, 20), where its icon is all it shows.
+  for (let r = 5; r < 20; r++) {
+    const decoration = placeLabels([file(r)], new Map(), 7.44, 12).get('f')
+    const fits = liesWithin(visibleFill(r, {folder: false, changed: true}), 0, {width: 6, height: 6})
+    assert.equal(decoration.status, fits ? 'glyph' : undefined, `r=${r}`)
+    if (fits) assert.equal(decoration.statusY, 0, `r=${r}: centred`)
+  }
+  // A new folder whose bottom holds a file: its status goes nowhere over it.
+  const folder = {id: 'd', row: added('d', 'group'), x: 0, y: 0, r: 30, value: 2, depth: 1, filled: false, local: 1, opacity: 1}
+  const inside = file(9, 0, 18, 'low')
+  const decoration = placeLabels([folder, inside], new Map(), 7.44, 12).get('d')
+  assert.equal(decoration.status, undefined, 'its glyph would cross the file at its bottom')
+  assert.equal(
+    placeLabels([folder, file(9, 0, -18, 'high')], new Map(), 7.44, 12).get('d').status,
+    'glyph',
+    'with its bottom clear, it shows',
+  )
 })
 
 test("kinds take the definition's colors as theme tokens, and the rest the most distinct free slots", async () => {

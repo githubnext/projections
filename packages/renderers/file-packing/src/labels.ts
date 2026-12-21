@@ -11,6 +11,7 @@ import {
   statusLineRadius,
   folderArc,
   folderNameRadius,
+  folderStatusClearance,
   glyphPadding,
   leastFitted,
   nameBoxPadding,
@@ -27,6 +28,7 @@ import {
 } from './constants.js'
 import {noChanges, widestText, type ChangePart, type ChangeWordings} from './changes.js'
 import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
+import {visibleFill} from './ring.js'
 
 /** Truncates text to `room` characters with an ellipsis, or nothing when fewer than three fit. */
 export function fitText(text: string, room: number): string | undefined {
@@ -196,7 +198,11 @@ function statusCandidates(circle: Circle, named: boolean, font: number, changes:
   const {r} = circle
   const {filledLine, namedGlyph, unnamedGlyph, folderLine, folderGlyph} = statusPlacement
   const icons = statusParts(circle.row).length
-  const glyph = icons * font * statusIcon.size + (icons - 1) * statusPartGap + glyphPadding
+  const iconRow = icons * font * statusIcon.size + (icons - 1) * statusPartGap
+  const glyph = iconRow + glyphPadding
+  // A file's icons alone lie on the fill its ring and gap leave uncovered (`visibleFill`), or aren't drawn: never across them.
+  const onFill = (y: number) =>
+    liesWithin(visibleFill(r, {folder: false, changed: true}), y, {width: iconRow / 2, height: (font * statusIcon.size) / 2})
   // A line at `y` in each wording whose width `fits`, most complete first.
   const lines = (y: number, fits: (width: number) => boolean): StatusCandidate[] =>
     lineWordings(changes).flatMap(([wording, parts]) => {
@@ -206,8 +212,10 @@ function statusCandidates(circle: Circle, named: boolean, font: number, changes:
   return circle.filled
     ? [
         ...(r >= filledLine.radius ? lines(font * filledLine.y, width => chord(r, font * filledLine.chordDepth) >= width) : []),
-        ...(named && r >= namedGlyph.radius ? [{status: 'glyph' as const, y: namedGlyphY(r, font), width: glyph}] : []),
-        ...(!named && r >= unnamedGlyph.radius ? [{status: 'glyph' as const, y: 0, width: glyph}] : []),
+        ...(named && r >= namedGlyph.radius && onFill(namedGlyphY(r, font))
+          ? [{status: 'glyph' as const, y: namedGlyphY(r, font), width: glyph}]
+          : []),
+        ...(!named && r >= unnamedGlyph.radius && onFill(0) ? [{status: 'glyph' as const, y: 0, width: glyph}] : []),
       ]
     : [
         ...(r >= folderLine.radius ? lines(r - font, width => chord(r, r - font) >= width + 2) : []),
@@ -268,9 +276,19 @@ export function placeLabels(
       if (!circle.filled) bottomNames.push({circle, text, name})
     }
   }
+  // What a folder holds, by how its circle contains theirs: its status is never drawn over any of them.
+  const contentsOf = (folder: Circle) =>
+    circles.filter(other => other !== folder && Math.hypot(other.x - folder.x, other.y - folder.y) + other.r <= folder.r + labelEpsilon)
+  const clearOf = (box: Box, others: readonly Circle[]) =>
+    others.every(other => {
+      const x = Math.min(Math.max(other.x, box.left), box.right),
+        y = Math.min(Math.max(other.y, box.top), box.bottom)
+      return Math.hypot(other.x - x, other.y - y) >= other.r + folderStatusClearance
+    })
   for (const circle of order) {
     if (!isChanged(circle.row)) continue
     const decoration = result.get(circle.id)!
+    const contents = circle.filled ? [] : contentsOf(circle)
     const candidates = statusCandidates(circle, decoration.text !== undefined, font, changesOf(circle.row))
     for (const candidate of candidates) {
       const box = {
@@ -279,7 +297,7 @@ export function placeLabels(
         top: circle.y + candidate.y - font * statusHalfLine,
         bottom: circle.y + candidate.y + font * statusHalfLine,
       }
-      if (!free(box)) continue
+      if (!free(box) || !clearOf(box, contents)) continue
       placed.push(box)
       result.set(circle.id, {
         ...decoration,

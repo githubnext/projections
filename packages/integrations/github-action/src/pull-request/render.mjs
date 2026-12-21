@@ -33,6 +33,7 @@ import {
   savedDocumentPath,
 } from './lib.mjs'
 import {comparatorJudge} from './comparators.mjs'
+import {rendererChoice, savedExtractions} from './renderers.mjs'
 import {cliFailure as failure, runBounded} from './run-cli.mjs'
 import {writePrArtifact} from './pr-artifact-page.mjs'
 
@@ -69,6 +70,8 @@ rmSync(htmlOut, {recursive: true, force: true})
 mkdirSync(htmlOut, {recursive: true})
 mkdirSync(path.join(out, 'comparisons'), {recursive: true})
 // The CLI runs outside any repository, so it reads nothing but the files it is given.
+/** The current projection's custom renderer, as `show` takes it: the base's staged bundle, else none. */
+let rendererArguments = []
 const work = mkdtempSync(path.join(tmpdir(), 'projections-compare-'))
 
 const load = side => {
@@ -129,8 +132,9 @@ function printUntrusted(text) {
  * With a `timeout` in milliseconds, the run is stopped once it passes it.
  */
 async function show(document, drawing, {timeout} = {}) {
-  // Never --trust or --browser-no-sandbox: renderer code draws in the browser's sandbox.
-  const args = ['show', '--from', document, ...drawing]
+  // Never --trust or --browser-no-sandbox: renderer code draws in the browser's sandbox. The only custom renderer is the
+  // base's, as its push run packaged it (rendererArguments).
+  const args = ['show', '--from', document, ...drawing, ...rendererArguments]
   console.log(`projections ${args.join(' ')}`)
   const result = await runBounded(cli, args, {cwd: work, env: {...environment, NO_COLOR: '1'}, timeout})
   if (result.stderr && !refusedOption(result)) printUntrusted(result.stderr)
@@ -176,7 +180,7 @@ function refuseAnimation() {
  */
 async function exportHtml(id, document) {
   const name = htmlName(id)
-  const args = ['show', '--from', document, '--html', path.join(htmlOut, name)]
+  const args = ['show', '--from', document, '--html', path.join(htmlOut, name), ...rendererArguments]
   console.log(`projections ${args.join(' ')}`)
   const result = await runBounded(cli, args, {cwd: work, env: {...environment, NO_COLOR: '1'}})
   if (result.stderr) printUntrusted(result.stderr)
@@ -225,7 +229,19 @@ for (const id of ids) {
   const decision = projectionPlan(base, head, withheld.has(id))
   const projection = {id, status: decision.status, notable: Boolean(decision.notable)}
   const headDocument = head?.status === 'extracted' ? documentFile('head', head) : undefined
-  const titled = headDocument ?? (base?.status === 'extracted' ? documentFile('base', base) : undefined)
+  const baseDocument = base?.status === 'extracted' ? documentFile('base', base) : undefined
+  // The base's renderer draws only extractions it presents: a pull request can change a projection's schema.
+  const extractions = savedExtractions([baseDocument, headDocument], file => savedDocument(file).document)
+  const renderer = rendererChoice({
+    base,
+    head,
+    states: plan.renderers,
+    heads: plan.headRenderers,
+    revision: plan.base.revision,
+    extractions,
+  })
+  rendererArguments = renderer.directory ? ['--renderer-bundle', path.join(inputs, renderer.directory)] : []
+  const titled = headDocument ?? baseDocument
   const saved = titled ? savedDocument(titled) : {}
   if (saved.problem) console.log(annotation('warning', `Projection ${id}`, `Its saved document isn't JSON: ${saved.problem}`))
   const title = saved.document?.projection?.title ?? (head ?? base)?.title
@@ -284,6 +300,7 @@ for (const id of ids) {
       if (recorded.refused) refuseAnimation()
       animationSeconds += recorded.seconds
     }
+    notes.unshift(...renderer.notes)
     if (notes.length) projection.notes = notes
     if (exportsHtml) {
       const viewer = await exportHtml(id, drawing)
@@ -291,6 +308,10 @@ for (const id of ids) {
     }
     if (exportsPrArtifacts) Object.assign(projection, await exportPrArtifact(id, drawing))
   } else if (drawing) projection.notes = [`Not drawn: at most ${maxDrawn} projections are.`]
+  else if (renderer.change && projection.status === 'unchanged') {
+    // A pull request that changes only the renderer changes no extraction: the comment still says so.
+    Object.assign(projection, {notable: true, notes: [renderer.change]})
+  }
   projections.push(projection)
 }
 

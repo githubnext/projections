@@ -37,6 +37,7 @@ import {
   skippedSummary,
 } from './lib.mjs'
 import {missingReason} from './base-state.mjs'
+import {checkRenderers, stageRenderers} from './renderers.mjs'
 import {stackedBase, stackedNote} from './stacked-base.mjs'
 
 const environment = process.env
@@ -87,7 +88,9 @@ async function download(id, directory) {
   writeFiles(directory, entries)
   const file = path.join(directory, artifactManifest)
   const manifest = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
-  checkComparators(manifest, new Map(entries))
+  const files = new Map(entries)
+  checkComparators(manifest, files)
+  checkRenderers(manifest, files)
   return manifest
 }
 
@@ -242,6 +245,12 @@ async function baseComparators(manifest) {
 }
 const comparators = baseManifest ? await baseComparators(baseManifest) : []
 
+const renderers = baseManifest ? stageRenderers(baseManifest, inputs, environment.INPUT_CUSTOM_RENDERERS !== 'false') : {}
+// The head's renderers, by path: only the digests of their sources, which say the pull request changed one. Never drawn.
+const headRenderers = Object.fromEntries(
+  (headManifest.renderers ?? []).filter(entry => typeof entry.inputs === 'string').map(entry => [entry.path, {inputs: entry.inputs}]),
+)
+
 // The CLI that compares them: the newer of the two releases, else the other, else the latest.
 const windows = process.platform === 'win32'
 const cliDirectory = path.join(inputs, 'cli')
@@ -315,6 +324,8 @@ const plan = {
   cli: used,
   notes,
   comparators,
+  renderers,
+  headRenderers,
 }
 writeFileSync(path.join(inputs, planFile), `${JSON.stringify(plan, null, 2)}\n`)
 console.log(

@@ -143,12 +143,12 @@ function isTypeOnlyExportWalk(checker: ts.TypeChecker, module: ts.Symbol, name: 
 }
 
 /**
- * Whether `symbol` has a runtime value surface that `export type` changes (a class, function, variable, enum, or value
- * namespace). Pure interfaces, type aliases, and namespaces of types alone have the same surface either way.
+ * Whether `symbol` has a runtime value surface that `export type` changes (a class, function, variable, enum, value
+ * namespace, or an interface or type alias merged with one). Pure interfaces, pure type aliases, and namespaces of
+ * types alone have the same surface either way.
  */
 export function hasRuntimeSurface(symbol: ts.Symbol | undefined): boolean {
-  if (!symbol || !(symbol.flags & ts.SymbolFlags.Value)) return false
-  return Boolean(symbol.flags & ts.SymbolFlags.Class) || !(symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias))
+  return Boolean(symbol && symbol.flags & ts.SymbolFlags.Value)
 }
 
 /**

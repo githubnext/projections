@@ -213,7 +213,7 @@ has the full checklist. In short:
 - Each step that shapes the extraction is a named stage, so an extension can put
   its own before or after it, or replace it.
 - The built-in is the library's default pipeline, for example
-  `collect(cx, defaults())` in `sql-schema/src/lib.rs`.
+  `extract(cx, defaults)` in `sql-schema/src/lib.rs`.
 - Each stage has a public factory that makes it, named for the stage, such as
   `pub fn schemas() -> Stage`. A stage with settings takes its typed part of the
   options, which it keeps from then on (`extensions(options.extensions)`), and

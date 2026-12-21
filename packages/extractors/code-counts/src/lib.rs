@@ -2,10 +2,11 @@
 //! fork it: files, code, comment and blank lines by language, counted with tokei's language definitions and line
 //! counter, as `metrics/v0`.
 //!
-//! The built-in is [`defaults`], a composition of named stages over [`Statistics`]: [`STAGE_OPTIONS`] reads the
-//! definition's inputs ([`Options`]), [`STAGE_FILES`] selects the files to count and the language of each ([`File`]),
-//! [`STAGE_COUNTS`] reads and counts each one ([`Counted`]), [`STAGE_LANGUAGES`] adds each file's counts to its
-//! language's ([`Tally`]) and [`STAGE_ENTITIES`] draws an entity for each language. A team's conventions are stages of
+//! The built-in is [`defaults`], a composition of named stages over [`Statistics`], each made by its factory, the
+//! definition's inputs read once into [`Options`] ([`options`]): [`STAGE_FILES`] ([`files`]) selects the files to count
+//! and the language of each ([`File`]), [`STAGE_COUNTS`] ([`counts`]) reads and counts each one ([`Counted`]),
+//! [`STAGE_LANGUAGES`] ([`languages`]) adds each file's counts to its language's ([`Tally`]) and [`STAGE_ENTITIES`]
+//! ([`entities`]) draws an entity for each language. A team's conventions are stages of
 //! its own: one after [`STAGE_FILES`] can leave files out or classify them as tests ([`File::test`]), one after
 //! [`STAGE_COUNTS`] can count a file toward another group ([`Counted::language`]), and one after [`STAGE_LANGUAGES`] can
 //! add to what each language's entity shows ([`Tally::data`]). [`main`] runs a composition as an extractor.
@@ -19,24 +20,26 @@
 //!         statistics.files.retain(|file| !file.path.starts_with("third_party/"));
 //!         Ok(())
 //!     });
-//!     projections_extractor_code_counts::main(defaults().after(STAGE_FILES, [without_third_party]))
+//!     projections_extractor_code_counts::main(|options| defaults(options).after(STAGE_FILES, [without_third_party]))
 //! }
 //! ```
 
+mod options;
 mod pipeline;
 
+pub use options::{Options, options};
 pub use pipeline::{
-    Pipeline, STAGE_COUNTS, STAGE_ENTITIES, STAGE_FILES, STAGE_LANGUAGES, STAGE_OPTIONS, Stage, StatisticsFamily, defaults,
+    Pipeline, STAGE_COUNTS, STAGE_ENTITIES, STAGE_FILES, STAGE_LANGUAGES, Stage, StatisticsFamily, counts, defaults, entities, files,
+    languages,
 };
 pub use tokei::LanguageType;
 
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, LabelFormat, array, extraction, glob, globs, label_format, object, text};
-use regex::Regex;
+use anyhow::Result;
+use projections_extractor_sdk::{Context, LabelFormat, extraction, label_format};
 use serde_json::{Map, Value, json};
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::str::FromStr;
 use tokei::Config;
@@ -102,83 +105,6 @@ pub const DEFAULT_TESTS: [&str; 10] = [
     "**/test_*.py",
     "**/*Tests.cs",
 ];
-
-/// What the definition's inputs ask for: which files to count, the language of an extension, and which files are
-/// tests.
-#[derive(Debug, Clone, Default)]
-pub struct Options {
-    /// `inputs.languages`: the language of each file extension, lowercased and without its leading `.`.
-    pub languages: BTreeMap<String, LanguageType>,
-    /// `inputs.include`: when any, only matching paths are counted.
-    pub include: Vec<Regex>,
-    /// `inputs.exclude`, and [`DEFAULT_EXCLUDES`] unless `inputs.defaultExcludes` is `false`.
-    pub exclude: Vec<Regex>,
-    /// `inputs.tests`, else [`DEFAULT_TESTS`]: a counted file matching any is a test.
-    pub tests: Vec<Regex>,
-}
-
-impl Options {
-    /// Reads `inputs`, in order `languages`, `defaultExcludes`, `exclude`, `include` and `tests`; the first that isn't
-    /// valid is the error.
-    pub fn read(inputs: &Value) -> Result<Self> {
-        let mut languages = BTreeMap::new();
-        if let Some(value) = inputs.get("languages") {
-            for (extension, name) in object(value, "inputs.languages")? {
-                let name = text(name, "inputs.languages value")?;
-                ensure!(
-                    extension.len() > 1 && extension.starts_with('.'),
-                    "inputs.languages keys must be file extensions beginning with \".\""
-                );
-                let language = language(name, &format!("inputs.languages.{extension}"))?;
-                languages.insert(extension[1..].to_lowercase(), language);
-            }
-        }
-        if let Some(defaults) = inputs.get("defaultExcludes") {
-            ensure!(defaults.is_boolean(), "inputs.defaultExcludes must be a boolean");
-        }
-        let mut exclude = globs(inputs.get("exclude"), "inputs.exclude")?;
-        if inputs["defaultExcludes"] != false {
-            for pattern in DEFAULT_EXCLUDES {
-                exclude.push(glob(pattern)?);
-            }
-        }
-        let include = globs(inputs.get("include"), "inputs.include")?;
-        let tests = match inputs.get("tests") {
-            Some(value) => {
-                array(value, "inputs.tests")?;
-                globs(Some(value), "inputs.tests")?
-            }
-            None => DEFAULT_TESTS.iter().map(|pattern| glob(pattern)).collect::<Result<_>>()?,
-        };
-        Ok(Options {
-            languages,
-            include,
-            exclude,
-            tests,
-        })
-    }
-
-    /// Whether `path` is counted: it matches an include (when there are any) and no exclude.
-    pub fn selects(&self, path: &str) -> bool {
-        let included = self.include.is_empty() || self.include.iter().any(|pattern| pattern.is_match(path));
-        included && !self.exclude.iter().any(|pattern| pattern.is_match(path))
-    }
-
-    /// The language of `path`: its extension's in `inputs.languages`, else tokei's ([`detect`]).
-    pub fn language(&self, path: &str) -> Option<LanguageType> {
-        let extension = Path::new(path)
-            .extension()
-            .map(|extension| extension.to_string_lossy().to_lowercase());
-        extension
-            .and_then(|extension| self.languages.get(&extension).copied())
-            .or_else(|| detect(path))
-    }
-
-    /// Whether `path` is a test, by its path alone.
-    pub fn is_test(&self, path: &str) -> bool {
-        self.tests.iter().any(|pattern| pattern.is_match(path))
-    }
-}
 
 /// The language tokei assigns a path by filename or extension.
 ///
@@ -373,13 +299,11 @@ impl Tally {
     }
 }
 
-/// What stages share: the revision they read, the options, the files selected and counted, each language's counts,
-/// and the entities and metadata they draw.
+/// What stages share: the revision they read, the files selected and counted, each language's counts, and the
+/// entities and metadata they draw.
 pub struct Statistics<'c> {
-    /// The extractor's context: the revision's files and the definition's inputs.
+    /// The extractor's context: the revision's files.
     pub cx: &'c Context,
-    /// The definition's inputs, by [`STAGE_OPTIONS`].
-    pub options: Options,
     /// The files to count, in path order, by [`STAGE_FILES`].
     pub files: Vec<File>,
     /// Each file counted, in path order, by [`STAGE_COUNTS`].
@@ -399,7 +323,6 @@ impl<'c> Statistics<'c> {
     pub fn new(cx: &'c Context) -> Self {
         Statistics {
             cx,
-            options: Options::default(),
             files: vec![],
             counted: vec![],
             languages: BTreeMap::new(),
@@ -409,26 +332,20 @@ impl<'c> Statistics<'c> {
         }
     }
 
-    /// [`STAGE_OPTIONS`]: reads the definition's inputs.
-    pub fn read_options(&mut self) -> Result<()> {
-        self.options = Options::read(&self.cx.definition()["inputs"])?;
-        Ok(())
-    }
-
-    /// [`STAGE_FILES`]: the revision's files the options select, in UTF-16 order, each with its language and whether
+    /// [`STAGE_FILES`]: the revision's files `options` select, in UTF-16 order, each with its language and whether
     /// it's a test. A file of no language tokei knows is skipped as [`Skip::Unrecognized`].
-    pub fn select_files(&mut self) -> Result<()> {
+    pub fn select_files(&mut self, options: &Options) -> Result<()> {
         let mut ordered = self.cx.files()?.to_vec();
         ordered.sort_by(|a, b| by_utf16(a, b));
         for path in ordered {
-            if !self.options.selects(&path) {
+            if !options.selects(&path) {
                 continue;
             }
-            let Some(language) = self.options.language(&path) else {
+            let Some(language) = options.language(&path) else {
                 self.skipped.add(Skip::Unrecognized);
                 continue;
             };
-            let test = self.options.is_test(&path);
+            let test = options.is_test(&path);
             self.files.push(File { path, language, test });
         }
         Ok(())
@@ -511,8 +428,10 @@ impl<'c> Statistics<'c> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut statistics = Statistics::new(cx);
     for stage in &pipeline.0 {
@@ -521,10 +440,8 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(statistics.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }

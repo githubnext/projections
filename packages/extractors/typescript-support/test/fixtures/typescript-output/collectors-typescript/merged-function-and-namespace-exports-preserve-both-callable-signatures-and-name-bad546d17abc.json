@@ -1,0 +1,276 @@
+{
+  "test": "merged function and namespace exports preserve both callable signatures and namespace value members",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:run",
+            "kind": "export",
+            "label": "run",
+            "data": {
+              "signature": "run(input: string): string",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "input",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:run:static:reset",
+            "kind": "member",
+            "label": "reset",
+            "data": {
+              "signature": "static reset: () => void",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "static": true,
+                "type": {
+                  "text": "() => void",
+                  "union": [
+                    {
+                      "text": "() => void"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:run:static:version",
+            "kind": "member",
+            "label": "version",
+            "data": {
+              "signature": "static readonly version: 1",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "static": true,
+                "readonly": true,
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 16
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:run:ts-api:%40example%2Fapp:.:run:static:reset",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:run",
+            "to": "ts-api:%40example%2Fapp:.:run:static:reset"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:run:ts-api:%40example%2Fapp:.:run:static:version",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:run",
+            "to": "ts-api:%40example%2Fapp:.:run:static:version"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:run",
+            "kind": "export",
+            "label": "run",
+            "data": {
+              "signature": "run(input: string): string",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "input",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:run:static:reset",
+            "kind": "member",
+            "label": "reset",
+            "data": {
+              "signature": "static reset: () => void",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "static": true,
+                "type": {
+                  "text": "() => void",
+                  "union": [
+                    {
+                      "text": "() => void"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:run:ts-api:%40example%2Fapp:.:run:static:reset",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:run",
+            "to": "ts-api:%40example%2Fapp:.:run:static:reset"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

@@ -1,0 +1,175 @@
+{
+  "test": "callable companion objects with a call property do not collide on member IDs",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion",
+            "kind": "export",
+            "label": "Companion",
+            "data": {
+              "signature": "interface Companion",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion:instance:id",
+            "kind": "member",
+            "label": "id",
+            "data": {
+              "signature": "readonly id: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 30
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion:static-call",
+            "kind": "member",
+            "label": "call",
+            "data": {
+              "signature": "static (): Companion",
+              "contract": {
+                "declaration": "call",
+                "term": "call",
+                "visibility": "public",
+                "static": true,
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Companion",
+                      "union": [
+                        {
+                          "text": "Companion"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion:static:call",
+            "kind": "member",
+            "label": "call",
+            "data": {
+              "signature": "static call: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "static": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 42
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Companion:ts-api:%40example%2Fapp:.:Companion:instance:id",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Companion",
+            "to": "ts-api:%40example%2Fapp:.:Companion:instance:id"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Companion:ts-api:%40example%2Fapp:.:Companion:static-call",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Companion",
+            "to": "ts-api:%40example%2Fapp:.:Companion:static-call"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Companion:ts-api:%40example%2Fapp:.:Companion:static:call",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Companion",
+            "to": "ts-api:%40example%2Fapp:.:Companion:static:call"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

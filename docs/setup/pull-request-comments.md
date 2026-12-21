@@ -69,8 +69,10 @@ only the permissions it needs:
    this repository's renderer, Service map, as merged at `abc1234`"), and says
    when the pull request changes or adds a renderer, which draws once it's
    merged. Nothing from the pull request's run draws, a fork's included, and
-   `custom-renderers: false` always draws with the built-in renderers. Only its
-   first step gets the token.
+   `custom-renderers: false` always draws with the built-in renderers. A CLI
+   release from before custom renderers in pull requests, which compare uses
+   when no newer release projected either side, draws with the built-in renderer
+   too, and the comment says so. Only its first step gets the token.
 2. **comment** (`pull-requests: write`, `actions: read` to read the compared
    run, and `contents: read` to load the workflow's own actions) creates or
    updates the one sticky comment, linking the comparison artifact, or deletes

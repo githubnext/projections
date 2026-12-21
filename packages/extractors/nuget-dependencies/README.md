@@ -98,7 +98,7 @@ fn main() -> std::process::ExitCode {
             .retain(|project| !project.name().is_ok_and(|name| name.ends_with(".Tests")));
         Ok(())
     });
-    projections_extractor_nuget::main(defaults().before(STAGE_GRAPH, [shipped]))
+    projections_extractor_nuget::main(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
 }
 ```
 

@@ -2,7 +2,7 @@
 //! `github-agentic-workflows` built-in; an extension is the defaults with stages of its own put before or after a named
 //! one, or one replaced.
 
-use crate::Workflows;
+use crate::{Classes, Groups, Options, Workflows};
 use projections_extractor_sdk::pipeline;
 
 /// Reads `inputs.classes` ([`Workflows::classes`]) and finds the workflow files `inputs.paths` and `inputs.exclude`
@@ -34,14 +34,47 @@ pub type Stage = pipeline::Stage<WorkflowsFamily>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<WorkflowsFamily>;
 
-/// The `github-agentic-workflows` built-in: its stages, in order.
-pub fn defaults() -> Pipeline {
+/// The files stage ([`STAGE_FILES`]): the workflow files `paths` (default [`crate::DEFAULT_PATHS`]) select without
+/// those `exclude` matches ([`Options`]).
+pub fn files(paths: Option<Vec<String>>, exclude: Vec<String>) -> Stage {
+    Stage::new(STAGE_FILES, move |workflows| workflows.find_files(paths.as_deref(), &exclude))
+}
+
+/// The workflows stage ([`STAGE_WORKFLOWS`]): each workflow file read, with the classes `classes` declares
+/// ([`Options::classes`]).
+pub fn workflows(classes: Classes) -> Stage {
+    Stage::new(STAGE_WORKFLOWS, move |workflows| workflows.read_workflows(&classes))
+}
+
+/// The locks stage ([`STAGE_LOCKS`]): each workflow's compiled lock file checked.
+pub fn locks() -> Stage {
+    Stage::new(STAGE_LOCKS, |workflows| workflows.check_locks())
+}
+
+/// The capabilities stage ([`STAGE_CAPABILITIES`]): what each workflow may do and how it runs, with the classes
+/// `classes` declares ([`Options::classes`]).
+pub fn capabilities_stage(classes: Classes) -> Stage {
+    Stage::new(STAGE_CAPABILITIES, move |workflows| workflows.derive_capabilities(&classes))
+}
+
+/// The groups stage ([`STAGE_GROUPS`]): each workflow in the group `groups` gives it ([`Options::groups`]).
+pub fn groups_stage(groups: Groups) -> Stage {
+    Stage::new(STAGE_GROUPS, move |workflows| workflows.group(&groups))
+}
+
+/// The graph stage ([`STAGE_GRAPH`]): the workflows, their groups and the workflows each one dispatches.
+pub fn graph() -> Stage {
+    Stage::new(STAGE_GRAPH, |workflows| workflows.draw())
+}
+
+/// The `github-agentic-workflows` built-in: its stages, in order, each given its part of [`Options`].
+pub fn defaults(options: &Options) -> Pipeline {
     Pipeline::from(vec![
-        Stage::new(STAGE_FILES, |workflows| workflows.find_files()),
-        Stage::new(STAGE_WORKFLOWS, |workflows| workflows.read_workflows()),
-        Stage::new(STAGE_LOCKS, |workflows| workflows.check_locks()),
-        Stage::new(STAGE_CAPABILITIES, |workflows| workflows.derive_capabilities()),
-        Stage::new(STAGE_GROUPS, |workflows| workflows.group()),
-        Stage::new(STAGE_GRAPH, |workflows| workflows.draw()),
+        files(options.paths.clone(), options.exclude.clone()),
+        workflows(options.classes.clone()),
+        locks(),
+        capabilities_stage(options.classes.clone()),
+        groups_stage(options.groups.clone()),
+        graph(),
     ])
 }

@@ -11,33 +11,31 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory: [`files`]
 //! ([`STAGE_FILES`]) finds the schema files and the inflections ([`Options`]), [`schemas`] ([`STAGE_SCHEMAS`]) reads
-//! them with [`Database::dsl`], and [`entities`] ([`STAGE_ENTITIES`]) draws them. A
-//! team's conventions are stages of its own: a gem's or its own schema statements are declarations it defines before
-//! [`STAGE_SCHEMAS`]; the foreign keys its naming implies are keys it adds after it. [`main`] runs a composition as an
-//! extractor.
+//! them with the schema [`Dsl`], and [`entities`] ([`STAGE_ENTITIES`]) draws them. A team's conventions are its own:
+//! a gem's or its own schema statements are declarations of the DSL the schemas stage is made with, in place of the
+//! built-in's ([`STAGE_SCHEMAS`]); the foreign keys its naming implies are keys a stage of its own adds after it.
+//! [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_active_record::{Declaration, STAGE_SCHEMAS, Stage, defaults};
+//! use projections_extractor_active_record::{Declaration, Dsl, STAGE_SCHEMAS, defaults, schemas};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // TimescaleDB's `create_hypertable "metrics", time_column: "recorded_at"`, kept as the table's data.
-//!     let timescale = Stage::new("timescale", |database| {
-//!         database.dsl.define(
-//!             "create_hypertable",
-//!             Declaration::new(|schema, statement| {
-//!                 let table = statement.call.positional().next().and_then(|name| name.name()).map(str::to_owned);
-//!                 match table.and_then(|name| schema.table_mut(&name)) {
-//!                     Some(table) => {
-//!                         table.data.insert("hypertable".into(), true.into());
-//!                     }
-//!                     None => schema.skip(statement.expr.line, &statement.expr.text),
+//!     let mut dsl = Dsl::active_record();
+//!     dsl.define(
+//!         "create_hypertable",
+//!         Declaration::new(|schema, statement| {
+//!             let table = statement.call.positional().next().and_then(|name| name.name()).map(str::to_owned);
+//!             match table.and_then(|name| schema.table_mut(&name)) {
+//!                 Some(table) => {
+//!                     table.data.insert("hypertable".into(), true.into());
 //!                 }
-//!                 Ok(())
-//!             }),
-//!         );
-//!         Ok(())
-//!     });
-//!     projections_extractor_active_record::main(|options| defaults(options).before(STAGE_SCHEMAS, [timescale]))
+//!                 None => schema.skip(statement.expr.line, &statement.expr.text),
+//!             }
+//!             Ok(())
+//!         }),
+//!     );
+//!     projections_extractor_active_record::main(|options| defaults(options).replace(STAGE_SCHEMAS, schemas(dsl)))
 //! }
 //! ```
 
@@ -263,8 +261,6 @@ pub struct Database<'c> {
     /// The application's inflections, and the initializer they were read from, by [`STAGE_FILES`].
     pub inflections: Inflections,
     pub inflections_path: Option<String>,
-    /// The schema DSL `db/schema.rb` files are read with: Active Record's, unless a stage changes it.
-    pub dsl: Dsl,
     /// Each schema file's declarations, in the order of [`Database::sources`], by [`STAGE_SCHEMAS`].
     pub schemas: Vec<Schema>,
     /// The extraction's entities and relationships, by [`STAGE_ENTITIES`].
@@ -283,7 +279,6 @@ impl<'c> Database<'c> {
             sources: vec![],
             inflections: Inflections::default(),
             inflections_path: None,
-            dsl: Dsl::active_record(),
             schemas: vec![],
             entities: vec![],
             relationships: vec![],
@@ -314,10 +309,10 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The schemas stage: each schema file's declarations, `db/schema.rb`'s read with [`Database::dsl`].
-    pub fn read_schemas(&mut self) -> Result<()> {
+    /// The schemas stage: each schema file's declarations, `db/schema.rb`'s read with `dsl`.
+    pub fn read_schemas(&mut self, dsl: &Dsl) -> Result<()> {
         for (path, source) in &self.sources {
-            self.schemas.push(read_schema(path, source, &self.inflections, &self.dsl)?);
+            self.schemas.push(read_schema(path, source, &self.inflections, dsl)?);
         }
         Ok(())
     }

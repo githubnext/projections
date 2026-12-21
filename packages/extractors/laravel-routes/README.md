@@ -121,25 +121,23 @@ A `Route::macro` of your own, such as `Route::healthCheck()` for the route every
 service has or `Route::tenantResource('invoices', InvoiceController::class)` for
 a resource under the tenant's prefix, is listed as unresolved: only running the
 application would define it. Teach the reader the macro instead, as the PHP a
-call to it stands for, defined by a stage of your own before `read`. The
-extension is a custom extractor: a small Rust program that runs the library's
-`main` with the default composition and your stage. It draws every route the
+call to it stands for, given to the `read` stage. The extension is a custom
+extractor: a small Rust program that runs the library's `main` with the default
+composition, its read stage made with your macros. It draws every route the
 built-in draws, under the same IDs, plus your macros' routes, each read in the
 call's group and at its line:
 
 ```rust
-use projections_extractor_laravel_routing::{Macro, STAGE_READ, Stage, defaults};
+use projections_extractor_laravel_routing::{Macro, Macros, STAGE_READ, defaults, read};
 
 fn main() -> std::process::ExitCode {
-    let macros = Stage::new("macros", |routing| {
-        // `Route::healthCheck()` stands for one route, in the group it is in.
-        routing.macros.define(
-            "healthCheck",
-            Macro::new(|_| Ok("Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');".into())),
-        );
-        Ok(())
-    });
-    projections_extractor_laravel_routing::main(|options| defaults(options).before(STAGE_READ, [macros]))
+    let mut macros = Macros::default();
+    // `Route::healthCheck()` stands for one route, in the group it is in.
+    macros.define(
+        "healthCheck",
+        Macro::new(|_| Ok("Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');".into())),
+    );
+    projections_extractor_laravel_routing::main(|options| defaults(options).replace(STAGE_READ, read(macros)))
 }
 ```
 

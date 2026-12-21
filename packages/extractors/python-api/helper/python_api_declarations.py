@@ -349,22 +349,30 @@ def class_flavour(package, module_name, node, depth=0):
     return "class"
 
 
+def resolve_class_ref(package, module_name, expression):
+    """Resolves a class expression (`A`, `base.A`) to `(ast.ClassDef, module_name)`, or None."""
+    expression = expression.value if isinstance(expression, ast.Subscript) else expression
+    target = None
+    if isinstance(expression, ast.Name):
+        target = package.resolve(module_name, expression.id)
+    elif isinstance(expression, ast.Attribute) and isinstance(expression.value, ast.Name):
+        owner = package.resolve(module_name, expression.value.id)
+        if owner is not None and owner[0] == "module":
+            target = package.resolve(owner[1], expression.attr)
+    if target is not None and target[0] == "definition":
+        definition = target[3].nodes[-1]
+        if isinstance(definition, ast.ClassDef):
+            return definition, target[1]
+    return None
+
+
 def first_party_bases(package, module_name, node):
     """The classes of the packages read that `node` derives from, with their modules, in order."""
     found = []
     for base in node.bases:
-        expression = base.value if isinstance(base, ast.Subscript) else base
-        target = None
-        if isinstance(expression, ast.Name):
-            target = package.resolve(module_name, expression.id)
-        elif isinstance(expression, ast.Attribute) and isinstance(expression.value, ast.Name):
-            owner = package.resolve(module_name, expression.value.id)
-            if owner is not None and owner[0] == "module":
-                target = package.resolve(owner[1], expression.attr)
-        if target is not None and target[0] == "definition":
-            definition = target[3].nodes[-1]
-            if isinstance(definition, ast.ClassDef):
-                found.append((definition, target[1]))
+        resolved = resolve_class_ref(package, module_name, base)
+        if resolved is not None:
+            found.append(resolved)
     return found
 
 

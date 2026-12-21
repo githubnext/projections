@@ -1,14 +1,30 @@
 import ts from 'typescript'
 import type {Entity, Json} from '../types.js'
 import {child, evidence, id, type Project} from './model.js'
-import {apiKind, facts, type Renderer} from './contracts.js'
-import {declares, getterOnly, hasModifier, memberName, privateMember} from './symbols.js'
+import {apiKind, facts, literalValue, type Renderer} from './contracts.js'
+import {constVariable, declares, getterOnly, hasModifier, memberName, privateMember} from './symbols.js'
 import {signatureDeclaration} from './text.js'
 import {annotation} from './written.js'
 
 interface Member {
   symbol: ts.Symbol
   static: boolean
+}
+
+/** Whether a companion value type exposes own structured members rather than primitive, union, array or tuple prototypes. */
+function isStructuredCompanion(checker: ts.TypeChecker, value: ts.Type): boolean {
+  if (checker.isArrayType(value) || checker.isTupleType(value)) return false
+  if (value.flags & ts.TypeFlags.Object) return true
+  if (value.isIntersection()) return value.types.every(part => isStructuredCompanion(checker, part))
+  return false
+}
+
+/** Public or protected construct signatures of `constructor`, leaving private ones out. */
+function publicConstructors(constructor: ts.Type): readonly ts.Signature[] {
+  return constructor.getConstructSignatures().filter(call => {
+    const at = signatureDeclaration(call)
+    return !at || !declares(at, ts.SyntaxKind.PrivateKeyword)
+  })
 }
 
 /** Where `MemberNodes` draws each member of an export: its entity, and the symbol it is, if it is one. */
@@ -31,18 +47,17 @@ export class MemberNodes {
     this.sink = sink
   }
 
-  /** Adds every public member of `symbol`'s declared type (and, for a value-exported class, its constructor side). */
+  /** Adds every public member of `symbol`'s declared type (and, unless it is exported type-only, any merged value or constructor side). */
   add(exportId: string, symbol: ts.Symbol, declaration: ts.Declaration, declared: ts.Type, typeOnly = false): void {
-    const members: Member[] = declared.getProperties().map(member => ({symbol: member, static: false}))
-    if (symbol.flags & ts.SymbolFlags.Class && !typeOnly) {
-      const constructor = this.checker.getTypeOfSymbolAtLocation(symbol, declaration)
-      members.push(
-        ...constructor
-          .getProperties()
-          .filter(member => member.name !== 'prototype')
-          .map(member => ({symbol: member, static: true})),
-      )
-      this.constructors(exportId, declaration, constructor)
+    const isClass = Boolean(symbol.flags & ts.SymbolFlags.Class)
+    const isInterface = Boolean(symbol.flags & ts.SymbolFlags.Interface)
+    const structuredType = isClass || isInterface
+    if (!structuredType && typeOnly) return
+    const members: Member[] = structuredType
+      ? declared.getProperties().map(member => ({symbol: member, static: false}))
+      : declared.getProperties().map(member => ({symbol: member, static: true}))
+    if (!typeOnly && (isClass || (isInterface && Boolean(symbol.flags & ts.SymbolFlags.Value)))) {
+      this.valueSide(exportId, symbol, declaration, isClass, members)
     }
     // Distinct unique symbols may share a name (`key` in two modules); the later ones are numbered in declaration order.
     const named = new Map<string, number>()
@@ -54,20 +69,24 @@ export class MemberNodes {
       named.set(`${side} ${name}`, count)
       const at = member.symbol.valueDeclaration ?? member.symbol.declarations?.[0] ?? declaration
       const memberId = child(exportId, side, count > 1 ? `${name} #${count}` : name)
+      const readonlyPrefix = constVariable(member.symbol) && !hasModifier(member.symbol, ts.SyntaxKind.ReadonlyKeyword) ? 'readonly ' : ''
       this.node(exportId, memberId, member.symbol, {
         label: name,
         data: {
-          signature: `${member.static ? 'static ' : ''}${this.render.member(member.symbol)}`,
+          signature: `${member.static ? 'static ' : ''}${readonlyPrefix}${this.render.member(member.symbol)}`,
           contract: this.contract(member, declaration),
         },
         evidence: evidence(this.project, at, declaration),
       })
     }
     for (const index of this.checker.getIndexInfosOfType(declared)) this.index(exportId, declaration, index)
-    for (const [kind, signatures] of [
-      ['call', declared.getCallSignatures()],
-      ['construct', declared.getConstructSignatures()],
-    ] as const) {
+    const signatureGroups = structuredType
+      ? ([
+          ['call', declared.getCallSignatures()],
+          ['construct', declared.getConstructSignatures()],
+        ] as const)
+      : ([['construct', declared.getConstructSignatures()]] as const)
+    for (const [kind, signatures] of signatureGroups) {
       if (!signatures.length) continue
       this.node(exportId, child(exportId, kind), undefined, {
         label: kind,
@@ -80,6 +99,67 @@ export class MemberNodes {
     }
   }
 
+  private valueSide(exportId: string, symbol: ts.Symbol, declaration: ts.Declaration, isClass: boolean, members: Member[]): void {
+    const value = this.checker.getTypeOfSymbolAtLocation(symbol, declaration)
+    if (isClass) {
+      members.push(
+        ...value
+          .getProperties()
+          .filter(member => member.name !== 'prototype')
+          .map(member => ({symbol: member, static: true})),
+      )
+      this.constructors(exportId, declaration, value)
+      return
+    }
+    if (!isStructuredCompanion(this.checker, value)) {
+      this.companionValue(exportId, symbol, declaration, value)
+      return
+    }
+    const properties = value.getProperties().filter(member => !privateMember(member))
+    const constructors = publicConstructors(value)
+    const calls = value.getCallSignatures()
+    if (!properties.length && !constructors.length && !calls.length) {
+      this.companionValue(exportId, symbol, declaration, value)
+      return
+    }
+    members.push(...properties.map(member => ({symbol: member, static: true})))
+    this.emitConstructors(exportId, declaration, constructors)
+    if (calls.length) {
+      this.node(exportId, child(exportId, 'static-call'), undefined, {
+        label: 'call',
+        data: {
+          signature: calls.map(call => `static ${this.render.signature(call)}`).join('; '),
+          contract: facts({
+            ...apiKind('call'),
+            static: true,
+            signatures: calls.map(call => this.render.signatureFact(call)),
+          }),
+        },
+        evidence: evidence(this.project, declaration),
+      })
+    }
+  }
+
+  private companionValue(exportId: string, symbol: ts.Symbol, declaration: ts.Declaration, value: ts.Type): void {
+    const at = symbol.valueDeclaration ?? declaration
+    const constant = symbol.flags & ts.SymbolFlags.Variable ? literalValue(value) : undefined
+    this.render.within(at, () => {
+      this.node(exportId, child(exportId, 'value'), undefined, {
+        label: 'value',
+        data: {
+          signature: `static value: ${this.render.type(value, new Set(), symbol)}`,
+          contract: facts({
+            ...apiKind('variable'),
+            static: true,
+            type: this.render.fact(value, symbol, annotation(at)),
+            value: constant,
+          }),
+        },
+        evidence: evidence(this.project, at, declaration),
+      })
+    })
+  }
+
   private node(
     exportId: string,
     memberId: string,
@@ -90,10 +170,10 @@ export class MemberNodes {
   }
 
   private constructors(exportId: string, declaration: ts.Declaration, constructor: ts.Type): void {
-    const constructors = constructor.getConstructSignatures().filter(call => {
-      const at = signatureDeclaration(call)
-      return !at || !declares(at, ts.SyntaxKind.PrivateKeyword)
-    })
+    this.emitConstructors(exportId, declaration, publicConstructors(constructor))
+  }
+
+  private emitConstructors(exportId: string, declaration: ts.Declaration, constructors: readonly ts.Signature[]): void {
     if (!constructors.length) return
     const isProtected = (call: ts.Signature): boolean => {
       const at = signatureDeclaration(call)
@@ -131,7 +211,8 @@ export class MemberNodes {
       : facts({
           ...apiKind('property'),
           ...common,
-          readonly: Boolean(hasModifier(member.symbol, ts.SyntaxKind.ReadonlyKeyword) || getterOnly(member.symbol)),
+          readonly:
+            hasModifier(member.symbol, ts.SyntaxKind.ReadonlyKeyword) || Boolean(getterOnly(member.symbol)) || constVariable(member.symbol),
           type: this.render.fact(value, undefined, annotation(member.symbol.valueDeclaration)),
         })
   }

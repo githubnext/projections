@@ -12,27 +12,25 @@
 //! evaluates its router modules with the router [`Dsl`] and [`entities_stage`] ([`STAGE_ENTITIES`]) draws their routes.
 //! The definition's inputs are read once, into [`Options`], and a stage gets its part when it's made. A team's routing
 //! macros are macros of its own in that DSL ([`Dsl::define`], built from
-//! [`Evaluator::expand`], [`Evaluator::scope`] and the other macros' evaluations), defined by a stage before
-//! [`STAGE_EVALUATE`]; [`main`] runs a composition as an extractor.
+//! [`Evaluator::expand`], [`Evaluator::scope`] and the other macros' evaluations), given to the evaluate stage it makes
+//! in place of the built-in's ([`STAGE_EVALUATE`]); [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_phoenix_routing::{Macro, STAGE_EVALUATE, Stage, defaults};
+//! use projections_extractor_phoenix_routing::{Dsl, Macro, STAGE_EVALUATE, defaults, evaluate};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `health_check` is the team's macro for the route every service has.
-//!     let macros = Stage::new("macros", |routing| {
-//!         routing.dsl.define(
-//!             "health_check",
-//!             Macro::new(|evaluator, call, scope| {
-//!                 let health = r#"get "/up", MyAppWeb.HealthController, :show"#;
-//!                 if let Err(error) = evaluator.expand(call.statement, health, scope) {
-//!                     evaluator.unresolved(call.statement, error.to_string(), scope);
-//!                 }
-//!             }),
-//!         );
-//!         Ok(())
-//!     });
-//!     projections_extractor_phoenix_routing::main(|options| defaults(options).before(STAGE_EVALUATE, [macros]))
+//!     let mut dsl = Dsl::phoenix();
+//!     dsl.define(
+//!         "health_check",
+//!         Macro::new(|evaluator, call, scope| {
+//!             let health = r#"get "/up", MyAppWeb.HealthController, :show"#;
+//!             if let Err(error) = evaluator.expand(call.statement, health, scope) {
+//!                 evaluator.unresolved(call.statement, error.to_string(), scope);
+//!             }
+//!         }),
+//!     );
+//!     projections_extractor_phoenix_routing::main(|options| defaults(options).replace(STAGE_EVALUATE, evaluate(dsl)))
 //! }
 //! ```
 
@@ -147,13 +145,11 @@ pub struct RouterFile {
     pub source: String,
 }
 
-/// What stages share: the revision they read, the router DSL, each router file, the router modules they define (with
+/// What stages share: the revision they read, each router file, the router modules they define (with
 /// the file each is in) and the entities and metadata they draw.
 pub struct Routing<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The router DSL router modules are evaluated with: Phoenix's own, [`Dsl::phoenix`], until a stage changes it.
-    pub dsl: Dsl,
     /// Each router file, by [`STAGE_FILES`].
     pub files: Vec<RouterFile>,
     /// Each router module the files define and the path of its file, by [`STAGE_EVALUATE`].
@@ -169,7 +165,6 @@ impl<'c> Routing<'c> {
     pub fn new(cx: &'c Context) -> Self {
         Routing {
             cx,
-            dsl: Dsl::phoenix(),
             files: vec![],
             routers: vec![],
             entities: vec![],
@@ -213,10 +208,10 @@ impl<'c> Routing<'c> {
         Ok(())
     }
 
-    /// The evaluate stage: the router modules each file defines, evaluated with the DSL; a file that defines none fails.
-    pub fn evaluate(&mut self) -> Result<()> {
+    /// The evaluate stage: the router modules each file defines, evaluated with `dsl`; a file that defines none fails.
+    pub fn evaluate(&mut self, dsl: &Dsl) -> Result<()> {
         for file in &self.files {
-            for router in read_with(&file.path, &file.source, &self.dsl)? {
+            for router in read_with(&file.path, &file.source, dsl)? {
                 self.routers.push((file.path.clone(), router));
             }
         }

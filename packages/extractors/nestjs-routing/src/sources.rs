@@ -2,8 +2,7 @@
 //! TypeScript file outside tests, dependencies and build output.
 
 use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, strings};
-use serde_json::Value;
+use projections_extractor_sdk::Context;
 
 /// The files read without `inputs.sources`, as globs, outside [`IGNORED`] folders and test files.
 pub const DISCOVERED: [&str; 3] = ["**/*.ts", "**/*.mts", "**/*.cts"];
@@ -93,24 +92,23 @@ fn selected(cx: &Context, files: &[String], selection: &str) -> Result<(Vec<Stri
     Ok((vec![trimmed.to_owned()], Vec::new()))
 }
 
-/// The files to read, sorted, and the controllers in a language the scanner doesn't read, to report.
-pub fn select(cx: &Context, inputs: &Value) -> Result<(Vec<String>, Vec<String>)> {
+/// The files to read, sorted, and the controllers in a language the scanner doesn't read, to report: those the
+/// selections `sources` name ([`crate::Options::sources`], checked as `inputs.sources` is), else those discovery finds.
+pub fn select(cx: &Context, sources: Option<&[String]>) -> Result<(Vec<String>, Vec<String>)> {
+    if let Some(sources) = sources {
+        crate::options::check_sources(sources)?;
+    }
     let files = cx.files()?;
     let mut skipped = Vec::new();
-    let mut chosen = match inputs.get("sources") {
+    let mut chosen = match sources {
         None => {
             let outside = |f: &&String| !test_file(f) && !ignored(f);
             skipped = files.iter().filter(outside).filter(|f| unsupported(f)).cloned().collect();
             files.iter().filter(|f| discovered(f)).cloned().collect()
         }
-        Some(value) => {
-            let selections = match value {
-                Value::String(selection) => vec![selection.clone()],
-                other => strings(other, "inputs.sources")?,
-            };
-            ensure!(!selections.is_empty(), "inputs.sources must name at least one file, folder or glob");
+        Some(selections) => {
             let mut chosen = Vec::new();
-            for selection in &selections {
+            for selection in selections {
                 let (read, unread) = selected(cx, files, selection)?;
                 chosen.extend(read);
                 skipped.extend(unread);

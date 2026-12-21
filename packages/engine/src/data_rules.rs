@@ -139,6 +139,13 @@ pub const DATA_RULES: &[DataRule] = &[
         schema: "database/v0",
         vocabulary: None,
         collection: "entities",
+        kinds: Some(&["table", "view", "enum"]),
+        fields: &[field("namespace", NullableString, false)],
+    },
+    DataRule {
+        schema: "database/v0",
+        vocabulary: None,
+        collection: "entities",
         kinds: Some(&["column"]),
         fields: &[
             field("type", Text, true),

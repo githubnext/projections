@@ -117,7 +117,7 @@ export interface Bounds {
 
 /**
  * Framing covers every layout the transition passes through, never the current frame, so the view never zooms while
- * scrubbing.
+ * scrubbing. Undefined when nothing is laid out: the canvas draws its empty state, unscaled, in placeholder bounds.
  */
 export function useFraming(transition: GraphTransition, diff: boolean) {
   // With the host's stage inset the drawing reaches exactly to its outermost cards and routes across, its strokes
@@ -126,6 +126,7 @@ export function useFraming(transition: GraphTransition, diff: boolean) {
   const framing = useMemo(() => {
     if (diff) {
       const {nodes, edges, blocks} = transition.diff
+      if (!nodes.length && !blocks.length && !edges.length) return undefined
       return {
         // Blocks' trays too, which reach past their cards.
         boxes: [...nodes, ...blocks].map(node => ({x: node.x, y: node.y, width: node.width, height: node.height})),
@@ -181,7 +182,10 @@ export function useGraphZoom(
   moving = false,
 ) {
   const {area, request} = focus
-  const floor = useOpeningFloor(scroller, framing)
+  // With nothing laid out, the scroller holds only the empty state's message, which the stage doesn't scale: no floor,
+  // so the view opens fitted.
+  const measuredFloor = useOpeningFloor(scroller, framing)
+  const floor = framing ? measuredFloor : 0
   const padding = useCoveredPadding(scroller, bounds, useGraphPadding(strip))
   const flush = useStageInset() !== undefined
   // The scale drawn last: zoomed in, a content-sized stage grows to it (see `FitOptions.drawnScale`).

@@ -3,17 +3,18 @@
 //! examples the README's "Extending" section shows.
 
 use projections_extractor_sdk::{repository_files, testing};
-use projections_extractor_tetragon::{Pipeline, STAGE_POLICIES, STAGE_WORKLOADS, Stage, WorkloadKind, defaults, extract};
+use projections_extractor_tetragon::{
+    Options, Pipeline, STAGE_POLICIES, STAGE_WORKLOADS, Stage, WorkloadKind, defaults, extract, workload_kinds, workloads_stage,
+};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
 
 /// The team's platform runs services as its own `Microservice` resources, whose pod template is `spec.pod`.
-fn microservices() -> Stage {
-    Stage::new("microservices", |database| {
-        database.workload_kinds.push(WorkloadKind::new("Microservice", &["spec", "pod"]));
-        Ok(())
-    })
+fn microservices() -> Vec<WorkloadKind> {
+    let mut kinds = workload_kinds();
+    kinds.push(WorkloadKind::new("Microservice", &["spec", "pod"]));
+    kinds
 }
 
 /// The team's convention: a policy's `security.example.com/owner` annotation names the team that owns it.
@@ -31,11 +32,13 @@ fn owners() -> Stage {
     })
 }
 
-/// The conventions on top of the built-in.
-fn compose() -> Pipeline {
-    defaults()
-        .after(STAGE_POLICIES, [owners()])
-        .before(STAGE_WORKLOADS, [microservices()])
+/// The conventions on top of the built-in: a stage after the policies stage, and the workloads stage made with the
+/// team's workload kinds.
+fn compose(options: &Options) -> Pipeline {
+    defaults(options).after(STAGE_POLICIES, [owners()]).replace(
+        STAGE_WORKLOADS,
+        workloads_stage(options.workload_paths.clone(), options.namespace.clone(), microservices()),
+    )
 }
 
 const LEDGER: &str = "apiVersion: platform.example.com/v1
@@ -69,7 +72,7 @@ fn copy(from: &Path, to: &Path) {
 
 /// The extraction `pipeline` make of the deployment fixture's head, with the team's `Microservice` and an owner on
 /// `protect-credentials`.
-fn extraction(pipeline: Pipeline) -> Value {
+fn extraction(compose: impl FnOnce(&Options) -> Pipeline) -> Value {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tetragon-policies/tests/fixtures/deployment");
     let scratch = tempfile::tempdir().unwrap();
     let root = scratch.path().canonicalize().unwrap();
@@ -84,7 +87,7 @@ fn extraction(pipeline: Pipeline) -> Value {
     let inputs: Value = serde_json::from_str(&fs::read_to_string(fixture.join("inputs.json")).unwrap()).unwrap();
     let definition = json!({"id": "runtime-policies", "extractor": "tetragon-policies", "inputs": inputs});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, compose)).unwrap()
 }
 
 fn entities<'a>(extraction: &'a Value, kind: &str, label: &str) -> Vec<&'a Value> {
@@ -98,8 +101,8 @@ fn entities<'a>(extraction: &'a Value, kind: &str, label: &str) -> Vec<&'a Value
 
 #[test]
 fn a_teams_workload_kind_and_owner_annotation_compose_on_the_default() {
-    let built_in = extraction(defaults());
-    let extended = extraction(compose());
+    let built_in = extraction(defaults);
+    let extended = extraction(compose);
 
     // The built-in doesn't know the team's resource or annotation.
     assert!(entities(&built_in, "workload", "ledger").is_empty());
@@ -154,7 +157,9 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "runtime-policies", "extractor": "tetragon-policies", "inputs": {}});
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
-    let error = extract(&cx, defaults().before("rules", [owners()])).unwrap_err().to_string();
+    let error = extract(&cx, |options| defaults(options).before("rules", [owners()]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage before `rules`") && error.contains("tetragon-policies/sources, tetragon-policies/crds, tetragon-policies/policies, tetragon-policies/agent, tetragon-policies/kernels, tetragon-policies/workloads"),
         "{error}"
@@ -166,15 +171,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "runtime-policies", "extractor": "tetragon-policies", "inputs": {}});
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
-    let error = extract(
-        &cx,
-        defaults()
+    let error = extract(&cx, |options| {
+        defaults(options)
             .before(
                 "tetragon-policies/sources",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .before("rules", [owners()]),
-    )
+            .before("rules", [owners()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage before `rules`, which it doesn't have"), "{error}");
@@ -182,17 +186,17 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
-    let composition = || {
-        defaults()
+    let composition = |options: &Options| {
+        defaults(options)
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
-    let checked = format!("{:#}", composition().check().unwrap_err());
+    let checked = format!("{:#}", composition(&Options::default()).check().unwrap_err());
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "runtime-policies", "extractor": "tetragon-policies", "inputs": {}});
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
-    let error = extract(&cx, composition()).unwrap_err().to_string();
+    let error = extract(&cx, composition).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
@@ -200,13 +204,16 @@ fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
 }
 
 #[test]
-fn a_missing_stage_fails_before_the_inputs_are_read() {
+fn the_inputs_are_read_before_the_composition_is_checked() {
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "runtime-policies", "extractor": "tetragon-policies", "inputs": {"namespace": 5}});
     let cx = || testing::context(scratch.path(), definition.clone()).with_files(vec![]);
-    // `inputs.namespace` isn't a name, but the composition's failure comes first.
-    let read = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
+    // The composition is made from the inputs, so `inputs.namespace`, which isn't a name, fails first.
+    let read = format!("{:#}", extract(&cx(), defaults).unwrap_err());
     assert!(read.contains("inputs.namespace"), "{read}");
-    let error = format!("{:#}", extract(&cx(), defaults().before("rules", [owners()])).unwrap_err());
-    assert!(error.contains("a stage before `rules`, which it doesn't have"), "{error}");
+    let error = format!(
+        "{:#}",
+        extract(&cx(), |options| defaults(options).before("rules", [owners()])).unwrap_err()
+    );
+    assert_eq!(error, read);
 }

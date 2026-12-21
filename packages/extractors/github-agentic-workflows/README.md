@@ -184,7 +184,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_agentic_workflows::main(defaults().after(STAGE_CAPABILITIES, [owners]))
+    projections_extractor_agentic_workflows::main(|options| defaults(options).after(STAGE_CAPABILITIES, [owners]))
 }
 ```
 

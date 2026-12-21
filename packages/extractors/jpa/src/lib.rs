@@ -5,23 +5,23 @@
 //! Hibernate applies them; what a running persistence unit adds beyond the annotations (XML mappings, dialect types) is
 //! outside it, and the metadata says so.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] reads and parses
-//! the selected sources, [`STAGE_SCHEMA`] maps their annotations to tables with the [`Naming`] strategy, and
-//! [`STAGE_ENTITIES`] draws them. A team's conventions are stages of its own: its own physical naming strategy, as a
-//! `PhysicalNamingStrategy` of its own applies it, is a [`Naming`] set before [`STAGE_SCHEMA`]; a change to the tables
-//! mapped is a stage after it. [`main`] runs a composition as an extractor.
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory from the
+//! definition's inputs, read once into [`Options`] ([`options`]): [`STAGE_FILES`] ([`files`]) reads and parses the
+//! selected sources, [`STAGE_SCHEMA`] ([`schema_stage`]) maps their annotations to tables with the [`Naming`] strategy,
+//! and [`STAGE_ENTITIES`] ([`entities_stage`]) draws them. A team's conventions are stages of its own: its own physical
+//! naming strategy, as a `PhysicalNamingStrategy` of its own applies it, is the schema stage made with a [`Naming`] of
+//! its own; a change to the tables mapped is a stage after it. [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_jpa::{STAGE_SCHEMA, Stage, defaults};
+//! use projections_extractor_jpa::{STAGE_SCHEMA, defaults, schema_stage};
 //!
 //! fn main() -> std::process::ExitCode {
-//!     // A `PhysicalNamingStrategy` that prefixes every table, on top of the naming `inputs.naming` selects.
-//!     let prefix = Stage::new("table-prefix", |database| {
-//!         let naming = database.naming.clone();
-//!         database.naming = naming.clone().tables(move |logical| format!("shop_{}", naming.table(logical)));
-//!         Ok(())
-//!     });
-//!     projections_extractor_jpa::main(defaults().before(STAGE_SCHEMA, [prefix]))
+//!     projections_extractor_jpa::main(|options| {
+//!         // A `PhysicalNamingStrategy` that prefixes every table, on top of the naming `inputs.naming` selects.
+//!         let naming = options.naming.clone();
+//!         let prefixed = naming.clone().tables(move |logical| format!("shop_{}", naming.table(logical)));
+//!         defaults(options).replace(STAGE_SCHEMA, schema_stage(prefixed))
+//!     })
 //! }
 //! ```
 
@@ -32,6 +32,7 @@ mod lex;
 mod map;
 mod model;
 mod naming;
+mod options;
 mod parse;
 mod pipeline;
 mod sources;
@@ -40,13 +41,14 @@ mod syntax;
 pub use index::Source;
 pub use model::{Column, Enumeration, Foreign, Key, KeyKind, Origin, Schema, Span, Table, TableKey};
 pub use naming::{NAMING_JPA, NAMING_SPRING_BOOT, Naming, snake_case};
-pub use pipeline::{Databases, Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_SCHEMA, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{Databases, Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_SCHEMA, Stage, defaults, entities_stage, files, schema_stage};
 pub use sources::select;
 pub use syntax::{Annotation, Arg, Expr, Field, Import, Kind as TypeKind, TypeDecl, TypeRef, Unit};
 
 use anyhow::{Context as _, Result};
 use index::Index;
-use projections_extractor_sdk::{Context, database_extraction, pre_exported_schema, strings};
+use projections_extractor_sdk::{Context, database_extraction, pre_exported_snapshot, strings};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 use std::process::ExitCode;
@@ -131,15 +133,19 @@ pub fn entities(schema: &Schema, sources: &[Source]) -> (Vec<Value>, Vec<Value>)
     emit::emit(schema, sources)
 }
 
-/// What stages share: the revision they read, the naming strategy, the parsed sources, the schema mapped from them, and
-/// the entities, relationships and metadata they draw.
+/// What stages share: the revision they read, the parsed sources, the naming strategy the schema was mapped with, the
+/// schema, and the entities, relationships and metadata they draw.
 pub struct Database<'c> {
-    /// The extractor's context: the revision's files and the definition's inputs.
+    /// The extractor's context: the revision's files.
     pub cx: &'c Context,
-    /// The physical naming strategy: `inputs.naming`'s, by [`STAGE_FILES`].
+    /// The physical naming strategy the schema was mapped with, by [`STAGE_SCHEMA`], which the extraction's
+    /// `metadata.naming` names.
     pub naming: Naming,
     /// The parsed sources, by [`STAGE_FILES`].
     pub sources: Vec<Source>,
+    /// Whether [`STAGE_FILES`] found the sources by discovery, given no selection: the subject is then the sources that
+    /// declare an entity, and a revision without one is absent. A selection decides presence as it's read.
+    pub discovered: bool,
     /// The tables, columns, keys and enums the sources map, by [`STAGE_SCHEMA`].
     pub schema: Schema,
     /// The extraction's entities and relationships, by [`STAGE_ENTITIES`].
@@ -156,6 +162,7 @@ impl<'c> Database<'c> {
             cx,
             naming: Naming::jpa(),
             sources: vec![],
+            discovered: false,
             schema: Schema::default(),
             entities: vec![],
             relationships: vec![],
@@ -163,13 +170,15 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files stage: the naming `inputs.naming` selects, and the Java and Kotlin sources `inputs.sources` selects
-    /// (every one outside test sources by default) but those `inputs.exclude` matches, read and parsed.
-    pub fn read_files(&mut self) -> Result<()> {
-        let (cx, inputs) = (self.cx, &self.cx.definition()["inputs"]);
-        self.naming = Naming::from_input(inputs.get("naming"))?;
+    /// The files stage: the Java and Kotlin sources the selections `sources` name (every one outside test sources
+    /// without them) but those the globs `exclude` match, checked as `inputs.sources` and `inputs.exclude` are ([`select`]),
+    /// read and parsed.
+    pub fn read_files(&mut self, sources: Option<&[String]>, exclude: &[String]) -> Result<()> {
+        let cx = self.cx;
         let files = cx.files()?;
-        let sources = sources::select(cx, files, inputs)?
+        let selected = sources::select(cx, files, sources, exclude)?;
+        self.discovered = sources.is_none();
+        let sources = selected
             .into_iter()
             .map(|file| {
                 // A source in a legacy encoding still parses: its identifiers and annotations are ASCII.
@@ -181,9 +190,11 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The schema stage: the sources' JPA mappings as tables, named by [`Database::naming`].
-    pub fn map(&mut self) -> Result<()> {
-        self.schema = schema(&self.sources, &self.naming);
+    /// The schema stage: the sources' JPA mappings as tables, with physical names by `naming`, which
+    /// [`Database::naming`] then records.
+    pub fn map(&mut self, naming: &Naming) -> Result<()> {
+        self.naming = naming.clone();
+        self.schema = schema(&self.sources, naming);
         Ok(())
     }
 
@@ -255,20 +266,23 @@ pub fn extract_sources(sources: &[(String, String)], naming: &Naming) -> Result<
     Ok(extraction(naming, &parsed, &schema, entities, relationships, Map::new()))
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`]. With
-/// `inputs.snapshot`, it is the pre-exported schema, read without parsing.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`]. With a snapshot ([`Options::snapshot`]), it is the pre-exported schema, read
+/// without parsing.
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let options = options(cx.definition())?;
+    let pipeline = compose(&options);
     pipeline.check()?;
-    let definition = cx.definition();
-    if definition["inputs"].get("snapshot").is_some() {
-        return pre_exported_schema(cx, definition);
+    if let Some(snapshot) = &options.snapshot {
+        return pre_exported_snapshot(cx, snapshot);
     }
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
         stage.run(&mut database)?;
     }
+    let discovered = database.discovered;
     let extraction = database.extraction();
-    if definition["inputs"].get("sources").is_none() {
+    if discovered {
         // Discovered, the subject is the sources that declare an entity: a revision without one (before the
         // application had any) is absent, and the globs it looked for are its missing inputs.
         let declaring: Vec<String> = match extraction["entities"].as_array().is_some_and(|items| !items.is_empty()) {
@@ -280,12 +294,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     database_extraction(extraction)
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

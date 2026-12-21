@@ -10,7 +10,7 @@ public so a team can encode its own conventions on top of it rather than fork
 it. The built-in is this crate's default composition:
 
 ```rust
-projections_extractor_openrewrite::extract(cx, projections_extractor_openrewrite::defaults())
+projections_extractor_openrewrite::extract(cx, projections_extractor_openrewrite::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_openrewrite::main(defaults().after(STAGE_USES, [flags()]))
+    projections_extractor_openrewrite::main(|options| defaults(options).after(STAGE_USES, [flags(options.root.clone())]))
 }
 ```
 
@@ -42,12 +42,21 @@ serde_json = "1"
   `DependenciesInUse`), with its columns; `read(path, text)` reads one into a
   `Read` of its rows (`None` for any other table) and `identify` says which it
   is.
-- `table_paths(cx, inputs, options)` finds the tables: those `inputs.tables`
-  names, or the one directory that holds them, or the newest of several
-  timestamped runs (`newest_run`), failing when the runs are one per module
-  (`one_run_per_build`). `options(inputs)` and `source_root(cx, inputs)` read
-  the drawing `Options`.
-- `uses(graph, tables, options)` and `dependencies(graph, tables, options)` draw
+- `options(definition)` reads the definition's inputs once into `Options` (the
+  tables, detail, packages, projects and root, as written). A `Drawing` is how
+  the tables are drawn from a revision: the detail, packages and projects, the
+  definition's project, and where the tables' source paths start
+  (`source_root(cx, root)`, checked as `inputs.root` is). `options.drawing(cx)`
+  is the definition's: its detail and project mappings, and its package prefixes
+  as the uses stage keeps them (`org.junit.*` keeps `org.junit.jupiter`), each
+  checked as its input is. `drawing(cx, root)` is the default for a root,
+  without the definition's settings: packages, every one kept, and no project
+  mappings.
+- `table_paths(cx, tables, drawing)` finds the tables: those `tables` names
+  (checked as `inputs.tables` is), or the one directory that holds them, or the
+  newest of several timestamped runs (`newest_run`), failing when the runs are
+  one per module (`one_run_per_build`).
+- `uses(graph, tables, drawing)` and `dependencies(graph, tables, drawing)` draw
   the tables into a `Graph` of entities and relationships by ID, the
   unattributed types, the unplaced projects and every source row's build module.
   `build` runs both. `project_source`, `module_of`, `source_set`, `package_of`,
@@ -63,9 +72,9 @@ its own (`flag:`), so it never collides with the built-in's.
 ## Stages
 
 A `Stage` is a named step over the `Database` stages share: the extractor's
-context (`cx`), the drawing `options`, whether the tables are `present`, the
-`tables` read, the CSV files `ignored` and every other CSV file `beside` them,
-the `graph`, and more `metadata`. `defaults()` is, in order:
+context (`cx`), whether the tables are `present`, the `tables` read, the CSV
+files `ignored` and every other CSV file `beside` them, the `graph`, and more
+`metadata`. `defaults(options)` is, in order:
 
 | Stage                                  | What it does                                                                                          |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -73,10 +82,19 @@ the `graph`, and more `metadata`. `defaults()` is, in order:
 | `openrewrite-data-tables/uses`         | Draws each source file's uses of packages (or types), inside its build module.                        |
 | `openrewrite-data-tables/dependencies` | Draws each build project's dependencies, inside the module `inputs.projects` or its name places it.   |
 
+Each stage has a factory that makes it: `tables(tables, root)`,
+`uses_stage(detail, packages, root)` and `dependencies_stage(projects)`.
+`defaults(options)` builds the pipeline from them, giving each stage its part of
+`Options`, which `options(definition)` reads once from the definition's inputs;
+no stage reads the inputs while it runs. Each stage checks what it's given as
+its input is checked, and resolves the root against the revision
+(`source_root`), before it reads anything.
+
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
-fails, naming the stages it has. Change `options` before `uses`; read the tables
-`beside` them, or annotate the source files and packages, after `uses`.
+fails, naming the stages it has. Make the uses or dependencies stage with
+options of your own; read the tables `beside` them, or annotate the source files
+and packages, after `uses`.
 
 ## Extending
 
@@ -85,20 +103,22 @@ source file checks. This stage reads it from the CSV files beside the tables and
 draws each flag a drawn source file checks:
 
 ```rust
-use projections_extractor_openrewrite::{STAGE_USES, Stage, comments, defaults, parse, project_source, source_id};
+use projections_extractor_openrewrite::{STAGE_USES, Stage, comments, defaults, drawing, parse, project_source, source_id};
 use projections_extractor_sdk::{key, relationship};
 use serde_json::json;
 
 /// The team's `FindFeatureFlags` recipe exports which flags each source file checks.
-fn flags() -> Stage {
-    Stage::new("feature-flags", |database| {
+fn flags(root: Option<String>) -> Stage {
+    Stage::new("feature-flags", move |database| {
+        // Its source files are placed as the built-in's are, from the root the definition gives.
+        let drawing = drawing(database.cx, root.as_deref())?;
         for path in &database.beside {
             let text = database.cx.read_source(path)?;
             if !comments(&text).0.iter().any(|comment| comment == "@name com.example.table.FeatureFlagChecks") {
                 continue;
             }
             for row in parse(&text)?.rows {
-                let Some(source) = project_source(&database.options, &row[0]) else { continue };
+                let Some(source) = project_source(&drawing, &row[0]) else { continue };
                 let source = source_id(&source);
                 if database.graph.entities.contains_key(&source) {
                     let id = key(&["flag", &row[1]]);
@@ -113,7 +133,7 @@ fn flags() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_openrewrite::main(defaults().after(STAGE_USES, [flags()]))
+    projections_extractor_openrewrite::main(|options| defaults(options).after(STAGE_USES, [flags(options.root.clone())]))
 }
 ```
 

@@ -32,6 +32,16 @@ export function getterOnly(symbol: ts.Symbol): boolean | undefined {
   return symbol.declarations?.some(ts.isGetAccessorDeclaration) && !symbol.declarations.some(ts.isSetAccessorDeclaration)
 }
 
+/** A `const` variable declaration (such as a namespace's `export const`) is read-only. */
+export function constVariable(symbol: ts.Symbol): boolean {
+  return (symbol.declarations ?? []).some(
+    declaration =>
+      ts.isVariableDeclaration(declaration) &&
+      ts.isVariableDeclarationList(declaration.parent) &&
+      Boolean(declaration.parent.flags & ts.NodeFlags.Const),
+  )
+}
+
 export function modifiers(symbol: ts.Symbol): string {
   const kinds = new Set(
     (symbol.declarations ?? []).flatMap(declaration =>

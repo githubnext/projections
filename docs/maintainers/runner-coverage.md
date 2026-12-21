@@ -335,12 +335,14 @@ but missing tools or broken native tests fail explicitly when enabled.
   `VARCHAR2`, `NUMBER`, `CLOB`, a sequence, a PL/SQL trigger to its `/`); an
   SSDT project; constraint and index renames that share a name; a Reylo Migrate
   project at two revisions (its `schema.sql`, and its migrations in the order
-  its `reylo.lock` lists them), a lock beside Flyway migrations, a chosen layout
-  over a Reylo project, and record files that aren't UTF-8; plus Liquibase,
-  Atlas and DbUp directories, a numbered directory with an unnumbered file,
-  renames and drops that keys follow, bounded diagnostics for unread statements,
-  an untokenizable file, dialect assumptions, several candidates and an absent
-  subject.
+  its `reylo.lock` lists them, and as an sqlc configuration names them, alone or
+  with another project's own lock), a stray lock inside its migrations
+  directory, locks with a repeated entry, an unreadable version and an unnamed
+  entry, a lock beside Flyway migrations, a chosen layout over a Reylo project,
+  and record files that aren't UTF-8; plus Liquibase, Atlas and DbUp
+  directories, a numbered directory with an unnumbered file, renames and drops
+  that keys follow, bounded diagnostics for unread statements, an untokenizable
+  file, dialect assumptions, several candidates and an absent subject.
 - `ecto-schema`: Static reading of a Phoenix storefront's Ecto schemas and
   migrations at two revisions: `__using__` defaults, binary IDs, composite and
   absent primary keys, `source:` columns, `Ecto.Enum`, `belongs_to` with

@@ -1,0 +1,8 @@
+version: 1
+migrations:
+  - name: init.sql
+    checksum: 5c1e7a20
+  - name: 20240305000000_payments.sql
+    checksum: 9a0d3b61
+  - name: 20240302000000_payment_methods.sql
+    checksum: e47b2c98

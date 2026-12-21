@@ -168,15 +168,15 @@ whether a selector ever matches. See the
 A team's policies say more than Tetragon reads: an annotation naming the team
 that owns a policy, say. Its platform may also run services as resources of its
 own, which `workloadPaths` skips because they aren't Kubernetes workloads. A
-stage after `policies` reads each policy's resource as it is declared; a stage
-before `workloads` teaches the built-in a workload kind and where its pod
-template is. The extension is a custom extractor: a small Rust program that runs
-the library's `main` with the default composition and your stages. It draws
-every policy, hook and workload the built-in draws, under the same IDs, plus
-what your stages add:
+stage after `policies` reads each policy's resource as it is declared; the
+`workloads` stage made with a workload kind of yours, and where its pod template
+is, teaches the built-in it. The extension is a custom extractor: a small Rust
+program that runs the library's `main` with the default composition, your stage
+and the workloads stage made with your kinds. It draws every policy, hook and
+workload the built-in draws, under the same IDs, plus what your stages add:
 
 ```rust
-use projections_extractor_tetragon::{STAGE_POLICIES, STAGE_WORKLOADS, Stage, WorkloadKind, defaults};
+use projections_extractor_tetragon::{STAGE_POLICIES, STAGE_WORKLOADS, Stage, WorkloadKind, defaults, workload_kinds, workloads_stage};
 
 fn main() -> std::process::ExitCode {
     // A policy's `security.example.com/owner` annotation names the team that owns it.
@@ -192,12 +192,12 @@ fn main() -> std::process::ExitCode {
         Ok(())
     });
     // The platform's `Microservice` resources run pods from `spec.pod`.
-    let microservices = Stage::new("microservices", |database| {
-        database.workload_kinds.push(WorkloadKind::new("Microservice", &["spec", "pod"]));
-        Ok(())
-    });
-    let pipeline = defaults().after(STAGE_POLICIES, [owners]).before(STAGE_WORKLOADS, [microservices]);
-    projections_extractor_tetragon::main(pipeline)
+    let mut kinds = workload_kinds();
+    kinds.push(WorkloadKind::new("Microservice", &["spec", "pod"]));
+    projections_extractor_tetragon::main(|options| {
+        let workloads = workloads_stage(options.workload_paths.clone(), options.namespace.clone(), kinds);
+        defaults(options).after(STAGE_POLICIES, [owners]).replace(STAGE_WORKLOADS, workloads)
+    })
 }
 ```
 

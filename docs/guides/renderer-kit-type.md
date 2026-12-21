@@ -235,9 +235,22 @@ changes, a `rewrite` flag and the unchanged counts) for drawing elsewhere.
 To split prose into sentences, use `sentenceTokens(text)`, not a regular
 expression of your own. It ends a sentence at a line break, or at `.`, `!` or
 `?` followed by a space, and never inside a backtick code span, so `` `a.b c` ``
-or `` `.config/` `` stays whole. Its pieces rejoin into the text exactly. A
+or `` `.config/` `` stays whole. A period after a known abbreviation ("e.g.",
+"i.e.", "vs.", "Dr.", "Mr.", "Mrs.") or before a lowercase word ("the U.S.
+team", "etc. and") doesn't end one. Its pieces rejoin into the text exactly. A
 splitter that cuts inside a code span leaves an odd backtick, and `Prose` then
 sets the rest of the passage as code.
+
+These rules are simple and fast, not a language model. For better sentence
+boundaries, pass a `SentenceSplitter` of your own, such as your renderer's
+import of `parse-english` or `Intl.Segmenter`: `sentenceTokens(text, splitter)`,
+`passageDiff(before, after, {sentenceSplitter})` or
+`<PassageDiff sentenceSplitter={splitter} />`. It returns the offsets where one
+sentence ends and the next starts, so the pieces always rejoin exactly; the SDK
+still drops a boundary inside a code span and keeps each sentence's trailing
+space with it, and throws a `RangeError` for an offset outside the passage. The
+[renderer SDK reference](../reference/renderer-sdk.md#sentencesplitter) has the
+contract and a `parse-english` example.
 
 Don't write a diff of your own. The kit's main entry (and the renderer SDK's
 `presentation` entry) has one alignment that every text diff here uses,

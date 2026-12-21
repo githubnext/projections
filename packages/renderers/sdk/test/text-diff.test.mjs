@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {ParseEnglish} from 'parse-english'
 import {
   alignedItems,
   alignSequences,
@@ -206,6 +207,77 @@ test('sentenceTokens spells its passage and never ends a sentence inside inline 
   }
 })
 
+/** The issue's cases (#1493): each passage, and the two sentences it reads as. */
+const abbreviated = [
+  ['Use a queue, e.g. Redis. Then retry.', ['Use a queue, e.g. Redis. ', 'Then retry.']],
+  ['Dr. Smith owns it. Mr. Jones reviews.', ['Dr. Smith owns it. ', 'Mr. Jones reviews.']],
+  ['Version 1.2 ships Monday. The U.S. team approves.', ['Version 1.2 ships Monday. ', 'The U.S. team approves.']],
+  ['Call `a.b()` first. Then `c`.', ['Call `a.b()` first. ', 'Then `c`.']],
+]
+
+test('sentenceTokens reads past known abbreviations and periods before a lowercase word', () => {
+  for (const [passage, sentences] of abbreviated) assert.deepEqual(sentenceTokens(passage), sentences)
+  assert.deepEqual(sentenceTokens('Mrs. Lee (i.e. the lead) signs off vs. the default. Done.'), [
+    'Mrs. Lee (i.e. the lead) signs off vs. the default. ',
+    'Done.',
+  ])
+  // "etc." can end a sentence: it does before a capital, and not before a lowercase word.
+  assert.deepEqual(sentenceTokens('Pick apples, pears, etc. Then go.'), ['Pick apples, pears, etc. ', 'Then go.'])
+  assert.deepEqual(sentenceTokens('Pick apples, pears, etc. and go.'), ['Pick apples, pears, etc. and go.'])
+  // A word that only ends like an abbreviation ends its sentence; a line break always does.
+  assert.deepEqual(sentenceTokens('Ask the editor. Then go.'), ['Ask the editor. ', 'Then go.'])
+  assert.deepEqual(sentenceTokens('See Dr.\nsmith later.'), ['See Dr.\n', 'smith later.'])
+  assert.deepEqual(sentenceTokens('Wait... then go.'), ['Wait... then go.'])
+})
+
+/** `parse-english` as a `SentenceSplitter`: the example in `SentenceSplitter`'s documentation. */
+const english = new ParseEnglish()
+function* englishSentences(text) {
+  for (const paragraph of english.parse(text).children) {
+    if (paragraph.type !== 'ParagraphNode') continue
+    for (const sentence of paragraph.children) {
+      const end = sentence.position?.end.offset
+      if (sentence.type === 'SentenceNode' && end !== undefined) yield end
+    }
+  }
+}
+
+test('sentenceTokens splits with a sentence splitter of your own, under its code-span and spacing rules', () => {
+  for (const [passage, sentences] of abbreviated) assert.deepEqual(sentenceTokens(passage, englishSentences), sentences)
+  // Intl.Segmenter gives each sentence's start (0 among them) and splits after "e.g.": the splitter decides.
+  const segmenter = new Intl.Segmenter('en', {granularity: 'sentence'})
+  const starts = text => Array.from(segmenter.segment(text), segment => segment.index)
+  assert.deepEqual(sentenceTokens('Use a queue, e.g. Redis. Then retry.', starts), ['Use a queue, e.g. ', 'Redis. ', 'Then retry.'])
+  // A boundary inside inline code is dropped, even where the splitter cuts there.
+  const coded = 'Call `a. B` now. Done.'
+  assert.ok(
+    starts(coded).some(offset => offset > 5 && offset < 10),
+    'Intl.Segmenter cuts inside the code span',
+  )
+  assert.deepEqual(sentenceTokens(coded, starts), ['Call `a. B` now. ', 'Done.'])
+  // A boundary before or in a run of space moves past it, so each sentence keeps the space after it; the ends of the
+  // passage, repeats and order don't matter.
+  assert.deepEqual(
+    sentenceTokens('One.  Two. Three.', () => [10, 4, 0, 5, 17, 4]),
+    ['One.  ', 'Two. ', 'Three.'],
+  )
+  assert.deepEqual(
+    sentenceTokens('One. Two.', () => []),
+    ['One. Two.'],
+  )
+  assert.deepEqual(sentenceTokens('', englishSentences), [])
+})
+
+test('sentenceTokens throws on a sentence splitter that breaks its contract, naming the offset', () => {
+  for (const offset of [-1, 1.5, Number.NaN, 10]) {
+    assert.throws(() => sentenceTokens('One. Two.', () => [offset]), {
+      name: 'RangeError',
+      message: `A sentence splitter returned ${String(offset)}: a boundary must be a whole number from 0 to the passage's length (9)`,
+    })
+  }
+  assert.throws(() => passageDiff('One. Two.', 'One. Three.', {sentenceSplitter: () => [-1]}), RangeError)
+})
+
 test("keptShare is the share of the longer side's words kept in order, punctuation aside", () => {
   assert.equal(keptShare('The cache holds orders.', 'The cache holds orders!'), 1)
   assert.equal(keptShare('The cache holds orders.', 'The cache holds every order.'), 3 / 5)
@@ -292,8 +364,27 @@ test('sentenceTokens of a long passage with many code spans stays fast', () => {
   // A long run of punctuation with no space after it is one sentence, found without backtracking.
   const dots = `Wait${'.'.repeat(64_000)}then go. On.`
   assert.deepEqual(sentenceTokens(dots), [`Wait${'.'.repeat(64_000)}then go. `, 'On.'])
-  assert.deepEqual(sentenceTokens('Really?! Yes... fine.'), ['Really?! ', 'Yes... ', 'fine.'])
+  assert.deepEqual(sentenceTokens('Really?! Yes... Fine.'), ['Really?! ', 'Yes... ', 'Fine.'])
   assert.ok(performance.now() - started < 1000, 'linear in the passage')
+})
+
+test('passageDiff splits its passages with the sentence splitter given', () => {
+  const before = 'Use a queue, e.g. Redis. Then retry.'
+  const after = 'Use a queue, e.g. Valkey. Then retry.'
+  // By default "e.g." doesn't end a sentence, so the changed sentence is drawn whole.
+  assert.deepEqual(passageDiff(before, after).hunks[0].parts[0], {
+    op: 'changed',
+    before: 'Use a queue, e.g. Redis. ',
+    after: 'Use a queue, e.g. Valkey. ',
+    rewrite: false,
+  })
+  // A splitter that ends one after every period cuts it in two, and only the second half changed.
+  const everyPeriod = text => Array.from(text.matchAll(/\. /gu), match => match.index + 1)
+  const [hunk] = passageDiff(before, after, {sentenceSplitter: everyPeriod}).hunks
+  assert.deepEqual(hunk.parts.slice(0, 2), [
+    {op: 'same', before: 'Use a queue, e.g. ', after: 'Use a queue, e.g. '},
+    {op: 'changed', before: 'Redis. ', after: 'Valkey. ', rewrite: true},
+  ])
 })
 
 test('passageDiff of the same passage has no hunks and counts every sentence', () => {

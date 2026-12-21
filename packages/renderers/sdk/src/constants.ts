@@ -237,6 +237,26 @@ export const passageContextSentences = 1
  * it, little of the old wording survives, and the old sentences, then the new ones, read better than an interleave.
  */
 export const passageRewriteShare = 0.5
+/**
+ * Abbreviations whose period never ends a sentence in `sentenceTokens`' default splitting, lowercase and without their
+ * last period: each is followed by more of its sentence (an example, a name, a figure). One that can also end a
+ * sentence, such as "etc.", isn't here: like any period, it ends one only when the next word isn't lowercase.
+ */
+export const sentenceAbbreviations: readonly string[] = [
+  'approx',
+  'cf',
+  'dr',
+  'e.g',
+  'fig',
+  'i.e',
+  'mr',
+  'mrs',
+  'ms',
+  'mx',
+  'prof',
+  'viz',
+  'vs',
+]
 
 // text-diff/word-diff.ts
 

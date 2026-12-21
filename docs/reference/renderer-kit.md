@@ -4846,7 +4846,8 @@ the part is kept with it (`InteractionOptions.partOf`).
 passageDiff(before: string, after: string, options?: PassageDiffOptions): PassageDiffResult
 ```
 
-Two versions of a passage of prose compared sentence by sentence (`sentenceTokens`, aligned by `alignSequences`):
+Two versions of a passage of prose compared sentence by sentence (`sentenceTokens`, with `sentenceSplitter` when
+given, aligned by `alignSequences`):
 each run of changed sentences whole, with `context` unchanged sentences on each side of it, in hunks; the unchanged
 sentences between and around them counted rather than drawn. Runs whose context would meet share a hunk, so no count
 is ever 0. Sentences compare without the space after them, so a sentence that only moved to the passage's end is the
@@ -4864,6 +4865,7 @@ How a passage diff reads: how much context it draws, and where a change becomes 
 |---|---|---|
 | `context` | `context?: number` | Unchanged sentences drawn on each side of a change, for context. Defaults to `passageContextSentences`. |
 | `rewriteShare` | `rewriteShare?: number` | The share of the longer side's words a change must keep (`keptShare`) to read word by word; below it, it is a rewrite. Defaults to `passageRewriteShare`. |
+| `sentenceSplitter` | `sentenceSplitter?: SentenceSplitter` | Splits each passage into sentences in place of `sentenceTokens`' own rules (a `SentenceSplitter`, such as your own import of `parse-english`). Code spans and the space after a sentence keep the SDK's rules either way. |
 
 ### `PassageDiffResult`
 
@@ -5861,15 +5863,58 @@ One part of a segment (`joinedRuns`): its text, and whether it is a run of separ
 | `joined` | `joined: boolean` | Whether it is a run of two or more separators, set whole. |
 | `text` | `text: string` | The part's text. |
 
+### `SentenceSplitter`
+
+```ts
+type SentenceSplitter = (text: string) => Iterable<number>
+```
+
+Splits a passage into sentences in place of `sentenceTokens`' own rules (`parse-english`, `Intl.Segmenter` or any
+splitter of your own): given the passage, it returns the offsets where one sentence ends and the next starts, as
+string indices (UTF-16 code units), from 0 to the passage's length. The ends of the passage (0 and its length) mean
+nothing, so a list of sentence starts or of sentence ends both work as they are, and order and repeats don't matter.
+
+The splitter marks boundaries rather than returning pieces, so the sentences always spell the passage exactly,
+whitespace included. The SDK then keeps its own rules: a boundary in a run of space moves past it, so each sentence
+keeps the space after it, and a boundary inside inline code (a backtick span, as `Prose` reads it) is dropped, so a
+splitter needn't know about code spans. Line breaks end a sentence only where the splitter says so. An offset that
+isn't a whole number from 0 to the passage's length breaks the contract, and `sentenceTokens` throws a `RangeError`
+naming it rather than drawing a passage cut wrongly. Pass the same function each time (one declared once, at module
+level), so `PassageDiff` doesn't compare its passages again on every render.
+
+With `parse-english` (a dependency of your renderer, not the SDK's), each sentence's end offset is a boundary:
+
+```ts
+import {ParseEnglish} from 'parse-english'
+import type {SentenceSplitter} from '@githubnext/projections-sdk/renderer'
+
+const english = new ParseEnglish()
+
+export const englishSentences: SentenceSplitter = function* (text) {
+  for (const paragraph of english.parse(text).children) {
+    if (paragraph.type !== 'ParagraphNode') continue
+    for (const sentence of paragraph.children) {
+      const end = sentence.position?.end.offset
+      if (sentence.type === 'SentenceNode' && end !== undefined) yield end
+    }
+  }
+}
+```
+
+Then `<PassageDiff before={was} after={now} sentenceSplitter={englishSentences} />`. With `Intl.Segmenter`, each
+segment's start is one: `` text => Array.from(segmenter.segment(text), segment => segment.index) ``.
+
 ### `sentenceTokens`
 
 ```ts
-sentenceTokens(text: string): Array<string>
+sentenceTokens(text: string, splitter?: SentenceSplitter): Array<string>
 ```
 
-Splits a passage of prose into its sentences, each with the space after it, so they spell the passage: a sentence
-ends after `.`, `!` or `?` and a space, or at a line break, never inside inline code (a backtick span, as `Prose`
-reads it), so `` `a.b` `` stays one sentence's.
+Splits a passage of prose into its sentences, each with the space after it, so they spell the passage, never ending
+one inside inline code (a backtick span, as `Prose` reads it), so `` `a.b` `` stays one sentence's. By default a
+sentence ends at a line break, or after `.`, `!` or `?` and a space, except a period before a lowercase word (as in
+"the U.S. team" or "etc. and") or after a known abbreviation ("e.g.", "i.e.", "vs.", "Dr.", "Mr.", "Mrs."). A
+`splitter` (`SentenceSplitter`) decides the boundaries instead, under the same code-span and spacing rules.
 
 ### `settle`
 
@@ -8709,7 +8754,7 @@ rest. Renders nothing when everything is shown.
 ### `PassageDiff`
 
 ```ts
-PassageDiff({ before, after, context, emphasis, paint }: { after: string; before?: string | undefined; context?: number; emphasis?: number; paint?: boolean }): Element
+PassageDiff({ before, after, context, emphasis, paint, sentenceSplitter }: { after: string; before?: string | undefined; context?: number; emphasis?: number; paint?: boolean; sentenceSplitter?: SentenceSplitter | undefined }): Element
 ```
 
 A long prose passage that changed, drawn where it changed (the SDK's `passageDiff`), as one paragraph: each run of
@@ -8718,9 +8763,10 @@ unchanged sentences around them counted in the flow ("… 4 sentences unchanged 
 reads with its context word by word, the edit compared on its own so its context is never marked
 (`proseDiffPieces`); a rewrite, where under half of the words survive, as the old sentences struck through, then the
 new ones, rather than interleaved. Everything runs inline, one space apart, with no line break the passage doesn't
-have. A sentence never ends inside inline code. A held pane draws its own revision's sentences in the same
-paragraph. Without `before`, or when nothing changed, it is the passage as `Prose`. For a short passage, where every
-sentence fits, use `ProseDiff`.
+have. A sentence never ends inside inline code; `sentenceSplitter` splits sentences your own way (the SDK's
+`SentenceSplitter`, such as your own import of `parse-english`). A held pane draws its own revision's sentences in
+the same paragraph. Without `before`, or when nothing changed, it is the passage as `Prose`. For a short passage,
+where every sentence fits, use `ProseDiff`.
 
 ### `PillItem`
 

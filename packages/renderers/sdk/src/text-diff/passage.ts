@@ -2,7 +2,7 @@
 // sentences shown whole with a little unchanged context around them and the rest counted, so a long passage that
 // changed in one place reads as that place. A light edit reads word by word; a rewrite, where little of the old wording
 // survives, as the old sentences, then the new ones.
-import {passageContextSentences, passageRewriteShare} from '../constants.js'
+import {passageContextSentences, passageRewriteShare, sentenceAbbreviations} from '../constants.js'
 import {alignSequences} from './align.js'
 import {wordTokens} from './tokens.js'
 
@@ -13,8 +13,57 @@ import {wordTokens} from './tokens.js'
  * the search backtrack.
  */
 const sentenceEnd = /[.!?]["'”’)\]]*\s+|[\r\n]\s*/gu
+/** A line break, which always ends a sentence in the default splitting. */
+const lineBreak = /[\r\n]/u
+/** A lowercase letter: a period before one ends no sentence (after "U.S." or "etc.", say, or an ellipsis). */
+const lowercase = /\p{Ll}/u
+/** What an abbreviation is spelled with: letters, and the periods inside it ("e.g"). */
+const abbreviationCharacter = /[\p{L}.]/u
+/** Space a splitter's boundary moves past, so a sentence keeps the space after it. */
+const space = /\s/u
+const abbreviations = new Set(sentenceAbbreviations)
+/** The longest abbreviation, so looking back for one stays a bounded step. */
+const abbreviationLength = Math.max(...sentenceAbbreviations.map(abbreviation => abbreviation.length))
 /** A word: a token with a letter or a digit, so spaces and punctuation don't count towards what a passage keeps. */
 const wordCharacter = /[\p{L}\p{N}]/u
+
+/**
+ * Splits a passage into sentences in place of `sentenceTokens`' own rules (`parse-english`, `Intl.Segmenter` or any
+ * splitter of your own): given the passage, it returns the offsets where one sentence ends and the next starts, as
+ * string indices (UTF-16 code units), from 0 to the passage's length. The ends of the passage (0 and its length) mean
+ * nothing, so a list of sentence starts or of sentence ends both work as they are, and order and repeats don't matter.
+ *
+ * The splitter marks boundaries rather than returning pieces, so the sentences always spell the passage exactly,
+ * whitespace included. The SDK then keeps its own rules: a boundary in a run of space moves past it, so each sentence
+ * keeps the space after it, and a boundary inside inline code (a backtick span, as `Prose` reads it) is dropped, so a
+ * splitter needn't know about code spans. Line breaks end a sentence only where the splitter says so. An offset that
+ * isn't a whole number from 0 to the passage's length breaks the contract, and `sentenceTokens` throws a `RangeError`
+ * naming it rather than drawing a passage cut wrongly. Pass the same function each time (one declared once, at module
+ * level), so `PassageDiff` doesn't compare its passages again on every render.
+ *
+ * With `parse-english` (a dependency of your renderer, not the SDK's), each sentence's end offset is a boundary:
+ *
+ * ```ts
+ * import {ParseEnglish} from 'parse-english'
+ * import type {SentenceSplitter} from '@githubnext/projections-sdk/renderer'
+ *
+ * const english = new ParseEnglish()
+ *
+ * export const englishSentences: SentenceSplitter = function* (text) {
+ *   for (const paragraph of english.parse(text).children) {
+ *     if (paragraph.type !== 'ParagraphNode') continue
+ *     for (const sentence of paragraph.children) {
+ *       const end = sentence.position?.end.offset
+ *       if (sentence.type === 'SentenceNode' && end !== undefined) yield end
+ *     }
+ *   }
+ * }
+ * ```
+ *
+ * Then `<PassageDiff before={was} after={now} sentenceSplitter={englishSentences} />`. With `Intl.Segmenter`, each
+ * segment's start is one: `` text => Array.from(segmenter.segment(text), segment => segment.index) ``.
+ */
+export type SentenceSplitter = (text: string) => Iterable<number>
 
 /**
  * The stretches of a passage that are inline code, as `[start, end)` offsets of their backticks: protocol prose's
@@ -36,14 +85,54 @@ function codeStretches(text: string): [number, number][] {
   return stretches
 }
 
+/** Whether the period (or other mark) a `sentenceEnd` match starts with ends a sentence, by the default rules. */
+function endsSentence(text: string, match: RegExpExecArray, end: number): boolean {
+  if (lineBreak.test(match[0]) || text.charAt(match.index) !== '.') return true
+  if (lowercase.test(text.charAt(end))) return false
+  let start = match.index
+  while (start > match.index - abbreviationLength - 1 && abbreviationCharacter.test(text.charAt(start - 1))) start--
+  if (abbreviationCharacter.test(text.charAt(start - 1))) return true
+  return !abbreviations.has(text.slice(start, match.index).toLowerCase())
+}
+
+/** The default splitting's sentence ends, in order: each after its mark or line break and the space after it. */
+function* defaultEnds(text: string): Generator<number> {
+  for (const match of text.matchAll(sentenceEnd)) {
+    const end = match.index + match[0].length
+    if (endsSentence(text, match, end)) yield end
+  }
+}
+
+/** A splitter's boundaries as sentence ends, in order, each moved past any space it is in; throws on a bad offset. */
+function splitterEnds(text: string, splitter: SentenceSplitter): number[] {
+  const offsets = [...splitter(text)]
+  for (const offset of offsets) {
+    if (!Number.isInteger(offset) || offset < 0 || offset > text.length) {
+      throw new RangeError(
+        `A sentence splitter returned ${String(offset)}: a boundary must be a whole number from 0 to the passage's length (${String(text.length)})`,
+      )
+    }
+  }
+  offsets.sort((a, b) => a - b)
+  // Sorted, an offset before the last end moved lies in the same run of space, so each character is passed once.
+  let end = 0
+  return offsets.map(offset => {
+    end = Math.max(offset, end)
+    while (end < text.length && space.test(text.charAt(end))) end++
+    return end
+  })
+}
+
 /**
- * Splits a passage of prose into its sentences, each with the space after it, so they spell the passage: a sentence
- * ends after `.`, `!` or `?` and a space, or at a line break, never inside inline code (a backtick span, as `Prose`
- * reads it), so `` `a.b` `` stays one sentence's.
+ * Splits a passage of prose into its sentences, each with the space after it, so they spell the passage, never ending
+ * one inside inline code (a backtick span, as `Prose` reads it), so `` `a.b` `` stays one sentence's. By default a
+ * sentence ends at a line break, or after `.`, `!` or `?` and a space, except a period before a lowercase word (as in
+ * "the U.S. team" or "etc. and") or after a known abbreviation ("e.g.", "i.e.", "vs.", "Dr.", "Mr.", "Mrs."). A
+ * `splitter` (`SentenceSplitter`) decides the boundaries instead, under the same code-span and spacing rules.
  */
-export function sentenceTokens(text: string): string[] {
+export function sentenceTokens(text: string, splitter?: SentenceSplitter): string[] {
   const code = codeStretches(text)
-  // The code stretches and the ends found are both in order, so one cursor walks the stretches once.
+  // The code stretches and the ends are both in order, so one cursor walks the stretches once.
   let next = 0
   const inCode = (offset: number) => {
     while ((code[next]?.[1] ?? Infinity) <= offset) next++
@@ -52,9 +141,8 @@ export function sentenceTokens(text: string): string[] {
   }
   const sentences: string[] = []
   let start = 0
-  for (const match of text.matchAll(sentenceEnd)) {
-    const end = match.index + match[0].length
-    if (inCode(match.index)) continue
+  for (const end of splitter ? splitterEnds(text, splitter) : defaultEnds(text)) {
+    if (end <= start || end >= text.length || inCode(end)) continue
     sentences.push(text.slice(start, end))
     start = end
   }
@@ -125,13 +213,19 @@ export interface PassageDiffOptions {
    * rewrite. Defaults to `passageRewriteShare`.
    */
   rewriteShare?: number
+  /**
+   * Splits each passage into sentences in place of `sentenceTokens`' own rules (a `SentenceSplitter`, such as your own
+   * import of `parse-english`). Code spans and the space after a sentence keep the SDK's rules either way.
+   */
+  sentenceSplitter?: SentenceSplitter
 }
 
 /** A run of aligned sentences: one both versions keep, or a stretch of changes, the sentences removed and added. */
 type Stretch = {same: {before: string; after: string}} | {removed: string[]; added: string[]}
 
 /**
- * Two versions of a passage of prose compared sentence by sentence (`sentenceTokens`, aligned by `alignSequences`):
+ * Two versions of a passage of prose compared sentence by sentence (`sentenceTokens`, with `sentenceSplitter` when
+ * given, aligned by `alignSequences`):
  * each run of changed sentences whole, with `context` unchanged sentences on each side of it, in hunks; the unchanged
  * sentences between and around them counted rather than drawn. Runs whose context would meet share a hunk, so no count
  * is ever 0. Sentences compare without the space after them, so a sentence that only moved to the passage's end is the
@@ -140,8 +234,8 @@ type Stretch = {same: {before: string; after: string}} | {removed: string[]; add
 export function passageDiff(before: string, after: string, options: PassageDiffOptions = {}): PassageDiffResult {
   const context = options.context ?? passageContextSentences
   const rewriteShare = options.rewriteShare ?? passageRewriteShare
-  const a = sentenceTokens(before)
-  const b = sentenceTokens(after)
+  const a = sentenceTokens(before, options.sentenceSplitter)
+  const b = sentenceTokens(after, options.sentenceSplitter)
   const stretches: Stretch[] = []
   for (const step of alignSequences(a, b, sentence => sentence.trim(), {trim: true}).steps) {
     if (step.op === 'same') {

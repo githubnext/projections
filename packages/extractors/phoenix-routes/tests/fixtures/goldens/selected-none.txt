@@ -1,1 +1,1 @@
-inputs.router must name at least one router file
+inputs.router doesn't name router files: name each router to read, such as lib/shop_web/router.ex, or leave it out to find them. First: inputs.router must name at least one router file

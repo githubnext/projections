@@ -36,6 +36,7 @@
 
 mod build;
 mod extract;
+mod failure;
 mod mapper;
 mod pipeline;
 mod resource;
@@ -45,10 +46,13 @@ pub use build::{entities as route_entities, signature};
 pub use extract::{EXTRACTOR, Evaluated, LIMITATIONS, RoutesFile, Routing, api_only, application_root, extract, main};
 pub use mapper::{Dsl, Mapper, Method, Options, Route, Scope, Unresolved};
 pub use pipeline::{Pipeline, Routings, STAGE_ENTITIES, STAGE_EVALUATE, STAGE_FILES, Stage, defaults};
-pub use projections_extractor_ruby_support::{Arg, Block, Call, Expr, Kind, Stmt, inflect::Inflections, parse};
+pub use projections_extractor_ruby_support::{Arg, Block, Call, Expr, Kind, Stmt, SyntaxError, inflect::Inflections, parse};
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use std::rc::Rc;
+
+/// What a routes file, or one it draws, that doesn't parse fails with.
+const UNPARSED: &str = "A routes file doesn't parse as Ruby: fix it, or report it if Ruby runs it";
 
 /// Reads a repository-relative file, `None` when it doesn't exist.
 pub type Read<'a> = dyn Fn(&str) -> Result<Option<String>> + 'a;
@@ -101,10 +105,13 @@ fn draw_blocks(statements: &[Stmt]) -> Vec<&[Stmt]> {
 
 /// The routes, unresolved declarations and constrained scopes of one application, evaluated with `dsl`.
 pub fn evaluate_scoped(application: &Application, dsl: &Dsl) -> Result<Scoped> {
-    let statements = parse(application.source, application.path)?;
+    let statements = parse(application.source, application.path).map_err(|error| failure::unparsed(UNPARSED, application.path, error))?;
     let blocks = draw_blocks(&statements);
     if blocks.is_empty() {
-        bail!("{} has no routes.draw block; it isn't a Rails routes file", application.path);
+        return Err(projections_extractor_sdk::fail(
+            "A routes file has no routes.draw block: name the routes files to read with inputs.routes",
+            Some(projections_extractor_sdk::Diagnostic::new("it isn't a Rails routes file").at(application.path, None)),
+        ));
     }
     let directory = application.path.rsplit_once('/').map_or("", |(d, _)| d);
     let load = |name: &str| -> Result<Option<(String, Vec<Stmt>)>> {
@@ -115,7 +122,7 @@ pub fn evaluate_scoped(application: &Application, dsl: &Dsl) -> Result<Scoped> {
         };
         match (application.read)(&path)? {
             Some(source) => {
-                let statements = parse(&source, &path)?;
+                let statements = parse(&source, &path).map_err(|error| failure::unparsed(UNPARSED, &path, error))?;
                 Ok(Some((path, statements)))
             }
             None => Ok(None),

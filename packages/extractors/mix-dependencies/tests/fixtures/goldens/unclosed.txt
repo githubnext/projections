@@ -1,1 +1,1 @@
-Cannot read mix.lock: line 3: expected `}`
+The lockfile isn't one Mix writes: fix it, or run mix deps.get to rewrite it. First: mix.lock:3: expected `}`

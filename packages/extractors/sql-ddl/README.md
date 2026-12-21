@@ -49,9 +49,11 @@ Each part is public and typed, and usable without the others:
   between them, so an expression is kept as written), its `comments`
   (`leading()` are those on the lines above it), its `kind()`
   (`CREATE FUNCTION`) and sqlparser's tree in `ast`, `None` when the parser
-  doesn't read all of it. `Dialect::detect(sources)` chooses a dialect by the
-  syntax only one writes, and says when that's an assumption; `Dialect::of_dump`
-  by what pg_dump, mysqldump and sqlite3 write.
+  doesn't read all of it; text the tokenizer can't read (an unclosed string or
+  comment) fails with a `SyntaxError` naming the file and line.
+  `Dialect::detect(sources)` chooses a dialect by the syntax only one writes,
+  and says when that's an assumption; `Dialect::of_dump` by what pg_dump,
+  mysqldump and sqlite3 write.
 - **Order**: a `Layout` (`Flyway`, `GolangMigrate`, `Dbmate`, `Goose`,
   `Liquibase`, `Atlas`, `DbUp`, `Reylo`, `Numbered`) orders a directory's files
   as its tool runs them (`order(files)`, which fails only on a Reylo lock it

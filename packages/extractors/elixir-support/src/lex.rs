@@ -3,7 +3,7 @@
 //! operators and brackets. Comments are dropped; newlines are kept, since
 //! they end statements.
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Tok {
@@ -103,7 +103,7 @@ impl<'a> Lexer<'a> {
     }
 
     fn error(&self, line: usize, message: &str) -> anyhow::Error {
-        anyhow::anyhow!("{}:{line}: {message}", self.path)
+        crate::SyntaxError::at(self.path, line, message)
     }
 
     fn number(&mut self) -> Tok {
@@ -272,7 +272,7 @@ impl<'a> Lexer<'a> {
                 return Ok(Tok::Op((*op).to_owned()));
             }
         }
-        bail!("{}:{line}: unexpected character {c:?}", self.path)
+        Err(crate::SyntaxError::at(self.path, line, format!("unexpected character {c:?}")))
     }
 }
 

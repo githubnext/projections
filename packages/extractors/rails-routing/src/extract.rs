@@ -4,9 +4,9 @@ use crate::build;
 use crate::mapper::{Dsl, Route, Scope, Unresolved};
 use crate::pipeline::Pipeline;
 use crate::{Application, evaluate_scoped};
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use projections_extractor_ruby_support::{inflect::Inflections, parse};
-use projections_extractor_sdk::{Context, strings};
+use projections_extractor_sdk::{Context, Diagnostic, fail, strings};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 use std::rc::Rc;
@@ -110,9 +110,15 @@ impl<'c> Routing<'c> {
     /// The routes files to read: those `inputs.routes` selects that the revision has, or every application's.
     fn routes_files(&self) -> Result<Vec<String>> {
         let (cx, definition) = (self.cx, self.cx.definition());
+        let invalid = |error: &anyhow::Error| {
+            fail(
+                "inputs.routes doesn't name routes files: name each routes file to read, such as config/routes.rb, or leave it out to find them",
+                Some(Diagnostic::new(format!("{error:#}"))),
+            )
+        };
         let selected = match definition["inputs"].get("routes") {
             Some(Value::String(path)) => vec![path.clone()],
-            Some(value) => strings(value, "inputs.routes")?,
+            Some(value) => strings(value, "inputs.routes").map_err(|error| invalid(&error))?,
             None => {
                 let found: Vec<String> = cx
                     .files()?
@@ -125,7 +131,9 @@ impl<'c> Routing<'c> {
                 return Ok(found);
             }
         };
-        ensure!(!selected.is_empty(), "inputs.routes must name at least one routes file");
+        if selected.is_empty() {
+            return Err(invalid(&anyhow::anyhow!("inputs.routes must name at least one routes file")));
+        }
         let mut present = Vec::new();
         for path in selected {
             // A revision before the routes file existed has no routes.
@@ -141,11 +149,25 @@ impl<'c> Routing<'c> {
     fn inflections(&self, root: &str) -> Result<Inflections> {
         let mut inflections = Inflections::default();
         let initializer = match self.cx.definition()["inputs"].get("inflections") {
-            Some(value) => projections_extractor_sdk::text(value, "inputs.inflections")?.to_owned(),
+            Some(value) => projections_extractor_sdk::text(value, "inputs.inflections")
+                .map_err(|error| {
+                    fail(
+                        "inputs.inflections isn't a file's path: set it to the inflections initializer's, such as config/initializers/inflections.rb",
+                        Some(Diagnostic::new(format!("{error:#}"))),
+                    )
+                })?
+                .to_owned(),
             None => format!("{root}config/initializers/inflections.rb"),
         };
         if let Some(source) = self.read(&initializer)? {
-            inflections.read(&parse(&source, &initializer)?);
+            let statements = parse(&source, &initializer).map_err(|error| {
+                crate::failure::unparsed(
+                    "The inflections initializer doesn't parse as Ruby: fix it, or report it if Ruby runs it",
+                    &initializer,
+                    error,
+                )
+            })?;
+            inflections.read(&statements);
             for rule in &inflections.unread {
                 self.cx.diagnose(&format!("{initializer}: inflection rule not read: {rule}"));
             }
@@ -253,9 +275,7 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]). An extension's `main` is `main(defaults()` with stages of its own`)`.
 pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 #[cfg(test)]

@@ -1,1 +1,1 @@
-inputs.paths must name at least one directory or file
+inputs.paths doesn't name directories or files: name those to read schemas from, or leave it out to read every lib directory. First: inputs.paths must name at least one directory or file

@@ -1,7 +1,7 @@
 //! What sql-schema reads: migrations replayed in order, statements it can't read listed and bounded, and each layout
 //! and dialect it knows.
 
-use projections_extractor_sdk::{normalize_extraction, repository_files, testing};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, normalize_extraction, repository_files, testing};
 use projections_extractor_sql_ddl::{self as ddl, Dialect, Rules, Script, apply};
 use projections_extractor_sql_schema::collect;
 use serde_json::{Map, Value, json};
@@ -264,21 +264,25 @@ fn a_reylo_lock_s_problems_cite_its_entries_by_number_never_its_values() {
         json!([{"source": "reylo/reylo.lock", "reason": "entry 3 of its migrations repeats entry 1"}])
     );
     // A lock it can't read fails, saying where without repeating what the file holds.
-    for (name, expected, value) in [
+    for (name, summary, first, value) in [
         (
             "journal/draft-version",
-            "reylo/reylo.lock is a lock of a version Projections doesn't read (it reads 1 to 2); set inputs.schema to read the schema file instead",
+            "This extractor doesn't read this version of Reylo Migrate's lock: set inputs.schema to read the schema file instead",
+            "a lock of a version Projections doesn't read (it reads 1 to 2)",
             "draft",
         ),
         (
             "journal/unnamed-entry",
-            "entry 2 of reylo/reylo.lock's migrations has no name",
+            "Reylo Migrate's lock can't be read: fix it, or set inputs.schema to read the schema file instead",
+            "entry 2 of its migrations has no name",
             "sample",
         ),
     ] {
-        let failure = format!("{:#}", fixture(name, json!({})).unwrap_err());
-        assert!(failure.contains(expected), "{name}: {failure}");
-        assert!(!failure.contains(value), "{name}: {failure}");
+        let error = fixture(name, json!({})).unwrap_err();
+        let failed = Failed::summarized(&error, Summaries::Sdk);
+        assert_eq!(failed.summary, summary, "{name}");
+        assert_eq!(failed.first, Some(Diagnostic::new(first).at("reylo/reylo.lock", None)), "{name}");
+        assert!(!format!("{error:#}").contains(value), "{name}: {error:#}");
     }
 }
 

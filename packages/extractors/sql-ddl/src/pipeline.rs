@@ -2,8 +2,7 @@
 //! extension is the defaults with stages of its own put before or after a named one, or one replaced.
 
 use crate::{Apply, Database, Dialect, Layout, Options};
-use anyhow::bail;
-use projections_extractor_sdk::pipeline;
+use projections_extractor_sdk::{Failed, Summaries, pipeline};
 
 /// Finds the schema files and migrations and puts them in the order they run ([`Database::read_files`]).
 pub const STAGE_FILES: &str = "sql-schema/files";
@@ -52,10 +51,10 @@ pub fn apply_stage(exclude: Vec<String>, apply: Apply) -> Stage {
     // A failure is the stage's, when it runs.
     let rules = crate::options::exclusions(&exclude)
         .map(|excluded| rules.excluding(excluded))
-        .map_err(|error| format!("{error:#}"));
+        .map_err(|error| Failed::summarized(&error, Summaries::Sdk));
     Stage::new(STAGE_APPLY, move |database| match &rules {
         Ok(rules) => database.apply(rules, &handlers),
-        Err(error) => bail!("{error}"),
+        Err(failed) => Err(failed.clone().into()),
     })
 }
 

@@ -37,6 +37,7 @@
 //! ```
 
 mod build;
+mod failure;
 mod options;
 pub mod pipeline;
 mod router;
@@ -44,14 +45,14 @@ mod router;
 pub use build::{entities, signature};
 pub use options::{Options, options};
 pub use pipeline::{Routings, STAGE_ENTITIES, STAGE_EVALUATE, STAGE_FILES, Stage, defaults, entities_stage, evaluate, files};
-pub use projections_extractor_elixir_support::{Arg, Block, Call, Expr, Kind, parse};
+pub use projections_extractor_elixir_support::{Arg, Block, Call, Expr, Kind, SyntaxError, parse};
 pub use router::{
     Dsl, Evaluator, Invocation, LiveSession, Macro, Pipeline, Route, Router, Scope, Target, Unresolved, resource_name, routers,
     routers_with, underscore,
 };
 
 use anyhow::{Result, bail};
-use projections_extractor_sdk::Context;
+use projections_extractor_sdk::{Context, Diagnostic, fail};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -119,11 +120,21 @@ pub fn read(path: &str, source: &str) -> Result<Vec<Router>> {
     read_with(path, source, &Dsl::phoenix())
 }
 
-/// The routers a file defines, evaluated with `dsl`; an error when it defines none.
+/// The routers a file defines, evaluated with `dsl`; a failure when it doesn't parse or defines none.
 pub fn read_with(path: &str, source: &str, dsl: &Dsl) -> Result<Vec<Router>> {
-    let found = routers_with(&parse(source, path)?, path, dsl);
+    let statements = parse(source, path).map_err(|error| {
+        let summary = "A router file doesn't parse as Elixir: fix it, or report it if Elixir compiles it";
+        match error.downcast_ref::<SyntaxError>() {
+            Some(syntax) => fail(summary, Some(Diagnostic::new(&syntax.message).at(path, Some(syntax.line as u64)))),
+            None => failure::failing(summary, Some(path), error),
+        }
+    })?;
+    let found = routers_with(&statements, path, dsl);
     if found.is_empty() {
-        bail!("{path} defines no Phoenix router: no module in it uses Phoenix.Router (or `use MyAppWeb, :router`)");
+        return Err(fail(
+            "A router file defines no Phoenix router: name the routers to read with inputs.router",
+            Some(Diagnostic::new("no module in it uses Phoenix.Router (or `use MyAppWeb, :router`)").at(path, None)),
+        ));
     }
     Ok(found)
 }
@@ -287,7 +298,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> pipeline::Pipelin
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> pipeline::Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

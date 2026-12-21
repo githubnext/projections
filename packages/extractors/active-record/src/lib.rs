@@ -42,6 +42,7 @@
 //! ```
 
 mod build;
+mod failure;
 mod options;
 mod pipeline;
 mod read;
@@ -57,8 +58,8 @@ pub use read::{
     create_enum, create_table, create_view, enable_extension, foreign_key, read,
 };
 
-use anyhow::{Result, bail};
-use projections_extractor_sdk::{Context, database_extraction, pre_exported_schema};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, database_extraction, fail, pre_exported_schema};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -205,10 +206,10 @@ pub fn schema_files(cx: &Context, files: &[String], selected: Option<&[String]>)
                         }
                     })
                     .collect();
-                bail!(
-                    "The repository has more than one Rails application ({}); select one with inputs.schema",
-                    roots.join(", ")
-                );
+                return Err(fail(
+                    "The repository has more than one Rails application: select one's schema with inputs.schema",
+                    Some(Diagnostic::new(format!("The applications' schemas are {}", roots.join(", ")))),
+                ));
             }
             return kept(cx, files, found);
         }
@@ -241,15 +242,32 @@ pub fn inflections(cx: &Context, files: &[String], schemas: &[String], named: Op
     let Some(path) = path.filter(|p| cx.input_exists(p).unwrap_or(false)) else {
         return Ok((inflections, None));
     };
-    inflections.read(&parse(&cx.read_source(&path)?, &path)?);
+    let statements = parse(&cx.read_source(&path)?, &path).map_err(|error| {
+        failure::unparsed(
+            "The inflections initializer doesn't parse as Ruby: fix it, or report it if Ruby runs it",
+            &path,
+            error,
+        )
+    })?;
+    inflections.read(&statements);
     Ok((inflections, Some(path)))
 }
 
 /// Reads a schema file's `source`, by its `path`'s format: SQL with sqlparser, Ruby with `dsl`.
 pub fn read_schema(path: &str, source: &str, inflections: &Inflections, dsl: &Dsl) -> Result<Schema> {
     match is_sql(path) {
-        true => sql::read(source, path),
-        false => read::read(&parse(source, path)?, path, inflections, dsl),
+        true => sql::read(source, path).map_err(|error| {
+            failure::unparsed(
+                "A structure.sql doesn't parse as SQL: fix it, or dump the schema again",
+                path,
+                error,
+            )
+        }),
+        false => {
+            let statements = parse(source, path)
+                .map_err(|error| failure::unparsed("A schema file doesn't parse as Ruby: fix it, or dump the schema again", path, error))?;
+            read::read(&statements, path, inflections, dsl)
+        }
     }
 }
 
@@ -444,7 +462,13 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
     let pipeline = compose(&options);
     pipeline.check()?;
     if options.snapshot.is_some() {
-        return pre_exported_schema(cx, cx.definition());
+        return pre_exported_schema(cx, cx.definition()).map_err(|error| {
+            failure::failing(
+                "The snapshot inputs.snapshot names isn't a database extraction: export it again",
+                None,
+                error,
+            )
+        });
     }
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -456,5 +480,5 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

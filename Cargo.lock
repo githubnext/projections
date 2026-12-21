@@ -2090,7 +2090,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-kubernetes-rendering"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",

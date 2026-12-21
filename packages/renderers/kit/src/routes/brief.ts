@@ -66,6 +66,35 @@ export function briefFitting(shift: number, room: number): BriefShape | undefine
 }
 
 /**
+ * Where along a band from `low` to `high` a brief S shifting `shift` is centred, given the `middle` a track asks for:
+ * moved toward the band's centre only as far as keeps room for bends of `routeRadius` either side, so a track never
+ * tightens its bends. `middle` itself where the band is too short for them anyway, or for a shift that isn't brief.
+ */
+export function briefMiddle(shift: number, low: number, high: number, middle: number): number {
+  if (!isBriefShift(shift)) return middle
+  const half = briefShape(shift).extent / 2
+  if (high - low < 2 * half) return middle
+  return Math.max(low + half, Math.min(high - half, middle))
+}
+
+/**
+ * The largest sideways shift a brief S with bends of `routeRadius` makes within `room` along the route (`briefShape`):
+ * any shift once `room` holds two quarter turns.
+ */
+export function briefHeldShift(room: number): number {
+  if (room >= 2 * routeRadius) return Infinity
+  // A larger shift reaches further along, so halve the interval between none and two full turns' worth.
+  let low = 0,
+    high = 2 * routeRadius
+  for (let step = 0; step < briefFitSteps; step++) {
+    const middle = (low + high) / 2
+    if (briefShape(middle).extent <= room) low = middle
+    else high = middle
+  }
+  return low
+}
+
+/**
  * The brief S `shape` as cubics from `from`, leaving and arriving along `axis` (a unit vector) and shifting toward
  * `side` (a unit vector square to it): a bend, the slant, and a bend back, each bend a circular arc.
  */

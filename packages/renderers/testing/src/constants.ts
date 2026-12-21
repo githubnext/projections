@@ -556,6 +556,11 @@ export const motionBetween = {from: 0.05, to: 0.95} as const
  */
 export const motionJumpMs = 200
 /**
+ * The most an item's opacity (its own times its ancestors') may be drawn at and count as fading, in or out: an item
+ * that fades out where it was and back in where it goes, drawn in no frame between, is drawn again rather than moved.
+ */
+export const motionFadingOpacity = 0.99
+/**
  * How long a scope switch is watched at least once the new scope is drawn, ms: the longest the kit's view change takes
  * (its `viewChangeLongestMs`, a second) and time for a renderer to start it; then until it rests (`motionStill`).
  */

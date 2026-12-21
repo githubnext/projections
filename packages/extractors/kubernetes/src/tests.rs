@@ -1,8 +1,13 @@
-use crate::{Manifest, defaults, extract, in_chart_templates};
+use crate::{Manifest, Options, defaults, extract, in_chart_templates};
 use serde_json::{Value, json};
 
 fn read(text: &str, namespace: Option<&str>) -> (Value, Vec<String>) {
-    extract(&[Manifest::selected("a.yaml", text.to_owned())], namespace, defaults()).unwrap()
+    extract(
+        &[Manifest::selected("a.yaml", text.to_owned())],
+        namespace,
+        defaults(&Options::default()),
+    )
+    .unwrap()
 }
 
 fn ids(extraction: &Value) -> Vec<&str> {
@@ -199,14 +204,24 @@ fn a_selected_file_that_isnt_yaml_is_skipped_and_rendered_manifests_must_be() {
     assert_eq!(skipped, ["`a.yaml`, which isn't valid YAML; it looks like a template"]);
     let limitations = extraction["metadata"]["limitations"].to_string();
     assert!(limitations.contains("Skipped `a.yaml`"), "{limitations}");
-    let error = extract(&[Manifest::rendered("prod.yaml", template.to_owned())], None, defaults()).unwrap_err();
+    let error = extract(
+        &[Manifest::rendered("prod.yaml", template.to_owned())],
+        None,
+        defaults(&Options::default()),
+    )
+    .unwrap_err();
     assert!(error.to_string().contains("render it first"), "{error:#}");
 }
 
 #[test]
 fn a_failure_to_parse_says_where_and_never_quotes_the_manifest() {
     let secret = "apiVersion: v1\nkind: Secret\nmetadata: {name: db}\nstringData: {password: !!bool hunter2}\n";
-    let error = extract(&[Manifest::rendered("prod.yaml", secret.to_owned())], None, defaults()).unwrap_err();
+    let error = extract(
+        &[Manifest::rendered("prod.yaml", secret.to_owned())],
+        None,
+        defaults(&Options::default()),
+    )
+    .unwrap_err();
     let error = format!("{error:#} {error:?}");
     assert!(error.contains("prod.yaml isn't valid YAML at line 4 column "), "{error}");
     assert!(!error.contains("hunter2"), "{error}");

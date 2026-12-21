@@ -30,7 +30,6 @@ definitions into [`packages/schemas/schemas/extractor-request/v0.json`](../../..
 | `capabilities` | object | Yes | Whether the run is trusted and may use the network. |
 | `capabilities.trusted` | boolean | Yes | Whether the run is trusted (`--trust`). |
 | `capabilities.network` | boolean | Yes | Whether the run may use the network. |
-| `upstream` | map of [Projections extraction](extraction.md) |  | The normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition gives them. Present only when it declares some. |
 | `generations` | object |  | Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates. |
 | `generations.file` | string | Yes | A read-only JSON Lines snapshot of the generation store: one `{"path", "basis", "value"}` per line, keyed by a generated declaration's `path` and its basis digest. At least 1 character. |
 | `cache` | object |  | A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under container isolation. |

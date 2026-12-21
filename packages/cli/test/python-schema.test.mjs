@@ -33,7 +33,7 @@ test('the Python module types the protocol and its domain kinds', {skip: python 
   })
   assert.equal(run.status, 0, run.stderr)
   assert.deepEqual(JSON.parse(run.stdout), {
-    entity: ['confidence', 'data', 'evidence', 'id', 'kind', 'label', 'previousIds'],
+    entity: ['confidence', 'data', 'evidence', 'id', 'kind', 'label', 'labelFormat', 'labelParts', 'previousIds'],
     line: 'int',
     databaseType: ['NoneType', 'str'],
     // An item's data is a Mapping, so a domain kind's TypedDict is one, and every kind's data has what applies to all.

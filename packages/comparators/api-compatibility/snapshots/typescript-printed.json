@@ -1,0 +1,187 @@
+{
+  "changes": [
+    {
+      "after": [
+        "beside"
+      ],
+      "before": [
+        "beside"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "beside",
+      "status": "modified",
+      "summary": "Unknown: Its declaration as its toolchain prints it changed in a way the rules don't classify."
+    },
+    {
+      "after": [
+        "breaks"
+      ],
+      "before": [
+        "breaks"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "breaks",
+      "status": "modified",
+      "summary": "Breaking: Its type changed from `string` to `number`; it is both read and written, so it must stay the same."
+    },
+    {
+      "after": [
+        "dropped"
+      ],
+      "before": [
+        "dropped"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "dropped",
+      "status": "modified",
+      "summary": "Compatible: Only the presentation of the signature changed."
+    },
+    {
+      "after": [
+        "oneSided"
+      ],
+      "before": [
+        "oneSided"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "oneSided",
+      "status": "modified",
+      "summary": "Compatible: Only the presentation of the signature changed."
+    },
+    {
+      "after": [
+        "only"
+      ],
+      "before": [
+        "only"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "only",
+      "status": "modified",
+      "summary": "Unknown: Its declaration as its toolchain prints it changed in a way the rules don't classify."
+    },
+    {
+      "after": [
+        "same"
+      ],
+      "before": [
+        "same"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "same",
+      "status": "modified",
+      "summary": "Compatible: Is no longer `readonly`."
+    }
+  ],
+  "groups": [],
+  "metadata": {
+    "compatibility": {
+      "changes": {
+        "beside": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Is no longer `readonly`",
+              "rule": "readonly"
+            },
+            {
+              "level": "unknown",
+              "reason": "Its declaration as its toolchain prints it changed in a way the rules don't classify",
+              "rule": "printed"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its declaration as its toolchain prints it changed in a way the rules don't classify"
+        },
+        "breaks": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Its type changed from `string` to `number`; it is both read and written, so it must stay the same",
+              "rule": "property-type"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Its type changed from `string` to `number`; it is both read and written, so it must stay the same"
+        },
+        "dropped": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only the presentation of the signature changed",
+              "rule": "presentation"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only the presentation of the signature changed"
+        },
+        "oneSided": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only the presentation of the signature changed",
+              "rule": "presentation"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only the presentation of the signature changed"
+        },
+        "only": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Its declaration as its toolchain prints it changed in a way the rules don't classify",
+              "rule": "printed"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Its declaration as its toolchain prints it changed in a way the rules don't classify"
+        },
+        "same": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Is no longer `readonly`",
+              "rule": "readonly"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Is no longer `readonly`"
+        }
+      },
+      "counts": {
+        "additive": 0,
+        "breaking": 1,
+        "compatible": 3,
+        "unknown": 2
+      },
+      "ecosystem": "typescript",
+      "notices": [],
+      "rules": "TypeScript assignability over the checker's types",
+      "version": 0
+    }
+  },
+  "order": {
+    "reverse": "mirror"
+  },
+  "protocolVersion": 0,
+  "steps": [
+    {
+      "changes": [
+        "beside",
+        "breaks",
+        "dropped",
+        "oneSided",
+        "only",
+        "same"
+      ],
+      "kind": "restructure"
+    }
+  ]
+}

@@ -34,7 +34,7 @@ lists and reads their modules, and has the helper parse them:
 
 ```rust
 pub fn collect(cx: &Context) -> Result<Value> {
-    extract(cx, defaults())
+    extract(cx, defaults)
 }
 ```
 
@@ -72,7 +72,7 @@ fn main() -> std::process::ExitCode {
         });
         Ok(())
     });
-    projections_extractor_python_api::main(defaults().after(STAGE_PARSE, [internal]))
+    projections_extractor_python_api::main(|options| defaults(options).after(STAGE_PARSE, [internal]))
 }
 ```
 

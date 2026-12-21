@@ -124,11 +124,6 @@
         "network": {"description": "Whether the run may use the network.", "type": "boolean"}
       }
     },
-    "upstream": {
-      "description": "The normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition gives them. Present only when it declares some.",
-      "type": "object",
-      "additionalProperties": {"$ref": "https://schemas.projections.githubnext.com/extraction/v0.json"}
-    },
     "generations": {
       "description": "Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.",
       "type": "object",

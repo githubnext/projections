@@ -165,7 +165,7 @@ export function useFraming(transition: GraphTransition, diff: boolean) {
  * without an area fits everything whatever the floor. Zoom
  * enlarges it. All of it comes from the framing (every layout the transition passes through), so the scale only
  * changes with the frame, never while scrubbing. `hold` keeps a drawn scale across a new layout (see
- * `StageZoomOptions.hold`). `strip` is the room the footer strip takes at the stage's foot (`StripRoom`, see
+ * `StageZoomOptions.hold`), held again as the fit changes while the view moves to it (`moving`). `strip` is the room the footer strip takes at the stage's foot (`StripRoom`, see
  * `useGraphPadding`). Also reads the theme's border widths.
  */
 export function useGraphZoom(
@@ -178,6 +178,7 @@ export function useGraphZoom(
   drawn: readonly ContentBox[] = [],
   hold?: HeldScale,
   strip: StripRoom = noStrip,
+  moving = false,
 ) {
   const {area, request} = focus
   const floor = useOpeningFloor(scroller, framing)
@@ -249,7 +250,12 @@ export function useGraphZoom(
       }),
     [area, request, floor, content, fit.scale, fit.width, fit.height, sized, orientation, padding, drawnPadding, bands],
   )
-  const zoom = useStageZoom(scroller, onAction, fit.scale, {floor, start, ...(opening ? {opening} : {}), ...(hold ? {hold} : {})})
+  // While the view moves to a new layout, the scale is held again as each new fit is measured (a notice the new layout
+  // brings shrinks the stage, say), so the cards keep their size through the move; after it, a resize or zoom is free.
+  const [heldFit, setHeldFit] = useState(fit.scale)
+  if (moving && heldFit !== fit.scale) setHeldFit(fit.scale)
+  const held = useMemo(() => hold && {...hold, key: [hold.key, heldFit]}, [hold, heldFit])
+  const zoom = useStageZoom(scroller, onAction, fit.scale, {floor, start, ...(opening ? {opening} : {}), ...(held ? {hold: held} : {})})
   if (drawnScale !== zoom.scale) setDrawnScale(zoom.scale)
   return {...zoom, borders, top: drawnPadding.top, bottom: drawnPadding.y}
 }

@@ -89,6 +89,15 @@ keeping program output and secrets out of it:
 errors' messages for output instead: keeping program output and secrets out of
 them is then yours, and a failed program still says only how it ended.
 
+Run a tool with
+`request.Run(extractor.ToolCommand{Tool: "go", Args: …, Purpose: "Listing the packages"})`:
+an argument list, never a shell, with the base environment and the variables the
+definition grants, its stdout bounded by `execution.maxOutputBytes`. When it
+fails, the summary says which tool and how, led by your `Purpose`
+(`Listing the packages failed: go exited with exit code 1`), in either mode. The
+purpose is shared too: you are responsible for it holding no program output and
+no secret.
+
 ## What it provides
 
 - `Main(extract)` runs the extractor process: it reads the request, calls
@@ -118,8 +127,7 @@ them is then yours, and a failed program still says only how it ended.
     kept across runs and revisions for what it builds and downloads, never its
     extractions;
   - `Trusted()`: whether the run is trusted (`--trust`); check it before running
-    repository code or ecosystem tools;
-  - `Upstream`: the upstream built-in extractions the definition names.
+    repository code or ecosystem tools.
 - `Extraction`, `Entity`, `Relationship`, `Evidence` and the rest are the
   protocol's types. An `Extraction`'s JSON always carries the protocol's version
   and its schema (`graph/v0` unless `Schema` names another), so an extractor

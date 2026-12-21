@@ -38,6 +38,38 @@ type Extraction struct {
 	Warnings []Diagnostic
 }
 
+// LabelFormat is what a label, or a run of one, is.
+type LabelFormat string
+
+// The formats a label or a run may have.
+const (
+	// Code is an identifier, a path, a route or a package ID, set in the code font. A label that declares no format
+	// is code.
+	Code LabelFormat = "code"
+	// Text is words people wrote, such as a display name, a task name or a schedule, set in the UI font.
+	Text LabelFormat = "text"
+)
+
+// Parts joins runs of code and text into a label and its parts: empty runs are dropped and neighbours in one format
+// joined. A label of one format comes back as that format with no parts, and an empty one as neither.
+func Parts(runs ...LabelPart) (label string, format LabelFormat, parts []LabelPart) {
+	for _, run := range runs {
+		if run.Text == "" {
+			continue
+		}
+		label += run.Text
+		if last := len(parts) - 1; last >= 0 && parts[last].Format == run.Format {
+			parts[last].Text += run.Text
+		} else {
+			parts = append(parts, run)
+		}
+	}
+	if len(parts) == 1 {
+		return label, parts[0].Format, nil
+	}
+	return label, "", parts
+}
+
 // Confidence is how an item is known.
 type Confidence string
 
@@ -87,7 +119,7 @@ func (e Extraction) MarshalJSON() ([]byte, error) {
 	return marshal(e.document())
 }
 
-// UnmarshalJSON reads an extraction, such as an upstream one in a request, ignoring its protocolVersion.
+// UnmarshalJSON reads an extraction, ignoring its protocolVersion.
 // Numbers in its data and metadata are json.Number, so an integer beyond float64's precision is kept as written.
 func (e *Extraction) UnmarshalJSON(text []byte) error {
 	var d document
@@ -132,21 +164,39 @@ func Normalize(e Extraction) (Extraction, error) {
 	}
 	slices.SortStableFunc(e.Entities, func(a, b Entity) int { return CompareUTF16(a.ID, b.ID) })
 	slices.SortStableFunc(e.Relationships, func(a, b Relationship) int { return CompareUTF16(a.ID, b.ID) })
-	seen := map[string]bool{}
-	var ids []string
+	seen := map[string]string{}
+	type named struct{ id, name string }
+	var items []named
 	for _, entity := range e.Entities {
-		ids = append(ids, entity.ID)
+		items = append(items, named{entity.ID, itemNamed(quoted(entity.Label), entity.Evidence)})
 	}
 	for _, relationship := range e.Relationships {
-		ids = append(ids, relationship.ID)
-	}
-	for _, id := range ids {
-		if seen[id] {
-			return e, errors.New(say(messageDuplicateId, "id", quoted(id)))
+		name := quoted(relationship.Label)
+		if relationship.Label == "" {
+			name = quoted(relationship.From) + " \u2192 " + quoted(relationship.To)
 		}
-		seen[id] = true
+		items = append(items, named{relationship.ID, itemNamed(name, relationship.Evidence)})
+	}
+	for _, item := range items {
+		if first, ok := seen[item.id]; ok {
+			return e, errors.New(say(messageDuplicateId, "id", quoted(item.id), "first", first, "second", item.name))
+		}
+		seen[item.id] = item.name
 	}
 	return e, nil
+}
+
+// itemNamed is an item as a duplicate ID's message names it, as the Engine does: its name, and where its first
+// evidence is.
+func itemNamed(name string, evidence []Evidence) string {
+	if len(evidence) == 0 {
+		return name
+	}
+	first := evidence[0]
+	if first.Location == nil {
+		return fmt.Sprintf("%s (%s)", name, first.Source)
+	}
+	return fmt.Sprintf("%s (%s:%d)", name, first.Source, first.Location.Line)
 }
 
 // Write writes the normalized extraction to w as JSON, and returns it. A value JSON can't hold (a non-finite number,

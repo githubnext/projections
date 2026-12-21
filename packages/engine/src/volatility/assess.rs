@@ -70,7 +70,7 @@ impl Declarations {
     /// only through its value, never as data of its own).
     fn judged(&self, before: ItemRef, after: ItemRef) -> (Vec<Varied>, Skip) {
         let paths = self.rules(&before, &after);
-        let mut skip = Skip::new();
+        let mut skip = one_sided(&before, &after);
         let mut owned: Vec<String> = Vec::new();
         for (_, rule) in paths.values() {
             if let Rule::Generated(bases) = rule {
@@ -204,7 +204,29 @@ impl<'a> Content<'a> {
 /// equal; a before-side relationship's endpoints are first rewritten through
 /// `endpoints`, so a renamed endpoint alone is not a content change.
 pub fn same_content(before: &ItemRef, after: &ItemRef, endpoints: Option<&HashMap<String, String>>) -> bool {
-    Content::of(before, endpoints) == Content::of(after, None)
+    let skip = one_sided(before, after);
+    if skip.below.is_empty() {
+        return Content::of(before, endpoints) == Content::of(after, None);
+    }
+    residual_paths(&Content::of(before, endpoints), &Content::of(after, None), &skip).is_empty()
+}
+
+/// Data paths that never make a change when only one side has them: `api/v0`'s
+/// `contract.printed`, which an older extraction, or an extractor that leaves its
+/// stage out, doesn't write (decision 0043). When both sides have one, it
+/// compares like any other fact.
+const ONE_SIDED: &[&[&str]] = &[&["contract", "printed"]];
+
+/// The [`ONE_SIDED`] paths only one of a pair has, to skip.
+fn one_sided(before: &ItemRef, after: &ItemRef) -> Skip {
+    let mut skip = Skip::new();
+    for path in ONE_SIDED {
+        let keys: Vec<String> = path.iter().map(|key| (*key).to_owned()).collect();
+        if lookup(before.data, &keys).is_some() != lookup(after.data, &keys).is_some() {
+            skip.insert(&keys);
+        }
+    }
+    skip
 }
 
 /// The content paths (a top-level field, or `/data/<key>`) whose values

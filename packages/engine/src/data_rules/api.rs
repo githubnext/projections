@@ -120,6 +120,7 @@ pub const CONTRACT: Record = Record {
         field("typeParameters", Array(&Record(&TYPE_PARAMETER)), false),
         field("supertypes", Array(&Record(&SUPERTYPE)), false),
         field("constraints", Strings, false),
+        field("printed", String, false),
         field("native", Object, false),
     ],
 };

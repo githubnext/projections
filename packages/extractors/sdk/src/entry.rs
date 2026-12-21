@@ -126,7 +126,7 @@ mod tests {
         let url = "https://user:pj-canary-0123456789-pj-canary@example.test/x";
         let line = format!("{url}{}", "y".repeat(3 * 1024 - url.len() + 28));
         let failure = crate::Failure {
-            message: "tool exited with exit status: 1".into(),
+            message: "tool exited with exit code 1".into(),
             stdout: vec![],
             stderr: line.into_bytes(),
         };

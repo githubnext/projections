@@ -11,10 +11,8 @@ MAX_WARNINGS = 20
 MAX_BASIS_PARTS = 16
 #: The longest value of one basis part, in UTF-8 bytes.
 MAX_BASIS_PART_BYTES = 256
-#: The largest request an extractor reads, apart from its upstream extractions.
-MAX_REQUEST_BYTES = 2 * 1024 * 1024
-#: Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
-MAX_UPSTREAM_BYTES = 256 * 1024 * 1024
+#: The largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.
+MAX_REQUEST_BYTES = 256 * 1024 * 1024
 #: What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write.
 DEFAULT_STDOUT = 64 * 1024 * 1024
 #: The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
@@ -55,7 +53,7 @@ MESSAGES = {
     # Said when an item lacks a field its kind of item needs, or has one that is not a string.
     "item_needs_field": "The {item} {id} needs {field}, a string",
     # Said when two items share an ID.
-    "duplicate_id": "Two items have the id {id}; entities and relationships share one set of IDs",
+    "duplicate_id": "Two items have the id {id}: {first} and {second}; entities and relationships share one set of IDs",
     # Said when the extraction names something other than a domain schema.
     "schema_not_domain": "schema must name a domain schema, such as {defaultSchema}, not {schema}",
     # Said when the extraction has a field the protocol does not define.

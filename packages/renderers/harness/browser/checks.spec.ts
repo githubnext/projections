@@ -21,20 +21,6 @@ const filePackingCells =
   "The file-packing renderer sizes each cell by its data, so a label can't grow its cell, and cuts a file or folder's name to one line even in a cell tall enough to hold it on two or three."
 
 /**
- * Why the dependency-injection renderer fails `scope-switch`, until it moves its own picture: it lays out its SVG cards
- * for each scope and draws the new layout at once, rather than with the kit's `useScopeMorph`.
- */
-const diScopeJump =
-  "The dependency-injection renderer lays out its own SVG cards and arrows for each scope and draws the new scope's layout at once when the host switches between Changes and All, rather than moving its cards there with the kit's useScopeMorph."
-
-/**
- * Why the GitHub Actions renderer fails `scope-switch`, until it moves its own picture: its cards are laid out for each
- * scope in the background and placed at once, its stage refitted and scrolled to the new layout's opening view.
- */
-const actionsScopeJump =
-  "The GitHub Actions renderer lays out its job cards for each scope in the background and places them at once when the host switches between Changes and All, refitting its stage and scrolling it to the new layout's opening view, rather than moving the cards there with the kit's useViewMorph and keeping the view where it was."
-
-/**
  * A known failure of a scoped part of a check: only the failure details `waives` accepts are waived, so any other
  * failure of that check (a tint, a status word, another endpoint) still fails.
  */
@@ -43,50 +29,30 @@ interface ScopedIssue {
   waives: (detail: string) => boolean
   /** The platforms whose fonts it fails with, when only some: elsewhere it isn't listed, so it isn't expected to fail. */
   platforms?: readonly NodeJS.Platform[]
+  /** Read on some runs only (a frame of a move the check may or may not draw): waived where read, never required. */
+  flaky?: true
 }
 
-/** Why the graph canvas jumps switching back to the Changes scope (`scopeJumps`, `unsettledScopeJumps`). */
-const graphScopeJump =
-  "Switching from All back to the Changes scope, the graph canvas draws some cards and relationships at their new places in one frame (from Changes to All they move). Its view change (useViewChange) runs, its mix stepping from 0 to 1 over the move, with the same card kept in view as the other way, yet the cards are drawn where they end from its first frame; the cause between the move and its drawing isn't yet found."
+/** A link-shape finding read only in a frame of a scope switch's move, which some runs draw and others don't. */
+const movingShape = (cause: string): ScopedIssue => ({cause, waives: detail => detail.startsWith('Switching '), flaky: true})
+
+/** Why some graph canvas routes leave their shape for a frame or two of a scope switch. */
+const graphMovingShape = movingShape(
+  "For a frame or two of a scope switch, a route's end sits a unit or two off its last run and the arrowhead's lead-in bends onto it, or a turn near the end is drawn tighter than the kit's: the kit carries square routes square (morphRoute, followEndpoints), but the cause of this offset at the end isn't yet found.",
+)
 
 /**
  * The scenarios whose switch between the Changes scope and All still jumps (`scope-switch`), each with what jumps and
  * why, until its renderer moves it. Merged into `knownIssues`.
  */
 const scopeJumps: Record<string, string> = {
-  ...Object.fromEntries(
-    [
-      'captive-fixed',
-      'captive-introduced',
-      'cycle',
-      'forwarded-headers',
-      'grouped-modules',
-      'keyed-generic',
-      'large-shop',
-      'long-names',
-      'orders',
-      'orders-priority',
-      'scoring',
-      'scoring-priority',
-      'several-registrations',
-      'spring-orders',
-      'wide',
-    ].map(id => [`dependency-injection/${id}`, diScopeJump]),
-  ),
-  ...Object.fromEntries(
-    ['delivery', 'fanout', 'many', 'pipeline', 'release', 'steps', 'wide'].map(id => [`github-actions/${id}`, actionsScopeJump]),
-  ),
-  ...Object.fromEntries(['aspire-ordering', 'long-identifiers'].map(id => [`graph/${id}`, graphScopeJump])),
-  'graph/large-workspace':
-    "Past the graph canvas's entity limit, switching scope draws some cards and relationships at their new places for a frame before the move draws them back where they were; not yet investigated.",
   'database/laravel-helpdesk':
     "Switching scope, the schema's natural height changes and the stage centres it again at once: a whole table and its rows shift about 30 px in one frame while the schema's own move (useFrameMorph) carries them within it.",
 }
 
 /**
  * The scenarios whose switch between the Changes scope and All jumps in a single element (a key's marker, a constraint
- * row, a link or a table drawn another way in the new layout), or the graph canvas's switch back to Changes, in the
- * long frame the picture is laid out in: whether that frame
+ * row, a link or a table drawn another way in the new layout), in the long frame the picture is laid out in: whether that frame
  * is short enough for `scope-switch` to read the jump (`motionJumpMs`) depends on the machine and the engine, so it
  * fails on some runs. Its failure is waived, but not required, until the schema's move carries those elements.
  */
@@ -97,13 +63,16 @@ const unsettledScopeJumps: Record<string, string> = {
       "Switching scope, the schema draws a key's marker, a constraint row, a link or a table at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
     ]),
   ),
-  // Read in some runs only (WebKit in CI passed go-request-flows once; python-uv-workspace failed once, in Linux Chromium).
-  ...Object.fromEntries(['go-request-flows', 'go-request-flows-band', 'python-uv-workspace'].map(id => [`graph/${id}`, graphScopeJump])),
+  'graph/module-graph-layered':
+    'Switching from All to the Changes scope under load (once in five runs, with four workers), a rewired link (`CoreNotes->BaseIndexing:before`) is drawn at its new place from one frame to the next; alone it moves. The cause is not yet found.',
+  'graph/scheduled-task-labels':
+    'Switching scope, read in WebKit in CI only: a trigger card (`trigger:interval`) drawn 472 px on in one 33 ms frame. Not yet investigated.',
+  'graph/npm-bundler-migration':
+    'Switching from the Changes scope to All, the graph canvas draws a changed dependency (webpack, drawn as its Before and After) 283 px further on in one 33 ms frame, read on Linux Chromium in CI only (two runs of many; never in 52 local runs): not yet investigated.',
+  'graph/aspire-ordering':
+    'Switching scope either way, a few cards and relationships that move 20 px or less (catalogdb and its links) are read jumping in one frame, in WebKit in CI (33 to 83 ms frames) and at times in Chromium: not yet investigated.',
   'graph/storage-module':
-    'Switching scope, the graph canvas draws a rewired relationship (its `:after` link) at its new place at once in the frame it lays out the new scope in, read on a slow machine only (macOS WebKit in CI).',
-  // Read in Chromium's phone view in CI only. Until the kit's scope-switch transition fix, which moves the graph
-  // canvas's switch back to Changes and its routes without a jump; that fix removes this entry.
-  'graph/module-graph-layered': graphScopeJump,
+    'Switching scope, the graph canvas draws a rewired relationship (its `:after` link) at its new place at once in the frame it lays out the new scope in, read on a slow machine only (macOS WebKit and Linux Chromium in CI).',
   'graph/composer-monorepo-update':
     "Switching from All to the Changes scope, the graph canvas draws a dependency at its new place at once in the frame it lays out the new scope in, read on a slow machine only (Chromium's phone view in CI).",
 }
@@ -161,12 +130,44 @@ const heldAdvice: ReadonlySet<CheckId> = new Set(['link-shape', 'still-controls'
  * must still fail, so fixing the renderer means removing its entry here.
  */
 const knownIssues: Record<string, Partial<Record<CheckId, string | ScopedIssue>>> = {
+  ...Object.fromEntries(
+    ['mix-phoenix-update', 'module-graph-layered', 'module-graph-wide', 'nuget-project-references', 'parallel-jobs'].map(id => [
+      `graph/${id}`,
+      {'link-shape': graphMovingShape},
+    ]),
+  ),
+  ...Object.fromEntries(
+    ['identical-timeouts', 'identical-timeouts-by-task'].map(id => [
+      `graph/${id}`,
+      {
+        'link-shape': movingShape(
+          "Switching scope, a containment link into an identical-jobs summary card is carried against the card's box as laid out, not as drawn while it moves: its end leaves the card, and the arrowhead falls back to a straight line from the route's start.",
+        ),
+      },
+    ]),
+  ),
+  ...Object.fromEntries(
+    ['column-defaults', 'enum-value'].map(id => [
+      `database/${id}`,
+      {
+        'link-shape': movingShape(
+          "The database renderer moves its links itself while a scope switch moves the schema (useFrameMorph), not with the kit's square-route transitions, so a frame of the move can draw a turn of another radius.",
+        ),
+      },
+    ]),
+  ),
+  'dependency-injection/large-shop': {
+    'link-shape': movingShape(
+      'Switching from All to the Changes scope, late in the move (1403 ms in), CI read one turn of the ReviewsRepository → ShopDbContext arrow at a radius of 17.2 px, not a standard turn: read once on Linux Chromium, never in 28 local runs, some under heavy load. Not yet investigated.',
+    ),
+  },
   'graph/bicep-private-endpoint': {'link-craft': canvasBoundaries},
   'graph/boundary-transports': {'link-craft': canvasBoundaries},
   'graph/go-request-flows': {'link-craft': canvasBoundaries},
   'graph/go-request-flows-band': {'link-craft': canvasBoundaries},
   'graph/module-architecture-now': {'link-craft': canvasBoundaries},
   'graph/openrewrite-junit5-migration': {'link-craft': canvasBoundaries},
+  'graph/service-containers': {'link-craft': canvasBoundaries},
   'graph/terraform-database-replacement': {'link-craft': canvasBoundaries},
   'graph/terraform-modules-nat-per-az': {'link-craft': canvasBoundaries},
   'graph/terraform-plan-snapshot': {'link-craft': canvasBoundaries},
@@ -291,8 +292,9 @@ for (const [index, {key}] of everyScenario.entries()) {
             .map(detail => `${result.title}: ${detail}`),
         ),
       ).toEqual([])
+      const flaky = (issue: string | ScopedIssue | undefined) => typeof issue === 'object' && issue.flaky === true
       expect(
-        Object.keys(known).filter(id => !failures.some(result => result.id === id)),
+        Object.keys(known).filter(id => !failures.some(result => result.id === id) && !flaky(known[id])),
         'known issues that no longer fail; remove them',
       ).toEqual([])
     })

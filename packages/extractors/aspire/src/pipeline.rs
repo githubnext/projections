@@ -1,10 +1,10 @@
 //! Stages: the steps that turn a revision's AppHosts into the extraction. [`defaults`] is the `aspire-app-model`
 //! built-in; an extension is the defaults with stages of its own put before or after a named one, or one replaced.
 
-use crate::AppModel;
+use crate::{AppModel, Options};
 use projections_extractor_sdk::pipeline;
 
-/// Reads the inputs and finds the AppHosts: their files, projects, constants and helper files.
+/// Finds the AppHosts among the files [`Options`] select: their files, projects, constants and helper files.
 pub const STAGE_HOSTS: &str = "aspire-app-model/hosts";
 /// Evaluates each AppHost's source into its resources and their relationships.
 pub const STAGE_EVALUATE: &str = "aspire-app-model/evaluate";
@@ -24,11 +24,27 @@ pub type Stage = pipeline::Stage<AppModels>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<AppModels>;
 
-/// The `aspire-app-model` built-in: its stages, in order.
-pub fn defaults() -> Pipeline {
+/// The hosts stage ([`STAGE_HOSTS`]): the AppHosts among the C# files `include` selects but `exclude` doesn't, those in
+/// test projects only when `include_tests` ([`Options`]).
+pub fn hosts(include: Vec<String>, exclude: Vec<String>, include_tests: bool) -> Stage {
+    Stage::new(STAGE_HOSTS, move |model| model.find_hosts(&include, &exclude, include_tests))
+}
+
+/// The evaluate stage ([`STAGE_EVALUATE`]): the AppHosts' source, with [`AppModel::kinds`].
+pub fn evaluate() -> Stage {
+    Stage::new(STAGE_EVALUATE, |model| model.evaluate())
+}
+
+/// The graph stage ([`STAGE_GRAPH`]): the AppHosts, their resources and how they depend on each other.
+pub fn graph() -> Stage {
+    Stage::new(STAGE_GRAPH, |model| model.draw())
+}
+
+/// The `aspire-app-model` built-in: its stages, in order, the hosts stage given [`Options`].
+pub fn defaults(options: &Options) -> Pipeline {
     Pipeline::from(vec![
-        Stage::new(STAGE_HOSTS, |model| model.find_hosts()),
-        Stage::new(STAGE_EVALUATE, |model| model.evaluate()),
-        Stage::new(STAGE_GRAPH, |model| model.draw()),
+        hosts(options.include.clone(), options.exclude.clone(), options.include_tests),
+        evaluate(),
+        graph(),
     ])
 }

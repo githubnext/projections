@@ -13,8 +13,8 @@ const maxHeldErrors = 256
 // Go's exit error doesn't name the program, and any other message in the error could repeat what it was given or wrote.
 const commandExited = "A command exited with exit code %d"
 
-// commandStopped is the summary of an error holding a program a signal stopped.
-const commandStopped = "A command was stopped by a signal"
+// commandStopped is the summary of an error holding a program a signal stopped, before which signal ([stoppedBy]).
+const commandStopped = "A command was stopped by "
 
 // commandFailed is the summary of an error holding a program that never started.
 const commandFailed = "A command failed"

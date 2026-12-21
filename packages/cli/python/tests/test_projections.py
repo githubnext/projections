@@ -49,7 +49,7 @@ class RequestTest(unittest.TestCase):
         self.assertEqual(request.repository_root, "/work/repo")
         self.assertEqual(request.project, "services/api")
         self.assertEqual(request.checkout, os.path.join("/work/checkout", "services", "api"))
-        self.assertEqual((request.id, request.inputs, request.upstream, request.trusted), ("flags", {"file": "flags.yaml"}, {}, True))
+        self.assertEqual((request.id, request.inputs, request.trusted), ("flags", {"file": "flags.yaml"}, True))
         self.assertEqual(request["repository"]["root"], "/work/repo", "it is still the protocol's dict")
 
     def test_the_repository_root_is_the_root_without_a_project(self):
@@ -113,6 +113,20 @@ class ExtractionTest(unittest.TestCase):
         ]:
             with self.subTest(message=message), self.assertRaisesRegex(error, message):
                 call()
+        # A duplicate ID names both items, so a reader can find the two declarations.
+        located = {**entity, "evidence": [{"kind": "source", "source": "src/a.ts", "location": {"line": 3}}]}
+        with self.assertRaisesRegex(ValueError, r'"A" \(src/a\.py:3\)'):
+            whole = {**entity, "evidence": [{"kind": "source", "source": "src/a.py", "location": {"line": 3.0}}]}
+            extraction(entities=[whole], relationships=[{"id": "a", "kind": "k", "from": "a", "to": "a"}])
+        # Malformed evidence is the runner's to report: with unique IDs, nothing here reads it.
+        for evidence in [{}, [None], [{"kind": "source", "source": "a.py", "location": 3}]]:
+            extraction(entities=[{**entity, "evidence": evidence}])
+        with self.assertRaises(ValueError) as raised:
+            extraction(entities=[located], relationships=[{"id": "a", "kind": "k", "from": "a", "to": "a"}])
+        self.assertEqual(
+            str(raised.exception),
+            'Two items have the id "a": "A" (src/a.ts:3) and "a" \u2192 "a"; entities and relationships share one set of IDs',
+        )
 
     def test_leaves_the_callers_items_alone(self):
         entities = {"a": {"kind": "k", "label": "A"}}
@@ -489,7 +503,9 @@ class FailureTest(unittest.TestCase):
         summary = projections._report._failure_summary
         for command in ("git fetch", "TOKEN=s3cr3t git fetch", ["git", "fetch"], ["echo s3cr3t"], b"git fetch"):
             self.assertEqual(summary(subprocess.CalledProcessError(2, command)), "A command exited with exit code 2")
-        self.assertEqual(summary(subprocess.CalledProcessError(-9, ["make"])), "A command was stopped by signal 9")
+        self.assertEqual(summary(subprocess.CalledProcessError(-9, ["make"])), "A command was stopped by SIGKILL")
+        # A signal the platform doesn't name is said by its number.
+        self.assertEqual(summary(subprocess.CalledProcessError(-200, ["make"])), "A command was stopped by signal 200")
         self.assertEqual(summary(subprocess.TimeoutExpired(["curl", "-H", "Authorization: Bearer s3cr3t"], 5)), "A command timed out")
 
     def test_an_error_naming_a_path_never_names_it(self):

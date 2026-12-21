@@ -9,10 +9,6 @@ namespace Projections.Dotnet;
 /// <summary>The facts of a service collection (`di.`) and of an EF Core model (`efcore.`), for the C# libraries.</summary>
 internal static partial class Composition
 {
-    /// <summary>The `di.registration` and `di.type` facts of a service collection.</summary>
-    private static IEnumerable<object> GatherServices(IEnumerable services) =>
-        throw new NotSupportedException("The helper doesn't gather service facts yet");
-
     /// <summary>
     /// The `efcore.` facts of a DbContext's or IModel's relational model: each value as <see cref="Schema"/> draws it,
     /// so the EfCore library's Defaults draw the same extraction from them.

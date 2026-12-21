@@ -49,6 +49,25 @@ def _items(items, field):
     return sorted(listed, key=lambda item: _sort_key(item["id"]))
 
 
+def _named(item):
+    """An item as a duplicate ID's message names it, as the Engine does: its label (a relationship without one, its
+    endpoints), and where its first evidence is."""
+    if item.get("label") is None and "from" in item:
+        name = "{} \u2192 {}".format(_quoted(item["from"]), _quoted(item.get("to")))
+    else:
+        name = _quoted(item.get("label"))
+    # Evidence is the runner's to check: a malformed one names nothing, rather than failing here.
+    evidence = item.get("evidence")
+    first = evidence[0] if isinstance(evidence, list) and evidence else None
+    if not isinstance(first, dict) or not isinstance(first.get("source"), str):
+        return name
+    location = first.get("location")
+    line = location.get("line") if isinstance(location, dict) else None
+    # A whole number written as `3.0` is line 3, as the Engine reads it.
+    if isinstance(line, float) and line.is_integer():
+        line = int(line)
+    return "{} ({}{})".format(name, first["source"], ":{}".format(line) if isinstance(line, int) else "")
+
 def extraction(entities=(), relationships=(), *, schema=None, **fields):
     """The extraction `result()` writes, without writing it.
 
@@ -71,11 +90,12 @@ def extraction(entities=(), relationships=(), *, schema=None, **fields):
         "entities": _items(entities, "entities"),
         "relationships": _items(relationships, "relationships"),
     }
-    seen = set()
+    seen = {}
     for item in document["entities"] + document["relationships"]:
         if item["id"] in seen:
-            raise ValueError(_say("duplicate_id", id=_quoted(item["id"])))
-        seen.add(item["id"])
+            first = _named(seen[item["id"]])
+            raise ValueError(_say("duplicate_id", id=_quoted(item["id"]), first=first, second=_named(item)))
+        seen[item["id"]] = item
     for name, value in fields.items():
         name = _PYTHONIC.get(name, name)
         if name not in _OPTIONAL:

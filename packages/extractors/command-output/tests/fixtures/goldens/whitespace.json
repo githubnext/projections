@@ -8,7 +8,8 @@
       },
       "id": "output:spacing",
       "kind": "output",
-      "label": "spacing"
+      "label": "spacing",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -18,7 +19,8 @@
       },
       "id": "output:unterminated",
       "kind": "output",
-      "label": "unterminated"
+      "label": "unterminated",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

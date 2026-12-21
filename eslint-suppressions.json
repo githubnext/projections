@@ -2791,15 +2791,17 @@
       "count": 5
     }
   },
+  "packages/renderers/dependency-injection/src/diff-words.ts": {
+    "ternaries/no-returned-after-if": {
+      "count": 1
+    }
+  },
   "packages/renderers/dependency-injection/src/diff.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 1
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
-    },
-    "ternaries/no-returned-after-if": {
-      "count": 1
     }
   },
   "packages/renderers/dependency-injection/src/effect-tags.ts": {
@@ -2857,6 +2859,11 @@
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
     },
+    "ternaries/no-returned-after-if": {
+      "count": 1
+    }
+  },
+  "packages/renderers/dependency-injection/src/scope-morph.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1
     }
@@ -3014,6 +3021,11 @@
   "packages/renderers/github-actions/src/runs.ts": {
     "ternaries/no-returned-after-if": {
       "count": 2
+    }
+  },
+  "packages/renderers/github-actions/src/scope-morph.ts": {
+    "ternaries/no-returned-after-if": {
+      "count": 1
     }
   },
   "packages/renderers/github-actions/src/scope.ts": {
@@ -3175,11 +3187,6 @@
   "packages/renderers/graph/src/facts.ts": {
     "ternaries/no-returned-after-if": {
       "count": 2
-    }
-  },
-  "packages/renderers/graph/src/facts/changes.ts": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
     }
   },
   "packages/renderers/graph/src/facts/controls.ts": {
@@ -3528,14 +3535,16 @@
     }
   },
   "packages/renderers/kit/src/graph-canvas/edges.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 3
-    },
     "ternaries/no-returned-after-if": {
       "count": 1
     }
   },
   "packages/renderers/kit/src/graph-canvas/relationship-fields.ts": {
+    "ternaries/no-returned-after-if": {
+      "count": 1
+    }
+  },
+  "packages/renderers/kit/src/graph-canvas/view-change.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1
     }
@@ -3555,7 +3564,7 @@
   },
   "packages/renderers/kit/src/graph-transition/corner-morph.ts": {
     "ternaries/no-returned-after-if": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/renderers/kit/src/graph-transition/create.ts": {
@@ -3936,6 +3945,11 @@
       "count": 1
     }
   },
+  "packages/renderers/kit/src/react/graph-canvas/kept-cards.ts": {
+    "ternaries/no-returned-after-if": {
+      "count": 1
+    }
+  },
   "packages/renderers/kit/src/react/graph-canvas/laid-out-graph.tsx": {
     "ternaries/no-returned-after-if": {
       "count": 2
@@ -3958,6 +3972,11 @@
   },
   "packages/renderers/kit/src/react/legend.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
+      "count": 1
+    }
+  },
+  "packages/renderers/kit/src/react/passage-diff.tsx": {
+    "ternaries/no-returned-after-if": {
       "count": 1
     }
   },
@@ -3990,6 +4009,11 @@
     }
   },
   "packages/renderers/kit/src/react/value-separator.tsx": {
+    "ternaries/no-returned-after-if": {
+      "count": 1
+    }
+  },
+  "packages/renderers/kit/src/routes/course.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1
     }
@@ -4027,6 +4051,11 @@
       "count": 6
     }
   },
+  "packages/renderers/kit/src/scope-hold.ts": {
+    "ternaries/no-returned-after-if": {
+      "count": 1
+    }
+  },
   "packages/renderers/kit/src/scope-parts.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 7
@@ -4042,7 +4071,7 @@
   },
   "packages/renderers/kit/src/splines.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 38
+      "count": 29
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 5
@@ -4780,14 +4809,14 @@
       "count": 4
     }
   },
-  "packages/sdk/src/extractor/failure.ts": {
-    "ternaries/no-returned-after-if": {
-      "count": 2
-    }
-  },
   "packages/sdk/src/extractor/messages.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1
+    }
+  },
+  "packages/sdk/src/extractor/own-words.ts": {
+    "ternaries/no-returned-after-if": {
+      "count": 2
     }
   },
   "packages/sdk/src/extractor/request.ts": {
@@ -4835,6 +4864,16 @@
     }
   },
   "packages/sdk/src/extractors/typescript-public-api/pipeline.ts": {
+    "ternaries/no-returned-after-if": {
+      "count": 1
+    }
+  },
+  "packages/sdk/src/extractors/typescript-public-api/printed-emit.ts": {
+    "ternaries/no-returned-after-if": {
+      "count": 1
+    }
+  },
+  "packages/sdk/src/extractors/typescript-public-api/printed-syntax.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1
     }
@@ -4981,7 +5020,7 @@
   },
   "tools/scripts/check-built-ins/base.mjs": {
     "ternaries/no-returned-after-if": {
-      "count": 3
+      "count": 2
     }
   },
   "tools/scripts/check-built-ins/csharp-code.mjs": {

@@ -1,7 +1,7 @@
 //! Running the user's Terraform to export a plan as JSON.
 
 use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, Scratch, input, path, run, strings};
+use projections_extractor_sdk::{Context, Scratch, input, path, strings};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -39,7 +39,7 @@ pub fn native(root: &Path, d: &Value, cx: &Context) -> Result<Option<Value>> {
     let plan = scratch.0.join("projections.tfplan");
     // Materialized revisions omit ignored files: use the working checkout's initialized
     // providers and modules, as installed packages are, unless the definition grants its own.
-    let mut environment = BTreeMap::new();
+    let mut environment = BTreeMap::<String, String>::new();
     let relative = directory.strip_prefix(root).unwrap_or(Path::new(""));
     let installed = cx.checkout()?.join(relative).join(".terraform");
     let granted = d["execution"]["environment"]
@@ -49,7 +49,6 @@ pub fn native(root: &Path, d: &Value, cx: &Context) -> Result<Option<Value>> {
         environment.insert("TF_DATA_DIR".into(), installed.to_string_lossy().into_owned());
     }
     let mut argv = vec![
-        terraform.clone(),
         format!("-chdir={}", directory.to_string_lossy()),
         "plan".into(),
         "-input=false".into(),
@@ -58,16 +57,20 @@ pub fn native(root: &Path, d: &Value, cx: &Context) -> Result<Option<Value>> {
         format!("-out={}", plan.to_string_lossy()),
     ];
     argv.extend(extra);
-    projections_extractor_sdk::execute(cx, root, argv, None, environment, true)?;
+    cx.tool(&terraform)
+        .args(argv)
+        .dir(root)
+        .envs(environment)
+        .purpose("Planning the Terraform configuration")
+        .run()?;
     show(root, cx, &terraform, &plan).map(Some)
 }
 
 fn show(root: &Path, cx: &Context, terraform: &str, plan: &Path) -> Result<Value> {
-    run(
-        cx,
-        root,
-        vec![terraform.into(), "show".into(), "-json".into(), plan.to_string_lossy().into_owned()],
-        None,
-        BTreeMap::new(),
-    )
+    cx.tool(terraform)
+        .args(["show", "-json"])
+        .arg(plan.to_string_lossy())
+        .dir(root)
+        .purpose("Reading the Terraform plan")
+        .run_json()
 }

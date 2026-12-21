@@ -5,20 +5,33 @@ import {shownOpacity} from './route-craft/constants.js'
 import {routeShapeOf} from './route-shape.js'
 
 /**
- * The shape of each routed link's drawn line (see `routeShapeOf`), read from its path data: those whose shape breaks
- * the kit's. A link fading in or out is passed by.
+ * Each routed link drawn now: its key (its `data-entity-id`, else its `data-edge-key`, with `data-link-key` apart
+ * where one relationship draws several links, and `#n` for a repeat), its ID and its drawn line's path data. A link fading in
+ * or out (at most `shownOpacity`) isn't drawn yet, so it is passed by.
  */
-function routeShapes(root: Element): RouteShape[] {
+export function shownRoutes(root: Element = document.body): {key: string; id: string; d: string}[] {
   const cache: OpacityCache = new Map()
-  return [...root.querySelectorAll('[data-projections-route]')].flatMap(link => {
-    if (effectiveOpacity(link, cache) <= shownOpacity) return []
+  const routes: {key: string; id: string; d: string}[] = []
+  const seen = new Map<string, number>()
+  for (const link of root.querySelectorAll('[data-projections-route]')) {
+    if (effectiveOpacity(link, cache) <= shownOpacity) continue
     const path = strokeOf(link, cache)
     const d = path?.getAttribute('d') ?? pointsPath(path)
-    if (!d) return []
+    if (!d) continue
     const id =
       link.getAttribute('data-entity-id') ?? link.getAttribute('data-edge-key') ?? link.getAttribute('data-graph-synthetic') ?? 'a link'
-    return routeShapeOf(id, d) ?? []
-  })
+    const part = link.getAttribute('data-link-key')
+    const key = part === null || part === id ? id : `${id} ${part}`
+    const repeat = seen.get(key) ?? 0
+    seen.set(key, repeat + 1)
+    routes.push({key: repeat ? `${key}#${repeat}` : key, id, d})
+  }
+  return routes
+}
+
+/** The shape of each routed link's drawn line (see `routeShapeOf`), read from its path data: those whose shape breaks the kit's. */
+function routeShapes(root: Element): RouteShape[] {
+  return shownRoutes(root).flatMap(({id, d}) => routeShapeOf(id, d) ?? [])
 }
 
 /** A line or polyline's points as path data, so its shape reads the same as a path's. */

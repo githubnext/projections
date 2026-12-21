@@ -37,6 +37,11 @@ export interface FieldLine {
    */
   summary?: true
   /**
+   * The field a summary line names, as written (`payload`, `methods.add.basis`): drawn in the code font before the
+   * line's words in `key` (`changed`), so the line reads `payload changed`.
+   */
+  field?: string
+  /**
    * The paths within the field's value that changed (`changedDetails`), for two values too deep or long to draw: the
    * line is then a summary that names them after `key` (`summaryText`: `payload details changed: [5].type`).
    */
@@ -140,10 +145,11 @@ export function fieldLineValues(line: Pick<FieldLine, 'before' | 'after'>): Fiel
 
 /**
  * A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added`,
- * `indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone.
+ * `indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone,
+ * after the field it names (`payload changed`).
  */
 export function fieldLineWords(line: FieldLine): string {
-  if (line.summary) return summaryText(line)
+  if (line.summary) return line.field === undefined ? summaryText(line) : `${line.field} ${summaryText(line)}`
   const key = line.phrase === undefined ? line.key : `${line.key} ${line.phrase}`
   const values = fieldLineValues(line)
   if (values.status === 'modified') return `${key} ${values.before} to ${values.after}`

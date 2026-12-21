@@ -332,6 +332,9 @@
       }
     },
     "graph/terraform-database-replacement": {
+      "references:aws_route53_record.database:module.database.aws_db_instance.main": {
+        "reason": "Moved square, corner by corner, its run across would run along another route drawn differently mid-move (hiddenMorphs), so it fades out on one course and in on the other rather than overlapping; a blend of its points would cut its corner instead."
+      },
       "references:aws_ssm_parameter.database_url:module.database.aws_db_instance.main": {
         "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
       },

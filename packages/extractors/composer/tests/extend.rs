@@ -4,7 +4,7 @@
 //! the requirements that reach up a layer, while every package, every other relationship and the metadata stay as the
 //! built-in draws them.
 
-use projections_extractor_composer::{Database, Pipeline, STAGE_GRAPH, Stage, defaults, extract};
+use projections_extractor_composer::{Database, Options, Pipeline, STAGE_GRAPH, Stage, defaults, extract};
 use projections_extractor_sdk::{Context, repository_files, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -91,7 +91,7 @@ fn context(root: &Path) -> Context {
 }
 
 fn run(root: &Path, pipeline: Pipeline) -> anyhow::Result<Value> {
-    testing::extract(&context(root), |cx| extract(cx, pipeline))
+    testing::extract(&context(root), |cx| extract(cx, |_| pipeline))
 }
 
 fn find<'a>(extraction: &'a Value, key: &str, id: &str) -> &'a Value {
@@ -109,8 +109,8 @@ fn a_stage_after_graph_draws_layers_and_marks_a_requirement_that_reaches_up() {
     let root = directory.path();
     monorepo(root);
 
-    let builtin = run(root, defaults()).unwrap();
-    let extended = run(root, defaults().after(STAGE_GRAPH, [layering()])).unwrap();
+    let builtin = run(root, defaults(&Options::default())).unwrap();
+    let extended = run(root, defaults(&Options::default()).after(STAGE_GRAPH, [layering()])).unwrap();
 
     let orders = find(&extended, "entities", "project:packages%2Forders");
     assert_eq!(orders["data"]["layer"], "domain");
@@ -160,7 +160,7 @@ fn a_stage_before_graph_may_remove_locked_packages() {
         database.locks[0].lockfile.packages.remove(0);
         Ok(())
     });
-    let extraction = run(root, defaults().before(STAGE_GRAPH, [unlock])).unwrap();
+    let extraction = run(root, defaults(&Options::default()).before(STAGE_GRAPH, [unlock])).unwrap();
     assert_eq!(find(&extraction, "entities", "package:psr%2Flog")["data"]["version"], "3.0.2");
     assert!(
         find(&extraction, "entities", "project:packages%2Forders")["data"]
@@ -173,7 +173,7 @@ fn a_stage_before_graph_may_remove_locked_packages() {
 fn a_composition_naming_a_missing_stage_fails() {
     let directory = tempfile::tempdir().unwrap();
     monorepo(directory.path());
-    let error = run(directory.path(), defaults().after("resolve", [layering()])).unwrap_err();
+    let error = run(directory.path(), defaults(&Options::default()).after("resolve", [layering()])).unwrap_err();
     let message = format!("{error:#}");
     assert!(message.contains("`resolve`"), "{message}");
     assert!(
@@ -188,7 +188,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     monorepo(directory.path());
     let error = run(
         directory.path(),
-        defaults()
+        defaults(&Options::default())
             .before(
                 "composer-dependencies/projects",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
@@ -205,7 +205,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])

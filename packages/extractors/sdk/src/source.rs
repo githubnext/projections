@@ -92,7 +92,7 @@ fn git_output(mut command: Command) -> Result<Vec<u8>> {
         .context("Could not start git, which reading the revision needs")?;
     if !output.status.success() {
         return Err(crate::Failure {
-            message: format!("git exited with {}", output.status),
+            message: crate::process::ending::ended("git", output.status),
             stdout: Vec::new(),
             stderr: output.stderr,
         }
@@ -344,7 +344,8 @@ mod tests {
             "the run's log keeps it: {error:#}"
         );
         let failed = crate::Failed::of(&error);
-        assert!(failed.to_string().starts_with("git exited with "), "{failed}");
+        // How Git ended, in the words every SDK uses for a failed tool.
+        assert_eq!(failed.to_string(), "git exited with exit code 128");
         assert!(!failed.to_string().contains("pj-canary"), "{failed}");
     }
 }

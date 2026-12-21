@@ -4,7 +4,7 @@
 //! warning) even when the SQL shows nothing only that dialect writes, where it would otherwise assume the dialect and
 //! not check them. Only exactly one database family sets it: none, or several (a SQLite test database beside the
 //! production one, an H2 in-memory database), leaves the extractor to detect the dialect as before. Manifests in test,
-//! fixture, example and vendored directories don't count.
+//! fixture, example and vendored directories (named in any case) don't count.
 
 use super::committed::Committed;
 use super::policies::Policy;
@@ -65,9 +65,12 @@ fn proposed_dialect(definition: &Value, adopted: Option<&Value>, files: &[String
     }
 }
 
-/// Whether `file` is in a directory that describes something other than the application.
+/// Whether `file` is in a directory that describes something other than the application, named in any case (`Tests`).
 fn ignored(file: &str) -> bool {
-    file.split('/').rev().skip(1).any(|directory| IGNORED.contains(&directory))
+    file.split('/')
+        .rev()
+        .skip(1)
+        .any(|directory| IGNORED.iter().any(|name| directory.eq_ignore_ascii_case(name)))
 }
 
 #[cfg(test)]
@@ -122,7 +125,7 @@ mod tests {
             ),
             (
                 "pom.xml",
-                "<dependency><groupId>com.microsoft.sqlserver</groupId><artifactId>mssql-jdbc</artifactId></dependency>",
+                "<project><dependencies><dependency><groupId>com.microsoft.sqlserver</groupId><artifactId>mssql-jdbc</artifactId></dependency></dependencies></project>",
                 "sqlserver",
             ),
             (
@@ -142,9 +145,9 @@ mod tests {
         // A production and a test database, an unsupported one, and npm's dev dependencies.
         let both = r#"{"dependencies": {"pg": "8", "better-sqlite3": "9"}}"#;
         assert_eq!(proposed(&[SQL, ("package.json", both)]), None);
-        let h2 = "<dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency>\
-                  <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>test</scope></dependency>";
-        let postgres_only = "<dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency>";
+        let h2 = "<project><dependencies><dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency>\
+                  <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>test</scope></dependency></dependencies></project>";
+        let postgres_only = "<project><dependencies><dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency></dependencies></project>";
         assert_eq!(proposed(&[SQL, ("pom.xml", postgres_only)]), Some("postgresql"));
         assert_eq!(proposed(&[SQL, ("pom.xml", h2)]), None);
         let cockroach = "datasource db {\n  provider = \"cockroachdb\"\n}\n";
@@ -178,6 +181,148 @@ mod tests {
             proposed(&[SQL, ("package.json", r#"{"dependencies": {"pg": "8"}}"#), example]),
             Some("postgresql")
         );
+    }
+
+    #[test]
+    fn a_nuget_include_names_each_package_it_lists() {
+        let project = |items: &str| format!("<Project Sdk=\"Microsoft.NET.Sdk\">\n  <ItemGroup>\n    {items}\n  </ItemGroup>\n</Project>");
+        let cases = [
+            (
+                "<PackageReference Include=\"Npgsql;Microsoft.Data.Sqlite\" Version=\"8.0.0\" />",
+                None,
+            ),
+            (
+                "<PackageReference Include=\"Serilog;Npgsql\" Version=\"8.0.0\" />",
+                Some("postgresql"),
+            ),
+            (
+                "<PackageReference IncludeAssets=\"runtime\" Include=\"Npgsql\" Version=\"8.0.0\" />",
+                Some("postgresql"),
+            ),
+            ("<PackageReferenceMetadata Include=\"Npgsql\" />", None),
+            ("<PackageReference Include=\"NpgsqlFakeTool\" />", None),
+            (
+                "<PackageReference Include=\"Npgsql\" />\n<PackageReference Remove=\"Npgsql\" />",
+                None,
+            ),
+            ("<PackageReference Include=\"Npgsql\" Condition=\"false\" />", None),
+        ];
+        for (items, dialect) in cases {
+            assert_eq!(proposed(&[SQL, ("src/Api/Api.csproj", &project(items))]), dialect, "{items}");
+        }
+        let disabled = "<Project><ItemGroup Condition=\" 'false' \"><PackageReference Include=\"Npgsql\" /></ItemGroup></Project>";
+        assert_eq!(proposed(&[SQL, ("src/Api/Api.csproj", disabled)]), None);
+    }
+
+    #[test]
+    fn only_a_poms_direct_dependencies_name_its_database() {
+        let postgres =
+            "<dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><version>42.7.3</version></dependency>";
+        let h2 = "<dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><version>2.2.224</version></dependency>";
+        let pom = |inside: String| {
+            format!("<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n<modelVersion>4.0.0</modelVersion>\n{inside}\n</project>")
+        };
+        let cases = [
+            (
+                format!("<dependencyManagement><dependencies>{postgres}</dependencies></dependencyManagement>"),
+                None,
+            ),
+            (format!("<dependencies>{postgres}</dependencies>"), Some("postgresql")),
+            (
+                format!(
+                    "<dependencies>{postgres}</dependencies><build><plugins><plugin><dependencies>{h2}</dependencies></plugin></plugins></build>"
+                ),
+                Some("postgresql"),
+            ),
+            (
+                format!(
+                    "<build><pluginManagement><plugins><plugin><dependencies>{postgres}</dependencies></plugin></plugins></pluginManagement></build>"
+                ),
+                None,
+            ),
+            (
+                format!("<profiles><profile><dependencies>{postgres}</dependencies></profile></profiles>"),
+                None,
+            ),
+            (
+                format!("<description><![CDATA[<dependencies>{postgres}</dependencies>]]></description>"),
+                None,
+            ),
+            (
+                format!(
+                    "<dependencies><dependency><groupId>com.mysql</groupId><artifactId>mysql-connector-j</artifactId><exclusions >{postgres}</exclusions></dependency></dependencies>"
+                ),
+                Some("mysql"),
+            ),
+            (
+                format!(
+                    "<dependencies>{}</dependencies>",
+                    postgres.replace(">postgresql<", ">postgresql-bom<")
+                ),
+                None,
+            ),
+        ];
+        for (inside, dialect) in cases {
+            assert_eq!(proposed(&[SQL, ("pom.xml", &pom(inside.clone()))]), dialect, "{inside}");
+        }
+        let gradle = "buildscript {\n  dependencies { classpath 'com.h2database:h2:2.2.224' }\n}\n\
+                      dependencies {\n  implementation platform('org.postgresql:postgresql-bom:42.7.3')\n  runtimeOnly 'com.mysql:mysql-connector-j:8.4.0'\n}\n";
+        assert_eq!(proposed(&[SQL, ("build.gradle", gradle)]), Some("mysql"));
+    }
+
+    #[test]
+    fn test_directories_are_ignored_in_any_case() {
+        let api = (
+            "src/Api/Api.csproj",
+            "<Project><ItemGroup><PackageReference Include=\"Npgsql\" Version=\"8.0.0\" /></ItemGroup></Project>",
+        );
+        let tests = "<Project><PropertyGroup><IsTestProject>true</IsTestProject></PropertyGroup>\
+                     <ItemGroup><PackageReference Include=\"Microsoft.Data.Sqlite\" Version=\"8.0.0\" /></ItemGroup></Project>";
+        assert_eq!(
+            proposed(&[SQL, api, ("Tests/Api.Tests/Api.Tests.csproj", tests)]),
+            Some("postgresql")
+        );
+        assert_eq!(proposed(&[SQL, ("Tests/Api.Tests/Api.Tests.csproj", tests)]), None);
+        let python = [
+            SQL,
+            ("requirements.txt", "psycopg==3.1.18\n"),
+            ("Tests/requirements.txt", "aiosqlite\n"),
+        ];
+        assert_eq!(proposed(&python), Some("postgresql"));
+    }
+
+    #[test]
+    fn python_requirements_are_read_by_their_normalized_names() {
+        let cases = [
+            ("requirements.txt", "psycopg2__binary>=2.9.9\n", Some("postgresql")),
+            ("requirements.txt", "\u{feff}psycopg==3.1.18\n", Some("postgresql")),
+            ("requirements.txt", "Django==5.0\npsycopg/\n", None),
+            (
+                "pyproject.toml",
+                "[tool.poetry.dependencies]\npsycopg = { version = \"^3.1\", optional = true }\n",
+                None,
+            ),
+        ];
+        for (path, text, dialect) in cases {
+            assert_eq!(proposed(&[SQL, (path, text)]), dialect, "{text}");
+        }
+    }
+
+    #[test]
+    fn only_runtime_requirements_files_count() {
+        let runtime = ("requirements.txt", "psycopg==3.1.18\n");
+        for other in [
+            "requirements-dev.txt",
+            "requirements/test.txt",
+            "requirements/constraints.txt",
+            "constraints.txt",
+        ] {
+            assert_eq!(proposed(&[SQL, runtime, (other, "aiosqlite\n")]), Some("postgresql"), "{other}");
+        }
+        for counted in ["requirements-prod.txt", "requirements/base.txt"] {
+            assert_eq!(proposed(&[SQL, (counted, "psycopg==3.1.18\n")]), Some("postgresql"), "{counted}");
+            assert_eq!(proposed(&[SQL, runtime, (counted, "aiosqlite\n")]), None, "{counted}");
+        }
     }
 
     #[test]

@@ -10,7 +10,7 @@ encode its own conventions on top of it rather than fork it. The built-in is
 this crate's default composition:
 
 ```rust
-projections_extractor_go_modules::extract(cx, projections_extractor_go_modules::defaults())
+projections_extractor_go_modules::extract(cx, projections_extractor_go_modules::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_go_modules::main(defaults().after(STAGE_REQUIREMENTS, [ours()]))
+    projections_extractor_go_modules::main(|options| defaults(options).after(STAGE_REQUIREMENTS, [ours()]))
 }
 ```
 
@@ -49,13 +49,19 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 A `Stage` is a named step over the `Modules` stages share: the extractor's
 context (`cx`), the module's `directory`, its `manifest` path, whether the
 revision lacks it (`absent`), the `gomod`, its `requirements`, the `entities`,
-`relationships` and more `metadata`. `defaults()` is, in order:
+`relationships` and more `metadata`. `defaults(options)` is, in order:
 
 | Stage                          | What it does                                                                                    |
 | ------------------------------ | ----------------------------------------------------------------------------------------------- |
 | `go-dependencies/manifest`     | Reads `inputs.module`'s `go.mod` (default the project's root); a revision without it is absent. |
 | `go-dependencies/requirements` | Lists each module the `go.mod` requires once, in path order, with its replacement.              |
 | `go-dependencies/graph`        | Draws the module, a package for each module it requires, and each requirement.                  |
+
+Each stage has a factory that makes it: `manifest(module)`, `requirements()` and
+`graph()`. `defaults(options)` builds the pipeline from them, giving a stage its
+part of `Options`, the module's directory (`module`), which
+`options(definition)` reads once from the definition's inputs; no stage reads
+the inputs while it runs.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -96,7 +102,7 @@ fn without_siblings() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_go_modules::main(defaults().after(STAGE_REQUIREMENTS, [ours(), without_siblings()]))
+    projections_extractor_go_modules::main(|options| defaults(options).after(STAGE_REQUIREMENTS, [ours(), without_siblings()]))
 }
 ```
 

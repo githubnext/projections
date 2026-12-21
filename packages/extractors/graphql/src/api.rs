@@ -1,9 +1,9 @@
 //! What stages share ([`Api`]): the schema, the declarations read from it and the relationships between them; the
-//! stages themselves ([`Stage`], [`Pipeline`]) and [`defaults`], the `graphql-schema` built-in.
+//! stages themselves ([`Stage`], [`Pipeline`]), a factory for each, and [`defaults`], the `graphql-schema` built-in.
 
-use crate::declarations;
 use crate::schema::Schema;
 use crate::syntax::Directive;
+use crate::{Options, declarations};
 use projections_extractor_sdk::pipeline;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -102,25 +102,38 @@ pub type Stage = pipeline::Stage<pipeline::Plain<Api>>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<pipeline::Plain<Api>>;
 
-/// The `graphql-schema` built-in: its stages, in order.
-pub fn defaults() -> Pipeline {
-    Pipeline::from(vec![
-        Stage::new(STAGE_SCHEMA, |api| {
-            if let Some(declaration) = declarations::schema(&api.schema) {
-                api.declarations.push(declaration);
-            }
-            Ok(())
-        }),
-        Stage::new(STAGE_TYPES, |api| {
-            let (declarations, relationships) = declarations::types(&api.schema);
-            api.declarations.extend(declarations);
-            api.relationships.extend(relationships);
-            Ok(())
-        }),
-        Stage::new(STAGE_DIRECTIVES, |api| {
-            let declarations = declarations::directives(&api.schema);
-            api.declarations.extend(declarations);
-            Ok(())
-        }),
-    ])
+/// The schema stage ([`STAGE_SCHEMA`]): the schema declaration, its root operation types.
+pub fn schema() -> Stage {
+    Stage::new(STAGE_SCHEMA, |api| {
+        if let Some(declaration) = declarations::schema(&api.schema) {
+            api.declarations.push(declaration);
+        }
+        Ok(())
+    })
+}
+
+/// The types stage ([`STAGE_TYPES`]): each named type and its fields, input fields and enum values.
+pub fn types() -> Stage {
+    Stage::new(STAGE_TYPES, |api| {
+        let (declarations, relationships) = declarations::types(&api.schema);
+        api.declarations.extend(declarations);
+        api.relationships.extend(relationships);
+        Ok(())
+    })
+}
+
+/// The directives stage ([`STAGE_DIRECTIVES`]): each directive definition.
+pub fn directives() -> Stage {
+    Stage::new(STAGE_DIRECTIVES, |api| {
+        let declarations = declarations::directives(&api.schema);
+        api.declarations.extend(declarations);
+        Ok(())
+    })
+}
+
+/// The `graphql-schema` built-in: its stages, in order. `options` select the files the stages read, and none of the
+/// stages takes a part of them; a composition takes them all the same, so a stage that comes to need one gets it when
+/// it's made.
+pub fn defaults(_options: &Options) -> Pipeline {
+    Pipeline::from(vec![schema(), types(), directives()])
 }

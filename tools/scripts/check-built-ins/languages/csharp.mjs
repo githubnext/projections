@@ -21,6 +21,7 @@ import {
   within,
 } from '../csharp.mjs'
 import {dotnetSdk, dotnetSdkNamespace, languages} from '../names.mjs'
+import {csharpStages} from '../stages-native.mjs'
 import {normalize, parent} from '../paths.mjs'
 
 /**
@@ -156,4 +157,7 @@ export const csharp = {
     const code = csharpCode(source)
     return references.includes(library) && !within(csharpNamespace(code) ?? '', space)
   },
+
+  /** (e) and (f): the project's stage names, the factories that build them and its reads of the inputs. */
+  stages: csharpStages,
 }

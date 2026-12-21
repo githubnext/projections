@@ -25,7 +25,17 @@
       ],
       "id": "operation:Items_List",
       "kind": "operation",
-      "label": "GET /items"
+      "label": "GET /items",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/items"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -52,7 +62,17 @@
       ],
       "id": "operation:Items_Create",
       "kind": "operation",
-      "label": "POST /items"
+      "label": "POST /items",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/items"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -79,7 +99,17 @@
       ],
       "id": "operation:Items_Get",
       "kind": "operation",
-      "label": "GET /items/{id}"
+      "label": "GET /items/{id}",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/items/{id}"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -106,7 +136,17 @@
       ],
       "id": "operation:Items_Delete",
       "kind": "operation",
-      "label": "DELETE /items/{id}"
+      "label": "DELETE /items/{id}",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/items/{id}"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -133,7 +173,17 @@
       ],
       "id": "operation:Orders_List",
       "kind": "operation",
-      "label": "GET /orders"
+      "label": "GET /orders",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/orders"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -160,7 +210,17 @@
       ],
       "id": "operation:Orders_Create",
       "kind": "operation",
-      "label": "POST /orders"
+      "label": "POST /orders",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/orders"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -187,7 +247,17 @@
       ],
       "id": "operation:Orders_Get",
       "kind": "operation",
-      "label": "GET /orders/{id}"
+      "label": "GET /orders/{id}",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/orders/{id}"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -214,7 +284,17 @@
       ],
       "id": "operation:Orders_Delete",
       "kind": "operation",
-      "label": "DELETE /orders/{id}"
+      "label": "DELETE /orders/{id}",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/orders/{id}"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -241,7 +321,17 @@
       ],
       "id": "operation:Shipments_List",
       "kind": "operation",
-      "label": "GET /shipments"
+      "label": "GET /shipments",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/shipments"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -268,7 +358,17 @@
       ],
       "id": "operation:Shipments_Create",
       "kind": "operation",
-      "label": "POST /shipments"
+      "label": "POST /shipments",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/shipments"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -295,7 +395,17 @@
       ],
       "id": "operation:Shipments_Get",
       "kind": "operation",
-      "label": "GET /shipments/{id}"
+      "label": "GET /shipments/{id}",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/shipments/{id}"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -322,7 +432,17 @@
       ],
       "id": "operation:Shipments_Delete",
       "kind": "operation",
-      "label": "DELETE /shipments/{id}"
+      "label": "DELETE /shipments/{id}",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/shipments/{id}"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -349,7 +469,17 @@
       ],
       "id": "operation:Suppliers_List",
       "kind": "operation",
-      "label": "GET /suppliers"
+      "label": "GET /suppliers",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/suppliers"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -376,7 +506,17 @@
       ],
       "id": "operation:Suppliers_Create",
       "kind": "operation",
-      "label": "POST /suppliers"
+      "label": "POST /suppliers",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/suppliers"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -403,7 +543,17 @@
       ],
       "id": "operation:Suppliers_Get",
       "kind": "operation",
-      "label": "GET /suppliers/{id}"
+      "label": "GET /suppliers/{id}",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/suppliers/{id}"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -430,7 +580,17 @@
       ],
       "id": "operation:Suppliers_Delete",
       "kind": "operation",
-      "label": "DELETE /suppliers/{id}"
+      "label": "DELETE /suppliers/{id}",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/suppliers/{id}"
+        }
+      ]
     },
     {
       "confidence": "authoritative",

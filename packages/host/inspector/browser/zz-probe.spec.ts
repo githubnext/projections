@@ -178,24 +178,45 @@ const probeScript = () => {
   }
 }
 
-for (let i = 0; i < 24; i++) {
-  test(`probe first paint ${i}`, async ({page, fixtures, browserName}, info) => {
+async function probe(page: Page, fixtures: Fixtures, label: string, readyFirst: boolean) {
+  await page.addInitScript(probeScript)
+  const start = Date.now()
+  await page.goto(at(fixtures, 'cases/platform'))
+  await expect(page.locator('[data-fixtures-workbench]')).toHaveAttribute('data-mode', 'fixtures')
+  if (!readyFirst) await sidebar(page)
+  const clicked = Date.now()
+  await expect(page.locator('.ph[data-mode="comparison"][data-renderer-status="ready"]')).toBeVisible({timeout: 60_000})
+  const done = Date.now()
+  if (readyFirst) await sidebar(page)
+  const logs: unknown[] = []
+  for (const frame of page.frames())
+    logs.push(...((await frame.evaluate(() => (window as unknown as {__probe: unknown[]}).__probe).catch(() => [])) ?? []))
+  const entries = logs as [number, string, string, ...unknown[]][]
+  const rafs = entries
+    .filter(l => l[1] === 'H' && l[2] === 'tick' && l[0] >= clicked && l[0] <= done)
+    .map(l => Number(String(l[4]).slice(4)))
+  const windows = rafs.length
+  const total = rafs.reduce((a, b) => a + b, 0)
+  const rel = entries
+    .sort((a, b) => a[0] - b[0])
+    .filter(l => l[2] !== 'tick')
+    .map(l => [l[0] - start, ...l.slice(1)].join(' '))
+  console.log(
+    `PROBE ${label} total=${done - start} wait=${done - clicked} hostRafPerWindow=${(total / Math.max(1, windows)).toFixed(2)}\n` +
+      rel.join('\n') +
+      `\nENDPROBE`,
+  )
+}
+
+for (let i = 0; i < 12; i++) {
+  test(`probe A sidebar-first ${i}`, async ({page, fixtures, browserName}, info) => {
     test.skip(browserName !== 'webkit' || !info.project.name.includes('mobile'))
     test.setTimeout(180_000)
-    await page.addInitScript(probeScript)
-    const start = Date.now()
-    await page.goto(at(fixtures, 'cases/platform'))
-    await expect(page.locator('[data-fixtures-workbench]')).toHaveAttribute('data-mode', 'fixtures')
-    await sidebar(page)
-    const clicked = Date.now()
-    await expect(page.locator('.ph[data-mode="comparison"][data-renderer-status="ready"]')).toBeVisible({timeout: 60_000})
-    const done = Date.now()
-    const logs: unknown[] = []
-    for (const frame of page.frames())
-      logs.push(...((await frame.evaluate(() => (window as unknown as {__probe: unknown[]}).__probe).catch(() => [])) ?? []))
-    const rel = (logs as [number, ...unknown[]][]).sort((a, b) => a[0] - b[0]).map(l => [l[0] - start, ...l.slice(1)].join(' '))
-    console.log(
-      `PROBE ${i} clicked=${clicked - start} ready=${done - start} sinceClick=${done - clicked}\n` + rel.join('\n') + `\nENDPROBE ${i}`,
-    )
+    await probe(page, fixtures, `A${i}`, false)
+  })
+  test(`probe B ready-first ${i}`, async ({page, fixtures, browserName}, info) => {
+    test.skip(browserName !== 'webkit' || !info.project.name.includes('mobile'))
+    test.setTimeout(180_000)
+    await probe(page, fixtures, `B${i}`, true)
   })
 }

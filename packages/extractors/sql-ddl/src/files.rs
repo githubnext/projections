@@ -1,7 +1,7 @@
 //! Files: the SQL a revision's schema is in, found and put in the order it runs. Schema files (`schema.sql`, or those
 //! `inputs.schema` names) come first, then each migration directory's migrations as its [`Layout`] runs them.
 
-use crate::layout::{REYLO_LOCK, reylo_group, reylo_project};
+use crate::layout::{REYLO_LOCK, reylo_by_lock, reylo_group, reylo_project};
 use crate::{Database, Dialect, Layout};
 use anyhow::{Result, bail, ensure};
 use projections_extractor_sdk::{Context, Diagnostic, glob, parse_json, parse_yaml, strings, text};
@@ -347,22 +347,18 @@ impl Database<'_> {
             let (paths, dialect) = sqlc(cx, config)?;
             self.dialect = self.dialect.or(dialect);
             // sqlc reads what it names as one schema: its files, and its directories' files, which are migrations
-            // whose up sections it reads, as their layout orders them (a Reylo directory by the lock beside it).
+            // whose up sections it reads, as their layout orders them. A Reylo directory is ordered by the lock beside
+            // it, apart from directories another lock orders.
             let mut named = Vec::new();
             for path in paths {
                 match files.contains(&path) {
-                    true => named.push(path),
-                    false if files.iter().any(|f| parent(f) == path) => named.extend(migration_group(files, &path)),
+                    true => named.push(vec![path]),
+                    false if files.iter().any(|f| parent(f) == path) => named.push(migration_group(files, &path)),
                     // A path sqlc names that the revision doesn't have yet.
                     false => cx.subject_found(&path, false),
                 }
             }
-            // Directories beside each other share the lock beside them, which is read once. Their layout orders them.
-            named.sort();
-            named.dedup();
-            if !named.is_empty() {
-                groups.push(named);
-            }
+            groups.extend(reylo_by_lock(named));
             return Ok(false);
         }
         let projects: Vec<&String> = files.iter().filter(|f| f.ends_with(SQLPROJ) && !ignored(f)).collect();

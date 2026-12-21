@@ -21,6 +21,29 @@ pub(crate) fn group(mut files: Vec<String>, beside: Option<String>) -> Vec<Strin
     files
 }
 
+/// Groups of migrations merged by the lock that orders them: those with the same lock, or none, as one group, and
+/// those with distinct locks apart, as each lock orders only its own directory. Each group is listed once, by path; its
+/// layout orders it.
+pub(crate) fn by_lock(groups: Vec<Vec<String>>) -> Vec<Vec<String>> {
+    let lock = |group: &[String]| group.iter().find(|path| file_name(path) == REYLO_LOCK).cloned();
+    let mut merged: Vec<(Option<String>, Vec<String>)> = Vec::new();
+    for group in groups {
+        let key = lock(&group);
+        match merged.iter_mut().find(|(other, _)| *other == key) {
+            Some((_, files)) => files.extend(group),
+            None => merged.push((key, group)),
+        }
+    }
+    merged
+        .into_iter()
+        .map(|(_, mut files)| {
+            files.sort();
+            files.dedup();
+            files
+        })
+        .collect()
+}
+
 /// Whether a directory's files, with the lock beside it, are a Reylo Migrate project's: its [`REYLO_LOCK`] is among
 /// them, and every `.sql` file is named as a Reylo migration, as `reylo migrate` refuses a directory holding any other.
 pub(crate) fn project<'p>(paths: impl Iterator<Item = &'p str> + Clone) -> bool {

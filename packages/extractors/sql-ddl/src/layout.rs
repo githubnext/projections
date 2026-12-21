@@ -11,6 +11,7 @@ mod reylo;
 
 use anyhow::Result;
 pub use reylo::REYLO_LOCK;
+pub(crate) use reylo::by_lock as reylo_by_lock;
 pub(crate) use reylo::group as reylo_group;
 pub(crate) use reylo::project as reylo_project;
 use std::cmp::Ordering;

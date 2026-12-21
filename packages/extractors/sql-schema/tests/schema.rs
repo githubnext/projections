@@ -236,6 +236,13 @@ fn a_reylo_migrations_directory_sqlc_names_replays_in_the_order_of_the_lock_besi
     from_schema.sort_by(|a, b| a.0.cmp(&b.0));
     from_migrations.sort_by(|a, b| a.0.cmp(&b.0));
     assert_eq!(from_migrations, from_schema);
+    // Directories with locks of their own each replay in their own lock's order.
+    let two = fixture("journal/sqlc-two-locks", json!({})).unwrap();
+    assert_eq!(two["metadata"]["layout"], "reylo");
+    let billing = ["init.sql", "20240305000000_payments.sql", "20240302000000_payment_methods.sql"];
+    assert_eq!(migration_order(&two), [JOURNAL_LOCK_ORDER.as_slice(), &billing].concat());
+    assert_eq!(two["metadata"]["notes"], json!([]));
+    assert_eq!(columns(&two, "payments"), ["id", "invoice_id", "method"]);
 }
 
 #[test]

@@ -369,6 +369,49 @@ mod tests {
     }
 
     #[test]
+    fn an_sdk_another_finder_provides_comes_first_and_asking_for_one_says_nothing() {
+        let Some(python) = find("python3") else { return };
+        let base = tempfile::tempdir().unwrap();
+        let directory = directory_in(base.path()).unwrap();
+        // A finder of its own, as an editable install adds one, providing a stand-in SDK from outside `sys.path`.
+        let editable = tempfile::tempdir().unwrap();
+        let sdk = editable.path().join("source/projections");
+        std::fs::create_dir_all(&sdk).unwrap();
+        std::fs::write(sdk.join("__init__.py"), "pinned = 'editable'\n").unwrap();
+        let finder = editable.path().join("finder");
+        std::fs::create_dir_all(&finder).unwrap();
+        std::fs::write(
+            finder.join("sitecustomize.py"),
+            format!(
+                "import importlib.machinery, sys\n\
+                 class Editable:\n    \
+                 @classmethod\n    \
+                 def find_spec(cls, name, path=None, target=None):\n        \
+                 return importlib.machinery.PathFinder.find_spec(name, [{source:?}]) if name == 'projections' else None\n\
+                 sys.meta_path.append(Editable)\n",
+                source = sdk.parent().unwrap().to_str().unwrap()
+            ),
+        )
+        .unwrap();
+        let (stdout, stderr) = run_python(
+            &python,
+            &directory,
+            &[&finder],
+            editable.path(),
+            "import projections; print(projections.pinned)",
+        )
+        .unwrap();
+        assert_eq!(stdout.trim(), "editable");
+        assert!(fallback_warning(&stderr).is_none(), "{stderr}");
+
+        // Probing for the SDK imports nothing, so the extractor didn't run with the bundled copy.
+        let probe = "import importlib.util; print(importlib.util.find_spec('projections') is not None)";
+        let (stdout, stderr) = run_python(&python, &directory, &[], editable.path(), probe).unwrap();
+        assert_eq!(stdout.trim(), "True");
+        assert!(fallback_warning(&stderr).is_none(), "{stderr}");
+    }
+
+    #[test]
     fn a_sitecustomize_the_fallback_hides_still_runs() {
         let Some(python) = find("python3") else { return };
         let base = tempfile::tempdir().unwrap();

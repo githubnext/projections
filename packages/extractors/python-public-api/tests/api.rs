@@ -327,7 +327,11 @@ fn a_change_to_all_the_extractor_doesnt_read_makes_it_unknown() {
             "`__all__` is computed, so it can't be read without running the module; its public names follow the naming rule instead",
             "{change}"
         );
-        assert_eq!((warnings[0].path.as_deref(), warnings[0].line), (Some("mut.py"), Some(line)), "{change}");
+        assert_eq!(
+            (warnings[0].path.as_deref(), warnings[0].line),
+            (Some("mut.py"), Some(line)),
+            "{change}"
+        );
     }
     // Reading `__all__` without changing it leaves it read.
     let (names, warnings) = read("first = __all__.index('a')");

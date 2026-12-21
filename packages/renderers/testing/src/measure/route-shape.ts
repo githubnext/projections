@@ -14,7 +14,8 @@ export {pathCubics} from './route-shape/path.js'
  * tangents either side of it differ) is a kink. The exceptions are a brief S (`briefAt`): a sideways shift of less than
  * two standard turns drawn as two matching bends and a short slant, reaching no further along than two standard turns
  * (one that reaches further, or slants longer, is a swoop); and a jog too small for path data to draw (`unseenJogAt`).
- * Undefined when it breaks nothing, or its data isn't read (see `pathCubics`).
+ * The brief S is a deliberate, named exception (decision 0047 in `.decisions/`), not a defect to tighten into two
+ * quarter turns. Undefined when it breaks nothing, or its data isn't read (see `pathCubics`).
  */
 export function routeShapeOf(id: string, d: string): RouteShape | undefined {
   const cubics = pathCubics(d)

@@ -158,7 +158,7 @@ impl Fixture {
             executable: Some(env!("CARGO_BIN_EXE_projections").into()),
             explore: None,
             candidates: Vec::new(),
-            execution: Default::default(),
+            execution: crate::support::policy(),
         })
         .await
         .unwrap();

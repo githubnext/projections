@@ -199,7 +199,7 @@ fn unproduced_reason(entry: &Value, status: &str) -> String {
 mod tests {
     #[test]
     fn a_long_diagnostic_s_reason_keeps_its_first_error_and_the_log_reference() {
-        let end = ". First: src/App.cs:12 CS0103. What the tool said is in the run's log \
+        let end = ". First: src/App.cs:12 CS0103. The whole error is in the run's log \
                    (https://github.com/example/shop/actions/runs/4242/attempts/2).";
         let message = format!("{}…{end}", "x".repeat(500));
         let entry = serde_json::json!({"diagnostics": [{"code": "RUNNER_ERROR", "message": message}]});

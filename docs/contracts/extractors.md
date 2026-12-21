@@ -221,10 +221,10 @@ SDK's tool runner (an argument list, never a shell) is held to the same
 `execution.maxOutputBytes` on its stdout, and one over it fails with that
 advice. Stderr is never a failure, however long: the runner keeps its last 1 MiB
 for diagnostics and writes all of it to a log in the per-user cache (`logs/`,
-the latest 32 runs), which the error names. On timeout, cancellation, missing
-tools, invalid output, or partial extraction, fail explicitly with a nonzero
-exit status and a clear message on stderr—never recover by emitting a
-valid-looking empty extraction.
+which keeps the latest 32 logs, none older than 14 days), which the error names.
+On timeout, cancellation, missing tools, invalid output, or partial extraction,
+fail explicitly with a nonzero exit status and a clear message on stderr—never
+recover by emitting a valid-looking empty extraction.
 
 ## Failures and warnings
 
@@ -250,16 +250,21 @@ it in the run's log.
 
 A failure is said two ways. Where others read it (a batch, a CI artifact's
 manifest, a pull request comment, a job summary, annotations, SARIF), the
-runner's diagnostic is its envelope: the summary, the first error's location and
-code, and where the rest is
-(`… First: src/plugins/build.ts:924 TS2353. What the tool said is in the run's log.`),
-never `first.message` or a line of stderr. A summary past 500 characters is cut
-there, never the location, the code or the reference to the run's log. A tool's
+runner's diagnostic is its envelope: the summary and the first error's location
+and code, never `first.message` or a line of stderr, then what only the runner
+knows (below), and it always ends by saying where the whole error is. In CI
+that's the run's log, linked when CI says where it is
+(`… First: src/plugins/build.ts:924 TS2353. The whole error is in the run's log (https://github.com/…/actions/runs/…/attempts/1).`,
+else `… The whole error is in the run's log.`). Outside CI it's a file the CLI
+writes for each failed extraction
+(`… The whole error is in ~/Library/Caches/projections/logs/2026-12-20T10-49-59Z-api-typescript-public-api.log`;
+see [the failure's log](#the-failures-log)). A summary past 500 characters is
+cut there, never the location, the code or where the whole error is. A tool's
 message can quote whatever the tool read, a credential in a connection string or
 a value a running application took from its configuration, so it stays in the
 run's log: the terminal, or the CI job's log, where a batch writes each failure
 in full, URL credentials removed: its reason, then what its process wrote to
-stderr (its start and end when it is long), so a diagnosis an extractor only
+stderr as the runner kept it (its last 1 MiB), so a diagnosis an extractor only
 printed is there too. In a GitHub Actions job, workflow commands are stopped
 around it, so no line of it becomes an annotation. So write `summary` yourself,
 from your own vocabulary, and never put a tool's or an application's text in it;
@@ -268,9 +273,32 @@ runner knows: what the run borrowed, such as the working tree's installed
 packages for a commit whose lockfiles differ, and, where it applies, every
 workspace strategy that can hold the commit.
 
+### The failure's log
+
+Outside CI (no `GITHUB_ACTIONS=true`, and no `CI` set to anything but `0` or
+`false`), the CLI writes each failed extraction's whole error to a file of its
+own, and the failure, shared or in the CLI's own report, names it from `~`: how
+the run's log says the failure, then everything the extractor wrote to stderr as
+the runner kept it (its last 1 MiB), with the credentials of URLs removed, as
+the run's log has them. If the extractor wrote nothing to stderr, the file says
+so. The files are in the per-user cache's `logs/` directory
+(`~/Library/Caches/projections/logs/` on macOS,
+`$XDG_CACHE_HOME/projections/logs/`, by default `~/.cache/projections/logs/`, on
+Linux, and `%LOCALAPPDATA%\projections\logs\` on Windows, or under
+`PROJECTIONS_CACHE_DIR`), named by when the extraction started, the projection
+and the extractor (`2026-12-20T10-49-59Z-api-typescript-public-api.log`). Only
+you can read them (the directory is mode 700 and each file 600 on Unix), and the
+directory keeps the latest 32 logs and none older than 14 days. Nothing is sent
+anywhere. If the file can't be written, the failure names the run's log instead,
+and the extraction fails as it would have anyway. A built-in that cuts a tool's
+output says where all of it is:
+`[34 more lines of output omitted; the whole error is in the run's log]`. It
+writes all the tool said to stderr too, so locally that's in the file the
+failure names.
+
 An extractor that doesn't report one is said, where others read it, by how it
-exited (`python3 exited with exit status: 1`), with a note that its stderr is in
-the run's log, linked to the run in GitHub Actions. **If you write a custom
+exited (`python3 exited with exit status: 1`), with a note that it didn't report
+why, then where its whole error is, as any failure ends. **If you write a custom
 extractor and want a pull request or a CI artifact to say why it failed, report
 the failure with `fail` and a summary a person can act on, in your own words**
 (`fail("No flags file at config/flags.yaml: add one or set inputs.path")`);

@@ -1,6 +1,8 @@
 //! The `projections` Python module: its own tests, and Python extractors that
 //! import it with nothing installed, because the runner puts it on PYTHONPATH.
 
+mod support;
+
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -36,7 +38,7 @@ fn repository(files: &[(&str, &str)]) -> tempfile::TempDir {
 
 /// Runs the CLI with its own cache and no PYTHONPATH of the caller's.
 fn cli(cwd: &Path, cache: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_projections"))
+    crate::support::projections()
         .args(args)
         .current_dir(cwd)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -96,7 +98,7 @@ fn a_python_extractor_imports_the_module_with_nothing_installed() {
     // A PYTHONPATH the definition passes through still works, after the module's directory.
     let mine = tempfile::tempdir().unwrap();
     fs::write(mine.path().join("mine.py"), "NAME = 'mine'\n").unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args(["show", "-p", "teams", "--trust", "--json"])
         .current_dir(repo.path().join("api"))
         .env("GIT_CONFIG_GLOBAL", "/dev/null")

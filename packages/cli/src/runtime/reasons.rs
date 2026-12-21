@@ -409,17 +409,18 @@ done";
             timed_out: false,
             overflow: None,
             runner_git: false,
+            log: None,
         };
         let error = super::with_circumstance(
             Some("This commit's lockfiles differ from the working tree's (package-lock.json), and it used the working tree's packages."),
             anyhow::Error::from(failure),
         );
-        // Shared, the reason leaves out the tool's message: it is in the run's log.
+        // Shared, the reason leaves out the tool's message, and ends with where the whole error is.
         assert_eq!(
             super::super::diagnostic(&error)["message"],
             format!(
-                "TypeScript reported 2 errors in the sources the public API reads. First: src/build.ts:924 TS2353. What the tool said is in {}. This commit's lockfiles differ from the working tree's (package-lock.json), and it used the working tree's packages.",
-                super::super::shared::tests::log_place()
+                "TypeScript reported 2 errors in the sources the public API reads. First: src/build.ts:924 TS2353. This commit's lockfiles differ from the working tree's (package-lock.json), and it used the working tree's packages. {}",
+                super::super::shared::tests::pointer_here()
             )
         );
         assert_eq!(

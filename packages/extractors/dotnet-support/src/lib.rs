@@ -314,7 +314,7 @@ fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
     // own .NET installation; it is never restored or built here.
     let output = dotnet
         .run(cx, root, vec![helper.to_string_lossy().into_owned()], Some(&request))
-        .map_err(output::helper_summary_first)?;
+        .map_err(|error| output::helper_summary_first(cx, error))?;
     let value = parse_json(&output)?;
     if facts { Ok(Read::Facts(value)) } else { parse(value) }
 }

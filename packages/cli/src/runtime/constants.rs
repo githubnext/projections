@@ -16,13 +16,52 @@ pub(super) const SHORTENED_START_CHARS: usize = 100;
 /// location and code and where the run's log is): a suffix that leaves less room is cut from its start instead.
 pub(super) const SHORTENED_MIN_SUMMARY_CHARS: usize = 40;
 
-/// What starts an envelope's suffix, after its summary: its first error ([`projections_extractor_sdk::Failed::envelope`])
-/// or, without one, the sentence naming the run's log ([`super::shared_reason`]).
-pub(super) const ENVELOPE_SUFFIX_STARTS: &[&str] = &[" First: ", " What the tool said is in ", " It didn't report why: "];
+/// What starts the sentence that ends every shared failure, saying where the whole error is ([`super::shared::pointer`]):
+/// the run's log in CI, else the file the CLI wrote it to (`.decisions/0034`).
+pub(super) const WHOLE_ERROR: &str = "The whole error is in ";
 
-/// The most bytes of a failed process's stderr the run's log repeats (its start and end when it is longer), as the
-/// CLI's own error report keeps.
-pub(super) const LOGGED_STDERR_BYTES: usize = 64 * 1024;
+/// How a shared failure names the run's log: a CI job's log, linked when CI says where it is
+/// ([`super::shared::run_log`]).
+pub(super) const RUN_LOG: &str = "the run's log";
+
+/// What a shared failure says of a process that reported no failure of its own, before where the whole error is.
+pub(super) const UNREPORTED: &str =
+    "It didn't report why. An extractor that reports its failure with a summary (an SDK's `fail`) is named here by it.";
+
+/// What starts an envelope's suffix, after its summary: its first error ([`projections_extractor_sdk::Failed::envelope`]),
+/// what a process that reported no failure says instead ([`UNREPORTED`]), or, without either, the sentence saying where
+/// the whole error is ([`WHOLE_ERROR`]).
+pub(super) const ENVELOPE_SUFFIX_STARTS: &[&str] = &[" First: ", " It didn't report why.", " The whole error is in "];
+
+/// What a process the runner stopped because the run was cancelled failed with.
+pub(super) const CANCELLED: &str = "Operation was cancelled";
 
 /// The variable GitHub Actions sets to `true` in every job, where a line of a step's output can be a workflow command.
 pub(super) const GITHUB_ACTIONS: &str = "GITHUB_ACTIONS";
+
+/// The variable CI services set (to `true` or `1`) in every job, whose log is the run's log: a CLI that sees it, or
+/// [`GITHUB_ACTIONS`], writes no file of a failed extraction's whole error ([`super::failure_log`]).
+pub(super) const CI: &str = "CI";
+
+/// The values of [`CI`] that say a run is not in CI.
+pub(super) const NOT_CI: &[&str] = &["", "0", "false"];
+
+/// The cache's directory (under the per-user cache base, [`crate::cache::base`]) of the logs the CLI writes: a failed
+/// extraction's whole error outside CI ([`super::failure_log`]), and a long stderr's start ([`super::limits`]).
+pub(super) const LOGS_DIRECTORY: &str = "logs";
+
+/// How many logs [`LOGS_DIRECTORY`] keeps, the latest: an older one is removed when a new one is made.
+pub(super) const KEPT_LOGS: usize = 32;
+
+/// How long [`LOGS_DIRECTORY`] keeps a log, at most: an older one is removed when a new one is made.
+pub(super) const LOG_RETENTION: std::time::Duration = std::time::Duration::from_secs(14 * 24 * 60 * 60);
+
+/// How many names [`super::failure_log`] tries for a log made in the same second as others of the same projection and
+/// extractor (`….log`, then `…-2.log` and on) before it makes none, and the failure names the run's log.
+pub(super) const LOG_NAME_ATTEMPTS: usize = 100;
+
+/// The variables naming the home directory, the first set to an absolute path: a log under it is named from `~`.
+pub(super) const HOME_VARIABLES: &[&str] = &["HOME", "USERPROFILE"];
+
+/// What a failure's log says when the extractor wrote nothing to stderr, so the file the pointer names is honest.
+pub(super) const NOTHING_ON_STDERR: &str = "The extractor wrote nothing to stderr.";

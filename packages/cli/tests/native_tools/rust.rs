@@ -94,7 +94,7 @@ fn native_cargo_extracts_a_commit_alike_in_place_and_in_a_worktree() {
     write("Cargo.lock", stale);
     let cache = Scratch::new();
     let show = |revision: &str| {
-        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        let output = crate::support::projections()
             .args([
                 "show",
                 revision,
@@ -572,7 +572,7 @@ fn native_cargo_builds_a_harness_in_the_extractor_cache_and_never_takes_one_revi
         assert!(status.success());
     }
     let cache = root.join(".git/test-cache");
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args([
             "explore",
             "--sweep",
@@ -591,7 +591,7 @@ fn native_cargo_builds_a_harness_in_the_extractor_cache_and_never_takes_one_revi
         .unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     // Again, without the extraction cache: a comparison extracts its base, a copy, first, then HEAD in place.
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args([
             "compare",
             "--json",

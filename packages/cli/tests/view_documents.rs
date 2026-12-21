@@ -1,6 +1,8 @@
 //! `projections view` with saved documents (`--document`): a saved comparison or extraction shown with no repository,
 //! its custom renderer from a projections folder, and the errors that say what's missing.
 
+mod support;
+
 use std::{fs, path::Path, process::Command, time::Duration};
 
 use projections_cli::view::client;
@@ -76,12 +78,7 @@ fn run_folder(root: &Path) -> std::path::PathBuf {
         ("packages.head.json", &["show", "HEAD", "-p", "packages", "--json"][..]),
         ("map.json", &["compare", "HEAD~1..HEAD", "-p", "map", "--json"][..]),
     ] {
-        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
-            .arg("-C")
-            .arg(&repo)
-            .args(arguments)
-            .output()
-            .unwrap();
+        let output = crate::support::projections().arg("-C").arg(&repo).args(arguments).output().unwrap();
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         fs::write(run.join("documents").join(name), &output.stdout).unwrap();
     }
@@ -121,7 +118,7 @@ fn saved_documents_show_without_a_repository() {
     assets(&root.join("assets"));
     let run = run_folder(&root);
     let projections = |arguments: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_projections"))
+        crate::support::projections()
             .arg("-C")
             .arg(&run)
             .args(arguments)

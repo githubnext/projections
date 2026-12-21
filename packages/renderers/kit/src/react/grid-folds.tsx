@@ -9,7 +9,7 @@ import {foldPrefix} from '../scope-parts.js'
 import {changeMark} from '../diff/model.js'
 import {cardMarks} from './card-marks.js'
 import {useDrawnItem} from './drawn-report.js'
-import {useHeldPane} from './shell/frame.js'
+import {Interactive, useHeldPane, useMedium} from './shell/frame.js'
 import {ChangeFooter} from './components.js'
 import {bandWords, Fold, FoldGlyph, type FoldWords} from './fold.js'
 import {TouchedRows, useKindNoun} from './kind-nouns.js'
@@ -313,6 +313,9 @@ export function GridFoldCard({
   useDrawnItem(fold.status !== 'unchanged', !fold.open && presence > 0)
   // As `EntityCard` marks one card: a change region while emphasized, in a held pane only for a change on its side.
   const {region, footerEmphasis} = cardMarks(change, mark, emphasis, useHeldPane())
+  // In a still image it says what it folds, in the card's place, with no glyph: nothing can open it there.
+  const action = useMedium() === 'static' ? {} : {'data-projections-action': ''}
+  const label = <span className="pk-entity-card-label pk-type-title pk-label">{fold.label}</span>
   return (
     <li
       className={`pk-entity-card pk-frame pk-mass-fold${region !== undefined ? ' pk-region' : ''}`}
@@ -320,23 +323,32 @@ export function GridFoldCard({
       {...(fold.open ? {} : {[entityAliasesAttribute]: JSON.stringify(fold.presents)})}
       data-projections-unit=""
       data-fold={fold.open ? 'open' : 'closed'}
-      data-projections-action=""
+      {...action}
       data-status={mark === undefined && region !== undefined ? fold.status : undefined}
       {...(region !== undefined ? changeMark(region) : {})}
       style={style}
     >
-      <button
-        type="button"
-        className="pk-entity-card-select pk-mass-fold-button"
-        aria-expanded={fold.open}
-        title={fold.open ? fold.label : `Show ${fold.label}`}
-        onClick={onToggle}
+      <Interactive
+        still={
+          <span className="pk-entity-card-select pk-mass-fold-button" data-still="">
+            <span className="pk-entity-card-top">{label}</span>
+          </span>
+        }
       >
-        <span className="pk-entity-card-top">
-          <FoldGlyph open={fold.open} />
-          <span className="pk-entity-card-label pk-type-title pk-label">{fold.label}</span>
-        </span>
-      </button>
+        <button
+          type="button"
+          className="pk-entity-card-select pk-mass-fold-button"
+          aria-expanded={fold.open}
+          title={fold.open ? fold.label : `Show ${fold.label}`}
+          onClick={onToggle}
+          data-projections-control=""
+        >
+          <span className="pk-entity-card-top">
+            <FoldGlyph open={fold.open} />
+            {label}
+          </span>
+        </button>
+      </Interactive>
       <div className="pk-entity-card-foot">
         <ChangeFooter change={change} emphasis={footerEmphasis} />
       </div>

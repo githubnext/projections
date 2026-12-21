@@ -33,7 +33,7 @@ pub use documents::{Source, is_comparator_file, is_renderer_identifier, is_rende
 pub use pipeline::{Catalogs, Pipeline, STAGE_DOCUMENTS, STAGE_ENTITIES, STAGE_FILES, STAGE_OPTIONS, Stage, defaults};
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, extraction, glob, globs, key, relationship};
+use projections_extractor_sdk::{Context, LabelFormat, extraction, glob, globs, key, label_format, relationship};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
@@ -340,10 +340,16 @@ impl<'c> Catalog<'c> {
         for document in &self.documents {
             let id = document.key();
             let evidence = json!([{"kind": EVIDENCE_KIND, "source": document.path}]);
-            self.entities.push(json!({
+            let entity = json!({
                 "id": id, "kind": DOCUMENT_KIND, "label": document.label(), "data": document.entity_data(),
                 "confidence": "authoritative", "evidence": evidence.clone()
-            }));
+            });
+            // A document is named by its title, in words, else by its path, code as undeclared.
+            self.entities.push(if document.title.is_some() {
+                label_format(entity, LabelFormat::Text)
+            } else {
+                entity
+            });
             for scenario in &document.scenarios {
                 let scenario_key = document.scenario_key(scenario);
                 self.relationships.push(relationship(CONTAINS, &id, &scenario_key));
@@ -387,5 +393,7 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
 pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }

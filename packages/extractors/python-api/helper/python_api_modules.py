@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 
-from python_api_rules import MAX_RESOLUTION_DEPTH, ParseFailure, TEST_PACKAGES, is_private, string_list, text
+from python_api_rules import LIST_READERS, MAX_RESOLUTION_DEPTH, ParseFailure, TEST_PACKAGES, is_private, string_list
 
 
 # Modules and their bindings ---------------------------------------------------------------------------------------
@@ -35,6 +35,7 @@ class Module:
         self.positions = 0  # bindings and star imports so far
         self.all_parts = None  # `__all__` as [("name", str) | ("module", str)], when declared statically
         self.all_problem = None  # why `__all__` couldn't be read statically
+        self.all_problem_line = None  # where, as the warning about it attributes it
         self.getattr = False  # whether it defines a module `__getattr__`, which serves names lazily
 
     def bind(self, name, binding, fallback):
@@ -131,6 +132,8 @@ def collect(module, statements, fallback=False):
                     "import", source=source, attribute=alias.name, redundant=alias.asname == alias.name, line=statement.lineno
                 )
                 module.bind(name, binding, fallback)
+        elif isinstance(statement, ast.Delete):
+            read_all(module, statement)
         if isinstance(statement, (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Expr)):
             read_all(module, statement)
 
@@ -152,9 +155,9 @@ def read_all(module, statement):
         return None
 
     def unknown(node):
-        module.all_problem = "`__all__` is computed (`{}`), so it can't be read without running the module".format(
-            text(node)
-        )
+        # Authored words only, never the module's own source: warnings reach shared summaries. The line says where.
+        module.all_problem = "`__all__` is computed, so it can't be read without running the module"
+        module.all_problem_line = node.lineno
 
     def targets_all(target):
         return isinstance(target, ast.Name) and target.id == "__all__"
@@ -194,6 +197,74 @@ def read_all(module, statement):
             unknown(call)
         else:
             module.all_parts = (module.all_parts or []) + read
+    elif changes_all(statement):
+        # Removals included, nothing it changes this way is modelled: only running the module would tell.
+        unknown(statement)
+
+
+def changes_all(statement):
+    """Whether `statement` changes `__all__` in a way `read_all` doesn't read: a method that changes the list
+    (`.remove`, `.pop`, `.insert`), `del` of it or of its items, an item or slice assigned, an operator other than
+    `+=`, or an assignment that unpacks into it."""
+
+    def written(node):
+        return isinstance(getattr(node, "ctx", None), (ast.Store, ast.Del)) and (
+            is_all(node) or (isinstance(node, ast.Subscript) and is_all(node.value))
+        )
+
+    def called(node):
+        return (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and is_all(node.func.value)
+            and node.func.attr not in LIST_READERS
+        )
+
+    if isinstance(statement, ast.AnnAssign) and statement.value is None:
+        return False  # an annotation alone (`__all__: list[str]`) binds nothing
+    return any(written(node) or called(node) for node in evaluated(statement))
+
+
+def is_all(node):
+    return isinstance(node, ast.Name) and node.id == "__all__"
+
+
+def evaluated(node):
+    """The nodes of `node` that run, in the module's scope, when the module runs it: not a lambda's body or a
+    generator's (they run later, if ever), nor a comprehension's own names (`[__all__ for __all__ in x]` binds its
+    own `__all__`), nor an annotation (`from __future__ import annotations` and Python 3.14 defer them)."""
+    if isinstance(node, ast.Lambda):
+        yield from evaluated(node.args)
+        return
+    if isinstance(node, ast.AnnAssign):
+        yield node
+        yield from evaluated(node.target)
+        if node.value is not None:
+            yield from evaluated(node.value)
+        return
+    if isinstance(node, (ast.GeneratorExp, ast.ListComp, ast.SetComp, ast.DictComp)):
+        first, *rest = node.generators
+        yield from evaluated(first.iter)
+        if isinstance(node, ast.GeneratorExp):
+            return
+        if any(
+            is_all(name) and isinstance(name.ctx, ast.Store)
+            for generator in node.generators
+            for name in ast.walk(generator.target)
+        ):
+            return
+        for generator in node.generators:
+            yield from evaluated(generator.target)
+            if generator in rest:
+                yield from evaluated(generator.iter)
+            for condition in generator.ifs:
+                yield from evaluated(condition)
+        for part in (node.key, node.value) if isinstance(node, ast.DictComp) else (node.elt,):
+            yield from evaluated(part)
+        return
+    yield node
+    for child in ast.iter_child_nodes(node):
+        yield from evaluated(child)
 
 
 # The package ------------------------------------------------------------------------------------------------------
@@ -268,7 +339,7 @@ class Package:
             return []
         seen.add(module_name)
         if module.all_problem is not None:
-            self.warn(module.all_problem + "; its public names follow the naming rule instead", module)
+            self.warn(module.all_problem + "; its public names follow the naming rule instead", module, module.all_problem_line)
         names = []
         if module.all_parts is not None and module.all_problem is None:
             for kind, value in module.all_parts:

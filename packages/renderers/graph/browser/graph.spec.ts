@@ -235,6 +235,44 @@ test('node names are monospace identifiers that stay inside their cards; kinds s
   })
 })
 
+test('a mixed label keeps each run in its font in every comparison mode, Diff included', async ({page}) => {
+  const task = (id: string, label: string, labelParts?: {text: string; format: 'text' | 'code'}[]) => ({
+    id,
+    kind: 'task',
+    label,
+    ...(labelParts ? {labelParts} : {}),
+  })
+  const nightly = task('task:nightly', 'Nightly backup', [{text: 'Nightly backup', format: 'text'}])
+  const cleanup = task('task:user-cleanup', 'Run user.id cleanup', [
+    {text: 'Run ', format: 'text'},
+    {text: 'user.id', format: 'code'},
+    {text: ' cleanup', format: 'text'},
+  ])
+  const graph = (entities: ReturnType<typeof task>[]) => ({
+    protocolVersion: 0 as const,
+    schema: 'graph/v0' as const,
+    entities,
+    relationships: [],
+  })
+  const [before, after] = [graph([nightly]), graph([nightly, cleanup])]
+  const runs = new Map<string, string[]>()
+  for (const comparisonMode of ['animated', 'diff'] as const) {
+    const renderer = await openRenderer(page, {renderer: 'graph', before, after, comparisonMode, progress: 1})
+    const drawn = await renderer.frame
+      .locator('.graph-node[data-entity-id="task:user-cleanup"] .node-label [data-projections-label-run]')
+      .evaluateAll(spans => spans.map(run => ({text: run.textContent, font: getComputedStyle(run).fontFamily})))
+    // Each run as drawn, its font named by the code run's: `code` in the code run's font, `text` in another.
+    const code = drawn.find(run => run.text === 'user.id')?.font
+    runs.set(
+      comparisonMode,
+      drawn.map(run => `${run.font === code ? 'code' : 'text'}:${run.text}`),
+    )
+    expect(new Set(drawn.map(run => run.font)).size, comparisonMode).toBe(2)
+  }
+  expect(runs.get('animated')).toEqual(['text:Run ', 'code:user.id', 'text: cleanup'])
+  expect(runs.get('diff')).toEqual(runs.get('animated'))
+})
+
 test('a wide fan-out wraps into a block whose relationships enter and leave its tray as one', async ({page}) => {
   const {before, after} = wideFanOut()
   for (const request of [{extraction: after}, {before, after, progress: 1}, {before, after, comparisonMode: 'diff' as const}]) {
@@ -339,5 +377,34 @@ test('a label cut short carries its whole text, the text its font was chosen by'
     const text = renderer.frame.locator(`.graph-node[data-entity-id="${id}"] text.node-label`)
     await expect(text).toHaveAttribute('data-projections-whole-text', label)
     expect(await text.textContent()).toContain('…')
+  }
+})
+
+test("identical changes are drawn as the comparison groups them, each group's card with what its members share", async ({page}) => {
+  const cards = (renderer: Awaited<ReturnType<typeof openStage>>) => renderer.frame.locator('.graph-node[data-entity-id^="pk-same:"]')
+  const jobs = (renderer: Awaited<ReturnType<typeof openStage>>, prefix: string) =>
+    renderer.frame.locator(`.graph-node[data-entity-id^="${prefix}"]`)
+  // In the Changes scope, the default comparator's group of the twelve jobs that gain the same timeout is one card that
+  // counts them and opens in place.
+  const changes = {query: '', changesOnly: true, ids: null}
+  const grouped = await openStage(page, harnessInspector(), {scenario: 'graph/identical-timeouts', comparisonMode: 'diff'})
+  await grouped.filter(changes)
+  await expect(cards(grouped)).toHaveCount(1)
+  await expect(cards(grouped)).toContainText('12 jobs modified')
+  await expect(jobs(grouped, 'job:lint-')).toHaveCount(0)
+  // A job that gains another timeout, and two whose timeouts move from different values, stay changes of their own.
+  await expect(jobs(grouped, 'job:e2e')).toHaveCount(1)
+  await expect(jobs(grouped, 'job:deploy-')).toHaveCount(2)
+  await cards(grouped).click()
+  await expect(jobs(grouped, 'job:lint-')).toHaveCount(6)
+
+  // A comparator file splits them by what they run: the kit's own rule would draw one card, so two are the comparison's.
+  const split = await openStage(page, harnessInspector(), {scenario: 'graph/identical-timeouts-by-task', comparisonMode: 'diff'})
+  await split.filter(changes)
+  await expect(cards(split)).toHaveCount(2)
+  for (const task of ['lint', 'test']) {
+    const group = cards(split).filter({hasText: `The ${task} jobs now time out after 15 minutes.`})
+    await expect(group).toHaveCount(1)
+    await expect(group).toContainText('6 jobs modified')
   }
 })

@@ -3,9 +3,15 @@
 //! A layout is a migration tool's file naming and the parts of a file it runs: Flyway's `V<version>__<name>.sql`
 //! sorted by version, then its repeatable `R__<name>.sql`; golang-migrate's `<version>_<name>.up.sql`; dbmate's and
 //! goose's `<version>_<name>.sql`, of which only the up section runs; Liquibase's formatted SQL changelogs; Atlas's
-//! versioned files; DbUp's scripts, by name; and plain numbered files. The SQL a migration applies keeps its file's line numbers: the parts a
-//! tool doesn't run are blank lines, so what's read from it points at the file.
+//! versioned files; DbUp's scripts, by name; Reylo Migrate's, in the order its `reylo.lock` lists them; and plain numbered
+//! files. The SQL a migration applies keeps its file's line numbers: the parts a tool doesn't run are blank lines, so
+//! what's read from it points at the file.
 
+mod reylo;
+
+use anyhow::Result;
+pub use reylo::REYLO_LOCK;
+pub(crate) use reylo::project as reylo_project;
 use std::cmp::Ordering;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,6 +31,9 @@ pub enum Layout {
     Atlas,
     /// DbUp: every script, by file name, as DbUp's default script sorter runs them (`Script0001 - Create tables.sql`).
     DbUp,
+    /// Reylo Migrate: `init.sql` and `<yyyymmddhhmmss>_<name>.sql`, in the order the [`REYLO_LOCK`] beside the
+    /// directory lists them; those it doesn't list yet run after, `init.sql` first and the others by name.
+    Reylo,
     /// Plain files, those with a leading number by it, then the others by name.
     Numbered,
 }
@@ -46,7 +55,7 @@ pub struct Ordered {
 }
 
 impl Layout {
-    pub const ALL: [Layout; 8] = [
+    pub const ALL: [Layout; 9] = [
         Layout::Flyway,
         Layout::GolangMigrate,
         Layout::Dbmate,
@@ -54,6 +63,7 @@ impl Layout {
         Layout::Liquibase,
         Layout::Atlas,
         Layout::DbUp,
+        Layout::Reylo,
         Layout::Numbered,
     ];
 
@@ -67,6 +77,7 @@ impl Layout {
             Layout::Liquibase => "liquibase",
             Layout::Atlas => "atlas",
             Layout::DbUp => "dbup",
+            Layout::Reylo => "reylo",
             Layout::Numbered => "numbered",
         }
     }
@@ -76,8 +87,9 @@ impl Layout {
     }
 
     /// The layout of a directory's files (each its path and contents), by what only one tool writes: Atlas's
-    /// `atlas.sum`, Flyway's `V1__` names, golang-migrate's `.up.sql`, dbmate's and goose's section markers and
-    /// Liquibase's header; plain numbered files otherwise.
+    /// `atlas.sum`, Reylo's [`REYLO_LOCK`] beside the directory when every SQL file is named as a Reylo migration,
+    /// Flyway's `V1__` names, golang-migrate's `.up.sql`, dbmate's and goose's section markers and Liquibase's header;
+    /// plain numbered files otherwise. It reads only the SQL files' contents.
     pub fn detect(files: &[(String, String)]) -> Self {
         let named = |test: &dyn Fn(&str) -> bool| files.iter().any(|(path, _)| test(file_name(path)));
         let holds = |marker: &str| {
@@ -90,8 +102,11 @@ impl Layout {
             let first = text.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or_default();
             first.to_ascii_lowercase().replace(' ', "").starts_with("--liquibaseformattedsql")
         });
-        if named(&|name| name == "atlas.sum") {
-            Layout::Atlas
+        let recorded = named(&|name| name == "atlas.sum")
+            .then_some(Layout::Atlas)
+            .or_else(|| reylo::project(files.iter().map(|(path, _)| path.as_str())).then_some(Layout::Reylo));
+        if let Some(layout) = recorded {
+            layout
         } else if named(&|name| flyway(name).is_some()) {
             Layout::Flyway
         } else if named(&|name| name.ends_with(".up.sql")) {
@@ -109,8 +124,12 @@ impl Layout {
         }
     }
 
-    /// The migrations of a directory's `files` (each its path and contents), in the order this layout runs them.
-    pub fn order(self, files: &[(String, String)]) -> Ordered {
+    /// The migrations of a directory's `files` (each its path and contents), in the order this layout runs them; fails
+    /// only when the record of that order, Reylo's [`REYLO_LOCK`], can't be read.
+    pub fn order(self, files: &[(String, String)]) -> Result<Ordered> {
+        if self == Layout::Reylo {
+            return reylo::order(files);
+        }
         let mut ordered = Ordered::default();
         let mut found: Vec<(Vec<String>, String, Migration)> = Vec::new();
         let mut baseline: Option<Vec<String>> = None;
@@ -167,6 +186,7 @@ impl Layout {
                     None => ignore(&mut ordered, "not named as an Atlas migration (<version>_<name>.sql)"),
                 },
                 Layout::DbUp => found.push((vec![], name.into(), migration(None, text.clone()))),
+                Layout::Reylo => unreachable!("ordered by its lock"),
                 Layout::Numbered => {
                     let version = leading_number(name);
                     found.push((
@@ -204,7 +224,7 @@ impl Layout {
             });
         }
         ordered.migrations = found.into_iter().map(|(_, _, migration)| migration).collect();
-        ordered
+        Ok(ordered)
     }
 }
 
@@ -288,81 +308,4 @@ fn section(text: &str, up: &str, down: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn files(names: &[(&str, &str)]) -> Vec<(String, String)> {
-        names.iter().map(|(path, text)| ((*path).to_owned(), (*text).to_owned())).collect()
-    }
-
-    fn paths(ordered: &Ordered) -> Vec<&str> {
-        ordered.migrations.iter().map(|m| file_name(&m.path)).collect()
-    }
-
-    #[test]
-    fn flyway_runs_versions_numerically_then_repeatables_from_the_latest_baseline() {
-        let found = files(&[
-            ("db/R__views.sql", ""),
-            ("db/V10__ten.sql", ""),
-            ("db/V2__two.sql", ""),
-            ("db/V1.1__one_one.sql", ""),
-            ("db/U2__undo.sql", ""),
-            ("db/notes.sql", ""),
-        ]);
-        assert_eq!(Layout::detect(&found), Layout::Flyway);
-        let ordered = Layout::Flyway.order(&found);
-        assert_eq!(
-            paths(&ordered),
-            ["V1.1__one_one.sql", "V2__two.sql", "V10__ten.sql", "R__views.sql"]
-        );
-        assert_eq!(ordered.ignored.len(), 2);
-        let based = files(&[("V1__a.sql", ""), ("B2__base.sql", ""), ("V2__b.sql", ""), ("V3__c.sql", "")]);
-        assert_eq!(paths(&Layout::Flyway.order(&based)), ["B2__base.sql", "V3__c.sql"]);
-    }
-
-    #[test]
-    fn dbmate_and_goose_run_only_the_up_section_keeping_its_lines() {
-        let dbmate = files(&[
-            (
-                "2_b.sql",
-                "-- migrate:up\nCREATE TABLE b (id int);\n-- migrate:down\nDROP TABLE b;\n",
-            ),
-            ("1_a.sql", "-- migrate:up\nCREATE TABLE a (id int);\n"),
-        ]);
-        assert_eq!(Layout::detect(&dbmate), Layout::Dbmate);
-        let ordered = Layout::Dbmate.order(&dbmate);
-        assert_eq!(paths(&ordered), ["1_a.sql", "2_b.sql"]);
-        assert_eq!(ordered.migrations[1].sql, "\nCREATE TABLE b (id int);\n\n\n");
-        let goose = files(&[
-            (
-                "00001_a.sql",
-                "-- +goose Up\nCREATE TABLE a (id int);\n-- +goose Down\nDROP TABLE a;\n",
-            ),
-            ("00002_b.go", ""),
-        ]);
-        assert_eq!(Layout::detect(&goose), Layout::Goose);
-        let ordered = Layout::Goose.order(&goose);
-        assert_eq!(ordered.migrations[0].sql, "\nCREATE TABLE a (id int);\n\n\n");
-        assert_eq!(ordered.ignored[0].0, "00002_b.go");
-    }
-
-    #[test]
-    fn detects_golang_migrate_atlas_liquibase_and_numbered_files() {
-        let migrate = files(&[("10_b.up.sql", ""), ("9_a.up.sql", ""), ("9_a.down.sql", "")]);
-        assert_eq!(Layout::detect(&migrate), Layout::GolangMigrate);
-        assert_eq!(paths(&Layout::GolangMigrate.order(&migrate)), ["9_a.up.sql", "10_b.up.sql"]);
-        assert_eq!(Layout::detect(&files(&[("atlas.sum", ""), ("20240101_a.sql", "")])), Layout::Atlas);
-        let liquibase = files(&[("b.sql", "-- liquibase formatted sql\n"), ("a.sql", "--liquibase formatted sql\n")]);
-        assert_eq!(Layout::detect(&liquibase), Layout::Liquibase);
-        assert_eq!(paths(&Layout::Liquibase.order(&liquibase)), ["a.sql", "b.sql"]);
-        let dbup = files(&[("Script0010 - Index.sql", ""), ("Script0002 - Tables.sql", "")]);
-        assert_eq!(Layout::detect(&dbup), Layout::DbUp);
-        assert_eq!(
-            paths(&Layout::DbUp.order(&dbup)),
-            ["Script0002 - Tables.sql", "Script0010 - Index.sql"]
-        );
-        let plain = files(&[("init.sql", ""), ("010_c.sql", ""), ("2_b.sql", "")]);
-        assert_eq!(Layout::detect(&plain), Layout::Numbered);
-        assert_eq!(paths(&Layout::Numbered.order(&plain)), ["2_b.sql", "010_c.sql", "init.sql"]);
-    }
-}
+mod tests;

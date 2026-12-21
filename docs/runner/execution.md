@@ -436,8 +436,11 @@ its own limits.
 
 What an extractor writes to stderr never fails it, however long. The runner
 keeps the last 1 MiB, which errors show, and writes all of it to a log under the
-per-user cache's `logs/` directory, which keeps the latest 32; an error names
-the log.
+per-user cache's `logs/` directory, which keeps the latest 32 logs and none
+older than 14 days; an error names the log. Outside CI, a failed extraction's
+whole error, its stderr with URL credentials removed, is a log of its own there
+too, which the failure names
+([the failure's log](../contracts/extractors.md#the-failures-log)).
 
 ## Scopes
 
@@ -549,12 +552,11 @@ The files a run reads go to the extractor in `repository.buildOutputs`, and the
 SDKs list them with the revision's other files. They're recorded, with their
 SHA-256 digests, in `provenance.execution.buildOutputs`, so the extraction says
 what it read beyond the examined tree. If they change while the extractor runs
-(the globs match other files, or the same files hold other bytes), or while an
-`extractor.upstream` extraction runs before it, the extraction is labelled
-`stale`. Because the tree doesn't identify them, extractions that read build
-outputs aren't kept in the local extraction cache, and the Inspector and VS Code
-watch the files they match: rebuilding, adding or removing one makes a result
-that read them in place out of date.
+(the globs match other files, or the same files hold other bytes), the
+extraction is labelled `stale`. Because the tree doesn't identify them,
+extractions that read build outputs aren't kept in the local extraction cache,
+and the Inspector and VS Code watch the files they match: rebuilding, adding or
+removing one makes a result that read them in place out of date.
 
 Build outputs are untrusted data, like the repository's tracked files: reading
 one runs nothing, so declaring them doesn't change what needs `--trust`. They

@@ -76,7 +76,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_go_modules::main(defaults().after(STAGE_REQUIREMENTS, [ours]))
+    projections_extractor_go_modules::main(|options| defaults(options).after(STAGE_REQUIREMENTS, [ours]))
 }
 ```
 

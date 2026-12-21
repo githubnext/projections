@@ -19,6 +19,7 @@ import {
   slash,
   sort,
   toleratedErrors,
+  toleratedErrorsText,
   toleratedWarning,
   apiEntries,
   wildcardReporters,
@@ -47,6 +48,11 @@ export const TYPESCRIPT_PUBLIC_API = stageNames('typescript-public-api', {
   DECLARATIONS: 'declarations',
   /** Draws the public members of each drawn class and interface. */
   MEMBERS: 'members',
+  /**
+   * Records each drawn entity's declaration as TypeScript's declaration emit prints it (`contract.printed`), so a change
+   * the other facts miss still shows. Not in `defaults()` yet: `printed()` composes it.
+   */
+  PRINTED: 'printed',
 })
 
 /** The extraction's schema. */
@@ -261,16 +267,18 @@ function judged(api: Api, context: ApiContext): Warned<Extraction> {
   }
   const warnings: Diagnostic[] = []
   if (project.errors.length) {
-    const limitation = toleratedErrors(project.root, project.errors)
-    process.stderr.write(`Warning: ${limitation}\n`)
-    limitations.push(limitation)
+    // The run's log has TypeScript's messages; what may be shared names only where each error is and its code.
+    process.stderr.write(`Warning: ${toleratedErrorsText(project.root, project.errors)}\n`)
+    limitations.push(toleratedErrors(project.root, project.errors))
     warnings.push(toleratedWarning(project.root, project.errors))
   }
+  // A stage's own limitations are added to the built-in's, never in place of them.
+  const added = context.metadata.limitations
   const metadata: Record<string, Json> = {
     ecosystem: ECOSYSTEM,
     analysis: 'TypeScript checker public exports; implementation bodies and private members excluded',
-    limitations,
     ...context.metadata,
+    limitations: [...limitations, ...[added ?? []].flat()],
   }
   const result = extraction(SCHEMA, entities, relationships, metadata)
   return warnings.length ? {...result, warnings} : result

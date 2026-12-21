@@ -146,6 +146,12 @@ export interface GraphLayoutOptions {
    */
   hints?: ReadonlyMap<string, Point>
   /**
+   * The sizes of the cards in the reference layout `hints` come from (its `GraphLayout.sizes`). Cards side by side
+   * there share a layer's top, so a layout whose cards are sized differently (a transition's steps, whose cards show
+   * fewer changes than their union's) still finds each card's layer where it was.
+   */
+  hintSizes?: ReadonlyMap<string, {width: number; height: number}>
+  /**
    * Space between layers. Defaults to `layerGap`, grown (once) to fit the
    * widest bundle of parallel runs that share one gap at full radius; pass a
    * layout's own `layerGap` to lay another out with the same spacing, as a

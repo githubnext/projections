@@ -29,10 +29,10 @@ nested project, though never outside the repository itself.
 The core component fields work as follows:
 
 - `extractor` is either a built-in extractor ID or
-  `{command, access?, sources?, upstream?}`. `access: "files"` says the command
-  only reads the revision's files, as `projections init`'s starters do: another
-  commit is then a temporary copy, and the environment's prepare steps never run
-  for it. The default, `checkout`, may read what they install or generate.
+  `{command, access?, sources?}`. `access: "files"` says the command only reads
+  the revision's files, as `projections init`'s starters do: another commit is
+  then a temporary copy, and the environment's prepare steps never run for it.
+  The default, `checkout`, may read what they install or generate.
 - `comparator` is optional; when omitted, Projections uses the default
   comparator with no options. To use a custom comparator, point to a
   [comparator file](comparisons.md#comparator-files), named `comparator.yaml` or
@@ -333,10 +333,10 @@ still override in the UI:
   change changing nothing. The defaults are request flows (`go-request-flows`),
   workflows (`github-actions-jobs`), schemas (the database extractors),
   dependencies (the dependency extractors), APIs (the public API extractors and
-  `openapi-spec`) and routes (`rails-routes`, `phoenix-routes`). Each new
-  extraction records the default in its definition (`provenance.definition`), so
-  every surface reads the same words; one saved before keeps the definition it
-  recorded.
+  `openapi-spec`) and routes (`rails-routes`, `phoenix-routes`,
+  `nestjs-routes`). Each new extraction records the default in its definition
+  (`provenance.definition`), so every surface reads the same words; one saved
+  before keeps the definition it recorded.
 - `kinds` customizes how viewers present extraction kinds, keyed by kind (at
   most 64 entries). Each entry can specify a `color`—used by renderers that
   color items by kind, such as `file-packing` for a weighted hierarchy—using

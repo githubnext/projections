@@ -10,7 +10,7 @@ its own schema conventions on top of it rather than fork it. The built-in is
 this crate's default composition:
 
 ```rust
-projections_extractor_ecto::extract(cx, projections_extractor_ecto::defaults())
+projections_extractor_ecto::extract(cx, projections_extractor_ecto::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_ecto::main(defaults().before(STAGE_SCHEMAS, [macros()]))
+    projections_extractor_ecto::main(|options| defaults(options).before(STAGE_SCHEMAS, [macros()]))
 }
 ```
 
@@ -63,7 +63,7 @@ one statement as the DSL does; a macro can also push `Column`s and
 A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the `dsl`, the parsed `sources`, the `schemas` read, the
 `migrations` applied and their files, what was `skipped`, and the `entities`,
-`relationships` and more `metadata`. `defaults()` is, in order:
+`relationships` and more `metadata`. `defaults(options)` is, in order:
 
 | Stage                    | What it does                                                                                                   |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------- |
@@ -71,6 +71,13 @@ context (`cx`), the `dsl`, the parsed `sources`, the `schemas` read, the
 | `ecto-schema/schemas`    | Reads the schema modules they declare, their blocks with `Database::dsl`.                                      |
 | `ecto-schema/migrations` | Applies the migrations (`inputs.migrations`, else every `priv/<repo>/migrations`), in their timestamps' order. |
 | `ecto-schema/entities`   | Draws each table, its columns, keys and indexes, and the foreign keys between them.                            |
+
+Each stage has a factory that makes it: `files(paths)`, `schemas_stage()`,
+`migrations(directories)` and `entities()`. `defaults(options)` builds the
+pipeline from them, giving the files stage the sources `Options` selects
+(`paths`) and the migrations stage the directories it names (`migrations`),
+which `options(definition)` reads once from the definition's inputs; no stage
+reads the inputs while it runs. A stage rejects an empty list as its input does.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -113,7 +120,7 @@ fn macros() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_ecto::main(defaults().before(STAGE_SCHEMAS, [macros()]))
+    projections_extractor_ecto::main(|options| defaults(options).before(STAGE_SCHEMAS, [macros()]))
 }
 ```
 

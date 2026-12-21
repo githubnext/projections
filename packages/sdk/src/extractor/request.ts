@@ -6,11 +6,14 @@ import {execFileSync} from 'node:child_process'
 import {lstatSync, readFileSync, readdirSync} from 'node:fs'
 import {join, sep} from 'node:path'
 import {isatty} from 'node:tty'
-import type {Definition, Extraction, ExtractorRequest} from '@githubnext/projections-schemas'
+import type {Definition, ExtractorRequest} from '@githubnext/projections-schemas'
 import {quoted, say} from './messages.ts'
+import {reportFailures} from './report.ts'
 import {PROTOCOL_VERSION} from './result.ts'
 import {anchorName, byBytes, globExpression, recordAnchor, requireInScope} from './subject.ts'
 import {type TokenEstimate, estimateTokens} from './tokens.ts'
+import {grantedVariables, maxToolOutput, toolEnvironment} from './tool-environment.ts'
+import {type ToolOptions, type ToolOutput, runTool} from './tool-runner.ts'
 
 /** The project's directory under `directory`, as Python's `os.path.join` makes it, so both helpers agree. */
 function within(directory: string, project: string): string {
@@ -222,16 +225,60 @@ export class Request {
     return this.definition.inputs ?? {}
   }
 
-  /** The upstream built-in extractions the definition names, by name, or `{}`. */
-  get upstream(): Readonly<Record<string, Extraction>> {
-    return (this.toJSON().upstream as Record<string, Extraction> | undefined) ?? {}
-  }
-
   /** Whether the run is trusted (`--trust`). */
   get trusted(): boolean {
     // The request isn't validated: without capabilities, or with anything but `true`, the run isn't trusted.
     const capabilities: unknown = this.toJSON().capabilities
     return typeof capabilities === 'object' && capabilities !== null && 'trusted' in capabilities && capabilities.trusted === true
+  }
+
+  /** Fails unless the run is trusted (`--trust`): call it immediately before running ecosystem tools or repository code. */
+  requireTrust(): void {
+    if (!this.trusted) {
+      throw new Error(`${this.definition.id || 'Extractor'} executes ecosystem tools or repository code; review it and pass --trust.`)
+    }
+  }
+
+  /**
+   * The most a tool may write to stdout: what the extractor itself may write, the definition's `execution.maxOutputBytes`
+   * (`DEFAULT_STDOUT` unless it says otherwise, never more than `MAX_STDOUT`).
+   */
+  get maxToolOutput(): number {
+    return maxToolOutput(this.definition)
+  }
+
+  /** The names of the environment variables the definition grants its tools (`execution.environment`). */
+  get grantedVariables(): string[] {
+    return grantedVariables(this.definition)
+  }
+
+  /**
+   * The environment a tool runs with: the base one (a UTF-8 locale, UTC, and `PATH`, `SystemRoot`, the temporary
+   * directory and toolchain caches the runner gives the extractor, and on Windows its machine locations and user folder
+   * stand-ins) plus each of `names` (by default the definition's grants) this process has, all with this process's values.
+   */
+  toolEnvironment(names: readonly string[] = this.grantedVariables): Record<string, string> {
+    return toolEnvironment(names)
+  }
+
+  /**
+   * Runs `tool` (a path, or a name found on `PATH`) with `args`, each passed as it is, never through a shell, and waits
+   * for it: after checking trust (unless `requireTrust` is `false`), in the project's directory unless `cwd` names
+   * another, with {@link Request.toolEnvironment} of the definition's grants and `environment` over them, and stdout
+   * bounded by {@link Request.maxToolOutput}. When it fails it throws a `ToolError` (`ToolNotStartedError`,
+   * `ToolFailedError`, `ToolOutputTooLargeError`), which a failure's summary says only in the SDK's words, led by your
+   * `purpose`: `request.run('npm', ['ls', '--json'], {purpose: 'Reading the packages'})`.
+   */
+  run(tool: string, args: readonly string[] = [], options: ToolOptions = {}): ToolOutput {
+    if (options.requireTrust ?? true) this.requireTrust()
+    const extraction = this.maxToolOutput
+    // The run's own cap, when it is lower than the extraction's and so the limit the tool is held to.
+    const capped = options.maxStdout !== undefined && options.maxStdout < extraction
+    const limit = capped ? options.maxStdout : extraction
+    const extractionLimit = capped ? extraction : undefined
+    const environment = {...this.toolEnvironment(), ...options.environment}
+    const cwd = options.cwd ?? this.root
+    return runTool(tool, args, {cwd, stdin: options.stdin, environment, limit, extractionLimit, purpose: options.purpose})
   }
 
   /**
@@ -253,6 +300,8 @@ export class Request {
  * with a clear message when there is none, it isn't JSON or it speaks another protocol version.
  */
 export function readRequest(fd = 0): Request {
+  // An extractor reads its request from stdin; from there on, an error it doesn't catch is its failure report.
+  if (fd === 0) reportFailures()
   if (isatty(fd)) {
     throw new Error(say('noRequest'))
   }

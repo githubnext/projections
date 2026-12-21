@@ -14,7 +14,8 @@
       ],
       "id": "scenarios:a%2Fscenarios.json",
       "kind": "scenarios",
-      "label": "Nothing yet"
+      "label": "Nothing yet",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

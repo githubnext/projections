@@ -113,11 +113,14 @@ public sealed class DotnetHelperTests
         var error = fake.Diagnostics.ToString();
 
         Assert.Equal("The .NET helper failed with System.TypeInitializationException", failure.Summary);
-        // The run's log leads with it; as much of the trace as fits follows.
-        Assert.Contains(summary, error, StringComparison.Ordinal);
-        Assert.Contains("Hosting.RunEntryPoint", error, StringComparison.Ordinal);
-        Assert.DoesNotContain("The application wrote this", error, StringComparison.Ordinal);
-        Assert.Contains("more lines of output omitted", error, StringComparison.Ordinal);
+        // The run's log has all the helper said, then its summary leading as much of the trace as fits, and where the
+        // rest is.
+        Assert.StartsWith(logs, error, StringComparison.Ordinal);
+        var cut = error[error.LastIndexOf("exited with", StringComparison.Ordinal)..];
+        Assert.Contains(summary, cut, StringComparison.Ordinal);
+        Assert.Contains("Hosting.RunEntryPoint", cut, StringComparison.Ordinal);
+        Assert.DoesNotContain("The application wrote this", cut, StringComparison.Ordinal);
+        Assert.Contains("more lines of output omitted; the whole error is in the run's log]", cut, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -884,5 +887,16 @@ public sealed class DotnetHelperTests
         var scratch = fake.Environments().Select(environment => environment.GetValueOrDefault("NUGET_SCRATCH")).OfType<string>().Distinct().ToList();
         Assert.True(scratch.Count <= 1, string.Join(", ", scratch));
         return scratch.SingleOrDefault();
+    }
+
+    [Fact]
+    public void AGivenExtractionKeepsEveryFieldAndRefusesOneTheProtocolDoesntHave()
+    {
+        var given = DotnetValues.GivenExtraction(JsonNode.Parse(
+            """{"protocolVersion":0,"schema":"architecture/v0","entities":[{"id":"a","kind":"service","label":"A","confidence":"derived"}],"relationships":[]}"""));
+        Assert.Equal("derived", Assert.Single(given.Entities).Confidence);
+
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => DotnetValues.GivenExtraction(JsonNode.Parse(
+            """{"protocolVersion":0,"schema":"architecture/v0","entities":[{"id":"a","kind":"service","label":"A","confidnce":"derived"}],"relationships":[]}""")));
     }
 }

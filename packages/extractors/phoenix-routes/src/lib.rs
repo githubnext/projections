@@ -4,7 +4,7 @@
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md):
 //! everything it extracts is the public `projections-extractor-phoenix-routing`
 //! library, and its extraction is that library's default composition,
-//! `extract(cx, defaults())`, as a custom extractor that composes its own
+//! `extract(cx, defaults)`, as a custom extractor that composes its own
 //! routing macros on top runs it. This crate only describes it.
 
 use anyhow::Result;
@@ -52,5 +52,5 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 
 /// The default pipeline of the `phoenix-routing` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
-    extract(cx, defaults())
+    extract(cx, defaults)
 }

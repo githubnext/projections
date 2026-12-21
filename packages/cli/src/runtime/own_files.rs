@@ -33,14 +33,12 @@ impl Runner {
             return Ok(None);
         }
         self.require_trust(&definition, super::TrustRequired::One)?;
-        let runner = self.uncached();
         let paths = program_paths(&definition);
         let own = self.materialize_paths("working-tree", Some(&paths))?;
         let lent = super::lending::lend(&self.repository_root()?, own.root(), &own.files, None)?;
         let code = extractor_code(&definition);
         let linked = lent.linked_source(|path| is_own(&code, path));
         let own_files = paths.into_iter().filter(|path| own.root().join(path).exists()).collect();
-        let upstream = runner.upstream(&working, &definition, &working)?;
         let digest = self.definition_digest(&definition, &working)?;
         *self.current.lock().expect("revision lock") = working.repository.clone();
         let repository = self.repository_root()?;
@@ -77,10 +75,7 @@ impl Runner {
         let probed = (|| {
             placement.build_outputs = self.build_outputs(&working, &definition, &mut placement)?;
             let argv = self.extractor_argv(&definition, &own, &placement)?;
-            let mut request = self.placed_request(&definition, &placement);
-            if let Some(upstream) = upstream {
-                request["upstream"] = upstream;
-            }
+            let request = self.placed_request(&definition, &placement);
             let extraction = self.run_request(&definition, &argv, request, &placement)?;
             let probed = self.extraction_document(&working, &own, &definition, digest, extraction, Origin::Ran(&placement))?;
             crate::determinism::variation(first, &probed)

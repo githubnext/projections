@@ -94,7 +94,7 @@ fn main() -> std::process::ExitCode {
         retain_symbols(&mut database.graphs, |symbol| !declared_name(symbol).starts_with('_'));
         Ok(())
     });
-    projections_extractor_swift_api::main(defaults().before(STAGE_DECLARATIONS, [underscored]))
+    projections_extractor_swift_api::main(|options| defaults(options).before(STAGE_DECLARATIONS, [underscored]))
 }
 ```
 

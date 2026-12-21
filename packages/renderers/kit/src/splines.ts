@@ -1,4 +1,5 @@
 import {arrowHead, arrowHeadLength, arrowHeadReach} from './arrowhead.js'
+import {isDrawnSquare} from './routes/drawn-square.js'
 import type {Point} from './edge-arrows.js'
 import {
   curveMiddle,
@@ -7,7 +8,6 @@ import {
   pixelTolerance,
   cubicDegree,
   cubicPoints,
-  endsPoints,
   lengthSteps,
   onAxisTolerance,
   pathPrecision,
@@ -199,30 +199,6 @@ export function interpolateSpline(before: Spline, after: Spline, progress: numbe
   return a.map((point, index) => lerp(point, b[index]!, progress))
 }
 
-/**
- * Moves a chain with its endpoints: each control point follows the source
- * and target displacement in proportion to its place along the chain, so the
- * route stays attached while its cards move.
- */
-export function followEndpoints(points: Spline, source: Point, target: Point): Spline {
-  if (!source.x && !source.y && !target.x && !target.y) return points
-  // Each point's share is its distance along the control polygon, so a short stretch moves almost as one and keeps
-  // its direction. With more than one segment, the first and last (the tail stub and the arrowhead's lead-in) move
-  // wholly with their cards, so they keep their length and direction.
-  const distances = [0]
-  for (let index = 1; index < points.length; index++) {
-    distances.push(distances[index - 1]! + Math.hypot(points[index]!.x - points[index - 1]!.x, points[index]!.y - points[index - 1]!.y))
-  }
-  const ends = points.length >= endsPoints
-  const first = ends ? distances[segmentPoints]! : 0,
-    last = ends ? distances.at(-cubicPoints)! : distances.at(-1)!
-  const span = last - first || 1
-  return points.map((point, index) => {
-    const share = Math.max(0, Math.min(1, (distances[index]! - first) / span))
-    return {x: point.x + source.x * (1 - share) + target.x * share, y: point.y + source.y * (1 - share) + target.y * share}
-  })
-}
-
 /** A card's box, in the route's coordinates. */
 export interface FaceBox {
   /** The box's left side. */
@@ -277,8 +253,10 @@ export function arrowEnding(
     const [p, c1, c2] = points.slice(-cubicPoints) as [Point, Point, Point]
     const run = (tip.x - p.x) * direction.x + (tip.y - p.y) * direction.y
     const offAxis = (point: Point) => Math.abs((point.x - tip.x) * direction.y - (point.y - tip.y) * direction.x)
+    // A square route's frame keeps its own last run however short its lead-in grows, as long as the head fits on it.
+    const leadIn = isDrawnSquare(points) || run + outset >= arrowHeadReach - pixelTolerance
     if (
-      run + outset >= arrowHeadReach - pixelTolerance &&
+      leadIn &&
       run > arrowHeadLength + pixelTolerance &&
       offAxis(p) < onAxisTolerance &&
       offAxis(c1) < onAxisTolerance &&

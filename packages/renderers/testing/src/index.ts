@@ -5,6 +5,7 @@ export {
   checkDescriptions,
   checkTitles,
   declaredModes,
+  harnessOnlyChecks,
   ownCraftChecks,
   ProbeUnanswered,
   runChecks,

@@ -19,9 +19,6 @@ Request = TypedDict(
         "repository": "Repository",
         # Whether the run is trusted and may use the network.
         "capabilities": "Capabilities",
-        # The normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the
-        # definition gives them. Present only when it declares some.
-        "upstream": Mapping[str, "Extraction"],
         # Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
         "generations": "GenerationSnapshot",
         # A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the
@@ -147,6 +144,33 @@ Capabilities = TypedDict(
     total=False,
 )
 
+# Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
+# Required: file.
+GenerationSnapshot = TypedDict(
+    "GenerationSnapshot",
+    {
+        # A read-only JSON Lines snapshot of the generation store: one `{"path", "basis", "value"}` per line, keyed by a
+        # generated declaration's `path` and its basis digest.
+        "file": str,
+    },
+    total=False,
+)
+
+# A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined
+# revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under
+# container isolation.
+# Required: directory.
+ExtractorCache = TypedDict(
+    "ExtractorCache",
+    {
+        # A directory the extractor may write, also named in `PROJECTIONS_EXTRACTOR_CACHE`: the projection's own, kept
+        # across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is
+        # none.
+        "directory": str,
+    },
+    total=False,
+)
+
 # One aspect of the code at one revision, as produced by an extractor on stdout.
 # Required: protocolVersion, schema, entities, relationships.
 Extraction = TypedDict(
@@ -194,6 +218,12 @@ Entity = TypedDict(
         "kind": str,
         # The entity's name as people read it.
         "label": str,
+        # What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the
+        # extraction declares, else `code`.
+        "labelFormat": "LabelFormat",
+        # The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text,
+        # then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`.
+        "labelParts": list["LabelPart"],
         # What the renderer shows, as JSON.
         "data": Mapping[str, Any],
         # IDs the item had at earlier revisions, so a rename is not a removal and an addition.
@@ -202,6 +232,23 @@ Entity = TypedDict(
         "evidence": list["Evidence"],
         # How the item is known.
         "confidence": "Confidence",
+    },
+    total=False,
+)
+
+# `code`: an identifier, a path, a route, a package ID, set in the code font. `text`: words people wrote (a display
+# name, a task name, a schedule), set in the UI font.
+LabelFormat = Literal["code", "text"]
+
+# One run of a label, in one format.
+# Required: text, format.
+LabelPart = TypedDict(
+    "LabelPart",
+    {
+        # The run's text; never empty.
+        "text": str,
+        # What the run is.
+        "format": "LabelFormat",
     },
     total=False,
 )
@@ -253,6 +300,12 @@ Relationship = TypedDict(
         "to": str,
         # The link's name as people read it, if it has one.
         "label": str,
+        # What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the
+        # extraction declares, else `code`.
+        "labelFormat": "LabelFormat",
+        # The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text,
+        # then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`.
+        "labelParts": list["LabelPart"],
         # What the renderer shows, as JSON.
         "data": Mapping[str, Any],
         # IDs the item had at earlier revisions, so a rename is not a removal and an addition.
@@ -318,33 +371,6 @@ Tolerance = TypedDict(
 # predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not
 # reported, which is unknown, never present; v1 will require it. Part of the digest when written.
 Presence = Literal["present", "absent"]
-
-# Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
-# Required: file.
-GenerationSnapshot = TypedDict(
-    "GenerationSnapshot",
-    {
-        # A read-only JSON Lines snapshot of the generation store: one `{"path", "basis", "value"}` per line, keyed by a
-        # generated declaration's `path` and its basis digest.
-        "file": str,
-    },
-    total=False,
-)
-
-# A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined
-# revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under
-# container isolation.
-# Required: directory.
-ExtractorCache = TypedDict(
-    "ExtractorCache",
-    {
-        # A directory the extractor may write, also named in `PROJECTIONS_EXTRACTOR_CACHE`: the projection's own, kept
-        # across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is
-        # none.
-        "directory": str,
-    },
-    total=False,
-)
 
 # Required: signature.
 ApiExportData = TypedDict(
@@ -418,6 +444,10 @@ ApiContract = TypedDict(
         "supertypes": list["ApiSupertype"],
         # What an associated type must satisfy, each as the language writes it.
         "constraints": list[str],
+        # The declaration as its language's own toolchain prints it (TypeScript's declaration emit), normalized: a
+        # container's text leaves out the members drawn as declarations of their own. A change only this fact shows is
+        # still a change, classified `unknown`; a `printed` present on only one side of a comparison is ignored.
+        "printed": str,
         # Ecosystem-specific facts, read only by that ecosystem's compatibility rules. Each public API extractor
         # documents its own.
         "native": Mapping[str, Any],
@@ -448,6 +478,11 @@ ApiConstituent = TypedDict(
         "text": str,
         # The primitive it is, or a literal of it widens to, such as `string` or `undefined`; absent for other types.
         "primitive": str,
+        # The language's own array it is, as the compiler recognizes it, when its text writes it as one with its
+        # elements: `mutable` (TypeScript's `T[]`, written `Array<T>`) or `readonly` (`readonly T[]`, written
+        # `ReadonlyArray<T>`); absent for other types, including an array written by an alias's name and a type of the
+        # project's that has an array's name.
+        "array": Literal["mutable", "readonly"],
     },
     total=False,
 )

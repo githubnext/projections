@@ -18,6 +18,10 @@
         "primitive": {
           "description": "The primitive it is, or a literal of it widens to, such as `string` or `undefined`; absent for other types.",
           "type": "string"
+        },
+        "array": {
+          "description": "The language's own array it is, as the compiler recognizes it, when its text writes it as one with its elements: `mutable` (TypeScript's `T[]`, written `Array<T>`) or `readonly` (`readonly T[]`, written `ReadonlyArray<T>`); absent for other types, including an array written by an alias's name and a type of the project's that has an array's name.",
+          "enum": ["mutable", "readonly"]
         }
       }
     },
@@ -243,6 +247,10 @@
           "description": "What an associated type must satisfy, each as the language writes it.",
           "type": "array",
           "items": {"type": "string"}
+        },
+        "printed": {
+          "description": "The declaration as its language's own toolchain prints it (TypeScript's declaration emit), normalized: a container's text leaves out the members drawn as declarations of their own. A change only this fact shows is still a change, classified `unknown`; a `printed` present on only one side of a comparison is ignored.",
+          "type": "string"
         },
         "native": {
           "description": "Ecosystem-specific facts, read only by that ecosystem's compatibility rules. Each public API extractor documents its own.",

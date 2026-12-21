@@ -71,15 +71,15 @@
           "limitations": [
             "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
             "Declaration merging and structural types use checker-visible public shape.",
-            "TypeScript reported 2 errors outside the public API's declarations, which don't reach its types:\nsrc/commands.ts:1: TS2307: Cannot find module 'zod/v4' or its corresponding type declarations.\nsrc/index.test.ts:1: TS2322: Type 'string' is not assignable to type 'number'."
+            "TypeScript reported 2 errors outside the public API's declarations, which don't reach its types:\nsrc/commands.ts:1: TS2307\nsrc/index.test.ts:1: TS2322"
           ]
         },
         "warnings": [
           {
+            "message": "TypeScript reported 2 errors outside the public API's declarations, which don't reach its types. The first is TS2307",
             "path": "src/commands.ts",
             "line": 1,
-            "code": "TS2307",
-            "message": "TypeScript reported 2 errors outside the public API's declarations, which don't reach its types. First: Cannot find module 'zod/v4' or its corresponding type declarations."
+            "code": "TS2307"
           }
         ]
       },

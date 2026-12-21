@@ -1,0 +1,138 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "apps/admin",
+        "controller": "UsersController",
+        "handler": "list",
+        "reason": "a call to enableVersioning outside every application's directory may set it",
+        "signature": "a call to enableVersioning outside every application's directory may set it: app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })",
+        "text": "app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "apps/admin/src/users.controller.ts"
+        }
+      ],
+      "id": "unresolved:apps/admin:apps/admin/src/users.controller.ts:UsersController.list",
+      "kind": "unresolved",
+      "label": "UsersController.list"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "apps/api",
+        "controller": "OrdersController",
+        "handler": "list",
+        "reason": "a call to enableVersioning outside every application's directory may set it",
+        "signature": "a call to enableVersioning outside every application's directory may set it: app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })",
+        "text": "app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "apps/api/src/orders.controller.ts"
+        }
+      ],
+      "id": "unresolved:apps/api:apps/api/src/orders.controller.ts:OrdersController.list",
+      "kind": "unresolved",
+      "label": "OrdersController.list"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "application": "",
+        "controller": null,
+        "handler": null,
+        "reason": "it is outside every application's directory",
+        "signature": "it is outside every application's directory: app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })",
+        "text": "app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })",
+        "verbs": []
+      },
+      "evidence": [
+        {
+          "kind": "nestjs-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "libs/shared/src/setup.ts"
+        }
+      ],
+      "id": "unresolved:libs/shared/src/setup.ts:app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })",
+      "kind": "unresolved",
+      "label": "app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "bootstraps": [
+          "apps/admin/src/main.ts"
+        ],
+        "globalPrefix": {
+          "exclude": [],
+          "prefix": "admin"
+        },
+        "modulePaths": null,
+        "root": "apps/admin",
+        "versioning": {
+          "text": "app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })",
+          "unknown": "a call to enableVersioning outside every application's directory may set it"
+        }
+      },
+      {
+        "bootstraps": [
+          "apps/api/src/main.ts"
+        ],
+        "globalPrefix": null,
+        "modulePaths": null,
+        "root": "apps/api",
+        "versioning": {
+          "text": "app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })",
+          "unknown": "a call to enableVersioning outside every application's directory may set it"
+        }
+      }
+    ],
+    "authority": "NestJS controllers' decorators, read statically by Projections",
+    "controllers": [
+      {
+        "class": "UsersController",
+        "file": "apps/admin/src/users.controller.ts"
+      },
+      {
+        "class": "OrdersController",
+        "file": "apps/api/src/orders.controller.ts"
+      }
+    ],
+    "framework": "nestjs",
+    "limitations": [
+      "The routes the controllers' decorators declare, read statically: a path, version or option given as a constant, a template string with substitutions, a call or a spread isn't evaluated; a handler whose path depends on one is listed as unresolved.",
+      "Every route of an application whose global prefix, versioning or RouterModule paths the source doesn't show (a computed argument, calls that disagree, a call outside every application's directory) is unresolved, never given NestJS's default; inputs.globalPrefix supplies a prefix.",
+      "A controller is a class decorated with @Controller imported from @nestjs/common, with the handlers of the classes it extends, found by name among the files read (a base class elsewhere, or a mixin, is a warning); a handler a nearer class overrides without a decorator is unresolved.",
+      "Every controller read is listed, whether or not a module the application boots imports it; RouterModule.register paths apply to the controllers of the modules they name, matched by class name.",
+      "Each application is a file that calls NestFactory.create; the setGlobalPrefix and enableVersioning calls in its directory configure its controllers' routes. A global prefix's exclusions match `:param` segments and a trailing wildcard, as path-to-regexp does, and no other patterns.",
+      "Controllers are read from TypeScript (.ts, .mts, .cts); one in .tsx or JavaScript is a warning, not read. A file nesting brackets or template literals deeper than 256 is skipped, with a warning.",
+      "Routes added outside controllers (middleware, the HTTP adapter's own routes, a document @nestjs/swagger serves) and GraphQL resolvers, microservice message patterns and WebSocket gateways aren't listed.",
+      "Routes are listed by path, not in the order NestJS registers them; of several request method decorators on one method, the first (outermost) is read, as NestJS applies it last."
+    ],
+    "unresolved": 3
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

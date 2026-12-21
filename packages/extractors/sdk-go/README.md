@@ -76,6 +76,28 @@ for a large extractor, build it once and name the executable instead.
 the revision's files, reads each `flags.txt` and links each file to the flags it
 declares, with evidence.
 
+### Say why it failed
+
+If `extract` returns an error, a pull request or CI artifact shows only the
+SDK's words (`The extractor failed with *fs.PathError`, or how a program it ran
+ended) and where the whole error is, never the error's message, which can hold a
+program's output or a secret; the whole error goes to stderr, the run's log.
+**To share why, return `extractor.Fail` with a reason in your own words**,
+keeping program output and secrets out of it:
+`return extractor.Extraction{}, extractor.Fail("No flags.txt in the project: add one", nil)`.
+`extractor.MainWith(extractor.SummariesMessages, extract)` designates your
+errors' messages for output instead: keeping program output and secrets out of
+them is then yours, and a failed program still says only how it ended.
+
+Run a tool with
+`request.Run(extractor.ToolCommand{Tool: "go", Args: …, Purpose: "Listing the packages"})`:
+an argument list, never a shell, with the base environment and the variables the
+definition grants, its stdout bounded by `execution.maxOutputBytes`. When it
+fails, the summary says which tool and how, led by your `Purpose`
+(`Listing the packages failed: go exited with exit code 1`), in either mode. The
+purpose is shared too: you are responsible for it holding no program output and
+no secret.
+
 ## What it provides
 
 - `Main(extract)` runs the extractor process: it reads the request, calls
@@ -105,8 +127,7 @@ declares, with evidence.
     kept across runs and revisions for what it builds and downloads, never its
     extractions;
   - `Trusted()`: whether the run is trusted (`--trust`); check it before running
-    repository code or ecosystem tools;
-  - `Upstream`: the upstream built-in extractions the definition names.
+    repository code or ecosystem tools.
 - `Extraction`, `Entity`, `Relationship`, `Evidence` and the rest are the
   protocol's types. An `Extraction`'s JSON always carries the protocol's version
   and its schema (`graph/v0` unless `Schema` names another), so an extractor

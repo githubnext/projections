@@ -82,8 +82,9 @@ typing specification's library interface):
   re-exports. Test packages (`tests`, `test`) inside a package aren't API.
 - **Names**: a module's `__all__`, when it declares one that can be read without
   running the module (a list or tuple of strings, `+=`, `.append`, `.extend`, or
-  another module's `__all__` added). Otherwise, the names it defines that don't
-  start with `_`, plus what it re-exports: a redundant alias
+  another module's `__all__` added; any other change to it, such as `.remove`,
+  `.pop` or `del __all__[0]`, counts as computed). Otherwise, the names it
+  defines that don't start with `_`, plus what it re-exports: a redundant alias
   (`from .app import Flask as Flask`), or, in a package's `__init__`, anything
   it imports from its own submodules (`from .views import View`). Other imports
   (`import typing as t`, `from os import path`) are for the module's own use. A

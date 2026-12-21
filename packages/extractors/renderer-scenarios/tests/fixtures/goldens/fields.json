@@ -18,7 +18,8 @@
       ],
       "id": "scenarios:a%2Fscenarios.json",
       "kind": "scenarios",
-      "label": "Fields"
+      "label": "Fields",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",

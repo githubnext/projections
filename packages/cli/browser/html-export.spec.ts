@@ -2,7 +2,7 @@
 // opened from disk with every network request refused, as someone the file was sent to would open it.
 import {chromium, test, expect, type Page, type Request} from '@playwright/test'
 import {execFileSync, spawnSync} from 'node:child_process'
-import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {gunzipSync, gzipSync} from 'node:zlib'
 import {join, resolve} from 'node:path'
@@ -197,6 +197,20 @@ test("selecting an item or a relationship in an exported page opens the view's d
   await graph.click({position: {x: target.x, y: target.y}})
   await expect(card).toHaveAttribute('data-detail-card', target.id)
   await expect(card.getByRole('button', {name: /^From: /u})).toBeVisible()
+})
+
+/**
+ * The most a typical pull request artifact page may weigh: one comparison drawn by the graph renderer, the largest
+ * built-in one, with its two stills. GitHub shows nothing until it has the whole page, so a page that grows past this
+ * opens later for every reader; it was 2.8 MB when this was set, and 4.5 MB before its script, stills and fonts shrank.
+ */
+const typicalPageBytes = 3_000_000
+
+test('a typical pull request artifact page stays within its size budget', () => {
+  const html = readFileSync(artifact, 'utf8')
+  // The budget counts the stills: without them, the page would pass for the wrong reason.
+  expect(html.match(/data:image\/png;base64,/gu)).toHaveLength(2)
+  expect(statSync(artifact).size).toBeLessThanOrEqual(typicalPageBytes)
 })
 
 /** How long a pull request artifact page's loading indicators wait while it holds a still (INDICATOR_DELAY). */
@@ -487,4 +501,45 @@ test.describe('a pull request artifact of a projection with a custom comparator'
     )
     await expect(tab.locator('iframe.ph-frame')).toHaveCount(0)
   })
+})
+
+test("a pull request artifact's renderer shares the page script's fonts, and its frame has them as GitHub previews it", async ({
+  page: tab,
+}) => {
+  const html = readFileSync(artifact, 'utf8')
+  // The renderer document names the fonts rather than holding a second copy.
+  const data = object(/<script type="application\/json" id="projections-export">([^<]+)<\/script>/u.exec(html)?.[1] ?? '{}')
+  const renderers = object(JSON.stringify(data.renderers))
+  const documents = Object.values(object(JSON.stringify(renderers.documents))).map(packed =>
+    gunzipSync(Buffer.from(String(packed), 'base64')).toString('utf8'),
+  )
+  expect(documents.length).toBeGreaterThan(0)
+  for (const document of documents) {
+    expect(document).toContain('projections-font:')
+    expect(document).not.toContain('data:font/woff2')
+  }
+  // In GitHub's preview frame, the renderer's frame has them back, and draws with them.
+  const preview = `<!doctype html><html><head><meta charset="utf-8"></head><body><script>
+    addEventListener('load', () => {
+      document.body.innerHTML = ${JSON.stringify(html).replaceAll('<', '\\u003c')}
+      document.dispatchEvent(new Event('DOMContentLoaded'))
+    })
+  </script></body></html>`
+  await tab.route('http://preview.test/', route =>
+    route.fulfill({contentType: 'text/html; charset=utf-8', headers: {'content-security-policy': previewPolicy}, body: preview}),
+  )
+  await tab.goto('http://preview.test/')
+  const frame = tab.locator('iframe.ph-frame').first()
+  await expect(frame).toHaveAttribute('srcdoc', /data:font\/woff2/u, {timeout: 30_000})
+  await expect(frame).not.toHaveAttribute('srcdoc', /projections-font:/u)
+  const renderer = frame.contentFrame()
+  await expect(renderer.locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
+  // A sandboxed frame keeps its document to itself: ask it, in its own context, which faces it loaded.
+  const drawing = await (await frame.elementHandle()).contentFrame()
+  if (!drawing) throw new Error('no renderer frame')
+  await expect
+    .poll(() =>
+      drawing.evaluate(() => [...document.fonts].some(face => face.family.includes('Projector Sans') && face.status === 'loaded')),
+    )
+    .toBe(true)
 })

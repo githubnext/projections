@@ -3,9 +3,10 @@
 //! imports the metadata the definition names, or runs the repository's own Cargo (with trust) against the lockfile the
 //! revision holds ([`resolve`]).
 //!
-//! The built-in is [`defaults`], a composition of named stages over [`Dependencies`]: [`STAGE_METADATA`] imports or
-//! resolves the metadata, [`STAGE_PACKAGES`] reads its packages with their stable IDs, what each depends on and the
-//! workspace's members ([`model`]), and [`STAGE_GRAPH`] draws them. A team's conventions are stages of its own: one
+//! The built-in is [`defaults`], a composition of named stages over [`Dependencies`], each made by its factory:
+//! [`metadata`] ([`STAGE_METADATA`]) imports or resolves the metadata ([`Options::metadata`]), [`packages`]
+//! ([`STAGE_PACKAGES`]) reads its packages with their stable IDs, what each depends on and the workspace's members
+//! ([`model`]), and [`graph`] ([`STAGE_GRAPH`]) draws them. A team's conventions are stages of its own: one
 //! before [`STAGE_GRAPH`] can leave packages out (its internal tooling crates, say), with every dependency on them; one
 //! after it can draw what its conventions mean (which team owns a crate, a registry of its own) with IDs of its own.
 //! [`main`] runs a composition as an extractor.
@@ -19,12 +20,13 @@
 //!         dependencies.packages.retain(|package| package.name != "xtask");
 //!         Ok(())
 //!     });
-//!     projections_extractor_cargo_packages::main(defaults().before(STAGE_GRAPH, [shipped]))
+//!     projections_extractor_cargo_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
 //! }
 //! ```
 
 mod constants;
 mod model;
+mod options;
 mod pipeline;
 mod resolve;
 
@@ -33,20 +35,15 @@ pub use constants::{
     PREFIX, RESOLVE, SCHEMA, SOURCE, STAGE_GRAPH, STAGE_METADATA, STAGE_PACKAGES, UNLOCKED,
 };
 pub use model::{Dependency, Kind, Model, Package, compatible_line, model, package_ids, source_identity, workspace_relative};
-pub use pipeline::{DependenciesFamily, Pipeline, Stage, defaults};
+pub use options::{Metadata, Options, options, requires_trust};
+pub use pipeline::{DependenciesFamily, Pipeline, Stage, defaults, graph, metadata, packages};
 pub use resolve::{resolve, revision_lockfile};
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, extraction, input, key, path, read_json, relationship, unique_relationships};
+use projections_extractor_sdk::{Context, extraction, key, path, read_json, relationship, unique_relationships};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::process::ExitCode;
-
-/// Whether a definition with `inputs` requires `--trust`: importing metadata reads a file; resolving runs Cargo, which
-/// reads the repository's configuration and build scripts' manifests.
-pub fn requires_trust(inputs: &Value) -> bool {
-    inputs.get("metadataPath").is_none()
-}
 
 /// What stages share: the revision they read, its cargo metadata, the packages and dependencies it describes, and the
 /// entities, relationships and limitations they draw.
@@ -86,28 +83,28 @@ impl<'c> Dependencies<'c> {
         }
     }
 
-    /// The metadata stage: the metadata `inputs.metadataPath` names, or Cargo's for `inputs.manifestPath` (default
-    /// `Cargo.toml`), run with `inputs.cargoPath` (default `cargo`) and trust ([`resolve`]), with its limitations.
-    pub fn read_metadata(&mut self) -> Result<()> {
-        let (cx, definition) = (self.cx, self.cx.definition());
-        let imported = definition["inputs"].get("metadataPath").is_some();
-        let declared = if imported {
-            input(definition, "metadataPath", None)?
-        } else {
-            input(definition, "manifestPath", Some(MANIFEST))?
+    /// The metadata stage: the metadata `metadata` imports, or Cargo's for its manifest, run with its Cargo and trust
+    /// ([`resolve`]), with its limitations ([`Options::metadata`], checked as its inputs are).
+    pub fn read_metadata(&mut self, metadata: &Metadata) -> Result<()> {
+        options::check(metadata)?;
+        let cx = self.cx;
+        let declared = match metadata {
+            Metadata::Imported(path) => path,
+            Metadata::Resolved { manifest, .. } => manifest,
         };
         self.present = cx.subject_exists(declared)?;
         if !self.present {
             return Ok(());
         }
         self.limitations.push(RESOLVE.to_owned());
-        if imported {
-            self.metadata = read_json(cx.root(), declared)?;
-        } else {
-            let manifest = path(cx.root(), declared, false, false)?;
-            let (metadata, limitation) = resolve(cx, &manifest, input(definition, "cargoPath", Some("cargo"))?)?;
-            self.metadata = metadata;
-            self.limitations.extend(limitation);
+        match metadata {
+            Metadata::Imported(path) => self.metadata = read_json(cx.root(), path)?,
+            Metadata::Resolved { manifest, cargo } => {
+                let manifest = path(cx.root(), manifest, false, false)?;
+                let (metadata, limitation) = resolve(cx, &manifest, cargo)?;
+                self.metadata = metadata;
+                self.limitations.extend(limitation);
+            }
         }
         Ok(())
     }
@@ -172,8 +169,10 @@ fn entity(id: &str, kind: &str, label: &str, data: Value) -> Value {
     json!({"id": id, "kind": kind, "label": label, "data": data, "confidence": AUTHORITATIVE})
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut dependencies = Dependencies::new(cx);
     for stage in &pipeline.0 {
@@ -182,10 +181,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(dependencies.into_extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]). The built-in is `main(defaults())`.
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

@@ -1,11 +1,12 @@
 ---
 id: '0028'
 title: Extractors are self-contained
-status: accepted
+status: superseded
 date: 2026-12-18
 kind: invariant
 supersedes: []
-superseded_by: []
+superseded_by:
+  - '0045'
 keywords:
   - self-contained
   - independent extractors
@@ -44,7 +45,6 @@ paths:
 links:
   - docs/design/extractor-composition.md
   - docs/contracts/extractors.md
-  - docs/guides/first-extractor.md#7-build-on-built-in-extractions-optional
   - "https://github.com/githubnext/projections/pull/1309"
 ---
 
@@ -84,4 +84,4 @@ adopted and specifies how.
 - A built-in `union` extractor: it could merge extractions of one schema but not
   attach new facts, the main reason for composition, and a downstream extractor
   does the same merge in a few lines (see
-  [extractor composition](../docs/design/extractor-composition.md#alternatives)).
+  [extractor composition](../docs/design/extractor-composition.md#what-we-built)).

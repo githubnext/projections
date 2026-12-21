@@ -75,10 +75,13 @@ runs:
       uses: taiki-e/install-action@v2.90.0
       with:
         tool: cargo-nextest@0.9.152
+    # The native suites' .NET fixtures build with .NET 8, and the .NET built-ins' programs run on .NET 10, the SDK
+    # sdk-dotnet's global.json pins.
     - if: inputs.native == 'true'
       uses: actions/setup-dotnet@v6.0.0
       with:
         dotnet-version: 8.0.x
+        global-json-file: ${{ inputs.workspace }}/packages/extractors/sdk-dotnet/global.json
     # The .NET SDK's conformance driver (the Node part's npm run test:sdk-conformance) builds on the .NET SDK its
     # global.json pins, restoring through the package proxy (nuget.config).
     - if: contains(inputs.part, 'node')

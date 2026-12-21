@@ -739,16 +739,55 @@ functions:
     variables:
       - name: found
         expression: changed(ecosystem, before, after)
+      - name: facts
+        expression: >-
+          changedFacts(facts(before), facts(after)).filter(name, name != 'printed'
+          && !(name == 'typeParameters' && unrecordedTypeParameters(before, after)))
+      - name: printed
+        expression: printedChanged(before, after)
     body: |-
       cond({
-        size(variables.found) > 0: variables.found,
+        size(variables.found) > 0: variables.found + collect({
+          variables.printed && !variables.found.exists(f, f.level == 'breaking'): printedFinding(),
+        }),
         ecosystem == null: [unknown('unclassified',
           "The declaration changed, and no ecosystem's rules apply to classify the change")],
         !hasContract(before) || !hasContract(after): [unknown('unclassified',
           'The declaration changed, and it has no contract facts to classify the change')],
-        size(changedFacts(facts(before), facts(after))) == 0: [presentation(ecosystem, before, after)],
+        size(variables.facts) == 0 && variables.printed: [printedFinding()],
+        size(variables.facts) == 0: [presentation(ecosystem, before, after)],
       }, [unknown('unclassified', template("Its contract changed ({facts}) in a way the rules don't classify",
-        {'facts': codes(changedFacts(facts(before), facts(after)))}))])
+        {'facts': codes(variables.facts)}))])
+  unrecordedTypeParameters:
+    description: >-
+      Whether one side has no `typeParameters` while its signature's header writes generic
+      parameters (`interface Job<T>`, not a generic method in its body): an extraction from
+      before declarations recorded them, which says nothing about them.
+    params: ['before', 'after']
+    body: |-
+      [[before, after], [after, before]].exists(sides, size(listed(sides[0], 'typeParameters')) == 0
+        && size(listed(sides[1], 'typeParameters')) > 0
+        && ['type ', 'interface ', 'class ', 'abstract class ', 'type class '].exists(header,
+          sides[0].item.data.?signature.orValue('').startsWith(header + sides[0].item.label + '<')))
+  printedChanged:
+    description: >-
+      Whether the declaration as its toolchain prints it (`contract.printed`) changed: both
+      sides have it and it differs. On one side only, an older extraction or one whose
+      extractor leaves its stage out, it says nothing.
+    params: ['before', 'after']
+    variables:
+      - name: old
+        expression: facts(before).?printed.orValue(null)
+      - name: new
+        expression: facts(after).?printed.orValue(null)
+    body: 'variables.old != null && variables.new != null && variables.old != variables.new'
+  printedFinding:
+    description: >-
+      A change only the printed declaration shows, or one beside findings that aren't
+      breaking: the rules can't tell which part of the text a finding explains.
+    params: []
+    body: |-
+      unknown('printed', "Its declaration as its toolchain prints it changed in a way the rules don't classify")
   findings:
     description: The findings for one entity change; an added or removed one has one side.
     params: ['ecosystem', 'change', 'olds', 'news']
@@ -1729,29 +1768,35 @@ functions:
   # TypeScript: assignability over the checker's types.
   typescriptConstituents:
     description: >-
-      `{t: text, p: primitive or null}` per union constituent; a type without constituents is
-      one opaque constituent.
+      `{t: text, p: primitive or null, a: array kind or null}` per union constituent; a type
+      without constituents is one opaque constituent.
     params: ['t']
     body: |-
-      t != null && size(t.?union.orValue([])) > 0 ? t.union.map(item, {'t': item.text, 'p': item.?primitive.orValue(null)})
-      : [{'t': textOf(t), 'p': null}]
+      t != null && size(t.?union.orValue([])) > 0 ? t.union.map(item, {'t': item.text,
+          'p': item.?primitive.orValue(null), 'a': item.?array.orValue(null)})
+      : [{'t': textOf(t), 'p': null, 'a': null}]
   typescriptAccepts:
     description: >-
       Whether a target constituent accepts the source constituent: the same text, a literal
-      widening to its primitive, or `undefined` to `void`.
+      widening to its primitive, `undefined` to `void`, or an array to a readonly array of the
+      same elements (`Array<T>` to `ReadonlyArray<T>`). The extractor marks (`array`) only an
+      array its text writes as one, with its elements, so the texts say whether they match.
     params: ['targets', 'c']
     body: |-
       targets.exists(t, t.t == c.t || (c.p != null && t.p == t.t
-          && c.p == t.t) || (c.t == 'undefined' && t.t == 'void'))
+          && c.p == t.t) || (c.t == 'undefined' && t.t == 'void')
+          || (c.a == 'mutable' && t.a == 'readonly' && t.t == 'Readonly' + c.t))
   typescriptRejected:
     description: >-
       The verdict from the source constituents no target accepts: only closed sets of
-      primitives and literals can be proven disjoint.
+      primitives and literals can be proven disjoint, and a readonly array from mutable arrays,
+      which it lacks the methods of (`push`, `splice`).
     params: ['rejected', 'targets']
     body: |-
       cond({
         size(rejected) == 0: 'yes',
         rejected.exists(c, c.p != null) && targets.all(t, t.p != null): 'no',
+        rejected.exists(c, c.a == 'readonly') && targets.all(t, t.p != null || t.a == 'mutable'): 'no',
       }, 'undecided')
   typescriptVerdict:
     params: ['sourceText', 'sources', 'targets']
@@ -1801,10 +1846,93 @@ functions:
         declaration in ['function', 'method', 'constructor', 'call', 'construct']:
           typescriptSignatures(fact(before, 'signatures'), fact(after, 'signatures')),
         declaration == 'variable': typescriptVariable(fact(before, 'type'), fact(after, 'type')),
-        declaration == 'alias': typescriptAlias(fact(before, 'type'), fact(after, 'type')),
+        declaration == 'alias': typescriptAlias(fact(before, 'type'), fact(after, 'type'))
+          + typescriptTypeParameters(before, after),
         declaration in ['property', 'index']: typescriptProperty(before, after, owner),
-        declaration in ['class', 'interface']: supertypeChanges('typescript', before, after),
+        declaration in ['class', 'interface']: supertypeChanges('typescript', before, after)
+          + typescriptTypeParameters(before, after),
       }, [])
+  typescriptTypeParameters:
+    description: >-
+      A class's, interface's or alias's own generic parameters, by position: code naming the type
+      passes its arguments by position, and code that leaves one out gets its default.
+    params: ['before', 'after']
+    variables:
+      - name: olds
+        expression: listed(before, 'typeParameters')
+      - name: news
+        expression: listed(after, 'typeParameters')
+      - name: renamed
+        expression: >-
+          lists.zip(variables.olds, variables.news).filter(pair, pair[0].name != pair[1].name)
+          .map(pair, pair[0].name)
+    body: |-
+      unrecordedTypeParameters(before, after) ? [] :
+      lists.zip(variables.olds, variables.news)
+        .map(pair, typescriptTypeParameter(pair[0], pair[1], variables.renamed, kind(after) == 'class')).flatten()
+      + (size(variables.olds) > size(variables.news) ? typescriptSkip(variables.olds, size(variables.news)) : [])
+        .map(p, breaking('type-parameter-removed',
+          template('Type parameter {name} was removed; code passing it fails', {'name': prose.code(p.name)})))
+      + (size(variables.news) > size(variables.olds) ? typescriptSkip(variables.news, size(variables.olds)) : [])
+        .map(p, typescriptTypeParameterAdded(p))
+  typescriptTypeParameterAdded:
+    description: A generic parameter added at the end, which code naming the type may leave out only when it has a default.
+    params: ['p']
+    body: |-
+      p.?default.orValue(null) != null
+        ? additive('type-parameter-added', template('Type parameter {name} was added with the default {default}; code may leave it out',
+          {'name': prose.code(p.name), 'default': prose.code(p.default)}))
+        : breaking('type-parameter-added', template('Type parameter {name} was added without a default; code naming the type without it fails',
+          {'name': prose.code(p.name)}))
+  typescriptTypeParameter:
+    description: >-
+      One generic parameter, as `old` and `new` at the same position; `renamed` holds the old
+      names of the declaration's renamed parameters. A changed or lost default changes or fails
+      the code that leaves it out. A rename can't be proven harmless: a use may not follow it, or
+      a name may now bind another type (an outer `T` a parameter shadowed). A changed default
+      that names a renamed parameter may be the rename alone (`U = T` to `U = V`); one that
+      names none changed whatever was renamed. A default gained by a class may
+      change what a `new` expression infers. A changed constraint may admit more or fewer
+      arguments, which the rules can't tell apart.
+    params: ['old', 'new', 'renamed', 'isClass']
+    variables:
+      - name: name
+        expression: prose.code(new.name)
+      - name: was
+        expression: old.?default.orValue(null)
+      - name: now
+        expression: new.?default.orValue(null)
+      - name: changed
+        expression: variables.was != null && variables.now != null && variables.was != variables.now
+      - name: explained
+        expression: variables.changed && renamed.exists(name, variables.was.contains(name))
+    body: |-
+      collect({
+        old.name != new.name: unknown('type-parameter-renamed', template(
+          "Type parameter {old} was renamed to {new}; the rules can't tell whether every use followed it",
+          {'old': prose.code(old.name), 'new': variables.name})),
+        old.constraints != new.constraints: unknown('type-parameter-constraint', template(
+          "Type parameter {name}'s constraint changed from {old} to {new}",
+          {'name': variables.name, 'old': typescriptConstraints(old.constraints), 'new': typescriptConstraints(new.constraints)})),
+        variables.changed && !variables.explained: breaking('type-parameter-default', template(
+          "Type parameter {name}'s default changed from {old} to {new}; code that leaves it out gets the new one",
+          {'name': variables.name, 'old': prose.code(variables.was), 'new': prose.code(variables.now)})),
+        variables.explained: unknown('type-parameter-default', template(
+          "Type parameter {name}'s default changed from {old} to {new}; it names a renamed type parameter, so the rename may be all that changed",
+          {'name': variables.name, 'old': prose.code(variables.was), 'new': prose.code(variables.now)})),
+        variables.was != null && variables.now == null: breaking('type-parameter-default', template(
+          'Type parameter {name} lost its default {old}; code that leaves it out fails',
+          {'name': variables.name, 'old': prose.code(variables.was)})),
+        variables.was == null && variables.now != null && !isClass: additive('type-parameter-default', template(
+          'Type parameter {name} gained the default {new}; code may leave it out',
+          {'name': variables.name, 'new': prose.code(variables.now)})),
+        variables.was == null && variables.now != null && isClass: unknown('type-parameter-default', template(
+          'Type parameter {name} gained the default {new}; a `new` expression that inferred it may now infer the default',
+          {'name': variables.name, 'new': prose.code(variables.now)})),
+      })
+  typescriptConstraints:
+    params: ['constraints']
+    body: "size(constraints) == 0 ? 'none' : codes(constraints)"
   typescriptIsRequired:
     params: ['parameter']
     body: '!parameter.optional && !parameter.variadic'
@@ -1877,8 +2005,7 @@ functions:
             : 'Rest parameter ' + codes(variables.olds.filter(p, p.variadic).map(p, p.name))
               + ' was removed; calls passing more arguments fail')),
       })
-      + variables.pairs
-        .map(pair, typescriptParameter(pair[0].type, pair[1].type, pair[1].name, overload)).flatten()
+      + variables.pairs.map(pair, typescriptParameterPair(pair[0], pair[1], overload)).flatten()
       + collect({
         size(variables.news) > size(variables.olds) && typescriptRequired(variables.news) <= typescriptRequired(variables.olds):
           additive('parameter-added', typescriptAt(overload,
@@ -1890,19 +2017,58 @@ functions:
         template('Parameter {old} was renamed to {new}; arguments are passed by position',
           {'old': prose.code(pair[0].name), 'new': prose.code(pair[1].name)}))))
       + typescriptReturn(oldSignature.returns, newSignature.returns, overload)
-  typescriptParameter:
-    params: ['oldType', 'newType', 'label', 'overload']
+  typescriptParameterPair:
+    description: >-
+      A parameter's type compared for callers. A rest parameter collects its arguments into a
+      new array, so whether that array is readonly never reaches a caller: two rest parameters'
+      types are compared as mutable arrays. One that becomes or stops being a rest parameter
+      takes its arguments differently, which its type alone can't tell.
+    params: ['old', 'new', 'overload']
+    variables:
+      - name: rest
+        expression: old.variadic && new.variadic
+      - name: oldType
+        expression: 'variables.rest ? typescriptCollected(old.type) : old.type'
+      - name: newType
+        expression: 'variables.rest ? typescriptCollected(new.type) : new.type'
     body: |-
-      oldType == newType ? [] : typescriptParameterVerdict(typescriptAssignable(oldType, newType), oldType, newType, label, overload)
+      cond({
+        old.variadic != new.variadic: [unknown('parameter-rest', typescriptAt(overload, template(
+          'Parameter {name} {became} a rest parameter, so it takes its arguments differently',
+          {'name': prose.code(new.name), 'became': new.variadic ? 'became' : 'is no longer'})))],
+        old.type != new.type && variables.oldType == variables.newType: [compatible('parameter-type', typescriptAt(overload,
+          template('Rest parameter {name} changed from {old} to {new}; its arguments are collected into a new array either way',
+            {'name': prose.code(new.name), 'old': typeCode(old.type), 'new': typeCode(new.type)})))],
+      }, typescriptParameterShown(variables.oldType, variables.newType, old.type, new.type, new.name, overload))
+  typescriptCollected:
+    description: >-
+      A rest parameter's type with its readonly arrays as mutable ones: each constituent marked
+      readonly, and the whole text when it is that one constituent.
+    params: ['t']
+    body: |-
+      {'text': typescriptConstituents(t).exists(c, c.a == 'readonly' && c.t == textOf(t))
+          ? textOf(t).substring(size('Readonly')) : textOf(t),
+        'union': t.?union.orValue([]).map(c, typescriptMutable(c))}
+  typescriptMutable:
+    params: ['c']
+    body: "c.?array.orValue('') == 'readonly' ? {'text': c.text.substring(size('Readonly')), 'array': 'mutable'} : c"
+  typescriptParameterShown:
+    description: >-
+      A parameter's type compared for callers (`oldType`, `newType`), each finding naming the
+      types as declared (`oldShown`, `newShown`).
+    params: ['oldType', 'newType', 'oldShown', 'newShown', 'label', 'overload']
+    body: |-
+      oldType == newType ? [] : typescriptParameterVerdict(typescriptAssignable(oldType, newType), oldType, newType,
+        [typeCode(oldShown), typeCode(newShown)], label, overload)
   typescriptParameterVerdict:
-    params: ['verdict', 'oldType', 'newType', 'label', 'overload']
+    params: ['verdict', 'oldType', 'newType', 'shown', 'label', 'overload']
     variables:
       - name: parameter
         expression: prose.code(label)
       - name: old
-        expression: typeCode(oldType)
+        expression: shown[0]
       - name: new
-        expression: typeCode(newType)
+        expression: shown[1]
     body: |-
       match(verdict, {
         'no': [breaking('parameter-narrowed',
@@ -1969,11 +2135,25 @@ functions:
     params: ['widened', 'oldType', 'newType']
     body: |-
       match(widened, {
-        'yes': typescriptAssignable(newType, oldType) == 'yes' ? compatible('alias', 'Its type is equivalent')
-          : additive('alias-widened', template('Now also allows values outside {old}; exhaustive checks over it may fail',
-            {'old': typeCode(oldType)})),
+        'yes': cond({
+          typescriptAssignable(newType, oldType) == 'yes': compatible('alias', 'Its type is equivalent'),
+          typescriptMadeReadonly(oldType, newType): breaking('alias-readonly',
+            'An array it allowed became readonly, so code that writes to its values fails'),
+        }, additive('alias-widened', template('Now also allows values outside {old}; exhaustive checks over it may fail',
+            {'old': typeCode(oldType)}))),
         'no': breaking('alias-narrowed', 'No longer allows every value of ' + typeCode(oldType)),
       }, unknown('alias', typescriptChange(oldType, newType)))
+  typescriptMadeReadonly:
+    description: >-
+      Whether a type now allows the readonly array of an array it allowed, which it didn't
+      allow before.
+    params: ['oldType', 'newType']
+    variables:
+      - name: olds
+        expression: typescriptConstituents(oldType)
+    body: |-
+      variables.olds.exists(c, c.a == 'mutable' && !variables.olds.exists(o, o.t == 'Readonly' + c.t)
+        && typescriptConstituents(newType).exists(t, t.a == 'readonly' && t.t == 'Readonly' + c.t))
   typescriptDefined:
     description: "A type's constituent texts other than `undefined`."
     params: ['t']

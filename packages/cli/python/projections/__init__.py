@@ -31,9 +31,20 @@ from ._contract import DEFAULT_SCHEMA, MAX_WARNINGS, PROTOCOL_VERSION
 from ._extraction import extraction
 from ._files import _listed, _listed_before, _walk
 from ._messages import _quoted, _say
-from ._report import _warnings, fail, warn
+from ._report import _extracted, _report_failures, _stdout_lock, _warnings, fail, set_summaries, warn
 from ._subject import _anchor, _anchor_name, _glob, _require_in_scope
 from ._tokens import TOKEN_ESTIMATORS, estimate_tokens
+from ._tools import (
+    ToolError,
+    ToolFailedError,
+    ToolNotStartedError,
+    ToolOutput,
+    ToolOutputTooLargeError,
+    _granted,
+    _max_tool_output,
+    _run_tool,
+    _tool_environment,
+)
 
 __all__ = [
     "DEFAULT_SCHEMA",
@@ -41,6 +52,11 @@ __all__ = [
     "PROTOCOL_VERSION",
     "TOKEN_ESTIMATORS",
     "Request",
+    "ToolError",
+    "ToolFailedError",
+    "ToolNotStartedError",
+    "ToolOutput",
+    "ToolOutputTooLargeError",
     "canonical_json",
     "estimate_tokens",
     "extraction",
@@ -48,6 +64,7 @@ __all__ = [
     "read_request",
     "request",
     "result",
+    "set_summaries",
     "warn",
 ]
 
@@ -170,14 +187,69 @@ class Request(dict):
         return self.definition.get("inputs") or {}
 
     @property
-    def upstream(self):
-        """The upstream built-in extractions the definition names, by name, or `{}`."""
-        return self.get("upstream") or {}
-
-    @property
     def trusted(self):
         """Whether the run is trusted (`--trust`)."""
         return (self.get("capabilities") or {}).get("trusted") is True
+
+    def require_trust(self):
+        """Fails unless the run is trusted (`--trust`): call it immediately before running ecosystem tools or repository
+        code. `run()` calls it unless told the tool runs no repository code."""
+        if not self.trusted:
+            raise PermissionError(
+                f"{self.definition.get('id') or 'Extractor'} executes ecosystem tools or repository code; review it "
+                "and pass --trust."
+            )
+
+    @property
+    def max_tool_output(self):
+        """The most a tool may write to stdout: what the extractor itself may write, the definition's
+        `execution.maxOutputBytes` (`DEFAULT_STDOUT` unless it says otherwise, never more than `MAX_STDOUT`)."""
+        return _max_tool_output(self.definition)
+
+    @property
+    def granted_variables(self):
+        """The names of the environment variables the definition grants its tools (`execution.environment`)."""
+        return _granted(self.definition)
+
+    def tool_environment(self, names=None):
+        """The environment a tool runs with: the base one (a UTF-8 locale, UTC, and `PATH`, `SystemRoot`, the temporary
+        directory and toolchain caches the runner gives the extractor, and on Windows its machine locations and user
+        folder stand-ins) plus each of `names` (by default the definition's grants) this process has, all with this
+        process's values."""
+        return _tool_environment(self.granted_variables if names is None else names)
+
+    def run(
+        self,
+        tool,
+        arguments=(),
+        *,
+        purpose=None,
+        cwd=None,
+        stdin=None,
+        environment=None,
+        max_stdout=None,
+        require_trust=True,
+    ):
+        """Runs `tool` (a path, or a name found on `PATH`) with `arguments`, each passed as it is, never through a
+        shell, and waits for it; returns a `ToolOutput`.
+
+        It checks trust first (unless `require_trust` is false, for a tool that runs no repository code), and runs in
+        the project's directory unless `cwd` names another, with `tool_environment()` and `environment` over it, its
+        stdout bounded by `max_tool_output` (and `max_stdout`, never more), reading `stdin` (a str as UTF-8, or bytes).
+        When it fails it raises a `ToolError` (`ToolNotStartedError`, `ToolFailedError`, `ToolOutputTooLargeError`),
+        which a failure's summary says only in the SDK's words, led by `purpose`: what the extractor was doing, in your
+        words (`purpose="Building the application"` gives `Building the application failed: npm exited with exit code
+        1`), in either summaries mode. The summary is shared beyond the run's log: you are responsible for `purpose`
+        holding no tool output and no secret. A blank one is none."""
+        if require_trust:
+            self.require_trust()
+        extraction = self.max_tool_output
+        # The run's own cap, when it is lower than the extraction's and so the limit the tool is held to.
+        capped = max_stdout is not None and max_stdout < extraction
+        limit = max_stdout if capped else extraction
+        settings = {**self.tool_environment(), **(environment or {})}
+        cwd = cwd or self.root
+        return _run_tool(tool, list(arguments), cwd, stdin, settings, limit, purpose, extraction if capped else None)
 
     def estimate_tokens(self, text, family=None):
         """Estimates how many tokens a language model counts in `text`, with the estimator version and family the
@@ -195,7 +267,11 @@ def _within(directory, project):
 
 def read_request(stream=None):
     """Reads the extractor request from `stream` (default: stdin) and returns it as a `Request`."""
-    stream = sys.stdin if stream is None else stream
+    if stream is None:
+        stream = sys.stdin
+    if stream is sys.stdin:
+        # An extractor reads its request from stdin; from there on, an exception it doesn't catch is its failure report.
+        _report_failures()
     if stream.isatty():
         raise RuntimeError(_say("no_request"))
     data = stream.buffer.read() if hasattr(stream, "buffer") else stream.read()
@@ -240,15 +316,23 @@ def result(entities=(), relationships=(), *, schema=None, **fields):
     document = extraction(entities, relationships, schema=schema, **fields)
     # The warnings travel beside the extraction; Projections takes them off before reading it.
     text = _json(dict(document, warnings=_warnings) if _warnings else document)
-    sys.stdout.flush()
-    buffer = getattr(sys.stdout, "buffer", None)
-    if buffer is not None:
-        buffer.write(text.encode("utf-8"))
-        buffer.flush()
-    else:
-        sys.stdout.write(text)
+    with _stdout_lock:
+        if _extracted:
+            # A failure report holds stdout: the extractor is ending with it, and stdout takes one document.
+            return document
+        # Encoded, so a failure to encode leaves stdout to the failure report; then claimed before it's written, so an
+        # interrupt part-way through doesn't let one follow it.
+        encoded = text.encode("utf-8")
+        _written = True
+        _extracted.append(True)
         sys.stdout.flush()
-    _written = True
+        buffer = getattr(sys.stdout, "buffer", None)
+        if buffer is not None:
+            buffer.write(encoded)
+            buffer.flush()
+        else:
+            sys.stdout.write(text)
+            sys.stdout.flush()
     return document
 
 

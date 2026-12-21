@@ -1,7 +1,7 @@
 // Runs the checks against one subject.
 import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol'
 import type {CheckId, CheckResult, StageState, StageSubject} from '../types.js'
-import {adviceChecks, checkTitles, allChecks, ownCraftChecks, type CheckDriver, type CheckOptions} from './catalog.js'
+import {adviceChecks, checkTitles, allChecks, harnessOnlyChecks, ownCraftChecks, type CheckDriver, type CheckOptions} from './catalog.js'
 import {defaultMaxEntities, defaultPhoneWidth, stageOverflowWidths} from '../constants.js'
 import {Skip, Passed, progressModes, unanswered, type Settings, type Checks} from './support.js'
 import {styleChecks} from './style.js'
@@ -30,7 +30,8 @@ export function declaredModes(state: Pick<StageState, 'capabilities'>): readonly
  */
 export function selectedChecks(options: Pick<CheckOptions, 'checks' | 'builtInRenderer'>): readonly CheckId[] {
   if (options.checks) return options.checks
-  return options.builtInRenderer === true ? allChecks.filter(id => !ownCraftChecks.includes(id)) : allChecks
+  const defaults = allChecks.filter(id => !harnessOnlyChecks.includes(id))
+  return options.builtInRenderer === true ? defaults.filter(id => !ownCraftChecks.includes(id)) : defaults
 }
 
 const run: Checks = {
@@ -90,8 +91,10 @@ export async function runChecks(stage: CheckDriver, subject: StageSubject, optio
     const started = Date.now()
     let result: CheckResult
     try {
-      const failures = await run[id](driver, subject, settings)
-      const found = adviceChecks.includes(id) ? 'advice' : 'fail'
+      const findings = await run[id](driver, subject, settings)
+      const failures = Array.isArray(findings) ? findings : findings.details
+      // An advisory check advises, but on what it finds binding (`Binding`).
+      const found = adviceChecks.includes(id) && Array.isArray(findings) ? 'advice' : 'fail'
       result = {id, title: checkTitles[id], status: failures.length ? found : 'pass', details: failures, durationMs: 0}
     } catch (error) {
       result = {id, title: checkTitles[id], ...thrownOutcome(error), durationMs: 0}

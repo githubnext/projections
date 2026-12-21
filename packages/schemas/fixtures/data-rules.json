@@ -100,7 +100,8 @@
                           "record": "constituent",
                           "fields": [
                             {"name":"text","type":"string","required":true},
-                            {"name":"primitive","type":"string","required":false}
+                            {"name":"primitive","type":"string","required":false},
+                            {"name":"array","type":{"enum":["mutable","readonly"]},"required":false}
                           ]
                         }
                       },
@@ -152,7 +153,12 @@
                                           "record": "constituent",
                                           "fields": [
                                             {"name":"text","type":"string","required":true},
-                                            {"name":"primitive","type":"string","required":false}
+                                            {"name":"primitive","type":"string","required":false},
+                                            {
+                                              "name": "array",
+                                              "type": {"enum":["mutable","readonly"]},
+                                              "required": false
+                                            }
                                           ]
                                         }
                                       },
@@ -189,7 +195,12 @@
                                   "record": "constituent",
                                   "fields": [
                                     {"name":"text","type":"string","required":true},
-                                    {"name":"primitive","type":"string","required":false}
+                                    {"name":"primitive","type":"string","required":false},
+                                    {
+                                      "name": "array",
+                                      "type": {"enum":["mutable","readonly"]},
+                                      "required": false
+                                    }
                                   ]
                                 }
                               },
@@ -249,6 +260,7 @@
                 "required": false
               },
               {"name":"constraints","type":"strings","required":false},
+              {"name":"printed","type":"string","required":false},
               {"name":"native","type":"object","required":false}
             ]
           },

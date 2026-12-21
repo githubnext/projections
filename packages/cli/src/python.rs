@@ -31,12 +31,18 @@ const FILES: &[crate::cache::Entry] = &[
     ("projections/_canonical.py", include_bytes!("../python/projections/_canonical.py")),
     ("projections/_contract.py", include_bytes!("../python/projections/_contract.py")),
     ("projections/_extraction.py", include_bytes!("../python/projections/_extraction.py")),
+    (
+        "projections/_failed_tools.py",
+        include_bytes!("../python/projections/_failed_tools.py"),
+    ),
     ("projections/_files.py", include_bytes!("../python/projections/_files.py")),
     ("projections/_messages.py", include_bytes!("../python/projections/_messages.py")),
+    ("projections/_own_words.py", include_bytes!("../python/projections/_own_words.py")),
     ("projections/_report.py", include_bytes!("../python/projections/_report.py")),
     ("projections/_scope_glob.py", include_bytes!("../python/projections/_scope_glob.py")),
     ("projections/_subject.py", include_bytes!("../python/projections/_subject.py")),
     ("projections/_tokens.py", include_bytes!("../python/projections/_tokens.py")),
+    ("projections/_tools.py", include_bytes!("../python/projections/_tools.py")),
     ("projections/schema.py", include_bytes!("../python/projections/schema.py")),
     (
         "projections/_token_weights.py",
@@ -198,6 +204,26 @@ fn reported_version(prefix: &[String], environment: &BTreeMap<String, String>) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_module_of_the_package_is_embedded() {
+        let package = Path::new(env!("CARGO_MANIFEST_DIR")).join("python/projections");
+        let mut modules: Vec<String> = std::fs::read_dir(&package)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(".py"))
+            .map(|name| format!("projections/{name}"))
+            .collect();
+        modules.sort();
+        let mut embedded: Vec<String> = FILES.iter().map(|(name, _)| (*name).to_owned()).collect();
+        embedded.sort();
+        assert_eq!(
+            embedded,
+            modules,
+            "packages/cli/src/python.rs embeds every module of {}",
+            package.display()
+        );
+    }
 
     #[test]
     fn the_module_goes_before_a_pythonpath_passed_through() {

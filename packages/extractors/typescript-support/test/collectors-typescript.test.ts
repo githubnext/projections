@@ -665,6 +665,86 @@ test('recursive generic instantiations are spelled by reference instead of expan
   // An alias of a generic type is spelled with its own arguments (none), not the aliased type's.
   assert.equal(signature('names'), 'names(): Names')
 })
+test('a readonly array is written as one, so making an array readonly or writable shows', async t => {
+  // As ky's `Hooks` arrays became `readonly`; `ReadonlyArray<T>` and `readonly T[]` are one type.
+  const source = (readonly: string, numbers: string) => `export type Hook = (name: string) => void;
+    export type Hooks = { beforeRequest?: ${readonly}Hook[] | undefined; afterResponse?: ${readonly}Hook[] | undefined };
+    export interface Options { hooks?: Hooks; statusCodes: ${numbers} }
+    export function send(urls: ${readonly}string[]): ${readonly}string[] { return urls }`
+  const before = await collectTypeScript(await fixture(t, {'index.ts': source('', 'number[]')}, 'typescript-public-api'))
+  const after = await collectTypeScript(
+    await fixture(t, {'index.ts': source('readonly ', 'ReadonlyArray<number>')}, 'typescript-public-api'),
+  )
+  const signature = (state: Extraction, label: string): string =>
+    stringData(
+      state.entities.find(node => node.label === label),
+      'signature',
+    )
+  assert.equal(signature(before, 'send'), 'send(urls: Array<string>): Array<string>')
+  assert.equal(signature(after, 'send'), 'send(urls: ReadonlyArray<string>): ReadonlyArray<string>')
+  assert.equal(signature(after, 'statusCodes'), 'statusCodes: ReadonlyArray<number>')
+  assert.equal(
+    signature(after, 'Hooks'),
+    'type Hooks = { afterResponse?: ReadonlyArray<Hook> | undefined; beforeRequest?: ReadonlyArray<Hook> | undefined }',
+  )
+  assert.deepEqual(after.entities.find(node => node.label === 'statusCodes')?.data?.contract, {
+    declaration: 'property',
+    term: 'property',
+    visibility: 'public',
+    type: {text: 'ReadonlyArray<number>', union: [{text: 'ReadonlyArray<number>', array: 'readonly'}]},
+  })
+  assert.deepEqual(modifiedLabels(await compareExtractions(before, after), after), new Set(['Hooks', 'send', 'statusCodes']))
+  // An unexported alias the printer writes out is marked: its text names its elements.
+  const hidden = await collectTypeScript(
+    await fixture(t, {'index.ts': 'type Items = readonly string[];\nexport function take(items: Items): void {}'}, 'typescript-public-api'),
+  )
+  assert.deepEqual(hidden.entities.find(node => node.label === 'take')?.data?.contract, {
+    declaration: 'function',
+    term: 'function',
+    visibility: 'public',
+    signatures: [
+      {
+        parameters: [
+          {
+            name: 'items',
+            optional: false,
+            variadic: false,
+            passing: 'value',
+            type: {text: 'ReadonlyArray<string>', union: [{text: 'ReadonlyArray<string>', array: 'readonly'}]},
+          },
+        ],
+        returns: {text: 'void', union: [{text: 'void', primitive: 'void'}]},
+      },
+    ],
+  })
+  // A project's own type named like one is no array: compatibility mustn't judge it as one.
+  const own = await collectTypeScript(
+    await fixture(
+      t,
+      {'index.ts': 'export type ReadonlyArray<T> = { right: T };\nexport function take(items: ReadonlyArray<string>): void {}'},
+      'typescript-public-api',
+    ),
+  )
+  assert.deepEqual(own.entities.find(node => node.label === 'take')?.data?.contract, {
+    declaration: 'function',
+    term: 'function',
+    visibility: 'public',
+    signatures: [
+      {
+        parameters: [
+          {
+            name: 'items',
+            optional: false,
+            variadic: false,
+            passing: 'value',
+            type: {text: 'ReadonlyArray<string>', union: [{text: 'ReadonlyArray<string>'}]},
+          },
+        ],
+        returns: {text: 'void', union: [{text: 'void', primitive: 'void'}]},
+      },
+    ],
+  })
+})
 test("another package's declared types are named, and unexported ones expand only while short", async t => {
   const options = '"GET" | "POST"; headers: Record<string, string>; timeout: number; retries: number; credentials: "omit" | "include"'
   const context = await fixture(
@@ -758,6 +838,9 @@ test('a type is written as the source names it: aliases by name at any depth, de
   assert.equal(signature('other'), 'other: Boxed<A, Array<string>>')
   // A default a later merged declaration gives is a default too.
   assert.equal(signature('merged'), 'merged(box: Merged): void')
+  const merged = state.entities.find(node => node.label === 'Merged')?.data?.contract
+  const parameters = typeof merged === 'object' && merged !== null && !Array.isArray(merged) ? merged.typeParameters : undefined
+  assert.deepEqual(parameters, [{name: 'T', constraints: [], default: 'string'}])
   // Overlapping unexported aliases give a shared constituent once: `true` twice isn't `boolean`.
   assert.equal(signature('Either'), 'type Either = number | string | true')
   assert.equal(signature('errorElement'), 'errorElement?: ReactElement')
@@ -2185,23 +2268,33 @@ test('an analysis failure reports its first error located, by its headline rathe
     assert.match(error.message, /^Cannot resolve public export \x60library:missing\x60/u)
     return true
   })
-  // Errors outside the API's declarations are a warning beside the extraction, located at the first.
+  // Errors outside the API's declarations are a warning beside the extraction, located at the first. A warning and a
+  // limitation may be shared, so they name where each error is and its code, never TypeScript's message, which quotes
+  // the sources (here, the literal).
   const tolerated = await collectTypeScript(
     await fixture(
       t,
-      {...files, 'src/plugin.ts': 'export const plugin = 1', 'src/plugin.test.ts': 'const count: number = "one"'},
+      {...files, 'src/plugin.ts': 'export const plugin = 1', 'src/plugin.test.ts': 'const count: 1 = "not-a-token"'},
       'typescript-public-api',
     ),
   )
   assert.deepEqual(tolerated.warnings, [
     {
-      message:
-        "TypeScript reported 1 error outside the public API's declarations, which don't reach its types. First: Type 'string' is not assignable to type 'number'.",
+      message: "TypeScript reported 1 error outside the public API's declarations, which don't reach its types. The first is TS2322",
       path: 'src/plugin.test.ts',
       line: 1,
       code: 'TS2322',
     },
   ])
+  const limitations = tolerated.metadata?.limitations
+  assert.ok(
+    Array.isArray(limitations) &&
+      limitations.includes(
+        "TypeScript reported 1 error outside the public API's declarations, which don't reach its types:\nsrc/plugin.test.ts:1: TS2322",
+      ),
+    JSON.stringify(limitations),
+  )
+  assert.ok(!JSON.stringify(tolerated).includes('not-a-token'), JSON.stringify(tolerated))
 })
 test('an unresolved type TypeScript reports no error for is named, with where it is written', async t => {
   // `skipLibCheck` skips declaration files, so the compiler reports nothing for these names.
@@ -2536,7 +2629,12 @@ test('contract facts record checker-resolved types for API compatibility', async
       },
     ],
   })
-  assert.deepEqual(contract('Job'), {declaration: 'interface', term: 'interface', visibility: 'public'})
+  assert.deepEqual(contract('Job'), {
+    declaration: 'interface',
+    term: 'interface',
+    visibility: 'public',
+    typeParameters: [{name: 'T', constraints: []}],
+  })
   assert.equal(contract('Status').declaration, 'alias')
   assert.deepEqual(
     (contract('priority').type as {union: Json[]}).union.map(item => (item as {text: string}).text),
@@ -2799,4 +2897,85 @@ test('merged function namespace members distinguish let from const when explicit
   assert.equal(typeof constContract === 'object' && constContract !== null && Reflect.get(constContract, 'readonly'), true)
   const comparison = await compareExtractions(before, after)
   assert.equal(comparison.changed, true)
+})
+test('shadowed generic type parameters preserve outer versus inner binding identity in inferred return types', async t => {
+  const source = (shadowBody: string) =>
+    [
+      'export class Outer<T> {',
+      '  outerVal!: T;',
+      `  shadow<T>(inner: T) { return ${shadowBody}; }`,
+      '  unshadowed<U>(inner: U) { return { outer: this.outerVal, inner }; }',
+      '  nested<T>(inner: T) { return <T>(deep: T) => ({ outer: this.outerVal, inner, deep }); }',
+      '}',
+    ].join('\n')
+  const before = await collectTypeScript(await fixture(t, {'index.ts': source('{ outer: this.outerVal, inner }')}, 'typescript-public-api'))
+  const repeated = await collectTypeScript(
+    await fixture(t, {'index.ts': source('{ outer: this.outerVal, inner }')}, 'typescript-public-api'),
+  )
+  const after = await collectTypeScript(await fixture(t, {'index.ts': source('{ outer: inner, inner }')}, 'typescript-public-api'))
+  const member = (state: Extraction, name: string) => state.entities.find(node => node.id.endsWith(`:Outer:instance:${name}`))
+  assert.equal(stringData(member(before, 'shadow'), 'signature'), 'shadow<T>(inner: T): { inner: T; outer: T#1 }')
+  assert.equal(stringData(member(after, 'shadow'), 'signature'), 'shadow<T>(inner: T): { inner: T; outer: T }')
+  // Unaffected unshadowed generic methods keep plain type parameter names.
+  assert.equal(stringData(member(before, 'unshadowed'), 'signature'), 'unshadowed<U>(inner: U): { inner: U; outer: T }')
+  assert.equal(
+    stringData(member(before, 'nested'), 'signature'),
+    'nested<T>(inner: T): <T>(deep: T) => { deep: T; inner: T#1; outer: T#2 }',
+  )
+  // Determinism control: repeated extraction produces zero diff.
+  assert.equal((await compareExtractions(before, repeated)).changed, false)
+  // Changing the inferred return field from outer T to inner T changes the contract.
+  const comparison = await compareExtractions(before, after)
+  assert.equal(comparison.changed, true)
+  assert.deepEqual([...modifiedLabels(comparison, after)], ['shadow'])
+})
+test('readonly arrays of shadowed generic type parameters keep readonly and inner/outer identity', async t => {
+  const source = (modifier: string) =>
+    [
+      'export class Outer<T> {',
+      `  outerItems!: ${modifier}T[];`,
+      `  shadowArrays<T>(inner: ${modifier}T[]) { return { outer: this.outerItems, inner }; }`,
+      `  outerArray<T>(_inner: T) { return this.outerItems; }`,
+      '}',
+    ].join('\n')
+  const readonlyState = await collectTypeScript(await fixture(t, {'index.ts': source('readonly ')}, 'typescript-public-api'))
+  const mutableState = await collectTypeScript(await fixture(t, {'index.ts': source('')}, 'typescript-public-api'))
+  const member = (state: Extraction, name: string) => state.entities.find(node => node.id.endsWith(`:Outer:instance:${name}`))
+  assert.equal(
+    stringData(member(readonlyState, 'shadowArrays'), 'signature'),
+    'shadowArrays<T>(inner: ReadonlyArray<T>): { inner: ReadonlyArray<T>; outer: ReadonlyArray<T#1> }',
+  )
+  assert.equal(stringData(member(readonlyState, 'outerArray'), 'signature'), 'outerArray<T>(_inner: T): ReadonlyArray<T#1>')
+  assert.equal(
+    stringData(member(mutableState, 'shadowArrays'), 'signature'),
+    'shadowArrays<T>(inner: Array<T>): { inner: Array<T>; outer: Array<T#1> }',
+  )
+  assert.equal(stringData(member(mutableState, 'outerArray'), 'signature'), 'outerArray<T>(_inner: T): Array<T#1>')
+  assert.deepEqual(member(readonlyState, 'outerArray')?.data?.contract, {
+    declaration: 'method',
+    term: 'method',
+    visibility: 'public',
+    signatures: [
+      {
+        parameters: [{name: '_inner', type: {text: 'T', union: [{text: 'T'}]}, optional: false, variadic: false, passing: 'value'}],
+        returns: {text: 'ReadonlyArray<T#1>', union: [{text: 'ReadonlyArray<T#1>', array: 'readonly'}]},
+        typeParameters: [{name: 'T', constraints: []}],
+      },
+    ],
+  })
+  assert.deepEqual(member(mutableState, 'outerArray')?.data?.contract, {
+    declaration: 'method',
+    term: 'method',
+    visibility: 'public',
+    signatures: [
+      {
+        parameters: [{name: '_inner', type: {text: 'T', union: [{text: 'T'}]}, optional: false, variadic: false, passing: 'value'}],
+        returns: {text: 'Array<T#1>', union: [{text: 'Array<T#1>', array: 'mutable'}]},
+        typeParameters: [{name: 'T', constraints: []}],
+      },
+    ],
+  })
+  const comparison = await compareExtractions(readonlyState, mutableState)
+  assert.equal(comparison.changed, true)
+  assert.deepEqual(modifiedLabels(comparison, mutableState), new Set(['outerArray', 'outerItems', 'shadowArrays']))
 })

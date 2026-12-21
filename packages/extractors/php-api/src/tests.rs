@@ -2,7 +2,7 @@ use super::*;
 
 /// The built-in's composition.
 fn collect(cx: &Context) -> Result<Value> {
-    crate::extract(cx, defaults())
+    crate::extract(cx, defaults)
 }
 use projections_extractor_sdk::testing::{self, golden};
 use projections_extractor_sdk::{normalize_extraction, repository_files};

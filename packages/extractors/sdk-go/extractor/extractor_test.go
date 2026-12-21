@@ -3,6 +3,7 @@ package extractor
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -304,9 +305,7 @@ func TestCanonicalJSONIsWhatEncodingJSONWrites(t *testing.T) {
 func TestNumbersKeepTheirPrecision(t *testing.T) {
 	request, err := ReadRequest(strings.NewReader(`{"protocolVersion":0,"projection":{"id":"p","definition":` +
 		`{"id":"p","inputs":{"big":9007199254740993}}},"repository":{"mode":"in-place","root":"/repo",` +
-		`"revision":{"kind":"working-tree","ref":"WORKTREE","commit":"","dirty":true}},"capabilities":{"trusted":false,"network":false},` +
-		`"upstream":{"u":{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A",` +
-		`"data":{"n":9007199254740993}}],"relationships":[],"metadata":{"n":9007199254740993}}}}`))
+		`"revision":{"kind":"working-tree","ref":"WORKTREE","commit":"","dirty":true}},"capabilities":{"trusted":false,"network":false}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,13 +315,189 @@ func TestNumbersKeepTheirPrecision(t *testing.T) {
 	if err := request.DecodeInputs(&inputs); err != nil || inputs.Big != 9007199254740993 {
 		t.Fatalf("inputs: %d (%v)", inputs.Big, err)
 	}
+	var read Extraction
+	if err := json.Unmarshal([]byte(`{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A",`+
+		`"data":{"n":9007199254740993}}],"relationships":[],"metadata":{"n":9007199254740993}}`), &read); err != nil {
+		t.Fatal(err)
+	}
 	var out bytes.Buffer
-	if _, err := Write(&out, request.Upstream["u"]); err != nil {
+	if _, err := Write(&out, read); err != nil {
 		t.Fatal(err)
 	}
 	want := `{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A","data":{"n":9007199254740993}}],` +
 		`"relationships":[],"metadata":{"n":9007199254740993}}`
 	if out.String() != want {
 		t.Fatalf("got %s, want %s", out.String(), want)
+	}
+}
+
+func TestPartsJoinRunsIntoALabel(t *testing.T) {
+	label, format, parts := Parts(LabelPart{"GET", Text}, LabelPart{" ", Text}, LabelPart{"/users", Code}, LabelPart{"", Code})
+	if label != "GET /users" || format != "" || len(parts) != 2 || parts[0] != (LabelPart{"GET ", Text}) || parts[1] != (LabelPart{"/users", Code}) {
+		t.Errorf("got %q %q %v", label, format, parts)
+	}
+	label, format, parts = Parts(LabelPart{"Every ", Text}, LabelPart{"6 h", Text})
+	if label != "Every 6 h" || format != Text || parts != nil {
+		t.Errorf("got %q %q %v", label, format, parts)
+	}
+	if label, format, parts = Parts(); label != "" || format != "" || parts != nil {
+		t.Errorf("got %q %q %v", label, format, parts)
+	}
+}
+
+// An error says only its type, never its message: one could repeat what a program was given or wrote, or a secret.
+func TestAnErrorSaysOnlyItsType(t *testing.T) {
+	_, opened := os.Open(filepath.Join(t.TempDir(), "s3cr3t-file"))
+	for err, want := range map[error]string{
+		errors.New("Authorization: Bearer s3cr3t"):                        messageExtractorFailed,
+		fmt.Errorf("Cannot read s3cr3t.yaml: %w", errors.New("the file")): messageExtractorFailed,
+		fmt.Errorf("Cannot fetch s3cr3t: %w", opened):                     messageExtractorFailed + " with *fs.PathError",
+		errors.Join(errors.New("s3cr3t"), errors.New("more")):             messageExtractorFailed,
+	} {
+		if got := failedOf(err).Summary; got != want {
+			t.Errorf("reported %q for %v, want %q", got, err, want)
+		}
+	}
+}
+
+// With SummariesMessages an error's message is shared, but a failed program still says only how it ended.
+func TestMessagesSummariesShareTheMessageButNeverAProgramsOutput(t *testing.T) {
+	read := fmt.Errorf("Cannot read the schema: %w", errors.New("the file is empty"))
+	if got := failedWith(read, SummariesMessages).Summary; got != "Cannot read the schema: the file is empty" {
+		t.Errorf("reported %q", got)
+	}
+	command := exec.Command(os.Args[0], "-test.run=^TestAProgramThatFails$")
+	command.Env = append(os.Environ(), exitsThree+"=1")
+	_, exited := command.Output()
+	if got := failedWith(fmt.Errorf("Cannot fetch the packages: %w", exited), SummariesMessages).Summary; got != "Cannot fetch the packages: A command exited with exit code 3" {
+		t.Errorf("reported %q", got)
+	}
+}
+
+func TestAFailureAfterResultLeavesStdoutAlone(t *testing.T) {
+	resultOnce.Lock()
+	resultWritten = true
+	resultOnce.Unlock()
+	defer func() { resultWritten = false }()
+	var stdout bytes.Buffer
+	reportFailure(&stdout, errors.New("after the extraction"), nil, SummariesSDK)
+	if stdout.Len() != 0 {
+		t.Fatalf("stdout gained %s", stdout.String())
+	}
+}
+
+// panicking is an error whose Error method panics.
+type panicking struct{}
+
+func (panicking) Error() string { panic("no message") }
+
+func TestAnErrorThatCannotSayWhatItIsStillHasASummary(t *testing.T) {
+	if got, want := failedOf(panicking{}).Summary, messageExtractorFailed+" with extractor.panicking"; got != want {
+		t.Fatalf("summary %q, want %q", got, want)
+	}
+}
+
+// exitsThree is set in the environment of this test binary when a test runs it as a program that fails.
+const exitsThree = "PROJECTIONS_TEST_EXITS_THREE"
+
+// TestAProgramThatFails is that program when exitsThree is set: it writes a token to stderr and exits with status 3.
+func TestAProgramThatFails(t *testing.T) {
+	if os.Getenv(exitsThree) != "1" {
+		t.Skip("run as a program by TestAnErrorHoldingAFailedProgramSaysOnlyHowItExited")
+	}
+	fmt.Fprintln(os.Stderr, "Authorization: Bearer s3cr3t")
+	os.Exit(3)
+}
+
+// Any other message in an error holding a failed program could repeat what it was given or wrote.
+func TestAnErrorHoldingAFailedProgramSaysOnlyHowItExited(t *testing.T) {
+	command := exec.Command(os.Args[0], "-test.run=^TestAProgramThatFails$")
+	command.Env = append(os.Environ(), exitsThree+"=1")
+	_, err := command.Output()
+	var exited *exec.ExitError
+	if !errors.As(err, &exited) {
+		t.Fatalf("the program didn't fail: %v", err)
+	}
+	wrapped := fmt.Errorf("Cannot fetch: %s: %w", exited.Stderr, err)
+	if failed := failedOf(wrapped); failed.Summary != "A command exited with exit code 3" {
+		t.Errorf("reported %q", failed.Summary)
+	}
+}
+
+// A program that never started says only that a command failed: exec's error repeats the command it was given.
+func TestAProgramThatNeverStartedSaysOnlyThatACommandFailed(t *testing.T) {
+	err := exec.Command("TOKEN=s3cr3t-missing missing-tool").Run()
+	if failed := failedOf(fmt.Errorf("Cannot fetch: %w", err)); failed.Summary != commandFailed {
+		t.Errorf("reported %q for %v", failed.Summary, err)
+	}
+	// One whose path couldn't start says only its type.
+	missing := exec.Command(filepath.Join(t.TempDir(), "TOKEN=s3cr3t-missing tool")).Run()
+	if failed := failedOf(fmt.Errorf("Cannot fetch: %w", missing)); strings.Contains(failed.Summary, "s3cr3t") {
+		t.Errorf("reported %q for %v", failed.Summary, missing)
+	}
+}
+
+// cyclic is an error that is its own cause.
+type cyclic struct{}
+
+func (cyclic) Error() string { return "cyclic" }
+
+func (c cyclic) Unwrap() error { return c }
+
+// failing is an error that supplies a *Failed through its As method, as errors.As finds one.
+type failing struct{ failed *Failed }
+
+func (failing) Error() string { return "it failed" }
+
+func (f failing) As(target any) bool {
+	if failed, ok := target.(**Failed); ok {
+		*failed = f.failed
+		return true
+	}
+	return false
+}
+
+// A failure is found as errors.As finds it: through As methods, and depth first.
+func TestAFailureIsFoundAsErrorsAsFindsIt(t *testing.T) {
+	if got := failedOf(failing{Fail("Cannot load the schema", nil).(*Failed)}).Summary; got != "Cannot load the schema" {
+		t.Errorf("reported %q through As", got)
+	}
+	if got := failedOf(cyclic{}).Summary; !strings.HasPrefix(got, messageExtractorFailed) {
+		t.Errorf("reported %q for an error that is its own cause", got)
+	}
+	joined := errors.Join(fmt.Errorf("wrapped: %w", Fail("first", nil)), Fail("second", nil))
+	if got := failedOf(joined).Summary; got != "first" {
+		t.Errorf("reported %q, not the first branch's", got)
+	}
+}
+
+// A typed nil *Failed is no failure: the report still has a summary, the shared words.
+func TestAnErrorHoldingANilFailureHasTheSharedSummary(t *testing.T) {
+	var none *Failed
+	// One after it in errors.Join is still found.
+	joined := errors.Join(error(none), Fail("Cannot load the schema", nil))
+	if failed := failedOf(joined); failed.Summary != "Cannot load the schema" {
+		t.Errorf("reported %+v for the joined failure", failed)
+	}
+	for _, err := range []error{none, fmt.Errorf("Cannot fetch: %w", error(none))} {
+		failed := failedOf(err)
+		if failed == nil || failed.Summary == "" {
+			t.Errorf("reported %+v for %#v", failed, err)
+		}
+	}
+}
+
+func TestNormalizeNamesBothItemsThatShareAnID(t *testing.T) {
+	// A duplicate ID names both items, so a reader can find the two declarations: by label, or a relationship's
+	// endpoints, and where their first evidence is.
+	_, err := Normalize(Extraction{
+		Schema: "graph/v0",
+		Entities: []Entity{{ID: "a", Kind: "k", Label: "A",
+			Evidence: []Evidence{{Kind: "source", Source: "src/a.ts", Location: &Location{Line: 3}}}}},
+		Relationships: []Relationship{{ID: "a", Kind: "k", From: "a", To: "a"}},
+	})
+	want := "Two items have the id \"a\": \"A\" (src/a.ts:3) and \"a\" \u2192 \"a\"; entities and relationships share one set of IDs"
+	if err == nil || err.Error() != want {
+		t.Fatalf("got %v, want %q", err, want)
 	}
 }

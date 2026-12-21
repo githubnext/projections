@@ -2,7 +2,7 @@
 //! built-in's default composition, through the public library alone, without changing the built-in. Its stage is the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_node_workspace::{Pipeline, STAGE_GRAPH, Stage, defaults, extract};
+use projections_extractor_node_workspace::{Options, Pipeline, STAGE_GRAPH, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -47,7 +47,7 @@ fn layers() -> Stage {
 
 /// The convention on top of the built-in.
 fn compose() -> Pipeline {
-    defaults().after(STAGE_GRAPH, [layers()])
+    defaults(&Options::default()).after(STAGE_GRAPH, [layers()])
 }
 
 fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
@@ -60,7 +60,7 @@ fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
     let root = root.path().canonicalize().unwrap();
     let definition = json!({"id": "dependencies", "extractor": "workspace-dependencies", "inputs": {}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline))
+    testing::extract(&cx, |cx| extract(cx, |_| pipeline))
 }
 
 fn entity<'a>(extraction: &'a Value, label: &str) -> &'a Value {
@@ -73,7 +73,7 @@ fn entity<'a>(extraction: &'a Value, label: &str) -> &'a Value {
 
 #[test]
 fn a_teams_convention_composes_on_the_built_in() {
-    let built_in = collect(defaults()).unwrap();
+    let built_in = collect(defaults(&Options::default())).unwrap();
     let extended = collect(compose()).unwrap();
     for (label, layer) in [("@shop/orders", "domain"), ("@shop/money", "kernel")] {
         assert!(entity(&built_in, label)["data"].get("layer").is_none());
@@ -93,7 +93,7 @@ fn a_teams_convention_composes_on_the_built_in() {
 
 #[test]
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
-    let error = collect(defaults().before("resolve", [layers()])).unwrap_err();
+    let error = collect(defaults(&Options::default()).before("resolve", [layers()])).unwrap_err();
     assert!(
         format!("{error:#}").contains("a stage before `resolve`, which it doesn't have; its stages are workspace-dependencies/workspace, workspace-dependencies/lockfile, workspace-dependencies/graph"),
         "{error:#}"
@@ -103,7 +103,7 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 #[test]
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
-        defaults()
+        defaults(&Options::default())
             .before(
                 "workspace-dependencies/workspace",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
@@ -120,7 +120,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])

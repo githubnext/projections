@@ -30,7 +30,8 @@
       ],
       "id": "language:JavaScript",
       "kind": "language",
-      "label": "JavaScript"
+      "label": "JavaScript",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

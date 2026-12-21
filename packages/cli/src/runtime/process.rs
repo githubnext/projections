@@ -16,6 +16,8 @@ use anyhow::{Context, Result, anyhow, ensure};
 
 use super::{ProcessOutput, Runner};
 use crate::supervision::Group;
+use program::found_from;
+pub(super) use program::has_directory;
 
 /// How long one Git command may run.
 pub(super) const GIT_TIMEOUT_MS: u64 = 30_000;
@@ -174,7 +176,7 @@ impl Runner {
                 failure = Some(anyhow!(message));
             }
             if self.cancel.load(Ordering::SeqCst) {
-                failure = Some(anyhow!("Operation was cancelled"));
+                failure = Some(anyhow!(super::constants::CANCELLED));
             }
             if start.elapsed() > Duration::from_millis(timeout_ms) {
                 failure = Some(anyhow!("{} timed out after {timeout_ms} ms", program_name(argv)));
@@ -218,6 +220,7 @@ impl Runner {
                 timed_out,
                 overflow,
                 runner_git: false,
+                log: None,
             }
             .into());
         }
@@ -251,7 +254,7 @@ impl Runner {
         // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called.
         let argv = &crate::python::launch(argv, environment)?;
         let mut group = Group::new()?;
-        let mut command = Command::new(&argv[0]);
+        let mut command = Command::new(found_from(cwd, &argv[0]));
         command
             .args(&argv[1..])
             .current_dir(cwd)
@@ -293,7 +296,7 @@ impl Runner {
         let mut failure = None;
         let status = loop {
             if self.cancel.load(Ordering::SeqCst) {
-                failure = Some(anyhow!("Operation was cancelled"));
+                failure = Some(anyhow!(super::constants::CANCELLED));
             }
             if start.elapsed() > timeout {
                 failure = Some(anyhow!("Timed out after {} s", timeout.as_secs()));
@@ -418,6 +421,8 @@ pub struct ProcessFailure {
     /// Whether it was Git the runner ran itself ([`Runner::git`]), set where it does: never a process a definition
     /// named, whatever its executable is called.
     pub(super) runner_git: bool,
+    /// The file the CLI wrote its whole error to, outside CI ([`super::failure_log`]), which its failure names.
+    pub(super) log: Option<PathBuf>,
 }
 
 impl ProcessFailure {
@@ -431,6 +436,7 @@ impl ProcessFailure {
             timed_out: true,
             overflow: None,
             runner_git: false,
+            log: None,
         }
     }
     /// Whether the process was Git that the runner ran itself, rather than an extractor or tool a definition named:
@@ -446,6 +452,7 @@ impl ProcessFailure {
     pub fn timed_out(&self) -> bool {
         self.timed_out
     }
+
     /// The process's stderr, as text.
     pub fn stderr(&self) -> String {
         String::from_utf8_lossy(&self.stderr).into_owned()
@@ -479,6 +486,7 @@ impl ProcessFailure {
             timed_out,
             overflow: None,
             runner_git: false,
+            log: None,
         }
     }
 
@@ -553,5 +561,6 @@ fn program_name(argv: &[String]) -> String {
         .map_or_else(|| argv[0].clone(), |name| name.to_string_lossy().into_owned())
 }
 
+mod program;
 #[cfg(test)]
 mod tests;

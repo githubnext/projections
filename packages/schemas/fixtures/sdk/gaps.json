@@ -1,7 +1,7 @@
 {
   "version": 0,
   "description": "Per SDK, each conformance case it does not run (<family>/<case>) and why: a case about values its types rule out, or behaviour it does not implement yet. The runner (tools/scripts/sdk-conformance.mjs) fails a gap for a case that no longer exists. ceiling is how many there are: a gap can only be removed, lowering it.",
-  "ceiling": 44,
+  "ceiling": 50,
   "gaps": {
     "go": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a slice",
@@ -37,7 +37,11 @@
       "protocol/items-keyed-or-listed-in-order-of-id": "The Rust SDK writes items in the order its extractor gives them, and the Engine sorts them",
       "protocol/ids-in-utf-16-code-unit-order": "The Rust SDK writes items in the order its extractor gives them, and the Engine sorts them",
       "protocol/no-root-in-git-objects-mode": "The Rust SDK opens the revision's Git objects when it reads the request, so a request that names none fails then",
-      "protocol/a-warning-without-a-message": "A Rust Diagnostic always has a message, so Context::warn has nothing to refuse"
+      "protocol/a-warning-without-a-message": "A Rust Diagnostic always has a message, so Context::warn has nothing to refuse",
+      "failures/failed-tools-held-together": "Rust has no error that holds several",
+      "failures/failed-tools-whose-output-overlaps": "Rust has no error that holds several",
+      "failures/a-failed-tool-past-many-errors": "Rust has no error that holds several",
+      "failures/a-quote-of-a-failed-tool-past-many-errors": "Rust has no error that holds several"
     },
     "dotnet": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a List<Entity>",
@@ -51,7 +55,12 @@
       "protocol/a-relationship-without-an-end": "Relationship.To is required, so a relationship without one doesn't compile",
       "protocol/a-field-an-extraction-has-not": "Extraction is a class",
       "protocol/missing-inputs-that-are-not-an-array-are-left-for-the-runner": "MissingInputs is a List<string>",
-      "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a List<string>"
-    }
+      "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a List<string>",
+      "failures/a-tool-the-sdk-ran-that-a-signal-stopped": "The .NET runtime gives a process a signal stopped an exit code (128 and the signal's number), never which signal it was"
+    },
+    "python": {
+      "failures/a-failed-tool-in-a-stage": "The Python SDK's driver runs failed tools in a later change"
+    },
+    "typescript": {}
   }
 }

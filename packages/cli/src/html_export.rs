@@ -17,6 +17,7 @@ use flate2::{Compression, write::GzEncoder};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+mod fonts;
 mod pr_artifact;
 
 pub use pr_artifact::{PrArtifact, STILL_SCALE, STILL_WIDTH, still_height};
@@ -191,6 +192,7 @@ fn builtin_renderers(document: &Value, nested: &Nested) -> Result<(Value, serde_
     );
     let manifests = catalog["renderers"].as_array().cloned().unwrap_or_default();
     let names = needed(&manifests, document, nested);
+    let fonts = fonts::of_script(&text_asset("export/page.js")?);
     let kept: Vec<Value> = manifests
         .into_iter()
         .filter(|manifest| manifest["name"].as_str().is_some_and(|name| names.contains(name)))
@@ -201,7 +203,8 @@ fn builtin_renderers(document: &Value, nested: &Nested) -> Result<(Value, serde_
             .as_str()
             .filter(|name| crate::headless::asset_path(name) && !name.contains('/'))
             .context("The Inspector's renderers/index.json names an invalid renderer")?;
-        documents.insert(name.to_owned(), json!(packed(&asset(&format!("renderers/{name}/index.html"))?)?));
+        let html = text_asset(&format!("renderers/{name}/index.html"))?;
+        documents.insert(name.to_owned(), json!(packed(fonts::shared(&html, &fonts).as_bytes())?));
     }
     catalog["renderers"] = Value::Array(kept);
     Ok((catalog, documents))
@@ -397,11 +400,13 @@ pub fn export(request: &Request) -> Result<Exported> {
         data["details"] = json!("panel");
     }
     let data = script_json(&data)?;
-    let script = raw_text(&text_asset("export/page.js")?, "\\x3C");
-    let style = raw_text(&text_asset("mount.css")?, "\\3C ");
     let html = match artifact {
-        Some(artifact) => pr_artifact::html(&request.document, artifact, &data, &notices, &script, &style),
-        None => file_html(&request.document, &data, &notices, &script, &style),
+        Some(artifact) => pr_artifact::html(&request.document, artifact, &data, &notices)?,
+        None => {
+            let script = raw_text(&text_asset("export/page.js")?, "\\x3C");
+            let style = raw_text(&text_asset("mount.css")?, "\\3C ");
+            file_html(&request.document, &data, &notices, &script, &style)
+        }
     };
     Ok(Exported {
         html: html.into_bytes(),

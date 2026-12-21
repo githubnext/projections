@@ -2,9 +2,10 @@
 //! rather than fork it: the gems a Bundler project locks, read from its `Gemfile.lock` (or `gems.locked`) with no Ruby,
 //! no Bundler and no network, or what a gem's `*.gemspec` declares when it tracks no lockfile.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] chooses the lockfile
-//! or the gemspec, [`STAGE_READ`] reads it into a [`Lockfile`] or a [`Gemspec`], and [`STAGE_GRAPH`] draws the project,
-//! each gem and what depends on what. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can change
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory: [`files`]
+//! ([`STAGE_FILES`]) chooses the lockfile or the gemspec ([`Options`]), [`read`] ([`STAGE_READ`]) reads it into a
+//! [`Lockfile`] or a [`Gemspec`], and [`graph`] ([`STAGE_GRAPH`]) draws the project, each gem and what depends on
+//! what. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can change
 //! what was read; one after it can annotate the gems, with [`Database::locked`] saying which spec and source each
 //! package was drawn from. [`main`] runs a composition as an extractor.
 //!
@@ -29,21 +30,23 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_bundler::main(defaults().after(STAGE_GRAPH, [internal]))
+//!     projections_extractor_bundler::main(|options| defaults(options).after(STAGE_GRAPH, [internal]))
 //! }
 //! ```
 
 mod gemspec;
 mod lockfile;
+mod options;
 mod pipeline;
 
 pub use gemspec::{Declared, Gemspec, beside as gemspec_beside, graph as gemspec_graph, parse as parse_gemspec};
 pub use lockfile::{Lockfile, Requirement, Source, SourceKind, Spec, parse as parse_lockfile};
-pub use pipeline::{Databases, Pipeline, STAGE_FILES, STAGE_GRAPH, STAGE_READ, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{Databases, Pipeline, STAGE_FILES, STAGE_GRAPH, STAGE_READ, Stage, defaults, files, graph, read};
 
 use anyhow::{Context as _, Result};
 use projections_extractor_sdk::redaction::url_without_credentials;
-use projections_extractor_sdk::{Context, extraction, input, key, parent, repository_path};
+use projections_extractor_sdk::{Context, extraction, key, parent};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::process::ExitCode;
@@ -110,16 +113,14 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files stage: `inputs.lockfile`, else `Gemfile.lock` (or `gems.locked` when only it exists) beside the gemspec
-    /// `inputs.gemspec` names, or at the root. When that lockfile isn't tracked, the gemspec is the subject: the one
-    /// named, or the one beside the lockfile (several there fail, for `inputs.gemspec` to choose).
-    pub fn find_files(&mut self) -> Result<()> {
+    /// The files stage: `lockfile`, else `Gemfile.lock` (or `gems.locked` when only it exists) beside `gemspec`, or at
+    /// the root ([`Options`], each checked and normalized as its input is). When that lockfile isn't tracked, the gemspec
+    /// is the subject: the one named, or the one beside the lockfile (several there fail, for `inputs.gemspec` to
+    /// choose).
+    pub fn find_files(&mut self, gemspec: Option<&str>, lockfile: Option<&str>) -> Result<()> {
         let cx = self.cx;
-        let definition = cx.definition();
-        let gemspec = match definition["inputs"].get("gemspec") {
-            Some(_) => Some(repository_path(input(definition, "gemspec", None)?)?),
-            None => None,
-        };
+        let gemspec = gemspec.map(|path| options::file(path, "inputs.gemspec")).transpose()?;
+        let lockfile = lockfile.map(|path| options::file(path, "inputs.lockfile")).transpose()?;
         // A named gemspec's lockfile is the one beside it.
         let directory = gemspec.as_deref().map_or("", |path| directory(parent(path)));
         let beside = |name: &str| {
@@ -129,8 +130,8 @@ impl<'c> Database<'c> {
                 format!("{directory}/{name}")
             }
         };
-        let path = match definition["inputs"].get("lockfile") {
-            Some(_) => repository_path(input(definition, "lockfile", None)?)?,
+        let path = match lockfile {
+            Some(path) => path,
             None if !cx.exists(&beside("Gemfile.lock"))? && cx.exists(&beside("gems.locked"))? => beside("gems.locked"),
             None => beside("Gemfile.lock"),
         };
@@ -190,9 +191,11 @@ pub fn package_id(name: &str) -> String {
     key(&["package", name])
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`]. Its entities and
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`]. Its entities and
 /// relationships are sorted by ID.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -204,10 +207,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(extraction("graph/v0", database.entities, database.relationships, metadata))
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// The object `value` is, or an empty one.

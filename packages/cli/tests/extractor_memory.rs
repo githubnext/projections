@@ -2,7 +2,9 @@
 //! convention's hook that makes CEL build a string far past it before the hook's cost budget could charge it. Its own
 //! test binary, since it sets the ceiling for the whole process.
 
-use projections_cli::{extractors, runtime::Runner};
+mod support;
+
+use projections_cli::extractors;
 use serde_json::json;
 use std::fs;
 
@@ -20,7 +22,7 @@ fn a_runaway_hook_fails_its_extraction_at_the_memory_ceiling_and_a_normal_one_is
         format!("datasource db {{\n  provider = \"sqlite\"\n  url = \"file:dev.db\"\n}}\n\n/// {long}\n/// @owner payments\nmodel Customer {{\n  id Int @id\n}}\n"),
     )
     .unwrap();
-    let runner = Runner::new(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
     let definition = |fields: serde_json::Value| json!({"id": "database", "extractor": "prisma-schema", "renderer": "database", "inputs": {"conventions": {"fields": fields}}});
 
     // Each `x` of the documentation becomes the whole documentation: 10 GB, which the cost budget charges only after.

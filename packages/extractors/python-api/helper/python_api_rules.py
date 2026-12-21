@@ -16,6 +16,9 @@ MAX_RESOLUTION_DEPTH = 64
 # Subpackages that hold a package's own tests, which aren't its API even when shipped inside it.
 TEST_PACKAGES = frozenset({"tests", "test"})
 
+# Methods of a list that read it without changing it, so calling one on `__all__` leaves it read.
+LIST_READERS = frozenset({"copy", "count", "index"})
+
 # Decorators that make a function one overload of several (`typing.overload`, `typing_extensions.overload`).
 OVERLOAD = "overload"
 

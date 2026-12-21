@@ -12,6 +12,9 @@
 //! `PROJECTIONS_NATIVE_SWIFT=1` selects the Swift suite (a Swift toolchain, `PROJECTIONS_SWIFT`),
 //! and `PROJECTIONS_NATIVE_XCODE=1` the Xcode suite (macOS with Xcode, `PROJECTIONS_XCODEBUILD`).
 
+#[path = "../support/mod.rs"]
+mod support;
+
 mod common;
 mod django;
 mod dotnet;

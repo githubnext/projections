@@ -12,10 +12,8 @@ pub const MAX_WARNINGS: usize = 20;
 pub const MAX_BASIS_PARTS: usize = 16;
 /// The longest value of one basis part, in UTF-8 bytes.
 pub const MAX_BASIS_PART_BYTES: usize = 256;
-/// The largest request an extractor reads, apart from its upstream extractions.
-pub const MAX_REQUEST_BYTES: usize = 2 * 1024 * 1024;
-/// Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
-pub const MAX_UPSTREAM_BYTES: usize = 256 * 1024 * 1024;
+/// The largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.
+pub const MAX_REQUEST_BYTES: usize = 256 * 1024 * 1024;
 /// What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write.
 pub const DEFAULT_STDOUT: usize = 64 * 1024 * 1024;
 /// The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
@@ -57,7 +55,7 @@ pub mod messages {
     /// Said when an item lacks a field its kind of item needs, or has one that is not a string.
     pub const ITEM_NEEDS_FIELD: &str = "The {item} {id} needs {field}, a string";
     /// Said when two items share an ID.
-    pub const DUPLICATE_ID: &str = "Two items have the id {id}; entities and relationships share one set of IDs";
+    pub const DUPLICATE_ID: &str = "Two items have the id {id}: {first} and {second}; entities and relationships share one set of IDs";
     /// Said when the extraction names something other than a domain schema.
     pub const SCHEMA_NOT_DOMAIN: &str = "schema must name a domain schema, such as {defaultSchema}, not {schema}";
     /// Said when the extraction has a field the protocol does not define.
@@ -84,6 +82,8 @@ pub mod messages {
     pub const DIAGNOSTIC_FIELD_NOT_POSITIVE: &str = "{label}'s {field} must be a whole number from 1, not {value}";
     /// Said when a failure's summary is not a nonempty string.
     pub const FAIL_NEEDS_SUMMARY: &str = "{function} needs a summary, a nonempty string, not {summary}";
+    /// Said when an extractor ends with an error that says nothing, which its failure report names.
+    pub const EXTRACTOR_FAILED: &str = "The extractor failed";
     /// Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have.
     pub const STAGE_MISSING: &str = "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}";
     /// Said when a pipeline has two stages with one name.

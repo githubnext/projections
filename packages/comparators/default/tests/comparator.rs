@@ -81,6 +81,16 @@ fn evidence_and_metadata_never_make_a_change() {
 }
 
 #[test]
+fn a_label_format_alone_never_makes_a_change() {
+    let before = extraction("graph/v0", json!([entity("a")]), json!([]));
+    let mut after = before.clone();
+    after["entities"][0]["labelFormat"] = json!("text");
+    assert_eq!(run(&before, &after).unwrap()["changes"], json!([]));
+    after["entities"][0]["labelParts"] = json!([{"text": "a", "format": "code"}]);
+    assert_eq!(run(&before, &after).unwrap()["changes"], json!([]));
+}
+
+#[test]
 fn simultaneous_rename_modification_and_edge_endpoint_correspondence_reverse() {
     let before = extraction(
         "graph/v0",
@@ -395,4 +405,39 @@ fn module_call_returns_a_comparison_or_an_explicit_error() {
     assert!(output["error"].as_str().unwrap().contains("duplicate-key"));
     let output: Value = serde_json::from_slice(&call(&[0xff])).unwrap();
     assert!(output["error"].as_str().unwrap().contains("invalid-unicode"));
+}
+
+/// An `api/v0` declaration, its contract with `printed` when given.
+fn declaration(printed: Option<&str>, readonly: bool) -> Value {
+    let mut contract = json!({"declaration": "property", "term": "property", "visibility": "public"});
+    if readonly {
+        contract["readonly"] = json!(true);
+    }
+    if let Some(printed) = printed {
+        contract["printed"] = json!(printed);
+    }
+    json!({"id": "a", "kind": "member", "label": "a", "data": {"signature": "a: string", "contract": contract}})
+}
+
+#[test]
+fn a_printed_declaration_on_one_side_only_is_no_change() {
+    let api = |item: Value| extraction("api/v0", json!([item]), json!([]));
+    let without = api(declaration(None, false));
+    let with = api(declaration(Some("a: string;"), false));
+    // An older extraction, or one whose extractor leaves the stage out, has no `printed`: nothing changed.
+    for (before, after) in [(&without, &with), (&with, &without)] {
+        let comparison = run(before, after).unwrap();
+        assert!(comparison["changes"].as_array().unwrap().is_empty(), "{comparison}");
+        validate_comparison(before, after, &comparison).unwrap();
+    }
+    // Printed on both sides, it compares like any other fact.
+    let changed = api(declaration(Some("readonly a: string;"), false));
+    let comparison = run(&with, &changed).unwrap();
+    assert_eq!(change(&comparison, "a")["status"], "modified");
+    validate_comparison(&with, &changed, &comparison).unwrap();
+    // Any other fact still counts beside a one-sided `printed`.
+    let other = api(declaration(None, true));
+    let comparison = run(&with, &other).unwrap();
+    assert_eq!(change(&comparison, "a")["status"], "modified");
+    validate_comparison(&with, &other, &comparison).unwrap();
 }

@@ -84,7 +84,7 @@ test('each fact filters to the rows it names and carries its icon', async () => 
 test("only what the row draws is left to it: another field's value that reads the same is still shown", () => {
   const shows = value => value === 'plan'
   assert.equal(rowShows({key: 'label', word: 'Renamed', before: 'tier', after: 'plan'}, shows), true)
-  assert.equal(rowShows({key: 'field-default', word: 'Default changed', before: 'free', after: 'plan'}, shows), false)
+  assert.equal(rowShows({key: 'field-default', field: 'default', word: 'changed', before: 'free', after: 'plan'}, shows), false)
 })
 
 test('column changes are stated only where the data supports them', async () => {
@@ -98,7 +98,7 @@ test('column changes are stated only where the data supports them', async () => 
     {key: 'label', word: 'Renamed', before: 'a', after: 'b'},
     {key: 'type', word: 'Type changed', before: 'Int', after: 'BigInt'},
   ])
-  // A declared type behind an unchanged native type still reads as a type change; other fields are named verbatim.
+  // A declared type behind an unchanged native type still reads as a type change; other fields are named by their keys as written.
   assert.deepEqual(
     columnChanges(
       change(column({type: 'CharField', databaseType: 'varchar(50)'}), column({type: 'SlugField', databaseType: 'varchar(50)'})),
@@ -107,6 +107,10 @@ test('column changes are stated only where the data supports them', async () => 
   )
   assert.deepEqual(columnChanges(change(column({type: 'Int', check: null}), column({type: 'Int', check: 'x > 0'}))), [
     {key: 'field-check', word: 'Check changed', phrase: 'check changed', before: 'null', after: 'x > 0'},
+  ])
+  // A field no words are declared for is named by its key as written, in code.
+  assert.deepEqual(columnChanges(change(column({type: 'Int', db_index: false}), column({type: 'Int', db_index: true}))), [
+    {key: 'field-db_index', field: 'db_index', word: 'changed', before: 'false', after: 'true'},
   ])
   assert.deepEqual(columnChanges({id: 'c', status: 'added', after: column({type: 'Int'})}), [])
   // A list is part of the type, never a `List changed` field.
@@ -289,10 +293,10 @@ test("a key's lines under its column's marker read in the words declared for the
     markerChanges(change(key({deferrable: false}), key({deferrable: true})), 'Foreign key').map(line => line.word),
     ['Foreign key deferrable changed'],
   )
-  // A field nothing declares keeps its own case: no case is derived from its name.
+  // A field nothing declares keeps its key as written, in code after the title: no case is derived from its name.
   assert.deepEqual(
-    markerChanges(change(key({TTL: 30}), key({TTL: 60})), 'Foreign key').map(line => line.word),
-    ['Foreign key TTL changed'],
+    markerChanges(change(key({TTL: 30}), key({TTL: 60})), 'Foreign key').map(line => [line.lead, line.field, line.word]),
+    [['Foreign key', 'TTL', 'changed']],
   )
 })
 

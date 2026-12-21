@@ -28,31 +28,37 @@ teams whose schema is SQL rather than an ORM's models.
   (or `mssql`) or `oracle`; otherwise sqlc's `engine`, or the dialect the files'
   syntax shows.
 - `inputs.exclude`: globs of more table names to leave out.
+- `inputs.types`: type names the database has that the files don't declare (an
+  extension's, say), so columns of them aren't reported as of an unknown type
+  (below).
 - Without `schema` or `migrations`: what the repository's one sqlc configuration
   (`sqlc.yaml`, `sqlc.yml` or `sqlc.json`) names as its `schema`, its files and
   directories ordered and read as migrations; else the `.sql` files of its one
   SSDT project (a `.sqlproj`'s directory, by path, without `bin/`, `obj/` and
   pre- and post-deployment scripts); else its one `migrations` or `migration`
-  directory with SQL files in it; else its one `schema.sql`. A sqlc
-  configuration with more than one schema is an error that asks you to choose.
-  Test, fixture and vendored directories are left out, and more than one
-  candidate is an error that asks you to choose.
+  directory with SQL files in it (or `schema.sql` beside a `reylo.lock` when
+  every SQL file in that directory is a Reylo migration and `layout` is unset or
+  `reylo`); else its one `schema.sql`. A sqlc configuration with more than one
+  schema is an error that asks you to choose. Test, fixture and vendored
+  directories are left out, and more than one candidate is an error that asks
+  you to choose.
 
 It's files-only (`access: files`): it reads the SQL and never runs it, connects
 to a database or runs the migration tool, so it needs no trust.
 
 ## Migration layouts
 
-| Layout           | Files and order                                                                                                                                                       |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `flyway`         | `V<version>__<name>.sql` by version (`1.10` after `1.9`), then repeatable `R__<name>.sql` by name; from the latest `B<version>__` baseline; `U` undo files don't run. |
-| `golang-migrate` | `<version>_<name>.up.sql` by version; `.down.sql` files don't run.                                                                                                    |
-| `dbmate`         | `<version>_<name>.sql` by version, each its `-- migrate:up` section.                                                                                                  |
-| `goose`          | `<version>_<name>.sql` by version, each its `-- +goose Up` section; Go migrations are listed, not run.                                                                |
-| `liquibase`      | Formatted SQL changelogs (`--liquibase formatted sql`) by path, as `includeAll` runs them.                                                                            |
-| `atlas`          | A directory with `atlas.sum`, its `<version>_<name>.sql` files by version.                                                                                            |
-| `dbup`           | DbUp's `Script<number> - <name>.sql` scripts, by file name.                                                                                                           |
-| `numbered`       | Files with a leading number by it, then the others by name.                                                                                                           |
+| Layout           | Files and order                                                                                                                                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `flyway`         | `V<version>__<name>.sql` by version (`1.10` after `1.9`), then repeatable `R__<name>.sql` by name; from the latest `B<version>__` baseline; `U` undo files don't run.                                                                             |
+| `golang-migrate` | `<version>_<name>.up.sql` by version; `.down.sql` files don't run.                                                                                                                                                                                |
+| `dbmate`         | `<version>_<name>.sql` by version, each its `-- migrate:up` section.                                                                                                                                                                              |
+| `goose`          | `<version>_<name>.sql` by version, each its `-- +goose Up` section; Go migrations are listed, not run.                                                                                                                                            |
+| `liquibase`      | Formatted SQL changelogs (`--liquibase formatted sql`) by path, as `includeAll` runs them.                                                                                                                                                        |
+| `atlas`          | A directory with `atlas.sum`, its `<version>_<name>.sql` files by version.                                                                                                                                                                        |
+| `dbup`           | DbUp's `Script<number> - <name>.sql` scripts, by file name.                                                                                                                                                                                       |
+| `reylo`          | Reylo Migrate's `init.sql` and `<yyyymmddhhmmss>_<name>.sql`, in the order the `reylo.lock` beside the directory lists them; those it doesn't list yet after, `init.sql` first. Detected from the lock when the directory has no other SQL files. |
+| `numbered`       | Files with a leading number by it, then the others by name; detected with both kinds of file, it warns that the unnumbered ones run last.                                                                                                         |
 
 A migration's lines outside the section that runs are read as blank, so every
 item's evidence points at its line in the file.
@@ -77,13 +83,60 @@ When none or more than one dialect's syntax shows, it reads the files as
 PostgreSQL (or the one with the most), says so in a diagnostic, and records the
 assumption in `metadata.dialect.assumed`. Configure `dialect` to settle it.
 
+`projections explore` (and `adopt`) sets `dialect` in the definition it proposes
+when the application names exactly one database family. It reads the family from
+a database driver in `package.json` dependencies, a `Gemfile`, requirements,
+`pyproject.toml`, `go.mod`, a Maven or Gradle build, or a .NET project, or from
+a Prisma datasource's `provider`. npm's `devDependencies`, and manifests in
+test, fixture, example and vendored directories (named in any case, so `Tests/`
+as well as `tests/`), don't count. A second database (SQLite for tests in a
+`Gemfile`), or one it doesn't read (H2, CockroachDB), leaves the dialect to the
+files' syntax. It reads each manifest past a UTF-8 byte order mark, and
+evaluates nothing a build tool would:
+
+- **.NET.** Each `<PackageReference>` element's `Include` attribute (found by
+  its exact name, wherever it is, so `IncludeAssets` isn't it) names each of its
+  `;`-separated packages. A package ID counts in any case, as a driver's ID or
+  one under it (`Npgsql` and `Npgsql.EntityFrameworkCore.PostgreSQL`, not
+  `NpgsqlFakeTool`). A later `Remove` in the same project file removes a
+  package. An item, or its `ItemGroup`, whose `Condition` is literally false
+  (`false` or `'false'`, XML references such as `&apos;` decoded) doesn't count;
+  any other condition isn't evaluated, so the item counts. `Update` items and
+  central `PackageVersion` pins reference nothing.
+- **Maven.** Only direct dependencies count: each `<dependency>` directly under
+  the project's `<dependencies>`. `dependencyManagement`, the build's plugins
+  and their dependencies, and profiles don't count, neither for a family nor
+  against one, since whether a profile is active isn't known. Comments and CDATA
+  sections are left out. A coordinate counts only when its group and artifact
+  are exactly a driver's (`org.postgresql:postgresql`, Oracle's `ojdbc11`), so a
+  BOM such as `postgresql-bom` isn't one. Gradle coordinates match the same way,
+  and its `buildscript` block and `classpath` declarations (the build's own
+  tooling) don't count.
+- **Python.** Names are compared as PyPI normalizes them (`psycopg2__binary` is
+  `psycopg2-binary`), and a line names a package only when the name ends at the
+  line's end, a space, extras, a version, markers or `@`, so options, URLs and
+  paths (`psycopg/`) name none. Poetry dependencies marked `optional = true`
+  don't count. A requirements file (`requirements*.txt`, or a `.txt` under a
+  `requirements` directory) counts unless its name, or a directory between it
+  and its `requirements` directory, marks it as something other than the
+  application's runtime: one of its `-`, `_` and `.`-separated words is `dev`,
+  `develop`, `development`, `test`, `tests`, `testing`, `ci`, `docs`, `doc`,
+  `lint`, `typing`, `types`, `constraints` or `local`. So `requirements.txt`,
+  `requirements-prod.txt` and `requirements/base.txt` count, and
+  `requirements-dev.txt`, `requirements/test.txt` and `constraints.txt` don't.
+
 Each dialect's own rules apply:
 
 - **Names.** PostgreSQL folds an unquoted name to lower case and Oracle to upper
   case, as they store them; a quoted name keeps its case. SQL Server and SQLite
   match table names in any case, and they and MySQL match column and constraint
-  names in any case. PostgreSQL's `public.` and SQL Server's `dbo.` are left out
-  of names; another schema's are kept.
+  names in any case. Each dialect's own default schema is left out of names:
+  PostgreSQL's `public.`, and SQL Server's `dbo.` and SQLite's `main.` in any
+  case; another schema is kept, `dbo.` in PostgreSQL among them. A quoted name
+  with a dot in it (`"main.users"`, `[dbo.x]`) is one name. An index is in its
+  table's schema, but an Oracle index is its owner's, named with it (`s1.ix`)
+  when the statement names one. A key, index or foreign key names its tables and
+  columns as they were declared, however a statement spells them.
 - **Batches.** A T-SQL `GO` line ends a batch, and a batch's statements need no
   semicolons; a procedure, function, trigger or view is its batch's one
   statement. An Oracle PL/SQL unit (package, procedure, function, trigger, type)
@@ -103,7 +156,9 @@ Each dialect's own rules apply:
 
 ## What it applies
 
-Each statement is parsed on its own and applied to the schema so far:
+Each statement is parsed on its own and applied to the schema so far, whole or
+not at all: a statement with a part it doesn't read is listed as not read and
+changes nothing.
 
 - `CREATE TABLE` with its columns (type, `NULL`/`NOT NULL`, `DEFAULT`,
   `PRIMARY KEY`, `UNIQUE`, `REFERENCES`, `CHECK`, `COLLATE`, `COMMENT`,
@@ -118,7 +173,8 @@ Each statement is parsed on its own and applied to the schema so far:
   key, rename constraints and the table. Keys to a renamed table or column
   follow it, and a dropped column takes its indexes and keys with it.
 - `CREATE INDEX` (unique, partial, expression, `USING`, `INCLUDE`, per-column
-  order), `ALTER INDEX ... RENAME`, `DROP INDEX`.
+  order and collation), `ALTER INDEX ... RENAME`, `DROP INDEX`. A key's columns
+  may have an order and a collation too.
 - `CREATE VIEW` and `CREATE MATERIALIZED VIEW` as `view` entities with their
   `definition`; `DROP VIEW`.
 - `CREATE TYPE ... AS ENUM`, `ALTER TYPE ... ADD VALUE` (with `BEFORE`/`AFTER`),
@@ -137,6 +193,35 @@ files after it are still applied. A change to something that doesn't exist
 (dropping a missing table, adding a column twice) is a note in `metadata.notes`
 and a diagnostic, never a failure.
 
+**Unknown column types.** A column whose type the dialect doesn't have and
+nothing declares is a diagnostic, and is listed in `metadata.unknownTypes` with
+its `table`, `column`, `type`, `source` and `line` (`metadata.unknownTypeCount`
+counts them). It's most often a typo that still parses: PostgreSQL's
+`ALTER TABLE orders ADD COLUM oops` adds a column named `colum` of type `oops`,
+since `COLUMN` is optional there. The check is built to stay quiet on real
+schemas:
+
+- It runs only for PostgreSQL and MySQL, and only when the dialect is chosen or
+  the files show syntax only it writes, never when it's assumed:
+  `DOUBLE PRECISION`, `SERIAL` and backtick-quoted names, which other dialects
+  write too, don't count. SQLite takes any name as a type, and SQL Server and
+  Oracle aren't checked.
+- Only a type the parser keeps by name is checked; a schema-qualified or quoted
+  name is taken as declared elsewhere.
+- Declared types are those any file's text creates (`CREATE TYPE`,
+  `CREATE DOMAIN`, in a `DO` block or a string of dynamic SQL too) or renames to
+  (`ALTER TYPE ... RENAME TO`), a range type's multirange type, enums, tables
+  and views, the column types of widely used PostgreSQL extensions (`citext`,
+  `hstore`, `ltree`, PostGIS, pgvector and others) whether or not the files
+  create them, and `inputs.types`.
+- A file that creates a PostgreSQL extension whose types it doesn't know turns
+  the check off.
+
+One diagnostic names each unknown type, its first column and how many more have
+it, up to 20 types, and a line in `metadata.limitations` (which the viewer shows
+in About this projection) counts the columns. The column is still drawn as
+written; it's a warning and never fails the extraction.
+
 Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
 `schema_version`, `schema_migrations`, `goose_db_version`,
 `atlas_schema_revisions`, `databasechangelog`, `databasechangeloglock`,
@@ -146,8 +231,9 @@ Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
 ## What the extraction contains
 
 - `table` and `view`: `table:customers`, `view:active_products`, a name in
-  another schema kept whole (`table:audit.events`); PostgreSQL's `public.` is
-  left out. Data: the table's `comment`, `charset`, `collation`, `temporary`,
+  another schema kept whole (`table:audit.events`); the dialect's own default
+  schema (PostgreSQL's `public.`, SQL Server's `dbo.`, SQLite's `main.`) is left
+  out. Data: the table's `comment`, `charset`, `collation`, `temporary`,
   `unlogged`, `withoutRowid`, `strict` and other `options` as written; a view's
   `definition` and `materialized`.
 - `column`: `column:table%3Acustomers/email`. Data: `table`, `type` (the SQL
@@ -161,9 +247,10 @@ Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
   unnamed one by its expression or columns. Data: `table`, `type`
   (`primary-key`, `unique`, `index`, `check`, `exclusion` or `foreign-key`),
   `columns`, `databaseName`, and `expression`, `where`, `using`, `include`,
-  `order`, `opclass`, `length`, `indexType`, `nullsNotDistinct`, `deferrable`
-  and `notValid` as declared; a foreign key's `target`, `references`, `onDelete`
-  and `onUpdate` (`cascade`, `set null`, `restrict`, ...).
+  `order`, `collation`, `opclass`, `length`, `indexType`, `nullsNotDistinct`,
+  `deferrable` and `notValid` as declared; a foreign key's `target`,
+  `references`, `onDelete` and `onUpdate` (`cascade`, `set null`, `restrict`,
+  ...).
 - Relationships: `contains`, `constrains`, `references`, `foreign-key` and
   `enum-type`.
 - `metadata`: `authority`, `dialect` (its `name`, whether it was `detected`, the

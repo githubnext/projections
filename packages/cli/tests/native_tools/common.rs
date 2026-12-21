@@ -71,11 +71,40 @@ pub(super) fn definition(id: &str, inputs: Value, execution: Value) -> Value {
 }
 
 pub(super) fn collect(root: &Path, definition: &Value, trusted: bool) -> anyhow::Result<Value> {
-    extractors::collect(
+    captured(
         root,
         definition,
-        &Runner::new(root.to_owned(), trusted).with_executable(env!("CARGO_BIN_EXE_projections")),
+        &crate::support::runner(root.to_owned(), trusted).with_executable(env!("CARGO_BIN_EXE_projections")),
     )
+}
+
+/// `extractors::collect`, and with `PROJECTIONS_NATIVE_CAPTURE` set to a directory, what it gave written there: the
+/// canonical extraction, or the error in full, one file per test, definition and occurrence. Two runs' directories
+/// compare a change that must draw every extraction the same, byte for byte, such as a built-in moving to a library.
+pub(super) fn captured(root: &Path, definition: &Value, runner: &Runner) -> anyhow::Result<Value> {
+    let result = extractors::collect(root, definition, runner);
+    if let Ok(directory) = std::env::var("PROJECTIONS_NATIVE_CAPTURE") {
+        static SEEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+        let test = std::thread::current().name().unwrap_or("test").replace("::", "-");
+        let key = format!("{test}-{}", serde_json::to_string(definition).unwrap());
+        let occurrence = {
+            let mut seen = SEEN.lock().unwrap();
+            seen.push(key.clone());
+            seen.iter().filter(|each| **each == key).count()
+        };
+        let digest = key.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+        });
+        let extractor = definition["extractor"].as_str().unwrap_or("extractor");
+        let written = match &result {
+            Ok(value) => serde_json::to_string_pretty(&canonical(value)).unwrap(),
+            Err(error) => format!("error: {error:#}"),
+        };
+        let file = Path::new(&directory).join(format!("{test}-{extractor}-{digest:016x}-{occurrence}.json"));
+        fs::create_dir_all(&directory).unwrap();
+        fs::write(file, format!("{}\n{written}\n", serde_json::to_string(definition).unwrap())).unwrap();
+    }
+    result
 }
 
 pub(super) fn canonical(state: &Value) -> Value {

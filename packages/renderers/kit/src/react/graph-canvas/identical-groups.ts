@@ -1,6 +1,7 @@
 // The graph canvas's groups of identical changes in the Changes scope: the same change to items of one kind drawn as
 // one card that counts them and opens in place (`foldIdenticalChanges`).
 import {useCallback, useMemo} from 'react'
+import type {Entity} from '@githubnext/projections-schemas'
 import {foldIdenticalChanges, type IdenticalFold} from '../../change-groups/fold.js'
 import {identicalChangeGroups} from '../../change-groups/rule.js'
 import {isIdenticalGroup} from '../../change-groups/model.js'
@@ -30,7 +31,7 @@ function heldStatus(fold: IdenticalFold, locale: string): StatusPart[] {
 /**
  * The canvas's props with the Changes scope's groups of identical changes drawn as cards (`identicalChangeGroups`, or
  * the comparison's own `ComparisonModel.groups`, drawn by `foldIdenticalChanges`), unless `groupIdenticalChanges` is
- * `false`. Folded and opened as mass changes are (`useCanvasFolds`); a card standing for a group of relationships is
+ * `false`. A group whose comparison says what its members share (`ChangeGroup.summary`) shows it as its card's subtitle. Folded and opened as mass changes are (`useCanvasFolds`); a card standing for a group of relationships is
  * neutral, and its status counts the change it holds. The props pass through unchanged outside the Changes scope, in a
  * single extraction, and when nothing groups.
  */
@@ -51,8 +52,12 @@ export function useIdenticalGroups(props: GraphCanvasProps): GraphCanvasProps {
   if (!folds.size) return drawn
   const {holdsChanges, describeStatus} = props
   const held = (id: string) => folds.get(id)?.collection === 'relationships'
+  // What a group's members share, when the comparison says (a comparator file's `groups.summary`): its card's subtitle.
+  const summaries = new Map([...folds].flatMap(([id, group]) => (group.group.summary ? [[id, group.group.summary] as const] : [])))
+  const {subtitle} = drawn
   return {
     ...drawn,
+    ...(summaries.size ? {subtitle: (entity: Entity) => summaries.get(entity.id) ?? subtitle?.(entity)} : {}),
     holdsChanges: (id: string) => held(id) || (holdsChanges?.(id) ?? false),
     describeStatus: (node: TransitionNode) => {
       const group = folds.get(node.id)

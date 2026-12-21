@@ -172,15 +172,17 @@ export function describeExport(
       }
     : {}
   const supers = supertypes(checker, render, genericDeclaration)
+  // A class's, interface's or alias's own generic parameters, with the defaults code that leaves one out gets.
+  const typeParameters = render.typeParameterFacts(genericDeclaration?.typeParameters)
   // A variable whose type is a literal is a constant with that value.
   const value = symbol.flags & ts.SymbolFlags.Variable ? literalValue(declared) : undefined
   const constantValue: {value?: string} = value === undefined ? {} : {value}
   // What compatibility compares, by what the export is: a class's or interface's shape, an alias's type, a function's
   // signatures, or else a value's (an enum's, a namespace's or a variable's) type and constant value.
   const contracts: Record<ExportForm, () => Json> = {
-    class: () => facts({...apiKind('class'), abstract: Boolean(abstract), supertypes: supers, native: facts(branding)}),
-    interface: () => facts({...apiKind('interface'), supertypes: supers}),
-    alias: () => ({...apiKind('alias'), type: render.fact(declared, symbol)}),
+    class: () => facts({...apiKind('class'), abstract: Boolean(abstract), supertypes: supers, typeParameters, native: facts(branding)}),
+    interface: () => facts({...apiKind('interface'), supertypes: supers, typeParameters}),
+    alias: () => facts({...apiKind('alias'), type: render.fact(declared, symbol), typeParameters}),
     function: () => ({...apiKind('function'), signatures: calls.map(call => render.signatureFact(call))}),
     value: () => ({...apiKind(valueKindOf(symbol)), type: render.fact(declared, symbol), ...constantValue}),
   }

@@ -21,10 +21,11 @@ Use the API renderer to review changes to a public surface—a removed export, a
 new parameter, or a widened return type. Because it uses a compact list rather
 than a diagram, it stays readable even across hundreds of changes. It works the
 same way for TypeScript, Rust, Go, Swift, and .NET public APIs, as well as
-Rails, Phoenix and Laravel routes
+Rails, Phoenix, Laravel and NestJS routes
 ([`rails-routes`](../extractors/rails-routes.md),
 [`phoenix-routes`](../extractors/phoenix-routes.md),
-[`laravel-routes`](../extractors/laravel-routes.md)), OpenAPI documents
+[`laravel-routes`](../extractors/laravel-routes.md),
+[`nestjs-routes`](../extractors/nestjs-routes.md)), OpenAPI documents
 ([`openapi-spec`](../extractors/openapi-spec.md)) and the surface of an MCP
 server ([`mcp-server`](../extractors/mcp-server.md)). Name the built-in
 [`api-compatibility`](../../../packages/comparators/api-compatibility/README.md)
@@ -50,6 +51,7 @@ Built-in extractors that use it by default:
 | [`rails-routes`](../extractors/rails-routes.md)                   | `api`                  |
 | [`phoenix-routes`](../extractors/phoenix-routes.md)               | `api`                  |
 | [`laravel-routes`](../extractors/laravel-routes.md)               | `api`                  |
+| [`nestjs-routes`](../extractors/nestjs-routes.md)                 | `api`                  |
 | [`openapi-spec`](../extractors/openapi-spec.md)                   | `api`                  |
 | [`graphql-schema`](../extractors/graphql-schema.md)               | `api`                  |
 | [`mcp-server`](../extractors/mcp-server.md)                       | `api`                  |
@@ -61,16 +63,17 @@ Built-in extractors that use it by default:
 Declarations are grouped into sections, each a titled panel whose header starts
 with a muted icon for what it holds: **Routes** (a globe) holds an HTTP API's
 operations and webhooks (`openapi-spec`), a Rails application's routes
-(`rails-routes`), a Phoenix router's (`phoenix-routes`) or a Laravel
-application's routes and middleware (`laravel-routes`). The other declarations
-come next, with a code icon, titled **Components** when they are all an OpenAPI
-document's schemas, parameters and responses and **Declarations** otherwise.
-**Security schemes** (a key) come last. A nested declaration stays in its
-outermost container's section, so a schema's properties stay with the schema.
-The header also shows how many declarations the section lists: in the diff that
-includes removed ones, so it matches the rows. Past the 500 the view draws, it
-reads how many it draws of how many there are (`500 of 600`). A view with only
-one kind of declaration, such as a library's public API, has one section.
+(`rails-routes`), a Phoenix router's (`phoenix-routes`), a Laravel application's
+routes and middleware (`laravel-routes`) or a NestJS application's controllers'
+routes (`nestjs-routes`). The other declarations come next, with a code icon,
+titled **Components** when they are all an OpenAPI document's schemas,
+parameters and responses and **Declarations** otherwise. **Security schemes** (a
+key) come last. A nested declaration stays in its outermost container's section,
+so a schema's properties stay with the schema. The header also shows how many
+declarations the section lists: in the diff that includes removed ones, so it
+matches the rows. Past the 500 the view draws, it reads how many it draws of how
+many there are (`500 of 600`). A view with only one kind of declaration, such as
+a library's public API, has one section.
 
 Within a section, each declaration gets one row, sorted by ID. The left side
 shows the declaration's label in bold, with its qualified name underneath when
@@ -90,13 +93,16 @@ as an HTTP operation's security or a vendor extension, each a muted name and its
 value; quiet ones, such as a type's `format` or `pattern`, are muted whole so
 they never outweigh the row.
 
-Labels, names, and signatures are rendered in monospace. Long labels truncate
-with an ellipsis only when the column runs out of room, with the full label in a
-tooltip. Signatures wrap between their parameters, so each moves to the next
-line whole. Containment relationships aren't drawn. A list of more than 30 rows
-is compact: rows sit closer, and a nested declaration is named by its qualified
-name alone instead of its label with the qualified name underneath. That name
-starts from the declaration's package (`dynamic.RequestMirror.DeepCopyInto`, not
+Labels, names, and signatures are rendered in monospace, except a label its
+extractor declares in words or as runs of words and code (`labelFormat`,
+`labelParts`), which keeps those fonts, in a compact list too. Long labels
+truncate with an ellipsis only when the column runs out of room, with the full
+label in a tooltip. Signatures wrap between their parameters, so each moves to
+the next line whole. Containment relationships aren't drawn. A list of more than
+30 rows is compact: rows sit closer, and a nested declaration is named by its
+qualified name alone instead of its label with the qualified name underneath.
+That name starts from the declaration's package
+(`dynamic.RequestMirror.DeepCopyInto`, not
 `github.com/traefik/traefik/v3/pkg/config/dynamic.RequestMirror.DeepCopyInto`),
 since the package's own row above it gives the rest. Two packages of the same
 own name are written by as much of their paths as tells them apart

@@ -1,7 +1,7 @@
 use crate::contract::messages;
 use crate::say::{quoted, say};
 use crate::source::{FileEntry, GitObjects, Reader, listed_files, scope_path, within};
-use crate::{DEFAULT_STDOUT, MAX_STDOUT, Output, PROTOCOL_VERSION, parse_json, strings, tool_failure};
+use crate::{DEFAULT_STDOUT, MAX_STDOUT, Output, PROTOCOL_VERSION, parse_json, strings};
 use anyhow::{Context as _, Result, bail, ensure};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -14,7 +14,7 @@ mod missing;
 mod subject;
 mod tokens;
 
-pub use crate::contract::{MAX_REQUEST_BYTES, MAX_UPSTREAM_BYTES};
+pub use crate::contract::MAX_REQUEST_BYTES;
 /// Diagnostics stay short: the runner shows the start and end of a longer stderr.
 const MAX_DIAGNOSTIC_BYTES: usize = 32 * 1024;
 /// The variable in which the runner lists, comma-separated, the toolchain cache variables it pointed at caches
@@ -25,7 +25,7 @@ pub const TOOLCHAIN_CACHES: &str = "PROJECTIONS_TOOLCHAIN_CACHES";
 /// `cache.directory`: kept across runs and revisions for what it builds and downloads, never its extractions.
 pub const EXTRACTOR_CACHE: &str = "PROJECTIONS_EXTRACTOR_CACHE";
 
-/// One tool run: what [`Context::run`] hands to the tool runner.
+/// One tool run: what a [`crate::ToolCommand`] hands to the tool runner.
 pub struct Invocation<'a> {
     pub argv: &'a [String],
     pub cwd: &'a Path,
@@ -78,6 +78,8 @@ pub struct Context {
     helpers: Box<Helpers>,
     comparisons: Option<Box<Comparisons>>,
     diagnostics: Mutex<String>,
+    /// The diagnostics kept whole ([`Context::diagnose_whole`]).
+    whole: Mutex<String>,
     /// What it reported with [`Context::warn`], or a tool it ran reported, in order.
     warnings: crate::report::Warnings,
     missing: Mutex<BTreeSet<String>>,
@@ -124,9 +126,11 @@ impl Context {
             // Tools resolve paths to their canonical spelling, so the request a helper
             // receives names the canonical root too.
             request["repository"]["root"] = Value::String(root.to_str().context("Extractor repository root is not UTF-8")?.to_owned());
+            // A copy without the runner's listing is read from disk; with one, the listing is the revision, in every
+            // mode: what a prepare step left on disk is no part of it (docs/contracts/extractors.md).
             Reader::Directory {
                 root,
-                listed: mode != "materialized",
+                listed: mode != "materialized" || request["repository"]["files"].get("file").is_some(),
             }
         };
         let project = match request["repository"].get("project") {
@@ -192,6 +196,7 @@ impl Context {
             helpers: Box::new(|| Ok(None)),
             comparisons: None,
             diagnostics: Mutex::default(),
+            whole: Mutex::default(),
             warnings: crate::report::Warnings::default(),
             missing: Mutex::default(),
             subject: Mutex::default(),
@@ -201,9 +206,12 @@ impl Context {
     /// The context for the request on stdin.
     pub fn read(extractor: &str) -> Result<Self> {
         let mut raw = Vec::new();
-        let limit = MAX_REQUEST_BYTES + MAX_UPSTREAM_BYTES;
-        std::io::stdin().lock().take(limit as u64 + 1).read_to_end(&mut raw)?;
-        ensure!(raw.len() <= limit, "Extractor request exceeds {} MiB", limit / (1024 * 1024));
+        std::io::stdin().lock().take(MAX_REQUEST_BYTES as u64 + 1).read_to_end(&mut raw)?;
+        ensure!(
+            raw.len() <= MAX_REQUEST_BYTES,
+            "Extractor request exceeds {} MiB",
+            MAX_REQUEST_BYTES / (1024 * 1024)
+        );
         let text = std::str::from_utf8(&raw).context("Extractor request is not UTF-8")?;
         let request =
             parse_json(text).map_err(|error| anyhow::anyhow!(say(messages::REQUEST_NOT_JSON, &[("error", &format!("{error:#}"))])))?;
@@ -257,12 +265,6 @@ impl Context {
     pub fn with_files(self, files: Vec<String>) -> Self {
         let _ = self.repository_files.set(files);
         self
-    }
-
-    /// The extraction of the upstream built-in the definition's
-    /// `extractor.upstream` names `name`, normalized, of the same revision.
-    pub fn upstream(&self, name: &str) -> Option<&Value> {
-        self.request["upstream"].get(name)
     }
 
     /// The name of the extractor this process runs.
@@ -576,21 +578,17 @@ impl Context {
             .clamp(1, MAX_STDOUT)
     }
 
-    /// Runs a tool without a shell and records its stderr as a diagnostic. Its
-    /// stdout is bounded by [`Context::max_tool_output`].
-    pub fn run(&self, cwd: &Path, argv: &[String], stdin: Option<&str>, environment: &BTreeMap<String, String>) -> Result<Output> {
+    /// Runs `invocation` with the tool runner, records its stderr as a diagnostic, reads a failure report it writes
+    /// ([`crate::report::reported_by_tool`]), and gives a failure `purpose` as its context: what [`crate::ToolCommand`]
+    /// runs.
+    pub(crate) fn invoke_tool(&self, invocation: &Invocation<'_>, purpose: Option<&str>) -> Result<Output> {
+        let argv = invocation.argv;
         ensure!(
             !argv.is_empty() && !argv[0].is_empty() && argv.iter().all(|part| !part.contains('\0')),
             "Extractor command must be a nonempty argv without NULs"
         );
-        let output = (self.tools)(&Invocation {
-            argv,
-            cwd,
-            stdin,
-            environment,
-            max_stdout: self.max_tool_output(),
-        })
-        .map_err(|error| crate::report::reported_by_tool(self, error))?;
+        let output =
+            (self.tools)(invocation).map_err(|error| crate::report::purposed(purpose, crate::report::reported_by_tool(self, error)))?;
         self.diagnose(&output.stderr);
         Ok(output)
     }
@@ -642,9 +640,28 @@ impl Context {
         }
     }
 
-    /// The diagnostics recorded so far: their last 32 KiB.
+    /// Adds text to the diagnostics written to stderr when the extractor finishes, whole, without the credentials of
+    /// its URLs: for what a failure says is in the run's log, such as all a failed helper wrote, which
+    /// [`Context::diagnose`] would cut to the end of the diagnostics. It comes before the rest of the diagnostics, in
+    /// the order it was added. Its size is what its writer kept, such as a tool's stderr as [`Context::run`] keeps it
+    /// ([`crate::MAX_STDERR`]); the runner keeps the last 1 MiB of an extractor's stderr.
+    pub fn diagnose_whole(&self, text: &str) {
+        if text.is_empty() {
+            return;
+        }
+        let text = crate::redaction::without_credentials(text);
+        let mut whole = self.whole.lock().expect("diagnostics lock");
+        whole.push_str(&text);
+        if !text.ends_with('\n') {
+            whole.push('\n');
+        }
+    }
+
+    /// The diagnostics recorded so far: those kept whole ([`Context::diagnose_whole`]), then the last 32 KiB of the
+    /// rest ([`Context::diagnose`]).
     pub fn diagnostics(&self) -> String {
-        self.diagnostics.lock().expect("diagnostics lock").clone()
+        let whole = self.whole.lock().expect("diagnostics lock").clone();
+        whole + &self.diagnostics.lock().expect("diagnostics lock")
     }
 }
 
@@ -655,42 +672,4 @@ fn project_directory(root: &Path, project: &str) -> PathBuf {
     } else {
         root.join(project)
     }
-}
-
-/// Runs a tool with the base environment, the definition's granted variables and
-/// `overrides`, after checking trust when `requires_trust`, and returns its stdout.
-pub fn execute(
-    cx: &Context,
-    cwd: &Path,
-    argv: Vec<String>,
-    stdin: Option<&str>,
-    overrides: BTreeMap<String, String>,
-    requires_trust: bool,
-) -> Result<String> {
-    let tool = argv.first().cloned().unwrap_or_default();
-    execute_reporting(cx, cwd, argv, stdin, overrides, requires_trust).map_err(|error| tool_failure(&tool, error))
-}
-
-/// [`execute`] without its generic tool-installation advice, for helpers whose own
-/// error output already says what is missing.
-pub fn execute_reporting(
-    cx: &Context,
-    cwd: &Path,
-    argv: Vec<String>,
-    stdin: Option<&str>,
-    overrides: BTreeMap<String, String>,
-    requires_trust: bool,
-) -> Result<String> {
-    if requires_trust {
-        cx.require_trust()?;
-    }
-    let mut environment = cx.environment(&cx.granted()?);
-    environment.extend(overrides);
-    Ok(cx.run(cwd, &argv, stdin, &environment)?.stdout)
-}
-
-/// [`execute`] for a tool that writes JSON, parsed by the Engine.
-pub fn run(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>, environment: BTreeMap<String, String>) -> Result<Value> {
-    let output = execute(cx, cwd, argv, stdin, environment, true)?;
-    parse_json(&output).context("Extractor tool did not produce valid JSON")
 }

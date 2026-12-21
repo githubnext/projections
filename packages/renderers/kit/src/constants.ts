@@ -144,6 +144,14 @@ export const cardTextMetrics = {
   detailLength: 14,
 } as const
 /**
+ * How a label drawn in runs is cut short on one line (`cutRuns`): its ellipsis takes the place of this many characters
+ * of the run the cut lands in, in that run's font, and the label keeps at least this many of its own graphemes.
+ */
+export const labelCutMetrics = {
+  ellipsisCharacters: 1,
+  leastKept: 1,
+} as const
+/**
  * The narrowest and widest graph card, in card units (the widest grows by an icon's room on a card with an icon, see
  * `GraphCanvasProps.icon`). A graph's cards share one width, what its longest card text needs between the two (see
  * `graphCardWidth`), so a graph of short names packs densely and its layers stay aligned;
@@ -151,6 +159,7 @@ export const cardTextMetrics = {
  */
 export const cardWidthRange = {min: 112, max: 216} as const
 export {httpMethodPill, svgMethodMetrics} from './constants/http-method.js'
+export {drawsWindow, freeEndRuns, squareSlope} from './constants/square-routes.js'
 /** A recessed card section: room for a leading icon, rows, and overlapping system discs. */
 export const bandMetrics = {
   width: 320,
@@ -380,6 +389,23 @@ export const viewChangeOpening = {start: 0.1, end: 0.7} as const
 export const viewChangeRewired = 0.6
 /** How long the view rests after a scroll or resize before the cards in it are read again, ms. */
 export const cardsInViewSettleMs = 120
+
+// scope-glide.ts
+
+/** The least a block of a page moves in a view change, CSS px: less is rounding, drawn in place. */
+export const glideLeastMovePx = 0.5
+/** How many frames a block's glide is written as, evenly spaced in time, for a player that interpolates between them. */
+export const glideKeyframes = 24
+/**
+ * The most elements a page's view change measures: a page with more lands at once, as measuring every element of it
+ * would hold up the frame the change starts in.
+ */
+export const glideElementLimit = 4000
+
+// react/view-morph.ts
+
+/** The fewest frames a renderer's own view change is drawn in: a slow frame advances it by at most this share of it. */
+export const viewMorphLeastFrames = 8
 
 // graph-transition/collisions.ts
 

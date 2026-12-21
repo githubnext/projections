@@ -41,7 +41,9 @@ jobs:
       - if: steps.needed.outputs.build == 'true'
         uses: actions/setup-dotnet@v6.0.0
         with:
+          # The helper builds with any SDK from 8; the built-ins' programs with the one sdk-dotnet's global.json pins.
           dotnet-version: 8.0.x
+          global-json-file: packages/extractors/sdk-dotnet/global.json
       - if: steps.needed.outputs.build == 'true'
         shell: bash
         env:
@@ -74,6 +76,7 @@ jobs:
             packages/host/inspector/dist/client/
             packages/comparators/default/dist/default-comparator.wasm
             packages/extractors/dotnet-support/helper/publish/
+            packages/extractors/sdk-dotnet/cmd/publish/
             packages/extractors/typescript-support/dist/extractor.mjs
             packages/comparators/rules/dist/rules.wasm
             packages/comparators/rules/dist/THIRD_PARTY_NOTICES.txt

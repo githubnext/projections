@@ -111,13 +111,13 @@ export const sdkConcepts: readonly SdkConcept[] = [
     },
   },
   {
-    concept: 'Upstream extractions',
+    concept: 'Run a tool, with a purpose',
     cells: {
-      typescript: ['Request.upstream'],
-      python: ['Request.upstream'],
-      rust: ['Context::upstream'],
-      go: ['Request.Upstream'],
-      dotnet: ['Request.UpstreamExtractions'],
+      typescript: ['Request.run()'],
+      python: ['Request.run()'],
+      rust: ['Context::tool', 'ToolCommand'],
+      go: ['Request.Run'],
+      dotnet: ['Request.Run()'],
     },
   },
   {

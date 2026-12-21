@@ -274,16 +274,41 @@ function failureSummary(errors: number, missing: readonly MissingModule[], unres
   return `${unresolvedTypes} ${unresolvedTypes === 1 ? 'type' : 'types'} the public API uses didn't resolve; install the dependencies that declare them`
 }
 
-/** Errors outside the public API's declarations, as a warning: how many, located at the first. */
-export function toleratedWarning(root: string, errors: readonly ts.Diagnostic[]): Diagnostic {
-  const [first] = errors
-  const count = `TypeScript reported ${errors.length} ${errors.length === 1 ? 'error' : 'errors'} outside the public API's declarations, which don't reach its types`
-  if (!first) return {message: count}
-  const {message, ...place} = located(root, first)
-  return {...place, message: `${count}. First: ${message}`}
+/**
+ * A diagnostic as a warning or limitation that may be shared names it: where it is and its code, never TypeScript's
+ * message, which can quote the sources (a literal type, a name). The message is in the run's log.
+ */
+export function attributed(root: string, diagnostic: ts.Diagnostic): Diagnostic & {code: string} {
+  return {message: `TypeScript reported TS${diagnostic.code}`, ...where(root, diagnostic), code: `TS${diagnostic.code}`}
 }
 
-/** Errors outside the public API's declarations, as a limitation of the extraction: how many, and the first few. */
+/** How many errors TypeScript reported outside the public API's declarations. */
+function toleratedCount(errors: readonly ts.Diagnostic[]): string {
+  return `TypeScript reported ${errors.length} ${errors.length === 1 ? 'error' : 'errors'} outside the public API's declarations, which don't reach its types`
+}
+
+/** Errors outside the public API's declarations, as a warning: how many, located at the first, with its code. */
+export function toleratedWarning(root: string, errors: readonly ts.Diagnostic[]): Diagnostic {
+  const [first] = errors
+  const count = toleratedCount(errors)
+  if (!first) return {message: count}
+  const {code: firstCode, ...place} = attributed(root, first)
+  return {...place, code: firstCode, message: `${count}. The first is ${firstCode}`}
+}
+
+/**
+ * Errors outside the public API's declarations, as a limitation of the extraction: how many, and where the first few
+ * are with their codes. `toleratedErrorsText` is the same with TypeScript's messages, for the run's log.
+ */
 export function toleratedErrors(root: string, errors: readonly ts.Diagnostic[]): string {
-  return `TypeScript reported ${errors.length} ${errors.length === 1 ? 'error' : 'errors'} outside the public API's declarations, which don't reach its types:\n${diagnosticText(root, errors.slice(0, MAX_TOLERATED_ERRORS_LISTED))}`
+  const listed = errors.slice(0, MAX_TOLERATED_ERRORS_LISTED).map(error => {
+    const {path: file, line, code: errorCode} = attributed(root, error)
+    return escape(file === undefined ? errorCode : `${file}:${line}: ${errorCode}`)
+  })
+  return `${toleratedCount(errors)}:\n${listed.join('\n')}`
+}
+
+/** Errors outside the public API's declarations with TypeScript's messages, for the run's log only. */
+export function toleratedErrorsText(root: string, errors: readonly ts.Diagnostic[]): string {
+  return `${toleratedCount(errors)}:\n${diagnosticText(root, errors.slice(0, MAX_TOLERATED_ERRORS_LISTED))}`
 }

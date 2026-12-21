@@ -199,6 +199,16 @@ public static class Api
         public List<string>? Constraints { get; set; }
 
         /// <summary>
+        /// The declaration as its language's own toolchain prints it (TypeScript's declaration emit), normalized: a
+        /// container's text leaves out the members drawn as declarations of their own. A change only this fact shows is
+        /// still a change, classified <c>unknown</c>; a <c>printed</c> present on only one side of a comparison is
+        /// ignored.
+        /// </summary>
+        [JsonPropertyName("printed")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Printed { get; set; }
+
+        /// <summary>
         /// Ecosystem-specific facts, read only by that ecosystem's compatibility rules. Each public API extractor
         /// documents its own.
         /// </summary>
@@ -246,6 +256,16 @@ public static class Api
         [JsonPropertyName("primitive")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Primitive { get; set; }
+
+        /// <summary>
+        /// The language's own array it is, as the compiler recognizes it, when its text writes it as one with its
+        /// elements: <c>mutable</c> (TypeScript's <c>T[]</c>, written <c>Array&lt;T&gt;</c>) or <c>readonly</c>
+        /// (<c>readonly T[]</c>, written <c>ReadonlyArray&lt;T&gt;</c>); absent for other types, including an array
+        /// written by an alias's name and a type of the project's that has an array's name.
+        /// </summary>
+        [JsonPropertyName("array")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Array { get; set; }
     }
 
     /// <summary>

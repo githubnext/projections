@@ -979,6 +979,18 @@ test('PassageDiff draws a long passage where it changed as one paragraph, counti
   assert.match(vast, /w199999\./u)
 })
 
+test('PassageDiff splits its passages with the sentenceSplitter given', () => {
+  const before = 'One stays. Two goes. Three stays. Four stays.'
+  const after = 'One stays. Two went. Three stays. Four stays.'
+  assert.match(plain(renderToStaticMarkup(createElement(PassageDiff, {before, after}))), /… 1 sentence unchanged …$/u)
+  // One boundary, after "Two goes.": the first two sentences are one, and only "Three stays. Four stays." is counted.
+  const atTwo = text => [text.indexOf('Three')]
+  assert.equal(
+    plain(renderToStaticMarkup(createElement(PassageDiff, {before, after, sentenceSplitter: atTwo, context: 0}))),
+    'One stays. Two Removed: goes Added: went. … 1 sentence unchanged …',
+  )
+})
+
 /** What `Prose` draws for text with one code span at its end. */
 function plainProse(text) {
   const [words, code] = text.split('\x60')

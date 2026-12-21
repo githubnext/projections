@@ -2,10 +2,11 @@
 //! rather than fork it: Python projects and the packages their lockfile resolves (`uv.lock`, `poetry.lock`, `pdm.lock`
 //! or pinned requirements files), read from the revision's files without Python and without installing anything.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_PROJECTS`] reads
-//! `pyproject.toml` (a uv workspace's members too) and chooses the [`Manager`], [`STAGE_LOCKFILE`] reads its lockfile
-//! (or requirements files) and applies what it records the projects declaring, and [`STAGE_GRAPH`] draws the projects,
-//! the packages and what depends on what. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory:
+//! [`projects_stage`] ([`STAGE_PROJECTS`]) reads `pyproject.toml` (a uv workspace's members too) and chooses the [`Manager`]
+//! ([`Options`]), [`lockfile()`] ([`STAGE_LOCKFILE`]) reads its lockfile (or requirements files) and applies what it
+//! records the projects declaring, and [`graph_stage`] ([`STAGE_GRAPH`]) draws the projects, the packages and what
+//! depends on what. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can
 //! change what was read; one after it can annotate what was drawn, with [`Database::project`] and [`Database::locked`]
 //! saying which project or locked package each entity is drawn from. [`main`] runs a composition as an extractor.
 //!
@@ -34,13 +35,14 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_python_packages::main(defaults().after(STAGE_GRAPH, [internal]))
+//!     projections_extractor_python_packages::main(|options| defaults(options).after(STAGE_GRAPH, [internal]))
 //! }
 //! ```
 
 mod graph;
 mod lockfile;
 mod model;
+mod options;
 mod pipeline;
 mod pyproject;
 mod requirement;
@@ -51,13 +53,16 @@ pub use lockfile::{
     pdm::parse as parse_pdm, poetry::parse as parse_poetry, requirements::parse as parse_requirements, toml, uv::parse as parse_uv,
 };
 pub use model::{DEPENDENCIES, DEV, Declaration, Dependency, Locked, Lockfile, OPTIONAL};
-pub use pipeline::{Databases, Pipeline, STAGE_GRAPH, STAGE_LOCKFILE, STAGE_PROJECTS, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{
+    Databases, Pipeline, STAGE_GRAPH, STAGE_LOCKFILE, STAGE_PROJECTS, Stage, defaults, graph_stage, lockfile, projects_stage,
+};
 pub use pyproject::{Manifest, poetry_dependency};
 pub use requirement::{Requirement, marker_extra, normalize, parse as parse_requirement};
 pub use version::{compare_versions, compatible_line};
 
 use anyhow::{Result, bail};
-use projections_extractor_sdk::{Context, extraction, glob, input, repository_path, strings};
+use projections_extractor_sdk::{Context, extraction, glob, repository_path};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
@@ -130,12 +135,16 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The projects stage: the root's `pyproject.toml` in `inputs.root`, the [`manager`] whose files are read, the
-    /// requirements files, and the [`projects`] (a uv workspace's members too).
-    pub fn read_projects(&mut self) -> Result<()> {
+    /// The projects stage: the root's `pyproject.toml` in `root`, the [`manager`] whose files are read (`manager`, else
+    /// the one its files show), the requirements files (`requirements`, else the root's), and the [`projects`] (a
+    /// uv workspace's members too) ([`Options`], each checked and normalized as its input is).
+    pub fn read_projects(&mut self, root: &str, manager: Option<Manager>, requirements: Option<&[String]>) -> Result<()> {
         let cx = self.cx;
-        let (files, definition) = (cx.files()?, cx.definition());
-        let prefix = repository_path(input(definition, "root", Some("."))?)?;
+        let prefix = options::project_root(root)?;
+        if let Some(requirements) = requirements {
+            options::check_requirements(requirements)?;
+        }
+        let files = cx.files()?;
         let base = if prefix.is_empty() { String::new() } else { format!("{prefix}/") };
         let present: BTreeSet<&str> = files.iter().map(String::as_str).collect();
         let manifest_path = format!("{base}pyproject.toml");
@@ -143,7 +152,7 @@ impl<'c> Database<'c> {
             .into_iter()
             .filter(|name| present.contains(format!("{base}{name}").as_str()))
             .collect();
-        let requirement_files = requirement_files(definition, files, &base)?;
+        let requirement_files = requirement_files(requirements, files, &base)?;
         // The subject is the project: its manifest, a lockfile or its requirements files. Its anchor is whichever of
         // them this revision has, else the manifest, so a revision without the project (before it was added) is absent
         // and has no packages, and one lockfile's absence beside another's isn't a missing input.
@@ -165,7 +174,7 @@ impl<'c> Database<'c> {
             }),
             None => None,
         };
-        self.manager = manager(definition, manifest.as_ref(), &lockfiles, !requirement_files.is_empty())?;
+        self.manager = crate::manager(manager, manifest.as_ref(), &lockfiles, !requirement_files.is_empty())?;
         self.projects = projects(cx, files, &base, manifest.as_ref())?;
         (self.base, self.manifest, self.requirement_files) = (base, manifest, requirement_files);
         Ok(())
@@ -267,9 +276,11 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`]. Its entities and
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`]. Its entities and
 /// relationships are sorted by ID.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -281,12 +292,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(extraction("graph/v0", database.entities, database.relationships, metadata))
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// The package manager whose files are read.
@@ -323,17 +332,13 @@ impl Manager {
     }
 }
 
-/// The manager whose files are read: `inputs.manager`; the one lockfile
+/// The manager whose files are read: `requested` ([`Options::manager`]); the one lockfile
 /// present; of several, the one whose `[tool.<manager>]` table the root
 /// manifest has; requirements files; else, without a lockfile, the manager the
 /// manifest configures, if any.
-pub fn manager(definition: &Value, manifest: Option<&Manifest>, lockfiles: &[&str], requirements: bool) -> Result<Option<Manager>> {
-    if definition["inputs"].get("manager").is_some() {
-        let name = input(definition, "manager", None)?;
-        return match Manager::ALL.into_iter().find(|m| m.name() == name) {
-            Some(manager) => Ok(Some(manager)),
-            None => bail!("inputs.manager must be uv, poetry, pdm or requirements, not {name}"),
-        };
+pub fn manager(requested: Option<Manager>, manifest: Option<&Manifest>, lockfiles: &[&str], requirements: bool) -> Result<Option<Manager>> {
+    if let Some(manager) = requested {
+        return Ok(Some(manager));
     }
     let configured = |manager: Manager| manifest.is_some_and(|m| m.document["tool"].get(manager.name()).is_some());
     let locked: Vec<Manager> = Manager::ALL
@@ -360,13 +365,14 @@ pub fn manager(definition: &Value, manifest: Option<&Manifest>, lockfiles: &[&st
     Ok([Manager::Uv, Manager::Poetry, Manager::Pdm].into_iter().find(|m| configured(*m)))
 }
 
-/// `inputs.requirements` (relative to the root), else the root's
+/// The requirements files `requested` names ([`Options::requirements`], globs relative to the root), else the root's
 /// `requirements*.txt` and `requirements/*.txt`, `requirements.txt` first.
-pub fn requirement_files(definition: &Value, files: &[String], base: &str) -> Result<Vec<String>> {
-    if let Some(value) = definition["inputs"].get("requirements") {
+pub fn requirement_files(requested: Option<&[String]>, files: &[String], base: &str) -> Result<Vec<String>> {
+    if let Some(requested) = requested {
+        options::check_requirements(requested)?;
         let mut selected = vec![];
-        for name in strings(value, "inputs.requirements")? {
-            let pattern = glob(&format!("{base}{}", repository_path(&name)?))?;
+        for name in requested {
+            let pattern = glob(&format!("{base}{}", repository_path(name)?))?;
             selected.extend(files.iter().filter(|file| pattern.is_match(file)).cloned());
         }
         selected.dedup();

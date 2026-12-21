@@ -109,7 +109,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_terraform_plan::main(defaults().after(STAGE_GRAPH, [owners]))
+    projections_extractor_terraform_plan::main(|options| defaults(options).after(STAGE_GRAPH, [owners]))
 }
 ```
 

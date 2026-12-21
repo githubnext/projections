@@ -28,6 +28,8 @@ impl Runner {
             BTreeMap::new(),
         ) {
             Err(error) if asks_to_read_apart(&error) => {
+                // Its failure is never shown: the run again is the one that counts.
+                super::failure_log::forget(&error);
                 let apart = BTreeMap::from([(projections_extractor_sdk::apart::READ_APART.to_owned(), "1".to_owned())]);
                 self.run_attempt(definition, argv, request, super::extract::Site { root, program, running }, apart)
                     .map_err(|error| apart_advice(definition, error))
@@ -80,6 +82,7 @@ mod tests {
                 timed_out: false,
                 overflow: None,
                 runner_git: false,
+                log: None,
             })
             .context("Extractor typescript-public-api failed")
         };
@@ -106,6 +109,7 @@ mod tests {
             timed_out: true,
             overflow: None,
             runner_git: false,
+            log: None,
         };
         let error = super::apart_advice(&definition, failure.into());
         // As an extraction's diagnostic: the runner's timeout, the fresh budget and the part, never a progress line.
@@ -132,6 +136,7 @@ mod tests {
             timed_out: false,
             overflow: None,
             runner_git: false,
+            log: None,
         };
         let failed = anyhow::Error::from(failed);
         assert_eq!(super::super::diagnostics::detail(&failed), "Error: Cannot find module 'typescript'");

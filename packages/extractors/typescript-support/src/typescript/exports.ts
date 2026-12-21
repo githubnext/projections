@@ -71,22 +71,27 @@ export interface Exported {
   readonly name: string
   /** The declaration it resolves to, if any. */
   readonly declaration: ts.Declaration | undefined
+  /** Whether the entry point exports it only as a type, giving it a distinct surface from a runtime export. */
+  readonly typeOnly?: boolean
 }
 
 /**
  * Which entry reports each declaration a wildcard subpath (`./*`) reaches, among `exports`. A package exposing every
- * module reaches a declaration through each module that re-exports it, but it is the package's API once: under a
- * subpath of its own when one of `exports` exports it, else under the wildcard subpath of the module declaring it, else
- * under the first that re-exports it. Declarations are compared within a package.
+ * module reaches a declaration through each module that re-exports it, but each distinct surface (runtime vs type-only)
+ * is the package's API once: under a subpath of its own when one of `exports` exports that surface, else under the
+ * wildcard subpath of the module declaring it, else under the first that re-exports it. Declarations are compared
+ * within a package.
  */
-export function wildcardReporters(exports: readonly Exported[]): (entry: Entry, name: string, declaration: ts.Declaration) => boolean {
-  const key = (entry: Entry, declaration: ts.Declaration): string =>
-    `${entry.pkg.name}\0${declaration.getSourceFile().fileName}\0${declaration.pos}`
+export function wildcardReporters(
+  exports: readonly Exported[],
+): (entry: Entry, name: string, declaration: ts.Declaration, typeOnly?: boolean) => boolean {
+  const key = (entry: Entry, declaration: ts.Declaration, typeOnly?: boolean): string =>
+    `${entry.pkg.name}\0${declaration.getSourceFile().fileName}\0${declaration.pos}\0${typeOnly ? 'type' : 'value'}`
   const fixed = new Set<string>()
   const reporters = new Map<string, {entry: Entry; name: string}>()
-  for (const {entry, name, declaration} of exports) {
+  for (const {entry, name, declaration, typeOnly} of exports) {
     if (!declaration) continue
-    const found = key(entry, declaration)
+    const found = key(entry, declaration, typeOnly)
     if (!entry.wildcard) {
       fixed.add(found)
       continue
@@ -95,9 +100,9 @@ export function wildcardReporters(exports: readonly Exported[]): (entry: Entry, 
     const current = reporters.get(found)
     if (!current || (declaring(entry) && !declaring(current.entry))) reporters.set(found, {entry, name})
   }
-  return (entry, name, declaration) => {
+  return (entry, name, declaration, typeOnly) => {
     if (!entry.wildcard) return true
-    const found = key(entry, declaration)
+    const found = key(entry, declaration, typeOnly)
     const reporter = reporters.get(found)
     return !fixed.has(found) && reporter?.entry === entry && reporter.name === name
   }

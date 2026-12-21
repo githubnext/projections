@@ -39,6 +39,8 @@ export interface Export {
   readonly symbol: ts.Symbol | undefined
   /** Its declaration, the one its signature is read from. */
   readonly declaration: ts.Declaration | undefined
+  /** Whether the entry point exports it only as a type (`export type`), omitting its runtime value binding. */
+  readonly typeOnly?: boolean
   /**
    * Whether this entry reports it: a declaration a wildcard subpath (`./*`) reaches is reported once, under a subpath
    * of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first

@@ -10,7 +10,7 @@ can encode its own conventions on top of it rather than fork it. The built-in is
 this crate's default composition:
 
 ```rust
-projections_extractor_tetragon::extract(cx, projections_extractor_tetragon::defaults())
+projections_extractor_tetragon::extract(cx, projections_extractor_tetragon::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_tetragon::main(defaults().after(STAGE_POLICIES, [owners()]))
+    projections_extractor_tetragon::main(|options| defaults(options).after(STAGE_POLICIES, [owners()]))
 }
 ```
 
@@ -33,7 +33,7 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 
 ## The core
 
-- `sources(root, files, definition, cx)` finds the manifests to read: an already
+- `sources(root, files, selection, cx)` finds the manifests to read: an already
   rendered file, a chart or kustomization rendered with the user's own `helm` or
   `kustomize` (with trust), or the YAML files the globs select that mention
   `TracingPolicy`. Each is a `Source` with its `label`, `text` and whether a
@@ -66,7 +66,7 @@ of its own (`team:`), so it never collides with the built-in's.
 A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the `namespace`, the `sources` and whether the policy set is
 `present`, the `crds`, the `model`, the sources `read`, the `workload_kinds`,
-and more `metadata`. `defaults()` is, in order:
+and more `metadata`. `defaults(options)` is, in order:
 
 | Stage                         | What it does                                                                                                 |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -76,6 +76,15 @@ and more `metadata`. `defaults()` is, in order:
 | `tetragon-policies/agent`     | Adds the agent from `inputs.agentValuesPath`, and the policies its settings stop.                            |
 | `tetragon-policies/kernels`   | Adds the kernel profiles from `inputs.kernelProfilesPath`, and what in the policies they can't load.         |
 | `tetragon-policies/workloads` | Adds the workloads of `workload_kinds` that `inputs.workloadPaths` selects, and which policies cover them.   |
+
+Each stage has a factory that makes it: `sources_stage(sources)`, `crds(paths)`,
+`policies(namespace)`, `agent_stage(path)`, `kernels_stage(path)` and
+`workloads_stage(patterns, namespace)`. `defaults(options)` builds the pipeline
+from them, giving each stage its part of `Options` (the policies and workloads
+stages both take the namespace), which `options(definition)` reads once from the
+definition's inputs; no stage reads the inputs while it runs. Each stage,
+`sources` and `matching` check what they're given as the inputs are, before
+anything runs.
 
 An absent policy set gains no deployment facts. Compose with `before`, `after`,
 `replace` and `without`, by stage name. A composition that names a stage it
@@ -117,8 +126,9 @@ fn microservices() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    let pipeline = defaults().after(STAGE_POLICIES, [owners()]).before(STAGE_WORKLOADS, [microservices()]);
-    projections_extractor_tetragon::main(pipeline)
+    projections_extractor_tetragon::main(|options| {
+        defaults(options).after(STAGE_POLICIES, [owners()]).before(STAGE_WORKLOADS, [microservices()])
+    })
 }
 ```
 

@@ -78,6 +78,8 @@ pub struct Context {
     helpers: Box<Helpers>,
     comparisons: Option<Box<Comparisons>>,
     diagnostics: Mutex<String>,
+    /// The diagnostics kept whole ([`Context::diagnose_whole`]).
+    whole: Mutex<String>,
     /// What it reported with [`Context::warn`], or a tool it ran reported, in order.
     warnings: crate::report::Warnings,
     missing: Mutex<BTreeSet<String>>,
@@ -194,6 +196,7 @@ impl Context {
             helpers: Box::new(|| Ok(None)),
             comparisons: None,
             diagnostics: Mutex::default(),
+            whole: Mutex::default(),
             warnings: crate::report::Warnings::default(),
             missing: Mutex::default(),
             subject: Mutex::default(),
@@ -637,9 +640,28 @@ impl Context {
         }
     }
 
-    /// The diagnostics recorded so far: their last 32 KiB.
+    /// Adds text to the diagnostics written to stderr when the extractor finishes, whole, without the credentials of
+    /// its URLs: for what a failure says is in the run's log, such as all a failed helper wrote, which
+    /// [`Context::diagnose`] would cut to the end of the diagnostics. It comes before the rest of the diagnostics, in
+    /// the order it was added. Its size is what its writer kept, such as a tool's stderr as [`Context::run`] keeps it
+    /// ([`crate::MAX_STDERR`]); the runner keeps the last 1 MiB of an extractor's stderr.
+    pub fn diagnose_whole(&self, text: &str) {
+        if text.is_empty() {
+            return;
+        }
+        let text = crate::redaction::without_credentials(text);
+        let mut whole = self.whole.lock().expect("diagnostics lock");
+        whole.push_str(&text);
+        if !text.ends_with('\n') {
+            whole.push('\n');
+        }
+    }
+
+    /// The diagnostics recorded so far: those kept whole ([`Context::diagnose_whole`]), then the last 32 KiB of the
+    /// rest ([`Context::diagnose`]).
     pub fn diagnostics(&self) -> String {
-        self.diagnostics.lock().expect("diagnostics lock").clone()
+        let whole = self.whole.lock().expect("diagnostics lock").clone();
+        whole + &self.diagnostics.lock().expect("diagnostics lock")
     }
 }
 

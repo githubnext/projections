@@ -853,6 +853,16 @@ revision without the snapshot (before it was added) has an empty schema, and
 the snapshot is recorded as a missing input that makes the subject absent
 (`crate::Context::subject_exists`).
 
+### `pre_exported_snapshot`
+
+```rust
+pub fn pre_exported_snapshot(cx: &Context, filename: &str) -> Result<Value>
+```
+
+Reads the snapshot `filename` names as a pre-exported `database/v0` extraction, as `pre_exported_schema` reads
+`inputs.snapshot`: for a library whose typed options name the snapshot. `filename` must be a nonempty string
+without NULs, as `inputs.snapshot` must.
+
 ### `project_path`
 
 ```rust
@@ -1197,6 +1207,14 @@ pub fn constraint(id: &str, label: &str, data: &ConstraintData) -> Entity
 
 A `constraint` entity, its `data` the record given.
 
+### `schema::database::enum`
+
+```rust
+pub fn enum(id: &str, label: &str, data: &TableData) -> Entity
+```
+
+A `enum` entity, its `data` the record given.
+
 ### `schema::database::foreign_key`
 
 ```rust
@@ -1220,6 +1238,22 @@ pub fn relation(id: &str, from: &str, to: &str, data: &ForeignKeyData) -> Relati
 ```
 
 A `relation` relationship, its `data` the record given.
+
+### `schema::database::table`
+
+```rust
+pub fn table(id: &str, label: &str, data: &TableData) -> Entity
+```
+
+A `table` entity, its `data` the record given.
+
+### `schema::database::view`
+
+```rust
+pub fn view(id: &str, label: &str, data: &TableData) -> Entity
+```
+
+A `view` entity, its `data` the record given.
 
 ### `serve`
 
@@ -1780,11 +1814,15 @@ pub mod database
 | `ColumnData` | `pub struct ColumnData { .. }` | What an entity's `data` holds when its kind is `column`. |
 | `constraint` | `pub fn constraint(id: &str, label: &str, data: &ConstraintData) -> Entity` | A `constraint` entity, its `data` the record given. |
 | `ConstraintData` | `pub struct ConstraintData { .. }` | What an entity's `data` holds when its kind is `constraint`. |
+| `enum` | `pub fn enum(id: &str, label: &str, data: &TableData) -> Entity` | A `enum` entity, its `data` the record given. |
 | `foreign_key` | `pub fn foreign_key(id: &str, from: &str, to: &str, data: &ForeignKeyData) -> Relationship` | A `foreign-key` relationship, its `data` the record given. |
 | `ForeignKeyData` | `pub struct ForeignKeyData { .. }` | What a relationship's `data` holds when its kind is `foreign-key`, `relation`. |
 | `primary_key` | `pub fn primary_key(id: &str, label: &str, data: &PrimaryKeyData) -> Entity` | A `primary-key` entity, its `data` the record given. |
 | `PrimaryKeyData` | `pub struct PrimaryKeyData { .. }` | What an entity's `data` holds when its kind is `primary-key`. |
 | `relation` | `pub fn relation(id: &str, from: &str, to: &str, data: &ForeignKeyData) -> Relationship` | A `relation` relationship, its `data` the record given. |
+| `table` | `pub fn table(id: &str, label: &str, data: &TableData) -> Entity` | A `table` entity, its `data` the record given. |
+| `TableData` | `pub struct TableData { .. }` | What an entity's `data` holds when its kind is `table`, `view`, `enum`. |
+| `view` | `pub fn view(id: &str, label: &str, data: &TableData) -> Entity` | A `view` entity, its `data` the record given. |
 
 ### `token_estimators`
 
@@ -1909,7 +1947,8 @@ same whoever starts it.
 | `compare` | `pub fn compare(&self, request: &ComparisonRequest<'_>) -> Result<Value>` | The comparison of two extractions (normalized, of one domain schema) by the default comparator or a comparator file, validated against them: for an extractor whose data includes comparisons, such as fixture scenarios. The runner computes it in the same sandbox as any comparison, so it runs no repository code and needs no trust. Only runners that provide the service (the `projections` CLI, for its built-in extractors) can; others fail with an error saying so. |
 | `definition` | `pub fn definition(&self) -> &Value` | The projection definition. |
 | `diagnose` | `pub fn diagnose(&self, text: &str)` | Adds text to the diagnostics written to stderr when the extractor finishes, without the credentials of its URLs: removed before the diagnostics are cut to their end, which could keep a password without the `scheme://` that marks it as one. |
-| `diagnostics` | `pub fn diagnostics(&self) -> String` | The diagnostics recorded so far: their last 32 KiB. |
+| `diagnose_whole` | `pub fn diagnose_whole(&self, text: &str)` | Adds text to the diagnostics written to stderr when the extractor finishes, whole, without the credentials of its URLs: for what a failure says is in the run's log, such as all a failed helper wrote, which `Context::diagnose` would cut to the end of the diagnostics. It comes before the rest of the diagnostics, in the order it was added. Its size is what its writer kept, such as a tool's stderr as `Context::run` keeps it (`crate::MAX_STDERR`); the runner keeps the last 1 MiB of an extractor's stderr. |
+| `diagnostics` | `pub fn diagnostics(&self) -> String` | The diagnostics recorded so far: those kept whole (`Context::diagnose_whole`), then the last 32 KiB of the rest (`Context::diagnose`). |
 | `directory` | `pub fn directory(&self) -> Option<&Path>` | The project's directory, or `None` when the revision is read from Git objects. |
 | `entry` | `pub fn entry(&self, relative: &str) -> Result<FileEntry>` | One of the revision's files: whether it is a symlink, and its size. |
 | `environment` | `pub fn environment(&self, names: &[String]) -> BTreeMap<String, String>` | The base tool environment (a UTF-8 locale, UTC, `PATH`, `SystemRoot`, the temporary directory the runner gives the extractor in `TMPDIR`, `TMP` and `TEMP`, and on Windows the machine's locations and the user folders' stand-ins in `crate::WINDOWS_BASE`) plus each of `names` this process received. |
@@ -2546,6 +2585,19 @@ What an entity's `data` holds when its kind is `primary-key`.
 |---|---|---|
 | `columns` | `pub columns: Option<Vec<String>>` | The key columns, by label. |
 | `table` | `pub table: Option<String>` | The keyed table's label, when no relationship connects them. |
+| `unknown` | `pub unknown: Map<String, Value>` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
+
+### `schema::database::TableData`
+
+```rust
+pub struct TableData { .. }
+```
+
+What an entity's `data` holds when its kind is `table`, `view`, `enum`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `namespace` | `pub namespace: Option<Option<String>>` | The database namespace the item is in: its schema, such as PostgreSQL's `billing`, or what the database calls it (a catalog-qualified `sales.billing`, a MySQL database). Null or absent when the item is in the default one, or it's unknown. |
 | `unknown` | `pub unknown: Map<String, Value>` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
 
 ### `schema::Entity`

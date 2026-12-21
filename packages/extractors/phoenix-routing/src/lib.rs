@@ -7,9 +7,11 @@
 //! `mix phx.routes` prints, each with the pipelines it goes through. Anything that needs the compiled application
 //! (another library's route macros, computed arguments) is listed as unresolved rather than guessed.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Routing`]: [`STAGE_FILES`] finds and reads
-//! each router file, [`STAGE_EVALUATE`] evaluates its router modules with the router [`Dsl`] and [`STAGE_ENTITIES`] draws
-//! their routes. A team's routing macros are macros of its own in that DSL ([`Dsl::define`], built from
+//! The built-in is [`defaults`], a composition of named stages over a [`Routing`], each made by its factory: [`files`]
+//! ([`STAGE_FILES`]) finds and reads each router file ([`Options::router`]), [`evaluate`] ([`STAGE_EVALUATE`])
+//! evaluates its router modules with the router [`Dsl`] and [`entities_stage`] ([`STAGE_ENTITIES`]) draws their routes.
+//! The definition's inputs are read once, into [`Options`], and a stage gets its part when it's made. A team's routing
+//! macros are macros of its own in that DSL ([`Dsl::define`], built from
 //! [`Evaluator::expand`], [`Evaluator::scope`] and the other macros' evaluations), defined by a stage before
 //! [`STAGE_EVALUATE`]; [`main`] runs a composition as an extractor.
 //!
@@ -30,24 +32,26 @@
 //!         );
 //!         Ok(())
 //!     });
-//!     projections_extractor_phoenix_routing::main(defaults().before(STAGE_EVALUATE, [macros]))
+//!     projections_extractor_phoenix_routing::main(|options| defaults(options).before(STAGE_EVALUATE, [macros]))
 //! }
 //! ```
 
 mod build;
+mod options;
 pub mod pipeline;
 mod router;
 
 pub use build::{entities, signature};
-pub use pipeline::{Routings, STAGE_ENTITIES, STAGE_EVALUATE, STAGE_FILES, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{Routings, STAGE_ENTITIES, STAGE_EVALUATE, STAGE_FILES, Stage, defaults, entities_stage, evaluate, files};
 pub use projections_extractor_elixir_support::{Arg, Block, Call, Expr, Kind, parse};
 pub use router::{
     Dsl, Evaluator, Invocation, LiveSession, Macro, Pipeline, Route, Router, Scope, Target, Unresolved, resource_name, routers,
     routers_with, underscore,
 };
 
-use anyhow::{Result, bail, ensure};
-use projections_extractor_sdk::{Context, strings};
+use anyhow::{Result, bail};
+use projections_extractor_sdk::Context;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -173,12 +177,15 @@ impl<'c> Routing<'c> {
         }
     }
 
-    /// The router files to read: those `inputs.router` selects that the revision has, or every application's.
-    fn router_files(&self) -> Result<Vec<String>> {
-        let (cx, definition) = (self.cx, self.cx.definition());
-        let selected = match definition["inputs"].get("router") {
-            Some(Value::String(path)) => vec![path.clone()],
-            Some(value) => strings(value, "inputs.router")?,
+    /// The router files to read: those `router` selects ([`Options::router`]) that the revision has, or every
+    /// application's.
+    fn router_files(&self, router: Option<&[String]>) -> Result<Vec<String>> {
+        let cx = self.cx;
+        let selected = match router {
+            Some(selected) => {
+                options::check_router(selected)?;
+                selected.to_vec()
+            }
             None => {
                 let found: Vec<String> = cx.files()?.iter().filter(|f| !ignored(f) && discovered(f)).cloned().collect();
                 // A revision without any (before the application was added) has no routes.
@@ -186,7 +193,6 @@ impl<'c> Routing<'c> {
                 return Ok(found);
             }
         };
-        ensure!(!selected.is_empty(), "inputs.router must name at least one router file");
         let mut present = Vec::new();
         for path in selected {
             // A revision before the router existed has no routes.
@@ -197,9 +203,10 @@ impl<'c> Routing<'c> {
         Ok(present)
     }
 
-    /// The files stage: each router file and its source.
-    pub fn read_files(&mut self) -> Result<()> {
-        for path in self.router_files()? {
+    /// The files stage: each router file `router` selects ([`Options::router`]), or every application's, and its
+    /// source.
+    pub fn read_files(&mut self, router: Option<&[String]>) -> Result<()> {
+        for path in self.router_files(router)? {
             let source = self.cx.read_source(&path)?;
             self.files.push(RouterFile { path, source });
         }
@@ -265,8 +272,10 @@ impl<'c> Routing<'c> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: pipeline::Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> pipeline::Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut routing = Routing::new(cx);
     for stage in &pipeline.0 {
@@ -275,12 +284,10 @@ pub fn extract(cx: &Context, pipeline: pipeline::Pipeline) -> Result<Value> {
     Ok(routing.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: pipeline::Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> pipeline::Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

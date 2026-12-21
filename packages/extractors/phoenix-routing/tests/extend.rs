@@ -2,7 +2,7 @@
 //! the built-in's default composition, through the public library alone, without changing the built-in. Its macros
 //! are the example the README's "Extending" section shows.
 
-use projections_extractor_phoenix_routing::{Macro, STAGE_EVALUATE, Stage, arguments, defaults, extract, pipeline::Pipeline};
+use projections_extractor_phoenix_routing::{Macro, Options, STAGE_EVALUATE, Stage, arguments, defaults, extract, pipeline::Pipeline};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -64,18 +64,18 @@ fn macros() -> Stage {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().before(STAGE_EVALUATE, [macros()])
+fn compose(options: &Options) -> Pipeline {
+    defaults(options).before(STAGE_EVALUATE, [macros()])
 }
 
 /// The entities `pipeline` draw of an application whose router is `ROUTER`, by ID.
-fn entities(pipeline: Pipeline) -> Map<String, Value> {
+fn entities(compose: impl FnOnce(&Options) -> Pipeline) -> Map<String, Value> {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir_all(root.path().join("lib/shop_web")).unwrap();
     fs::write(root.path().join("lib/shop_web/router.ex"), ROUTER).unwrap();
     let definition = json!({"id": "routes", "extractor": "phoenix-routes", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    let extraction = testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap();
+    let extraction = testing::extract(&cx, |cx| extract(cx, compose)).unwrap();
     extraction["entities"]
         .as_array()
         .unwrap()
@@ -86,8 +86,8 @@ fn entities(pipeline: Pipeline) -> Map<String, Value> {
 
 #[test]
 fn a_teams_routing_macros_compose_on_the_default() {
-    let built_in = entities(defaults());
-    let extended = entities(compose());
+    let built_in = entities(defaults);
+    let extended = entities(compose);
 
     // The built-in can't know the macros: the health check is unresolved, and the admin scope's routes are listed
     // under it as a condition, at the wrong path.
@@ -125,7 +125,9 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "routes", "extractor": "phoenix-routes", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, defaults().after("routes", [macros()])).unwrap_err().to_string();
+    let error = extract(&cx, |options| defaults(options).after("routes", [macros()]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage after `routes`")
             && error.contains("phoenix-routes/files, phoenix-routes/evaluate, phoenix-routes/entities"),
@@ -138,15 +140,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "routes", "extractor": "phoenix-routes", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(
-        &cx,
-        defaults()
+    let error = extract(&cx, |options| {
+        defaults(options)
             .before(
                 "phoenix-routes/files",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("routes", [macros()]),
-    )
+            .after("routes", [macros()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage after `routes`, which it doesn't have"), "{error}");
@@ -154,17 +155,17 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
-    let composition = || {
-        defaults()
+    let composition = |options: &Options| {
+        defaults(options)
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
-    let checked = format!("{:#}", composition().check().unwrap_err());
+    let checked = format!("{:#}", composition(&Options::default()).check().unwrap_err());
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "routes", "extractor": "phoenix-routes", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, composition()).unwrap_err().to_string();
+    let error = extract(&cx, composition).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");

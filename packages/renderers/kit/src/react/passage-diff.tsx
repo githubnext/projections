@@ -2,7 +2,15 @@
 // `passageDiff`, its light edits drawn word by word, each edit compared on its own (`proseDiffPieces`), and its rewrites
 // as the old sentences, then the new ones.
 import {Fragment, useMemo} from 'react'
-import {changedValue, contextAttribute, keyed, passageDiff, type PassageDiffResult} from '@githubnext/projections-renderer-sdk/presentation'
+import {
+  changedValue,
+  contextAttribute,
+  keyed,
+  passageDiff,
+  type PassageDiffOptions,
+  type PassageDiffResult,
+  type SentenceSplitter,
+} from '@githubnext/projections-renderer-sdk/presentation'
 import {Prose} from './components.js'
 import {proseDiffPieces, type ProseDiffResult, type ProsePiece} from '../diff/prose-diff.js'
 import {DrawnProseDiff} from './prose-diff.js'
@@ -121,9 +129,10 @@ function DrawnSegment({segment, marks}: {segment: Segment; marks: Marks}) {
  * reads with its context word by word, the edit compared on its own so its context is never marked
  * (`proseDiffPieces`); a rewrite, where under half of the words survive, as the old sentences struck through, then the
  * new ones, rather than interleaved. Everything runs inline, one space apart, with no line break the passage doesn't
- * have. A sentence never ends inside inline code. A held pane draws its own revision's sentences in the same
- * paragraph. Without `before`, or when nothing changed, it is the passage as `Prose`. For a short passage, where every
- * sentence fits, use `ProseDiff`.
+ * have. A sentence never ends inside inline code; `sentenceSplitter` splits sentences your own way (the SDK's
+ * `SentenceSplitter`, such as your own import of `parse-english`). A held pane draws its own revision's sentences in
+ * the same paragraph. Without `before`, or when nothing changed, it is the passage as `Prose`. For a short passage,
+ * where every sentence fits, use `ProseDiff`.
  */
 export function PassageDiff({
   before,
@@ -131,6 +140,7 @@ export function PassageDiff({
   context,
   emphasis,
   paint = true,
+  sentenceSplitter,
 }: {
   before?: string | undefined
   after: string
@@ -139,12 +149,21 @@ export function PassageDiff({
   emphasis?: number
   /** Paints the changed words in their hues (the default); `false` marks them by their strike and words alone. */
   paint?: boolean
+  /**
+   * Splits the passages into sentences in place of the SDK's own rules (`SentenceSplitter`). Declare it once, at module
+   * level, so the passages aren't compared again on every render.
+   */
+  sentenceSplitter?: SentenceSplitter | undefined
 }) {
   const drawn = useMemo(() => {
     if (before === undefined || before === after) return undefined
-    const diff = passageDiff(before, after, context === undefined ? {} : {context})
+    const options: PassageDiffOptions = {
+      ...(context === undefined ? {} : {context}),
+      ...(sentenceSplitter === undefined ? {} : {sentenceSplitter}),
+    }
+    const diff = passageDiff(before, after, options)
     return diff.hunks.length ? segments(diff) : undefined
-  }, [before, after, context])
+  }, [before, after, context, sentenceSplitter])
   if (!drawn) return <Prose>{after}</Prose>
   const marks: Marks = {paint, ...(emphasis !== undefined ? {emphasis} : {})}
   return (

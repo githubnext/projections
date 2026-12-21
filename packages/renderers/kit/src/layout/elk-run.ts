@@ -20,8 +20,13 @@ const boundaryPadding = '[top=52,left=24,bottom=24,right=24]'
  * reshapes ELK's hierarchical layout instead, so there `alignRowTops` brings each layer's cards to its top afterwards.
  */
 function layerAlignment(direction: string, grouped: boolean): LayoutOptions {
-  if (direction === 'RIGHT') return {'elk.alignment': 'LEFT'}
-  return grouped ? {} : {'elk.alignment': 'TOP'}
+  if (direction === 'RIGHT') {
+    return {'elk.alignment': 'LEFT'}
+  } else if (grouped) {
+    return {}
+  } else {
+    return {'elk.alignment': 'TOP'}
+  }
 }
 
 /**

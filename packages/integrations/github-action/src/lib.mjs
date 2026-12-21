@@ -13,6 +13,7 @@ import {
   writerProfile,
 } from './artifact.mjs'
 import {explainMaxWidth, maxWidthArguments} from './max-width.mjs'
+import {packRenderer} from './renderers.mjs'
 import {extractionPresence, extractionSize} from './presence.mjs'
 import {proseSpans} from './prose.mjs'
 import {shortened} from './shortened.mjs'
@@ -131,6 +132,7 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
   const files = new Map()
   const projections = []
   const comparators = new Map()
+  const renderers = new Map()
   let project
   // A pinned older CLI has no comparator bytes in its batch. Keep its whole artifact on the previous layout.
   const legacy = batch.results.some(
@@ -170,6 +172,7 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
       comparators.set(path, {path, sha256: digest, bytes: contents.length})
       reference.comparator = path
     }
+    if (!legacy && item.renderer) reference.renderer = packRenderer(item.renderer, renderers, files, diagnostics)
     const path = artifactPath(id, 'extraction')
     place(files, path, bytes)
     const verification = withVerification(id, item, (file, contents) => place(files, file, contents))
@@ -178,7 +181,12 @@ export function splitBatch(parsed, {subject, repository, run, cli, action, trust
   const manifest = {
     format: 'projections.artifact',
     version: legacy ? 1 : artifactVersion,
-    ...(!legacy && {comparators: [...comparators.values()], ...(project && {project})}),
+    ...(!legacy && {
+      comparators: [...comparators.values()],
+      ...(project && {project}),
+      runtimes: [],
+      renderers: [...renderers.values()],
+    }),
     protocolVersion: 0,
     producer: {cli: truncate(cli, 100), ...(action ? {action: truncate(action, 200)} : {})},
     repository: {provider: 'github', id: repository.id, owner: repository.owner, name: repository.name},
@@ -474,10 +482,19 @@ export function predatesPlainPrArtifact(result) {
 }
 
 /**
- * Whether a CLI run refused an option a newer CLI takes, `--theme light,dark`, `--apng` or `--no-pr-artifact-art`,
- * before doing anything.
+ * Whether a CLI run refused `--renderer-bundle`, as a CLI from before custom renderers in pull requests does; the
+ * built-in renderer draws in its place (see the compare command's `show`).
  */
-export const refusedOption = result => predatesBothThemes(result) || predatesAnimation(result) || predatesPlainPrArtifact(result)
+export function predatesRendererBundle(result) {
+  return result.status === 2 && /unexpected argument '--renderer-bundle'/u.test(String(result.stderr ?? ''))
+}
+
+/**
+ * Whether a CLI run refused an option a newer CLI takes, `--theme light,dark`, `--apng`, `--no-pr-artifact-art` or
+ * `--renderer-bundle`, before doing anything.
+ */
+export const refusedOption = result =>
+  predatesBothThemes(result) || predatesAnimation(result) || predatesPlainPrArtifact(result) || predatesRendererBundle(result)
 
 /** Whether a CLI run refused `--theme light,dark`, as a CLI from before it does (see `drawThemes`). */
 export function predatesBothThemes(result) {

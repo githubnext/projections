@@ -438,7 +438,9 @@
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "namespace": "audit"
+      },
       "evidence": [
         {
           "kind": "sql-schema",

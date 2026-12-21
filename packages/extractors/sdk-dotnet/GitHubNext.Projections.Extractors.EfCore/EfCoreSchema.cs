@@ -48,17 +48,25 @@ public static class EfCoreSchema
     /// <summary>The ID namespaces of the built-in's own items: an extension draws in a namespace of its own.</summary>
     public static IReadOnlyList<string> Reserved { get; } = ["table", "edge"];
 
-    /// <summary>Draws each table of the model: labelled <c>schema.name</c>, or its name without a schema.</summary>
+    /// <summary>
+    /// Draws each table of the model: labelled <c>schema.name</c>, or its name without a schema, and with a schema in
+    /// it as its <c>namespace</c>.
+    /// </summary>
     public static Stage<SchemaContext> Tables() => new(StageTables, context =>
     {
         foreach (var table in context.Model.Tables)
         {
-            context.Add(table.Id, "table", table.Schema is null ? table.Name : $"{table.Schema}.{table.Name}", new JsonObject
+            var data = new JsonObject
             {
                 ["name"] = table.Name,
                 ["schema"] = table.Schema,
                 ["comment"] = table.Comment,
-            });
+            };
+            if (table.Schema is not null)
+            {
+                data["namespace"] = table.Schema;
+            }
+            context.Add(table.Id, "table", table.Schema is null ? table.Name : $"{table.Schema}.{table.Name}", data);
         }
     });
 

@@ -36,29 +36,36 @@ teams whose schema is SQL rather than an ORM's models.
   directories ordered and read as migrations; else the `.sql` files of its one
   SSDT project (a `.sqlproj`'s directory, by path, without `bin/`, `obj/` and
   pre- and post-deployment scripts); else its one `migrations` or `migration`
-  directory with SQL files in it; else its one `schema.sql`. A sqlc
-  configuration with more than one schema is an error that asks you to choose.
-  Test, fixture and vendored directories are left out, and more than one
-  candidate is an error that asks you to choose.
+  directory with SQL files in it (or `schema.sql` beside a `reylo.lock` when
+  every SQL file in that directory is a Reylo migration and `layout` is unset or
+  `reylo`); else its one `schema.sql`. A sqlc configuration with more than one
+  schema is an error that asks you to choose. Test, fixture and vendored
+  directories are left out, and more than one candidate is an error that asks
+  you to choose.
 
 It's files-only (`access: files`): it reads the SQL and never runs it, connects
 to a database or runs the migration tool, so it needs no trust.
 
 ## Migration layouts
 
-| Layout           | Files and order                                                                                                                                                       |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `flyway`         | `V<version>__<name>.sql` by version (`1.10` after `1.9`), then repeatable `R__<name>.sql` by name; from the latest `B<version>__` baseline; `U` undo files don't run. |
-| `golang-migrate` | `<version>_<name>.up.sql` by version; `.down.sql` files don't run.                                                                                                    |
-| `dbmate`         | `<version>_<name>.sql` by version, each its `-- migrate:up` section.                                                                                                  |
-| `goose`          | `<version>_<name>.sql` by version, each its `-- +goose Up` section; Go migrations are listed, not run.                                                                |
-| `liquibase`      | Formatted SQL changelogs (`--liquibase formatted sql`) by path, as `includeAll` runs them.                                                                            |
-| `atlas`          | A directory with `atlas.sum`, its `<version>_<name>.sql` files by version.                                                                                            |
-| `dbup`           | DbUp's `Script<number> - <name>.sql` scripts, by file name.                                                                                                           |
-| `numbered`       | Files with a leading number by it, then the others by name.                                                                                                           |
+| Layout           | Files and order                                                                                                                                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `flyway`         | `V<version>__<name>.sql` by version (`1.10` after `1.9`), then repeatable `R__<name>.sql` by name; from the latest `B<version>__` baseline; `U` undo files don't run.                                                                             |
+| `golang-migrate` | `<version>_<name>.up.sql` by version; `.down.sql` files don't run.                                                                                                                                                                                |
+| `dbmate`         | `<version>_<name>.sql` by version, each its `-- migrate:up` section.                                                                                                                                                                              |
+| `goose`          | `<version>_<name>.sql` by version, each its `-- +goose Up` section; Go migrations are listed, not run.                                                                                                                                            |
+| `liquibase`      | Formatted SQL changelogs (`--liquibase formatted sql`) by path, as `includeAll` runs them.                                                                                                                                                        |
+| `atlas`          | A directory with `atlas.sum`, its `<version>_<name>.sql` files by version.                                                                                                                                                                        |
+| `dbup`           | DbUp's `Script<number> - <name>.sql` scripts, by file name.                                                                                                                                                                                       |
+| `reylo`          | Reylo Migrate's `init.sql` and `<yyyymmddhhmmss>_<name>.sql`, in the order the `reylo.lock` beside the directory lists them; those it doesn't list yet after, `init.sql` first. Detected from the lock when the directory has no other SQL files. |
+| `numbered`       | Files with a leading number by it, then the others by name; detected with both kinds of file, it warns that the unnumbered ones run last.                                                                                                         |
 
 A migration's lines outside the section that runs are read as blank, so every
 item's evidence points at its line in the file.
+
+A Reylo directory is ordered by the `reylo.lock` beside it, whether it is found,
+set with `migrations` or named by sqlc. As in Reylo, a `reylo.lock` inside the
+directory isn't read.
 
 ## Dialects
 
@@ -230,16 +237,18 @@ Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
 - `table` and `view`: `table:customers`, `view:active_products`, a name in
   another schema kept whole (`table:audit.events`); the dialect's own default
   schema (PostgreSQL's `public.`, SQL Server's `dbo.`, SQLite's `main.`) is left
-  out. Data: the table's `comment`, `charset`, `collation`, `temporary`,
-  `unlogged`, `withoutRowid`, `strict` and other `options` as written; a view's
-  `definition` and `materialized`.
+  out. Data: the `namespace` a name in another schema is in (`audit`), the
+  table's `comment`, `charset`, `collation`, `temporary`, `unlogged`,
+  `withoutRowid`, `strict` and other `options` as written; a view's `definition`
+  and `materialized`.
 - `column`: `column:table%3Acustomers/email`. Data: `table`, `type` (the SQL
   type lower-cased, an enum type by its own name: `varchar(64)`, `timestamptz`,
   `text[]`, `invoice_status`), `nullable`, `primaryKey`, `hasDefault`, `default`
   (as written: `now()`, `'draft'`), `autoIncrement` (`identity` too for
   `GENERATED ... AS IDENTITY`), a generated column's `generated` and `stored`,
   `comment` and `collation`. A column of an enum type links to it (`enum-type`).
-- `enum`: `enum:invoice_status`, its `values` in order.
+- `enum`: `enum:invoice_status`, its `values` in order, and the `namespace` a
+  name in another schema is in.
 - `constraint`: `constraint:table%3Ainvoices/unique/invoices_number_key`, an
   unnamed one by its expression or columns. Data: `table`, `type`
   (`primary-key`, `unique`, `index`, `check`, `exclusion` or `foreign-key`),
@@ -285,7 +294,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_sql_ddl::main(defaults().after(STAGE_APPLY, [tags]))
+    projections_extractor_sql_ddl::main(|options| defaults(options).after(STAGE_APPLY, [tags]))
 }
 ```
 

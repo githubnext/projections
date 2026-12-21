@@ -219,7 +219,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_django_models::main(defaults().after(STAGE_TABLES, [conventions]))
+    projections_extractor_django_models::main(|options| defaults(options).after(STAGE_TABLES, [conventions]))
 }
 ```
 

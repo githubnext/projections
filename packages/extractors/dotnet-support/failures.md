@@ -5,8 +5,12 @@ each exception in the failure's chain and, for an assembly that couldn't be
 loaded, the assembly and version requested and the copies the runtime, the
 application and its shared frameworks offer. As much of the stack trace as fits
 follows, and the count of lines left out, including what the application wrote
-before it failed. The helper writes the summary last, after the stack trace, so
-it survives however long the trace is: only the end of a long stderr is kept.
+before it failed, with where all of it is
+(`[34 more lines of output omitted; the whole error is in the run's log]`). All
+the helper wrote then goes to stderr, the run's log, too: outside CI, the file
+the CLI's failure names. The helper writes the summary last, after the stack
+trace, so it survives however long the trace is: only the end of a long stderr
+is kept.
 
 A failed `dotnet build`, `restore` or `publish` is reported by its errors first:
 its distinct error lines (`error CS0103: …`, `error NETSDK1147: …`,

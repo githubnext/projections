@@ -143,7 +143,8 @@ line.
 
 - `table`: identified by database and name (`table:/<name>` for the primary
   database, `table:<database>/<name>` for `db/<database>_schema.rb`). Data:
-  `database`, `comment`, `options`, `charset`, `collation`.
+  `database`, `namespace` (the schema a schema-qualified name such as
+  `billing.invoices` is in), `comment`, `options`, `charset`, `collation`.
 - `column`: identified by table and name. Data: `type`, the Rails type with its
   size as `bin/rails db:schema:dump` writes it (`string(100)`, `decimal(10,2)`,
   `datetime(6)`, `[]` for an array, a PostgreSQL enum's name); `railsType`;
@@ -155,7 +156,7 @@ line.
   its columns), and foreign keys, identified by their columns and target table.
   Data: `type`, `columns`, `databaseName` and the options above; foreign keys'
   `target`, `references`, `onDelete` and `onUpdate`.
-- `enum`: `create_enum`, with its `values`.
+- `enum`: `create_enum`, with its `values`, and its `namespace` as a table's.
 
 Defaults that Rails 7.0 changed are read as the file's own format declares:
 under `ActiveRecord::Schema[7.0]` and later a `datetime` without `precision:`
@@ -202,7 +203,7 @@ fn main() -> std::process::ExitCode {
         );
         Ok(())
     });
-    projections_extractor_active_record::main(defaults().before(STAGE_SCHEMAS, [timescale]))
+    projections_extractor_active_record::main(|options| defaults(options).before(STAGE_SCHEMAS, [timescale]))
 }
 ```
 

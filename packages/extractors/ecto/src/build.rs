@@ -159,6 +159,10 @@ pub fn extraction(schemas: &[Schema], migrations: &Migrations) -> (Vec<Value>, V
         let mut data = Map::new();
         data.insert("module".into(), json!(schema.module));
         data.insert("database".into(), json!(schema.prefix));
+        // The prefix is the table's schema in PostgreSQL (its database in MySQL): its namespace.
+        if let Some(prefix) = &schema.prefix {
+            data.insert("namespace".into(), json!(prefix));
+        }
         if schema.table.is_none() {
             data.insert("embedded".into(), json!(true));
         } else {

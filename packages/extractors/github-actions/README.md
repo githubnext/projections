@@ -10,7 +10,7 @@ team can encode its own conventions on top of it rather than fork it. The
 built-in is this crate's default composition:
 
 ```rust
-projections_extractor_github_actions::extract(cx, projections_extractor_github_actions::defaults())
+projections_extractor_github_actions::extract(cx, projections_extractor_github_actions::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_github_actions::main(defaults().after(STAGE_JOBS, [deploys()]))
+    projections_extractor_github_actions::main(|options| defaults(options).after(STAGE_JOBS, [deploys()]))
 }
 ```
 
@@ -52,13 +52,20 @@ serde_json = "1"
 
 ## Stages
 
-`defaults()` runs these stages over a `Workflow`, in order:
+`defaults(options)` runs these stages over a `Workflow`, in order:
 
 | Stage                                             | What it does                                                                                                                                                                           |
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `github-actions-jobs/workflow` (`STAGE_WORKFLOW`) | Reads `inputs.workflowPath`, parses the workflow (malformed YAML and duplicate keys fail) and reads its events. A revision without the workflow is absent, and later stages do nothing |
 | `github-actions-jobs/jobs` (`STAGE_JOBS`)         | Reads each job into a `Job`. A job that isn't a mapping, `needs` naming an expression or an undeclared job, and a `needs` cycle fail                                                   |
 | `github-actions-jobs/graph` (`STAGE_GRAPH`)       | Draws the `trigger` and `job` entities and the `triggers` and `precedes` relationships                                                                                                 |
+
+Each stage has a factory that makes it: `workflow(path)`, `jobs()` and
+`graph()`. `defaults(options)` builds the pipeline from them, giving a stage its
+part of `Options`, the workflow's path (`workflow_path`), which
+`options(definition)` reads once from the definition's inputs; no stage reads
+the inputs while it runs. The workflow stage checks the path as
+`inputs.workflowPath` is checked.
 
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or
@@ -94,7 +101,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_github_actions::main(defaults().after(STAGE_JOBS, [deploys]))
+    projections_extractor_github_actions::main(|options| defaults(options).after(STAGE_JOBS, [deploys]))
 }
 ```
 

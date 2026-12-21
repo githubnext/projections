@@ -3,7 +3,7 @@
 //! are the example the README's "Extending" section shows.
 
 use projections_extractor_sdk::{repository_files, testing};
-use projections_extractor_swift_packages::{Pipeline, STAGE_GRAPH, STAGE_PINS, Stage, TARGET, defaults, extract, target_id};
+use projections_extractor_swift_packages::{Options, Pipeline, STAGE_GRAPH, STAGE_PINS, Stage, TARGET, defaults, extract, target_id};
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 
@@ -43,8 +43,8 @@ fn layers() -> Stage {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [layers()])
+fn compose(options: &Options) -> Pipeline {
+    defaults(options).before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [layers()])
 }
 
 /// The built-in's Harbor fixture: a package, a local package it depends on, and its `Package.resolved`.
@@ -55,11 +55,11 @@ fn fixtures() -> PathBuf {
         .unwrap()
 }
 
-fn extraction(pipeline: Pipeline) -> anyhow::Result<Value> {
+fn extraction(compose: impl FnOnce(&Options) -> Pipeline) -> anyhow::Result<Value> {
     let root = fixtures();
     let definition = json!({"id": "swift", "extractor": "swift-package-dependencies", "inputs": {"root": "harbor"}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline))
+    testing::extract(&cx, |cx| extract(cx, compose))
 }
 
 /// The extraction's entities or relationships, by ID.
@@ -74,8 +74,8 @@ fn items(extraction: &Value, kind: &str) -> Map<String, Value> {
 
 #[test]
 fn a_teams_package_conventions_compose_on_the_default() {
-    let built_in = extraction(defaults()).unwrap();
-    let composed = extraction(compose()).unwrap();
+    let built_in = extraction(defaults).unwrap();
+    let composed = extraction(compose).unwrap();
     let (entities, relationships) = (items(&composed, "entities"), items(&composed, "relationships"));
     let tests = "swiftpm:.:target:HarborTests";
     assert!(items(&built_in, "entities").contains_key(tests));
@@ -111,7 +111,7 @@ fn a_teams_package_conventions_compose_on_the_default() {
 fn a_composition_naming_a_stage_it_lacks_fails() {
     let error = format!(
         "{:#}",
-        extraction(defaults().without(STAGE_PINS).after(STAGE_PINS, [layers()])).unwrap_err()
+        extraction(|options| defaults(options).without(STAGE_PINS).after(STAGE_PINS, [layers()])).unwrap_err()
     );
     assert!(
         error.contains("a stage after `swift-package-dependencies/pins`, which it doesn't have"),
@@ -127,15 +127,15 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = format!(
         "{:#}",
-        extraction(
-            defaults()
+        extraction(|options| {
+            defaults(options)
                 .before(
                     "swift-package-dependencies/packages",
-                    [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))]
+                    [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
                 )
                 .without(STAGE_PINS)
                 .after(STAGE_PINS, [layers()])
-        )
+        })
         .unwrap_err()
     );
     assert!(
@@ -146,14 +146,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
-    let composition = || {
-        defaults()
+    let composition = |options: &Options| {
+        defaults(options)
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
-    let checked = format!("{:#}", composition().check().unwrap_err());
-    let error = format!("{:#}", extraction(composition()).unwrap_err());
+    let checked = format!("{:#}", composition(&Options::default()).check().unwrap_err());
+    let error = format!("{:#}", extraction(composition).unwrap_err());
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");

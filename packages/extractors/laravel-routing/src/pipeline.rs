@@ -1,7 +1,7 @@
 //! Stages: the steps that turn a revision's route files into the extraction. [`defaults`] is the `laravel-routes`
 //! built-in; an extension is the defaults with stages of its own put before or after a named one, or one replaced.
 
-use crate::Routing;
+use crate::{Options, Routing};
 use projections_extractor_sdk::pipeline;
 
 /// Finds the applications with route files ([`Routing::roots`]).
@@ -24,11 +24,23 @@ pub type Stage = pipeline::Stage<Routings>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<Routings>;
 
-/// The `laravel-routes` built-in: its stages, in order.
-pub fn defaults() -> Pipeline {
-    Pipeline::from(vec![
-        Stage::new(STAGE_APPLICATIONS, |routing| routing.find_applications()),
-        Stage::new(STAGE_READ, |routing| routing.read()),
-        Stage::new(STAGE_ENTITIES, |routing| routing.draw()),
-    ])
+/// The applications stage ([`STAGE_APPLICATIONS`]): the one `application` names ([`Options::application`]), or every
+/// Laravel application with routes.
+pub fn applications(application: Option<String>) -> Stage {
+    Stage::new(STAGE_APPLICATIONS, move |routing| routing.find_applications(application.as_deref()))
+}
+
+/// The read stage ([`STAGE_READ`]): each application's routes, middleware and unresolved declarations.
+pub fn read() -> Stage {
+    Stage::new(STAGE_READ, |routing| routing.read())
+}
+
+/// The entities stage ([`STAGE_ENTITIES`]): each application's routes and middleware as entities.
+pub fn entities_stage() -> Stage {
+    Stage::new(STAGE_ENTITIES, |routing| routing.draw())
+}
+
+/// The `laravel-routes` built-in: its stages, in order, the applications stage given [`Options::application`].
+pub fn defaults(options: &Options) -> Pipeline {
+    Pipeline::from(vec![applications(options.application.clone()), read(), entities_stage()])
 }

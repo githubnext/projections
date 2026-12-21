@@ -70,7 +70,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_scenario_catalog::main(defaults().after(STAGE_DOCUMENTS, [without_drafts]))
+    projections_extractor_scenario_catalog::main(|options| defaults(options).after(STAGE_DOCUMENTS, [without_drafts]))
 }
 ```
 

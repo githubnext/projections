@@ -227,10 +227,11 @@ it.**
 You might wonder why renderers need trust if they already run in a sandboxed
 frame (`sandbox="allow-scripts"`, plus a content security policy with no origin
 and `connect-src 'none'`). That sandbox stops a renderer from reading your
-files, calling APIs, or making network requests. However, it still receives the
-extraction—which can describe private source code—and browsers can't prevent a
-sandboxed frame from navigating itself. A malicious renderer could encode
-extraction data into a URL and navigate there.
+files, calling APIs, or fetching anything, and the pages that embed it don't let
+it navigate itself to another site. However, it still receives the
+extraction—which can describe private source code—and the sandbox doesn't close
+every way out: browsers ship no directive that governs WebRTC, for example. A
+malicious renderer could encode extraction data into one of them.
 
 For that reason, a custom renderer is treated as repository code, just like a
 custom extractor, and requires trust before it runs, whichever revision supplies
@@ -246,7 +247,8 @@ why. In practice:
   checks only run a custom renderer when `--trust` is passed (or in a trusted
   workspace in VS Code, which passes `--trust` to its backend), so authoring a
   renderer requires trust too.
-- Hosted views never load custom renderers from artifacts.
+- Hosted views draw nothing from a pull request. A repository's merged renderer
+  may draw there, from the base branch's push run when that run granted trust.
 
 ### Determinism
 

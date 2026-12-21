@@ -7,8 +7,8 @@
 export const artifactContract = {
   manifest: 'projections.artifact.json',
   projectionId: '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$',
-  version: 2,
-  versions: [0, 1, 2],
+  version: 3,
+  versions: [0, 1, 2, 3],
   layouts: {
     0: {
       extraction: {prefix: 'projections/', suffix: '.json'},
@@ -22,18 +22,35 @@ export const artifactContract = {
       extraction: {prefix: 'projections/', suffix: '.json'},
       verification: {prefix: 'verifications/', suffix: '.json'},
     },
+    3: {
+      extraction: {prefix: 'projections/', suffix: '.json'},
+      verification: {prefix: 'verifications/', suffix: '.json'},
+    },
   },
   comparator: {prefix: 'comparators/', suffix: '.yaml', maxBytes: 1048576, maxPathLength: 1024, since: 2},
+  renderer: {
+    since: 3,
+    maxPathLength: 1024,
+    files: {
+      document: {prefix: 'renderers/', suffix: '.html', maxBytes: 8388608},
+      module: {prefix: 'renderers/', suffix: '.js', maxBytes: 4194304},
+      stylesheet: {prefix: 'renderers/', suffix: '.css', maxBytes: 4194304},
+      notices: {prefix: 'notices/', suffix: '.txt', maxBytes: 2097152},
+      runtime: {prefix: 'runtimes/', suffix: '.js', maxBytes: 2097152},
+    },
+    maxBuildBytes: 4194304,
+    maxRuntimes: 2,
+  },
   profiles: {
     writer: {
       projections: 60,
-      files: 181,
+      files: 363,
       manifestBytes: 1048576,
       documentBytes: {extraction: 335544320, verification: 33554432},
     },
     cliImport: {
       projections: 60,
-      files: 181,
+      files: 363,
       manifestBytes: 1048576,
       documentBytes: {extraction: 335544320, verification: 33554432},
     },

@@ -56,7 +56,7 @@ A `Stage` is a named step over the `Api` stages share: the `document`, its path
 (`source`), the `declarations` read from it, in order, the `relationships`
 between them and more `metadata`. Each stage has a factory that makes it, and
 `defaults(options)` is those factories, in order, the extensions stage given
-`options.extensions`:
+`options.extensions`, which it checks as `inputs.extensions` is checked:
 
 | Stage                     | Factory                | What it reads                                                                                                 |
 | ------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------- |

@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_graphql::main(|| defaults().after(STAGE_DIRECTIVES, [conventions()]))
+    projections_extractor_graphql::main(|options| defaults(options).after(STAGE_DIRECTIVES, [conventions()]))
 }
 ```
 
@@ -58,13 +58,18 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 
 A `Stage` is a named step over the `Api` stages share: the `schema`, the
 `declarations` read from it, in order, the `relationships` between them and more
-`metadata`. `defaults()` is, in order:
+`metadata`. `defaults(options)` is, in order:
 
 | Stage                       | What it reads                                                                                 |
 | --------------------------- | --------------------------------------------------------------------------------------------- |
 | `graphql-schema/schema`     | The root operation types, as the `schema` declaration.                                        |
 | `graphql-schema/types`      | Each named type, and the fields, input fields and enum values it declares, which it contains. |
 | `graphql-schema/directives` | Each directive definition.                                                                    |
+
+Each stage has a factory that makes it: `schema()`, `types()` and
+`directives()`; none has settings. `collect` reads the sources `Options` selects
+(`paths` and `exclude`), which `options(definition)` reads once from the
+definition's inputs, and runs `compose(options)` over them.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have fails, naming the stages it has.
@@ -112,7 +117,7 @@ fn conventions() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_graphql::main(|| defaults().after(STAGE_DIRECTIVES, [conventions()]))
+    projections_extractor_graphql::main(|options| defaults(options).after(STAGE_DIRECTIVES, [conventions()]))
 }
 ```
 

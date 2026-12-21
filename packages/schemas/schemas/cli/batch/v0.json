@@ -48,6 +48,137 @@
             "rules": {"description": "Base64 of the comparator at the projected revision.", "type": "string"}
           }
         },
+        "renderer": {
+          "description": "Its custom renderer at the projected revision (`show --all`), as the producer packages it: its output, or why there's none. `path` is the renderer's repository path; `inputs` the digest of its sources there.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["path", "status", "inputs", "document", "manifest"],
+              "properties": {
+                "path": {"type": "string"},
+                "status": {"type": "string", "const": "built"},
+                "inputs": {"type": "string"},
+                "document": {
+                  "description": "Base64 of the renderer's self-contained output, its index.html.",
+                  "type": "string"
+                },
+                "notices": {"description": "Base64 of the notices beside it.", "type": "string"},
+                "manifest": {
+                  "description": "`renderer.json`, the manifest a renderer bundle ships beside its `index.html`: its name, the definition renderers it presents, and optionally the comparison modes and extractions it supports and its words for the kinds it draws.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["format", "version", "name", "title", "handles"],
+                  "properties": {
+                    "format": {"type": "string", "const": "projections.renderer"},
+                    "version": {"type": "number", "const": 0},
+                    "name": {
+                      "description": "The bundle directory name, such as `basic`.",
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                    },
+                    "title": {
+                      "description": "The renderer's name in hosts' messages and menus.",
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "\\S",
+                      "maxLength": 200
+                    },
+                    "handles": {
+                      "description": "The definition renderer names the bundle presents, such as `[\"graph\", \"dag\"]`.",
+                      "type": "array",
+                      "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9/.-]{0,63}$"},
+                      "maxItems": 100
+                    },
+                    "nests": {
+                      "description": "The built-in renderers the bundle runs in frames of its own (`document-request`), by name or a name one handles. A host supplies a custom renderer only these; a page that carries a custom renderer carries only these besides the one for its schema.",
+                      "type": "array",
+                      "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"},
+                      "minItems": 1,
+                      "maxItems": 32,
+                      "uniqueItems": true
+                    },
+                    "comparisonModes": {
+                      "description": "The comparison modes the bundle supports; absent means side by side, animated and swipe.",
+                      "type": "array",
+                      "items": {"enum": ["diff", "side-by-side", "animated", "swipe"]},
+                      "minItems": 1,
+                      "uniqueItems": true
+                    },
+                    "accepts": {
+                      "description": "The extractions the bundle presents, by domain schema and optional vocabulary; absent means any.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["schema"],
+                        "properties": {
+                          "schema": {
+                            "enum": ["graph/v0", "dag/v0", "treemap/v0", "metrics/v0", "api/v0", "database/v0", "architecture/v0"]
+                          },
+                          "vocabulary": {
+                            "enum": [
+                              "dependency-injection/v0",
+                              "infrastructure/v0",
+                              "runtime-policy/v0",
+                              "agentic-workflows/v0",
+                              "aspire/v0",
+                              "scenarios/v0"
+                            ]
+                          }
+                        }
+                      },
+                      "minItems": 1,
+                      "maxItems": 32,
+                      "uniqueItems": true
+                    },
+                    "nouns": {
+                      "description": "The renderer's words for the kinds it draws, keyed by kind or by collection and kind (`entities:index`): a singular and plural noun, or `false` for a kind it never draws.",
+                      "type": "object",
+                      "additionalProperties": {
+                        "anyOf": [
+                          {"type": "boolean", "const": false},
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["singular", "plural"],
+                            "properties": {
+                              "singular": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "\\S"},
+                              "plural": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "\\S"},
+                              "summary": {
+                                "description": "The summary bar leaves the kind out, though the renderer names it.",
+                                "type": "boolean",
+                                "const": false
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "maxProperties": 256,
+                      "propertyNames": {"pattern": "^(?:(?:entities|relationships):)?[\\s\\S]{1,256}$"}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["path", "status", "diagnostics"],
+              "properties": {
+                "path": {"type": "string"},
+                "status": {"enum": ["not-produced", "error"]},
+                "inputs": {"type": "string"},
+                "diagnostics": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "https://schemas.projections.githubnext.com/cli/error/v0.json#/$defs/diagnostic"
+                  }
+                }
+              }
+            }
+          ]
+        },
         "comparison": {"$ref": "https://schemas.projections.githubnext.com/comparison-document/v0.json"},
         "notices": {"type": "array", "items": {"type": "string"}},
         "review": {

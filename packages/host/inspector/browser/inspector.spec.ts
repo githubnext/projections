@@ -632,9 +632,9 @@ test('saving the projection re-extracts both sides; one side failing leaves the 
   const failure = page.locator('.pi-failure[data-side="before"]')
   await expect(failure).toContainText("Before (HEAD~1) didn't extract")
   await expect(failure).toContainText('Showing after (HEAD) alone')
-  // What the extractor reported, once, without the path of the process that ran it; its stderr is in the run's log
-  // and Raw output, never in the failure.
-  await expect(failure.locator('.pi-failure-diagnostics')).toContainText("Old layout not handled. What the tool said is in the run's log")
+  // What the extractor reported, once, without the path of the process that ran it, then where its whole error is; its
+  // stderr is in the run's log and Raw output, never in the failure.
+  await expect(failure.locator('.pi-failure-diagnostics')).toContainText('Old layout not handled. The whole error is in ')
   await expect(failure.locator('.pi-failure-stderr')).toHaveCount(0)
   expect((await failure.textContent())?.split('Old layout not handled').length).toBe(2)
   await expect(failure).not.toContainText('legacy has no worker')
@@ -791,14 +791,14 @@ test('extractor failures retain raw evidence, open diagnostics, and a supplied r
   await chooseProjection(page, 'Failing extractor')
   await trust(page)
   // Each side's failure is reported in the view, with which ref failed and what failed: how it exited, since it didn't
-  // report why, and where its stderr is, never what it wrote.
+  // report why, and where its whole error is, never what it wrote.
   const failure = page.locator('.pi-failure')
   await expect(failure).toHaveCount(2)
   await expect(failure.first()).toContainText("Before (HEAD~1) didn't extract")
   await expect(failure.last()).toContainText("After (HEAD) didn't extract")
   await expect(failure.first()).toContainText('RUNNER_ERROR')
   await expect(failure.first().locator('.pi-failure-diagnostics')).toContainText(
-    "sh exited with exit status: 2. It didn't report why: its stderr is in the run's log",
+    "sh exited with exit status: 2. It didn't report why. An extractor that reports its failure with a summary (an SDK's `fail`) is named here by it. The whole error is in ",
   )
   await expect(failure.first()).not.toContainText('Deliberate extractor failure')
   await expect(page.locator('.ph')).toHaveCount(0)

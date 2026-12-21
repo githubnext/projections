@@ -1,6 +1,8 @@
 //! The `projections` Python module: its own tests, and Python extractors that
 //! import it with nothing installed, because the runner puts it on PYTHONPATH.
 
+mod support;
+
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -36,7 +38,7 @@ fn repository(files: &[(&str, &str)]) -> tempfile::TempDir {
 
 /// Runs the CLI with its own cache and no PYTHONPATH of the caller's.
 fn cli(cwd: &Path, cache: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_projections"))
+    crate::support::projections()
         .args(args)
         .current_dir(cwd)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -96,7 +98,7 @@ fn a_python_extractor_imports_the_module_with_nothing_installed() {
     // A PYTHONPATH the definition passes through still works, after the module's directory.
     let mine = tempfile::tempdir().unwrap();
     fs::write(mine.path().join("mine.py"), "NAME = 'mine'\n").unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args(["show", "-p", "teams", "--trust", "--json"])
         .current_dir(repo.path().join("api"))
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -121,7 +123,65 @@ fn a_python_extractor_imports_the_module_with_nothing_installed() {
     let directory = succeed(cli(repo.path(), cache.path(), &["__python-path"]));
     let directory = Path::new(directory.trim());
     assert!(directory.starts_with(cache.path()), "{}", directory.display());
-    assert!(directory.join("projections/__init__.py").is_file());
+    assert!(directory.join("bundled/projections/__init__.py").is_file());
+    // With nothing installed, the bundled module ran, and the extraction says so.
+    let fallback: Vec<&str> = saved["provenance"]["limitations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .filter(|limitation| limitation.contains("githubnext-projections"))
+        .collect();
+    assert_eq!(
+        fallback,
+        [
+            "The extractor warned: No githubnext-projections is installed for this extractor, so it ran with the copy \
+             bundled with the Projections CLI. Install the SDK in its project to pin the version it runs with."
+        ]
+    );
+}
+
+/// An extractor that labels its one entity with which SDK it imported: the stand-in's `PINNED`, or the bundled one's.
+const PROBE: &str = r#"
+import projections
+label = getattr(projections, "PINNED", "the CLI-bundled SDK")
+print('{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"probe:sdk","kind":"component","label":"%s"}],"relationships":[]}' % label)
+"#;
+
+#[test]
+fn the_sdk_the_project_installed_runs_rather_than_the_bundled_one() {
+    // The project's environment's packages, as a virtual environment's site-packages hold them, here passed through.
+    let definition = json!({"id": "sdk-probe", "renderer": "graph", "extractor": {"command": ["python3", "extract.py"], "sources": ["extract.py"]},
+        "execution": {"environment": ["PYTHONPATH"]}});
+    let repo = repository(&[
+        (".github/projections/sdk-probe/projection.json", &definition.to_string()),
+        ("extract.py", PROBE),
+    ]);
+    let installed = tempfile::tempdir().unwrap();
+    fs::create_dir_all(installed.path().join("projections")).unwrap();
+    fs::write(
+        installed.path().join("projections/__init__.py"),
+        "PINNED = \"the project's installed 0.1.0\"\n",
+    )
+    .unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let output = crate::support::projections()
+        .args(["show", "-p", "sdk-probe", "--trust", "--json"])
+        .current_dir(repo.path())
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("PROJECTIONS_CACHE_DIR", cache.path())
+        .env("PYTHONPATH", installed.path())
+        .output()
+        .unwrap();
+    let saved: Value = serde_json::from_str(&succeed(output)).unwrap();
+    assert_eq!(saved["extraction"]["entities"][0]["label"], "the project's installed 0.1.0");
+    let limitations = saved["provenance"]["limitations"].as_array().cloned().unwrap_or_default();
+    assert!(
+        limitations
+            .iter()
+            .all(|limitation| !limitation.as_str().unwrap_or("").contains("bundled")),
+        "{saved}"
+    );
 }
 
 #[test]

@@ -1,4 +1,4 @@
-import {Info, ShieldCheck, TriangleAlert} from 'lucide-react'
+import {GitCommitHorizontal, Info, ShieldCheck, TriangleAlert} from 'lucide-react'
 import type {Diagnostic} from '@githubnext/projections-schemas'
 import type {ProjectionController} from '../projection.js'
 import {comparatorKind, type ComparisonMade} from '../compare.js'
@@ -113,6 +113,12 @@ export function InfoButton({
       <p className="ph-info-active pj:text-xs">
         <span className="pj:text-muted-foreground">Showing:</span> <strong className="pj:font-medium">{rendererLabel(p)}</strong>
       </p>
+      {p.renderer?.origin && (
+        <p className="ph-info-origin pj:flex pj:min-w-0 pj:items-start pj:gap-1.5 pj:break-words pj:text-xs pj:text-muted-foreground">
+          <GitCommitHorizontal aria-hidden="true" className="pj:mt-px pj:size-3.5 pj:shrink-0" />
+          <span className="pj:min-w-0">{p.renderer.origin}</span>
+        </p>
+      )}
       {comparator && <ComparatorLine comparator={comparator} made={comparisonMade} />}
       {(diagnostics.length > 0 || limitations.length > 0) && (
         <section

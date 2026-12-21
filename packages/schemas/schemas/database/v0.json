@@ -16,6 +16,27 @@
             "type": "object",
             "allOf": [
               {
+                "if": {
+                  "type": "object",
+                  "required": ["kind"],
+                  "properties": {"kind": {"enum": ["table", "view", "enum"]}}
+                },
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "namespace": {
+                          "description": "The database namespace the item is in: its schema, such as PostgreSQL's `billing`, or what the database calls it (a catalog-qualified `sales.billing`, a MySQL database). Null or absent when the item is in the default one, or it's unknown.",
+                          "type": ["string", "null"]
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
                 "if": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["column"]}}},
                 "then": {
                   "type": "object",

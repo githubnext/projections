@@ -39,7 +39,12 @@ export function exportTransport(data: ExportData): InspectorTransport {
       const route = path.split('?')[0]
       if (route === '/api/document') return Promise.resolve({document: data.document})
       if (route === '/api/renderers') {
-        return Promise.resolve({renderers: [], ...(data.custom === undefined ? {} : {customRendererBase: '/custom-renderers/'})})
+        return Promise.resolve({
+          renderers: [],
+          ...(data.custom === undefined ? {} : {customRendererBase: '/custom-renderers/'}),
+          ...(data.withheld === undefined ? {} : {customRendererWithheld: data.withheld}),
+          ...(data.origin === undefined ? {} : {customRendererOrigin: data.origin}),
+        })
       }
       return Promise.reject(new InspectorRequestError(`${route} is not part of an exported page`, httpNotFound))
     },
@@ -111,14 +116,18 @@ function withRendererFonts(data: ExportData): ExportData {
   return {...data, renderers: {...data.renderers, documents}}
 }
 
-/** Renderer frames open their documents as `srcdoc` from the start, by the URL each was given (`srcdocRenderer`). */
+/**
+ * Renderer frames open their documents as `srcdoc` from the start, by the URL each was given (`srcdocRenderer`, or
+ * the custom renderer's under `customRenderers`), for a page that admits no `blob:` frames: a pull request artifact.
+ */
 function srcdocFrames(data: ExportData, nonce: string): void {
   const documents = new Map(
     Object.entries(data.renderers.documents).map(([name, source]) => [srcdocRenderer(name), rendererDocumentHtml(source, nonce)]),
   )
+  const custom = data.custom === undefined ? undefined : rendererDocumentHtml(data.custom, nonce)
   setRendererDocuments(
     url => {
-      const html = documents.get(`${url.origin}${url.pathname}`)
+      const html = url.href.startsWith(customRenderers) ? custom : documents.get(`${url.origin}${url.pathname}`)
       return html === undefined
         ? Promise.reject(new Error(`${url.pathname} is not part of the exported page`))
         : Promise.resolve({srcdoc: html})
@@ -133,7 +142,7 @@ function srcdocFrames(data: ExportData, nonce: string): void {
  */
 export function mountExport(element: HTMLElement, held: ExportData, nonce: string, embedding?: ExportEmbedding): MountedInspector {
   const data = withRendererFonts(held)
-  if (data.custom !== undefined) {
+  if (data.custom !== undefined && data.frames !== 'srcdoc') {
     const url = URL.createObjectURL(new Blob([rendererDocumentHtml(data.custom, nonce)], {type: 'text/html'}))
     relayRendererFrames(customRenderers, () => Promise.resolve(url))
   }

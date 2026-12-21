@@ -10,7 +10,7 @@ encode its own schema conventions on top of it rather than fork it. The built-in
 is this crate's default composition:
 
 ```rust
-projections_extractor_laravel_database::extract(cx, projections_extractor_laravel_database::defaults())
+projections_extractor_laravel_database::extract(cx, projections_extractor_laravel_database::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_laravel_database::main(defaults().before(STAGE_APPLY, [macros()]))
+    projections_extractor_laravel_database::main(|options| defaults(options).replace(STAGE_APPLY, apply_stage(macros())))
 }
 ```
 
@@ -62,56 +62,62 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 ## Stages
 
 A `Stage` is a named step over the `Schema` stages share: the extractor's
-context (`cx`), the team's `macros`, the `applications` read, the `states`
-applied (each an `Applied`: the application's `root`, its `dump`, its `state`
-and the `migrations` read, so a stage that filters or reorders them keeps each
-with its own application), the `entities`, `relationships` and more `metadata`.
-`defaults()` is, in order:
+context (`cx`), the `applications` read, the `states` applied (each an
+`Applied`: the application's `root`, its `dump`, its `state` and the
+`migrations` read, so a stage that filters or reorders them keeps each with its
+own application), the `entities`, `relationships` and more `metadata`.
+`defaults(options)` is, in order:
 
 | Stage                   | What it does                                                                                                     |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `laravel-schema/files`  | Reads each application's schema dump and migrations (`inputs.application`, `paths` and `dump`, else each found). |
-| `laravel-schema/apply`  | Applies each application's dump and migrations with `Schema::macros`.                                            |
+| `laravel-schema/apply`  | Applies each application's dump and migrations with the team's macros.                                           |
 | `laravel-schema/tables` | Draws each application's tables, columns, indexes and foreign keys.                                              |
+
+Each stage has a factory that makes it: `files(application, paths, dump)`,
+`apply_stage(macros)` and `tables()`. `defaults(options)` builds the pipeline
+from them, giving the files stage the application, paths and dump of `Options`,
+which `options(definition)` reads once from the definition's inputs, and the
+apply stage no macros; no stage reads the inputs while it runs. The files stage
+checks what it's given as the inputs are checked, before it reads anything.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
-fails, naming the stages it has. Define macros before `apply`; change the tables
-applied after `apply`; change or add to entities after `tables`. Items an
-extension adds use an ID prefix of its own, never the built-in's (`table:`,
-`column:`, `constraint:`).
+fails, naming the stages it has. Make the apply stage with your macros; change
+the tables applied after `apply`; change or add to entities after `tables`.
+Items an extension adds use an ID prefix of its own, never the built-in's
+(`table:`, `column:`, `constraint:`).
 
 ## Extending
 
-A team's `Blueprint::macro`s are macros of its own. This stage teaches the
-reader two: `$table->auditColumns()` records who created and last changed a row,
-and `$table->money($name)` is an amount in the team's precision, never negative.
-A second stage leaves out the tables of Laravel Telescope, the team's debugging
-tool. Without them both macro calls are unresolved, their columns are missing,
-and the tooling tables are listed:
+A team's `Blueprint::macro`s are macros of its own. The apply stage made with
+these teaches the reader two: `$table->auditColumns()` records who created and
+last changed a row, and `$table->money($name)` is an amount in the team's
+precision, never negative. A second stage leaves out the tables of Laravel
+Telescope, the team's debugging tool. Without them both macro calls are
+unresolved, their columns are missing, and the tooling tables are listed:
 
 ```rust
-use projections_extractor_laravel_database::{Macro, STAGE_APPLY, Stage, defaults};
+use projections_extractor_laravel_database::{Macro, Macros, STAGE_APPLY, Stage, apply_stage, defaults};
 
-fn macros() -> Stage {
-    Stage::new("macros", |schema| {
-        schema.macros.define(
-            "auditColumns",
-            Macro::new(|_| {
-                Ok("$table->foreignId('created_by')->nullable()->constrained('users');\n\
-                    $table->foreignId('updated_by')->nullable()->constrained('users');"
-                    .into())
-            }),
-        );
-        schema.macros.define(
-            "money",
-            Macro::new(|call| match call.text(0, "name") {
-                Some(name) => Ok(format!("$table->decimal('{name}', 12, 2)->unsigned();")),
-                None => Err("money takes the column's name".into()),
-            }),
-        );
-        Ok(())
-    })
+fn macros() -> Macros {
+    let mut macros = Macros::default();
+    macros.define(
+        "auditColumns",
+        Macro::new(|_| {
+            Ok("$table->foreignId('created_by')->nullable()->constrained('users');\n\
+                $table->foreignId('updated_by')->nullable()->constrained('users');"
+                .into())
+        }),
+    );
+    macros.define(
+        "money",
+        Macro::new(|call| match call.text(0, "name") {
+            Some(name) => Ok(format!("$table->decimal('{name}', 12, 2)->unsigned();")),
+            None => Err("money takes the column's name".into()),
+        }),
+    );
+    macros
 }
 
 fn without_tooling() -> Stage {
@@ -124,8 +130,11 @@ fn without_tooling() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    let pipeline = defaults().before(STAGE_APPLY, [macros()]).after(STAGE_APPLY, [without_tooling()]);
-    projections_extractor_laravel_database::main(pipeline)
+    projections_extractor_laravel_database::main(|options| {
+        defaults(options)
+            .replace(STAGE_APPLY, apply_stage(macros()))
+            .after(STAGE_APPLY, [without_tooling()])
+    })
 }
 ```
 

@@ -1,0 +1,1827 @@
+{
+  "test": "type-only class re-exports omit runtime construction and static members while keeping instance shape",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget",
+            "kind": "export",
+            "label": "Widget",
+            "data": {
+              "signature": "class Widget",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public",
+                "native": {
+                  "nominalBrand": true
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (id: string): Widget",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Widget",
+                      "union": [
+                        {
+                          "text": "Widget"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:instance:id",
+            "kind": "member",
+            "label": "id",
+            "data": {
+              "signature": "readonly id: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 5,
+                  "column": 15
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:instance:render",
+            "kind": "member",
+            "label": "render",
+            "data": {
+              "signature": "render(): string",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 6,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:static:create",
+            "kind": "member",
+            "label": "create",
+            "data": {
+              "signature": "static create(id: string): Widget",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "static": true,
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Widget",
+                      "union": [
+                        {
+                          "text": "Widget"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 4,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WidgetOptions",
+            "kind": "type",
+            "label": "WidgetOptions",
+            "data": {
+              "signature": "interface WidgetOptions",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 1,
+                  "column": 34
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:id",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:instance:id"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:render",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:instance:render"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:static:create",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:static:create"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:WidgetOptions:ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:WidgetOptions",
+            "to": "ts-api:%40example%2Fapp:.:WidgetOptions:instance:label"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget",
+            "kind": "export",
+            "label": "Widget",
+            "data": {
+              "signature": "class Widget",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public",
+                "native": {
+                  "nominalBrand": true
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (id: string): Widget",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Widget",
+                      "union": [
+                        {
+                          "text": "Widget"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:instance:id",
+            "kind": "member",
+            "label": "id",
+            "data": {
+              "signature": "readonly id: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 5,
+                  "column": 15
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:instance:render",
+            "kind": "member",
+            "label": "render",
+            "data": {
+              "signature": "render(): string",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 6,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:static:create",
+            "kind": "member",
+            "label": "create",
+            "data": {
+              "signature": "static create(id: string): Widget",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "static": true,
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Widget",
+                      "union": [
+                        {
+                          "text": "Widget"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 4,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WidgetOptions",
+            "kind": "type",
+            "label": "WidgetOptions",
+            "data": {
+              "signature": "interface WidgetOptions",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 1,
+                  "column": 34
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:id",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:instance:id"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:render",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:instance:render"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:static:create",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:static:create"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:WidgetOptions:ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:WidgetOptions",
+            "to": "ts-api:%40example%2Fapp:.:WidgetOptions:instance:label"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget",
+            "kind": "type",
+            "label": "Widget",
+            "data": {
+              "signature": "type class Widget",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "type-only class",
+                "visibility": "public",
+                "native": {
+                  "nominalBrand": true
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:instance:id",
+            "kind": "member",
+            "label": "id",
+            "data": {
+              "signature": "readonly id: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 5,
+                  "column": 15
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:instance:render",
+            "kind": "member",
+            "label": "render",
+            "data": {
+              "signature": "render(): string",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 6,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WidgetOptions",
+            "kind": "type",
+            "label": "WidgetOptions",
+            "data": {
+              "signature": "interface WidgetOptions",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 1,
+                  "column": 34
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:id",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:instance:id"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:render",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:instance:render"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:WidgetOptions:ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:WidgetOptions",
+            "to": "ts-api:%40example%2Fapp:.:WidgetOptions:instance:label"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget",
+            "kind": "type",
+            "label": "Widget",
+            "data": {
+              "signature": "type class Widget",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "type-only class",
+                "visibility": "public",
+                "native": {
+                  "nominalBrand": true
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:instance:id",
+            "kind": "member",
+            "label": "id",
+            "data": {
+              "signature": "readonly id: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 5,
+                  "column": 15
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:instance:render",
+            "kind": "member",
+            "label": "render",
+            "data": {
+              "signature": "render(): string",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 6,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WidgetOptions",
+            "kind": "type",
+            "label": "WidgetOptions",
+            "data": {
+              "signature": "interface WidgetOptions",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 1,
+                  "column": 34
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:id",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:instance:id"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:render",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:instance:render"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:WidgetOptions:ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:WidgetOptions",
+            "to": "ts-api:%40example%2Fapp:.:WidgetOptions:instance:label"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget",
+            "kind": "type",
+            "label": "Widget",
+            "data": {
+              "signature": "type class Widget",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "type-only class",
+                "visibility": "public",
+                "native": {
+                  "nominalBrand": true
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:instance:id",
+            "kind": "member",
+            "label": "id",
+            "data": {
+              "signature": "readonly id: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 5,
+                  "column": 15
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:instance:render",
+            "kind": "member",
+            "label": "render",
+            "data": {
+              "signature": "render(): string",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 6,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WidgetOptions",
+            "kind": "type",
+            "label": "WidgetOptions",
+            "data": {
+              "signature": "interface WidgetOptions",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 1,
+                  "column": 34
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:id",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:instance:id"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:render",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:instance:render"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:WidgetOptions:ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:WidgetOptions",
+            "to": "ts-api:%40example%2Fapp:.:WidgetOptions:instance:label"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget",
+            "kind": "type",
+            "label": "Widget",
+            "data": {
+              "signature": "type class Widget",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "type-only class",
+                "visibility": "public",
+                "native": {
+                  "nominalBrand": true
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:instance:id",
+            "kind": "member",
+            "label": "id",
+            "data": {
+              "signature": "readonly id: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 5,
+                  "column": 15
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:instance:render",
+            "kind": "member",
+            "label": "render",
+            "data": {
+              "signature": "render(): string",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 6,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WidgetOptions",
+            "kind": "type",
+            "label": "WidgetOptions",
+            "data": {
+              "signature": "interface WidgetOptions",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 1,
+                  "column": 34
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:id",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:instance:id"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:render",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:instance:render"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:WidgetOptions:ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:WidgetOptions",
+            "to": "ts-api:%40example%2Fapp:.:WidgetOptions:instance:label"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget",
+            "kind": "type",
+            "label": "Widget",
+            "data": {
+              "signature": "type class Widget",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "type-only class",
+                "visibility": "public",
+                "native": {
+                  "nominalBrand": true
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:instance:id",
+            "kind": "member",
+            "label": "id",
+            "data": {
+              "signature": "readonly id: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 5,
+                  "column": 15
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:instance:render",
+            "kind": "member",
+            "label": "render",
+            "data": {
+              "signature": "render(): string",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 6,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WidgetOptions",
+            "kind": "type",
+            "label": "WidgetOptions",
+            "data": {
+              "signature": "interface WidgetOptions",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 1,
+                  "column": 34
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:id",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:instance:id"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:render",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:instance:render"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:WidgetOptions:ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:WidgetOptions",
+            "to": "ts-api:%40example%2Fapp:.:WidgetOptions:instance:label"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget",
+            "kind": "type",
+            "label": "Widget",
+            "data": {
+              "signature": "type class Widget",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "type-only class",
+                "visibility": "public",
+                "native": {
+                  "nominalBrand": true
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 2,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:instance:id",
+            "kind": "member",
+            "label": "id",
+            "data": {
+              "signature": "readonly id: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 5,
+                  "column": 15
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Widget:instance:render",
+            "kind": "member",
+            "label": "render",
+            "data": {
+              "signature": "render(): string",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "string",
+                      "union": [
+                        {
+                          "text": "string",
+                          "primitive": "string"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 6,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WidgetOptions",
+            "kind": "type",
+            "label": "WidgetOptions",
+            "data": {
+              "signature": "interface WidgetOptions",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "widget.ts",
+                "location": {
+                  "line": 1,
+                  "column": 34
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:id",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:instance:id"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Widget:ts-api:%40example%2Fapp:.:Widget:instance:render",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Widget",
+            "to": "ts-api:%40example%2Fapp:.:Widget:instance:render"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:WidgetOptions:ts-api:%40example%2Fapp:.:WidgetOptions:instance:label",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:WidgetOptions",
+            "to": "ts-api:%40example%2Fapp:.:WidgetOptions:instance:label"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

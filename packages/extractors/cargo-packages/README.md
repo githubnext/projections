@@ -10,7 +10,7 @@ team can encode its own dependency conventions on top of it rather than fork it.
 The built-in is this crate's default composition:
 
 ```rust
-projections_extractor_cargo_packages::extract(cx, projections_extractor_cargo_packages::defaults())
+projections_extractor_cargo_packages::extract(cx, projections_extractor_cargo_packages::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_cargo_packages::main(defaults().before(STAGE_GRAPH, [shipped()]))
+    projections_extractor_cargo_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped()]))
 }
 ```
 
@@ -59,14 +59,21 @@ A `Stage` is a named step over the `Dependencies` stages share: the extractor's
 context (`cx`), whether the revision has the metadata or manifest (`present`),
 the cargo `metadata` document, its `packages` and `dependencies`, and the
 `entities`, `relationships` and `limitations` it draws. `add_entity`, `link` and
-`entity` add and change items as the built-in draws them. `defaults()` is, in
-order:
+`entity` add and change items as the built-in draws them. `defaults(options)`
+is, in order:
 
 | Stage                         | What it does                                                                                          |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `cargo-dependencies/metadata` | Imports `inputs.metadataPath`, or runs `cargo metadata` for `inputs.manifestPath` (with trust).       |
 | `cargo-dependencies/packages` | Reads the metadata's packages with their stable IDs, what each depends on, and the workspace members. |
 | `cargo-dependencies/graph`    | Draws each package and each dependency between two packages it draws.                                 |
+
+Each stage has a factory that makes it: `metadata(metadata)`, `packages()` and
+`graph()`. `defaults(options)` builds the pipeline from them, giving the
+metadata stage its part of `Options`, where the metadata comes from (`metadata`,
+a `Metadata`: imported, or Cargo's resolve of a manifest), which
+`options(definition)` reads once from the definition's inputs; no stage reads
+the inputs while it runs. The metadata stage checks it as the inputs are.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -118,7 +125,7 @@ fn house() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_cargo_packages::main(defaults().before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [house()]))
+    projections_extractor_cargo_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [house()]))
 }
 ```
 

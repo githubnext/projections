@@ -2,7 +2,9 @@
 //! on top of the built-in's default composition, through the public library alone, without changing the built-in. Its
 //! stage is the example the README's "Extending" section shows.
 
-use projections_extractor_django::{Operation, Pipeline, STAGE_MIGRATIONS, STAGE_STATE, Stage, defaults, extract};
+use projections_extractor_django::{
+    Operation, Operations, Options, Pipeline, STAGE_MIGRATIONS, STAGE_STATE, Stage, defaults, extract, state_stage,
+};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -37,27 +39,31 @@ class Migration(migrations.Migration):
 
 /// The project's operation: `CreateAuditTrigger('model')` installs a trigger that records who last changed a row, in
 /// the `changed_by` column it adds.
-fn audit() -> Stage {
-    Stage::new("audit", |database| {
-        database.operations.define(
-            "shop.migrations.operations.CreateAuditTrigger",
-            Operation::new(|state, op| {
-                let Some(model) = op.call.arg(0, "model_name").and_then(|model| model.as_str()) else {
-                    return Ok(());
-                };
-                op.expand(
-                    state,
-                    &format!("migrations.AddField({model:?}, 'changed_by', models.TextField(null=True))"),
-                )
-            }),
-        );
-        Ok(())
-    })
+fn audit() -> Operations {
+    let mut operations = Operations::django();
+    operations.define(
+        "shop.migrations.operations.CreateAuditTrigger",
+        Operation::new(|state, op| {
+            let Some(model) = op.call.arg(0, "model_name").and_then(|model| model.as_str()) else {
+                return Ok(());
+            };
+            op.expand(
+                state,
+                &format!("migrations.AddField({model:?}, 'changed_by', models.TextField(null=True))"),
+            )
+        }),
+    );
+    operations
 }
 
-/// The operation on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().before(STAGE_STATE, [audit()])
+/// The operation on top of the built-in: its state stage made with the project's operations.
+fn compose(options: &Options) -> Pipeline {
+    defaults(options).replace(STAGE_STATE, state_stage(options.swappable.clone(), audit()))
+}
+
+/// A stage of the team's own, for compositions.
+fn mine() -> Stage {
+    Stage::new("mine", |_| Ok(()))
 }
 
 fn write(root: &Path, path: &str, text: &str) {
@@ -67,7 +73,7 @@ fn write(root: &Path, path: &str, text: &str) {
 }
 
 /// The extraction `pipeline` make of the ledger app.
-fn extraction(pipeline: Pipeline) -> Value {
+fn extraction(compose: impl FnOnce(&Options) -> Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     let root = root.path().canonicalize().unwrap();
     write(&root, "ledger/migrations/__init__.py", "");
@@ -75,7 +81,7 @@ fn extraction(pipeline: Pipeline) -> Value {
     write(&root, "ledger/migrations/0002_audit.py", AUDIT);
     let definition = json!({"id": "database", "extractor": "django-migrations", "inputs": {}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, compose)).unwrap()
 }
 
 /// The entities by ID.
@@ -90,8 +96,8 @@ fn entities(extraction: &Value) -> Map<String, Value> {
 
 #[test]
 fn a_projects_own_operation_composes_on_the_default() {
-    let built_in = extraction(defaults());
-    let extended = extraction(compose());
+    let built_in = extraction(defaults);
+    let extended = extraction(compose);
 
     // The built-in can't know the operation: it lists it as opaque. The extension replays what it stands for.
     assert_eq!(
@@ -117,13 +123,11 @@ fn a_projects_own_operation_composes_on_the_default() {
 
 #[test]
 fn an_operation_that_stands_for_unreadable_python_fails_naming_it() {
-    let broken = Stage::new("broken", |database| {
-        database.operations.define(
-            "shop.migrations.operations.CreateAuditTrigger",
-            Operation::new(|state, op| op.expand(state, "migrations.AddField(")),
-        );
-        Ok(())
-    });
+    let mut broken = Operations::django();
+    broken.define(
+        "shop.migrations.operations.CreateAuditTrigger",
+        Operation::new(|state, op| op.expand(state, "migrations.AddField(")),
+    );
     let root = tempfile::tempdir().unwrap();
     let root = root.path().canonicalize().unwrap();
     write(&root, "ledger/migrations/__init__.py", "");
@@ -133,7 +137,12 @@ fn an_operation_that_stands_for_unreadable_python_fails_naming_it() {
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
     let error = format!(
         "{:#}",
-        testing::extract(&cx, |cx| extract(cx, defaults().before(STAGE_STATE, [broken]))).unwrap_err()
+        testing::extract(&cx, |cx| {
+            extract(cx, |options| {
+                defaults(options).replace(STAGE_STATE, state_stage(options.swappable.clone(), broken))
+            })
+        })
+        .unwrap_err()
     );
     assert!(error.contains("ledger/migrations/0002_audit.py"), "{error}");
 }
@@ -143,7 +152,9 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "database", "extractor": "django-migrations", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, defaults().after("operations", [audit()])).unwrap_err().to_string();
+    let error = extract(&cx, |options| defaults(options).after("operations", [mine()]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage after `operations`")
             && error.contains("django-migrations/files, django-migrations/migrations, django-migrations/state, django-migrations/entities"),
@@ -156,15 +167,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "database", "extractor": "django-migrations", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(
-        &cx,
-        defaults()
+    let error = extract(&cx, |options| {
+        defaults(options)
             .before(
                 "django-migrations/files",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("operations", [audit()]),
-    )
+            .after("operations", [mine()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage after `operations`, which it doesn't have"), "{error}");
@@ -173,7 +183,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
@@ -182,7 +192,7 @@ fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "database", "extractor": "django-migrations", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, composition()).unwrap_err().to_string();
+    let error = extract(&cx, |_| composition()).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
@@ -214,7 +224,7 @@ fn a_migrations_own_class_named_like_djangos_stays_opaque() {
     write(&root, "ledger/migrations/0002_local.py", LOCAL);
     let definition = json!({"id": "database", "extractor": "django-migrations", "inputs": {}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    let extraction = testing::extract(&cx, |cx| extract(cx, defaults())).unwrap();
+    let extraction = testing::extract(&cx, |cx| extract(cx, defaults)).unwrap();
     assert_eq!(
         extraction["metadata"]["opaque"],
         json!([{"kind": "operation", "detail": "AddField", "source": "ledger/migrations/0002_local.py", "line": 12}])
@@ -232,7 +242,7 @@ fn a_stage_reorders_the_migrations_with_the_public_orderer() {
         database.migrations = projections_extractor_django::migrations::order(read, &mut database.notes)?;
         Ok(())
     });
-    let built_in = extraction(compose());
-    let reordered = extraction(compose().after(STAGE_MIGRATIONS, [reorder]));
+    let built_in = extraction(compose);
+    let reordered = extraction(|options| compose(options).after(STAGE_MIGRATIONS, [reorder]));
     assert_eq!(reordered, built_in);
 }

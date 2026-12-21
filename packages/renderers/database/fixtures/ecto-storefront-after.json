@@ -1471,7 +1471,8 @@
       "data": {
         "database": "analytics",
         "module": "Storefront.Analytics.Event",
-        "name": "events"
+        "name": "events",
+        "namespace": "analytics"
       },
       "evidence": [
         {

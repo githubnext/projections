@@ -102,9 +102,6 @@ Build the bundle before the tests. The checks:
   `aria-haspopup` remains, nor anything with a pointer cursor it doesn't
   inherit, or a click listener of its own outside an item. An item drawn as its
   own button that opens nothing passes, and so does an element that holds items.
-  `projections check` and the workbench run it by default; `checkScenario` and
-  `expectScenarioToPass` only when named (`playwrightNamedChecks`), until #1474
-  is fixed.
 - `stable-layout`: Change status appears in reserved space: at 0, 0.25, 0.5,
   0.75 and 1 (animated; the endpoints for two-pane modes) and in the diff, every
   entity has the same box with highlighting on and off, or the same place in

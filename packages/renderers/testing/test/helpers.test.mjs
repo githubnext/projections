@@ -3,7 +3,7 @@ import {mkdtempSync, mkdirSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {test} from 'node:test'
-import {allChecks, checkTitles, playwrightNamedChecks, ProbeUnanswered, runChecks, selectedChecks} from '../dist/src/index.js'
+import {allChecks, checkTitles, ProbeUnanswered, runChecks, selectedChecks} from '../dist/src/index.js'
 import {checkFailures, connectInspector, samples, scenarioKeys} from '../dist/playwright/index.js'
 import {StageRecord, bounded, stageLiveness} from '../dist/playwright/bounded.js'
 
@@ -2010,11 +2010,6 @@ test("a built-in renderer's own craft isn't checked against a definition, unless
   assert.deepEqual(selectedChecks({}), allChecks)
   // The harness names it, and so does `projections check --only code-font`.
   assert.deepEqual(selectedChecks({builtInRenderer: true, checks: ['code-font']}), ['code-font'])
-})
-
-test('still-controls fails, and runs by default in projections check but only when named in Playwright (#1474)', () => {
-  assert.ok(selectedChecks({}).includes('still-controls'))
-  assert.ok(playwrightNamedChecks.includes('still-controls'))
 })
 
 test('stage-frame names an edge around the stage, a nested scroller and a tall item revealed past its start', async () => {

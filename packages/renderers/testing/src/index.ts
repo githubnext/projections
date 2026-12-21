@@ -6,7 +6,6 @@ export {
   checkTitles,
   declaredModes,
   ownCraftChecks,
-  playwrightNamedChecks,
   ProbeUnanswered,
   runChecks,
   selectedChecks,

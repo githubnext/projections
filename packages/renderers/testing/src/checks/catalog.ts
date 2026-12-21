@@ -372,13 +372,5 @@ export const adviceChecks: readonly CheckId[] = ['chip-density', 'mixed-treatmen
  */
 export const ownCraftChecks: readonly CheckId[] = ['code-font']
 
-/**
- * Checks the Playwright helpers (`checkScenario`, `expectScenarioToPass`) run only when named, though
- * `projections check` and the fixtures workbench run them by default. `still-controls` draws each view again as a
- * still, which a check run lays out afresh, and in Playwright's bundled headless Chromium a fresh layout late in a run
- * that checks several large graphs in one page can run it out of memory (githubnext/projections#1474).
- */
-export const playwrightNamedChecks: readonly CheckId[] = ['still-controls']
-
 /** Every built-in check's ID, in the order `runChecks` runs them by default. */
 export const allChecks = Object.keys(checkTitles) as CheckId[]

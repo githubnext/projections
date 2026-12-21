@@ -1,12 +1,4 @@
-import {
-  checkFailures,
-  checkScenario,
-  expect,
-  expectScenarioToPass,
-  openStage,
-  scenarioKeys,
-  test,
-} from '@githubnext/projections-renderer-testing/playwright'
+import {expect, expectScenarioToPass, openStage, scenarioKeys, test} from '@githubnext/projections-renderer-testing/playwright'
 import {join} from 'node:path'
 import {renderer} from './starter.js'
 
@@ -18,13 +10,6 @@ for (const key of scenarioKeys(renderer)) {
     await expectScenarioToPass(page, inspector, key)
   })
 }
-
-test('the starter renderer draws no control in a still image', async ({page, inspector}) => {
-  // Named: Playwright runs still-controls only when asked (githubnext/projections#1474).
-  for (const key of scenarioKeys(renderer)) {
-    expect(checkFailures(await checkScenario(page, inspector, key, {checks: ['still-controls']})), key).toEqual([])
-  }
-})
 
 test("the starter renderer folds a card's unchanged fields past six behind a control, and a still says how many", async ({
   page,

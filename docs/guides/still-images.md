@@ -84,8 +84,6 @@ part of it whose click selects it, and so does an element that holds items, such
 as a background whose click clears the selection. Each finding says how to fix
 it.
 
-`projections check` and the Inspector's **Run checks** run it by default. The
-Playwright helpers (`checkScenario`, `expectScenarioToPass`) run it only when a
-test names it, `{checks: ['still-controls']}`, until a memory problem with
-checking several large graphs in one page of Playwright's bundled Chromium is
-fixed ([#1474](https://github.com/githubnext/projections/issues/1474)).
+`projections check`, the Inspector's **Run checks** and the Playwright helpers
+(`checkScenario`, `expectScenarioToPass`, so a scaffolded renderer's `npm test`)
+run it by default.

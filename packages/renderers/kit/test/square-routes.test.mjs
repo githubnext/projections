@@ -141,3 +141,25 @@ test('a square route whose last stub ran into its lead-in as one segment keeps t
     assert.ok(Math.hypot(end.x - start.x, end.y - start.y) >= 17 - 0.5, `the lead-in ${mix} of the way`)
   }
 })
+
+test('a square morph that widens a detour into quarter turns is no wiggle; one that doubles back is', async () => {
+  const {morphWiggles} = await import('../dist/graph-transition/quality.js')
+  const {orthogonalSpline} = await import('../dist/index.js')
+  // Out right and back left in brief S's, into one S left: every frame two clean jogs, never turning back up.
+  const detour = course([0, 0], [0, 60], [28, 60], [28, 260], [0, 260], [0, 300])
+  const left = course([160, 0], [160, 265], [111, 265], [111, 300])
+  assert.ok(cornerMorphs(detour, left).some(morph => !morphWiggles(detour, left, morph.at, mixes, {kinks: false})))
+  // A frame running back up against the way both routes leave doubles back.
+  const back = orthogonalSpline(
+    [
+      [0, 0],
+      [0, 200],
+      [100, 200],
+      [100, 50],
+      [200, 50],
+      [200, 300],
+    ].map(([x, y]) => ({x, y})),
+  )
+  assert.ok(squareRoute(back))
+  assert.ok(morphWiggles(detour, left, () => back, [0.5], {kinks: false}))
+})

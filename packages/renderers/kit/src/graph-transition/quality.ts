@@ -2,6 +2,7 @@
 import type {Point} from '../edge-arrows.js'
 import type {Spline} from '../splines.js'
 import {inflections, largestTurn} from '../routes/turns.js'
+import {squareRoute} from '../routes/square.js'
 import {
   diagonalDegrees,
   halfTurnDegrees,
@@ -50,9 +51,32 @@ export function longestDiagonal(route: Spline): number {
 }
 
 /**
+ * How many runs of a square course (`squareRoute`'s corners) head back against `way`, the way its first run leaves:
+ * runs along `way` that go the other way, as a route doubling back on itself does.
+ */
+function backwardRuns(corners: readonly Point[], way: Point): number {
+  let count = 0
+  for (const [index, to] of corners.entries()) {
+    const from = corners[index - 1]
+    if (from && (to.x - from.x) * way.x + (to.y - from.y) * way.y < -pixelTolerance) count++
+  }
+  return count
+}
+
+/** The unit way a square course's first run leaves its start, if it has one. */
+function firstWay(corners: readonly Point[]): Point | undefined {
+  const [start, next] = corners
+  const length = start && next ? Math.hypot(next.x - start.x, next.y - start.y) : 0
+  return start && next && length > layoutEpsilon ? {x: (next.x - start.x) / length, y: (next.y - start.y) / length} : undefined
+}
+
+/**
  * Whether a morph from `a` to `b` (`route`, its drawing at a mix, or undefined where it draws one clean S instead) wiggles
  * at any of `mixes`: turns back and forth more than either end does, turns more sharply, kinks at a join (unless
- * `kinks` is false), or slants a straight run longer.
+ * `kinks` is false), or slants a straight run longer. A frame drawn square between two square routes turns only in
+ * quarter turns, so how sharply it turns says nothing (a detour out and back sums its two turns either way to a half
+ * turn, however brief the bends it grows from): it turns too sharply when it doubles back, more of its runs heading
+ * back against the way it leaves than either end's.
  */
 export function morphWiggles(
   a: Spline,
@@ -64,14 +88,18 @@ export function morphWiggles(
   const allowed = Math.max(inflections(a), inflections(b))
   const turning = Math.max(largestTurn(a), largestTurn(b)) + wiggleSlack.degrees
   const slanted = Math.max(longestDiagonal(a), longestDiagonal(b)) + wiggleSlack.slant
+  const [squareA, squareB] = [squareRoute(a), squareRoute(b)]
+  const way = squareA && squareB ? firstWay(squareA.corners) : undefined
+  const back = squareA && squareB && way ? Math.max(backwardRuns(squareA.corners, way), backwardRuns(squareB.corners, way)) : 0
+  const sharp = (morph: Spline) => {
+    const square = way ? squareRoute(morph) : undefined
+    return square && way ? backwardRuns(square.corners, way) > back : largestTurn(morph) > turning
+  }
   return mixes.some(mix => {
     const morph = route(mix)
     if (!morph) return false
     return (
-      inflections(morph) > allowed ||
-      largestTurn(morph) > turning ||
-      (kinks && largestKink(morph) > smoothKinkDegrees) ||
-      longestDiagonal(morph) > slanted
+      inflections(morph) > allowed || sharp(morph) || (kinks && largestKink(morph) > smoothKinkDegrees) || longestDiagonal(morph) > slanted
     )
   })
 }

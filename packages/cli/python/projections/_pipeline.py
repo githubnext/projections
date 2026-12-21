@@ -247,7 +247,8 @@ _raised: weakref.WeakKeyDictionary[StageFailedError, str] = weakref.WeakKeyDicti
 
 def _stage_words(error: object) -> str | None:
     """The words a pipeline raised `error` with, for a stage that failed; `None` for any other value."""
-    if not isinstance(error, StageFailedError) or type(error).__hash__ is not object.__hash__:
+    # Its type, never its own `__class__`, which could run anything: the registry holds only `StageFailedError`s.
+    if type(error) is not StageFailedError:
         return None
     return _raised.get(error)
 

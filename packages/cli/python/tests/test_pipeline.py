@@ -2,6 +2,7 @@
 packages/cli/python/tests. The conformance suite holds the pipeline's composition, the preservation harness and a stage's
 failure summary to the other SDKs' (npm run tools -- test sdk-conformance)."""
 
+import copy
 import gc
 import json
 import os
@@ -73,6 +74,13 @@ class PipelineTest(unittest.TestCase):
             Pipeline([Stage("shop/fetch", leaks)]).run(Context(None))
         self.assertIsInstance(raised.exception.__cause__, KeyError)
         self.assertEqual(summary(raised.exception), 'Stage "shop/fetch" failed with KeyError')
+        # An error whose class can't be asked is no stage's failure, and the summary still says what it can.
+        class Hiding(Exception):
+            @property
+            def __class__(self):
+                raise RuntimeError("asked")
+
+        self.assertEqual(summary(Hiding()), "The extractor failed with Hiding")
         # An error that only says the words is no stage's failure.
         self.assertEqual(summary(StageFailedError("shop/fetch")), "The extractor failed with StageFailedError")
         # A handled failure is freed, with all it holds.
@@ -140,8 +148,24 @@ class TestingTest(unittest.TestCase):
             compose(lambda: built_in, lambda: extended)
         composed = compose(lambda: built_in, lambda: extended, equivalent=lambda old, new: old["id"] == new["id"])
         self.assertEqual(composed.added, ["b"])
-        with self.assertRaisesRegex(ValueError, "not well formed"):
-            compose(lambda: built_in, lambda: {**built_in, "entities": [{"id": "a", "kind": "k"}]})
+        for entity in [{"id": "a", "kind": "k"}, {"id": "a", "kind": "k", "label": "A", "data": []}, {"id": "a", "kind": "k", "label": "A", "confidence": "bogus"}]:
+            with self.assertRaisesRegex(ValueError, "not well formed"):
+                compose(lambda: built_in, lambda entity=entity: {**built_in, "entities": [entity]})
+
+    def test_compose_keeps_its_own_copies_of_what_the_runs_return(self):
+        # Every run returns one document, and the second changes what is nested in it, as a cache shared between runs
+        # might: compose must have kept the first runs' as they were.
+        shared = {"protocolVersion": 0, "schema": "graph/v0", "entities": [{"id": "a", "kind": "k", "label": "A", "data": {"n": [1]}}], "relationships": []}
+        runs = []
+
+        def extend():
+            runs.append(True)
+            if len(runs) > 1:
+                shared["entities"][0]["data"]["n"].append(2)
+            return shared
+
+        with self.assertRaisesRegex(ValueError, "The extension is not deterministic"):
+            compose(lambda: shared, extend)
 
 
 if __name__ == "__main__":

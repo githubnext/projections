@@ -25,8 +25,16 @@ T = TypeVar("T")
 UPDATE_GOLDEN = "PROJECTIONS_UPDATE_GOLDEN"
 # The deepest an extraction's JSON nests, counted from the document as depth zero, as the TypeScript harness allows.
 _MAX_EXTRACTION_DEPTH = 50
-_ENTITY_NEEDS = ("kind", "label")
-_RELATIONSHIP_NEEDS = ("kind", "from", "to")
+# The largest number JSON may hold in an extraction: JavaScript's safe integers, as the schema's `$defs/number` bounds.
+_MAX_SAFE = 2**53 - 1
+# An item's fields, as the extraction schema closes them, and those each kind of item needs.
+_ITEM_FIELDS = {
+    "entities": (("id", "kind"), {"label", "labelFormat", "labelParts", "data", "previousIds", "evidence", "confidence"}),
+    "relationships": (("id", "kind", "from", "to"), {"label", "labelFormat", "labelParts", "data", "previousIds", "evidence", "confidence"}),
+}
+_DOCUMENT_FIELDS = {"protocolVersion", "schema", "vocabularies", "entities", "relationships", "volatile", "missingInputs", "presence", "metadata"}
+_LABEL_FORMATS = ("code", "text")
+_CONFIDENCE = ("authoritative", "derived", "inferred")
 
 
 def fixture_request(root: str, *, inputs: Mapping[str, Any] | None = None, trusted: bool = False, id: str = "fixture") -> Any:  # noqa: A002 - the projection's `id`, as the protocol names it
@@ -101,35 +109,127 @@ def _malformed(where: str) -> ValueError:
     return ValueError(f"Extraction is not well formed: {where}")
 
 
-def _items(document: Mapping[str, Any], field: str, needs: tuple[str, ...]) -> list[dict[str, Any]]:
-    items = document.get(field)
-    if not isinstance(items, list):
-        raise _malformed(f"/{field} must be an array")
-    for index, item in enumerate(items):
-        if not isinstance(item, Mapping):
-            raise _malformed(f"/{field}/{index} must be an object")
-        for name in ("id", *needs):
-            if not isinstance(item.get(name), str) or (name != "label" and not item[name]):
-                raise _malformed(f"/{field}/{index}/{name} must be a nonempty string")
-        previous = item.get("previousIds")
-        if previous is not None and not (isinstance(previous, list) and all(isinstance(each, str) for each in previous)):
-            raise _malformed(f"/{field}/{index}/previousIds must be an array of strings")
-    return sorted((dict(item) for item in items), key=lambda item: _sort_key(item["id"]))
+def _text(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _unique_texts(value: Any) -> bool:
+    return isinstance(value, list) and all(_text(each) for each in value) and len(set(value)) == len(value)
+
+
+def _position(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= _MAX_SAFE
+
+
+def _check_numbers(value: Any, at: str) -> None:
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) > _MAX_SAFE:
+        raise _malformed(f"{at} is a number beyond ±{_MAX_SAFE}")
+    children = value.items() if isinstance(value, Mapping) else enumerate(value) if isinstance(value, list) else ()
+    for key, child in children:
+        _check_numbers(child, f"{at}/{key}")
+
+
+def _check_evidence(evidence: Any, at: str) -> None:
+    if not isinstance(evidence, list):
+        raise _malformed(f"{at} must be an array")
+    for index, each in enumerate(evidence):
+        where = f"{at}/{index}"
+        if not isinstance(each, Mapping) or set(each) - {"kind", "source", "location"} or not (_text(each.get("kind")) and _text(each.get("source"))):
+            raise _malformed(f"{where} must be an object with a kind and a source, and nothing else but a location")
+        location = each.get("location")
+        if location is not None and (
+            not isinstance(location, Mapping)
+            or set(location) - {"line", "column"}
+            or not _position(location.get("line"))
+            or ("column" in location and not _position(location["column"]))
+        ):
+            raise _malformed(f"{where}/location must be an object with a line, and a column, from 1")
+
+
+def _check_item(item: Any, field: str, index: int) -> None:
+    at = f"/{field}/{index}"
+    needs, optional = _ITEM_FIELDS[field]
+    if not isinstance(item, Mapping):
+        raise _malformed(f"{at} must be an object")
+    for name in needs:
+        if not _text(item.get(name)):
+            raise _malformed(f"{at}/{name} must be a nonblank string")
+    unknown = sorted(set(item) - set(needs) - optional)
+    if unknown:
+        raise _malformed(f"{at} has no field {unknown[0]}")
+    if field == "entities" and not isinstance(item.get("label"), str):
+        raise _malformed(f"{at}/label must be a string")
+    if "label" in item and not isinstance(item["label"], str):
+        raise _malformed(f"{at}/label must be a string")
+    if "labelFormat" in item and item["labelFormat"] not in _LABEL_FORMATS:
+        raise _malformed(f"{at}/labelFormat must be code or text")
+    parts = item.get("labelParts")
+    if "labelParts" in item and (
+        not isinstance(parts, list)
+        or not parts
+        or not all(
+            isinstance(part, Mapping)
+            and set(part) == {"text", "format"}
+            and isinstance(part["text"], str)
+            and part["text"]
+            and part["format"] in _LABEL_FORMATS
+            for part in parts
+        )
+    ):
+        raise _malformed(f"{at}/labelParts must be runs of text, each with its format")
+    if "data" in item and not isinstance(item["data"], Mapping):
+        raise _malformed(f"{at}/data must be an object")
+    if "previousIds" in item and not _unique_texts(item["previousIds"]):
+        raise _malformed(f"{at}/previousIds must be distinct nonblank strings")
+    if "evidence" in item:
+        _check_evidence(item["evidence"], f"{at}/evidence")
+    if "confidence" in item and item["confidence"] not in _CONFIDENCE:
+        raise _malformed(f"{at}/confidence must be one of {', '.join(_CONFIDENCE)}")
+
+
+def _check_extraction(document: Mapping[str, Any]) -> None:
+    """`document` checked against the extraction schema's structure: its fields, closed, and its items'. The names of
+    domain schemas and vocabularies, and their rules, are the Engine's to check."""
+    unknown = sorted(set(document) - _DOCUMENT_FIELDS)
+    if unknown:
+        raise _malformed(f"an extraction has no field {unknown[0]}")
+    version = document.get("protocolVersion")
+    if isinstance(version, bool) or version != PROTOCOL_VERSION:
+        raise _malformed(f"/protocolVersion must be {PROTOCOL_VERSION}")
+    if not isinstance(document.get("schema"), str) or "/" not in document["schema"]:
+        raise _malformed("/schema must name a domain schema")
+    for field in ("entities", "relationships"):
+        if not isinstance(document.get(field), list):
+            raise _malformed(f"/{field} must be an array")
+        for index, item in enumerate(document[field]):
+            _check_item(item, field, index)
+    if "vocabularies" in document and not _unique_texts(document["vocabularies"]):
+        raise _malformed("/vocabularies must be distinct vocabulary names")
+    if "volatile" in document and not (isinstance(document["volatile"], list) and all(isinstance(each, Mapping) for each in document["volatile"])):
+        raise _malformed("/volatile must be an array of objects")
+    if "missingInputs" in document and not _unique_texts(document["missingInputs"]):
+        raise _malformed("/missingInputs must be distinct nonblank paths")
+    if "metadata" in document and not isinstance(document["metadata"], Mapping):
+        raise _malformed("/metadata must be an object")
+    presence = document.get("presence")
+    if "presence" in document and presence not in ("present", "absent"):
+        raise _malformed("/presence must be present or absent")
+    if presence == "absent" and (document["entities"] or document["relationships"] or not document.get("missingInputs")):
+        raise _malformed("an absent extraction has no items, and names what is missing in /missingInputs")
+    _check_numbers(document, "")
 
 
 def _normalized(document: Any) -> dict[str, Any]:
-    """`document` checked as an extraction and copied, its items in ID order."""
+    """`document` checked as an extraction and deep-copied, its items in ID order, so nothing the extractor holds is
+    shared with it."""
     if not isinstance(document, Mapping):
         raise _malformed("an extraction is an object")
     canonical_json(document)
     _depth(document)
-    if document.get("protocolVersion") != PROTOCOL_VERSION or isinstance(document.get("protocolVersion"), bool):
-        raise _malformed(f"/protocolVersion must be {PROTOCOL_VERSION}")
-    if not isinstance(document.get("schema"), str) or "/" not in document["schema"]:
-        raise _malformed("/schema must name a domain schema")
+    _check_extraction(document)
     normalized = copy.deepcopy(dict(document))
-    normalized["entities"] = _items(document, "entities", _ENTITY_NEEDS)
-    normalized["relationships"] = _items(document, "relationships", _RELATIONSHIP_NEEDS)
+    for field in ("entities", "relationships"):
+        normalized[field] = sorted(normalized[field], key=lambda item: _sort_key(item["id"]))
     ids: set[str] = set()
     for item in normalized["entities"] + normalized["relationships"]:
         if item["id"] in ids:

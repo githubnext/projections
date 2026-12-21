@@ -6,15 +6,16 @@ import type {MotionFrame} from '../../types.js'
 import {
   MS_PER_SECOND,
   motionBetween,
-  motionHopFloor,
-  motionHopRatio,
   motionJumpMs,
-  motionLabelHopPx,
   motionLeastMovePx,
+  boxSides,
   namedItems,
   scopeLandingTimeoutMs,
 } from '../../constants.js'
+import {blinkingLabels, hoppingLabels} from './scope-labels.js'
 import {recordSwitch, scopeSwitches, switchable} from './switches.js'
+
+export {blinkingLabels, hoppingLabels, type Blink, type Hop} from './scope-labels.js'
 
 type Box = readonly [number, number, number, number]
 
@@ -22,38 +23,55 @@ type Box = readonly [number, number, number, number]
 export interface Jump {
   /** The item, by its recording key (`MotionFrame.items`). */
   item: string
-  /** How far its corner moved, CSS px. */
+  /** How far its corner moved, or how much its width or height changed, CSS px. */
   px: number
   /** How long it took to go from where it was to where it goes, ms: 0 when it was drawn back after arriving. */
   ms: number
 }
 
-/** A box's top left corner. */
-const nearCorner = (box: Box): readonly [number, number] => [box[0], box[1]]
-/** A box's bottom right corner. */
-const farCorner = (box: Box): readonly [number, number] => [box[0] + box[2], box[1] + box[3]]
-
 /**
- * How a corner of `item` crossed its path in a recording, from `was` to `now` (see `jumpMs`): how far it went, CSS px,
- * and how long it took, ms, if it jumped; undefined if it moved, or moved less than `motionLeastMovePx`.
+ * How one measure of `item` (a corner's place along an axis, or a side's length) crossed from `was` to `now` in a
+ * recording (see `jumpMs`): how long it took, ms, if it jumped; undefined if it moved through the frames between.
  */
-function cornerJump(
+function measureJump(
   frames: readonly MotionFrame[],
   item: string,
-  was: readonly [number, number],
-  now: readonly [number, number],
-  corner: (box: Box) => readonly [number, number],
-): {px: number; ms: number} | undefined {
-  const [dx, dy] = [now[0] - was[0], now[1] - was[1]]
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < motionLeastMovePx) return undefined
-  const axis = Math.abs(dx) >= Math.abs(dy) ? 0 : 1
+  measure: (box: Box) => number,
+  was: number,
+  now: number,
+): number | undefined {
   const path = frames.flatMap((frame, index) => {
     const box = frame.items[item]
     const fading = frame.fading?.includes(item) ?? false
-    return box ? [[frame.ms, (corner(box)[axis] - was[axis]) / (now[axis] - was[axis]), index, fading] as const] : []
+    return box ? [[frame.ms, (measure(box) - was) / (now - was), index, fading] as const] : []
   })
-  const ms = jumpMs(path)
+  return jumpMs(path)
+}
+
+/**
+ * How `item`'s top left corner crossed its path from `was` to `now`, along the axis it moves farther on: how far it
+ * went, CSS px, and how long it took, ms, if it jumped; undefined if it moved, or moved less than `motionLeastMovePx`.
+ */
+function placeJump(frames: readonly MotionFrame[], item: string, was: Box, now: Box): {px: number; ms: number} | undefined {
+  const [dx, dy] = [now[0] - was[0], now[1] - was[1]]
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < motionLeastMovePx) return undefined
+  const axis = Math.abs(dx) >= Math.abs(dy) ? 0 : 1
+  const ms = measureJump(frames, item, box => box[axis], was[axis], now[axis])
   return ms === undefined ? undefined : {px: Math.round(Math.hypot(dx, dy)), ms: Math.round(ms)}
+}
+
+/**
+ * How `item`'s width or height changed from `was` to `now`, each read on its own: by how much, CSS px, and how long
+ * it took, ms, for the first that changed at once; undefined if each grew or shrank through the frames between, or
+ * changed less than `motionLeastMovePx`.
+ */
+function sizeJump(frames: readonly MotionFrame[], item: string, was: Box, now: Box): {px: number; ms: number} | undefined {
+  for (const side of boxSides) {
+    if (Math.abs(now[side] - was[side]) < motionLeastMovePx) continue
+    const ms = measureJump(frames, item, box => box[side], was[side], now[side])
+    if (ms !== undefined) return {px: Math.round(Math.abs(now[side] - was[side])), ms: Math.round(ms)}
+  }
+  return undefined
 }
 
 const inView = (box: Box, viewport: {width: number; height: number}) =>
@@ -66,11 +84,17 @@ const inView = (box: Box, viewport: {width: number; height: number}) =>
  * between, which is drawn again, not moved), from where it was (`motionBetween.from` of
  * the way, or less) to where it goes (`motionBetween.to`, or more), the gap between them, ms; 0 when it is drawn where
  * it goes before a later frame draws it back where it was (the new view shown at rest for a frame before the move);
- * undefined when it moved through the frames between, or crossed only between frames too far apart to tell.
+ * undefined when it moved through the frames between, or crossed only between frames too far apart to tell. A step
+ * across from one end to the other is a jump only when it is as much of the way it travels in all: one that overshoots
+ * where it goes (an arrow's end swinging past its place and back) crosses between them at its usual pace.
  */
 function jumpMs(path: readonly (readonly [number, number, number, boolean])[]): number | undefined {
   let jumped: number | undefined
   let arrived = false
+  // How far it travels in all, as shares of the way: more than once along a path that overshoots where it goes and
+  // comes back, where a step between its ends is no more than its travel's pace.
+  const travel = path.reduce((sum, [, share], index) => sum + Math.abs(share - (path[index - 1]?.[1] ?? share)), 0)
+  const least = (motionBetween.to - motionBetween.from) * Math.max(travel, 1)
   for (const [index, [ms, share, frame, fading]] of path.entries()) {
     if (arrived && share <= motionBetween.from) return 0
     if (share >= motionBetween.to) arrived = true
@@ -78,106 +102,65 @@ function jumpMs(path: readonly (readonly [number, number, number, boolean])[]): 
     // Faded out where it was and back in where it goes, drawn in no frame between: drawn again, not moved.
     const redrawn = previous !== undefined && frame - previous[2] > 1 && previous[3] && fading
     if (!previous || redrawn || previous[1] > motionBetween.from || share < motionBetween.to || ms - previous[0] > motionJumpMs) continue
+    if (share - previous[1] < least) continue
     jumped ??= ms - previous[0]
   }
   return jumped
 }
 
+/** The items a recording draws inside a picture the renderer moves itself (`MotionFrame.own`), in any frame. */
+const ownItems = (frames: readonly MotionFrame[]): Set<string> => new Set(frames.flatMap(frame => frame.own ?? []))
+
 /**
  * The items a recorded view change (`frames`, its first drawn before the change and its last once it rests) moves
- * without moving through the frames between: each both ends draw, in `viewport` at either end, whose top left or bottom
- * right corner (so a box that grows or shrinks at once too) moves at least `motionLeastMovePx`, and that goes from where it was to where it goes from one frame to the next (`jumpMs`), or
- * is drawn where it goes before a later frame draws it back. Frames too far apart to tell (a machine that paints few)
- * don't count, so a quick move drawn on a slow machine isn't read as a jump. Farthest first.
+ * or resizes without moving through the frames between: each both ends draw, in `viewport` at either end, whose top
+ * left corner moves at least `motionLeastMovePx` from where it was to where it goes from one frame to the next
+ * (`jumpMs`), or is drawn where it goes before a later frame draws it back; and, in `resized`, each inside a picture
+ * the renderer moves itself whose width or height changes as much at once (the kit's page glide moves what it lays
+ * out by where it is, not by how big). Frames too far apart to tell (a machine that paints few) don't count, so a
+ * quick move drawn on a slow machine isn't read as a jump. Farthest first.
  */
-export function jumpedItems(frames: readonly MotionFrame[], viewport: {width: number; height: number}): Jump[] {
+export function jumpedItems(frames: readonly MotionFrame[], viewport: {width: number; height: number}): {moved: Jump[]; resized: Jump[]} {
   const first = frames[0]?.items ?? {}
   const last = frames.at(-1)?.items ?? {}
-  const jumps: Jump[] = []
+  const own = ownItems(frames)
+  const moved: Jump[] = []
+  const resized: Jump[] = []
   for (const [item, was] of Object.entries(first)) {
     const now = last[item]
     if (!now || !(inView(was, viewport) || inView(now, viewport))) continue
-    // Its near corner, and its far one: a box that grows or shrinks at once jumps as surely as one that moves.
-    const jump = [nearCorner, farCorner].map(corner => cornerJump(frames, item, corner(was), corner(now), corner)).find(found => found)
-    if (jump) jumps.push({item, ...jump})
+    const place = placeJump(frames, item, was, now)
+    const size = place || !own.has(item) ? undefined : sizeJump(frames, item, was, now)
+    if (place) moved.push({item, ...place})
+    if (size) resized.push({item, ...size})
   }
-  return jumps.toSorted((a, b) => b.px - a.px)
+  const farthest = (a: Jump, b: Jump) => b.px - a.px
+  return {moved: moved.toSorted(farthest), resized: resized.toSorted(farthest)}
 }
 
-/** A label that blinked in a recorded view change: its key, and how often it was hidden and shown again. */
-export interface Blink {
-  /** The label, by its key (`data-projections-label`). */
-  label: string
-  /** How many times it changed from shown to hidden or back, more than once. */
-  changes: number
+/** The first `namedItems` jumps, each with how far and how fast it went, and an ellipsis for the rest. */
+function named(jumps: readonly Jump[]): string {
+  const shown = jumps.slice(0, namedItems).map(({item, px, ms}) => `${item} (${px} px ${ms ? `in ${ms} ms` : 'there and back'})`)
+  return `${shown.join(', ')}${jumps.length > namedItems ? ', …' : ''}`
 }
 
 /**
- * The labels a recorded view change (`frames`) shows and hides more than once (`MotionFrame.labels`): one hidden for a
- * frame or two mid-move and shown again, or shown for a few frames and hidden again. A label may appear or leave once
- * as the move brings or takes its relationships, never blink. Most changes first.
- */
-export function blinkingLabels(frames: readonly MotionFrame[]): Blink[] {
-  const keys = new Set(frames.flatMap(frame => Object.keys(frame.labels ?? {})))
-  const blinks: Blink[] = []
-  for (const label of keys) {
-    let changes = 0
-    for (const [index, frame] of frames.entries()) {
-      const previous = frames[index - 1]
-      if (previous && label in (previous.labels ?? {}) !== label in (frame.labels ?? {})) changes++
-    }
-    if (changes > 1) blinks.push({label, changes})
-  }
-  return blinks.toSorted((a, b) => b.changes - a.changes)
-}
-
-/** A label that hopped in a recorded view change: its key, how far it went in one frame, CSS px, and when, ms. */
-export interface Hop {
-  label: string
-  px: number
-  ms: number
-}
-
-/**
- * The labels a recorded view change (`frames`) moves by a hop rather than with their arrows (`MotionFrame.labels`): in
- * one frame, within `motionJumpMs` of the last, at least `motionLabelHopPx` and `motionHopRatio` times as fast as in the
- * frames either side. The first hop of each, farthest first.
- */
-export function hoppingLabels(frames: readonly MotionFrame[]): Hop[] {
-  const keys = new Set(frames.flatMap(frame => Object.keys(frame.labels ?? {})))
-  const hops: Hop[] = []
-  for (const label of keys) {
-    // Each step between two frames that both draw it: how far, how fast, and when.
-    const steps = frames.slice(1).map((frame, index) => {
-      const [a, b] = [frames[index]?.labels?.[label], frame.labels?.[label]]
-      const ms = frame.ms - (frames[index]?.ms ?? frame.ms)
-      const px = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0
-      return {px, speed: px / Math.max(ms, 1), ms, at: frame.ms}
-    })
-    const hop = steps.find((step, index) => {
-      const around = Math.max(steps[index - 1]?.speed ?? 0, steps[index + 1]?.speed ?? 0, motionHopFloor)
-      return step.ms <= motionJumpMs && step.px >= motionLabelHopPx && step.speed >= motionHopRatio * around
-    })
-    if (hop) hops.push({label, px: Math.round(hop.px), ms: Math.round(hop.at)})
-  }
-  return hops.toSorted((a, b) => b.px - a.px)
-}
-
-/**
- * What a recorded switch draws badly, one line each: items that jump (`jumpedItems`), and labels that blink
+ * What a recorded switch draws badly, one line each: items that jump or resize at once (`jumpedItems`), and labels that blink
  * (`blinkingLabels`) or hop (`hoppingLabels`).
  */
 function switchLines(where: string, recording: {frames: readonly MotionFrame[]; viewport: {width: number; height: number}}): string[] {
   const lines: string[] = []
-  const jumps = jumpedItems(recording.frames, recording.viewport)
-  if (jumps.length) {
-    const items = jumps
-      .slice(0, namedItems)
-      .map(({item, px, ms}) => `${item} (${px} px ${ms ? `in ${ms} ms` : 'there and back'})`)
-      .join(', ')
+  const {moved, resized} = jumpedItems(recording.frames, recording.viewport)
+  if (moved.length) {
     lines.push(
-      `Switching ${where}, ${jumps.length} ${jumps.length === 1 ? 'item jumps' : 'items jump'} to the new view's place in one frame rather than moving there: ${items}${jumps.length > namedItems ? ', …' : ''}. ` +
+      `Switching ${where}, ${moved.length} ${moved.length === 1 ? 'item jumps' : 'items jump'} to the new view's place in one frame rather than moving there: ${named(moved)}. ` +
         "Lists folded with the kit (useFolds, DataTable, useMassFolds) glide on their own; a picture the renderer lays out itself moves with the kit's useScopeMorph or useViewMorph, and one that draws the new scope after the switch's render holds the glide until then with useScopeLanding.",
+    )
+  }
+  if (resized.length) {
+    lines.push(
+      `Switching ${where}, ${resized.length} ${resized.length === 1 ? 'item changes' : 'items change'} size in one frame rather than growing or shrinking with the move: ${named(resized)}. ` +
+        "In a picture the renderer moves itself, morph each item's size between the two views as well as its place (a box, a boundary's outline, a route), or draw it again with a fade.",
     )
   }
   const blinks = blinkingLabels(recording.frames)

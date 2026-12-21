@@ -63,32 +63,12 @@ const unsettledScopeJumps: Record<string, string> = {
       "Switching scope, the schema draws a key's marker, a constraint row, a link or a table at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
     ]),
   ),
-  // The API list lays itself out by the rows it draws, so a scope switch changes its rows' size at once: every row's
-  // padding and name when the count crosses `compactRows`, or a route's wrapping when the status column widens.
-  ...Object.fromEntries(
-    [
-      'dotnet-overloads',
-      'dotnet-payments-compatibility',
-      'go-long-import-paths',
-      'laravel-helpdesk',
-      'openapi-pet-store',
-      'openapi-swagger-inventory',
-      'python-ledgerkit-release',
-      'rails-locale-routes',
-      'rust-throttle-compatibility',
-    ].map(id => [
-      `api/${id}`,
-      "Switching scope crosses the API list's compact threshold (`compactRows`): every row's padding (8 px) and a nested declaration's name (one line, 25 px) change size at once in the frame the new scope is laid out in, while the rows glide; the check reads it where a row barely moves.",
-    ]),
-  ),
-  ...Object.fromEntries(
-    ['nestjs-orders', 'phoenix-storefront'].map(id => [
-      `api/${id}`,
-      "Switching scope changes the API list's status column width (from the longest status of the rows drawn), so a route's name wraps onto another line (17 to 40 px) at once in the frame the new scope is laid out in; the check reads it where a row barely moves.",
-    ]),
-  ),
   'dependency-injection/nestjs-orders':
     "Switching scope, an arrow whose cards differ between the two scopes (OrdersService's `audit` property) is redrawn on its new course at once (8 px wide becomes 156) and the view's move then carries it; the check reads its far end jumping where the switch's first frame is drawn late (WebKit).",
+  'dependency-injection/several-registrations':
+    "Switching scope, a registration card (Shop.IEventSink's second) takes its new height (14 px) in one frame while the composition's move carries its place: the renderer morphs where cards are, not how big.",
+  'github-actions/pipeline':
+    "Switching scope, a job card (package) takes its new height (12 px) in one frame while the workflow's move carries its place: the renderer morphs where cards are, not how big.",
 }
 
 /** Whether a known issue applies on the platform the checks run on. */

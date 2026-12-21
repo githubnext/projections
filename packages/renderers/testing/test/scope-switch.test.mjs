@@ -5,25 +5,36 @@ import {blinkingLabels, hoppingLabels, jumpedItems, scopeSwitchChecks} from '../
 const viewport = {width: 800, height: 600}
 /** A recording of one item at each of `ys` in turn, a frame every `ms`. */
 const path = (ys, ms = 16, item = 'row') => ys.map((y, index) => ({ms: index * ms, items: {[item]: [10, y, 200, 30]}}))
+/** The items a recording moves at once (`jumpedItems`'s `moved`). */
+const moved = (frames, at = viewport) => jumpedItems(frames, at).moved
 /** `count` frames easing from `from` to `to`, as a glide draws them. */
 const glide = (from, to, count) => Array.from({length: count + 1}, (_, index) => from + (to - from) * (1 - (1 - index / count) ** 3))
 
 test('an item that takes most of a view change to cross its path moves; one that crosses it in a frame jumps', () => {
-  assert.deepEqual(jumpedItems(path([100, ...glide(100, 300, 25), 300]), viewport), [])
-  assert.deepEqual(jumpedItems(path([100, 100, 100, 300, 300]), viewport), [{item: 'row', px: 200, ms: 16}])
+  assert.deepEqual(moved(path([100, ...glide(100, 300, 25), 300]), viewport), [])
+  assert.deepEqual(moved(path([100, 100, 100, 300, 300]), viewport), [{item: 'row', px: 200, ms: 16}])
+})
+
+test('an item that swings past where it goes and back moves, though one of its steps spans its two ends', () => {
+  // An arrow's end that ends 55 px on, swinging 60 px a frame out to 700 and back: a step crosses its two ends.
+  const out = Array.from({length: 11}, (_, index) => 100 + 60 * index)
+  const back = Array.from({length: 11}, (_, index) => 700 - 54.5 * index)
+  assert.deepEqual(moved(path([100, ...out, ...back, 155])), [])
+  // Going there in that one step and staying, it jumps.
+  assert.deepEqual(moved(path([100, 100, 160, 155, 155])), [{item: 'row', px: 55, ms: 16}])
 })
 
 test('a quick move drawn through a few frames moves', () => {
-  assert.deepEqual(jumpedItems(path([100, ...glide(100, 300, 4), 300]), viewport), [])
+  assert.deepEqual(moved(path([100, ...glide(100, 300, 4), 300]), viewport), [])
 })
 
 test('on a machine that paints few frames, a jump between close frames jumps; one between distant frames is not read', () => {
-  assert.deepEqual(jumpedItems(path([100, 100, 300, 300], 150), viewport), [{item: 'row', px: 200, ms: 150}])
-  assert.deepEqual(jumpedItems(path([100, 100, 300, 300], 400), viewport), [])
+  assert.deepEqual(moved(path([100, 100, 300, 300], 150), viewport), [{item: 'row', px: 200, ms: 150}])
+  assert.deepEqual(moved(path([100, 100, 300, 300], 400), viewport), [])
 })
 
 test('an item drawn at its new place for a frame, then back where it was before it moves there, jumps', () => {
-  assert.deepEqual(jumpedItems(path([100, 300, 100, ...glide(100, 300, 25)]), viewport), [{item: 'row', px: 200, ms: 0}])
+  assert.deepEqual(moved(path([100, 300, 100, ...glide(100, 300, 25)]), viewport), [{item: 'row', px: 200, ms: 0}])
 })
 
 test('an item that fades out where it was and back in where it goes, drawn in no frame between, is drawn again, not moved', () => {
@@ -33,17 +44,38 @@ test('an item that fades out where it was and back in where it goes, drawn in no
     // Fading out on the frame before the gap, and in on the frame after it.
     ...(index === 1 || index === 4 ? {fading: ['row']} : {}),
   }))
-  assert.deepEqual(jumpedItems(frames, viewport), [])
+  assert.deepEqual(moved(frames, viewport), [])
   // Drawn whole either side of a blank frame, it jumps: the view was drawn blank, and then the new one at once.
   const blank = frames.map(({fading: _fading, ...frame}) => frame)
-  assert.deepEqual(jumpedItems(blank, viewport), [{item: 'row', px: 200, ms: 120}])
+  assert.deepEqual(moved(blank, viewport), [{item: 'row', px: 200, ms: 120}])
 })
 
-test('a box that grows at once, its corner in place, jumps as one that moves at once does', () => {
-  // A boundary, its top left still, its width gliding: it moves. Its width doubling in one frame: it jumps.
-  const box = widths => widths.map((width, index) => ({ms: index * 16, items: {boundary: [10, 10, width, 300]}}))
-  assert.deepEqual(jumpedItems(box([200, ...glide(200, 400, 25), 400]), viewport), [])
-  assert.deepEqual(jumpedItems(box([200, 200, 200, 400, 400]), viewport), [{item: 'boundary', px: 200, ms: 16}])
+test("in a picture that moves itself, a box that resizes at once while it glides jumps; elsewhere its size is the glide's", () => {
+  // A boundary gliding 20 px a frame across, its width doubling halfway: its place moves, its size jumps.
+  const box = (width, own) =>
+    Array.from({length: 22}, (_, index) => ({
+      ms: index * 16,
+      items: {boundary: [10 + 20 * index, 10, width(index), 300]},
+      ...(own ? {own: ['boundary']} : {}),
+    }))
+  const doubling = index => (index < 11 ? 100 : 200)
+  assert.deepEqual(jumpedItems(box(doubling, true), viewport), {moved: [], resized: [{item: 'boundary', px: 100, ms: 16}]})
+  assert.deepEqual(
+    jumpedItems(
+      box(index => 100 + (100 * index) / 21, true),
+      viewport,
+    ),
+    {moved: [], resized: []},
+  )
+  // The kit's page glide moves what CSS lays out by where it is: its size isn't read.
+  assert.deepEqual(jumpedItems(box(doubling, false), viewport).resized, [])
+  // Its height, read on its own, as its width is.
+  const tall = Array.from({length: 22}, (_, index) => ({
+    ms: index * 16,
+    items: {boundary: [10, 10 + 20 * index, 300, index < 11 ? 100 : 160]},
+    own: ['boundary'],
+  }))
+  assert.deepEqual(jumpedItems(tall, viewport).resized, [{item: 'boundary', px: 60, ms: 16}])
 })
 
 /** A recording of labels, each by its key at its box (`[x, y]`), or hidden (undefined), a frame every 16 ms. */
@@ -66,12 +98,18 @@ test('a label that travels with its arrow moves; one that leaps along it in one 
   assert.deepEqual(hoppingLabels(travelling), [])
   const hopping = labelled([0, 2, 4, 6, 110, 112, 114].map(x => ({pill: [x, 100]})))
   assert.deepEqual(hoppingLabels(hopping), [{label: 'pill', px: 104, ms: 64}])
+  // A busy machine that misses three frames: the pill stands still for them, then catches up four frames' travel at once.
+  const caughtUp = labelled([0, 23, 46, 46, 46, 46, 138, 161, 184].map(x => ({pill: [x, 100]})))
+  assert.deepEqual(hoppingLabels(caughtUp), [])
+  // One at rest for longer, which then leaps: it hops.
+  const leaping = labelled([0, 0, 0, 0, 0, 0, 0, 0, 0, 104, 104].map(x => ({pill: [x, 100]})))
+  assert.deepEqual(hoppingLabels(leaping), [{label: 'pill', px: 104, ms: 144}])
 })
 
 test('only items in view at either end that move at least a few pixels are read', () => {
-  assert.deepEqual(jumpedItems(path([100, 104]), viewport), [], 'a nudge is no move')
-  assert.deepEqual(jumpedItems(path([900, 1400]), viewport), [], 'out of view at both ends')
-  assert.deepEqual(jumpedItems(path([500, 900]), viewport), [{item: 'row', px: 400, ms: 16}], 'leaving the view')
+  assert.deepEqual(moved(path([100, 104])), [], 'a nudge is no move')
+  assert.deepEqual(moved(path([900, 1400])), [], 'out of view at both ends')
+  assert.deepEqual(moved(path([500, 900])), [{item: 'row', px: 400, ms: 16}], 'leaving the view')
 })
 
 test('an item only one end draws arrives or leaves, which is not a jump', () => {
@@ -79,7 +117,7 @@ test('an item only one end draws arrives or leaves, which is not a jump', () => 
     {ms: 0, items: {kept: [0, 0, 10, 10]}},
     {ms: 16, items: {kept: [0, 0, 10, 10], added: [0, 40, 10, 10]}},
   ]
-  assert.deepEqual(jumpedItems(frames, viewport), [])
+  assert.deepEqual(moved(frames), [])
 })
 
 test('a switch whose new scope is still drawn busy when the wait ends fails as one that never lands', async () => {

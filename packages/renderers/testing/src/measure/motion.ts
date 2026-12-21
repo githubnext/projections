@@ -2,6 +2,7 @@
 // `motionStart` and `motionRead`): what the `scope-switch` check reads a view change from.
 import type {MotionFrame} from '../types.js'
 import {motionBand, motionFadingOpacity, motionStillFrames} from '../constants.js'
+import {ownViewChangeAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import {effectiveOpacity, type OpacityCache} from './opacity.js'
 import {shownRoutes} from './routes.js'
 
@@ -26,11 +27,13 @@ function drawnAs(element: Element, id: string): string {
  * Every item drawn and visible (`data-entity-id`, each of its named drawings apart, see `drawnAs`, and the second of a
  * repeated one keyed `id#1`, and so on) within
  * `motionBand` viewports of the view, by its box on screen, CSS px: `[x, y, width, height]`; the keys of those drawn
- * part-transparent, fading in or out (`motionFadingOpacity`); and the labels drawn and visible (`drawnLabels`).
+ * part-transparent, fading in or out (`motionFadingOpacity`); the keys of those inside a picture that moves itself
+ * (`ownViewChangeAttribute`); and the labels drawn and visible (`drawnLabels`).
  */
-function drawnItems(): Pick<MotionFrame, 'items' | 'fading' | 'labels'> {
+function drawnItems(): Pick<MotionFrame, 'items' | 'fading' | 'own' | 'labels'> {
   const items: Record<string, [number, number, number, number]> = {}
   const fading: string[] = []
+  const own: string[] = []
   const seen = new Map<string, number>()
   const cache: OpacityCache = new Map()
   const [top, bottom] = [-innerHeight * motionBand, innerHeight * (1 + motionBand)]
@@ -46,9 +49,10 @@ function drawnItems(): Pick<MotionFrame, 'items' | 'fading' | 'labels'> {
     const key = repeat ? `${id}#${repeat}` : id
     items[key] = [x, y, width, height]
     if (effectiveOpacity(element, cache) < motionFadingOpacity) fading.push(key)
+    if (element.closest(`[${ownViewChangeAttribute}]`)) own.push(key)
   }
   const labels = drawnLabels(top, bottom)
-  return {items, ...(fading.length ? {fading} : {}), ...(Object.keys(labels).length ? {labels} : {})}
+  return {items, ...(fading.length ? {fading} : {}), ...(own.length ? {own} : {}), ...(Object.keys(labels).length ? {labels} : {})}
 }
 
 /**

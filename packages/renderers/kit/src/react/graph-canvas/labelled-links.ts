@@ -263,6 +263,8 @@ function placedEndpointsHidden(transition: GraphTransition, context: EndContext)
 export interface MoveLabels {
   hidden: Set<string>
   kept: Set<string>
+  /** The labels placed where the move lands, which it keeps whatever the view it leaves drew. */
+  landed: Set<string>
   along: Map<string, {from: number | undefined; to: number | undefined}>
 }
 
@@ -299,7 +301,7 @@ export function moveLabels(from: GraphFrame, to: GraphFrame, context: EndContext
   const kept = new Set([...landed, ...left])
   const [starts, lands] = [pillShares(leaving), pillShares(landing)]
   const along = new Map([...kept].map(key => [key, {from: starts.get(key), to: lands.get(key)}]))
-  const labels = {hidden, kept, along}
+  const labels = {hidden, kept, landed, along}
   moveCache.set(from, {inputs, labels})
   return labels
 }

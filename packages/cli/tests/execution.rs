@@ -697,6 +697,22 @@ fn ci_artifacts_of_every_version_the_contract_reads_are_reused_and_others_are_re
     assert!(error.contains("Invalid projection ID ../../outside"), "{error}");
 }
 
+/// The file named `name` anywhere under `root`.
+fn file_under(root: &Path, name: &str) -> std::path::PathBuf {
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(directory) = pending.pop() {
+        for entry in fs::read_dir(&directory).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if path.file_name().is_some_and(|file| file == name) {
+                return path;
+            }
+        }
+    }
+    panic!("no {name} under {}", root.display())
+}
+
 /// A stand-in for gh answering `responses` (a shell `case` pattern over its
 /// arguments → its output), logging every call; anything else fails.
 fn fake_gh(directory: &Path, responses: &[(&str, &str)]) -> std::path::PathBuf {
@@ -849,6 +865,19 @@ fn ci_artifacts_are_downloaded_from_the_repository_runs_for_the_commit() {
         json!({"at": downloaded, "now": false})
     );
     assert!(!log.exists());
+    // A download an earlier version recorded with no time says none, rather than a made-up one.
+    let record = file_under(cache.path(), "4242.json");
+    let mut recorded: Value = serde_json::from_slice(&fs::read(&record).unwrap()).unwrap();
+    recorded.as_object_mut().unwrap().remove("downloadedAt");
+    fs::write(&record, recorded.to_string()).unwrap();
+    let legacy = repository
+        .runner()
+        .with_cache_in(cache.path())
+        .unwrap()
+        .with_artifacts(Vec::new(), true)
+        .show("probe", &first, None)
+        .unwrap();
+    assert!(legacy["provenance"]["execution"].get("fetched").is_none(), "{legacy}");
     assert!(!repository.probe_ran());
 
     // A download counts only for the origin repository it came from.

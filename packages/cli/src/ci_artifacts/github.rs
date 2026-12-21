@@ -399,9 +399,13 @@ impl<'a> GitHub<'a> {
             .ok()
             .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
             .and_then(|record| record[super::DOWNLOADED_AT].as_str().map(str::to_owned));
-        let at = earlier.filter(|_| !now).unwrap_or_else(crate::runtime::utc_now);
-        let record = json!({"host": self.host, "repository": self.repository, "run": id,
-            "workflow": workflow, "basis": basis.as_str(), super::DOWNLOADED_AT: at});
+        // A download an earlier version made recorded no time, and none is made up for it.
+        let at = if now { Some(crate::runtime::utc_now()) } else { earlier };
+        let mut record = json!({"host": self.host, "repository": self.repository, "run": id,
+            "workflow": workflow, "basis": basis.as_str()});
+        if let Some(at) = at {
+            record[super::DOWNLOADED_AT] = json!(at);
+        }
         fs::write(super::record_path(&target), serde_json::to_vec(&record)?)?;
         Ok(Some((target, now)))
     }

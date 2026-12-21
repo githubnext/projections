@@ -853,6 +853,16 @@ revision without the snapshot (before it was added) has an empty schema, and
 the snapshot is recorded as a missing input that makes the subject absent
 (`crate::Context::subject_exists`).
 
+### `pre_exported_snapshot`
+
+```rust
+pub fn pre_exported_snapshot(cx: &Context, filename: &str) -> Result<Value>
+```
+
+Reads the snapshot `filename` names as a pre-exported `database/v0` extraction, as `pre_exported_schema` reads
+`inputs.snapshot`: for a library whose typed options name the snapshot. `filename` must be a nonempty string
+without NULs, as `inputs.snapshot` must.
+
 ### `project_path`
 
 ```rust

@@ -39,8 +39,19 @@ def _split(path: str) -> list[str]:
 
 
 def _leaves_at_once(path: str) -> bool:
-    """Whether `path` holds a NUL or starts at a root or (on Windows) a drive."""
-    return "\0" in path or path.startswith(_SEPARATORS) or (_WINDOWS and len(path) > 1 and path[1] == ":")
+    """Whether `path` holds a NUL or starts at a root, or on Windows holds a `:` anywhere: a drive, which `os.path.join`
+    starts again from wherever it is, or an alternate data stream."""
+    return "\0" in path or path.startswith(_SEPARATORS) or (_WINDOWS and ":" in path)
+
+
+# Windows' attribute of a symlink, a junction or any other reparse point (FILE_ATTRIBUTE_REPARSE_POINT).
+_REPARSE_POINT = 0x400
+
+
+def _is_link(entry: os.stat_result) -> bool:
+    """Whether `entry`, as `lstat` or `fstat` saw it, is a symlink, or on Windows any reparse point: a junction is
+    reported as a directory, but reaches another one as a symlink does."""
+    return stat.S_ISLNK(entry.st_mode) or bool(getattr(entry, "st_file_attributes", 0) & _REPARSE_POINT)
 
 
 def _outside(relative: str) -> ExtractorInputError:
@@ -80,83 +91,145 @@ def join(project: str, relative: str) -> str:
     return "/".join(parts)
 
 
-def _entry(path: str, relative: str, allow_missing: bool) -> os.stat_result | None:
+def _entry(path: str, relative: str, given: str, allow_missing: bool) -> os.stat_result | None:
     try:
         return os.lstat(path)
     except FileNotFoundError:
         if allow_missing:
             return None
-        raise ExtractorInputError(f"Cannot access extractor input {relative}", relative) from None
+        raise ExtractorInputError(f"Cannot access extractor input {relative}", given) from None
     except (OSError, ValueError) as error:
-        raise ExtractorInputError(f"Cannot access extractor input {relative}", relative) from error
+        raise ExtractorInputError(f"Cannot access extractor input {relative}", given) from error
 
 
-def resolve(root: str, relative: str, *, allow_final_symlink: bool = False, allow_missing: bool = False) -> str:
+def resolve(
+    root: str, relative: str, *, allow_final_symlink: bool = False, allow_missing: bool = False, given: str | None = None
+) -> str:
     """The file or directory `relative` (repository-relative) names under `root`, checked segment by segment: every
-    parent is a directory, none is a symlink, and the path itself exists and isn't a symlink, unless
-    `allow_final_symlink` or `allow_missing` allow it."""
+    parent is a directory, none is a symlink (on Windows, any reparse point, a junction among them), and the path
+    itself exists and isn't one, unless `allow_final_symlink` or `allow_missing` allow it. An error's `path` is
+    `given`, the path as the extractor gave it, when it differs from `relative`."""
+    given = relative if given is None else given
     segments = _segments(relative)
     cursor = root
     for index, segment in enumerate(segments):
         cursor = os.path.join(cursor, segment)
         last = index + 1 == len(segments)
-        entry = _entry(cursor, relative, allow_missing)
+        entry = _entry(cursor, relative, given, allow_missing)
         if entry is None:
             continue
-        if stat.S_ISLNK(entry.st_mode) and not (allow_final_symlink and last):
-            raise ExtractorInputError(f"Extractor input may not traverse symlinks: {relative}", relative)
+        if _is_link(entry) and not (allow_final_symlink and last):
+            raise ExtractorInputError(f"Extractor input may not traverse symlinks: {relative}", given)
         if not last and not stat.S_ISDIR(entry.st_mode):
-            raise ExtractorInputError(f"Extractor input parent must be a directory: {relative}", relative)
+            raise ExtractorInputError(f"Extractor input parent must be a directory: {relative}", given)
     return cursor
+
+
+def _open_beneath_posix(root: str, segments: list[str], flags: int) -> int:
+    """Each directory opened relative to the one before it with `O_NOFOLLOW`, then the file: none swapped for a symlink
+    after it was checked is followed."""
+    no_follow = os.O_NOFOLLOW
+    directory = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        for segment in segments[:-1]:
+            below = os.open(segment, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | no_follow, dir_fd=directory)
+            os.close(directory)
+            directory = below
+        return os.open(segments[-1], flags | no_follow, dir_fd=directory)
+    finally:
+        os.close(directory)
+
+
+def _open_beneath_windows(root: str, segments: list[str]) -> int:
+    """Each directory opened as itself (a reparse point's own handle, never its target) and held open without delete
+    sharing, so none can be renamed or replaced, then checked to be a plain directory; then the file opened as itself
+    too, so a reparse point in its place is refused as no regular file. As the C# SDK's `NoFollow.OpenBeneath` does."""
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    create = kernel32.CreateFileW
+    create.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        wintypes.DWORD,
+        wintypes.HANDLE,
+    ]
+    create.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    invalid = wintypes.HANDLE(-1).value
+    generic_read, read_attributes = 0x80000000, 0x80
+    # Others may read and write, never delete or rename, while the handle is held.
+    share = 0x1 | 0x2
+    open_existing, backup_semantics, open_reparse_point = 3, 0x02000000, 0x00200000
+
+    def opened(path: str, access: int, flags: int) -> int:
+        handle = create(path, access, share, None, open_existing, flags, None)
+        if handle in (None, invalid):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return handle
+
+    held = []
+    try:
+        path = root
+        for segment in segments[:-1]:
+            path = os.path.join(path, segment)
+            held.append(opened(path, read_attributes, backup_semantics | open_reparse_point))
+            entry = os.lstat(path)
+            if _is_link(entry) or not stat.S_ISDIR(entry.st_mode):
+                raise OSError(f"{path} is not a directory reached without a reparse point")
+        handle = opened(os.path.join(path, segments[-1]), generic_read, open_reparse_point)
+        try:
+            return msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+        except BaseException:
+            kernel32.CloseHandle(handle)
+            raise
+    finally:
+        for handle in held:
+            kernel32.CloseHandle(handle)
 
 
 def _open_beneath(root: str, segments: list[str]) -> int:
     """A descriptor to read the file `segments` names under `root`, reached without following a symlink at any component
-    below `root`: on POSIX each directory is opened relative to the one before it, with `O_NOFOLLOW`, so one swapped
-    for a symlink after it was checked can't be read through. Elsewhere, the file is checked again once it is open."""
-    no_follow = getattr(os, "O_NOFOLLOW", 0)
-    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0)
-    if no_follow and os.open in os.supports_dir_fd:
-        directory = os.open(root, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-        try:
-            for segment in segments[:-1]:
-                below = os.open(segment, os.O_RDONLY | os.O_DIRECTORY | no_follow, dir_fd=directory)
-                os.close(directory)
-                directory = below
-            return os.open(segments[-1], flags | no_follow, dir_fd=directory)
-        finally:
-            os.close(directory)
-    path = os.path.join(root, *segments)
-    before = os.lstat(path)
-    descriptor = os.open(path, flags)
-    after = os.fstat(descriptor)
-    if stat.S_ISLNK(before.st_mode) or (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino):
-        os.close(descriptor)
-        raise OSError(f"{path} changed while it was opened")
-    return descriptor
+    below `root`, even one swapped in after the path was checked: on POSIX through `openat` with `O_NOFOLLOW`, on
+    Windows through handles held on each directory. Refused elsewhere, which has no safe way to open it."""
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+    if _WINDOWS:
+        return _open_beneath_windows(root, segments)
+    if hasattr(os, "O_NOFOLLOW") and os.open in os.supports_dir_fd:
+        return _open_beneath_posix(root, segments, flags)
+    raise OSError("This platform can't open a file without following symlinks")
 
 
 def read_beneath(root: str, relative: str, max_bytes: int = MAX_READ_BYTES) -> bytes:
     """The bytes of the regular file `relative` (repository-relative) under `root`, at most `max_bytes`, never through a
     symlink at any component below `root`, even one swapped in after the path was checked."""
-    path = os.path.join(root, *_segments(relative))
+    segments = _segments(relative)
+    path = os.path.join(root, *segments)
     try:
-        descriptor = _open_beneath(root, _segments(relative))
+        descriptor = _open_beneath(root, segments)
     except OSError as error:
         raise OSError(f"Cannot open {path}") from error
-    with os.fdopen(descriptor, "rb") as file:
-        if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+    try:
+        opened = os.fstat(descriptor)
+        if _is_link(opened) or not stat.S_ISREG(opened.st_mode):
             raise OSError(f"Not a regular file: {path}")
-        if os.fstat(file.fileno()).st_size > max_bytes:
+        if opened.st_size > max_bytes:
             raise OSError(f"{path} exceeds {max_bytes} bytes")
         # Read to the end, a chunk past the bound at most: the file may grow while it is read.
         chunks = []
         size = 0
         while True:
-            chunk = file.read(_READ_CHUNK_BYTES)
+            chunk = os.read(descriptor, _READ_CHUNK_BYTES)
             if not chunk:
                 return b"".join(chunks)
             chunks.append(chunk)
             size += len(chunk)
             if size > max_bytes:
                 raise OSError(f"{path} exceeded {max_bytes} bytes while reading")
+    finally:
+        os.close(descriptor)

@@ -162,7 +162,8 @@ class Request(dict):
         """Where `relative`, a path in the project, is on disk: in the revision's directory, reached through directories
         alone, never a symlink, and existing unless `allow_missing`; else `ExtractorInputError` says why. Use it for a
         directory to run a tool in; read files with `read_bytes()` or `read_text()`."""
-        return _paths.resolve(self.repository_root, self.repository_path(relative), allow_missing=allow_missing)
+        normalized = self.repository_path(relative)
+        return _paths.resolve(self.repository_root, normalized, allow_missing=allow_missing, given=relative)
 
     def read_bytes(self, relative, max_bytes=MAX_READ_BYTES):
         """The bytes of `relative`, a file of the revision (a path in the project), at most `max_bytes`. It is never
@@ -180,7 +181,7 @@ class Request(dict):
                     relative,
                 )
         # A symlink is refused before the listing is read, so the refusal says why.
-        _paths.resolve(self.repository_root, normalized)
+        _paths.resolve(self.repository_root, normalized, given=relative)
         if not hasattr(self, "_revision"):
             self._revision = {_paths.normalize(name) for name in self._revision_names()}
         if normalized not in self._revision:

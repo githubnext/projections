@@ -79,6 +79,25 @@ class PathsTest(unittest.TestCase):
         with self.assertRaisesRegex(ExtractorInputError, "web/index.html is not a file of the examined revision"):
             request.read_bytes("web/index.html")
 
+    def test_a_refusal_names_the_path_as_the_extractor_gave_it(self):
+        request = request_for(self.root, "api")
+        with self.assertRaises(ExtractorInputError) as raised:
+            request.resolve_path("./src/../gone.py")
+        self.assertEqual((str(raised.exception), raised.exception.path), ("Cannot access extractor input api/gone.py", "./src/../gone.py"))
+
+    def test_a_directory_in_a_files_place_is_no_file_to_read(self):
+        descriptors = len(os.listdir("/dev/fd")) if os.path.isdir("/dev/fd") else None
+        with self.assertRaisesRegex(OSError, "Not a regular file"):
+            _paths.read_beneath(self.root, "api/src")
+        if descriptors is not None:
+            self.assertEqual(len(os.listdir("/dev/fd")), descriptors, "the descriptor it opened is closed")
+
+    @unittest.skipUnless(os.name == "nt", "a drive is a path's start only on Windows")
+    def test_a_drive_anywhere_in_a_path_leaves_the_repository_on_windows(self):
+        for outside in ["src/C:/Windows", "C:x", "file.txt:stream"]:
+            with self.assertRaisesRegex(ExtractorInputError, "Path must stay within the repository"):
+                request_for(self.root).resolve_path(outside)
+
     @unittest.skipUnless(can_link(), "this platform can't make symlinks here")
     def test_a_symlink_is_never_followed(self):
         outside = tempfile.mkdtemp()

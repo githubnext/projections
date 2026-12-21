@@ -2,6 +2,8 @@
 
 /* A card's body, under its name: inset from the card's edges as the kit insets the facts it holds. */
 .cb-body {
+  /* One line of the body's text, so every line in it (counts, levels, the other lines' facts) keeps one pitch. */
+  --cb-line-height: calc(var(--projections-font-size-sm) * var(--projections-line-height));
   display: flex;
   flex-direction: column;
   gap: var(--projections-space-2);
@@ -29,8 +31,13 @@
   opacity: 0.6;
 }
 
+/*
+ * A segment grows by its lines (`flex-grow`, set per segment) from nothing, but never narrower than the bar is tall,
+ * so the smallest share keeps a flat run past the bar's rounded end and a few whole stripes of its hatch.
+ */
 .cb-segment {
-  flex: none;
+  flex: 0 1 0;
+  min-width: var(--projections-space-3);
 }
 
 /* Proved code is hatched as well as colored, so it reads in any color vision and in print. */
@@ -48,7 +55,15 @@
   column-gap: var(--projections-space-2);
   margin: 0;
   font-size: var(--projections-font-size-sm);
+  line-height: var(--projections-line-height);
   color: var(--projections-color-fg);
+}
+
+/* The other lines' facts are body lines too: the counts' size, one line apart as a count line's lines are. */
+.pk .cb-body > .pk-facts {
+  row-gap: 0;
+  font-size: var(--projections-font-size-sm);
+  line-height: var(--projections-line-height);
 }
 
 /*
@@ -57,17 +72,20 @@
  * below it moves when it fills and nothing is drawn in its place.
  */
 .cb-reserved {
-  min-height: var(--projections-space-5);
+  min-height: var(--cb-line-height);
 }
 
 .cb-body[data-reserve-line] {
-  padding-bottom: var(--projections-space-6);
+  padding-bottom: calc(var(--projections-space-2) + var(--cb-line-height));
 }
 
 .cb-count {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.3em;
+  /* Text in flow, so a count too long for its line wraps between its words, never into columns of them. */
+  display: block;
+}
+
+.cb-count > .pk-swatch {
+  margin-inline-end: 0.3em;
 }
 
 .cb-count strong {
@@ -78,7 +96,10 @@
   color: var(--projections-color-fg-muted);
 }
 
-/* The project's totals take the whole width. */
+/* The project's totals take the whole width, set off from the first section as sections are from one another. */
 .cb-project .pk-card-grid {
   grid-template-columns: minmax(0, 1fr);
+}
+.cb-project + .pk-group {
+  margin-top: var(--projections-space-3);
 }

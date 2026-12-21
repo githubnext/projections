@@ -57,7 +57,8 @@ function placeJump(frames: readonly MotionFrame[], item: string, was: Box, now: 
   if (Math.max(Math.abs(dx), Math.abs(dy)) < motionLeastMovePx) return undefined
   const axis = Math.abs(dx) >= Math.abs(dy) ? 0 : 1
   const ms = measureJump(frames, item, box => box[axis], was[axis], now[axis])
-  return ms === undefined ? undefined : {px: Math.round(Math.hypot(dx, dy)), ms: Math.round(ms)}
+  if (ms === undefined) return undefined
+  return {px: Math.round(Math.hypot(dx, dy)), ms: Math.round(ms)}
 }
 
 /**
@@ -130,7 +131,7 @@ export function jumpedItems(frames: readonly MotionFrame[], viewport: {width: nu
     const now = last[item]
     if (!now || !(inView(was, viewport) || inView(now, viewport))) continue
     const place = placeJump(frames, item, was, now)
-    const size = place || !own.has(item) ? undefined : sizeJump(frames, item, was, now)
+    const size = own.has(item) ? sizeJump(frames, item, was, now) : undefined
     if (place) moved.push({item, ...place})
     if (size) resized.push({item, ...size})
   }

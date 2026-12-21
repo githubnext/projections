@@ -67,6 +67,16 @@ test("in a picture that moves itself, a box that resizes at once while it glides
     ),
     {moved: [], resized: []},
   )
+  // One that both leaps and doubles in one frame is read for each.
+  const leap = [0, 0, 0, 1, 1].map((at, index) => ({
+    ms: index * 16,
+    items: {boundary: [10 + 300 * at, 10, 100 + 100 * at, 300]},
+    own: ['boundary'],
+  }))
+  assert.deepEqual(jumpedItems(leap, viewport), {
+    moved: [{item: 'boundary', px: 300, ms: 16}],
+    resized: [{item: 'boundary', px: 100, ms: 16}],
+  })
   // The kit's page glide moves what CSS lays out by where it is: its size isn't read.
   assert.deepEqual(jumpedItems(box(doubling, false), viewport).resized, [])
   // Its height, read on its own, as its width is.

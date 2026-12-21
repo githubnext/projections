@@ -3,9 +3,12 @@
 Status: **Adopted 2026-12-19
 ([0040](../../../.decisions/0040-no-surprise-network-use.md),
 [0041](../../../.decisions/0041-ci-flag-becomes-remote.md)). Nothing here is
-implemented yet.** This records an audit of every place Projections uses the
-network, directly or through a tool it runs, and proposes one product-wide rule
-so that network use is never a surprise. It was prompted by two decisions:
+implemented yet.** [Network call sites](../network-inventory.md) lists where
+each access is in the code and which rule it falls under, for
+[#1489](https://github.com/githubnext/projections/issues/1489). This records an
+audit of every place Projections uses the network, directly or through a tool it
+runs, and proposes one product-wide rule so that network use is never a
+surprise. It was prompted by two decisions:
 
 - interactive hosts (the viewer, VS Code, the Copilot canvas) would fetch the
   base side of a comparison from CI's published extractions by default when `gh`

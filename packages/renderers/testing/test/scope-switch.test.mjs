@@ -319,6 +319,31 @@ test('a switch is watched until its view has drawn nothing new for a while, so a
   assert.ok(prompt.frames.at(-1).ms < 1000, `read at ${prompt.frames.at(-1).ms} ms, not after 1.6 s`)
 })
 
+test('a view whose frames stall after it lands is not quiet, however long it waits', async () => {
+  const {motionLanded, motionQuiet} = await import('../dist/src/measure/motion.js')
+  let now = 0
+  mock.method(performance, 'now', () => now)
+  try {
+    const frame = (ms, y = 100) => ({ms, items: {row: [10, y, 200, 30]}})
+    const frames = [frame(0), frame(16), frame(32), frame(48)]
+    globalThis.projectionsMotion = {frames, start: 0, stop: () => undefined, drawn: frame, changed: {checked: 0, index: 0}}
+    now = 50
+    motionLanded()
+    // Frames drawn before it landed, and none since: nothing is known about the new scope yet.
+    now = 700
+    assert.deepEqual(motionQuiet(), {quietMs: 0, stillFrames: 0})
+    // Once frames are drawn again, its quiet is counted from the landing, through the latest of them.
+    for (let ms = 64; ms <= 600; ms += 16) frames.push(frame(ms))
+    assert.deepEqual(motionQuiet(), {quietMs: 592 - 50, stillFrames: 34})
+    // A frame that moves starts the count again.
+    frames.push(frame(608, 140))
+    assert.deepEqual(motionQuiet(), {quietMs: 0, stillFrames: 0})
+  } finally {
+    globalThis.projectionsMotion = undefined
+    mock.restoreAll()
+  }
+})
+
 test('link-shape reads the routes drawn while a switch moves them, and fails a renderer whose routes are square at rest', async () => {
   const {runChecks} = await import('../dist/src/checks/runner.js')
   const extraction = ids => ({

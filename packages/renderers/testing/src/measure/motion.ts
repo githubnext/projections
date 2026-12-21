@@ -150,8 +150,9 @@ export interface MotionQuiet {
 
 /**
  * How long the recorded view has drawn every item (and every route, where the recording reads them) where it drew them
- * last, ms: since the last frame that drew any of them elsewhere, or since it landed (`motionLanded`) if that was later;
- * and how many frames have drawn it so since. Nothing quiet without a recording.
+ * last, ms: from the last frame that drew any of them elsewhere, or from when it landed (`motionLanded`) if that was
+ * later, to the latest frame recorded; and how many frames since then have drawn them so. Both count only frames drawn,
+ * so a view whose frames have stalled isn't quiet however long it waits. Nothing quiet without a recording.
  */
 export function motionQuiet(): MotionQuiet {
   const recording = globalThis.projectionsMotion
@@ -163,7 +164,9 @@ export function motionQuiet(): MotionQuiet {
     changed.checked = index
   }
   const since = Math.max(recording.landed ?? 0, frames[changed.index]?.ms ?? 0)
-  return {quietMs: Math.max(0, performance.now() - recording.start - since), stillFrames: frames.length - 1 - changed.index}
+  let stillFrames = 0
+  for (let index = frames.length - 1; index > changed.index && (frames[index]?.ms ?? 0) > since; index--) stillFrames++
+  return {quietMs: Math.max(0, (frames.at(-1)?.ms ?? 0) - since), stillFrames}
 }
 
 /**

@@ -57,9 +57,11 @@ impl Network {
 /// The variables that turn ecosystem tools' downloads off, which the runner sets for every extractor, prepare step and
 /// renderer build when it is offline, and which [`crate::Context::environment`] passes on to the tools an extractor
 /// runs. Best effort outside a container: a tool that reads none of them still reaches the network.
-pub const OFFLINE_VARIABLES: [(&str, &str); 9] = [
+pub const OFFLINE_VARIABLES: [(&str, &str); 10] = [
     ("CARGO_NET_OFFLINE", "true"),
     ("GOPROXY", "off"),
+    // A module `GOPRIVATE` names would otherwise come straight from its repository.
+    ("GONOPROXY", "none"),
     ("npm_config_offline", "true"),
     ("YARN_ENABLE_OFFLINE_MODE", "1"),
     ("PIP_NO_INDEX", "1"),

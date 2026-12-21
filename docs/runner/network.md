@@ -82,7 +82,7 @@ built-in's tools have no offline mode (a live service, an application's startup,
 `dotnet restore`, SwiftPM resolving dependencies, `kustomize` remote bases), is
 refused, naming the saved-result input to use instead. Every other extractor,
 prepare step and renderer build runs with the ecosystems' offline variables
-(`CARGO_NET_OFFLINE`, `GOPROXY=off`, `npm_config_offline`,
+(`CARGO_NET_OFFLINE`, `GOPROXY=off` with `GONOPROXY=none`, `npm_config_offline`,
 `YARN_ENABLE_OFFLINE_MODE`, `PIP_NO_INDEX`, `UV_OFFLINE`,
 `COMPOSER_DISABLE_NETWORK`, `MAVEN_ARGS=--offline` and `GIT_NO_LAZY_FETCH`).
 Outside a container that is best effort: a tool that reads none of them still

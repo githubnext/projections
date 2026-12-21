@@ -78,15 +78,28 @@ pub fn refuse_offline(runner: &Runner, definition: &Value) -> Result<()> {
     Ok(())
 }
 
+/// Whether the repository at `root` is offline for what runs there without a runner (a renderer build): `--offline`,
+/// `PROJECTIONS_OFFLINE`, or the configuration's `"network": "off"` for it.
+pub fn offline_in(root: &std::path::Path) -> bool {
+    super::offline()
+        || crate::workspaces::config()
+            .ok()
+            .and_then(|config| crate::workspaces::setting(&config, root, "network"))
+            == Some(serde_json::json!("off"))
+}
+
+/// [`OFFLINE_VARIABLES`], as a command's environment takes them.
+pub fn offline_variables() -> impl Iterator<Item = (String, String)> {
+    OFFLINE_VARIABLES
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+}
+
 /// Adds [`OFFLINE_VARIABLES`] to `environment` when `runner` is offline, so the tools a run starts download nothing
 /// where they can help it: an extractor's, a prepare step's, a renderer build's.
 pub fn add_offline_variables(runner: &Runner, environment: &mut BTreeMap<String, String>) {
     if offline(runner) {
-        environment.extend(
-            OFFLINE_VARIABLES
-                .iter()
-                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned())),
-        );
+        environment.extend(offline_variables());
     }
 }
 

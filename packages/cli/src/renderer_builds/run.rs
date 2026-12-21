@@ -37,14 +37,6 @@ pub(crate) fn command_environment(definition: &Value) -> BTreeMap<String, String
             environment.insert(name.to_owned(), value);
         }
     }
-    // Offline (`--offline`, `PROJECTIONS_OFFLINE`), the build's tools download nothing where they can help it.
-    if crate::network::offline() {
-        environment.extend(
-            projections_extractor_sdk::OFFLINE_VARIABLES
-                .iter()
-                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned())),
-        );
-    }
     environment
 }
 
@@ -131,6 +123,10 @@ impl RendererBuilds {
             command.args(["run", script]).env("FORCE_COLOR", "0").env("NO_COLOR", "1");
             command
         };
+        // Offline, the build's tools download nothing where they can help it, whichever way it runs.
+        if crate::network::declared::offline_in(&self.root) {
+            command.envs(crate::network::declared::offline_variables());
+        }
         command
             .current_dir(&directory)
             .stdin(Stdio::null())

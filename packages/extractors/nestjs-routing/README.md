@@ -63,8 +63,7 @@ Each layer returns typed facts and never decides what the extraction includes:
 ## Stages
 
 A `Stage` is a named step over the `Routing` stages share: the extractor's
-context (`cx`), the `packages` whose exports are NestJS's decorators
-(`@nestjs/common`), each `SourceFile` (`files`, with its `scanned` facts), the
+context (`cx`), each `SourceFile` (`files`, with its `scanned` facts), the
 `controllers` and `modules`, the `applications` and `module_paths`, the `routes`
 and `unresolved` declarations, the `entities` and more `metadata`.
 `defaults(options)` is, in order:
@@ -72,18 +71,20 @@ and `unresolved` declarations, the `entities` and more `metadata`.
 | Stage                        | What it does                                                                                                |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `nestjs-routes/files`        | Reads each TypeScript file (`inputs.sources`, else every one outside dependencies, build output and tests). |
-| `nestjs-routes/scan`         | Scans each file that mentions NestJS's packages (or `Routing::packages`).                                   |
-| `nestjs-routes/controllers`  | Reads the controllers and modules NestJS's decorators declare.                                              |
+| `nestjs-routes/scan`         | Scans each file for its imports, classes and the calls that configure an application.                       |
+| `nestjs-routes/controllers`  | Reads the controllers and modules NestJS's decorators declare, from the packages it was made with.          |
 | `nestjs-routes/applications` | Finds each application, its global prefix and versioning, and the paths `RouterModule` gives modules.       |
 | `nestjs-routes/routes`       | Builds each controller's routes, or lists its handlers as unresolved.                                       |
 | `nestjs-routes/entities`     | Draws the routes and unresolved declarations.                                                               |
 
 Each stage has a factory that makes it: `files(sources)`, `scan_stage()`,
-`controllers_stage()`, `applications(global_prefix)`, `routes_stage()` and
-`entities_stage()`. `defaults(options)` builds the pipeline from them, giving
-the files stage the selections (`sources`) and the applications stage the global
-prefix (`global_prefix`, read as `global_prefix` says) of `Options`, which
-`options(definition)` reads once from the definition's inputs; no stage reads
+`controllers_stage(packages)`, `applications(global_prefix, packages)`,
+`routes_stage()` and `entities_stage()`. `defaults(options)` builds the pipeline
+from them, giving the files stage the selections (`sources`) and the
+applications stage the global prefix (`global_prefix`, read as `global_prefix`
+says) of `Options`, which `options(definition)` reads once from the definition's
+inputs, and the controllers and applications stages the packages whose exports
+are NestJS's decorators, `nest_packages()` (`@nestjs/common`); no stage reads
 the inputs while it runs. The files stage and `sources::select` check the
 selections as `inputs.sources` is checked, and the files stage records whether
 it discovered the files (`Routing::discovered`), which decides presence as a
@@ -91,10 +92,10 @@ definition without `inputs.sources` does.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
-fails, naming the stages it has. Add a package that re-exports NestJS's
-decorators to `Routing::packages` before `files`; add controllers after
-`controllers`; change or add to entities after `entities`. Items an extension
-adds use an ID prefix of its own, never the built-in's (`route:`,
+fails, naming the stages it has. Make the controllers and applications stages
+with a package of your own that re-exports NestJS's decorators; add controllers
+after `controllers`; change or add to entities after `entities`. Items an
+extension adds use an ID prefix of its own, never the built-in's (`route:`,
 `unresolved:`).
 
 ## Extending
@@ -105,12 +106,13 @@ A team's own controller decorator, `@ApiController('reports')`, built with
 as controllers, with their arguments, behind the API key guard:
 
 ```rust
-use projections_extractor_nestjs_routing::{Controller, Nest, STAGE_CONTROLLERS, Stage, defaults};
+use projections_extractor_nestjs_routing::{Controller, Nest, STAGE_CONTROLLERS, Stage, defaults, nest_packages};
 
 fn api_controllers() -> Stage {
     Stage::new("api-controllers", |routing| {
+        let packages = nest_packages();
         for file in &routing.files {
-            let nest = Nest::of(&file.scanned.imports, &routing.packages);
+            let nest = Nest::of(&file.scanned.imports, &packages);
             for class in &file.scanned.classes {
                 if let Some(decorator) = class.decorators.iter().find(|decorator| decorator.name == "ApiController") {
                     let mut controller = Controller::with(&file.path, class, &nest, decorator);
@@ -129,8 +131,10 @@ fn main() -> std::process::ExitCode {
 ```
 
 A project that re-exports NestJS's decorators from a package of its own
-(`import {Controller, Get} from '@acme/nest'`) needs only a stage before `files`
-that adds the package: `routing.packages.push("@acme/nest".to_owned())`.
+(`import {Controller, Get} from '@acme/nest'`) makes the controllers and
+applications stages with it: `nest_packages()` with `"@acme/nest"` added, given
+to `controllers_stage(packages)` and `applications(global_prefix, packages)` in
+place of the built-in's.
 
 [`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
 test: it composes this stage on top of the default and checks that every route

@@ -2,7 +2,7 @@
 //! top of the built-in's default composition, through the public library alone, without changing the built-in. Its
 //! macros are the example the README's "Extending" section shows.
 
-use projections_extractor_laravel_routing::{Macro, Options, Pipeline, STAGE_READ, Stage, defaults, extract};
+use projections_extractor_laravel_routing::{Macro, Macros, Options, Pipeline, STAGE_READ, Stage, defaults, extract, read};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -24,23 +24,22 @@ Route::middleware('auth')->group(function () {
 
 /// The team's macros: `Route::healthCheck()` is the health route every service has, and
 /// `Route::tenantResource($name, $controller)` an API resource under the tenant's prefix, through its middleware.
-fn macros() -> Stage {
-    Stage::new("macros", |routing| {
-        routing.macros.define(
-            "healthCheck",
-            Macro::new(|_| Ok("Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');".into())),
-        );
-        routing.macros.define(
-            "tenantResource",
-            Macro::new(|call| match (call.argument(0, "name"), call.argument(1, "controller")) {
-                (Some(name), Some(controller)) => Ok(format!(
-                    "Route::prefix('t/{{tenant}}')->middleware('tenant')->apiResource({name}, {controller})->only(['index', 'show']);"
-                )),
-                _ => Err("tenantResource takes a name and a controller".into()),
-            }),
-        );
-        Ok(())
-    })
+fn macros() -> Macros {
+    let mut macros = Macros::default();
+    macros.define(
+        "healthCheck",
+        Macro::new(|_| Ok("Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');".into())),
+    );
+    macros.define(
+        "tenantResource",
+        Macro::new(|call| match (call.argument(0, "name"), call.argument(1, "controller")) {
+            (Some(name), Some(controller)) => Ok(format!(
+                "Route::prefix('t/{{tenant}}')->middleware('tenant')->apiResource({name}, {controller})->only(['index', 'show']);"
+            )),
+            _ => Err("tenantResource takes a name and a controller".into()),
+        }),
+    );
+    macros
 }
 
 /// The team's routes under `/_debug` are local tooling, not its API.
@@ -53,10 +52,10 @@ fn without_debug() -> Stage {
     })
 }
 
-/// The conventions on top of the built-in.
+/// The conventions on top of the built-in: its read stage made with the team's macros, and a stage after it.
 fn compose(options: &Options) -> Pipeline {
     defaults(options)
-        .before(STAGE_READ, [macros()])
+        .replace(STAGE_READ, read(macros()))
         .after(STAGE_READ, [without_debug()])
 }
 
@@ -126,11 +125,9 @@ fn a_teams_routing_conventions_compose_on_the_default() {
 #[test]
 fn a_macro_that_cant_expand_is_listed_at_its_call() {
     let web = "<?php\nRoute::healthCheck();\nRoute::tenantResource('invoices');\nRoute::healthCheck()->name('up');\nRoute::broken();\n";
-    let broken = Stage::new("broken", |routing| {
-        routing.macros.define("broken", Macro::new(|_| Ok("Route::get('/a', ".into())));
-        Ok(())
-    });
-    let extended = entities(|options| compose(options).before(STAGE_READ, [broken]), web);
+    let mut broken = macros();
+    broken.define("broken", Macro::new(|_| Ok("Route::get('/a', ".into())));
+    let extended = entities(|options| compose(options).replace(STAGE_READ, read(broken)), web);
     let reasons: Vec<(u64, &str)> = extended
         .values()
         .filter(|entity| entity["kind"] == "unresolved")
@@ -170,7 +167,7 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "routes", "extractor": "laravel-routes", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, |options| defaults(options).after("routes", [macros()]))
+    let error = extract(&cx, |options| defaults(options).after("routes", [Stage::new("mine", |_| Ok(()))]))
         .unwrap_err()
         .to_string();
     assert!(
@@ -191,7 +188,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
                 "laravel-routes/applications",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("routes", [macros()])
+            .after("routes", [Stage::new("mine", |_| Ok(()))])
     })
     .unwrap_err()
     .to_string();

@@ -106,28 +106,26 @@ A routing macro of your own, such as `health_check` for the route every service
 has or `admin_scope "/admin" do … end` for the admin area's scope and pipelines,
 is listed as unresolved, or its block's routes as under a condition: the reader
 can't know what it does. Teach it the macro instead, as a macro of the router
-DSL defined by a stage of your own before `evaluate`. The extension is a custom
-extractor: a small Rust program that runs the library's `main` with the default
-composition and your stage. It draws every route the built-in draws, under the
-same IDs, plus your macros' routes:
+DSL the `evaluate` stage is made with. The extension is a custom extractor: a
+small Rust program that runs the library's `main` with the default composition,
+its evaluate stage made with your DSL. It draws every route the built-in draws,
+under the same IDs, plus your macros' routes:
 
 ```rust
-use projections_extractor_phoenix_routing::{Macro, STAGE_EVALUATE, Stage, defaults};
+use projections_extractor_phoenix_routing::{Dsl, Macro, STAGE_EVALUATE, defaults, evaluate};
 
 fn main() -> std::process::ExitCode {
-    let macros = Stage::new("macros", |routing| {
-        // `health_check` stands for one line of Phoenix routing, in the scope it is in.
-        routing.dsl.define(
-            "health_check",
-            Macro::new(|evaluator, call, scope| {
-                if let Err(error) = evaluator.expand(call.statement, r#"get "/up", HealthController, :show"#, scope) {
-                    evaluator.unresolved(call.statement, error.to_string(), scope);
-                }
-            }),
-        );
-        Ok(())
-    });
-    projections_extractor_phoenix_routing::main(|options| defaults(options).before(STAGE_EVALUATE, [macros]))
+    let mut macros = Dsl::phoenix();
+    // `health_check` stands for one line of Phoenix routing, in the scope it is in.
+    macros.define(
+        "health_check",
+        Macro::new(|evaluator, call, scope| {
+            if let Err(error) = evaluator.expand(call.statement, r#"get "/up", HealthController, :show"#, scope) {
+                evaluator.unresolved(call.statement, error.to_string(), scope);
+            }
+        }),
+    );
+    projections_extractor_phoenix_routing::main(|options| defaults(options).replace(STAGE_EVALUATE, evaluate(macros)))
 }
 ```
 

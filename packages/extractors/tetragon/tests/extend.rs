@@ -3,17 +3,18 @@
 //! examples the README's "Extending" section shows.
 
 use projections_extractor_sdk::{repository_files, testing};
-use projections_extractor_tetragon::{Options, Pipeline, STAGE_POLICIES, STAGE_WORKLOADS, Stage, WorkloadKind, defaults, extract};
+use projections_extractor_tetragon::{
+    Options, Pipeline, STAGE_POLICIES, STAGE_WORKLOADS, Stage, WorkloadKind, defaults, extract, workload_kinds, workloads_stage,
+};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
 
 /// The team's platform runs services as its own `Microservice` resources, whose pod template is `spec.pod`.
-fn microservices() -> Stage {
-    Stage::new("microservices", |database| {
-        database.workload_kinds.push(WorkloadKind::new("Microservice", &["spec", "pod"]));
-        Ok(())
-    })
+fn microservices() -> Vec<WorkloadKind> {
+    let mut kinds = workload_kinds();
+    kinds.push(WorkloadKind::new("Microservice", &["spec", "pod"]));
+    kinds
 }
 
 /// The team's convention: a policy's `security.example.com/owner` annotation names the team that owns it.
@@ -31,11 +32,13 @@ fn owners() -> Stage {
     })
 }
 
-/// The conventions on top of the built-in.
+/// The conventions on top of the built-in: a stage after the policies stage, and the workloads stage made with the
+/// team's workload kinds.
 fn compose(options: &Options) -> Pipeline {
-    defaults(options)
-        .after(STAGE_POLICIES, [owners()])
-        .before(STAGE_WORKLOADS, [microservices()])
+    defaults(options).after(STAGE_POLICIES, [owners()]).replace(
+        STAGE_WORKLOADS,
+        workloads_stage(options.workload_paths.clone(), options.namespace.clone(), microservices()),
+    )
 }
 
 const LEDGER: &str = "apiVersion: platform.example.com/v1

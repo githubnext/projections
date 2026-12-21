@@ -70,49 +70,52 @@ built-in's.
 ## Stages
 
 A `Stage` is a named step over the `Database` stages share: the extractor's
-context (`cx`), the what-if `document` and compiled `template`, the `secrets`
-and `back_references` rules, and the `resources`, `entities`, `relationships`,
-`references` and metadata they draw. `defaults(options)` is, in order:
+context (`cx`), the what-if `document` and compiled `template`, and the
+`resources`, `entities`, `relationships`, `references` and metadata they draw.
+`defaults(options)` is, in order:
 
-| Stage                        | What it does                                                                                                           |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `azure-what-if/what-if`      | Reads `inputs.whatIfJsonPath`'s result and `inputs.templateJsonPath`'s template, or runs `az` with trust.              |
-| `azure-what-if/resources`    | Lists the resources the changes leave, each with its change and its values read with `secrets`, and those they delete. |
-| `azure-what-if/containment`  | Draws each resource's entity inside its nearest listed ancestor, else its resource group, with the groups it needs.    |
-| `azure-what-if/references`   | Joins resources by the resource IDs in their payloads, except `back_references`; counts those outside the deployment.  |
-| `azure-what-if/dependencies` | With a template, marks the references its `dependsOn` declares and adds the dependencies it declares alone.            |
+| Stage                        | What it does                                                                                                         |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `azure-what-if/what-if`      | Reads `inputs.whatIfJsonPath`'s result and `inputs.templateJsonPath`'s template, or runs `az` with trust.            |
+| `azure-what-if/resources`    | Lists the resources the changes leave, each with its change and its values read with its secrets, and those deleted. |
+| `azure-what-if/containment`  | Draws each resource's entity inside its nearest listed ancestor, else its resource group, with the groups it needs.  |
+| `azure-what-if/references`   | Joins resources by the resource IDs in their payloads, except back-references; counts those outside the deployment.  |
+| `azure-what-if/dependencies` | With a template, marks the references its `dependsOn` declares and adds the dependencies it declares alone.          |
 
-Each stage has a factory that makes it: `what_if(what_if)`, `resources()`,
-`containment()`, `references_stage()` and `dependencies()`. `defaults(options)`
+Each stage has a factory that makes it: `what_if(what_if)`,
+`resources(secrets, back_references)`, `containment()`,
+`references_stage(back_references)` and `dependencies()`. `defaults(options)`
 builds the pipeline from them, giving the what-if stage its part of `Options`,
 where the what-if result comes from (a `WhatIf`: a JSON document, or the Azure
 CLI's what-if of a template, a `Native`), which `options(definition)` reads once
-from the definition's inputs; no stage reads the inputs while it runs. The
-what-if stage and `native` check it as the inputs are, before anything runs.
+from the definition's inputs, and the resources and references stages the
+built-in's rules, `Secrets::default()` and `back_references()`; no stage reads
+the inputs while it runs. The what-if stage and `native` check it as the inputs
+are, before anything runs.
 
 The references are drawn after every stage, so a stage after `references` adds
 its own to `database.references`. Compose with `before`, `after`, `replace` and
 `without`, by stage name. A composition that names a stage it doesn't have, or
-has two stages with one name, fails, naming the stages it has. Change `secrets`
-or `back_references` before `resources`; annotate a resource's entity after
-`resources` or `containment`; add references after `references`.
+has two stages with one name, fails, naming the stages it has. Make the
+resources and references stages with your own secret naming or back-references;
+annotate a resource's entity after `resources` or `containment`; add references
+after `references`.
 
 ## Extending
 
 Teams record relationships Azure doesn't know about, and name their secrets in
-ways of their own. These stages add a reference from each resource to the Key
-Vault its `keyVault` tag names, and replace the values of properties whose names
-have `pepper` in them:
+ways of their own. A stage adds a reference from each resource to the Key Vault
+its `keyVault` tag names, and the resources stage made with the team's secret
+naming replaces the values of properties whose names have `pepper` in them:
 
 ```rust
-use projections_extractor_arm::{STAGE_REFERENCES, STAGE_RESOURCES, Stage, defaults, lookup};
+use projections_extractor_arm::{STAGE_REFERENCES, STAGE_RESOURCES, Secrets, Stage, back_references, defaults, lookup, resources};
 
 /// A property whose name has `pepper` in it holds a secret.
-fn peppers() -> Stage {
-    Stage::new("peppers", |database| {
-        database.secrets.words.push("pepper".into());
-        Ok(())
-    })
+fn peppers() -> Secrets {
+    let mut secrets = Secrets::default();
+    secrets.words.push("pepper".into());
+    secrets
 }
 
 /// A resource's `keyVault` tag names the vault it reads its secrets from.
@@ -131,7 +134,7 @@ fn vaults() -> Stage {
 
 fn main() -> std::process::ExitCode {
     projections_extractor_arm::main(|options| {
-        defaults(options).before(STAGE_RESOURCES, [peppers()]).after(STAGE_REFERENCES, [vaults()])
+        defaults(options).replace(STAGE_RESOURCES, resources(peppers(), back_references())).after(STAGE_REFERENCES, [vaults()])
     })
 }
 ```

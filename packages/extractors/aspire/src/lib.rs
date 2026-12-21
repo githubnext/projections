@@ -9,10 +9,11 @@
 //!
 //! The built-in is [`defaults`], a composition of named stages over an [`AppModel`], each made by its factory:
 //! [`hosts`] ([`STAGE_HOSTS`]) finds the AppHosts among the files [`Options`] select and what they read, [`evaluate`]
-//! ([`STAGE_EVALUATE`]) evaluates their source with [`AppModel::kinds`], and [`graph`] ([`STAGE_GRAPH`]) draws them.
-//! The definition's inputs are read once, into [`Options`], and a stage gets its part when it's made. A team's
-//! conventions are stages of its own: the methods of its own integration packages are kinds it
-//! defines before [`STAGE_EVALUATE`], and a stage after it changes the resources read. [`main`] runs a composition as an
+//! ([`STAGE_EVALUATE`]) evaluates their source with the resource [`Kinds`] it's made with, and [`graph`]
+//! ([`STAGE_GRAPH`]) draws them. The definition's inputs are read once, into [`Options`], and a stage gets its part when
+//! it's made. A team's conventions are its own: the methods of its own integration packages are kinds the evaluate
+//! stage it makes in place of the built-in's names ([`STAGE_EVALUATE`]), and a stage after it changes the resources
+//! read. [`main`] runs a composition as an
 //! extractor.
 
 mod constants;
@@ -63,9 +64,6 @@ pub struct Host {
 pub struct AppModel<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// What kind of resource each `Add*` method adds: [`Kinds::aspire`], unless a stage defines more before
-    /// [`STAGE_EVALUATE`].
-    pub kinds: Kinds,
     /// The AppHosts, by directory, by [`STAGE_HOSTS`]; their resources and relationships by [`STAGE_EVALUATE`].
     pub hosts: Vec<Host>,
     /// The extraction, by [`STAGE_GRAPH`].
@@ -77,7 +75,6 @@ impl<'c> AppModel<'c> {
     pub fn new(cx: &'c Context) -> Self {
         AppModel {
             cx,
-            kinds: Kinds::aspire(),
             hosts: Vec::new(),
             extraction: Value::Null,
         }
@@ -162,11 +159,11 @@ impl<'c> AppModel<'c> {
         Ok(())
     }
 
-    /// [`STAGE_EVALUATE`]: evaluates each AppHost's files in order, with [`AppModel::kinds`], into its resources, their
+    /// [`STAGE_EVALUATE`]: evaluates each AppHost's files in order, with `kinds`, into its resources, their
     /// relationships and what can't be resolved statically.
-    pub fn evaluate(&mut self) -> Result<()> {
+    pub fn evaluate(&mut self, kinds: &Kinds) -> Result<()> {
         for host in &mut self.hosts {
-            host.app.kinds = self.kinds.clone();
+            host.app.kinds = kinds.clone();
             for (file, source) in &host.sources {
                 model::evaluate_with(&mut host.app, file, source, &host.helpers);
             }

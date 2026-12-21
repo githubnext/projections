@@ -51,8 +51,11 @@ boundary:
   set, the renderer runs in an opaque origin with no access to the host's DOM,
   storage, or cookies.
 - Each frame receives a fresh 192-bit channel nonce in its URL fragment along
-  with the host origin and color mode. Incoming messages are silently dropped
-  unless every check passes:
+  with the host origin and color mode. A host that shows one frame at a time and
+  loads many in turn (a check run) may give them all one secret channel
+  (`channel`), so their documents share an address and the browser keeps the
+  renderer's compiled code once rather than once per frame. Incoming messages
+  are silently dropped unless every check passes:
   - `event.source` matches the frame's window and `event.origin` is `"null"`.
   - The message includes the expected protocol tag and channel.
   - The payload validates strictly—known type, no unknown fields, and all values

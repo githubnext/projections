@@ -97,7 +97,7 @@ fn main() -> std::process::ExitCode {
             .retain(|target| !matches!(target.kind.as_str(), "bundle.unit-test" | "bundle.ui-testing"));
         Ok(())
     });
-    projections_extractor_xcode_project::main(defaults().after(STAGE_TARGETS, [without_tests]))
+    projections_extractor_xcode_project::main(|options| defaults(options).after(STAGE_TARGETS, [without_tests]))
 }
 ```
 

@@ -71,5 +71,5 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {
-    extract(cx, defaults())
+    extract(cx, defaults)
 }

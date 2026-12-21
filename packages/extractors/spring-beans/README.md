@@ -10,7 +10,7 @@ own Spring conventions on top of it rather than fork it. The built-in is this
 crate's default composition:
 
 ```rust
-projections_extractor_spring_beans::extract(cx, projections_extractor_spring_beans::defaults())
+projections_extractor_spring_beans::extract(cx, projections_extractor_spring_beans::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_spring_beans::main(defaults().after(STAGE_REGISTRATIONS, [contexts()]))
+    projections_extractor_spring_beans::main(|options| defaults(options).after(STAGE_REGISTRATIONS, [contexts()]))
 }
 ```
 
@@ -34,11 +34,17 @@ serde_json = "1"
 
 ## The core
 
-- `analyze(cx, options)` builds the application `Options` select with its own
-  Gradle or Maven build, compiles the [helper](helper) against its runtime
-  classpath with its own JDK, runs its main method without a web server and
-  returns the bean model. `Options::read(cx)` reads the definition's inputs
-  (`project`, `build`, `include`, `mainClass`, `properties`, `profiles`).
+- `options(definition)` reads the definition's inputs once into `Options`
+  (`snapshot`, `project`, `build`, `include`, `mainClass`, `properties`,
+  `profiles`), and `requires_trust(inputs)` says whether they run the
+  application, so need `--trust`; `extract` checks that before it reads them.
+  `Application::read(cx, options)` resolves the `Application` they select in the
+  revision: its project directory, build, main class and every property it
+  starts with.
+- `analyze(cx, application)` builds the application with its own Gradle or Maven
+  build, compiles the [helper](helper) against its runtime classpath with its
+  own JDK, runs its main method without a web server and returns the bean model.
+  It checks the application as its inputs are checked before it runs anything.
 - `Model` is the bean model: Spring's versions, the main class, the
   application's packages, the beans whose database initialization didn't run,
   and every `Bean`, with
@@ -58,15 +64,15 @@ serde_json = "1"
   - its `dependencies`: each injection point and the beans Spring chose for it,
     `authoritative` when the bean factory resolved it, `derived` when it was
     resolved by Spring's rules without creating the bean.
-- `compose(model, options, &pipeline)` draws a model with a pipeline, without a
-  JDK: a pinned model, or one a test writes.
+- `compose(model, &pipeline)` draws a model with a pipeline, without a JDK: a
+  pinned model, or one a test writes.
 
 ## Stages
 
-Stages run in order over a shared `Container`: the model and options, the beans
-the extraction keeps (`kept`), and the `entities`, `relationships`, `metadata`
-and `limitations` drawn so far, by ID (drawing an item again with its ID
-replaces it).
+Stages run in order over a shared `Container`: the model, the beans the
+extraction keeps (`kept`), and the `entities`, `relationships`, `metadata` and
+`limitations` drawn so far, by ID (drawing an item again with its ID replaces
+it).
 
 | Stage                     | Constant              | What it does                                                                                         |
 | ------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -75,12 +81,19 @@ replaces it).
 | `spring-di/dependencies`  | `STAGE_DEPENDENCIES`  | Draws each kept bean's `dependsOn` relationship to each kept bean Spring chose for it.               |
 | `spring-di/metadata`      | `STAGE_METADATA`      | Writes Spring's versions, the main class, `include`, the application's packages and the limitations. |
 
-`defaults()` is the built-in. `Pipeline` has `before`, `after`, `replace` and
-`without`; naming a stage the composition lacks, or two stages with one name,
-fails when it runs, naming the stages it has. The drawing utilities the default
-stages use are public too: `service`, `registration`, `implementation`, `binds`,
-`implements` and `depends_on` build a bean's items, and `container.origin(bean)`
-says whether it is the application's.
+Each stage has a factory that makes it: `select(include)`, `registrations()`,
+`dependencies()` and `metadata(include, properties)`. `defaults(options)` is the
+built-in, built from them: it gives the select and metadata stages which beans
+`Options` keeps, and the metadata stage the properties the application starts
+with (`Options::effective_properties`); no stage reads the inputs while it runs.
+The metadata stage checks the properties it's given as the inputs are checked.
+
+`Pipeline` has `before`, `after`, `replace` and `without`; naming a stage the
+composition lacks, or two stages with one name, fails when it runs, naming the
+stages it has. The drawing utilities the default stages use are public too:
+`service`, `registration`, `implementation`, `binds`, `implements` and
+`depends_on` build a bean's items, and `container.origin(bean)` says whether it
+is the application's.
 
 The built-in's items are `service:<bean name>`,
 `service:<bean name>:registration` and `implementation:<bean name>`
@@ -122,8 +135,8 @@ fn remote_clients() -> Stage {
     })
 }
 
-fn conventions() -> Pipeline {
-    defaults()
+fn conventions(options: &Options) -> Pipeline {
+    defaults(options)
         .before(STAGE_SELECT, [platform()])
         .after(STAGE_REGISTRATIONS, [contexts()])
         .after(STAGE_DEPENDENCIES, [remote_clients()])

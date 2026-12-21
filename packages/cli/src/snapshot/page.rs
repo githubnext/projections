@@ -52,6 +52,7 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
         fills: false,
         grow_limit: None,
         focusable: false,
+        empty: false,
         whole: false,
         entity: None,
         framed: false,

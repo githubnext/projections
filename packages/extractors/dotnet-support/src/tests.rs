@@ -1192,3 +1192,17 @@ fn a_distribution_without_the_programs_fails_explicitly() {
     assert!(error.contains("Projections.Program.dll is missing"), "{error}");
     assert!(fake.runs().is_empty());
 }
+
+#[test]
+fn a_dotnet_given_by_hand_is_rejected_as_the_input_is() {
+    let root = std::env::temp_dir();
+    let cx = testing::trusted(&root, json!({"id": "x", "extractor": "nuget-dependencies", "inputs": {}}));
+    for given in ["", " "] {
+        let input = testing::trusted(
+            &root,
+            json!({"id": "x", "extractor": "nuget-dependencies", "inputs": {"dotnet": given}}),
+        );
+        let expected = format!("{:#}", Dotnet::executable(&input).unwrap_err());
+        assert_eq!(format!("{:#}", Dotnet::resolve(&cx, given).unwrap_err()), expected, "{given:?}");
+    }
+}

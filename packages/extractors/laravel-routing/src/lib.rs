@@ -16,23 +16,21 @@
 //! [`read`] ([`STAGE_READ`]) reads each one's routes with the team's [`Macros`] and [`entities_stage`]
 //! ([`STAGE_ENTITIES`]) draws them. The definition's inputs are read once, into [`Options`], and a stage gets its part
 //! when it's made.
-//! A team's `Route::macro`s are macros of its own ([`Macros::define`]), each the PHP a call to it stands for, defined
-//! by a stage before [`STAGE_READ`]; a stage after it can change the routes read. [`main`] runs a composition as an
-//! extractor.
+//! A team's `Route::macro`s are macros of its own ([`Macros::define`]), each the PHP a call to it stands for, given to
+//! the read stage it makes in place of the built-in's ([`STAGE_READ`]); a stage after it can change the routes read.
+//! [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_laravel_routing::{Macro, STAGE_READ, Stage, defaults};
+//! use projections_extractor_laravel_routing::{Macro, Macros, STAGE_READ, defaults, read};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `Route::healthCheck()` is the team's macro for the route every service has.
-//!     let macros = Stage::new("macros", |routing| {
-//!         routing.macros.define(
-//!             "healthCheck",
-//!             Macro::new(|_| Ok("Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');".into())),
-//!         );
-//!         Ok(())
-//!     });
-//!     projections_extractor_laravel_routing::main(|options| defaults(options).before(STAGE_READ, [macros]))
+//!     let mut macros = Macros::default();
+//!     macros.define(
+//!         "healthCheck",
+//!         Macro::new(|_| Ok("Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');".into())),
+//!     );
+//!     projections_extractor_laravel_routing::main(|options| defaults(options).replace(STAGE_READ, read(macros)))
 //! }
 //! ```
 
@@ -143,13 +141,11 @@ fn has_routes(files: &[String], root: &str) -> bool {
     })
 }
 
-/// What stages share: the revision they read, the team's macros, the applications found and read, and the entities and
-/// metadata they draw.
+/// What stages share: the revision they read, the applications found and read, and the entities and metadata they
+/// draw.
 pub struct Routing<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The team's `Route::macro`s, by name: none until a stage defines them.
-    pub macros: Macros,
     /// Each application's directory (`""` or ending in `/`) with route files, by [`STAGE_APPLICATIONS`].
     pub roots: Vec<String>,
     /// Each application's routes, middleware and unresolved declarations, by [`STAGE_READ`].
@@ -165,7 +161,6 @@ impl<'c> Routing<'c> {
     pub fn new(cx: &'c Context) -> Self {
         Routing {
             cx,
-            macros: Macros::default(),
             roots: vec![],
             applications: vec![],
             entities: vec![],
@@ -214,15 +209,15 @@ impl<'c> Routing<'c> {
         Ok(())
     }
 
-    /// The read stage: each application's routes, middleware and unresolved declarations, with the team's macros.
-    pub fn read(&mut self) -> Result<()> {
+    /// The read stage: each application's routes, middleware and unresolved declarations, with the team's `macros`.
+    pub fn read(&mut self, macros: &Macros) -> Result<()> {
         let (cx, files) = (self.cx, self.cx.files()?);
         let read = |path: &str| -> Option<String> {
             files.binary_search_by(|f| f.as_str().cmp(path)).ok()?;
             cx.read_source(path).ok()
         };
         for root in &self.roots {
-            self.applications.push(read_application(root, files, &read, &self.macros));
+            self.applications.push(read_application(root, files, &read, macros));
         }
         Ok(())
     }

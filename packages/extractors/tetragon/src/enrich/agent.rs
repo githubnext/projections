@@ -17,7 +17,7 @@ pub fn agent(model: &mut Model, root: &Path, path: &str) -> Result<()> {
         match lookup(&values, keys) {
             None => Ok(default),
             Some(Value::Bool(flag)) => Ok(*flag),
-            Some(other) => bail!("{path}: {} must be true or false, not {other}", keys.join(".")),
+            Some(other) => bail!("{} must be true or false, not {other}", keys.join(".")),
         }
     };
     let policy_filter = flag(&["tetragon", "enablePolicyFilter"], true)?;

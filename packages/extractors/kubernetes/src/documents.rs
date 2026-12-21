@@ -1,8 +1,8 @@
 //! The objects in a set of manifests' YAML documents, and what was skipped reading them.
 
 use crate::object::Object;
-use anyhow::{Error, Result, anyhow};
-use projections_extractor_sdk::{parse_yaml_documents, without_bom};
+use anyhow::{Error, Result};
+use projections_extractor_sdk::{Diagnostic, fail, parse_yaml_documents, without_bom};
 use regex::Regex;
 use serde_json::{Value, json};
 use std::borrow::Cow;
@@ -155,15 +155,23 @@ pub(crate) fn read(manifests: &[Manifest], namespace: Option<&str>) -> Result<(V
 /// The failure of rendered manifests that aren't valid YAML: where, and not the parser's own message, which may quote
 /// a Secret's value.
 fn invalid(path: &str, text: &str, error: &Error) -> Error {
-    let position = Regex::new(r" at line \d+ column \d+$").expect("valid pattern");
+    let position = Regex::new(r" at line (\d+) column (\d+)$").expect("valid pattern");
     let message = format!("{error:#}");
-    let position = position.find(&message).map_or("", |found| found.as_str());
+    let found = position.captures(&message);
+    let number = |index: usize| found.as_ref().and_then(|found| found.get(index)?.as_str().parse::<u64>().ok());
     let template = if text.contains("{{") {
         ". It looks like a template; render it first"
     } else {
         ""
     };
-    anyhow!("{path} isn't valid YAML{position}{template}")
+    let mut first = Diagnostic::new(format!("The file isn't valid YAML{template}")).at(path, number(1));
+    if let Some(column) = number(2) {
+        first = first.column(column);
+    }
+    fail(
+        "The rendered manifests aren't valid YAML: render them again, or fix them",
+        Some(first),
+    )
 }
 
 /// What to say of a manifest that isn't valid YAML. The parser's message may quote the text, so it isn't repeated.

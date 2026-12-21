@@ -40,6 +40,7 @@
 mod crd;
 mod documents;
 mod enrich;
+mod failure;
 mod hooks;
 mod options;
 mod pipeline;
@@ -188,7 +189,13 @@ impl<'c> Database<'c> {
     /// policies its settings stop.
     pub fn add_agent(&mut self, path: Option<&str>) -> Result<()> {
         if let Some(path) = self.deployment_file(path, "agentValuesPath")? {
-            agent(&mut self.model, self.cx.root(), path)?;
+            agent(&mut self.model, self.cx.root(), path).map_err(|error| {
+                failure::failing(
+                    "The Tetragon agent's Helm values aren't as its chart reads them: fix the setting the first error names",
+                    Some(path),
+                    error,
+                )
+            })?;
         }
         Ok(())
     }
@@ -197,7 +204,13 @@ impl<'c> Database<'c> {
     /// load.
     pub fn add_kernels(&mut self, path: Option<&str>) -> Result<()> {
         if let Some(path) = self.deployment_file(path, "kernelProfilesPath")? {
-            kernels(&mut self.model, self.cx.root(), path)?;
+            kernels(&mut self.model, self.cx.root(), path).map_err(|error| {
+                failure::failing(
+                    "The kernel profiles aren't as this extractor reads them: fix the profile the first error names",
+                    Some(path),
+                    error,
+                )
+            })?;
         }
         Ok(())
     }
@@ -257,5 +270,5 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

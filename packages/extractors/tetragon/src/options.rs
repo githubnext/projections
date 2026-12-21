@@ -1,8 +1,8 @@
 //! The built-in's inputs, read once from the definition ([`options`]) into the typed [`Options`] a composition is built
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
-use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{globs, strings, text};
+use anyhow::{Result, anyhow};
+use projections_extractor_sdk::{Diagnostic, fail, globs, strings, text};
 use serde_json::{Value, json};
 
 /// `inputs.helm`: a chart rendered with the user's `helm template`, with trust. Each field as written.
@@ -83,19 +83,21 @@ pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     let given = |name: &str| inputs.get(name).filter(|value| !value.is_null());
     let file = |name: &str| -> Result<Option<String>> {
+        let label = format!("inputs.{name}");
         given(name)
-            .map(|value| text(value, &format!("inputs.{name}")).map(str::to_owned))
+            .map(|value| text(value, &label).map(str::to_owned))
             .transpose()
+            .map_err(|error| invalid(&label, &error))
     };
     let namespace = file("namespace")?;
     let sources = match given("renderedManifestsPath") {
-        Some(path) => Sources::Rendered(text(path, "inputs.renderedManifestsPath")?.to_owned()),
+        Some(_) => Sources::Rendered(file("renderedManifestsPath")?.unwrap_or_default()),
         None => selected(inputs)?,
     };
     let crd_paths = match given("crdPath") {
         None => None,
         Some(Value::String(path)) => Some(vec![path.clone()]),
-        Some(paths) => Some(strings(paths, "inputs.crdPath")?),
+        Some(paths) => Some(strings(paths, "inputs.crdPath").map_err(|error| invalid("inputs.crdPath", &error))?),
     };
     let options = Options {
         namespace,
@@ -105,7 +107,8 @@ pub fn options(definition: &Value) -> Result<Options> {
         kernel_profiles_path: file("kernelProfilesPath")?,
         workload_paths: given("workloadPaths")
             .map(|paths| strings(paths, "inputs.workloadPaths"))
-            .transpose()?,
+            .transpose()
+            .map_err(|error| invalid("inputs.workloadPaths", &error))?,
     };
     check(&options)?;
     Ok(options)
@@ -115,15 +118,17 @@ pub fn options(definition: &Value) -> Result<Options> {
 fn selected(inputs: &Value) -> Result<Sources> {
     let given = |name: &str| inputs.get(name).filter(|value| !value.is_null());
     let field = |object: &Value, name: &str, label: &str| -> Result<Option<String>> {
+        let label = format!("{label}.{name}");
         object
             .get(name)
             .filter(|value| !value.is_null())
-            .map(|value| text(value, &format!("{label}.{name}")).map(str::to_owned))
+            .map(|value| text(value, &label).map(str::to_owned))
             .transpose()
+            .map_err(|error| invalid(&label, &error))
     };
     let helm = match given("helm") {
         Some(helm) => Some(Helm {
-            chart: Some(field(helm, "chart", "inputs.helm")?.context("inputs.helm.chart is required")?),
+            chart: Some(field(helm, "chart", "inputs.helm")?.ok_or_else(|| required("inputs.helm.chart"))?),
             helm_path: field(helm, "helmPath", "inputs.helm")?,
             release_name: field(helm, "releaseName", "inputs.helm")?,
             namespace: field(helm, "namespace", "inputs.helm")?,
@@ -131,35 +136,37 @@ fn selected(inputs: &Value) -> Result<Sources> {
                 .get("values")
                 .filter(|values| !values.is_null())
                 .map(|values| strings(values, "inputs.helm.values"))
-                .transpose()?
+                .transpose()
+                .map_err(|error| invalid("inputs.helm.values", &error))?
                 .unwrap_or_default(),
         }),
         None => None,
     };
     let kustomize = match given("kustomize") {
         Some(kustomize) => Some(Kustomize {
-            path: Some(field(kustomize, "path", "inputs.kustomize")?.context("inputs.kustomize.path is required")?),
+            path: Some(field(kustomize, "path", "inputs.kustomize")?.ok_or_else(|| required("inputs.kustomize.path"))?),
             kustomize_path: field(kustomize, "kustomizePath", "inputs.kustomize")?,
         }),
         None => None,
     };
     let paths = match given("paths") {
         Some(paths) => {
-            ensure!(
-                paths.as_array().is_none_or(|paths| !paths.is_empty()),
-                "inputs.paths must name at least one glob"
-            );
-            Some(strings(paths, "inputs.paths")?)
+            if paths.as_array().is_some_and(Vec::is_empty) {
+                return Err(no_paths());
+            }
+            Some(strings(paths, "inputs.paths").map_err(|error| invalid("inputs.paths", &error))?)
         }
         None => None,
     };
     let exclude = given("exclude");
-    globs(exclude, "inputs.exclude")?;
+    let exclude = globs(exclude, "inputs.exclude")
+        .and_then(|_| exclude.map_or(Ok(vec![]), |exclude| strings(exclude, "inputs.exclude")))
+        .map_err(|error| invalid("inputs.exclude", &error))?;
     Ok(Sources::Selected {
         helm,
         kustomize,
         paths,
-        exclude: exclude.map_or(Ok(vec![]), |exclude| strings(exclude, "inputs.exclude"))?,
+        exclude,
     })
 }
 
@@ -200,7 +207,10 @@ pub(crate) fn check_sources(sources: &Sources) -> Result<()> {
     };
     let optional = |value: &Option<String>, label: &str| value.as_deref().map_or(Ok(()), |value| nonempty(value, label));
     if let Some(helm) = helm {
-        nonempty(helm.chart.as_deref().context("inputs.helm.chart is required")?, "inputs.helm.chart")?;
+        nonempty(
+            helm.chart.as_deref().ok_or_else(|| required("inputs.helm.chart"))?,
+            "inputs.helm.chart",
+        )?;
         optional(&helm.helm_path, "inputs.helm.helmPath")?;
         optional(&helm.release_name, "inputs.helm.releaseName")?;
         optional(&helm.namespace, "inputs.helm.namespace")?;
@@ -208,16 +218,18 @@ pub(crate) fn check_sources(sources: &Sources) -> Result<()> {
     }
     if let Some(kustomize) = kustomize {
         nonempty(
-            kustomize.path.as_deref().context("inputs.kustomize.path is required")?,
+            kustomize.path.as_deref().ok_or_else(|| required("inputs.kustomize.path"))?,
             "inputs.kustomize.path",
         )?;
         optional(&kustomize.kustomize_path, "inputs.kustomize.kustomizePath")?;
     }
     if let Some(paths) = paths {
-        ensure!(!paths.is_empty(), "inputs.paths must name at least one glob");
+        if paths.is_empty() {
+            return Err(no_paths());
+        }
         entries(paths, "inputs.paths")?;
     }
-    globs(Some(&json!(exclude)), "inputs.exclude")?;
+    globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| invalid("inputs.exclude", &error))?;
     Ok(())
 }
 
@@ -231,5 +243,44 @@ pub(crate) fn entries(values: &[String], label: &str) -> Result<()> {
 
 /// That `value` is what the input `label` must be: a nonempty string without NULs.
 pub(crate) fn nonempty(value: &str, label: &str) -> Result<()> {
-    text(&json!(value), label).map(|_| ())
+    text(&json!(value), label).map(|_| ()).map_err(|error| invalid(label, &error))
+}
+
+/// The failure of an `inputs.paths` that names no glob.
+fn no_paths() -> anyhow::Error {
+    invalid("inputs.paths", &anyhow!("inputs.paths must name at least one glob"))
+}
+
+/// The failure of a definition without the input `label`, which the input around it requires.
+fn required(label: &str) -> anyhow::Error {
+    invalid(label, &anyhow!("{label} is required"))
+}
+
+/// The failure of the input `label` that isn't what it must be, for `error`.
+pub(crate) fn invalid(label: &str, error: &anyhow::Error) -> anyhow::Error {
+    let summary = match label {
+        "inputs.namespace" => "inputs.namespace isn't a namespace: set it to the namespace of the policies and workloads that name none",
+        "inputs.renderedManifestsPath" => {
+            "inputs.renderedManifestsPath isn't a file's path: set it to the rendered manifests' path, relative to the repository's root"
+        }
+        "inputs.crdPath" => "inputs.crdPath isn't a file's path or a list of them: set it to the policy CRDs' files",
+        "inputs.agentValuesPath" => "inputs.agentValuesPath isn't a file's path: set it to the Tetragon agent's Helm values file",
+        "inputs.kernelProfilesPath" => "inputs.kernelProfilesPath isn't a file's path: set it to the kernel profiles' file",
+        "inputs.workloadPaths" => "inputs.workloadPaths isn't a list of globs: set it to the globs of the workload manifests",
+        "inputs.paths" => "inputs.paths isn't a list of globs: set it to the globs of the policy files, at least one",
+        "inputs.exclude" => "inputs.exclude isn't a list of globs: set it to the globs of the files to leave out",
+        "inputs.helm.chart" => "inputs.helm.chart isn't set: set it to the chart's directory, relative to the repository's root",
+        "inputs.helm.values" => "inputs.helm.values isn't a list of files: set it to the chart's values files",
+        "inputs.kustomize.path" => {
+            "inputs.kustomize.path isn't set: set it to the kustomization's directory, relative to the repository's root"
+        }
+        "inputs.helm.helmPath" => "inputs.helm.helmPath isn't a program: set it to Helm's executable, or leave it out",
+        "inputs.helm.releaseName" => "inputs.helm.releaseName isn't a release's name: set it, or leave it out",
+        "inputs.helm.namespace" => "inputs.helm.namespace isn't a namespace: set it, or leave it out",
+        "inputs.kustomize.kustomizePath" => {
+            "inputs.kustomize.kustomizePath isn't a program: set it to Kustomize's executable, or leave it out"
+        }
+        _ => "An input isn't what it must be: fix the one the first error names",
+    };
+    fail(summary, Some(Diagnostic::new(format!("{error:#}"))))
 }

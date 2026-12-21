@@ -1,1 +1,1 @@
-what-if result must be an object
+The what-if result isn't an object: save it again from az deployment what-if --no-pretty-print. First: what-if result must be an object

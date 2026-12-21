@@ -4,8 +4,9 @@
 
 mod schema;
 
-use anyhow::{Result, bail};
-use projections_extractor_sdk::{parse_yaml_documents, read_source};
+use crate::failure::failing;
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail, parse_yaml_documents, read_source};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -20,7 +21,15 @@ impl Crds {
     pub fn read(root: &Path, paths: &[String], kinds: &[&str]) -> Result<Self> {
         let mut schemas = BTreeMap::new();
         for path in paths {
-            let documents = parse_yaml_documents(&read_source(root, path)?, path)?;
+            let documents = read_source(root, path)
+                .and_then(|source| parse_yaml_documents(&source, path))
+                .map_err(|error| {
+                    failing(
+                        "A CRD file isn't valid YAML: fix it, or set inputs.crdPath to another",
+                        Some(path),
+                        error,
+                    )
+                })?;
             let listed = documents.iter().flat_map(|document| match document["items"].as_array() {
                 Some(items) if document["kind"].as_str().is_some_and(|kind| kind.ends_with("List")) => items.iter().collect(),
                 _ => vec![document],
@@ -46,7 +55,13 @@ impl Crds {
             }
         }
         if schemas.is_empty() {
-            bail!("inputs.crdPath names no CustomResourceDefinition for {}", kinds.join(" or "));
+            return Err(fail(
+                "inputs.crdPath names no CustomResourceDefinition for Tetragon's policies: set it to the files of their CRDs",
+                Some(Diagnostic::new(format!(
+                    "inputs.crdPath names no CustomResourceDefinition for {}",
+                    kinds.join(" or ")
+                ))),
+            ));
         }
         Ok(Self {
             schemas,

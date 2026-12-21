@@ -1,7 +1,8 @@
 //! The manifests to read: rendered by helm or kustomize, an already rendered
 //! file, or the repository's YAML files that mention `TracingPolicy`.
 
-use crate::options::{Helm, Kustomize, Sources, check_sources, entries};
+use crate::failure::{failing, not_started};
+use crate::options::{Helm, Kustomize, Sources, check_sources, entries, invalid};
 use anyhow::{Context as _, Result};
 use projections_extractor_sdk::{Context, globs, path, read_source};
 use serde_json::{Value, json};
@@ -28,24 +29,35 @@ fn rendered(root: &Path, helm: Option<&Helm>, kustomize: Option<&Kustomize>, cx:
         Ok(relative.to_owned())
     };
     if let Some(helm) = helm {
-        cx.require_trust()?;
+        trusted(cx)?;
         let chart = helm.chart.as_deref().context("inputs.helm.chart is required")?;
         // A revision without the chart (before it was added) renders nothing from it.
-        if cx.subject_exists(chart)? {
+        if cx.subject_exists(chart).map_err(|error| outside("inputs.helm.chart", error))? {
             sources.push(helm_template(cx, root, helm, chart, &inside)?);
         }
     }
     if let Some(kustomize) = kustomize {
-        cx.require_trust()?;
+        trusted(cx)?;
         let directory = kustomize.path.as_deref().context("inputs.kustomize.path is required")?;
-        if cx.subject_exists(directory)? {
-            let directory = inside(directory)?;
+        if cx
+            .subject_exists(directory)
+            .map_err(|error| outside("inputs.kustomize.path", error))?
+        {
+            let directory = inside(directory).map_err(|error| outside("inputs.kustomize.path", error))?;
             let text = cx
                 .tool(kustomize.kustomize_path.as_deref().unwrap_or("kustomize"))
                 .args(["build", directory.as_str()])
                 .dir(root)
                 .purpose("Rendering the kustomization's manifests")
-                .run()?
+                .run()
+                .map_err(|error| {
+                    let summary = if not_started(&error) {
+                        "Kustomize couldn't start: install it, or set inputs.kustomize.kustomizePath to its executable"
+                    } else {
+                        "kustomize build couldn't render the kustomization: fix what the first error says"
+                    };
+                    failing(summary, None, error)
+                })?
                 .stdout;
             sources.push(Source {
                 label: format!("kustomize build {directory}"),
@@ -59,9 +71,29 @@ fn rendered(root: &Path, helm: Option<&Helm>, kustomize: Option<&Kustomize>, cx:
 
 type Inside<'a> = dyn Fn(&str) -> Result<String> + 'a;
 
+/// Fails unless the invocation trusts the repository, as rendering with the user's tools needs.
+fn trusted(cx: &Context) -> Result<()> {
+    cx.require_trust().map_err(|error| {
+        failing(
+            "Rendering the chart or kustomization needs trust: review the projection, then pass --trust",
+            None,
+            error,
+        )
+    })
+}
+
+/// The failure of the input `label`, a path, outside the project, for `error`.
+fn outside(label: &str, error: anyhow::Error) -> anyhow::Error {
+    failing(
+        &format!("{label} isn't within the project: set it relative to the project's root"),
+        None,
+        error,
+    )
+}
+
 /// `helm template` of the chart, with the values files the revision has.
 fn helm_template(cx: &Context, root: &Path, helm: &Helm, chart: &str, inside: &Inside<'_>) -> Result<Source> {
-    let chart = inside(chart)?;
+    let chart = inside(chart).map_err(|error| outside("inputs.helm.chart", error))?;
     let mut argv = vec![
         "template".to_owned(),
         helm.release_name.clone().unwrap_or_else(|| "release".into()),
@@ -73,7 +105,10 @@ fn helm_template(cx: &Context, root: &Path, helm: &Helm, chart: &str, inside: &I
     }
     for file in &helm.values {
         if cx.input_exists(file)? {
-            argv.extend(["--values".into(), inside(file)?]);
+            argv.extend([
+                "--values".into(),
+                inside(file).map_err(|error| outside("inputs.helm.values", error))?,
+            ]);
         }
     }
     let text = cx
@@ -81,7 +116,15 @@ fn helm_template(cx: &Context, root: &Path, helm: &Helm, chart: &str, inside: &I
         .args(argv)
         .dir(root)
         .purpose("Rendering the chart's manifests")
-        .run()?
+        .run()
+        .map_err(|error| {
+            let summary = if not_started(&error) {
+                "Helm couldn't start: install it, or set inputs.helm.helmPath to its executable"
+            } else {
+                "helm template couldn't render the chart: fix what the first error says"
+            };
+            failing(summary, None, error)
+        })?
         .stdout;
     Ok(Source {
         label: format!("helm template {chart}"),
@@ -101,7 +144,7 @@ pub fn matching(cx: &Context, files: &[String], patterns: &[String], label: &str
         let matches = if subject {
             cx.subject_matches(pattern, files)?
         } else {
-            let glob = projections_extractor_sdk::glob(pattern)?;
+            let glob = projections_extractor_sdk::glob(pattern).map_err(|error| invalid(label, &error))?;
             let matches = files.iter().any(|file| glob.is_match(file));
             if !matches {
                 cx.missing_input(pattern);
@@ -122,12 +165,22 @@ pub fn sources(root: &Path, files: &[String], selection: &Sources, cx: &Context)
     check_sources(selection)?;
     let (helm, kustomize, paths, exclude) = match selection {
         Sources::Rendered(path) => {
-            if !cx.subject_exists(path)? {
+            if !cx
+                .subject_exists(path)
+                .map_err(|error| outside("inputs.renderedManifestsPath", error))?
+            {
                 return Ok((vec![], false));
             }
+            let text = read_source(root, path).map_err(|error| {
+                failing(
+                    "The rendered manifests can't be read: check that inputs.renderedManifestsPath names a text file",
+                    Some(path),
+                    error,
+                )
+            })?;
             let source = Source {
                 label: path.to_owned(),
-                text: read_source(root, path)?,
+                text,
                 globbed: false,
             };
             return Ok((vec![source], true));
@@ -156,13 +209,16 @@ pub fn sources(root: &Path, files: &[String], selection: &Sources, cx: &Context)
     }
     let explicit = explicit.as_ref();
     let (include, globbed) = match explicit {
-        Some(paths) => (globs(Some(paths), "inputs.paths")?, true),
+        Some(paths) => (
+            globs(Some(paths), "inputs.paths").map_err(|error| invalid("inputs.paths", &error))?,
+            true,
+        ),
         None => (
             globs(Some(&json!(DEFAULT_PATHS)), "paths")?,
             cx.subject_matches_any(DEFAULT_PATHS, files)?,
         ),
     };
-    let exclude = globs(Some(&json!(exclude)), "inputs.exclude")?;
+    let exclude = globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| invalid("inputs.exclude", &error))?;
     let mut matched: Vec<&String> = files
         .iter()
         .filter(|file| include.iter().any(|glob| glob.is_match(file)))
@@ -170,7 +226,13 @@ pub fn sources(root: &Path, files: &[String], selection: &Sources, cx: &Context)
         .collect();
     matched.sort();
     for file in matched {
-        let text = read_source(root, file)?;
+        let text = read_source(root, file).map_err(|error| {
+            failing(
+                "A policy file can't be read: check that it's a text file, or leave it out with inputs.exclude",
+                Some(file),
+                error,
+            )
+        })?;
         if text.contains("TracingPolicy") {
             sources.push(Source {
                 label: file.clone(),

@@ -1,1 +1,1 @@
-inputs.groups: inputs.groups.locks must be a nonempty string
+inputs.groups isn't "prefix" or an object of group name to globs: set it to one of them. First: inputs.groups.locks must be a nonempty string

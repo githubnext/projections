@@ -34,7 +34,7 @@ Plans are run with `-lock=false -input=false`. Materialized revisions omit
 ignored files, so the working checkout's initialized `.terraform` directory
 (providers and modules) is used through `TF_DATA_DIR` unless the definition
 grants its own `TF_DATA_DIR`; a module or provider the checkout hasn't installed
-fails with Terraform's own error. The binary plan is written to a private
+fails, with Terraform's own error as the failure's first error. The binary plan is written to a private
 directory that is removed afterwards; plan JSON is never recorded, because it
 contains variable values.
 

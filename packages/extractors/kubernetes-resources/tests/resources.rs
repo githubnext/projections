@@ -6,6 +6,7 @@
 
 use projections_extractor_kubernetes_resources::collect;
 use projections_extractor_sdk::testing::{self, Process, golden};
+use projections_extractor_sdk::{Failed, Summaries};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -136,5 +137,9 @@ fn rendered_manifests_are_read_instead_of_the_chart() {
         )
         .is_err()
     );
-    assert!(extract(root.path(), json!({"paths": []})).is_err());
+    let failed = Failed::summarized(&extract(root.path(), json!({"paths": []})).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "inputs.paths isn't a list of globs: set it to the globs of the manifests to read, such as deploy/**/*.yaml"
+    );
 }

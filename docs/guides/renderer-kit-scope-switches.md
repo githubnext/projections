@@ -69,8 +69,10 @@ A route you hold as SVG path data reads back with `pathSpline(d)`.
 The `scope-switch` check reads more than where things go. It fails a move in
 which:
 
-- something changes size at once, its far corner jumping while its near one
-  moves (a box that grows or a route that's redrawn wider in one frame);
+- inside a picture you move yourself (under `ownViewChange`), something takes
+  its new width or height in one frame while its place moves (a card that grows,
+  or a route that's redrawn wider). The page glide moves what CSS lays out by
+  its place alone, so it isn't read there;
 - a label hides and shows again, or shows and hides again (a label may come or
   go once, with its relationships);
 - a label hops along its arrow: one step much longer than the steps around it.
@@ -81,9 +83,7 @@ pass. A renderer that draws its own labels on a moving picture marks each one
 with `data-projections-label="<key>"`, a key that stays the same across both
 scopes, so the check can follow it. Settle what is shown for the whole move
 rather than deciding it frame by frame: a label dropped where a frame is crowded
-comes back a frame later, and a layout chosen by how many rows are drawn (a
-denser list past some count, a column as wide as its longest cell) changes size
-at once the moment the scope does.
+comes back a frame later.
 
 Keep the view where it was while the picture moves. A stage that refits or
 scrolls to the new layout's opening view in one frame jumps every card with it,

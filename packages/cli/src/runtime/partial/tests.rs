@@ -251,6 +251,25 @@ fn an_extractor_whose_fetch_failed_in_a_partial_clone_is_told_why() {
 }
 
 #[test]
+fn offline_a_partial_clone_fetches_nothing_and_says_why_a_file_is_missing() {
+    let origin = origin();
+    let (_parent, root) = clone(origin.path(), &["--filter=blob:none"]);
+    let offline = Runner::new(root.clone(), false).with_network(crate::network::Policy {
+        remote: false,
+        offline: true,
+    });
+    let tree = git(&root, &["rev-parse", "HEAD~1^{tree}"]);
+    let schema = git(&root, &["rev-parse", "HEAD~1:db/schema.rb"]);
+    // Neither the batch nor Git's own lazy fetch reaches the remote.
+    offline.prefetch(&tree, &BTreeSet::from([schema.as_str()]));
+    assert!(missing(&root, &tree).contains(&schema));
+    let error = offline.git(&root, &["cat-file", "-p", &schema], None, 1024 * 1024).unwrap_err();
+    assert!(missing(&root, &tree).contains(&schema));
+    let advice = offline.lazy_fetch_failure(&error).unwrap();
+    assert!(advice.contains("--offline turns off fetching the files it lacks"), "{advice}");
+}
+
+#[test]
 fn explore_and_doctor_say_a_clone_is_partial() {
     let origin = origin();
     let (_parent, root) = clone(origin.path(), &["--filter=blob:none"]);

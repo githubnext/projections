@@ -356,7 +356,7 @@ adopt.
    of its own is the fallback. The step projects only the commit the job
    checked out (a pull request's merge commit) and uploads its extractions;
    it never compares. Reviewers compare saved extractions with
-   `projections compare --ci <before>..<after>` or a viewer.
+   `projections compare --remote <before>..<after>` or a viewer.
    Adapt triggers, branch, runner, matrix and permissions to theirs, explain
    `trust: true` for projections that run repository code, show the diff and
    why it goes there, and write it only when they agree.

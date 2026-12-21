@@ -63,6 +63,15 @@ impl Partial {
         )
     }
 
+    /// What reading this clone offline costs: a file it lacks isn't fetched.
+    fn offline_advice(&self) -> String {
+        format!(
+            "This is a partial clone ({}), and --offline turns off fetching the files it lacks, so a file this read may be missing here: run without --offline, or {}",
+            self.setting,
+            self.remedy()
+        )
+    }
+
     /// [`Partial::advice`] for an extractor that ran out of time: fetching counted against it.
     fn timeout_advice(&self) -> String {
         format!(
@@ -173,13 +182,22 @@ impl Runner {
 
     /// What explains an extractor's failure in a partial clone: Git couldn't fetch a file it read from the remote.
     pub(super) fn lazy_fetch_failure(&self, error: &anyhow::Error) -> Option<String> {
-        let fetching = error
-            .chain()
-            .filter_map(|cause| cause.downcast_ref::<super::ProcessFailure>())
-            .any(|failure| !failure.timed_out() && failure.stderr().contains(LAZY_FETCH_FAILED));
-        fetching
-            .then(|| self.clone_shape().partial.map(|partial| partial.advice()))
-            .flatten()
+        let said = |text: &str| {
+            error
+                .chain()
+                .filter_map(|cause| cause.downcast_ref::<super::ProcessFailure>())
+                .any(|failure| !failure.timed_out() && failure.stderr().contains(text))
+        };
+        let partial = self.clone_shape().partial?;
+        // Offline, Git says only that an object it lacks isn't valid, whichever it is.
+        let offline = crate::network::refusal(self, crate::network::Basis::PartialClone).is_some();
+        if offline && said("") {
+            Some(partial.offline_advice())
+        } else if said(LAZY_FETCH_FAILED) {
+            Some(partial.advice())
+        } else {
+            None
+        }
     }
 
     /// In a partial clone, fetches the blobs among `wanted` that `tree` holds and the clone lacks, in one request, so

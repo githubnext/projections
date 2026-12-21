@@ -125,7 +125,7 @@ with it:
 > come from it rather than from the code.
 
 It works from the two saved extractions alone, so a comparison of CI's
-extractions (`projections compare --ci`) says it too, with nothing extracted
+extractions (`projections compare --remote`) says it too, with nothing extracted
 again. An extraction saved before Projections recorded this says so instead:
 whether its configuration differs is unknown, never assumed. The definition
 itself and its extractor's and comparator's declared `sources` need no such

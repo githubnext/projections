@@ -3366,7 +3366,7 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     let guide = succeed(cli(root, &["help", "agents", "ci"]));
     assert!(guide.starts_with("# Add Projections to CI"), "{guide}");
     // CI produces the commit's extractions; consumers compare them.
-    assert!(guide.contains("projections compare --ci"), "{guide}");
+    assert!(guide.contains("projections compare --remote"), "{guide}");
 }
 
 #[test]

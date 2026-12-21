@@ -363,7 +363,7 @@ The runner owns the store, not the extractor:
   all of its generated values under their declared path and basis digest.
   Existing keys keep their first recorded value so wording converges instead of
   drifting. Cached extractions and verified
-  [CI artifacts](../runner/caches.md#ci-artifacts-as-a-source) (`--ci`,
+  [CI artifacts](../runner/caches.md#ci-artifacts-as-a-source) (`--remote`,
   `--artifact`) are harvested too; stale extractions are skipped.
 - **Passing snapshots to extractors.** When the store has entries, the runner
   writes a private read-only snapshot (`0600`, deleted after the run, capped at
@@ -381,8 +381,8 @@ The runner owns the store, not the extractor:
 During a comparison, the runner extracts and harvests the before side before
 running the after side. That means unchanged classes in a PR reuse the base's
 exact text even on a cold cache — including in CI, where every job starts clean.
-With `--ci`, local runs reuse CI's text too, eliminating spurious rewording in
-working-tree comparisons.
+With `--remote`, local runs reuse CI's text too, eliminating spurious rewording
+in working-tree comparisons.
 
 Because extractors never write to the store, they need no home directory, work
 inside read-only containers, and can't poison another projection or revision.

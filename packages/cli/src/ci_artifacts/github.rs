@@ -527,7 +527,7 @@ impl Unrecognized {
                 format!("name it in `ciWorkflows` or with `--ci-workflow {name}`"),
             ),
         };
-        format!("run {id} of `{workflow}` ran for it, but {why}, so `--ci` doesn't count it as the Projections workflow: {remedy}")
+        format!("run {id} of `{workflow}` ran for it, but {why}, so `--remote` doesn't count it as the Projections workflow: {remedy}")
     }
 }
 

@@ -2,7 +2,7 @@
 
 # GitHub Action reference
 
-Project the commit the job checked out in CI, and only that commit, report each projection in the job summary and upload them as an artifact, for viewers, projections compare --ci and the compare command to compare. The Action is `githubnext/projections`, a composite action; see
+Project the commit the job checked out in CI, and only that commit, report each projection in the job summary and upload them as an artifact, for viewers, projections compare --remote and the compare command to compare. The Action is `githubnext/projections`, a composite action; see
 [Add Projections to CI](../setup/ci.md) for how to set it up. That is the project command; each other
 command is an action in a directory of its own: [`publish`](#publish), [`compare`](#compare), [`comment`](#comment), [`artifact`](#artifact).
 
@@ -26,7 +26,7 @@ Every input is optional.
 | `artifact-name` | `projections` | Actions artifact name. |
 | `retention-days` | `0` | Days to keep the artifact (0 uses the repository default). |
 | `artifact-profile` |  | Path, relative to the workspace, of a JSON file of the limits a destination of the artifact accepts (an artifact profile: projections, files, manifestBytes, documentBytes.extraction and documentBytes.verification, and optionally totalBytes). The artifact is checked against it before it is uploaded, and the step fails, naming what exceeds which limit, rather than publish one that destination would reject. Empty checks only the Action's own limits, which are what the CLI imports. |
-| `attest` | `false` | Attest the artifact's manifest (GitHub artifact attestations), so `projections --ci --artifact DIR` can authenticate a downloaded copy as this repository's official CI output. Needs id-token: write and attestations: write, and attestations available to the repository (public, or GitHub Enterprise Cloud). Skipped on pull requests from forks, which can't attest. |
+| `attest` | `false` | Attest the artifact's manifest (GitHub artifact attestations), so `projections --remote --artifact DIR` can authenticate a downloaded copy as this repository's official CI output. Needs id-token: write and attestations: write, and attestations available to the repository (public, or GitHub Enterprise Cloud). Skipped on pull requests from forks, which can't attest. |
 | `summary` | `true` | Write what the run projected, each projection's result and how to compare them to the job summary. |
 | `hosted-url` |  | Origin of a hosted view of the uploaded artifact, such as https://projections.example, to link from the summary. Empty links none. |
 | `snapshots` |  | Projection IDs (separated by commas, spaces or newlines) to render as PNG snapshots, light and dark, with the real renderer in the runner's installed Chrome, Chromium or Edge (GitHub-hosted runners have Chrome), of the projected commit. The images are uploaded as the <artifact-name>-snapshots artifact. Empty renders none. |

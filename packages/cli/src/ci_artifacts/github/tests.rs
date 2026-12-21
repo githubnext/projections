@@ -86,7 +86,7 @@ fn an_unrecognized_projections_run_says_why_it_was_not_counted() {
 
     assert_eq!(
         Unrecognized::NotOnDefaultBranch.explain(4242, ".github/workflows/projections.yml"),
-        "run 4242 of `.github/workflows/projections.yml` ran for it, but that workflow file isn't on the repository's default branch, so `--ci` doesn't count it as the Projections workflow: merge it to the default branch, or name it with `--ci-workflow projections.yml`"
+        "run 4242 of `.github/workflows/projections.yml` ran for it, but that workflow file isn't on the repository's default branch, so `--remote` doesn't count it as the Projections workflow: merge it to the default branch, or name it with `--ci-workflow projections.yml`"
     );
     let without = Unrecognized::WithoutActionOnDefaultBranch.explain(7, ".github/workflows/ci.yml");
     assert!(

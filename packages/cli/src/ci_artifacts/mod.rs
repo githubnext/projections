@@ -2,7 +2,7 @@
 //! the same definition is reused, verified, instead of extracted again.
 //!
 //! Artifacts come from directories the user names (`--artifact DIR`) and,
-//! when downloading is enabled (`--ci`), from the repository's own completed
+//! when downloading is enabled (`--remote`), from the repository's own completed
 //! GitHub Actions runs for the commit, whatever their conclusion (for GitHub's
 //! merge commit of a pull request, its pull request's runs), fetched with `gh`
 //! into the per-user cache
@@ -163,18 +163,27 @@ impl Artifacts {
             && self.download
             && self.attempted.lock().expect("attempts").insert(commit.to_owned())
         {
-            let downloaded = github::GitHub::new(
-                runner,
-                &self.workflows,
-                &format!("looking up CI's extraction of {}", crate::runtime::short(commit)),
-            )
-            .and_then(|github| match github.download(commit, &downloads(runner)?)? {
-                github::Download::Found(directory) => load(&directory, recorded(&directory, &self.workflows, Some(github.origin()))),
-                github::Download::Absent(reason) => {
+            let downloaded = match origin(runner) {
+                // Without a GitHub origin there is no CI to look in, which is no failure: `--remote` also covers what
+                // isn't CI's, such as a commit's installs, so the commit is extracted here, saying why.
+                Err(error) => {
+                    let reason = format!("{error:#}").replacen("This checkout", "this checkout", 1);
                     self.absent.lock().expect("absent").insert(commit.to_owned(), reason);
                     Ok(Index::default())
                 }
-            });
+                Ok(_) => github::GitHub::new(
+                    runner,
+                    &self.workflows,
+                    &format!("looking up CI's extraction of {}", crate::runtime::short(commit)),
+                )
+                .and_then(|github| match github.download(commit, &downloads(runner)?)? {
+                    github::Download::Found(directory) => load(&directory, recorded(&directory, &self.workflows, Some(github.origin()))),
+                    github::Download::Absent(reason) => {
+                        self.absent.lock().expect("absent").insert(commit.to_owned(), reason);
+                        Ok(Index::default())
+                    }
+                }),
+            };
             match downloaded {
                 Ok(loaded) => index.as_mut().expect("index").extend(loaded),
                 // Downloading only tried to authenticate a usable import.
@@ -285,7 +294,7 @@ impl Artifacts {
         if self.download {
             "no artifact of the Projections workflow holds it".to_owned()
         } else {
-            "no artifact passed with --artifact holds it, and without --ci none is downloaded".to_owned()
+            "no artifact passed with --artifact holds it, and without --remote none is downloaded".to_owned()
         }
     }
 

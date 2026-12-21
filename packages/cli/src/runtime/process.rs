@@ -357,6 +357,7 @@ impl Runner {
         ] {
             environment.insert(name.into(), value.into());
         }
+        environment.extend(crate::network::git_variables(self));
         let mut argv = vec![
             "git".into(),
             "--no-pager".into(),

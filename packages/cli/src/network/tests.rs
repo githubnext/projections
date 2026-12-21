@@ -8,37 +8,52 @@ fn argv(parts: &[&str]) -> Vec<String> {
 
 #[test]
 fn offline_refuses_every_access_and_remote_ones_need_remote_on() {
-    let what = "doing something";
     for basis in [Basis::Command("pr"), Basis::Remote, Basis::PartialClone] {
-        let refused = check(
-            Policy {
-                remote: true,
-                offline: true,
-            },
-            basis,
-            what,
-        )
-        .unwrap_err();
-        assert_eq!(refused.reason, OFFLINE, "{basis:?}");
-        assert!(refused.to_string().contains("--offline"), "{refused}");
+        assert_eq!(
+            check(
+                Policy {
+                    remote: true,
+                    offline: true
+                },
+                basis
+            ),
+            Some(Refusal::Offline),
+            "{basis:?}"
+        );
     }
-    let refused = check(Policy::default(), Basis::Remote, what).unwrap_err();
-    assert_eq!(refused.reason, NOT_REMOTE);
-    assert!(refused.to_string().starts_with("Not doing something: "), "{refused}");
+    assert_eq!(check(Policy::default(), Basis::Remote), Some(Refusal::NotRemote));
     // A command that is remote by name, and a partial clone's own fetch, need no switch.
-    assert!(check(Policy::default(), Basis::Command("pr"), what).is_ok());
-    assert!(check(Policy::default(), Basis::PartialClone, what).is_ok());
-    assert!(
+    assert_eq!(check(Policy::default(), Basis::Command("pr")), None);
+    assert_eq!(check(Policy::default(), Basis::PartialClone), None);
+    assert_eq!(
         check(
             Policy {
                 remote: true,
                 offline: false
             },
-            Basis::Remote,
-            what
-        )
-        .is_ok()
+            Basis::Remote
+        ),
+        None
     );
+    let refused = Refused {
+        what: "doing something".into(),
+        refusal: Refusal::Offline,
+    };
+    assert_eq!(
+        refused.to_string(),
+        "Not doing something: it needs the network, which --offline turns off"
+    );
+    assert!(Refusal::NotRemote.reason().contains("--remote"));
+}
+
+#[test]
+fn the_offline_variable_is_on_unless_it_says_otherwise() {
+    for on in ["1", "true", "yes", "on", "anything"] {
+        assert!(truthy(on), "{on}");
+    }
+    for off in ["", "0", "false", "No", " off "] {
+        assert!(!truthy(off), "{off:?}");
+    }
 }
 
 #[test]

@@ -13,7 +13,12 @@
 //! Repository code and the ecosystem tools it runs (extractors, prepare steps, renderer builds) aren't started through
 //! here: `--trust` lets them run, and they declare their network use instead.
 
-use std::{collections::BTreeMap, fmt, path::Path};
+use std::{
+    collections::BTreeMap,
+    fmt,
+    path::Path,
+    sync::atomic::{AtomicBool, Ordering},
+};
 
 use anyhow::{Result, bail};
 
@@ -42,13 +47,54 @@ const GIT_VALUE_OPTIONS: [&str; 9] = [
     "--attr-source",
 ];
 
+/// The variable that turns every gated access off, as `--offline` does, when it is set to anything but empty, `0`,
+/// `false`, `no` or `off`.
+pub const OFFLINE_VARIABLE: &str = "PROJECTIONS_OFFLINE";
+
+/// Whether `--offline` was passed to this process.
+static OFFLINE_FLAG: AtomicBool = AtomicBool::new(false);
+
+/// Whether `--ci`'s deprecation has been said in this process.
+static CI_DEPRECATION_SAID: AtomicBool = AtomicBool::new(false);
+
 /// What the person allowed: set by the command line, the user configuration and hosts' settings.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Policy {
-    /// Projections may go online for what it can't compute on this machine (`--ci` today).
+    /// Projections may go online for what it can't compute on this machine: `--remote`, or the user configuration's
+    /// `remote`.
     pub remote: bool,
-    /// Every gated access is refused.
+    /// Every gated access is refused: the user configuration's `"network": "off"`. `--offline` and
+    /// [`OFFLINE_VARIABLE`] turn it on for every runner ([`offline`]).
     pub offline: bool,
+}
+
+/// Turns every gated access in this process off: `--offline`.
+pub fn set_offline(offline: bool) {
+    OFFLINE_FLAG.store(offline, Ordering::SeqCst);
+}
+
+/// Whether this process is offline: `--offline`, or [`OFFLINE_VARIABLE`].
+pub fn offline() -> bool {
+    OFFLINE_FLAG.load(Ordering::SeqCst) || std::env::var(OFFLINE_VARIABLE).is_ok_and(|value| truthy(&value))
+}
+
+/// Whether a switch variable's `value` turns it on.
+fn truthy(value: &str) -> bool {
+    !matches!(value.trim().to_ascii_lowercase().as_str(), "" | "0" | "false" | "no" | "off")
+}
+
+/// Says once that `--ci` (or the user configuration's `ci`, `source`) is deprecated for `--remote`.
+pub fn ci_deprecated(source: &str) {
+    if !CI_DEPRECATION_SAID.swap(true, Ordering::SeqCst) {
+        eprintln!(
+            "projections: warning: {source} is deprecated and will be removed in a later minor release: use {}",
+            if source == "--ci" {
+                "--remote"
+            } else {
+                "the configuration's \"remote\""
+            }
+        );
+    }
 }
 
 /// Why an access may happen.
@@ -66,50 +112,74 @@ pub enum Basis {
 #[derive(Debug)]
 pub struct Permit(());
 
+/// Why the gate refuses an access.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// The process or the runner is offline ([`offline`], [`Policy::offline`]).
+    Offline,
+    /// Only remote use allows it, which is off.
+    NotRemote,
+}
+
+impl Refusal {
+    /// Why, naming the switch.
+    pub fn reason(self) -> &'static str {
+        match self {
+            Self::Offline => "it needs the network, which --offline turns off",
+            Self::NotRemote => "it needs the network, which only --remote turns on",
+        }
+    }
+}
+
 /// An access the gate refused, and why.
 #[derive(Debug)]
 pub struct Refused {
     /// What the access was for, as it would have been announced.
     pub what: String,
-    /// Why it was refused, naming the switch that would allow it.
-    pub reason: &'static str,
+    pub refusal: Refusal,
 }
 
 impl fmt::Display for Refused {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "Not {}: {}", self.what, self.reason)
+        write!(formatter, "Not {}: {}", self.what, self.refusal.reason())
     }
 }
 
 impl std::error::Error for Refused {}
 
-/// Why an offline runner refuses every access.
-const OFFLINE: &str = "that needs the network, which --offline turns off";
-
-/// Why a runner without remote use on refuses an access only it allows.
-const NOT_REMOTE: &str = "that needs the network, which only --ci turns on";
-
 /// Allows the access `what` describes ("downloading run 4242's projections artifact from owner/repo with gh") on
 /// `basis`, saying so on stderr first, or refuses it when `runner`'s policy doesn't allow it.
 pub fn allow(runner: &Runner, basis: Basis, what: impl fmt::Display) -> Result<Permit> {
-    let permit = check(runner.network(), basis, &what.to_string())?;
+    let what = what.to_string();
+    if let Some(refusal) = refusal(runner, basis) {
+        return Err(Refused { what, refusal }.into());
+    }
     eprintln!("projections: {what}");
-    Ok(permit)
+    Ok(Permit(()))
 }
 
-/// The permit `policy` gives an access on `basis`, said nowhere.
-fn check(policy: Policy, basis: Basis, what: &str) -> Result<Permit, Refused> {
-    let reason = match basis {
-        _ if policy.offline => Some(OFFLINE),
-        Basis::Remote if !policy.remote => Some(NOT_REMOTE),
+/// Why [`allow`] would refuse an access on `basis` for `runner`, saying nothing, or `None` when it would allow it.
+pub fn refusal(runner: &Runner, basis: Basis) -> Option<Refusal> {
+    let mut policy = runner.network();
+    policy.offline |= offline();
+    check(policy, basis)
+}
+
+/// Why `policy` refuses an access on `basis`, if it does.
+fn check(policy: Policy, basis: Basis) -> Option<Refusal> {
+    match basis {
+        _ if policy.offline => Some(Refusal::Offline),
+        Basis::Remote if !policy.remote => Some(Refusal::NotRemote),
         _ => None,
-    };
-    match reason {
-        Some(reason) => Err(Refused {
-            what: what.to_owned(),
-            reason,
-        }),
-        None => Ok(Permit(())),
+    }
+}
+
+/// The variables the runner's own Git runs with for `runner`'s network use: offline, `GIT_NO_LAZY_FETCH`, so Git
+/// doesn't fetch the files a partial clone lacks either.
+pub(crate) fn git_variables(runner: &Runner) -> Vec<(String, String)> {
+    match refusal(runner, Basis::PartialClone) {
+        Some(_) => vec![("GIT_NO_LAZY_FETCH".to_owned(), "1".to_owned())],
+        None => Vec::new(),
     }
 }
 

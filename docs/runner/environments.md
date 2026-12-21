@@ -152,7 +152,7 @@ when you pass `--trust` (see
 | `worktree` | Maintains a persistent linked Git worktree under the per-user cache (`workspaces/<repository>/`). Switching commits rewrites only changed files, preserves ignored files (installed dependencies, build caches), and removes untracked ones |
 | `clone` | Creates a worktree seeded with a copy-on-write clone of your checkout (APFS `clonefile`, or btrfs/XFS reflink) so installed dependencies come along nearly for free; falls back to a regular worktree with a note if the filesystem doesn't support cloning |
 | `sparse` | Creates a worktree containing only the definition's `execution.scope` (using Git's sparse checkout, which sets `extensions.worktreeConfig` in the repository); falls back to a regular worktree with a note if no scope is declared |
-| `none` | Never creates copies; extractions of other commits fail and suggest `--ci`, checking out the commit, or every other strategy that applies: `sparse` when the definition has a scope, `clone` where the filesystem clones copy-on-write, and `worktree` |
+| `none` | Never creates copies; extractions of other commits fail and suggest `--remote`, checking out the commit, or every other strategy that applies: `sparse` when the definition has a scope, `clone` where the filesystem clones copy-on-write, and `worktree` |
 
 Projections picks the workspace strategy in this precedence order:
 
@@ -165,7 +165,7 @@ Projections picks the workspace strategy in this precedence order:
    `%APPDATA%\projections` on Windows):
 
 ```json
-{"workspace": "clone", "ci": true, "repositories": {"/Users/me/src/monorepo": {"workspace": "none"}}}
+{"workspace": "clone", "remote": true, "repositories": {"/Users/me/src/monorepo": {"workspace": "none"}}}
 ```
 
 3. The environment file's `workspace.strategy`.
@@ -174,9 +174,13 @@ Projections picks the workspace strategy in this precedence order:
    times the tracked size; otherwise `clone` if the filesystem supports it;
    otherwise `none`.
 
-In `config.json`, `"ci": true` enables `--ci` by default, and
+In `config.json`, `"remote": true` turns on `--remote` by default, and
+`"network": "off"` turns every network access off, as `--offline` does
+([network use](network.md)). `"ci": true` is the deprecated name for
+`"remote": true`, which it still turns on for one more minor release. And
 `"ciWorkflows": [".github/workflows/ci.yml"]` restricts which workflow runs
-`--ci` accepts, just like [`--ci-workflow`](caches.md#ci-artifacts-as-a-source).
+`--remote` accepts, just like
+[`--ci-workflow`](caches.md#ci-artifacts-as-a-source).
 `"toolchainCaches": {"go": {"budgetBytes": 4294967296}}` sets the budget of the
 Go build cache Projections keeps, `"goModules"` that of its Go module cache,
 `"cargoTarget"` that of its Cargo target directories and `"extractor"` that of

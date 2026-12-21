@@ -35,7 +35,7 @@ never runs them.
 Projections doesn't download things onto your machine. You and your CI jobs
 install your projects' toolchains and dependencies, as you would for a build;
 Projections runs last, after them, and uses what's there. The only things it
-downloads are its own CI artifacts (`--ci`,
+downloads are its own CI artifacts (`--remote`,
 [Layer 5](#layer-5-artifacts-are-verified-before-theyre-shown)). The browser it
 draws images with is one already installed, and a toolchain an extractor runs
 may still fetch what it's configured to, as it would in your own build.
@@ -209,10 +209,10 @@ change draws once it's merged.
 
 Locally, the CLI applies the same digest, commit, and definition checks before
 reusing CI extractions, and marks an extraction as official only when it is
-authenticated as the repository's own CI output. Passing `--ci` downloads only
-from a completed run of this repository's Projections workflow for a push or a
-same-repository pull request—never from a fork PR, since a fork runs its own
-workflow files and could upload arbitrary artifacts. Similarly, importing a
+authenticated as the repository's own CI output. Passing `--remote` downloads
+only from a completed run of this repository's Projections workflow for a push
+or a same-repository pull request—never from a fork PR, since a fork runs its
+own workflow files and could upload arbitrary artifacts. Similarly, importing a
 local artifact directory with `--artifact DIR` marks it official only if its
 attestation verifies and points to such a run; otherwise it is labelled
 imported.

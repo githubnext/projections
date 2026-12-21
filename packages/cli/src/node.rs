@@ -265,4 +265,35 @@ mod tests {
         assert_eq!(warning.message, &FALLBACK["warning: ".len()..]);
         assert!(fallback_warning("warning: something else\n").is_none());
     }
+
+    #[test]
+    fn the_notice_waits_out_a_full_stderr() {
+        let Some(node) = crate::runtime::which_in("node", &std::env::var_os("PATH").unwrap_or_default()) else {
+            return;
+        };
+        let base = tempfile::tempdir().unwrap();
+        let directory = directory_in(base.path()).unwrap();
+        let project = tempfile::tempdir().unwrap();
+        // More than a pipe holds, still queued when the extractor exits at once.
+        std::fs::write(
+            project.path().join("extract.mjs"),
+            "import '@githubnext/projections-sdk/extractor'\n\
+             process.stderr.write('x'.repeat(1 << 20))\n\
+             process.exit(0)\n",
+        )
+        .unwrap();
+        let child = Command::new(&node)
+            .args(["--require", directory.join(PRELOAD).to_str().unwrap(), "extract.mjs"])
+            .current_dir(project.path())
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        // The pipe fills before anything reads it.
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        let output = child.wait_with_output().unwrap();
+        assert!(output.status.success());
+        assert!(fallback_warning(&String::from_utf8_lossy(&output.stderr)).is_some());
+    }
 }

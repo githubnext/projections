@@ -1,5 +1,5 @@
 // Cutting a diagnostic the CLI shared to fit: an extraction's failure is its envelope, its summary followed by its
-// first error's location and code and where the run's log is. A cut that kept only the start would drop those, so a
+// first error's location and code and where the whole error is. A cut that kept only the start would drop those, so a
 // shortened message keeps that suffix whole when it can and cuts the summary before it. The CLI's `shortened`
 // (packages/cli/src/runtime/shared.rs) cuts the same way.
 
@@ -7,8 +7,11 @@
 export const shortenedStart = 100
 /** The fewest characters of an envelope's summary kept before its suffix; a longer suffix is cut from its start. */
 export const shortenedMinSummary = 40
-/** What starts an envelope's suffix: its first error or, without one, the sentence naming the run's log. */
-const suffixStarts = [' First: ', ' What the tool said is in ', " It didn't report why: "]
+/**
+ * What starts an envelope's suffix: its first error, what a process that reported no failure says instead, or, without
+ * either, the sentence saying where the whole error is.
+ */
+const suffixStarts = [' First: ', " It didn't report why.", ' The whole error is in ']
 
 /**
  * How many characters an envelope's suffix in `message` has, when it has one: from the earliest of `suffixStarts`, each

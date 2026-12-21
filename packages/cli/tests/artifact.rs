@@ -1,3 +1,4 @@
+mod support;
 use projections_cli::artifact::{
     MAX_ARTIFACT_BYTES, MAX_DOCUMENT_BYTES, base64, byte_sha256, checked_comparison, compare_extractions, compare_extractions_from,
     compare_extractions_with, parse, read_artifact, read_document, validate_comparison, validate_comparison_with, validate_definition,
@@ -755,7 +756,7 @@ fn a_built_in_comparator_runs_from_the_cli_and_its_comparisons_are_reproduced_wi
         let directory = TempDir::new().unwrap();
         let file = directory.path().join("older.json");
         fs::write(&file, older.to_string()).unwrap();
-        let output = std::process::Command::new(env!("CARGO_BIN_EXE_projections"))
+        let output = crate::support::projections()
             .args(["validate", file.to_str().unwrap(), "--json"])
             .current_dir(directory.path())
             .output()

@@ -436,8 +436,11 @@ its own limits.
 
 What an extractor writes to stderr never fails it, however long. The runner
 keeps the last 1 MiB, which errors show, and writes all of it to a log under the
-per-user cache's `logs/` directory, which keeps the latest 32; an error names
-the log.
+per-user cache's `logs/` directory, which keeps the latest 32 logs and none
+older than 14 days; an error names the log. Outside CI, a failed extraction's
+whole error, its stderr with URL credentials removed, is a log of its own there
+too, which the failure names
+([the failure's log](../contracts/extractors.md#the-failures-log)).
 
 ## Scopes
 

@@ -3,7 +3,9 @@
 //! custom extractor command, `projections __extract <id>`, gets exactly the
 //! extraction the built-in definition does.
 
-use projections_cli::{extractors, runtime::Runner};
+mod support;
+
+use projections_cli::extractors;
 use serde_json::{Value, json};
 use std::{
     collections::BTreeSet,
@@ -365,7 +367,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
 
     // A custom command is repository code, so it always needs trust; the built-in
     // runs with the same grant, so both receive the same request.
-    let runner = Runner::new(root.clone(), true).with_executable(EXECUTABLE);
+    let runner = crate::support::runner(root.clone(), true).with_executable(EXECUTABLE);
     let batch = runner.show_all("HEAD", &[]).unwrap();
     let extracted = |id: &str| {
         let result = batch["results"]

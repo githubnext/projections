@@ -21,9 +21,9 @@ pub fn descriptor() -> Descriptor {
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
-            "schema": "Schema files to read, or globs of them; otherwise an SSDT project's files, or the repository's one schema.sql when it has no migration directory",
+            "schema": "Schema files to read, or globs of them; otherwise an SSDT project's files, the schema.sql beside a Reylo Migrate project's reylo.lock, or the repository's one schema.sql when it has no migration directory",
             "migrations": "Migration directories to replay in order; otherwise the repository's one migrations or migration directory",
-            "layout": "How the migrations are named and run: flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup or numbered; otherwise detected from the files",
+            "layout": "How the migrations are named and run: flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup, reylo or numbered; otherwise detected from the files",
             "dialect": "postgresql, mysql, sqlite, sqlserver or oracle; otherwise sqlc's engine, or detected from the files' syntax",
             "exclude": "Globs of more table names to leave out, beside the migration tools' bookkeeping tables",
             "types": "Type names the database has that the files don't declare (an extension's, say), so columns of them aren't reported as of an unknown type",
@@ -53,18 +53,22 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 
     // What it may read without inputs: any SQL file (sqlc and SSDT name files anywhere), and what decides which and in
     // what order.
-    const AUTOMATIC: [&str; 6] = [
+    const AUTOMATIC: [&str; 7] = [
         "**/*.sql",
         "**/atlas.sum",
+        "**/reylo.lock",
         "**/*.sqlproj",
         "**/sqlc.yaml",
         "**/sqlc.yml",
         "**/sqlc.json",
     ];
-    // A hint naming a directory holds everything in it.
+    // A hint naming a directory holds everything in it; a Reylo Migrate directory's order is the lock beside it.
+    let migrations = named(inputs, &["migrations"]);
+    let locks = migrations.iter().flat_map(|directory| under(&parent(directory), &["reylo.lock"]));
     let hints: Vec<String> = globs(inputs, &["schema"])
         .into_iter()
-        .chain(named(inputs, &["migrations"]))
+        .chain(migrations.iter().cloned())
+        .chain(locks)
         .collect();
     match hints.is_empty() {
         true => AUTOMATIC.iter().map(|pattern| (*pattern).to_owned()).collect(),

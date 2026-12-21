@@ -703,7 +703,7 @@ test("the comment command takes a stacked comparison from the run below's comple
 })
 
 test("a long failure keeps its first error and the run's log in the comment, shortening its summary", () => {
-  const end = ". First: src/App.cs:12 CS0103. What the tool said is in the run's log (https://github.com/o/r/actions/runs/1/attempts/1)."
+  const end = ". First: src/App.cs:12 CS0103. The whole error is in the run's log (https://github.com/o/r/actions/runs/1/attempts/1)."
   const message = `${'x'.repeat(500)}…${end}`
   const said = failureText([{severity: 'error', code: 'RUNNER_ERROR', path: '', message}])
   assert.equal([...said].length, maxFailureText)
@@ -716,7 +716,7 @@ test("a shortened failure keeps a long first error's location whole, giving its 
   const url = 'https://github.com/example/shop/actions/runs/4242/attempts/2'
   const location = `src/${'nested/'.repeat(12)}App.cs`
   assert.equal(location.length, 94)
-  const suffix = `. First: ${location}:12 CS0103. What the tool said is in the run's log (${url}).`
+  const suffix = `. First: ${location}:12 CS0103. The whole error is in the run's log (${url}).`
   const message = `${'x'.repeat(500)}…${suffix}`
   // CI's 300 characters and the comment's 500 both keep the whole suffix.
   for (const length of [300, maxFailureText]) {

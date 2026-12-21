@@ -4,41 +4,83 @@
 use super::reasons::structured;
 
 /// Why a process failed, as it may be said where others read it (a CI artifact and its manifest, a pull request
-/// comment, a job summary, annotations, SARIF): the failure the extractor reported, as its envelope (its summary, and
-/// its first error's location and code, [`projections_extractor_sdk::Failed::envelope`]); for one stopped at its
-/// timeout, the runner's message; else how it exited. Never a line of what the process, or a tool it ran, wrote: that
-/// is the payload [`process_reason`] picks for the run's log, which it names, linked when CI says where it is
-/// ([`run_log`]).
-pub fn shared_reason(failure: &super::ProcessFailure) -> String {
-    shared_reason_in(failure, run_log(|name| std::env::var(name).ok()).as_deref())
+/// comment, a job summary, annotations, SARIF), for a run whose log is at `log`, when it is known: [`shared_summary`],
+/// then where the whole error is ([`pointer`]). What a diagnostic says ([`super::diagnostic`], [`pointed`]), without
+/// what the runner knows about the run.
+#[cfg(test)]
+pub(crate) fn shared_reason_in(failure: &super::ProcessFailure, log: Option<&str>) -> String {
+    sentence(&shared_summary(failure), &pointer(failure, log))
 }
 
-/// [`shared_reason`], for a run whose log is at `log`, when it is known.
-pub(crate) fn shared_reason_in(failure: &super::ProcessFailure, log: Option<&str>) -> String {
-    let place = log.map_or_else(|| "the run's log".to_owned(), |url| format!("the run's log ({url})"));
+/// What a shared failure says a process did, never a line of what it, or a tool it ran, wrote (that is the payload
+/// [`super::reasons::process_reason`] picks for the run's log), without where the whole error is: the failure the
+/// extractor reported, as
+/// its envelope (its summary, and its first error's location and code,
+/// [`projections_extractor_sdk::Failed::envelope`]); for one the runner stopped (at its timeout, or cancelled), the
+/// runner's message; else how it exited, and that it didn't report why ([`super::constants::UNREPORTED`]).
+pub(super) fn shared_summary(failure: &super::ProcessFailure) -> String {
     if let Some(failed) = structured(failure) {
         // The summary is bounded on its own, so its first error's location and code, and where the rest is, are kept.
-        let envelope = projections_extractor_sdk::Failed {
+        return projections_extractor_sdk::Failed {
             summary: bounded_summary(&failed.summary),
             ..failed.clone()
         }
         .envelope();
-        let withheld = failed.first.is_some() || !failure.stderr.is_empty();
-        return if withheld {
-            sentence(&envelope, &format!("What the tool said is in {place}."))
-        } else {
-            envelope
-        };
     }
-    if failure.timed_out() {
+    if failure.stopped() {
         return failure.message().to_owned();
     }
-    sentence(
-        failure.message(),
-        &format!(
-            "It didn't report why: its stderr is in {place}. An extractor that reports its failure with a summary (an SDK's `fail`) is named here by it."
-        ),
-    )
+    sentence(failure.message(), super::constants::UNREPORTED)
+}
+
+impl super::ProcessFailure {
+    /// Whether the runner stopped it, at its timeout or when the run was cancelled, rather than it failing.
+    pub fn stopped(&self) -> bool {
+        self.timed_out || self.message == super::constants::CANCELLED
+    }
+
+    /// The file the CLI wrote its whole error to, outside CI, as a failure names it
+    /// (`~/Library/Caches/projections/logs/….log`).
+    pub fn log(&self) -> Option<String> {
+        self.log.as_deref().map(super::failure_log::shown)
+    }
+}
+
+/// The sentence that ends every shared failure of `failure`, saying where its whole error is (`.decisions/0034`): the
+/// file the CLI wrote it to, outside CI (`The whole error is in ~/Library/Caches/projections/logs/….log`,
+/// [`super::failure_log`]); else the run's log, linked to `log` when CI says where it is
+/// (`The whole error is in the run's log (https://…).`).
+pub(crate) fn pointer(failure: &super::ProcessFailure, log: Option<&str>) -> String {
+    use super::constants::{RUN_LOG, WHOLE_ERROR};
+    if let Some(file) = failure.log() {
+        return format!("{WHOLE_ERROR}{file}");
+    }
+    match log {
+        Some(url) => format!("{WHOLE_ERROR}{RUN_LOG} ({url})."),
+        None => format!("{WHOLE_ERROR}{RUN_LOG}."),
+    }
+}
+
+/// `message`, the CLI's own report of `failure` (where it ran, not shared), ending with the file its whole error is in,
+/// outside CI ([`pointer`]). In CI, `message` as it is: the report is in the run's log, with the extractor's stderr.
+pub fn with_log_file(message: String, failure: &super::ProcessFailure) -> String {
+    match failure.log() {
+        Some(file) => sentence(&message, &format!("{}{file}", super::constants::WHOLE_ERROR)),
+        None => message,
+    }
+}
+
+/// `message`, a shared diagnostic's of `error`, ending with where the whole error of the process that failed in it is
+/// ([`pointer`]), when one did other than the runner's own Git, whose failure is said as Git said it.
+pub(super) fn pointed(error: &anyhow::Error, message: String) -> String {
+    let failed = error
+        .chain()
+        .filter_map(|cause| cause.downcast_ref::<super::ProcessFailure>())
+        .find(|failure| !failure.is_git());
+    match failed {
+        Some(failure) => sentence(&message, &pointer(failure, run_log(|name| std::env::var(name).ok()).as_deref())),
+        None => message,
+    }
 }
 
 /// Where the run's log is, when CI says: a GitHub Actions run's attempt, from the variables every job has
@@ -120,9 +162,13 @@ fn sentence(first: &str, then: &str) -> String {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    /// How a shared diagnostic names the run's log where these tests run: linked in a GitHub Actions job.
-    pub(crate) fn log_place() -> String {
-        super::run_log(|name| std::env::var(name).ok()).map_or_else(|| "the run's log".to_owned(), |url| format!("the run's log ({url})"))
+    /// Where a shared diagnostic of a failure without a file of its own says the whole error is, where these tests run:
+    /// the run's log, linked in a GitHub Actions job.
+    pub(crate) fn pointer_here() -> String {
+        super::run_log(|name| std::env::var(name).ok()).map_or_else(
+            || "The whole error is in the run's log.".to_owned(),
+            |url| format!("The whole error is in the run's log ({url})."),
+        )
     }
 
     #[test]
@@ -141,7 +187,7 @@ pub(crate) mod tests {
         let url = super::run_log(job).unwrap();
         assert_eq!(url, "https://github.com/example/shop/actions/runs/4242/attempts/2");
         let failure = super::super::ProcessFailure::exited("python3 exited with exit status: 1", "boom\n", false);
-        assert!(super::shared_reason_in(&failure, Some(&url)).contains(&format!("its stderr is in the run's log ({url})")));
+        assert!(super::shared_reason_in(&failure, Some(&url)).ends_with(&format!(" The whole error is in the run's log ({url}).")));
         // Outside CI, or with a value that isn't of its form, no place is named.
         assert_eq!(super::run_log(|_| None), None);
         let odd = |name: &str| {
@@ -155,6 +201,99 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn every_shared_failure_ends_with_where_the_whole_error_is() {
+        use super::super::ProcessFailure;
+        let url = "https://github.com/example/shop/actions/runs/4242/attempts/2";
+        let reported = |summary: &str, first: bool, stderr: &str| {
+            let mut failure = serde_json::json!({"summary": summary});
+            if first {
+                failure["first"] = serde_json::json!({"message": "m", "path": "src/App.cs", "line": 12, "code": "CS0103"});
+            }
+            ProcessFailure {
+                stdout: serde_json::json!({"protocolVersion": 0, "failure": failure})
+                    .to_string()
+                    .into_bytes(),
+                ..ProcessFailure::exited("projections exited with 1", stderr, false)
+            }
+        };
+        let file = ["Library", "Caches", "projections", "logs", "2026-12-20T10-49-59Z-api-node.log"]
+            .iter()
+            .fold(
+                std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()),
+                |path, part| path.join(part),
+            );
+        let shown = super::super::failure_log::shown(&file);
+        // The summaries an SDK forms of an error it wasn't told of, and those the runner forms itself.
+        let failures = [
+            reported("A command exited with exit code 2", false, "the tool's whole error\n"),
+            reported("A file or command failed: No such file or directory.", false, "Traceback …\n"),
+            reported(
+                "A file or command failed (ERR_INVALID_ARG_TYPE)",
+                false,
+                "TypeError [ERR_INVALID_ARG_TYPE]: …\n",
+            ),
+            reported("The extractor failed with ValueError", false, ""),
+            reported("The build of App.csproj failed with 1 error", true, ""),
+            ProcessFailure::exited("python3 exited with exit status: 1", "boom\n", false),
+            ProcessFailure::exited("python3 exited with exit status: 1", "", false),
+            ProcessFailure::exited(
+                "node timed out after 30000 ms. Give it longer with the definition's execution.timeoutMs (now 30000, at most 3600000), or read less with execution.scope",
+                "",
+                true,
+            ),
+            ProcessFailure::exited(super::super::constants::CANCELLED, "", false),
+            ProcessFailure::exited("Process output exceeded 16777216 bytes", "", false),
+        ];
+        for failure in failures {
+            let linked = super::shared_reason_in(&failure, Some(url));
+            assert!(
+                linked.ends_with(&format!(". The whole error is in the run's log ({url}).")),
+                "{linked}"
+            );
+            let unlinked = super::shared_reason_in(&failure, None);
+            assert!(unlinked.ends_with(". The whole error is in the run's log."), "{unlinked}");
+            let local = ProcessFailure {
+                log: Some(file.clone()),
+                ..failure
+            };
+            // A local file is named whether or not CI says where a run's log is: there is none.
+            let shared = super::shared_reason_in(&local, Some(url));
+            assert!(shared.ends_with(&format!(". The whole error is in {shown}")), "{shared}");
+            // Its summary comes first, as it was.
+            assert_eq!(
+                shared.strip_suffix(&format!(" The whole error is in {shown}")),
+                linked.strip_suffix(&format!(" The whole error is in the run's log ({url})."))
+            );
+        }
+        assert!(shown.starts_with('~') || std::env::var_os("HOME").is_none(), "{shown}");
+        // The exact sentences: an SDK's summary of a failed tool, then where its whole error is.
+        let tool = reported("A command exited with exit code 2", false, "the tool's whole error\n");
+        assert_eq!(
+            super::shared_reason_in(&tool, Some(url)),
+            format!("A command exited with exit code 2. The whole error is in the run's log ({url}).")
+        );
+        assert_eq!(
+            super::shared_reason_in(&tool, None),
+            "A command exited with exit code 2. The whole error is in the run's log."
+        );
+        let local = ProcessFailure {
+            log: Some(file.clone()),
+            ..tool
+        };
+        assert_eq!(
+            super::shared_reason_in(&local, None),
+            format!("A command exited with exit code 2. The whole error is in {shown}")
+        );
+        // Shared with what the runner knows about the run, the pointer still ends it.
+        let error = super::super::reasons::with_circumstance(Some("It borrowed the working tree's packages."), anyhow::Error::from(local));
+        let message = super::super::diagnostic(&error)["message"].as_str().unwrap().to_owned();
+        assert_eq!(
+            message,
+            format!("A command exited with exit code 2. It borrowed the working tree's packages. The whole error is in {shown}")
+        );
+    }
+
+    #[test]
     fn a_long_summary_keeps_its_first_error_s_location_and_code_and_the_whole_log_reference() {
         let url = "https://github.com/example/shop/actions/runs/4242/attempts/2";
         let reported = |summary: &str| {
@@ -165,7 +304,7 @@ pub(crate) mod tests {
                 ..super::super::ProcessFailure::exited("projections exited with 1", "", false)
             }
         };
-        let tail = format!(". First: src/App.cs:12 CS0103. What the tool said is in the run's log ({url}).");
+        let tail = format!(". First: src/App.cs:12 CS0103. The whole error is in the run's log ({url}).");
         for length in [1000, 990, 600] {
             let shared = super::shared_reason_in(&reported(&"x".repeat(length)), Some(url));
             assert!(
@@ -198,7 +337,7 @@ pub(crate) mod tests {
             ..super::super::ProcessFailure::exited("projections exited with 1", "", false)
         };
         let shared = super::shared_reason_in(&failure, Some(url));
-        let tail = format!(". First: src/App.cs:12 CS0103. What the tool said is in the run's log ({url}).");
+        let tail = format!(". First: src/App.cs:12 CS0103. The whole error is in the run's log ({url}).");
         // The cuts a pull request comment and CI's account of what it didn't project make.
         for maximum in [500, 300] {
             let shortened = super::shortened(&shared, maximum);
@@ -220,7 +359,7 @@ pub(crate) mod tests {
             ..super::super::ProcessFailure::exited("projections exited with 1", "", false)
         };
         let shared = super::shared_reason_in(&failure, Some(url));
-        let suffix = format!(". First: {path}:12 CS0103. What the tool said is in the run's log ({url}).");
+        let suffix = format!(". First: {path}:12 CS0103. The whole error is in the run's log ({url}).");
         // CI's account of what it didn't project has 300 characters; the summary gets what the suffix leaves.
         let shortened = super::shortened(&shared, 300);
         assert_eq!(shortened.chars().count(), 300);
@@ -252,16 +391,16 @@ pub(crate) mod tests {
             &format!("Traceback (most recent call last):\nValueError: https://user:{marker}@db.example.test/{marker}\n"),
             false,
         ));
-        let place = log_place();
+        let pointer = pointer_here();
         for (error, shared) in [
             (
                 &structured,
-                format!("The build of App.csproj failed with 1 error. First: src/App.cs:12 CS0103. What the tool said is in {place}."),
+                format!("The build of App.csproj failed with 1 error. First: src/App.cs:12 CS0103. {pointer}"),
             ),
             (
                 &unreported,
                 format!(
-                    "python3 exited with exit status: 1. It didn't report why: its stderr is in {place}. An extractor that reports its failure with a summary (an SDK's `fail`) is named here by it."
+                    "python3 exited with exit status: 1. It didn't report why. An extractor that reports its failure with a summary (an SDK's `fail`) is named here by it. {pointer}"
                 ),
             ),
         ] {

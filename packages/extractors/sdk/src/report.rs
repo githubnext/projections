@@ -350,8 +350,9 @@ impl Warnings {
 }
 
 /// A tool's failure as the tool reported it, when it wrote a failure report on stdout (a helper speaking the extractor
-/// protocol, as the Node helper does): its [`Failed`], with its warnings reported to `cx` and its stderr kept as
-/// diagnostics. Any other error as it is.
+/// protocol, as the Node helper does): its [`Failed`], with its warnings reported to `cx` and all its stderr, as the
+/// runner kept it, in the diagnostics ([`crate::Context::diagnose_whole`]), since that is the whole error its failure
+/// points to. Any other error as it is.
 pub(crate) fn reported_by_tool(cx: &crate::Context, error: anyhow::Error) -> anyhow::Error {
     let Some(failure) = error.downcast_ref::<crate::Failure>() else {
         return error;
@@ -359,7 +360,7 @@ pub(crate) fn reported_by_tool(cx: &crate::Context, error: anyhow::Error) -> any
     let Some((failed, warnings)) = read_failure_report(&failure.stdout) else {
         return error;
     };
-    cx.diagnose(&String::from_utf8_lossy(&failure.stderr));
+    cx.diagnose_whole(&String::from_utf8_lossy(&failure.stderr));
     for warning in warnings {
         cx.warn(warning);
     }

@@ -315,7 +315,7 @@ async fn fixtures_mode_requires_a_safe_probe_and_existing_paths() {
             executable: Some(env!("CARGO_BIN_EXE_projections").into()),
             explore: None,
             candidates: Vec::new(),
-            execution: Default::default(),
+            execution: crate::support::policy(),
         })
         .await
         .err()
@@ -386,7 +386,7 @@ impl Fixture {
             executable: Some(env!("CARGO_BIN_EXE_projections").into()),
             explore: None,
             candidates: Vec::new(),
-            execution: Default::default(),
+            execution: crate::support::policy(),
         })
         .await;
         match started {

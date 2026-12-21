@@ -2,6 +2,8 @@
 //! `Host` check, the routes it forwards and refuses, the view state pages poll
 //! and report to, and `open_projection`'s choices.
 
+mod support;
+
 use std::{fs, path::Path, process::Command, sync::Arc, time::Duration};
 
 use projections_cli::{
@@ -100,7 +102,7 @@ impl Fixture {
                 executable: Some(env!("CARGO_BIN_EXE_projections").into()),
                 explore: None,
                 candidates: Vec::new(),
-                execution: Default::default(),
+                execution: crate::support::policy(),
             })
             .await
             .unwrap(),
@@ -885,7 +887,7 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
         ))
     };
     let projections = |arguments: &[&str]| {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_projections"));
+        let mut command = crate::support::projections();
         command
             .arg("-C")
             .arg(&repo)
@@ -1099,7 +1101,7 @@ fn a_viewer_that_cant_hand_over_its_port_is_replaced_with_a_new_token() {
 
     // Asked for trust, it is stopped and replaced at its port, the kept one; but the port was free meanwhile, so the
     // replacement has a new token, and the old link stops working.
-    let mut trusting = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let mut trusting = crate::support::projections()
         .arg("-C")
         .arg(&repo)
         .args(["view", "--trust"])
@@ -1156,7 +1158,7 @@ fn a_restarted_viewer_keeps_its_port_with_a_new_token_and_ports_are_never_silent
     let top = projections_extractor_sdk::canonical(&repo).unwrap();
     let cache = root.join("cache");
     let projections = |arguments: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_projections"))
+        crate::support::projections()
             .arg("-C")
             .arg(&repo)
             .args(arguments)
@@ -1354,7 +1356,7 @@ fn a_nested_project_has_a_viewer_of_its_own() {
     let top = projections_extractor_sdk::canonical(&repo).unwrap();
     let cache = root.join("cache");
     let projections = |directory: &Path, arguments: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_projections"))
+        crate::support::projections()
             .arg("-C")
             .arg(directory)
             .args(arguments)
@@ -1388,7 +1390,7 @@ fn canvas_install_writes_the_copilot_extension_once() {
     fs::create_dir_all(&root).unwrap();
     git(&root, &["init", "--quiet"]);
     let install = |extra: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_projections"))
+        crate::support::projections()
             .args(["-C"])
             .arg(&root)
             .args(["canvas", "install"])
@@ -1479,7 +1481,7 @@ fn listing_definitions_runs_no_git_per_custom_renderer() {
             ),
         );
         let path = std::env::join_paths(std::iter::once(tools).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_projections"))
+        let mut child = crate::support::projections()
             .args(["serve", "--stdio", "-C"])
             .arg(&repo)
             .env("PATH", path)
@@ -1588,7 +1590,7 @@ fn an_idle_working_tree_poll_runs_only_git_status() {
         &format!("#!/bin/sh\necho \"$*\" >> '{}'\nexec '{}' \"$@\"\n", log.display(), real.display()),
     );
     let path = std::env::join_paths(std::iter::once(tools).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let mut child = crate::support::projections()
         .args(["serve", "--stdio", "-C"])
         .arg(&repo)
         .env("PATH", path)

@@ -239,7 +239,7 @@ test('a switch is read once the renderer has drawn it, and recorded until its vi
         if (call === 'frameState') return {waiting: false}
         if (call === 'motionStart') moving = 3
         // Still moving for the first three reads after each switch, as on a machine stepping a long move.
-        if (call === 'motionStill') return moving-- <= 0
+        if (call === 'motionQuiet') return moving-- <= 0 ? {quietMs: 500, stillFrames: 3} : {quietMs: 0, stillFrames: 0}
         if (call === 'motionRead') return {frames: [], viewport}
         return undefined
       },
@@ -250,10 +250,73 @@ test('a switch is read once the renderer has drawn it, and recorded until its vi
     assert.deepEqual(await scopeSwitchChecks['scope-switch'](driver, subject, {modes: ['diff']}), [])
     const first = measured.slice(measured.indexOf('motionStart'), measured.indexOf('motionRead') + 1)
     assert.ok(first.indexOf('motionFrames') < first.indexOf('frameState'), 'drawn before it is read')
-    assert.equal(first.filter(call => call === 'motionStill').length, 4, 'recorded until it rests')
+    assert.ok(first.indexOf('frameState') < first.indexOf('motionLanded'), 'its quiet counted from when it lands')
+    assert.equal(first.filter(call => call === 'motionQuiet').length, 4, 'recorded until it rests')
   } finally {
     mock.timers.reset()
   }
+})
+
+/**
+ * A switch recorded on a simulated clock, through the probe's own `motionLanded` and `motionQuiet`: the renderer draws a
+ * frame every 16 ms, the new scope lands at 40 ms, and `row` moves 300 px over 300 ms from `moveStart`.
+ */
+async function recordedOnClock(moveStart) {
+  const {recordSwitch} = await import('../dist/src/checks/frame/switches.js')
+  const {motionLanded, motionQuiet} = await import('../dist/src/measure/motion.js')
+  const frameMs = 16
+  const landsMs = 40
+  let now = 0
+  const place = ms => 100 + Math.min(300, Math.max(0, ms - moveStart))
+  const drawn = ms => ({ms, items: {row: [10, place(ms), 200, 30]}})
+  const frames = []
+  const advance = ms => {
+    const until = now + ms
+    for (let next = (Math.floor(now / frameMs) + 1) * frameMs; next <= until; next += frameMs) frames.push(drawn(next))
+    now = until
+    mock.timers.tick(ms)
+  }
+  mock.timers.enable({apis: ['Date']})
+  mock.method(performance, 'now', () => now)
+  try {
+    const driver = {
+      filter: async () => undefined,
+      async measure(call) {
+        if (call === 'motionStart') {
+          frames.push(drawn(0))
+          globalThis.projectionsMotion = {frames, start: 0, stop: () => undefined, drawn, changed: {checked: 0, index: 0}}
+        }
+        if (call === 'motionFrames') advance(2 * frameMs)
+        if (call === 'frameState') return {waiting: now < landsMs}
+        if (call === 'motionLanded') return motionLanded()
+        if (call === 'motionQuiet') return motionQuiet()
+        if (call === 'motionRead') return {frames: [...frames, drawn(now)], viewport}
+        return undefined
+      },
+      sleep: async ms => advance(ms),
+    }
+    return await recordSwitch(driver, {query: '', changesOnly: false, ids: null, scope: null})
+  } finally {
+    globalThis.projectionsMotion = undefined
+    mock.restoreAll()
+    mock.timers.reset()
+  }
+}
+
+test('a switch is watched until its view has drawn nothing new for a while, so a move that starts late is still read', async () => {
+  // Starting 360 ms after the scope lands, after a frame or two of quiet past any one a renderer took: read whole.
+  const late = await recordedOnClock(400)
+  const lastY = frames => frames.at(-1).items.row[1]
+  assert.equal(lastY(late.frames), 400, 'recorded until the late move ends')
+  assert.ok(
+    late.frames.some(frame => frame.items.row[1] > 100 && frame.items.row[1] < 400),
+    'its frames under way are read',
+  )
+  assert.ok(late.frames.at(-1).ms >= 700 + 500, 'watched for the quiet window after it ends')
+  // A move that starts as the scope lands is read once it has rested for the window, not after a fixed watch.
+  const prompt = await recordedOnClock(40)
+  assert.equal(lastY(prompt.frames), 400)
+  assert.ok(prompt.frames.at(-1).ms < 1000, `read at ${prompt.frames.at(-1).ms} ms, not after 1.6 s`)
 })
 
 test('link-shape reads the routes drawn while a switch moves them, and fails a renderer whose routes are square at rest', async () => {
@@ -287,7 +350,7 @@ test('link-shape reads the routes drawn while a switch moves them, and fails a r
     filter: async () => undefined,
     async measure(call) {
       if (call === 'frameState') return {waiting: false}
-      if (call === 'motionStill') return true
+      if (call === 'motionQuiet') return {quietMs: 500, stillFrames: 3}
       if (call === 'motionRead') return {frames: recorded, viewport}
       if (call === 'routes') return {count: 1, crossing: [], craft: [], shape: resting}
       return undefined

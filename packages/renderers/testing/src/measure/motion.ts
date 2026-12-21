@@ -8,7 +8,18 @@ import {shownRoutes} from './routes.js'
 
 declare global {
   /** The recording under way in this renderer document, if one is. */
-  var projectionsMotion: {frames: MotionFrame[]; start: number; stop: () => void; drawn: (ms: number) => MotionFrame} | undefined
+  var projectionsMotion:
+    | {
+        frames: MotionFrame[]
+        start: number
+        stop: () => void
+        drawn: (ms: number) => MotionFrame
+        /** When the view change being watched landed (`motionLanded`), ms from the start. */
+        landed?: number
+        /** How far `motionQuiet` has compared the frames: the index of the last frame that differed from the one before. */
+        changed: {checked: number; index: number}
+      }
+    | undefined
 }
 
 /**
@@ -92,7 +103,7 @@ export function motionStart({routes = false}: {routes?: boolean} = {}): void {
   }
   frames.push(drawn(0))
   handle = requestAnimationFrame(record)
-  globalThis.projectionsMotion = {frames, start, stop: () => cancelAnimationFrame(handle), drawn}
+  globalThis.projectionsMotion = {frames, start, stop: () => cancelAnimationFrame(handle), drawn, changed: {checked: 0, index: 0}}
 }
 
 /** Ends the recording and returns its frames, the last drawn now; none when no recording was started. */
@@ -122,6 +133,39 @@ export function motionFrames(): Promise<void> {
   return afterFrames(2)
 }
 
+/** Where every item (and every route, where the recording reads them) is drawn in a frame, to compare frames by. */
+const drawnPlaces = (frame: MotionFrame | undefined) => JSON.stringify([frame?.items, frame?.routes])
+
+/** Marks the view change the recording watches as landed now: `motionQuiet` counts its quiet from here at the earliest. */
+export function motionLanded(): void {
+  const recording = globalThis.projectionsMotion
+  if (recording) recording.landed = performance.now() - recording.start
+}
+
+/** How long a recorded view has drawn nothing new (`motionQuiet`), ms, and in how many frames since. */
+export interface MotionQuiet {
+  quietMs: number
+  stillFrames: number
+}
+
+/**
+ * How long the recorded view has drawn every item (and every route, where the recording reads them) where it drew them
+ * last, ms: since the last frame that drew any of them elsewhere, or since it landed (`motionLanded`) if that was later;
+ * and how many frames have drawn it so since. Nothing quiet without a recording.
+ */
+export function motionQuiet(): MotionQuiet {
+  const recording = globalThis.projectionsMotion
+  if (!recording) return {quietMs: 0, stillFrames: 0}
+  const {frames, changed} = recording
+  // Each frame is compared once, with the one before it, however often the recording is asked.
+  for (let index = Math.max(1, changed.checked + 1); index < frames.length; index++) {
+    if (drawnPlaces(frames[index]) !== drawnPlaces(frames[index - 1])) changed.index = index
+    changed.checked = index
+  }
+  const since = Math.max(recording.landed ?? 0, frames[changed.index]?.ms ?? 0)
+  return {quietMs: Math.max(0, performance.now() - recording.start - since), stillFrames: frames.length - 1 - changed.index}
+}
+
 /**
  * Whether the view has come to rest: once `motionStillFrames` more frames are recorded, every item (and every route,
  * where the recording reads them) is drawn in the same place in each of them. False without a recording.
@@ -132,7 +176,6 @@ export async function motionStill(): Promise<boolean> {
   await afterFrames(motionStillFrames)
   const last = recording.frames.slice(-motionStillFrames)
   // Its routes too, where it records them: a route can still be moving into place round cards at rest.
-  const drawn = (frame: MotionFrame | undefined) => JSON.stringify([frame?.items, frame?.routes])
-  const first = drawn(last[0])
-  return last.length === motionStillFrames && last.every(frame => drawn(frame) === first)
+  const first = drawnPlaces(last[0])
+  return last.length === motionStillFrames && last.every(frame => drawnPlaces(frame) === first)
 }

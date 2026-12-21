@@ -70,6 +70,8 @@ import {
   motionRead,
   motionFrames,
   motionStill,
+  motionLanded,
+  motionQuiet,
   stillControls,
 } from './measure.js'
 import type {EntityLabels, ProbeCall, ProbeLayoutAnswer, ProbeLayoutRequest, SharedLayouts} from './types.js'
@@ -150,6 +152,8 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   motionRead: () => motionRead(),
   motionFrames: () => motionFrames(),
   motionStill: () => motionStill(),
+  motionLanded: () => motionLanded(),
+  motionQuiet: () => motionQuiet(),
 }
 
 /**

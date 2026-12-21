@@ -2646,3 +2646,84 @@ test('contract facts record checker-resolved types for API compatibility', async
   assert.equal(contract('Queue').declaration, 'class')
   assert.equal(contract('VERSION').declaration, 'variable')
 })
+test('shadowed generic type parameters preserve outer versus inner binding identity in inferred return types', async t => {
+  const source = (shadowBody: string) =>
+    [
+      'export class Outer<T> {',
+      '  outerVal!: T;',
+      `  shadow<T>(inner: T) { return ${shadowBody}; }`,
+      '  unshadowed<U>(inner: U) { return { outer: this.outerVal, inner }; }',
+      '  nested<T>(inner: T) { return <T>(deep: T) => ({ outer: this.outerVal, inner, deep }); }',
+      '}',
+    ].join('\n')
+  const before = await collectTypeScript(await fixture(t, {'index.ts': source('{ outer: this.outerVal, inner }')}, 'typescript-public-api'))
+  const repeated = await collectTypeScript(
+    await fixture(t, {'index.ts': source('{ outer: this.outerVal, inner }')}, 'typescript-public-api'),
+  )
+  const after = await collectTypeScript(await fixture(t, {'index.ts': source('{ outer: inner, inner }')}, 'typescript-public-api'))
+  const member = (state: Extraction, name: string) => state.entities.find(node => node.id.endsWith(`:Outer:instance:${name}`))
+  assert.equal(stringData(member(before, 'shadow'), 'signature'), 'shadow<T>(inner: T): { inner: T; outer: T#1 }')
+  assert.equal(stringData(member(after, 'shadow'), 'signature'), 'shadow<T>(inner: T): { inner: T; outer: T }')
+  // Unaffected unshadowed generic methods keep plain type parameter names.
+  assert.equal(stringData(member(before, 'unshadowed'), 'signature'), 'unshadowed<U>(inner: U): { inner: U; outer: T }')
+  assert.equal(
+    stringData(member(before, 'nested'), 'signature'),
+    'nested<T>(inner: T): <T>(deep: T) => { deep: T; inner: T#1; outer: T#2 }',
+  )
+  // Determinism control: repeated extraction produces zero diff.
+  assert.equal((await compareExtractions(before, repeated)).changed, false)
+  // Changing the inferred return field from outer T to inner T changes the contract.
+  const comparison = await compareExtractions(before, after)
+  assert.equal(comparison.changed, true)
+  assert.deepEqual([...modifiedLabels(comparison, after)], ['shadow'])
+})
+test('readonly arrays of shadowed generic type parameters keep readonly and inner/outer identity', async t => {
+  const source = (modifier: string) =>
+    [
+      'export class Outer<T> {',
+      `  outerItems!: ${modifier}T[];`,
+      `  shadowArrays<T>(inner: ${modifier}T[]) { return { outer: this.outerItems, inner }; }`,
+      `  outerArray<T>(_inner: T) { return this.outerItems; }`,
+      '}',
+    ].join('\n')
+  const readonlyState = await collectTypeScript(await fixture(t, {'index.ts': source('readonly ')}, 'typescript-public-api'))
+  const mutableState = await collectTypeScript(await fixture(t, {'index.ts': source('')}, 'typescript-public-api'))
+  const member = (state: Extraction, name: string) => state.entities.find(node => node.id.endsWith(`:Outer:instance:${name}`))
+  assert.equal(
+    stringData(member(readonlyState, 'shadowArrays'), 'signature'),
+    'shadowArrays<T>(inner: ReadonlyArray<T>): { inner: ReadonlyArray<T>; outer: ReadonlyArray<T#1> }',
+  )
+  assert.equal(stringData(member(readonlyState, 'outerArray'), 'signature'), 'outerArray<T>(_inner: T): ReadonlyArray<T#1>')
+  assert.equal(
+    stringData(member(mutableState, 'shadowArrays'), 'signature'),
+    'shadowArrays<T>(inner: Array<T>): { inner: Array<T>; outer: Array<T#1> }',
+  )
+  assert.equal(stringData(member(mutableState, 'outerArray'), 'signature'), 'outerArray<T>(_inner: T): Array<T#1>')
+  assert.deepEqual(member(readonlyState, 'outerArray')?.data?.contract, {
+    declaration: 'method',
+    term: 'method',
+    visibility: 'public',
+    signatures: [
+      {
+        parameters: [{name: '_inner', type: {text: 'T', union: [{text: 'T'}]}, optional: false, variadic: false, passing: 'value'}],
+        returns: {text: 'ReadonlyArray<T#1>', union: [{text: 'ReadonlyArray<T#1>', array: 'readonly'}]},
+        typeParameters: [{name: 'T', constraints: []}],
+      },
+    ],
+  })
+  assert.deepEqual(member(mutableState, 'outerArray')?.data?.contract, {
+    declaration: 'method',
+    term: 'method',
+    visibility: 'public',
+    signatures: [
+      {
+        parameters: [{name: '_inner', type: {text: 'T', union: [{text: 'T'}]}, optional: false, variadic: false, passing: 'value'}],
+        returns: {text: 'Array<T#1>', union: [{text: 'Array<T#1>', array: 'mutable'}]},
+        typeParameters: [{name: 'T', constraints: []}],
+      },
+    ],
+  })
+  const comparison = await compareExtractions(readonlyState, mutableState)
+  assert.equal(comparison.changed, true)
+  assert.deepEqual(modifiedLabels(comparison, mutableState), new Set(['outerArray', 'outerItems', 'shadowArrays']))
+})

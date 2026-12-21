@@ -184,7 +184,8 @@ impl Runner {
             Ok(value) => value,
             Err(error) => {
                 self.check_cancelled()?;
-                // The shared diagnostic leaves out what a tool said; the run's log (stderr, a CI job's log) says it.
+                // The shared diagnostic leaves out what a tool said; the run's log (stderr, a CI job's log) says it, as does the
+                // file outside CI that the diagnostic names.
                 super::write_untrusted(&format!("projections: {id} failed: {}", super::logged(&error)));
                 let mut item = json!({"id":id,"status":"error","diagnostics":[diagnostic(&error)]});
                 if let Some(definition) = definition {

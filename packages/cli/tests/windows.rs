@@ -3,7 +3,8 @@
 //! output overflow and abnormal CLI exit, and no-follow artifact reads work.
 #![cfg(windows)]
 
-use projections_cli::runtime::Runner;
+mod support;
+
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -82,7 +83,7 @@ fn leaked(root: &Path) -> bool {
 #[test]
 fn timeout_terminates_the_whole_process_tree() {
     let root = fixture();
-    let runner = Runner::new(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
     let env = runner.environment(&[]).unwrap();
     let start = Instant::now();
     let error = runner.run_argv(&tree(root.path()), root.path(), None, 1500, &env).unwrap_err();
@@ -94,7 +95,7 @@ fn timeout_terminates_the_whole_process_tree() {
 #[test]
 fn cancellation_terminates_the_whole_process_tree() {
     let root = fixture();
-    let runner = Runner::new(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
     let env = runner.environment(&[]).unwrap();
     let cancel = runner.cancel.clone();
     let canceller = std::thread::spawn(move || {
@@ -117,7 +118,7 @@ fn cancellation_terminates_the_whole_process_tree() {
 #[test]
 fn descendants_do_not_outlive_a_successful_leader() {
     let root = fixture();
-    let runner = Runner::new(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
     let env = runner.environment(&[]).unwrap();
     descendant(root.path());
     let started = cmd(&script(
@@ -133,7 +134,7 @@ fn descendants_do_not_outlive_a_successful_leader() {
 #[test]
 fn failures_retain_bounded_raw_output() {
     let root = fixture();
-    let runner = Runner::new(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
     let env = runner.environment(&[]).unwrap();
     let failing = cmd(&script(
         root.path(),
@@ -154,7 +155,7 @@ fn failures_retain_bounded_raw_output() {
 }
 
 fn cli(root: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_projections"))
+    crate::support::projections()
         .args(args)
         .current_dir(root)
         .env("GIT_CONFIG_GLOBAL", "NUL")
@@ -178,7 +179,7 @@ fn an_abnormally_ended_cli_leaves_no_extractor_process_behind() {
     )
     .unwrap();
     commit(root.path());
-    let mut child = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let mut child = crate::support::projections()
         .args(["show", "HEAD", "-p", "tree", "--trust", "--json"])
         .current_dir(root.path())
         .env("GIT_CONFIG_GLOBAL", "NUL")
@@ -292,7 +293,7 @@ fn symlinks_in_revisions_are_skipped_like_special_entries() {
         &["update-index", "--add", "--cacheinfo", &format!("120000,{},link", blob.trim())],
     );
     git(root.path(), &["commit", "--quiet", "-m", "symlink"]);
-    let shown = Runner::new(root.path().into(), false)
+    let shown = crate::support::runner(root.path().into(), false)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .show("repository-map", "HEAD", None)
         .unwrap();

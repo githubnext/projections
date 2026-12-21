@@ -1,7 +1,5 @@
-use projections_cli::{
-    artifact,
-    runtime::{DefinitionChoice, Runner},
-};
+mod support;
+use projections_cli::{artifact, runtime::DefinitionChoice};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -107,7 +105,7 @@ fn no_node_path() -> NoNode {
 }
 
 fn cli(root: &Path, path: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_projections"))
+    crate::support::projections()
         .args(args)
         .current_dir(root)
         .env_clear()
@@ -244,7 +242,7 @@ fn git_finds_its_own_programs_through_the_exec_path() {
     let before = commit(repo.path());
     fs::write(repo.path().join("added.txt"), "after").unwrap();
     let after = commit(repo.path());
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args(["compare", &format!("{before}..{after}"), "-p", "files", "--json"])
         .current_dir(repo.path())
         .env_clear()
@@ -287,7 +285,7 @@ fn native_argv_trust_preflight_is_for_both_revisions() {
     .unwrap();
     let after = commit(root.path());
     assert!(
-        Runner::new(root.path().into(), false)
+        crate::support::runner(root.path().into(), false)
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .compare("service", &before, &after)
             .unwrap_err()
@@ -296,7 +294,7 @@ fn native_argv_trust_preflight_is_for_both_revisions() {
     );
     assert!(!marker.exists());
     assert_eq!(
-        Runner::new(root.path().into(), true)
+        crate::support::runner(root.path().into(), true)
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .show("service", &before, None)
             .unwrap()["extraction"]["entities"][0]["label"],
@@ -309,7 +307,7 @@ fn native_argv_trust_preflight_is_for_both_revisions() {
 #[cfg_attr(windows, ignore = "Runs /bin/sh process trees; tests/windows.rs covers Job Object supervision")]
 fn failed_process_retains_bounded_raw_output_and_deadline_cleans_descendants() {
     let root = fixture();
-    let runner = Runner::new(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
     let env = runner.environment(&[]).unwrap();
     let failed = runner
         .run_argv(
@@ -366,7 +364,7 @@ fn failed_process_retains_bounded_raw_output_and_deadline_cleans_descendants() {
 #[cfg_attr(windows, ignore = "Runs /bin/sh and /usr/bin/head; tests/windows.rs covers the output bound")]
 fn output_limit_cannot_race_a_successful_fast_exit() {
     let root = fixture();
-    let runner = Runner::new(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
     let error = runner
         .run_argv(
             &["/bin/sh".into(), "-c".into(), "/usr/bin/head -c 9000000 /dev/zero".into()],
@@ -393,7 +391,7 @@ fn bookmarks_normalize_defaults_and_batches_retain_unknown_ids() {
         .unwrap(),
     )
     .unwrap();
-    let runner = Runner::new(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
     assert_eq!(runner.bookmarks("working-tree").unwrap()["bookmarks"][0]["after"], "working-tree");
     let batch = runner
         .show_all("working-tree", &["repository-map".into(), "missing".into()])
@@ -589,7 +587,7 @@ fn deleted_directories_and_symlink_source_roots_are_handled_explicitly() {
     fs::remove_file(root.path().join("removed/file")).unwrap();
     fs::remove_dir(root.path().join("removed")).unwrap();
     assert!(
-        Runner::new(root.path().into(), false)
+        crate::support::runner(root.path().into(), false)
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .show("repository-map", "working-tree", None)
             .is_ok()
@@ -599,7 +597,7 @@ fn deleted_directories_and_symlink_source_roots_are_handled_explicitly() {
         // Read in place, an escaping symlink is listed as what it is and never
         // followed; only a materialization would have to refuse to write it.
         std::os::unix::fs::symlink("/etc/passwd", root.path().join("escape")).unwrap();
-        let document = Runner::new(root.path().into(), false)
+        let document = crate::support::runner(root.path().into(), false)
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .show("repository-map", "working-tree", None)
             .unwrap();
@@ -730,7 +728,7 @@ fn acquires_pull_request(format: &str) {
         #[cfg(not(unix))]
         fs::write(file, script).unwrap();
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args(["pr", "11", "-R", "example/tiny", "--json", "--id", "files", "--id", "custom"])
         .current_dir(root.path())
         .env_clear()
@@ -776,7 +774,7 @@ fn sigterm_cancels_the_native_cli_and_reaps_its_collector() {
     )
     .unwrap();
     commit(root.path());
-    let mut child = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let mut child = crate::support::projections()
         .args(["show", "-p", "slow", "--trust"])
         .current_dir(root.path())
         .stdout(std::process::Stdio::null())
@@ -1470,7 +1468,7 @@ fn renderer_trust_and_comparison_notices() {
 #[test]
 fn workspace_dependencies_default_applies_only_with_a_root_package_manifest() {
     let root = fixture();
-    let runner = Runner::new(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
     let ids = |reference: &str| -> Vec<String> {
         runner.list(reference).unwrap()["projections"]
             .as_array()

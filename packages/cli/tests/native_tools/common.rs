@@ -74,7 +74,7 @@ pub(super) fn collect(root: &Path, definition: &Value, trusted: bool) -> anyhow:
     captured(
         root,
         definition,
-        &Runner::new(root.to_owned(), trusted).with_executable(env!("CARGO_BIN_EXE_projections")),
+        &crate::support::runner(root.to_owned(), trusted).with_executable(env!("CARGO_BIN_EXE_projections")),
     )
 }
 

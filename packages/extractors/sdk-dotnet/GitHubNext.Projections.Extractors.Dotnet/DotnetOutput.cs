@@ -43,6 +43,12 @@ internal static class DotnetOutput
     /// </summary>
     internal const string FailureMarker = "Projections.Dotnet failure:";
 
+    /// <summary>
+    /// Where a cut of the helper's output says the whole of it is (<c>WHOLE_ERROR</c> in <c>dotnet-support</c>): the run's
+    /// log, which the CLI's failure names, outside CI the file it writes the run's whole error to.
+    /// </summary>
+    internal const string WholeError = "the whole error is in the run's log";
+
     /// <summary>What a failed helper reports, before the type of the exception it failed with.</summary>
     internal const string HelperFailedSummary = "The .NET helper failed";
 
@@ -59,8 +65,9 @@ internal static class DotnetOutput
     /// <summary>
     /// The failure to throw for the failed helper in <paramref name="error" />'s chain: reported by its exception's type,
     /// never its message (<see cref="HelperFailed(string)" />), with the first line of its summary as the first error,
-    /// once all it said, its summary first and without credentials, is written to <paramref name="diagnostics" /> for the
-    /// run's log. <paramref name="error" />, without credentials, when the helper wrote no summary.
+    /// once what it said, its summary first and without credentials, is written to <paramref name="diagnostics" /> for the
+    /// run's log; when that leaves lines out, all it said goes there first, so the whole error is where it says.
+    /// <paramref name="error" />, without credentials, when the helper wrote no summary.
     /// </summary>
     internal static Exception HelperFailure(Exception error, TextWriter diagnostics)
     {
@@ -71,6 +78,11 @@ internal static class DotnetOutput
         if (first is null)
         {
             return Redacted(error);
+        }
+
+        if (Chains.Failure(error) is { } helper && Summarized(StderrOf(helper)) is { Omitted: > 0 })
+        {
+            DotnetHelper.Diagnose(diagnostics, StderrOf(helper));
         }
 
         DotnetHelper.Diagnose(diagnostics, Redacted(HelperSummaryFirst(error)).Message);
@@ -117,11 +129,15 @@ internal static class DotnetOutput
     /// <summary>
     /// The helper's failure summary (each exception's type and message, and the assembly and version a failed load
     /// requested), then as much of the stack trace before it as fits, then how many lines were left out, including what
-    /// the application wrote before the trace; <see langword="null" /> when <paramref name="stderr" /> has no summary. The
-    /// helper writes the summary last, so it survives a failure keeping only the end of a long output; a trace long
-    /// enough to cut its own marker from that end leaves only trace before the summary.
+    /// the application wrote before the trace, and that the whole error is in the run's log (<see cref="WholeError" />);
+    /// <see langword="null" /> when <paramref name="stderr" /> has no summary. The helper writes the summary last, so it
+    /// survives a failure keeping only the end of a long output; a trace long enough to cut its own marker from that end
+    /// leaves only trace before the summary.
     /// </summary>
-    internal static string? SummaryFirst(string stderr)
+    internal static string? SummaryFirst(string stderr) => Summarized(stderr)?.Text;
+
+    /// <summary><see cref="SummaryFirst" />, and how many lines it left out.</summary>
+    private static (string Text, int Omitted)? Summarized(string stderr)
     {
         if (Sections(stderr) is not var (application, trace, summary))
         {
@@ -153,10 +169,10 @@ internal static class DotnetOutput
         if (omitted > 0)
         {
             var plural = omitted == 1 ? "line" : "lines";
-            text.Append(CultureInfo.InvariantCulture, $"[{omitted} more {plural} of output omitted]\n");
+            text.Append(CultureInfo.InvariantCulture, $"[{omitted} more {plural} of output omitted; {WholeError}]\n");
         }
 
-        return text.ToString();
+        return (text.ToString(), omitted);
     }
 
     /// <summary>

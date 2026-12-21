@@ -2,8 +2,9 @@
 //! with: the only module that reads `inputs`, so no stage reads them while it runs. The checks here are the ones the
 //! stages and the helpers that take these values make too, so a value given by hand is checked as its input is.
 
+use crate::failure::failing;
 use crate::{Detail, Drawing};
-use anyhow::{Result, bail, ensure};
+use anyhow::{Result, anyhow};
 use projections_extractor_sdk::{Context, object, strings, text};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -68,25 +69,31 @@ pub fn options(definition: &Value) -> Result<Options> {
     let root = inputs
         .get("root")
         .map(|root| Ok::<_, anyhow::Error>(text(root, "inputs.root")?.to_owned()))
-        .transpose()?;
-    let detail = match inputs.get("detail").map(|value| text(value, "inputs.detail")).transpose()? {
-        None => Detail::Package,
-        Some(name) => detail(name)?,
+        .transpose()
+        .map_err(invalid_root)?;
+    let detail = match inputs.get("detail").map(|value| text(value, "inputs.detail")).transpose() {
+        Ok(None) => Detail::Package,
+        Ok(Some(name)) => detail(name)?,
+        Err(error) => return Err(failing(DETAIL, None, error)),
     };
     let packages = match inputs.get("packages") {
         None => Vec::new(),
-        Some(value) => strings(value, "inputs.packages")?,
+        Some(value) => strings(value, "inputs.packages").map_err(invalid_packages)?,
     };
     let mut projects = BTreeMap::new();
     if let Some(value) = inputs.get("projects") {
-        for (name, directory) in object(value, "inputs.projects")? {
-            projects.insert(name.clone(), text(directory, &format!("inputs.projects.{name}"))?.to_owned());
-        }
+        let read = |projects: &mut BTreeMap<String, String>| -> Result<()> {
+            for (name, directory) in object(value, "inputs.projects")? {
+                projects.insert(name.clone(), text(directory, &format!("inputs.projects.{name}"))?.to_owned());
+            }
+            Ok(())
+        };
+        read(&mut projects).map_err(invalid_projects)?;
     }
     let tables = match inputs.get("tables") {
         None => None,
         Some(Value::String(path)) => Some(vec![path.clone()]),
-        Some(value) => Some(strings(value, "inputs.tables")?),
+        Some(value) => Some(strings(value, "inputs.tables").map_err(invalid_tables)?),
     };
     if let Some(tables) = &tables {
         check_tables(tables)?;
@@ -105,7 +112,7 @@ fn detail(name: &str) -> Result<Detail> {
     match name {
         "package" => Ok(Detail::Package),
         "type" => Ok(Detail::Type),
-        other => bail!("inputs.detail must be package or type, not {other}"),
+        other => Err(failing(DETAIL, None, anyhow!("inputs.detail must be package or type, not {other}"))),
     }
 }
 
@@ -113,9 +120,13 @@ fn detail(name: &str) -> Result<Detail> {
 /// without NULs.
 pub(crate) fn check_tables(tables: &[String]) -> Result<()> {
     for path in tables {
-        text(&json!(path), "inputs.tables")?;
+        text(&json!(path), "inputs.tables").map_err(invalid_tables)?;
     }
-    ensure!(!tables.is_empty(), "inputs.tables must name at least one directory or .csv file");
+    if tables.is_empty() {
+        return Err(invalid_tables(anyhow!(
+            "inputs.tables must name at least one directory or .csv file"
+        )));
+    }
     Ok(())
 }
 
@@ -125,7 +136,7 @@ pub(crate) fn packages(packages: &[String]) -> Result<Vec<String>> {
     packages
         .iter()
         .map(|prefix| {
-            text(&json!(prefix), "inputs.packages")?;
+            text(&json!(prefix), "inputs.packages").map_err(invalid_packages)?;
             Ok(prefix.trim_end_matches(".*").trim_end_matches('.').to_owned())
         })
         .collect()
@@ -134,7 +145,7 @@ pub(crate) fn packages(packages: &[String]) -> Result<Vec<String>> {
 /// That `projects`' directories are what `inputs.projects`' must be: each a nonempty string without NULs.
 pub(crate) fn check_projects(projects: &BTreeMap<String, String>) -> Result<()> {
     for (name, directory) in projects {
-        text(&json!(directory), &format!("inputs.projects.{name}"))?;
+        text(&json!(directory), &format!("inputs.projects.{name}")).map_err(invalid_projects)?;
     }
     Ok(())
 }
@@ -148,8 +159,51 @@ pub fn source_root(cx: &Context, root: Option<&str>) -> Result<String> {
     let Some(root) = root else {
         return Ok(String::new());
     };
-    cx.repository_path(text(&json!(root), "inputs.root")?)
-        .map_err(|error| anyhow::anyhow!("inputs.root must stay within the repository: {error}"))
+    text(&json!(root), "inputs.root")
+        .and_then(|root| {
+            cx.repository_path(root)
+                .map_err(|error| anyhow!("inputs.root must stay within the repository: {error}"))
+        })
+        .map_err(invalid_root)
+}
+
+/// The summary of an `inputs.detail` that isn't a level of detail.
+const DETAIL: &str = "inputs.detail isn't a level of detail: set it to package or type";
+
+/// The failure of an `inputs.root` that isn't a directory in the repository, for `error`.
+fn invalid_root(error: anyhow::Error) -> anyhow::Error {
+    failing(
+        "inputs.root isn't a directory in the repository: set it to where the tables' source paths start, relative to the project",
+        None,
+        error,
+    )
+}
+
+/// The failure of an `inputs.packages` that isn't a list of package prefixes, for `error`.
+fn invalid_packages(error: anyhow::Error) -> anyhow::Error {
+    failing(
+        "inputs.packages isn't a list of packages: set it to the package prefixes to draw",
+        None,
+        error,
+    )
+}
+
+/// The failure of an `inputs.projects` that isn't a map of build projects to directories, for `error`.
+fn invalid_projects(error: anyhow::Error) -> anyhow::Error {
+    failing(
+        "inputs.projects isn't a map of build projects to directories: fix the entry the first error names",
+        None,
+        error,
+    )
+}
+
+/// The failure of an `inputs.tables` that isn't a list of tables, for `error`.
+fn invalid_tables(error: anyhow::Error) -> anyhow::Error {
+    failing(
+        "inputs.tables isn't a list of tables: set it to the directories or .csv files of OpenRewrite's data tables",
+        None,
+        error,
+    )
 }
 
 #[cfg(test)]

@@ -1,1 +1,1 @@
-schema executes ecosystem tools or repository code; review it and pass --trust.
+Loading the Django models runs the project's code: review it and pass --trust, or set inputs.snapshot. First: schema executes ecosystem tools or repository code; review it and pass --trust.

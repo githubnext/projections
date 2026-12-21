@@ -2,8 +2,8 @@
 
 use crate::object::Object;
 use crate::values::values;
-use anyhow::{Error, Result, anyhow};
-use projections_extractor_sdk::{parse_yaml_documents, without_bom};
+use anyhow::{Error, Result};
+use projections_extractor_sdk::{Diagnostic, fail, parse_yaml_documents, without_bom};
 use regex::Regex;
 use serde_json::{Value, json};
 use std::borrow::Cow;
@@ -244,19 +244,33 @@ pub(crate) fn unstable(manifests: &[Manifest], namespace: Option<&str>) -> Resul
 }
 
 /// The failure of rendered manifests that aren't valid YAML: where, and not the parser's own message, which may quote
-/// a Secret's value.
+/// a Secret's value. What a chart rendered is located at the chart, with where in the rendered text.
 fn invalid(manifest: &Manifest, text: &str, error: &Error) -> Error {
     let path = &manifest.path;
-    let position = Regex::new(r" at line \d+ column \d+$").expect("valid pattern");
+    let position = Regex::new(r" at line (\d+) column (\d+)$").expect("valid pattern");
     let message = format!("{error:#}");
-    let position = position.find(&message).map_or("", |found| found.as_str());
-    // What Helm rendered may hold another tool's templates, such as an alert's.
-    let template = if manifest.chart.is_none() && text.contains("{{") {
+    let found = position.captures(&message);
+    if let Some(chart) = &manifest.chart {
+        let position = found.as_ref().and_then(|found| found.get(0)).map_or("", |found| found.as_str());
+        return fail(
+            "The chart renders manifests that aren't valid YAML: fix the chart's templates or values",
+            Some(Diagnostic::new(format!("{path} isn't valid YAML{position}")).at(&chart.file, None)),
+        );
+    }
+    let number = |index: usize| found.as_ref().and_then(|found| found.get(index)?.as_str().parse::<u64>().ok());
+    let template = if text.contains("{{") {
         ". It looks like a template; render it first"
     } else {
         ""
     };
-    anyhow!("{path} isn't valid YAML{position}{template}")
+    let mut first = Diagnostic::new(format!("The file isn't valid YAML{template}")).at(path, number(1));
+    if let Some(column) = number(2) {
+        first = first.column(column);
+    }
+    fail(
+        "The rendered manifests aren't valid YAML: render them again, or fix them",
+        Some(first),
+    )
 }
 
 /// What to say of a manifest that isn't valid YAML. The parser's message may quote the text, so it isn't repeated.

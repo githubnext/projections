@@ -1,7 +1,7 @@
 //! The built-in's inputs, read once from the definition ([`options`]) into the typed [`Options`] the files stage is
 //! made with: the only module that reads `inputs`, so no stage reads them while it runs.
 
-use crate::DEFAULT_INCLUDE;
+use crate::{DEFAULT_INCLUDE, failure};
 use anyhow::Result;
 use projections_extractor_sdk::{glob, globs};
 use regex::Regex;
@@ -31,11 +31,11 @@ impl Default for Options {
 impl Options {
     /// Reads `inputs`, in order `include` and `exclude`; the first that isn't valid is the error.
     pub fn read(inputs: &Value) -> Result<Self> {
-        let mut include = globs(inputs.get("include"), "inputs.include")?;
+        let mut include = patterns(inputs.get("include"), "inputs.include")?;
         if include.is_empty() {
             include.push(glob(DEFAULT_INCLUDE)?);
         }
-        let exclude = globs(inputs.get("exclude"), "inputs.exclude")?;
+        let exclude = patterns(inputs.get("exclude"), "inputs.exclude")?;
         Ok(Options { include, exclude })
     }
 
@@ -44,4 +44,15 @@ impl Options {
         let matches = |patterns: &[Regex]| patterns.iter().any(|pattern| pattern.is_match(path));
         matches(&self.include) && !matches(&self.exclude)
     }
+}
+
+/// The patterns the input `label` (`inputs.include`) lists, failing as the built-in does when it doesn't.
+fn patterns(value: Option<&Value>, label: &str) -> Result<Vec<Regex>> {
+    globs(value, label).map_err(|error| {
+        failure::failing(
+            &format!("{label} isn't a list of path patterns: set it to an array of globs, such as \"src/**\""),
+            None,
+            error,
+        )
+    })
 }

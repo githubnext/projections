@@ -70,7 +70,16 @@ fn two_models_with_one_table_fail_naming_it() {
         &defaults(&Options::default()),
     )
     .unwrap_err();
-    assert_eq!(format!("{error:#}"), "Ambiguous database identity table:orders");
+    // Its summary is the built-in's own words; the table is the first error.
+    let failed = projections_extractor_sdk::Failed::summarized(&error, projections_extractor_sdk::Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "Two models declare one table, column or key: give each its own name, or keep one's app out with inputs.apps"
+    );
+    assert_eq!(
+        failed.first.map(|first| first.message),
+        Some("shop.Copy: Ambiguous database identity table:orders".to_owned())
+    );
 }
 
 #[test]

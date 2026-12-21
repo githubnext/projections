@@ -1,1 +1,1 @@
-Unrecognized resource ID /tenants/x
+The what-if result isn't as Azure writes it: save it again from az deployment what-if. First: Unrecognized resource ID /tenants/x

@@ -2,13 +2,16 @@
 //! and `packages-dev` (what only `require-dev` needs).
 
 use crate::manifest::{Requirement, requirements};
-use anyhow::{Context as _, Result, bail};
+use anyhow::Result;
 use projections_extractor_sdk::redaction::url_without_credentials;
-use projections_extractor_sdk::{KeyLines, json_pointer, parse_json, without_bom};
+use projections_extractor_sdk::{Diagnostic, KeyLines, fail, json_pointer, parse_json, without_bom};
 use serde_json::{Value, json};
 
 /// The lockfile Composer writes beside a `composer.json`.
 pub const LOCKFILE: &str = "composer.lock";
+
+/// What a lockfile Composer can't have written fails with.
+const UNREADABLE: &str = "The lockfile isn't one Composer writes: fix it, or run composer update to rewrite it";
 
 /// The lockfile's lists of packages, and whether each holds development-only ones.
 const SECTIONS: [(&str, bool); 2] = [("packages", false), ("packages-dev", true)];
@@ -47,19 +50,27 @@ pub struct Lockfile {
 }
 
 impl Lockfile {
-    /// Reads `source`, the lockfile at `path`. An entry without a name or a version fails.
+    /// Reads `source`, the lockfile at `path`. One that isn't a JSON object, or has an entry without a name or a version,
+    /// fails, at its line.
     pub fn parse(path: &str, source: &str) -> Result<Self> {
         let source = without_bom(source);
-        let value = parse_json(source).with_context(|| format!("{path} is not JSON"))?;
+        let value =
+            parse_json(source).map_err(|error| fail(UNREADABLE, Some(Diagnostic::new(format!("not JSON: {error:#}")).at(path, None))))?;
         if !value.is_object() {
-            bail!("{path} is not a JSON object");
+            return Err(fail(UNREADABLE, Some(Diagnostic::new("not a JSON object").at(path, None))));
         }
         let lines = KeyLines::json(source);
         let mut packages = vec![];
         for (section, dev) in SECTIONS {
             for (index, package) in value[section].as_array().into_iter().flatten().enumerate() {
                 let (Some(name), Some(version)) = (package["name"].as_str(), package["version"].as_str()) else {
-                    bail!("{path}: an entry of {section} has no name or version");
+                    let line = lines.nearest(&json_pointer(&[section, &index.to_string(), "name"]));
+                    return Err(fail(
+                        UNREADABLE,
+                        Some(
+                            Diagnostic::new(format!("an entry of {section} has no name or version")).at(path, line.map(|line| line as u64)),
+                        ),
+                    ));
                 };
                 let path = (package["dist"]["type"] == PATH_DIST)
                     .then(|| package["dist"]["url"].as_str().map(str::to_owned))

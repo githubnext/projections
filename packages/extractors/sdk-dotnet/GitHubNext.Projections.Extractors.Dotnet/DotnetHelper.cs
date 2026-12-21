@@ -155,7 +155,9 @@ internal static class DotnetHelper
         if (DotnetValues.Has(request, "snapshot"))
         {
             var snapshot = DotnetValues.Input(request, "snapshot");
-            return request.SubjectExists(DotnetValues.Anchor(request, snapshot)) ? Parse(DotnetValues.ReadJson(request, snapshot)) : Absent();
+            return Checked(Snapshot, null, () => request.SubjectExists(DotnetValues.Anchor(request, snapshot)))
+                ? Checked(Snapshot, snapshot, () => Parse(DotnetValues.ReadJson(request, snapshot)))
+                : Absent();
         }
 
         request.RequireTrust();
@@ -163,15 +165,21 @@ internal static class DotnetHelper
         Dotnet.ExecutableOf(request);
         var configuration = DotnetValues.Input(request, "configuration", "Release");
         var root = request.Root;
-        if (DotnetValues.Has(request, "project") && !request.SubjectExists(DotnetValues.Anchor(request, DotnetValues.Input(request, "project"))))
+        if (DotnetValues.Has(request, "project"))
         {
-            return Absent();
+            var named = DotnetValues.Input(request, "project");
+            if (!Checked(Project, null, () => request.SubjectExists(DotnetValues.Anchor(request, named))))
+            {
+                return Absent();
+            }
         }
 
-        var project = DotnetValues.Has(request, "project") ? RepositoryPaths.Resolve(root, DotnetValues.Input(request, "project")) : null;
+        var project = DotnetValues.Has(request, "project")
+            ? Checked(Project, null, () => RepositoryPaths.Resolve(root, DotnetValues.Input(request, "project")))
+            : null;
         if (!contract.Composition && project is null)
         {
-            throw new InvalidOperationException($"{contract.Id} requires inputs.project");
+            throw Extractor.Extractor.Fail($"{contract.Id} requires inputs.project: set it to the .NET project to build");
         }
 
         if (contract.Composition && AssemblyAbsent(request, contract, project))
@@ -181,7 +189,11 @@ internal static class DotnetHelper
 
         if (!File.Exists(helperPath))
         {
-            throw new InvalidOperationException(MissingHelper(helperPath, installed));
+            throw Extractor.Extractor.Fail(
+                installed
+                    ? "This Projections distribution was built without the prebuilt .NET helper: install a complete distribution"
+                    : "The prebuilt .NET helper is missing from this source checkout: publish it with node packages/extractors/dotnet-support/scripts/publish.mjs",
+                MissingHelper(helperPath, installed));
         }
 
         // The helper reads the request as the runner sent it, every field included: an application's own factory may
@@ -192,9 +204,39 @@ internal static class DotnetHelper
         {
             return Run(request, received, contract, helperPath, facts, diagnostics ?? Console.Error, scratch, configuration, project, Parse);
         }
+        catch (Exception error) when (Chains.Requirement(error) is not null)
+        {
+            throw Dotnet.Reported(error);
+        }
         finally
         {
             Remove(scratch);
+        }
+    }
+
+    /// <summary>The summary of a snapshot that can't be read.</summary>
+    internal const string Snapshot = "The snapshot can't be read: fix the file inputs.snapshot names, or export it again";
+
+    /// <summary>The summary of an <c>inputs.project</c> that isn't a project of the repository.</summary>
+    internal const string Project = "inputs.project isn't a file in the repository: set it to the .NET project to build";
+
+    /// <summary>The summary of an <c>inputs.assembly</c> that isn't an assembly of the repository.</summary>
+    internal const string Assembly = "inputs.assembly isn't a path in the repository: set it to the application's assembly";
+
+    /// <summary>
+    /// What <paramref name="read" /> gives, its failure reported for <paramref name="summary" />, its message the first
+    /// error's, at <paramref name="path" /> when given; a failure the extractor reported is kept, so the more precise one
+    /// wins.
+    /// </summary>
+    private static T Checked<T>(string summary, string? path, Func<T> read)
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception error) when (error is not (ExtractorFailedException or OperationCanceledException))
+        {
+            throw Extractor.Extractor.Fail(summary, new Diagnostic { Message = error.Message, Path = path });
         }
     }
 
@@ -274,16 +316,16 @@ internal static class DotnetHelper
             var assembly = DotnetValues.Input(request, "assembly");
             if (project is not null)
             {
-                RepositoryPaths.Normalize(assembly);
+                Checked(Assembly, null, () => RepositoryPaths.Normalize(assembly));
             }
             else
             {
-                if (!request.SubjectExists(DotnetValues.Anchor(request, assembly)))
+                if (!Checked(Assembly, null, () => request.SubjectExists(DotnetValues.Anchor(request, assembly))))
                 {
                     return true;
                 }
 
-                RepositoryPaths.Resolve(request.Root, assembly);
+                Checked(Assembly, null, () => RepositoryPaths.Resolve(request.Root, assembly));
             }
         }
 
@@ -292,7 +334,8 @@ internal static class DotnetHelper
         var type = DotnetValues.Has(request, "factoryType");
         if (type != DotnetValues.Has(request, "factoryMethod"))
         {
-            throw new InvalidOperationException(
+            throw Extractor.Extractor.Fail(
+                "inputs.factoryType and inputs.factoryMethod go together: set both, or neither to use the application's host",
                 $"{contract.Id} requires inputs.factoryType and inputs.factoryMethod together, or neither to use the application's host");
         }
 

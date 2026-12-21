@@ -16,6 +16,7 @@
 //! extractor.
 
 mod cargo;
+mod failure;
 mod model;
 mod options;
 mod pipeline;
@@ -26,8 +27,8 @@ pub use pipeline::{Apis, Pipeline, STAGE_DECLARATIONS, STAGE_RUSTDOC, Stage, dec
 
 use cargo::{Cargo, dependencies, read_rustdoc};
 
-use anyhow::{Context as _, Result, bail};
-use projections_extractor_sdk::{Context, Scratch, parse_json, path, read_json, slashed};
+use anyhow::{Context as _, Result};
+use projections_extractor_sdk::{Context, Diagnostic, Scratch, fail, parse_json, path, read_json, slashed};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -43,10 +44,10 @@ const SCHEMA: &str = "api/v0";
 /// The largest rustdoc JSON document read, which includes paths into std.
 pub(crate) const MAX_RUSTDOC_BYTES: usize = 32 * 1024 * 1024;
 
-const MISSING: &str = "`rust-public-api` uses an installed rustup toolchain and never installs one: install `inputs.toolchain` \
-    with `rustup toolchain install`, and grant `RUSTUP_HOME` and `CARGO_HOME` in `execution.environment` when rustup isn't in your home directory";
-const NIGHTLY: &str = "`rust-public-api` reads rustdoc's JSON output, which requires a nightly toolchain: \
-    set `inputs.toolchain` to an installed nightly (for example `nightly-2026-09-17`), or import a generated file with `inputs.rustdocJson`";
+const MISSING: &str = "The rustup toolchain isn't installed, and this extractor never installs one: install inputs.toolchain \
+    with rustup toolchain install, and grant RUSTUP_HOME and CARGO_HOME in execution.environment when rustup isn't in your home directory";
+const NIGHTLY: &str = "rustdoc's JSON output requires a nightly toolchain: set inputs.toolchain to an installed nightly, such as \
+    nightly-2026-09-17, or import a generated file with inputs.rustdocJson";
 
 /// What the stages read and build: the crate's rustdoc JSON, then its declarations.
 pub struct Api<'c> {
@@ -58,6 +59,9 @@ pub struct Api<'c> {
     /// The crate's rustdoc JSON, the crates' its re-exports expand, what couldn't be documented and the directory span
     /// paths are relative to, by [`STAGE_RUSTDOC`].
     pub documentation: Option<Documentation>,
+    /// The rustdoc JSON file the documentation was imported from, if it was, by [`STAGE_RUSTDOC`]: where a problem
+    /// converting it is.
+    pub imported: Option<String>,
     /// The declarations and the `contains` relationships between them, by [`STAGE_DECLARATIONS`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
@@ -74,6 +78,7 @@ impl<'c> Api<'c> {
             cx,
             absent: None,
             documentation: None,
+            imported: None,
             entities: Vec::new(),
             relationships: Vec::new(),
             metadata: Map::new(),
@@ -121,13 +126,20 @@ impl<'c> Api<'c> {
         }
         self.documentation = Some(match rustdoc_json {
             Some(_) => Documentation {
-                document: read_json(root, declared)?,
+                document: read_json(root, declared).map_err(|error| {
+                    failure::failing(
+                        "The rustdoc JSON file doesn't read as JSON: generate it again with rustdoc's JSON output",
+                        Some(declared),
+                        error,
+                    )
+                })?,
                 dependencies: Vec::new(),
                 limitations: BTreeSet::new(),
                 base: ".".to_owned(),
             },
             None => rustdoc(cx, build)?,
         });
+        self.imported = rustdoc_json.map(str::to_owned);
         Ok(())
     }
 
@@ -137,7 +149,15 @@ impl<'c> Api<'c> {
         let Some(documentation) = &self.documentation else {
             return Ok(());
         };
-        let converted = convert(&documentation.document, &documentation.dependencies, &documentation.base)?;
+        // An imported file is where its problem is.
+        let imported = self.imported.as_deref();
+        let converted = convert(&documentation.document, &documentation.dependencies, &documentation.base).map_err(|error| {
+            failure::failing(
+                "The rustdoc JSON isn't rustdoc's output as this extractor reads it: generate it again with rustdoc's JSON output",
+                imported,
+                error,
+            )
+        })?;
         let mut extraction = converted.extraction;
         if !documentation.limitations.is_empty() {
             let mut limitations = documentation.limitations.clone();
@@ -220,9 +240,10 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`; an extension's is
+/// `main(|options| defaults(options)…)` with stages of its own.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// A crate's rustdoc JSON, the JSON of the crates its re-exports read from
@@ -238,7 +259,10 @@ pub struct Documentation {
 /// Whether a `Cargo.toml` in the revision names package `name` in its `[package]` table.
 fn declares_package(cx: &Context, name: &str) -> Result<bool> {
     for file in cx.files()?.iter().filter(|file| file.rsplit('/').next() == Some("Cargo.toml")) {
-        if package_name(&cx.read_source(file)?).as_deref() == Some(name) {
+        let manifest = cx
+            .read_source(file)
+            .map_err(|error| failure::failing("A Cargo.toml can't be read: save it as UTF-8, at most 32 MiB", Some(file), error))?;
+        if package_name(&manifest).as_deref() == Some(name) {
             return Ok(true);
         }
     }
@@ -273,7 +297,7 @@ pub fn rustdoc(cx: &Context, build: &Build) -> Result<Documentation> {
     options::check_build(build)?;
     let root = cx.root();
     let manifest_input = build.manifest_path.as_str();
-    let manifest = path(root, manifest_input, false, false)?;
+    let manifest = path(root, manifest_input, false, false).map_err(|error| options::invalid("manifestPath", &error))?;
     let scratch = Scratch::temporary("rustdoc")?;
     let mut switches = Vec::new();
     for (on, flag) in [
@@ -314,23 +338,33 @@ pub fn rustdoc(cx: &Context, build: &Build) -> Result<Documentation> {
     cargo.rustdoc(cargo.package.as_deref(), cargo.selection(false)).map_err(|error| {
         let detail = format!("{error:#}");
         if detail.contains("is not installed") && detail.contains("toolchain") {
-            error.context(MISSING)
+            failure::failing(MISSING, None, error)
         } else if detail.contains("only accepted on the nightly") || detail.contains("unstable-options") {
-            error.context(NIGHTLY)
+            failure::failing(NIGHTLY, None, error)
         } else {
             error
         }
     })?;
     let documents: Vec<_> = fs::read_dir(scratch.0.join("doc"))
-        .context("`cargo rustdoc` wrote no documentation")?
+        .context("`cargo rustdoc` wrote no documentation")
+        .map_err(|error| {
+            failure::failing(
+                "cargo rustdoc wrote no documentation: check that the package has a library, and select it with inputs.package",
+                None,
+                error,
+            )
+        })?
         .filter_map(|entry| entry.ok().map(|entry| entry.path()))
         .filter(|file| file.extension().is_some_and(|extension| extension == "json"))
         .collect();
     let [document] = documents.as_slice() else {
-        bail!(
-            "`cargo rustdoc` wrote {} JSON documents; select one library with `inputs.package`",
-            documents.len()
-        );
+        return Err(fail(
+            "cargo rustdoc documented more than one library: select one with inputs.package",
+            Some(Diagnostic::new(format!(
+                "`cargo rustdoc` wrote {} JSON documents; select one library with `inputs.package`",
+                documents.len()
+            ))),
+        ));
     };
     let document = read_rustdoc(document)?;
     let argv = vec![

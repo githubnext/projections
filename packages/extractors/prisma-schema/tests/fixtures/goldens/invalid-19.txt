@@ -1,1 +1,1 @@
-Invalid Prisma schema at schema.prisma:3: relation field A.b references unknown field missing
+The Prisma schema isn't valid: fix the declaration the first error names. First: schema.prisma:3: relation field A.b references unknown field missing

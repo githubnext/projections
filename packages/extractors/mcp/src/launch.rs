@@ -1,6 +1,7 @@
 //! How the server starts: the command the definition names (`inputs.command`), or the stdio server an MCP client
 //! configuration in the repository names (`inputs.configuration`), the way a person's editor starts it.
 
+use crate::failure::failing;
 use crate::options::{self, Server};
 use anyhow::{Context as _, Result, bail, ensure};
 use projections_extractor_sdk::{Context, array, object, parse_json, text};
@@ -53,13 +54,22 @@ fn is_relative_path(program: &str) -> bool {
 /// or the server was removed, so there is nothing to start and the extraction is absent ([`Context::subject_exists`]).
 /// No server fails, as a definition that names none does.
 pub fn read_launch(cx: &Context, server: Option<&Server>) -> Result<Option<Launch>> {
-    let Some(server) = server else { bail!(options::NO_SERVER) };
+    let Some(server) = server else {
+        return Err(options::no_server());
+    };
     let path = options::checked(server)?;
     match server {
         Server::Command { argv, .. } => {
             let mut named = json!({"command": argv});
             if !path.is_empty() {
-                if !cx.subject_exists(&path)? {
+                let exists = cx.subject_exists(&path).map_err(|error| {
+                    failing(
+                        "inputs.directory is outside the projection: name a directory in its project and scope",
+                        None,
+                        error,
+                    )
+                })?;
+                if !exists {
                     return Ok(None);
                 }
                 named["directory"] = json!(path);
@@ -73,7 +83,14 @@ pub fn read_launch(cx: &Context, server: Option<&Server>) -> Result<Option<Launc
             }))
         }
         Server::Configuration { file, server } => {
-            if !cx.subject_exists(&path)? {
+            let exists = cx.subject_exists(&path).map_err(|error| {
+                failing(
+                    "inputs.configuration.file is outside the projection: name a file in its project and scope",
+                    None,
+                    error,
+                )
+            })?;
+            if !exists {
                 return Ok(None);
             }
             from_configuration(cx, file, server).map(Some)
@@ -89,25 +106,49 @@ pub fn from_configuration(cx: &Context, file: &str, server: &str) -> Result<Laun
         file: file.to_owned(),
         server: server.to_owned(),
     })?;
-    let source = cx
-        .read_source(&file)
-        .with_context(|| format!("Cannot read the MCP configuration {file}"))?;
-    let configuration = parse_jsonc(&source).with_context(|| format!("{file} isn't a valid MCP configuration"))?;
-    let entry = server_entry(&configuration, server).with_context(|| file.clone())?;
+    let source = cx.read_source(&file).map_err(|error| {
+        failing(
+            "The MCP configuration can't be read: make inputs.configuration.file a regular text file",
+            Some(&file),
+            error,
+        )
+    })?;
+    let configuration = parse_jsonc(&source).map_err(|error| {
+        failing(
+            "The MCP configuration doesn't parse as JSON with comments: fix it",
+            Some(&file),
+            error,
+        )
+    })?;
+    let entry = server_entry(&configuration, server).map_err(|error| {
+        failing(
+            "The MCP configuration doesn't list inputs.configuration.server as a server this extractor can start: fix the entry, or name another",
+            Some(&file),
+            error,
+        )
+    })?;
     let variables = Variables {
         root: cx.root(),
         granted: cx.environment(&cx.granted()?),
-        file: &file,
     };
-    let program = variables.resolve(entry.command)?;
+    let resolve = |value: &str| {
+        variables.resolve(value).map_err(|error| {
+            failing(
+                "The MCP configuration uses a variable this extractor can't resolve: grant it in execution.environment, or write its value in the configuration",
+                Some(&file),
+                error,
+            )
+        })
+    };
+    let program = resolve(entry.command)?;
     let arguments = entry
         .arguments
         .iter()
-        .map(|argument| variables.resolve(argument))
+        .map(|argument| resolve(argument))
         .collect::<Result<Vec<_>>>()?;
     let directory = match entry.directory {
         Some(directory) => {
-            let resolved = PathBuf::from(variables.resolve(directory)?);
+            let resolved = PathBuf::from(resolve(directory)?);
             if resolved.is_absolute() {
                 resolved
             } else {
@@ -119,7 +160,7 @@ pub fn from_configuration(cx: &Context, file: &str, server: &str) -> Result<Laun
     let environment = entry
         .environment
         .iter()
-        .map(|(name, value)| Ok((name.clone(), variables.resolve(value)?)))
+        .map(|(name, value)| Ok((name.clone(), resolve(value)?)))
         .collect::<Result<BTreeMap<_, _>>>()?;
     Ok(Launch {
         program,
@@ -208,7 +249,6 @@ pub fn stdio_entry(entry: &Value) -> Result<ServerEntry<'_>> {
 struct Variables<'a> {
     root: &'a Path,
     granted: BTreeMap<String, String>,
-    file: &'a str,
 }
 
 impl Variables<'_> {
@@ -221,9 +261,7 @@ impl Variables<'_> {
         while let Some(start) = rest.find("${") {
             resolved.push_str(&rest[..start]);
             let after = &rest[start + 2..];
-            let end = after
-                .find('}')
-                .with_context(|| format!("{}: {value:?} has an unclosed ${{", self.file))?;
+            let end = after.find('}').with_context(|| format!("{value:?} has an unclosed ${{"))?;
             resolved.push_str(&self.variable(&after[..end])?);
             rest = &after[end + 1..];
         }
@@ -253,16 +291,12 @@ impl Variables<'_> {
         let is_name = !variable.is_empty() && variable.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
         ensure!(
             is_name,
-            "{}: ${{{name}}} can't be resolved without a person (mcp-server resolves ${{workspaceFolder}} and environment variables)",
-            self.file
+            "${{{name}}} can't be resolved without a person (mcp-server resolves ${{workspaceFolder}} and environment variables)"
         );
         match (self.granted.get(variable), fallback) {
             (Some(value), _) => Ok(value.clone()),
             (None, Some(fallback)) => Ok(fallback.to_owned()),
-            (None, None) => bail!(
-                "{}: the server reads ${{{name}}}; grant {variable} in the definition's execution.environment",
-                self.file
-            ),
+            (None, None) => bail!("the server reads ${{{name}}}; grant {variable} in the definition's execution.environment"),
         }
     }
 }
@@ -379,7 +413,6 @@ mod tests {
         let variables = Variables {
             root: Path::new("/work/notes"),
             granted: BTreeMap::from([("TOKEN".to_owned(), "t".to_owned())]),
-            file: ".mcp.json",
         };
         assert_eq!(
             variables.resolve("${workspaceFolder}/server.mjs").unwrap(),

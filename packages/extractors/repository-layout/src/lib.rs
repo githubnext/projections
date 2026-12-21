@@ -24,14 +24,15 @@
 //! }
 //! ```
 
+mod failure;
 mod options;
 mod pipeline;
 
 pub use options::{Options, options, selects};
 pub use pipeline::{Layouts, Pipeline, STAGE_FILES, STAGE_LINES, STAGE_TREE, Stage, defaults, files, lines, tree};
 
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, basename, extraction, parent, relative_path};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, basename, extraction, fail, parent, relative_path};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -189,7 +190,9 @@ impl<'c> Layout<'c> {
     /// [`STAGE_FILES`] can, to fail before any file is read, though then the limit wins over an error a file before it
     /// would meet.
     pub fn check_file_limit(&self, limit: usize) -> Result<()> {
-        ensure!(self.files.len() < limit, too_many(limit));
+        if self.files.len() >= limit {
+            return Err(too_many(limit));
+        }
         Ok(())
     }
 
@@ -211,8 +214,12 @@ impl<'c> Layout<'c> {
                 match self.cx.read_bytes(&file.path, MAX_LINE_BYTES) {
                     Ok(bytes) => file.lines = line_count(&bytes),
                     Err(error) => {
+                        self.stopped = Some(failure::failing(
+                            "A file's lines can't be read: leave it out with inputs.exclude, or set inputs.lines to false",
+                            Some(&file.path),
+                            error,
+                        ));
                         self.files.truncate(index);
-                        self.stopped = Some(error);
                         break;
                     }
                 }
@@ -237,11 +244,15 @@ impl<'c> Layout<'c> {
         let mut directories = BTreeSet::from([ROOT.to_owned()]);
         for (index, file) in self.files.iter().enumerate() {
             if let Some(stopped) = self.lines_stopped {
-                ensure!(
-                    index < stopped.files,
-                    "{STAGE_LINES} stopped counting lines at its entity limit ({}), but {STAGE_TREE} draws more files: make both stages with the same limit",
-                    stopped.limit
-                );
+                if index >= stopped.files {
+                    return Err(fail(
+                        format!(
+                            "{STAGE_LINES} stopped counting lines at its entity limit ({}), but {STAGE_TREE} draws more files: make both stages with the same limit",
+                            stopped.limit
+                        ),
+                        None,
+                    ));
+                }
             }
             let path = &file.path;
             let p = parent(path);
@@ -258,7 +269,9 @@ impl<'c> Layout<'c> {
                 "label":basename(path),"data":data,"evidence":[{"kind":"file","source":path}]}));
             self.relationships
                 .push(json!({"id":format!("{CONTAINS}:{}", file_id(path)),"from":directory_id(p),"to":file_id(path),"kind":CONTAINS}));
-            ensure!(self.entities.len() <= limit, too_many(limit));
+            if self.entities.len() > limit {
+                return Err(too_many(limit));
+            }
         }
         self.stopped.take().map_or(Ok(()), Err)
     }
@@ -300,9 +313,12 @@ fn add_directory(directory: &str, directories: &mut BTreeSet<String>, entities: 
 }
 
 /// The failure of a map with more entities than `limit`.
-fn too_many(limit: usize) -> String {
-    format!(
-        "{EXTRACTOR} found more than {limit} files and folders, the projection's entity limit: narrow it with inputs.include or inputs.exclude globs, or raise execution.maxEntities (up to 250000)"
+fn too_many(limit: usize) -> anyhow::Error {
+    fail(
+        format!(
+            "The repository has more than {limit} files and folders, the projection's entity limit: narrow it with inputs.include or inputs.exclude globs, or raise execution.maxEntities (up to 250000)"
+        ),
+        None,
     )
 }
 
@@ -325,9 +341,10 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`; an extension's is
+/// `main(|options| defaults(options)…)` with stages of its own.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

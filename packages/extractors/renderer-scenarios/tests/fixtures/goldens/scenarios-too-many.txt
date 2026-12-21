@@ -1,1 +1,1 @@
-a/scenarios.json has more than 1000 scenarios
+A scenarios document lists more than 1000 scenarios: split them between documents. First: a/scenarios.json: The document lists 1001 scenarios

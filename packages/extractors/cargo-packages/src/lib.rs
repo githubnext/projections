@@ -25,6 +25,7 @@
 //! ```
 
 mod constants;
+mod failure;
 mod model;
 mod options;
 mod pipeline;
@@ -98,9 +99,17 @@ impl<'c> Dependencies<'c> {
         }
         self.limitations.push(RESOLVE.to_owned());
         match metadata {
-            Metadata::Imported(path) => self.metadata = read_json(cx.root(), path)?,
+            Metadata::Imported(path) => {
+                self.metadata = read_json(cx.root(), path).map_err(|error| {
+                    failure::failing(
+                        "The cargo metadata file doesn't read as JSON: export it again with cargo metadata --format-version 1",
+                        Some(path),
+                        error,
+                    )
+                })?;
+            }
             Metadata::Resolved { manifest, cargo } => {
-                let manifest = path(cx.root(), manifest, false, false)?;
+                let manifest = path(cx.root(), manifest, false, false).map_err(|error| options::invalid("manifestPath", &error))?;
                 let (metadata, limitation) = resolve(cx, &manifest, cargo)?;
                 self.metadata = metadata;
                 self.limitations.extend(limitation);
@@ -112,7 +121,13 @@ impl<'c> Dependencies<'c> {
     /// The packages stage: the metadata's packages and dependencies ([`model`]).
     pub fn read_packages(&mut self) -> Result<()> {
         if self.present {
-            let Model { packages, dependencies } = model(&self.metadata)?;
+            let Model { packages, dependencies } = model(&self.metadata).map_err(|error| {
+                failure::failing(
+                    "The cargo metadata isn't cargo metadata's output as this extractor reads it: export it again with cargo metadata --format-version 1",
+                    None,
+                    error,
+                )
+            })?;
             (self.packages, self.dependencies) = (packages, dependencies);
         }
         Ok(())
@@ -184,7 +199,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

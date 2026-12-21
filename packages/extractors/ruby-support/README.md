@@ -32,7 +32,8 @@ It doesn't evaluate Ruby. Operators, assignments, method definitions, `case`,
 loops and anything else it doesn't model are kept as text (`Kind::Other`,
 `Stmt::Other`) with their line, so each reader can say what it didn't interpret
 rather than guess. Only unbalanced source (an unterminated string or heredoc, a
-block never closed, a stray `end`) is an error, naming the file and line.
+block never closed, a stray `end`) is an error, a `SyntaxError` naming the file
+and line.
 
 ## Inflections
 

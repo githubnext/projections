@@ -63,7 +63,7 @@ struct Lexer<'a> {
 
 impl Lexer<'_> {
     fn error(&self, line: usize, message: impl std::fmt::Display) -> anyhow::Error {
-        anyhow::anyhow!("Invalid Prisma schema at {}:{line}: {message}", self.path)
+        super::unparsed(self.path, line, message)
     }
 
     fn push(&mut self, token: Token, width: usize) {

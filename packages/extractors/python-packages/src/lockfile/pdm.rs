@@ -4,10 +4,10 @@
 //! package's extras. The project isn't locked: what it declares comes from
 //! `pyproject.toml`.
 
-use super::toml;
+use super::{toml, unsupported};
 use crate::model::{Dependency, Locked, Lockfile};
 use crate::requirement::{self, normalize};
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Context as _, Result};
 use projections_extractor_sdk::redaction::url_without_credentials;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -15,10 +15,10 @@ use std::collections::BTreeMap;
 pub fn parse(path: &str, text: &str) -> Result<Lockfile> {
     let document = toml(text, path)?;
     let version = &document["metadata"]["lock_version"];
-    ensure!(
-        version.as_str().is_some_and(|v| v.starts_with("4.")),
-        "{path}: unsupported pdm.lock lock_version {version}; expected 4.x"
-    );
+    if !version.as_str().is_some_and(|v| v.starts_with("4.")) {
+        let problem = format!("unsupported pdm.lock lock_version {version}; expected 4.x");
+        return Err(unsupported("pdm", path, problem));
+    }
     let mut lockfile = Lockfile {
         path: path.to_owned(),
         version: Some(version.clone()),

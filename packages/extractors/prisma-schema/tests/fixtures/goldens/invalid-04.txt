@@ -1,1 +1,1 @@
-Invalid Prisma schema at schema.prisma:2: attribute @map is repeated
+The Prisma schema isn't valid: fix the declaration the first error names. First: schema.prisma:2: attribute @map is repeated

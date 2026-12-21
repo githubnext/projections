@@ -75,7 +75,8 @@ pub fn targets(cx: &Context, projects: &[Project], options: &Options) -> Result<
                         missing.push(file);
                         continue;
                     }
-                    let (found, reason) = imports(&cx.read_source(&file)?);
+                    let summary = "A Swift source can't be read: save it as UTF-8, at most 32 MiB, or set inputs.imports to false";
+                    let (found, reason) = imports(&crate::read(cx, &file, summary)?);
                     imported.extend(found);
                     if let Some(reason) = reason {
                         unread.push(json!({"file": file, "reason": reason}));

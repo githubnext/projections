@@ -210,6 +210,33 @@ test('the definition seeds the controls a renderer declares, once, with notices 
   assert.equal(snapshot().controlValues.zoom, false)
 })
 
+test("what a renderer doesn't offer is said once it has drawn, not from the controls it declares while it loads", () => {
+  const zoom = {id: 'zoom', type: 'toggle', label: 'Zoom', default: false}
+  const colorBy = {
+    id: 'colorBy',
+    type: 'choice',
+    label: 'Color by',
+    default: 'none',
+    choices: [
+      {value: 'none', label: 'None'},
+      {value: 'kind', label: 'Kind'},
+    ],
+  }
+  const {snapshot} = started({presentation: {rendererOptions: {zoom: true, colorBy: 'kind', missing: 1}}})
+  // As it connects, the renderer declares only its static controls; once it has the document, the document's too.
+  report(snapshot, ready({status: 'loading', controls: [zoom]}))
+  assert.equal(snapshot().controlValues.zoom, true)
+  assert.deepEqual(snapshot().notices, [])
+  report(snapshot, ready({status: 'loading', controls: [zoom, colorBy]}))
+  assert.equal(snapshot().controlValues.colorBy, 'kind')
+  assert.deepEqual(snapshot().notices, [])
+  // Drawn, it says only what its last declaration lacks.
+  report(snapshot, ready({controls: [zoom, colorBy]}))
+  assert.deepEqual(snapshot().notices, [
+    `The projection definition sets "missing", which the Graph renderer doesn't offer; it was ignored.`,
+  ])
+})
+
 test('graph metrics reach the frame before control declaration and survive changes without becoming controls', () => {
   const metrics = [{field: '/data/lines', unit: 'lines'}]
   const {snapshot} = started({presentation: {rendererOptions: {metrics, zoom: true}}})

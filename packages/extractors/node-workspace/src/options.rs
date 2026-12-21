@@ -2,7 +2,7 @@
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
 use anyhow::Result;
-use projections_extractor_sdk::{input, repository_path, text};
+use projections_extractor_sdk::{Diagnostic, fail, input, repository_path, text};
 use serde_json::{Value, json};
 
 /// The built-in's inputs, the part [`crate::workspace`] takes. The default reads the workspace at the repository's
@@ -27,10 +27,15 @@ impl Default for Options {
 
 /// The built-in's inputs, read from the definition, failing as the built-in does on an invalid one.
 pub fn options(definition: &Value) -> Result<Options> {
-    let root = input(definition, "root", Some("."))?.to_owned();
+    let root = input(definition, "root", Some("."))
+        .map_err(|error| invalid_root(&error))?
+        .to_owned();
     workspace_root(&root)?;
     let package_manager = definition["inputs"].get("packageManager").filter(|value| !value.is_null());
-    let package_manager = package_manager.map(|value| text(value, "inputs.packageManager")).transpose()?;
+    let package_manager = package_manager
+        .map(|value| text(value, "inputs.packageManager"))
+        .transpose()
+        .map_err(|error| invalid_package_manager(&error))?;
     package_manager.map(self::package_manager).transpose()?;
     Ok(Options {
         root,
@@ -41,15 +46,33 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// The package manager `name` names, checked as `inputs.packageManager` is: a nonempty string without NULs. The
 /// workspace stage checks it before anything else, so it fails on every revision as the input does.
 pub(crate) fn package_manager(name: &str) -> Result<&str> {
-    text(&json!(name), "inputs.packageManager")?;
+    text(&json!(name), "inputs.packageManager").map_err(|error| invalid_package_manager(&error))?;
     Ok(name)
+}
+
+/// The failure of an `inputs.packageManager` that isn't a package manager's name, for `error`.
+fn invalid_package_manager(error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.packageManager isn't a package manager: set it to npm, pnpm, yarn or bun",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
 }
 
 /// The workspace directory `root` names, as a repository path (`""` for the repository's root), checked and
 /// normalized as `inputs.root` is.
 pub(crate) fn workspace_root(root: &str) -> Result<String> {
     let value = json!(root);
-    repository_path(text(&value, "inputs.root")?)
+    text(&value, "inputs.root")
+        .and_then(repository_path)
+        .map_err(|error| invalid_root(&error))
+}
+
+/// The failure of an `inputs.root` that doesn't name a directory in the repository, for `error`.
+fn invalid_root(error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.root isn't a directory in the repository: set it to the workspace's directory, relative to the repository's root",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
 }
 
 /// The inputs as `projections doctor` reads them before extracting, leniently: `inputs.root` as written when it's a

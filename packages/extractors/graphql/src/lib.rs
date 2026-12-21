@@ -41,6 +41,7 @@
 mod api;
 mod constants;
 mod declarations;
+mod failure;
 mod lexer;
 mod options;
 mod parser;
@@ -151,22 +152,35 @@ fn sources(cx: &Context, options: &Options) -> Result<Vec<Source>> {
     let include = match &options.paths {
         Some(paths) => {
             for pattern in paths {
-                cx.subject_matches(pattern, files)?;
+                cx.subject_matches(pattern, files).map_err(|error| {
+                    failure::failing(
+                        "inputs.paths names files outside the projection: name files in its project and scope",
+                        None,
+                        error,
+                    )
+                })?;
             }
-            globs(Some(&json!(paths)), "inputs.paths")?
+            globs(Some(&json!(paths)), "inputs.paths").map_err(|error| crate::options::invalid("inputs.paths", error))?
         }
         None => {
             cx.subject_matches_any(&DEFAULT_PATHS, files)?;
             globs(Some(&json!(DEFAULT_PATHS)), "inputs.paths")?
         }
     };
-    let exclude = globs(Some(&json!(options.exclude)), "inputs.exclude")?;
+    let exclude =
+        globs(Some(&json!(options.exclude)), "inputs.exclude").map_err(|error| crate::options::invalid("inputs.exclude", error))?;
     let mut sources = vec![];
     for file in files {
         if include.iter().any(|glob| glob.is_match(file)) && !exclude.iter().any(|glob| glob.is_match(file)) {
             sources.push(Source {
                 file: file.clone(),
-                text: cx.read_source(file)?,
+                text: cx.read_source(file).map_err(|error| {
+                    failure::failing(
+                        "A GraphQL file can't be read: leave it out with inputs.exclude, or make it a regular text file",
+                        Some(file),
+                        error,
+                    )
+                })?,
             });
         }
     }
@@ -190,7 +204,7 @@ pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| collect(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| collect(cx, compose))
 }
 
 #[cfg(test)]

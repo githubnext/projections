@@ -6,6 +6,7 @@
 
 use projections_extractor_kubernetes_resources::{collect, programs, requires_trust};
 use projections_extractor_sdk::testing::{self, Process, golden};
+use projections_extractor_sdk::{Failed, Summaries};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -137,7 +138,11 @@ fn rendered_manifests_are_read_instead_of_the_chart() {
         )
         .is_err()
     );
-    assert!(extract(root.path(), json!({"paths": []})).is_err());
+    let failed = Failed::summarized(&extract(root.path(), json!({"paths": []})).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "inputs.paths isn't a list of globs: set it to the globs of the manifests to read, such as deploy/**/*.yaml"
+    );
 }
 
 /// A chart's repository, and the definition's `helm` input for it.
@@ -401,7 +406,15 @@ fn a_chart_that_renders_invalid_yaml_fails_without_quoting_it() {
     let (root, chart) = shop_chart();
     let invalid = "apiVersion: v1\nkind: Secret\nmetadata: {name: db}\nstringData:\n  password: fixture-password: [x\n";
     let (failed, _) = helm(root.path(), json!({"helm": chart}), true, &[invalid]);
-    let error = format!("{:#}", failed.unwrap_err());
+    let failed = failed.unwrap_err();
+    // Its summary is the built-in's own words, and its first error is located at the chart.
+    let summarized = Failed::summarized(&failed, Summaries::Sdk);
+    assert_eq!(
+        summarized.summary,
+        "The chart renders manifests that aren't valid YAML: fix the chart's templates or values"
+    );
+    assert_eq!(summarized.first.unwrap().path.as_deref(), Some("charts/shop/Chart.yaml"));
+    let error = format!("{failed:#}");
     assert!(error.contains("helm template charts/shop isn't valid YAML"), "{error}");
     assert!(!error.contains("fixture-password"), "{error}");
 }

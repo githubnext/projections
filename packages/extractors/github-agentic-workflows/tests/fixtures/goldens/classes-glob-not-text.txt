@@ -1,1 +1,1 @@
-inputs.classes.guardrail must be an array
+inputs.classes isn't an object of class name to globs: set each class to a glob or a list of globs. First: inputs.classes.guardrail must be an array

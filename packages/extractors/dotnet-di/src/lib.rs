@@ -8,9 +8,9 @@
 //! conventions on top runs it. This crate only describes it and runs its prebuilt
 //! program. Shares the .NET helper in `../dotnet-support`.
 
-use anyhow::{Result, anyhow, ensure};
+use anyhow::Result;
 use projections_extractor_dotnet_support::Contract;
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Trust, fail};
 use serde_json::{Value, json};
 
 pub const ID: &str = "dotnet-di";
@@ -61,19 +61,34 @@ const APP_CONFIGURATION: &str = "appConfiguration";
 /// (`IdentityUrl`, `ConnectionStrings:Catalog`) other than host settings, each a string. Interim, with the bridge
 /// (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
 fn app_configuration(configuration: &Value) -> Result<()> {
-    let entries = configuration
-        .as_object()
-        .ok_or_else(|| anyhow!("inputs.{APP_CONFIGURATION} must be an object of configuration keys and string values"))?;
+    let invalid = |summary: &str, message: String| Err(fail(summary, Some(Diagnostic::new(message))));
+    let Some(entries) = configuration.as_object() else {
+        return invalid(
+            "inputs.appConfiguration isn't an object of configuration keys and string values: set it to one",
+            format!("inputs.{APP_CONFIGURATION} must be an object of configuration keys and string values"),
+        );
+    };
     for (key, value) in entries {
-        ensure!(
-            !key.trim().is_empty() && !key.contains('='),
-            "inputs.{APP_CONFIGURATION} has an empty key or one with `=`: {key:?}"
-        );
-        ensure!(
-            !host_setting(key),
-            "inputs.{APP_CONFIGURATION}.{key} is a host setting, not the application's configuration; use inputs.environment for the environment"
-        );
-        ensure!(value.is_string(), "inputs.{APP_CONFIGURATION}.{key} must be a string");
+        if key.trim().is_empty() || key.contains('=') {
+            return invalid(
+                "inputs.appConfiguration has a key that isn't a configuration key: fix the key the first error names",
+                format!("inputs.{APP_CONFIGURATION} has an empty key or one with `=`: {key:?}"),
+            );
+        }
+        if host_setting(key) {
+            return invalid(
+                "inputs.appConfiguration sets a host setting, not the application's configuration: leave it out, and set the environment with inputs.environment",
+                format!(
+                    "inputs.{APP_CONFIGURATION}.{key} is a host setting, not the application's configuration; use inputs.environment for the environment"
+                ),
+            );
+        }
+        if !value.is_string() {
+            return invalid(
+                "inputs.appConfiguration has a value that isn't a string: fix the entry the first error names",
+                format!("inputs.{APP_CONFIGURATION}.{key} must be a string"),
+            );
+        }
     }
     Ok(())
 }
@@ -148,7 +163,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use projections_extractor_sdk::testing;
+    use projections_extractor_sdk::{Failed, Summaries, testing};
 
     #[test]
     fn app_configuration_is_checked_before_a_snapshot_is_read() {
@@ -160,10 +175,17 @@ mod tests {
         )
         .unwrap();
         let definition = |configuration: Value| json!({"id": "services", "extractor": ID, "inputs": {"snapshot": "di.json", APP_CONFIGURATION: configuration}});
-        let error = format!("{:#}", collect(&testing::context(&root, definition(json!([])))).unwrap_err());
+        let error = collect(&testing::context(&root, definition(json!([])))).unwrap_err();
+        let failed = Failed::summarized(&error, Summaries::Sdk);
         assert_eq!(
-            error,
-            "inputs.appConfiguration must be an object of configuration keys and string values"
+            failed.summary,
+            "inputs.appConfiguration isn't an object of configuration keys and string values: set it to one"
+        );
+        assert_eq!(
+            failed.first,
+            Some(Diagnostic::new(
+                "inputs.appConfiguration must be an object of configuration keys and string values"
+            ))
         );
         let error = format!(
             "{:#}",

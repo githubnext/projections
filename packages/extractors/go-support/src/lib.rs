@@ -9,12 +9,15 @@
 //! `packages` mode reports the loaded packages ([`run_helper`]), is a smoke test
 //! of loading that no built-in runs any more.
 
-use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{Context, Scratch, ToolCommand, input, parse_json, path, repository_path, strings, tool_failure};
+use anyhow::{Context as _, Result, ensure};
+use projections_extractor_sdk::{
+    Context, Diagnostic, Scratch, ToolCommand, fail, input, parse_json, path, repository_path, strings, tool_failure,
+};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
 
+mod failure;
 mod modules;
 mod relevance;
 use modules::runner_cache;
@@ -39,15 +42,23 @@ pub fn requirement(extractor: &str) -> String {
 
 /// `inputs.patterns`: Go package patterns, default `["./..."]`, never flags.
 pub fn patterns(definition: &Value) -> Result<Vec<String>> {
-    let patterns = match definition["inputs"].get("patterns") {
-        Some(v) => strings(v, "inputs.patterns")?,
-        None => vec!["./...".into()],
+    let read = || {
+        let patterns = match definition["inputs"].get("patterns") {
+            Some(v) => strings(v, "inputs.patterns")?,
+            None => vec!["./...".into()],
+        };
+        ensure!(
+            !patterns.is_empty() && !patterns.iter().any(|p| p.starts_with('-')),
+            "inputs.patterns must contain Go package patterns, not command flags"
+        );
+        Ok(patterns)
     };
-    ensure!(
-        !patterns.is_empty() && !patterns.iter().any(|p| p.starts_with('-')),
-        "inputs.patterns must contain Go package patterns, not command flags"
-    );
-    Ok(patterns)
+    read().map_err(|error| {
+        fail(
+            "inputs.patterns isn't a list of Go package patterns: set it to patterns relative to the module, such as ./..., not command flags",
+            Some(Diagnostic::new(format!("{error:#}"))),
+        )
+    })
 }
 
 /// `inputs.module`: the Go module's directory relative to the repository root,
@@ -57,9 +68,20 @@ pub fn module(definition: &Value) -> Result<Option<String>> {
     if definition["inputs"].get("module").is_none_or(Value::is_null) {
         return Ok(None);
     }
-    let module = input(definition, "module", None)?;
-    let module = repository_path(module).context("inputs.module must be a directory inside the repository")?;
+    let module = input(definition, "module", None)
+        .and_then(|module| repository_path(module).context("inputs.module must be a directory inside the repository"))
+        .map_err(invalid_module)?;
     Ok((!module.is_empty()).then_some(module))
+}
+
+/// `error`, of an `inputs.module` that isn't a directory inside the repository (or reaches it through a symlink), as
+/// the Go built-ins report it.
+pub fn invalid_module(error: anyhow::Error) -> anyhow::Error {
+    failure::failing(
+        "inputs.module isn't a directory inside the repository: set it to the Go module's directory, relative to the repository's root",
+        None,
+        error,
+    )
 }
 
 /// Runs the legacy helper's `mode` over `patterns` in the module directory
@@ -72,7 +94,7 @@ pub fn run_helper(cx: &Context, mode: &str, patterns: Vec<String>) -> Result<Val
     let (root, d) = (cx.root(), cx.definition());
     let directory = match module(d)? {
         // Refuses symlinks on the way, so the module stays inside the repository.
-        Some(module) => path(root, &module, false, false)?,
+        Some(module) => path(root, &module, false, false).map_err(invalid_module)?,
         None => root.to_path_buf(),
     };
     let mut args = vec![mode.to_owned(), "-dir".into(), directory.to_string_lossy().into_owned()];
@@ -102,11 +124,16 @@ pub fn run_program(cx: &Context, package: &str, args: Vec<String>, stdin: Option
     // The module's directory, whose go.sum names the versions the runner's module cache is given.
     let directory = match module(d)? {
         // Refuses symlinks on the way, so the module stays inside the repository.
-        Some(module) => path(root, &module, false, false)?,
+        Some(module) => path(root, &module, false, false).map_err(invalid_module)?,
         None => root.to_path_buf(),
     };
     if d["inputs"].get("goHelperPath").is_some() {
-        let executable = input(d, "goHelperPath", None)?;
+        let executable = input(d, "goHelperPath", None).map_err(|error| {
+            fail(
+                "inputs.goHelperPath isn't a program: set it to the prebuilt helper's path, or remove it to run the shipped one with go",
+                Some(Diagnostic::new(format!("{error:#}"))),
+            )
+        })?;
         // A prebuilt helper runs `go` too, so the runner's module cache is seeded for it as well: best effort, since
         // it may run without a `go` to ask where the user's module cache is.
         if runner_cache(cx, "GOMODCACHE") {
@@ -121,10 +148,14 @@ pub fn run_program(cx: &Context, package: &str, args: Vec<String>, stdin: Option
         return reading(cx.tool(executable).args(args).dir(root), stdin).run_json();
     }
     let helper = cx.helper(HELPER_ASSET, Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("sdk-go"))?;
-    ensure!(
-        helper.join("go.mod").is_file() && helper.join(package).is_dir(),
-        "`{extractor}` requires the installed Go SDK module (`go.mod` and `{package}`)"
-    );
+    if !helper.join("go.mod").is_file() || !helper.join(package).is_dir() {
+        return Err(fail(
+            "This installation of Projections lacks the Go SDK module the extractor runs: install Projections again",
+            Some(Diagnostic::new(format!(
+                "`{extractor}` requires the installed Go SDK module (`go.mod` and `{package}`)"
+            ))),
+        ));
+    }
     let scratch = Scratch::temporary("go")?;
     let executable = go_executable(d, root)?;
     // Go builds in `go-build*` directories under GOTMPDIR (default: the system's
@@ -142,18 +173,24 @@ pub fn run_program(cx: &Context, package: &str, args: Vec<String>, stdin: Option
         .purpose("Checking the Go toolchain's version")
         .run()
         .map(|output| output.stdout)
-        .context(requirement.clone())?;
+        .map_err(|error| failure::failing(&no_go(), None, error.context(requirement.clone())))?;
     if go_version(&output).is_some_and(|found| found < MINIMUM_GO) {
-        bail!("{requirement}; found {}", output.trim());
+        return Err(fail(
+            no_go(),
+            Some(Diagnostic::new(format!("{requirement}; found {}", output.trim()))),
+        ));
     }
     if !env.contains_key("GOMODCACHE") {
-        let cache = user_setting(cx, &helper, &executable, &env, "GOMODCACHE")?;
-        ensure!(
-            cache.is_some(),
-            "Cannot determine the Go module cache from `go env GOMODCACHE`. \
-             Set GOMODCACHE (or HOME/GOPATH) and grant it through execution.environment"
-        );
-        env.insert("GOMODCACHE".into(), cache.unwrap());
+        let Some(cache) = user_setting(cx, &helper, &executable, &env, "GOMODCACHE")? else {
+            return Err(fail(
+                "Go doesn't say where its module cache is: set GOMODCACHE, or HOME or GOPATH, and grant it through execution.environment",
+                Some(Diagnostic::new(
+                    "Cannot determine the Go module cache from `go env GOMODCACHE`. \
+                     Set GOMODCACHE (or HOME/GOPATH) and grant it through execution.environment",
+                )),
+            ));
+        };
+        env.insert("GOMODCACHE".into(), cache);
     }
     // The runner's module cache is given what the user's own holds, so nothing they
     // already downloaded is fetched again.
@@ -175,6 +212,14 @@ pub fn run_program(cx: &Context, package: &str, args: Vec<String>, stdin: Option
     run_go(cx, reading(command, stdin), &executable, env)
 }
 
+/// The failure's summary when no Go new enough to build the Go SDK module runs.
+fn no_go() -> String {
+    format!(
+        "Go {}.{} or newer isn't installed: install it on PATH, or name its go executable in inputs.goPath",
+        MINIMUM_GO.0, MINIMUM_GO.1
+    )
+}
+
 /// `command`, reading `stdin` when there is one.
 fn reading<'cx>(command: ToolCommand<'cx>, stdin: Option<&str>) -> ToolCommand<'cx> {
     match stdin {
@@ -185,11 +230,19 @@ fn reading<'cx>(command: ToolCommand<'cx>, stdin: Option<&str>) -> ToolCommand<'
 
 /// The Go executable `inputs.goPath` names (default `go`), a relative path resolved in the repository.
 fn go_executable(d: &Value, root: &Path) -> Result<String> {
-    let executable = input(d, "goPath", Some("go"))?;
-    Ok(if executable.contains(['/', '\\']) && !Path::new(executable).is_absolute() {
-        path(root, executable, false, false)?.to_string_lossy().into_owned()
-    } else {
-        executable.to_owned()
+    let resolve = || -> Result<String> {
+        let executable = input(d, "goPath", Some("go"))?;
+        Ok(if executable.contains(['/', '\\']) && !Path::new(executable).is_absolute() {
+            path(root, executable, false, false)?.to_string_lossy().into_owned()
+        } else {
+            executable.to_owned()
+        })
+    };
+    resolve().map_err(|error| {
+        fail(
+            "inputs.goPath isn't a Go executable: set it to go's name, or its path, absolute or relative to the repository",
+            Some(Diagnostic::new(format!("{error:#}"))),
+        )
     })
 }
 
@@ -222,7 +275,11 @@ fn run_go(cx: &Context, command: ToolCommand<'_>, executable: &str, env: BTreeMa
         .skip_trust_check()
         .run_reporting()
         .map_err(|error| match toolchain_advice(&format!("{error:#}")) {
-            Some(advice) => error.context(advice),
+            Some(advice) => failure::failing(
+                "The module needs a newer Go than the one that ran: install it on PATH or name it in inputs.goPath, or grant GOTOOLCHAIN=auto through execution.environment",
+                None,
+                error.context(advice),
+            ),
             None => tool_failure(executable, error),
         })?;
     parse_json(&output.stdout).context("Extractor tool did not produce valid JSON")

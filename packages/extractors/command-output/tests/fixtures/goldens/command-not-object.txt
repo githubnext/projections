@@ -1,1 +1,1 @@
-inputs.commands[0] must be an object
+inputs.commands[0] isn't a command: set it to an object with an id, a label and a command. First: inputs.commands[0] must be an object

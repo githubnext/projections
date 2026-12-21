@@ -4,9 +4,10 @@
 //! value given by hand is checked as its input is.
 
 use crate::constants::WITHOUT_SERVICES;
+use crate::failure::failing;
 use crate::toolchain::{Build, detect};
-use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{Context, input, object, path, strings, text};
+use anyhow::{Context as _, Result, anyhow};
+use projections_extractor_sdk::{Context, Diagnostic, fail, input, object, path, strings, text};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -125,34 +126,43 @@ pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     if inputs.get("snapshot").is_some() {
         return Ok(Options {
-            snapshot: Some(input(definition, "snapshot", None)?.to_owned()),
+            snapshot: Some(
+                input(definition, "snapshot", None)
+                    .map_err(|error| failing(SNAPSHOT, None, error))?
+                    .to_owned(),
+            ),
             ..Options::default()
         });
     }
-    let project = input(definition, "project", Some("."))?.to_owned();
+    let project = input(definition, "project", Some("."))
+        .map_err(|error| failing(PROJECT, None, error))?
+        .to_owned();
     let build = match inputs.get("build") {
         None => None,
-        Some(_) => Some(build(input(definition, "build", None)?)?),
+        Some(_) => Some(
+            input(definition, "build", None)
+                .and_then(build)
+                .map_err(|error| failing(BUILD, None, error))?,
+        ),
     };
-    let include = match input(definition, "include", Some("application"))? {
-        "application" => Include::Application,
-        "all" => Include::All,
-        _ => bail!("inputs.include must be application or all"),
+    let include = match input(definition, "include", Some("application")) {
+        Ok("application") => Include::Application,
+        Ok("all") => Include::All,
+        Ok(_) => return Err(failing(INCLUDE, None, anyhow!("inputs.include must be application or all"))),
+        Err(error) => return Err(failing(INCLUDE, None, error)),
     };
     let mut properties = BTreeMap::new();
     if let Some(value) = inputs.get("properties") {
-        for (name, value) in object(value, "inputs.properties")? {
-            let value = value
-                .as_str()
-                .with_context(|| format!("inputs.properties.{name} must be a string"))?;
-            check_property(name, value)?;
-            properties.insert(name.clone(), value.to_owned());
-        }
+        read_properties(value, &mut properties).map_err(invalid_properties)?;
     }
-    let profiles = inputs.get("profiles").map(|value| strings(value, "inputs.profiles")).transpose()?;
+    let profiles = inputs
+        .get("profiles")
+        .map(|value| strings(value, "inputs.profiles"))
+        .transpose()
+        .map_err(invalid_profiles)?;
     let main_class = match inputs.get("mainClass") {
         None => None,
-        Some(_) => Some(input(definition, "mainClass", None)?.to_owned()),
+        Some(_) => Some(input(definition, "mainClass", None).map_err(invalid_main_class)?.to_owned()),
     };
     Ok(Options {
         snapshot: None,
@@ -170,26 +180,37 @@ fn build(name: &str) -> Result<Build> {
     match name {
         "gradle" => Ok(Build::Gradle),
         "maven" => Ok(Build::Maven),
-        other => bail!("inputs.build must be gradle or maven, not {other}"),
+        other => Err(anyhow!("inputs.build must be gradle or maven, not {other}")),
     }
+}
+
+/// Each of `inputs.properties` (`value`) into `properties`.
+fn read_properties(value: &Value, properties: &mut BTreeMap<String, String>) -> Result<()> {
+    for (name, value) in object(value, "inputs.properties")? {
+        let value = value
+            .as_str()
+            .with_context(|| format!("inputs.properties.{name} must be a string"))?;
+        check_property(name, value)?;
+        properties.insert(name.clone(), value.to_owned());
+    }
+    Ok(())
 }
 
 /// That the property `name` set to `value` is what `inputs.properties` must map: a property name to a single-line value.
 fn check_property(name: &str, value: &str) -> Result<()> {
-    ensure!(
-        !name.is_empty() && !name.contains(['=', '\n']) && !value.contains('\n'),
-        "inputs.properties must map property names to single-line values"
-    );
+    if name.is_empty() || name.contains(['=', '\n']) || value.contains('\n') {
+        return Err(anyhow!("inputs.properties must map property names to single-line values"));
+    }
     Ok(())
 }
 
 /// That `properties` and `profiles` are what `inputs.properties` and `inputs.profiles` must be.
 pub(crate) fn check_properties(properties: &BTreeMap<String, String>, profiles: Option<&[String]>) -> Result<()> {
     for (name, value) in properties {
-        check_property(name, value)?;
+        check_property(name, value).map_err(invalid_properties)?;
     }
     for profile in profiles.into_iter().flatten() {
-        text(&json!(profile), "inputs.profiles")?;
+        text(&json!(profile), "inputs.profiles").map_err(invalid_profiles)?;
     }
     Ok(())
 }
@@ -212,21 +233,28 @@ impl Application {
     /// The application `options` select in the revision `cx` examines, checked as their inputs are, or none when the
     /// revision doesn't have its project (before it was added).
     pub fn read(cx: &Context, options: &Options) -> Result<Option<Application>> {
-        text(&json!(options.project), "inputs.project")?;
+        text(&json!(options.project), "inputs.project").map_err(|error| failing(PROJECT, None, error))?;
         if let Some(main_class) = &options.main_class {
-            text(&json!(main_class), "inputs.mainClass")?;
+            text(&json!(main_class), "inputs.mainClass").map_err(invalid_main_class)?;
         }
         check_properties(&options.properties, options.profiles.as_deref())?;
         if !cx.subject_exists(&options.project)? {
             return Ok(None);
         }
-        let project = path(cx.root(), &options.project, false, false)?;
-        ensure!(project.is_dir(), "inputs.project must be the application's project directory");
+        let project = path(cx.root(), &options.project, false, false).map_err(|error| failing(PROJECT, None, error))?;
+        if !project.is_dir() {
+            return Err(fail(PROJECT, Some(Diagnostic::new("Not a directory").at(&options.project, None))));
+        }
         let build = match options.build {
             Some(build) => build,
-            None => detect(&project).context(
-                "No Gradle or Maven build was found in the project directory. Set inputs.project to the Spring Boot application's project, or inputs.build",
-            )?,
+            None => detect(&project).ok_or_else(|| {
+                fail(
+                    "No Gradle or Maven build was found in the project directory: set inputs.project to the Spring Boot application's project, or set inputs.build",
+                    Some(Diagnostic::new(
+                        "The project directory has no build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts or pom.xml",
+                    )),
+                )
+            })?,
         };
         Ok(Some(Application {
             project,
@@ -239,10 +267,54 @@ impl Application {
     /// That the application is what [`Application::read`] resolves: its project a directory, its main class and
     /// properties what `inputs.mainClass` and `inputs.properties` must be.
     pub fn check(&self) -> Result<()> {
-        ensure!(self.project.is_dir(), "inputs.project must be the application's project directory");
+        if !self.project.is_dir() {
+            return Err(fail(
+                PROJECT,
+                Some(Diagnostic::new("inputs.project must be the application's project directory")),
+            ));
+        }
         if let Some(main_class) = &self.main_class {
-            text(&json!(main_class), "inputs.mainClass")?;
+            text(&json!(main_class), "inputs.mainClass").map_err(invalid_main_class)?;
         }
         check_properties(&self.properties, None)
     }
+}
+
+/// The summary of an `inputs.snapshot` that isn't a file.
+pub(crate) const SNAPSHOT: &str = "inputs.snapshot isn't a file: set it to the bean snapshot's path, relative to the project";
+
+/// The summary of an `inputs.project` that isn't the application's project directory.
+const PROJECT: &str = "inputs.project isn't a directory in the repository: set it to the Spring Boot application's project directory";
+
+/// The summary of an `inputs.build` that isn't a build.
+const BUILD: &str = "inputs.build isn't a build spring-di runs: set it to gradle or maven";
+
+/// The summary of an `inputs.include` that isn't a selection of beans.
+const INCLUDE: &str = "inputs.include isn't a selection of beans: set it to application or all";
+
+/// The failure of an `inputs.properties` that isn't a map of property names to single-line values, for `error`.
+fn invalid_properties(error: anyhow::Error) -> anyhow::Error {
+    failing(
+        "inputs.properties isn't a map of property names to single-line values: fix the entry the first error names",
+        None,
+        error,
+    )
+}
+
+/// The failure of an `inputs.profiles` that isn't a list of profiles, for `error`.
+fn invalid_profiles(error: anyhow::Error) -> anyhow::Error {
+    failing(
+        "inputs.profiles isn't a list of profiles: set it to the names of the Spring profiles to activate",
+        None,
+        error,
+    )
+}
+
+/// The failure of an `inputs.mainClass` that isn't a class name, for `error`.
+fn invalid_main_class(error: anyhow::Error) -> anyhow::Error {
+    failing(
+        "inputs.mainClass isn't a class name: set it to the application's main class, or leave it out to find it",
+        None,
+        error,
+    )
 }

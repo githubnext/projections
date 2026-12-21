@@ -25,22 +25,21 @@ fn declare<'a>(context: &Context, blocks: &[&'a Block]) -> Result<BTreeMap<&'a s
             _ => "type",
         };
         if let Some(previous) = seen.insert((namespace, &block.name), block.span) {
-            // A second datasource in another file is most likely another schema, discovered with this one.
-            let separate = if namespace == "datasource" && previous.file != block.span.file {
-                "; each is probably its own schema: name the one to read with inputs.schema"
-            } else {
-                ""
-            };
-            return context.fail(
-                block.span,
-                format!(
-                    "{} {} is already defined at {}:{}{separate}",
-                    block.kind.keyword(),
-                    block.name,
-                    context.paths[previous.file],
-                    previous.line
-                ),
+            let message = format!(
+                "{} {} is already defined at {}:{}",
+                block.kind.keyword(),
+                block.name,
+                context.paths[previous.file],
+                previous.line
             );
+            // A second datasource in another file is most likely another schema, discovered with this one.
+            if namespace == "datasource" && previous.file != block.span.file {
+                return Err(projections_extractor_sdk::fail(
+                    "Several Prisma schemas are read as one, each with its own datasource: name the one to read with inputs.schema",
+                    Some(context.at(block.span, message)),
+                ));
+            }
+            return context.fail(block.span, message);
         }
         let entry = match block.kind {
             BlockKind::Model | BlockKind::View => {

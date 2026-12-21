@@ -40,6 +40,7 @@
 //! ```
 
 mod build;
+mod failure;
 mod fields;
 mod lists;
 pub mod migrations;
@@ -59,8 +60,8 @@ pub use pipeline::{
 pub use python::{Call, Expr};
 pub use state::{Field, Item, Model, Op, Opaque, Operation, Operations, Origin, State};
 
-use anyhow::{Result, bail};
-use projections_extractor_sdk::{Context, database_extraction, glob, strings, text};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, database_extraction, fail, glob, strings, text};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -262,13 +263,34 @@ impl<'c> Database<'c> {
         for (directory, modules) in kept {
             let apps_py = format!("{directory}/apps.py");
             let source = match files.binary_search(&apps_py) {
-                Ok(_) => Some(cx.read_source(&apps_py)?),
+                Ok(_) => Some(cx.read_source(&apps_py).map_err(|error| {
+                    failure::failing(
+                        "An app's apps.py can't be read: save it as UTF-8, at most 32 MiB, or leave the app out with inputs.exclude",
+                        Some(&apps_py),
+                        error,
+                    )
+                })?),
                 Err(_) => None,
             };
-            let label = label(&directory, source.as_deref().map(|s| (apps_py.as_str(), s)))?;
+            let label = label(&directory, source.as_deref().map(|s| (apps_py.as_str(), s))).map_err(|error| {
+                failure::in_file(
+                    "An app's apps.py doesn't parse: fix its syntax, or leave the app out with inputs.exclude",
+                    &apps_py,
+                    error,
+                )
+            })?;
             let migrations = modules
                 .into_iter()
-                .map(|path| Ok((path.clone(), cx.read_source(&path)?)))
+                .map(|path| {
+                    let source = cx.read_source(&path).map_err(|error| {
+                        failure::failing(
+                            "A migration can't be read: save it as UTF-8, at most 32 MiB, or leave its app out with inputs.exclude",
+                            Some(&path),
+                            error,
+                        )
+                    })?;
+                    Ok((path, source))
+                })
                 .collect::<Result<Vec<_>>>()?;
             self.apps.push(AppSource {
                 label,
@@ -288,11 +310,13 @@ impl<'c> Database<'c> {
         let mut labels: BTreeMap<&str, &str> = BTreeMap::new();
         for app in &self.apps {
             if let Some(other) = labels.insert(&app.label, &app.directory) {
-                bail!(
-                    "The apps in {other} and {} are both labelled {}; select one with inputs.apps or inputs.exclude",
-                    app.directory,
-                    app.label
-                );
+                return Err(fail(
+                    "Two apps have one label: select one with inputs.apps or inputs.exclude",
+                    Some(Diagnostic::new(format!(
+                        "The apps in {other} and {} are both labelled {}",
+                        app.directory, app.label
+                    ))),
+                ));
             }
         }
         let mut read: Vec<Migration> = Vec::new();
@@ -303,13 +327,26 @@ impl<'c> Database<'c> {
             };
             for (path, source) in &app.migrations {
                 let name = path.rsplit('/').next().unwrap_or(path).trim_end_matches(".py");
-                match migrations::read(&label, name, path, source, &swappable, &mut self.notes)? {
+                let migration = migrations::read(&label, name, path, source, &swappable, &mut self.notes).map_err(|error| {
+                    failure::in_file(
+                        "A migration doesn't parse as the Python this extractor reads: fix it, or leave its app out with inputs.exclude",
+                        path,
+                        error,
+                    )
+                })?;
+                match migration {
                     Some(migration) => read.push(migration),
                     None => self.notes.push(format!("{path} has no Migration class")),
                 }
             }
         }
-        self.migrations = migrations::order(read, &mut self.notes)?;
+        self.migrations = migrations::order(read, &mut self.notes).map_err(|error| {
+            failure::failing(
+                "The migrations' dependencies form a cycle: fix the dependencies of the migrations the first error names",
+                None,
+                error,
+            )
+        })?;
         Ok(())
     }
 
@@ -427,7 +464,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

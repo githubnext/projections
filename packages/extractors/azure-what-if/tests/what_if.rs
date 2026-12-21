@@ -10,6 +10,7 @@
 
 use projections_extractor_azure_what_if::collect;
 use projections_extractor_sdk::testing::{self, Process, golden};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -235,8 +236,16 @@ fn failed_results_and_unknown_change_types_are_errors() {
         let definition = json!({"id":"azure","extractor":"azure-what-if","inputs":{"whatIfJsonPath":file}});
         collect(&Process::new(&root).context(&root, Value::clone(&definition)).with_files(vec![]))
     };
-    let failed = format!("{:#}", run("failed.json").unwrap_err());
-    assert!(failed.contains("Deployment template validation failed"), "{failed}");
+    // What Azure said is the first error, which the shared summary doesn't repeat.
+    let failed = Failed::summarized(&run("failed.json").unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "Azure's what-if failed: fix what the first error says, then run it again"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("What-if failed: Deployment template validation failed"))
+    );
     assert!(format!("{:#}", run("unknown.json").unwrap_err()).contains("Explode"));
     let rest = run("rest.json").unwrap();
     assert_eq!(rest["entities"], json!([]));

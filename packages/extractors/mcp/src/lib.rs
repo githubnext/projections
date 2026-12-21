@@ -27,6 +27,7 @@
 
 pub mod detect;
 mod draw;
+mod failure;
 mod launch;
 mod options;
 mod pipeline;
@@ -130,7 +131,14 @@ impl<'c> Results<'c> {
         environment.extend(launch.environment.clone());
         let argv = launch.argv();
         let mut stdio = Stdio::start(&argv, &launch.directory, &environment, self.cx.max_tool_output(), self.timeouts)
-            .with_context(|| format!("Could not start the MCP server ({})", argv[0]))?;
+            .with_context(|| format!("Could not start the MCP server ({})", argv[0]))
+            .map_err(|error| {
+                failure::failing(
+                    "The MCP server didn't start: install its program, or fix the command that starts it",
+                    None,
+                    error,
+                )
+            })?;
         let listed = list(&mut stdio, env!("CARGO_PKG_VERSION"));
         for line in std::mem::take(&mut stdio.logs) {
             self.cx.diagnose(&line);
@@ -138,7 +146,15 @@ impl<'c> Results<'c> {
         let strays = std::mem::take(&mut stdio.strays);
         let finished = stdio.finish();
         self.cx.diagnose(&finished.stderr);
-        let surface = listed.with_context(|| format!("Could not list the MCP server's surface ({})", argv[0]))?;
+        let surface = listed
+            .with_context(|| format!("Could not list the MCP server's surface ({})", argv[0]))
+            .map_err(|error| {
+                failure::failing(
+                    "The MCP server didn't list its tools, prompts and resources: fix the server, or the command that starts it",
+                    None,
+                    error,
+                )
+            })?;
         if let Some(first) = strays.first() {
             self.cx.warn(Diagnostic::new(format!(
                 "The server wrote {} line(s) to stdout that aren't MCP messages, such as {first:?}; a stdio server writes only messages there",
@@ -322,7 +338,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

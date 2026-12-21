@@ -1,1 +1,1 @@
-inputs.include must be an array
+inputs.include isn't a list of globs: set it to globs of the C# files to read. First: inputs.include must be an array

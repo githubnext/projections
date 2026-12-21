@@ -6,7 +6,7 @@ use projections_extractor_nestjs_routing::{
     Options, applications, controllers_stage, defaults, entities_stage, extract, files, global_prefix, nest_packages, options,
     routes_stage, scan_stage, sources,
 };
-use projections_extractor_sdk::{repository_files, testing};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
@@ -46,6 +46,16 @@ fn the_files_stage_and_select_reject_what_inputs_sources_rejects() {
         let helper = sources::select(&cx, Some(&given)).expect_err(&inputs.to_string());
         assert_eq!(format!("{helper:#}"), format!("{input:#}"), "{inputs}");
     }
+    // Its summary is the built-in's own words; what's wrong with the input is its first error.
+    let failed = Failed::summarized(&options(&json!({"inputs": {"sources": []}})).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "inputs.sources names nothing: name at least one file, folder or glob, or leave it out to find the controllers"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("inputs.sources must name at least one file, folder or glob"))
+    );
 }
 
 #[test]

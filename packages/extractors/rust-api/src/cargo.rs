@@ -67,8 +67,7 @@ impl Cargo<'_> {
             "--output-format".into(),
             "json".into(),
         ]);
-        // A failure's toolchain advice already says what it was doing.
-        self.run(argv, None)
+        self.run(argv, Some("Documenting the crate's public API"))
     }
 
     /// The documented package's feature flags; `qualified` names its features

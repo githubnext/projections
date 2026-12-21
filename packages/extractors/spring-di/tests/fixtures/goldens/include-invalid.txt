@@ -1,1 +1,1 @@
-inputs.include must be application or all
+inputs.include isn't a selection of beans: set it to application or all. First: inputs.include must be application or all

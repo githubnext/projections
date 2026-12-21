@@ -1,1 +1,1 @@
-inputs.commands[0].id must be a stable name
+inputs.commands[0].id isn't a stable name: use up to 100 letters, digits, dots, underscores and dashes, starting with a letter or digit. First: inputs.commands[0].id must be a stable name

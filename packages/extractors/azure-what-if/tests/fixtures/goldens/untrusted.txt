@@ -1,1 +1,1 @@
-azure executes ecosystem tools or repository code; review it and pass --trust.
+Running the Azure CLI's what-if needs trust: review the projection, then pass --trust. First: azure executes ecosystem tools or repository code; review it and pass --trust.

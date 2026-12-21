@@ -1,1 +1,1 @@
-<root>/a/scenarios.json exceeds 33554432 bytes
+A scenarios document can't be read: make it a regular file of at most 32 MiB, or leave it out with inputs.exclude. First: a/scenarios.json: <root>/a/scenarios.json exceeds 33554432 bytes

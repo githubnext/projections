@@ -2,7 +2,7 @@
 //! starts the server where they would.
 
 use projections_extractor_mcp::{Pipeline, Server, entities, extract, from_configuration, launch, list_stage, options, read_launch};
-use projections_extractor_sdk::testing;
+use projections_extractor_sdk::{Failed, Summaries, testing};
 use serde_json::{Value, json};
 use std::fs;
 
@@ -103,4 +103,28 @@ fn from_configuration_reads_the_file_as_inputs_configuration_names_it() {
     for file in ["./.vscode/mcp.json", ".vscode//mcp.json", ".vscode/./mcp.json"] {
         assert_eq!(from_configuration(&cx, file, "notes").unwrap().named, named, "{file}");
     }
+    // What a valid configuration then can't read is summarized as the built-in summarizes it.
+    let missing = Failed::summarized(&from_configuration(&cx, ".mcp.json", "notes").unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        missing.summary,
+        "The MCP configuration can't be read: make inputs.configuration.file a regular text file"
+    );
+    let unknown = Failed::summarized(&from_configuration(&cx, ".vscode/mcp.json", "tasks").unwrap_err(), Summaries::Sdk);
+    assert!(
+        unknown
+            .summary
+            .starts_with("The MCP configuration doesn't list inputs.configuration.server"),
+        "{}",
+        unknown.summary
+    );
+}
+
+#[test]
+fn a_definition_naming_no_server_is_summarized_in_the_built_ins_own_words() {
+    let failed = Failed::summarized(&options(&json!({"inputs": {}})).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "No MCP server is named: set inputs.command to the server's program and arguments, or inputs.configuration to a server an MCP configuration lists"
+    );
+    assert!(failed.first.unwrap().message.contains("inputs.command (the server's argv)"));
 }

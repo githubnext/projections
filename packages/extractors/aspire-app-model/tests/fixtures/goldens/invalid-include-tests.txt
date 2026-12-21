@@ -1,1 +1,1 @@
-inputs.includeTests must be a boolean
+inputs.includeTests isn't a boolean: set it to true or false. First: inputs.includeTests must be a boolean

@@ -1,7 +1,8 @@
 //! The built-in's inputs, read once from the definition ([`options`]) into the typed [`Options`] a composition is built
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
-use anyhow::{Result, ensure};
+use crate::failure::failing;
+use anyhow::{Result, anyhow};
 use projections_extractor_sdk::strings;
 use serde_json::Value;
 
@@ -19,14 +20,26 @@ pub struct Options {
 pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     let given = |name: &str| inputs.get(name).filter(|value| !value.is_null());
-    let paths = given("paths").map(|paths| strings(paths, "inputs.paths")).transpose()?;
-    ensure!(
-        paths.as_ref().is_none_or(|paths| !paths.is_empty()),
-        "inputs.paths must name at least one glob"
-    );
+    let paths = given("paths")
+        .map(|paths| strings(paths, "inputs.paths"))
+        .transpose()
+        .map_err(|error| invalid("inputs.paths", error))?;
+    if paths.as_ref().is_some_and(Vec::is_empty) {
+        return Err(invalid("inputs.paths", anyhow!("inputs.paths must name at least one glob")));
+    }
     let exclude = given("exclude")
         .map(|exclude| strings(exclude, "inputs.exclude"))
-        .transpose()?
+        .transpose()
+        .map_err(|error| invalid("inputs.exclude", error))?
         .unwrap_or_default();
     Ok(Options { paths, exclude })
+}
+
+/// The failure of the input `label` that isn't a list of path patterns, for `error`.
+pub(crate) fn invalid(label: &str, error: anyhow::Error) -> anyhow::Error {
+    failing(
+        &format!("{label} isn't a list of path patterns: set it to an array of globs, such as \"schema/**/*.graphql\""),
+        None,
+        error,
+    )
 }

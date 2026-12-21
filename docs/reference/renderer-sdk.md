@@ -1199,6 +1199,48 @@ motionWindow(step: Pick<ScheduledStep, "radius" | "time"> & Partial<Pick<Schedul
 The part of a step's window in which things move: all of it, less its
 reading lead and tail.
 
+### `NlcstParser`
+
+```ts
+interface NlcstParser
+```
+
+An nlcst parser, such as `new ParseEnglish()` from `parse-english`: its `parse(text)` returns an nlcst tree (a
+`RootNode` of `ParagraphNode`s of `SentenceNode`s, each with its position), as retext's parsers do.
+
+| Member | Signature | Description |
+|---|---|---|
+| `parse` | `parse: (text: string) => unknown` | Parses a passage into an nlcst tree. |
+
+### `NlcstParserClass`
+
+```ts
+type NlcstParserClass = new () => NlcstParser
+```
+
+An nlcst parser's class, such as `ParseEnglish` from `parse-english`, `ParseLatin` or `ParseDutch`.
+
+### `nlcstSplitter`
+
+```ts
+nlcstSplitter(parser: NlcstParser | NlcstParserClass): SentenceSplitter
+```
+
+A `SentenceSplitter` from an nlcst parser: the parsers behind unified's retext (`parse-english`, `parse-latin`,
+`parse-dutch`), each sentence's end a boundary. Pass the parser's class for its defaults, or a parser you configured
+(such as one with its `tokenize*Plugins` changed). The parser is a dependency of your renderer, not the SDK's.
+
+```tsx
+import {ParseEnglish} from 'parse-english'
+
+<PassageDiff before={was} after={now} sentenceSplitter={nlcstSplitter(ParseEnglish)} />
+```
+
+A class is constructed once, with no arguments. The same argument always gives the same splitter, so it can be
+written inline, as above, without `PassageDiff` comparing its passages again on every render. An empty passage isn't
+parsed. Throws a `TypeError` for anything but an nlcst parser or its class, and, when splitting, for a tree that isn't
+nlcst: a `RootNode` of `ParagraphNode`s of `SentenceNode`s, each with `position.end.offset`.
+
 ### `NoChangesSubject`
 
 ```ts
@@ -1306,7 +1348,7 @@ How a passage diff reads: how much context it draws, and where a change becomes 
 |---|---|---|
 | `context` | `context?: number` | Unchanged sentences drawn on each side of a change, for context. Defaults to `passageContextSentences`. |
 | `rewriteShare` | `rewriteShare?: number` | The share of the longer side's words a change must keep (`keptShare`) to read word by word; below it, it is a rewrite. Defaults to `passageRewriteShare`. |
-| `sentenceSplitter` | `sentenceSplitter?: SentenceSplitter` | Splits each passage into sentences in place of `sentenceTokens`' own rules (a `SentenceSplitter`, such as your own import of `parse-english`). Code spans and the space after a sentence keep the SDK's rules either way. |
+| `sentenceSplitter` | `sentenceSplitter?: SentenceSplitter` | Splits each passage into sentences in place of `sentenceTokens`' own rules (a `SentenceSplitter`, such as `nlcstSplitter(ParseEnglish)`). Code spans and the space after a sentence keep the SDK's rules either way. |
 
 ### `PassageDiffResult`
 
@@ -1341,6 +1383,37 @@ type PassagePart = { after: string; before: string; op: "changed"; rewrite: bool
 ```
 
 One part of a passage diff's hunk: unchanged sentences drawn for context, or a change.
+
+### `passageText`
+
+```ts
+passageText(options: PassageDiffOptions): PassageText
+```
+
+`sentenceTokens` and `passageDiff` with a renderer's passage options, such as its `sentenceSplitter`, bound once: for
+a renderer without the kit (a kit renderer passes `mountRenderer` its `sentenceSplitter` instead). Make it once, at
+module level, and use its functions wherever the renderer splits or compares passages:
+
+```ts
+import {ParseEnglish} from 'parse-english'
+
+export const passages = passageText({sentenceSplitter: nlcstSplitter(ParseEnglish)})
+```
+
+Nothing is shared between renderers or kept anywhere else: each `PassageText` holds only the options it was given.
+
+### `PassageText`
+
+```ts
+interface PassageText
+```
+
+`sentenceTokens` and `passageDiff` with a renderer's passage options bound once (`passageText`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `passageDiff` | `passageDiff: (before: string, after: string, options?: PassageDiffOptions) => PassageDiffResult` | Compares two versions of a passage (`passageDiff`) with the bound options; options given here win. |
+| `sentenceTokens` | `sentenceTokens: (text: string) => Array<string>` | Splits a passage into its sentences (`sentenceTokens`) with the bound `sentenceSplitter`, or the SDK's rules. |
 
 ### `phaseProgress`
 
@@ -1800,17 +1873,61 @@ scopeRows(presented: Pick<PresentedChanges, "entities" | "relationships">): Arra
 
 A presented comparison's rows (`presentComparison`) as `changeContext` reads them.
 
+### `segmenterSplitter`
+
+```ts
+segmenterSplitter(segmenter: SentenceSegmenter): SentenceSplitter
+```
+
+A `SentenceSplitter` from a sentence segmenter, such as `new Intl.Segmenter('en', {granularity: 'sentence'})` in the
+passage's locale: each sentence's start a boundary.
+
+```tsx
+const english = new Intl.Segmenter('en', {granularity: 'sentence'})
+
+<PassageDiff before={was} after={now} sentenceSplitter={segmenterSplitter(english)} />
+```
+
+The same segmenter always gives the same splitter. Throws a `TypeError` for a segmenter of anything but sentences
+(its `resolvedOptions().granularity` isn't `sentence`), and, when splitting, for a segment without an `index`.
+
+### `SentenceSegmenter`
+
+```ts
+interface SentenceSegmenter
+```
+
+A sentence segmenter, such as `new Intl.Segmenter('en', {granularity: 'sentence'})`: its `segment(text)` yields each
+sentence with the offset it starts at (`index`), and its `resolvedOptions()` says it segments sentences.
+
+| Member | Signature | Description |
+|---|---|---|
+| `resolvedOptions` | `resolvedOptions: () => { granularity: string }` | What it segments: `sentence` for sentences. |
+| `segment` | `segment: (text: string) => Iterable<{ index: number }>` | The passage's segments, each with the offset it starts at. |
+
 ### `SentenceSplitter`
 
 ```ts
 type SentenceSplitter = (text: string) => Iterable<number>
 ```
 
-Splits a passage into sentences in place of `sentenceTokens`' own rules (`parse-english`, `Intl.Segmenter` or any
-splitter of your own): given the passage, it returns the offsets where one sentence ends and the next starts, as
-string indices (UTF-16 code units), from 0 to the passage's length. The ends of the passage (0 and its length), and
-any offset in the space it starts with, mean nothing, so a list of sentence starts or of sentence ends both work as
-they are, and order and repeats don't matter.
+Splits a passage into sentences in place of `sentenceTokens`' own rules. Make one from the library you use, with no
+code of your own: `nlcstSplitter` for an nlcst parser (the parsers behind unified's retext, such as `parse-english`)
+and `segmenterSplitter` for `Intl.Segmenter`:
+
+```tsx
+import {ParseEnglish} from 'parse-english'
+
+<PassageDiff before={was} after={now} sentenceSplitter={nlcstSplitter(ParseEnglish)} />
+```
+
+To split every passage a kit renderer draws the same way, pass it once, as `mountRenderer`'s `sentenceSplitter`; a
+renderer without the kit binds it once with `passageText`.
+
+For any other library, write the function: given the passage, it returns the offsets where one sentence ends and the
+next starts, as string indices (UTF-16 code units), from 0 to the passage's length. The ends of the passage (0 and its
+length), and any offset in the space it starts with, mean nothing, so a list of sentence starts or of sentence ends
+both work as they are, and order and repeats don't matter.
 
 The splitter marks boundaries rather than returning pieces, so the sentences always spell the passage exactly,
 whitespace included. The SDK then keeps its own rules: a boundary in a run of space moves past it, so each sentence
@@ -1819,28 +1936,6 @@ splitter needn't know about code spans. Line breaks end a sentence only where th
 isn't a whole number from 0 to the passage's length breaks the contract, and `sentenceTokens` throws a `RangeError`
 naming it rather than drawing a passage cut wrongly. Pass the same function each time (one declared once, at module
 level), so `PassageDiff` doesn't compare its passages again on every render.
-
-With `parse-english` (a dependency of your renderer, not the SDK's), each sentence's end offset is a boundary:
-
-```ts
-import {ParseEnglish} from 'parse-english'
-import type {SentenceSplitter} from '@githubnext/projections-sdk/renderer'
-
-const english = new ParseEnglish()
-
-export const englishSentences: SentenceSplitter = function* (text) {
-  for (const paragraph of english.parse(text).children) {
-    if (paragraph.type !== 'ParagraphNode') continue
-    for (const sentence of paragraph.children) {
-      const end = sentence.position?.end.offset
-      if (sentence.type === 'SentenceNode' && end !== undefined) yield end
-    }
-  }
-}
-```
-
-Then `<PassageDiff before={was} after={now} sentenceSplitter={englishSentences} />`. With `Intl.Segmenter`, each
-segment's start is one: `` text => Array.from(segmenter.segment(text), segment => segment.index) ``.
 
 ### `sentenceTokens`
 

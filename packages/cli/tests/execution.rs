@@ -1889,8 +1889,9 @@ fn a_schema_that_exists_but_does_not_parse_fails_without_the_executables_path() 
         .with_cache_base(tempfile::tempdir().unwrap().path());
     let error = runner.show("database", &broken, None).unwrap_err();
     let message = projections_cli::runtime::diagnostic(&error)["message"].as_str().unwrap().to_owned();
-    assert!(message.starts_with("Extractor prisma-schema"), "{message}");
-    assert!(message.contains("schema.prisma"), "{message}");
+    // The built-in's own words, located at the schema, not the parser's message.
+    assert!(message.starts_with("A Prisma schema file doesn't parse"), "{message}");
+    assert!(message.contains("First: packages/api/prisma/schema.prisma:2"), "{message}");
     assert!(!message.contains(env!("CARGO_BIN_EXE_projections")), "{message}");
     assert!(!message.contains("exited with"), "{message}");
     // Once: the message isn't followed by the stderr it came from.

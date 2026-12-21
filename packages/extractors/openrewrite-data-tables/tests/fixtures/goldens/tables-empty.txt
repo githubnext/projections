@@ -1,1 +1,1 @@
-inputs.tables must name at least one directory or .csv file
+inputs.tables isn't a list of tables: set it to the directories or .csv files of OpenRewrite's data tables. First: inputs.tables must name at least one directory or .csv file

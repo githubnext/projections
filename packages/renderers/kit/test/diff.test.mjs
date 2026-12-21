@@ -23,6 +23,7 @@ import {
   listChange,
   listDiff,
   listMembers,
+  nlcstSplitter,
   proseDiff,
   textBreaks,
   textSegments,
@@ -32,7 +33,16 @@ import {
   wrapText,
   sameValue,
 } from '../dist/index.js'
-import {ChangePills, HeldPane, PassageDiff, ProseDiff, SvgValueChange, ValueChange, ValueList} from '../dist/react.js'
+import {
+  ChangePills,
+  HeldPane,
+  PassageDiff,
+  ProseDiff,
+  SentenceSplitterProvider,
+  SvgValueChange,
+  ValueChange,
+  ValueList,
+} from '../dist/react.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
 import {plain} from './markup.mjs'
 
@@ -989,6 +999,34 @@ test('PassageDiff splits its passages with the sentenceSplitter given', () => {
     plain(renderToStaticMarkup(createElement(PassageDiff, {before, after, sentenceSplitter: atTwo, context: 0}))),
     'One stays. Two Removed: goes Added: went. … 1 sentence unchanged …',
   )
+})
+
+/** An nlcst parser's class, as `parse-english`'s `ParseEnglish` is, whose only sentence boundary is before "Three". */
+class ParseAtThree {
+  boundary = 'Three'
+
+  parse(text) {
+    const end = text.indexOf(this.boundary)
+    const sentence = offset => ({type: 'SentenceNode', children: [], position: {end: {offset}}})
+    return {type: 'RootNode', children: [{type: 'ParagraphNode', children: [sentence(end), sentence(text.length)]}]}
+  }
+}
+
+test("PassageDiff takes an nlcst parser's class through nlcstSplitter, its own or its provider's", () => {
+  const before = 'One stays. Two goes. Three stays. Four stays.'
+  const after = 'One stays. Two went. Three stays. Four stays.'
+  const atThree = 'One stays. Two Removed: goes Added: went. … 1 sentence unchanged …'
+  const drawn = element => plain(renderToStaticMarkup(element))
+  const diff = props => createElement(PassageDiff, {before, after, context: 0, ...props})
+  assert.equal(drawn(diff({sentenceSplitter: nlcstSplitter(ParseAtThree)})), atThree)
+  // A provider splits every passage inside it; one without a splitter leaves the one around it.
+  const provided = (splitter, child) => createElement(SentenceSplitterProvider, {splitter}, child)
+  assert.equal(drawn(provided(nlcstSplitter(ParseAtThree), diff({}))), atThree)
+  assert.equal(drawn(provided(nlcstSplitter(ParseAtThree), provided(undefined, diff({})))), atThree)
+  // A component's own splitter wins over its provider's.
+  const everyPeriod = text => Array.from(text.matchAll(/\. /gu), match => match.index + 1)
+  assert.equal(drawn(provided(everyPeriod, diff({sentenceSplitter: nlcstSplitter(ParseAtThree)}))), atThree)
+  assert.notEqual(drawn(provided(everyPeriod, diff({}))), atThree)
 })
 
 /** What `Prose` draws for text with one code span at its end. */

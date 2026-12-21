@@ -528,6 +528,25 @@ The brief S shifting `shift` that fits in `room` along the route: bends of `rout
 largest radius that does; undefined when even bends of half the shift (two quarter turns meeting) don't fit, or the
 shift isn't brief.
 
+### `briefHeldShift`
+
+```ts
+briefHeldShift(room: number): number
+```
+
+The largest sideways shift a brief S with bends of `routeRadius` makes within `room` along the route (`briefShape`):
+any shift once `room` holds two quarter turns.
+
+### `briefMiddle`
+
+```ts
+briefMiddle(shift: number, low: number, high: number, middle: number): number
+```
+
+Where along a band from `low` to `high` a brief S shifting `shift` is centred, given the `middle` a track asks for:
+moved toward the band's centre only as far as keeps room for bends of `routeRadius` either side, so a track never
+tightens its bends. `middle` itself where the band is too short for them anyway, or for a shift that isn't brief.
+
 ### `briefShape`
 
 ```ts

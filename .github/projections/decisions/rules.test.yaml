@@ -434,7 +434,7 @@ cases:
                 'decision': 'Keep it.',
                 'alternatives': [],
                 'rejectedAlternatives': 0,
-                'references': [{'id': '0016', 'file': '.decisions/0016-gone.md'}],
+                'references': [{'id': '0016', 'file': '.decisions/0016-gone.md'}, {'file': '.decisions/016-gone.md'}],
                 'localLinks': [{'link': 'docs/moved.md', 'exists': false}],
               },
           }

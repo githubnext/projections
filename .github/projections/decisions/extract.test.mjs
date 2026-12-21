@@ -172,6 +172,9 @@ test('a Decision keeps its code spans, backticks and all, and its HTML, so a cha
   const decision = body => readRecord('.decisions/0001-a.md', recordText("id: '0001'", `## Decision\n\n${body}\n`), parseYaml).decision
   assert.notEqual(decision('Use `Result<Before>`.'), decision('Use `Result<After>`.'))
   assert.equal(decision('Use `Result<Before>` and <kbd>Ctrl</kbd>.'), 'Use `Result<Before>` and <kbd>Ctrl</kbd>.')
+  // Emphasis and links are simplified only outside code spans, so `__init__` stays itself.
+  assert.equal(decision('Use `__init__`, **not** [it](x.md).'), 'Use `__init__`, not it.')
+  assert.notEqual(decision('Use `__init__`.'), decision('Use `init`.'))
 })
 
 test('a body links to what its links name outside code: inline, with a title, or by a reference definition', () => {
@@ -222,4 +225,9 @@ test('a link is looked up as the repository lists it, and a literal path may nam
     [true, true, true, false],
   )
   assert.deepEqual(byId(entities, 'path:src').data, {glob: 'src', literal: true, exists: true})
+})
+
+test('a body link to a records file whose name starts with no ID is kept, without one, for the rules to report', () => {
+  const record = readRecord('.decisions/0001-a.md', recordText("id: '0001'", `${sections}\nSee [old](001-old.md).\n`), parseYaml)
+  assert.deepEqual(record.references, [{file: '.decisions/001-old.md'}])
 })

@@ -34,7 +34,8 @@ function alternativesOf(value: unknown): Alternative[] {
     if (typeof item !== 'object' || item === null || !('alternative' in item)) return []
     const {alternative} = item
     const reason = 'reason' in item && typeof item.reason === 'string' ? item.reason : undefined
-    return typeof alternative === 'string' ? [{alternative, reason}] : []
+    if (typeof alternative !== 'string') return []
+    return [{alternative, reason}]
   })
 }
 
@@ -63,6 +64,9 @@ export function recordOf(entity: Entity): DecisionRecord {
 
 /** The ID of the path entity for a glob a record governs. */
 export const pathId = (glob: string) => `${PATH_ID_PREFIX}${glob}`
+
+/** The repository file a repository-relative link names: without its fragment or a leading `./`. */
+export const linkedFile = (link: string) => (link.split('#')[0] ?? '').replace(/^(?:\.\/)+/u, '')
 
 /** A rejected alternative as one line of text: the alternative, then its reason. */
 export const alternativeText = (item: Alternative) => (item.reason ? `${item.alternative}: ${item.reason}` : item.alternative)

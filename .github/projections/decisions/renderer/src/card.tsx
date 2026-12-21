@@ -2,30 +2,22 @@ import type {ReactNode} from 'react'
 import {fieldLines, type ChangeClassification, type ComparisonModel} from '@githubnext/projections-sdk/kit'
 import {ownViewChange} from '@githubnext/projections-sdk/renderer'
 import {
-  ChangeStatus,
   EntityCard,
   Fact,
   Facts,
   Identifier,
-  ListChangeMark,
   ProseDiff,
-  RelationshipList,
   ValueChange,
   ValueList,
-  useSelectControl,
+  useHeldPane,
   type ValueItem,
 } from '@githubnext/projections-sdk/kit/react'
-import {CODE_KEYWORD, DRAWN_FIELDS, KIND_WORDS, LABELS, NO_DECISION, PATH_FIELDS, STATUS_WORDS, YES_NO} from './constants.js'
-import {alternativeText, pathId, recordOf, same, type Alternative, type DecisionRecord} from './data.js'
+import {CODE_KEYWORD, DRAWN_FIELDS, KIND_WORDS, LABELS, NO_DECISION, STATUS_WORDS} from './constants.js'
+import {alternativeText, linkedFile, recordOf, type Alternative} from './data.js'
+import {members} from './members.js'
+import {Paths, type GovernedPath} from './paths.js'
 
 type Row = ComparisonModel['entities'][number]
-
-/** A path a card lists: its row in the comparison, if the extraction has one, and whether this card presents it. */
-export interface GovernedPath {
-  row?: Row | undefined
-  /** This card is the one that carries the path's ID (the first drawn record that governs it), selectable on it. */
-  presents: boolean
-}
 
 export interface CardProps {
   row: Row
@@ -35,42 +27,13 @@ export interface CardProps {
   changes: boolean
   /** Every record's title by ID, for the records this one supersedes, is superseded by and links to. */
   titles: ReadonlyMap<string, string>
+  /** Every record's ID by its file, for a link that names a record by its file. */
+  files: ReadonlyMap<string, string>
   /** The paths this record governs, by glob. */
   paths: (glob: string) => GovernedPath
   emphasis: (row: Row) => number
   selectedId: string | null
   onSelect: (id: string) => void
-}
-
-/** One member of a list field as both revisions have it: in both, only one, or (`was`) changed in place. */
-interface Member<T> {
-  key: string
-  value: T
-  change: ChangeClassification
-  was?: T
-}
-
-/**
- * A list field's members as the card shows them: After's (or the one revision's) in order, then those only Before had.
- * Members are matched by `key`; one both have but changed (a reworded alternative) is modified, with its old value.
- */
-function members<T>(
-  was: readonly T[] | undefined,
-  now: readonly T[] | undefined,
-  key: (value: T) => string,
-  comparing: boolean,
-): Member<T>[] {
-  const shown = now ?? was ?? []
-  if (!comparing || !was || !now) return shown.map(value => ({key: key(value), value, change: 'unchanged'}))
-  const before = new Map(was.map(value => [key(value), value]))
-  const after = new Set(now.map(key))
-  const kept = now.map((value): Member<T> => {
-    const old = before.get(key(value))
-    if (old === undefined) return {key: key(value), value, change: 'added'}
-    return same(old, value) ? {key: key(value), value, change: 'unchanged'} : {key: key(value), value, change: 'modified', was: old}
-  })
-  const gone = was.filter(value => !after.has(key(value))).map((value): Member<T> => ({key: key(value), value, change: 'removed'}))
-  return [...kept, ...gone]
 }
 
 const word = (words: Record<string, string>, value: string) => words[value] ?? value
@@ -86,7 +49,8 @@ const keyword = (value: string): ReactNode => (CODE_KEYWORD.test(value) ? <Ident
  * it gained and lost, and the Decision a word diff.
  */
 export function DecisionCard(props: CardProps) {
-  const {row, changes, titles} = props
+  const {row, changes, titles, files} = props
+  const pane = useHeldPane()
   const was = row.before ? recordOf(row.before) : undefined
   const now = row.after ? recordOf(row.after) : undefined
   const shown = now ?? was
@@ -95,7 +59,8 @@ export function DecisionCard(props: CardProps) {
   const scalar = (key: 'status' | 'date' | 'file', words?: Record<string, string>, font?: 'code'): ReactNode => {
     const read = (value: string | undefined) => {
       if (!value) return undefined
-      return words ? word(words, value) : value
+      if (words) return word(words, value)
+      return value
     }
     if (comparing && was[key] !== now[key]) return <ValueChange variant="text" before={read(was[key])} after={read(now[key])} font={font} />
     return read(shown[key])
@@ -109,13 +74,19 @@ export function DecisionCard(props: CardProps) {
       </>
     )
   }
+  // A link names a record by its ID or its file: either shows the record with its title.
+  const link = (value: string): ReactNode => {
+    const id = titles.has(value) ? value : files.get(linkedFile(value))
+    if (id !== undefined && titles.has(id)) return reference(id)
+    return <Identifier>{value}</Identifier>
+  }
   const list = (
     key: 'supersedes' | 'supersededBy' | 'links' | 'keywords',
     label: string,
     render: (value: string) => ReactNode,
     options: {layout: 'inline' | 'stack'; font?: 'code'},
   ) => {
-    const items = members(was?.[key], now?.[key], value => value, comparing)
+    const items = members(was?.[key], now?.[key], value => value, comparing, pane)
     if (!items.length) return null
     const values: ValueItem[] = items.map(item => ({key: item.key, label: render(item.value), change: item.change}))
     return (
@@ -124,7 +95,7 @@ export function DecisionCard(props: CardProps) {
       </Fact>
     )
   }
-  const alternatives = members<Alternative>(was?.alternatives, now?.alternatives, item => item.alternative, comparing)
+  const alternatives = members<Alternative>(was?.alternatives, now?.alternatives, item => item.alternative, comparing, pane)
   const others = comparing ? fieldLines(row).filter(line => !DRAWN_FIELDS.has(line.key)) : []
   const kindWord = word(KIND_WORDS, shown.kind)
   const kind =
@@ -172,10 +143,8 @@ export function DecisionCard(props: CardProps) {
         <Facts>
           {list('supersedes', LABELS.supersedes, reference, {layout: 'stack'})}
           {list('supersededBy', LABELS.supersededBy, reference, {layout: 'stack'})}
-          {list('links', LABELS.links, value => (titles.has(value) ? reference(value) : <Identifier>{value}</Identifier>), {
-            layout: 'stack',
-          })}
-          <Paths {...props} was={was} now={now} comparing={comparing} />
+          {list('links', LABELS.links, link, {layout: 'stack'})}
+          <Paths {...props} was={was} now={now} comparing={comparing} pane={pane} />
           {list('keywords', LABELS.keywords, keyword, {layout: 'inline'})}
           <Fact label={LABELS.file} font="code">
             {scalar('file', undefined, 'code')}
@@ -204,87 +173,5 @@ export function DecisionCard(props: CardProps) {
         )}
       </div>
     </EntityCard>
-  )
-}
-
-/**
- * The paths a record governs, one row each. The card that presents a path carries its ID, so selecting the path
- * selects that row. A path whose entity changed states its change: newly governed, no longer governed, or (modified)
- * whether it names a file or folder, or matches a file, old and new.
- */
-function Paths(props: CardProps & {was?: DecisionRecord | undefined; now?: DecisionRecord | undefined; comparing: boolean}) {
-  const items = members(props.was?.paths, props.now?.paths, value => value, props.comparing)
-  if (!items.length) return null
-  return (
-    <Fact label={LABELS.paths}>
-      <RelationshipList label={LABELS.paths}>
-        {items.map(item => {
-          const path = props.paths(item.value)
-          const changed = props.changes && path.row !== undefined && path.row.status !== 'unchanged' ? path.row : undefined
-          const content = (
-            <>
-              <span className="dc-path">
-                <GlobMark glob={item.value} change={item.change} />
-                {changed && <ChangeStatus change={changed} emphasis={props.emphasis(changed)} />}
-              </span>
-              {changed?.status === 'modified' && <PathChange row={changed} />}
-            </>
-          )
-          if (!path.presents || !path.row) {
-            return (
-              <li key={item.key} className="dc-path-row">
-                {content}
-              </li>
-            )
-          }
-          const id = pathId(item.value)
-          return (
-            <PathRow key={item.key} id={id} selected={props.selectedId === id} onSelect={props.onSelect}>
-              {content}
-            </PathRow>
-          )
-        })}
-      </RelationshipList>
-    </Fact>
-  )
-}
-
-/** A path row the card presents: an item of its own, marked with the path's ID, that selects it. */
-function PathRow({id, selected, onSelect, children}: {id: string; selected: boolean; onSelect: (id: string) => void; children: ReactNode}) {
-  const selectControl = useSelectControl()
-  return (
-    <li className={selected ? 'pk-relationship selected' : 'pk-relationship'} data-entity-id={id} data-projections-unit="">
-      <button type="button" {...selectControl(selected)} onClick={() => onSelect(id)}>
-        {children}
-      </button>
-    </li>
-  )
-}
-
-/** A glob, marked as gained or lost where the record's list changed. */
-function GlobMark({glob, change}: {glob: string; change: ChangeClassification}) {
-  if (change === 'added' || change === 'removed') {
-    return (
-      <ListChangeMark change={change} sign={false}>
-        <Identifier>{glob}</Identifier>
-      </ListChangeMark>
-    )
-  }
-  return <Identifier>{glob}</Identifier>
-}
-
-/** How a modified governed path changed: whether it names a file or folder, or matches a file, old and new. */
-function PathChange({row}: {row: Row}) {
-  const lines = fieldLines(row).filter(line => line.key in PATH_FIELDS)
-  const answer = (value: string | undefined) => (value === undefined ? undefined : (YES_NO[value] ?? value))
-  return (
-    <span className="dc-path-change">
-      {lines.map(line => (
-        <span key={line.key} className="dc-path-fact">
-          <span className="dc-path-label">{PATH_FIELDS[line.key]}</span>
-          <ValueChange variant="text" before={answer(line.before)} after={answer(line.after)} />
-        </span>
-      ))}
-    </span>
   )
 }

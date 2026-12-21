@@ -36,13 +36,22 @@ function frontMatter(yaml, parseYaml) {
  * it still changes the text.
  */
 export function plain(markdown) {
-  return markdown
+  // Split at code spans (odd parts), which stay as written: only the text between them is simplified.
+  const parts = markdown.split(/(\x60+[^\x60]*\x60+)/u)
+  return parts
+    .map((part, index) => (index % 2 === 1 ? part : simplified(part)))
+    .join('')
+    .replaceAll(/\s+/gu, ' ')
+    .trim()
+}
+
+/** Markdown outside code spans with its links and emphasis reduced to their words. */
+function simplified(text) {
+  return text
     .replaceAll(/!\[([^\]]*)\]\([^)]*\)/gu, '$1')
     .replaceAll(/\[([^\]]+)\]\([^)]*\)/gu, '$1')
     .replaceAll(/\[([^\]]+)\]\[[^\]]*\]/gu, '$1')
     .replaceAll(/(\*\*|__)(.*?)\1/gu, '$2')
-    .replaceAll(/\s+/gu, ' ')
-    .trim()
 }
 
 /** The body's headings outside code fences, each with its level and 1-based line. */
@@ -129,13 +138,17 @@ function scalar(value) {
   return written || undefined
 }
 
-/** The record a link target names, as `{id, file}`, when it is a record's file; repository-relative `target`. */
+/**
+ * The record a link target names, as `{id, file}`, when it is a Markdown file in the records' directory; repository-
+ * relative `target`. A file whose name starts with no ID (`001-old.md`) has no `id`, so the rules report it.
+ */
 function recordTarget(target) {
   const file = path.posix.normalize(target.split('#')[0] ?? '')
-  if (path.posix.dirname(file) !== RECORDS_DIRECTORY) return undefined
   const name = path.posix.basename(file)
+  if (path.posix.dirname(file) !== RECORDS_DIRECTORY || !name.endsWith('.md') || NOT_RECORDS.includes(name)) return undefined
   const named = linkedFile.exec(name)
-  return named && !NOT_RECORDS.includes(name) ? {id: named[1], file} : undefined
+  if (named) return {id: named[1], file}
+  return {file}
 }
 
 /** `{[key]: value}`, or nothing when there's no value. */
@@ -152,7 +165,8 @@ function withoutCode(body) {
       fenced = !fenced
       return ''
     }
-    return fenced ? '' : line
+    if (fenced) return ''
+    return line
   })
   return lines.join('\n').replaceAll(/\x60+[^\x60]*\x60+/gu, '')
 }

@@ -199,11 +199,11 @@ rules:
     must:
       select: records
       expression: >-
-        item.data.?references.orValue([]).all(reference, entity(reference.id) != null
+        item.data.?references.orValue([]).all(reference, has(reference.id) && entity(reference.id) != null
           && entity(reference.id).data.?file.orValue('') == reference.file)
       message: >-
         prose.code(item.data.file) + ' links to '
-        + item.data.references.filter(reference, entity(reference.id) == null
+        + item.data.references.filter(reference, !has(reference.id) || entity(reference.id) == null
             || entity(reference.id).data.?file.orValue('') != reference.file)
           .map(reference, prose.code(reference.file)).join(', ')
         + ', which is no record.'

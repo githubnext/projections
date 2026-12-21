@@ -10,7 +10,8 @@ import {
   type RendererProps,
   type ViewOptions,
 } from '@githubnext/projections-sdk/kit/react'
-import {DecisionCard, type GovernedPath} from './card.js'
+import {DecisionCard} from './card.js'
+import type {GovernedPath} from './paths.js'
 import {FOLD_WORDS, GRID_LABEL, NO_RECORDS} from './constants.js'
 import {isRecord, pathId, recordOf} from './data.js'
 import {declaredNouns} from './nouns.js'
@@ -53,6 +54,7 @@ export function View(props: RendererProps) {
   const items = useMemo(() => itemsOf(model, diff, pane), [model, diff, pane])
   const rows = useMemo(() => new Map(model.entities.map(row => [row.id, row])), [model])
   const titles = useMemo(() => new Map(items.map(item => [recordId(item), recordOf(item.record).title] as const)), [items])
+  const files = useMemo(() => new Map(items.map(item => [recordOf(item.record).file, recordId(item)] as const)), [items])
   // The Changes scope shows what it holds and the records that govern a changed path, which the host reads as kept.
   const governed = useMemo(() => (scope ? [...governing(model, scope.changes)].filter(id => !scope.shown.has(id)) : []), [model, scope])
   const shown = useMemo(() => scope && new Set([...scope.shown, ...governed]), [scope, governed])
@@ -88,6 +90,7 @@ export function View(props: RendererProps) {
       mark={diff ? item.mark : undefined}
       changes={changes}
       titles={titles}
+      files={files}
       paths={paths(item.row.id)}
       emphasis={props.emphasis}
       selectedId={selectedId}

@@ -1,11 +1,13 @@
 // Where every item is drawn in each animation frame, from when a recording starts until it is read (for the probe's
 // `motionStart` and `motionRead`): what the `scope-switch` check reads a view change from.
 import type {MotionFrame} from '../types.js'
-import {motionBand, motionStillFrames} from '../constants.js'
+import {motionBand, motionFadingOpacity, motionStillFrames} from '../constants.js'
+import {effectiveOpacity, type OpacityCache} from './opacity.js'
+import {shownRoutes} from './routes.js'
 
 declare global {
   /** The recording under way in this renderer document, if one is. */
-  var projectionsMotion: {frames: MotionFrame[]; start: number; stop: () => void} | undefined
+  var projectionsMotion: {frames: MotionFrame[]; start: number; stop: () => void; drawn: (ms: number) => MotionFrame} | undefined
 }
 
 /**
@@ -23,11 +25,14 @@ function drawnAs(element: Element, id: string): string {
 /**
  * Every item drawn and visible (`data-entity-id`, each of its named drawings apart, see `drawnAs`, and the second of a
  * repeated one keyed `id#1`, and so on) within
- * `motionBand` viewports of the view, by its box on screen, CSS px: `[x, y, width, height]`.
+ * `motionBand` viewports of the view, by its box on screen, CSS px: `[x, y, width, height]`; and the keys of those drawn
+ * part-transparent, fading in or out (`motionFadingOpacity`).
  */
-function drawnItems(): Record<string, [number, number, number, number]> {
+function drawnItems(): Pick<MotionFrame, 'items' | 'fading'> {
   const items: Record<string, [number, number, number, number]> = {}
+  const fading: string[] = []
   const seen = new Map<string, number>()
+  const cache: OpacityCache = new Map()
   const [top, bottom] = [-innerHeight * motionBand, innerHeight * (1 + motionBand)]
   for (const element of document.querySelectorAll('[data-entity-id]')) {
     const entity = element.getAttribute('data-entity-id') ?? ''
@@ -38,24 +43,33 @@ function drawnItems(): Record<string, [number, number, number, number]> {
     if ((!width && !height) || y + height < top || y > bottom) continue
     // What no one sees (hidden, or wholly transparent until it fades in) isn't drawn anywhere yet.
     if (!element.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue
-    items[repeat ? `${id}#${repeat}` : id] = [x, y, width, height]
+    const key = repeat ? `${id}#${repeat}` : id
+    items[key] = [x, y, width, height]
+    if (effectiveOpacity(element, cache) < motionFadingOpacity) fading.push(key)
   }
-  return items
+  return fading.length ? {items, fading} : {items}
 }
 
-/** Starts recording where every item is drawn in each animation frame, from this one on, ending any recording before. */
-export function motionStart(): void {
+/** Each routed link drawn now, by its key, as its path data (see `shownRoutes`). */
+const drawnRoutes = (): Record<string, string> => Object.fromEntries(shownRoutes().map(({key, d}) => [key, d]))
+
+/**
+ * Starts recording where every item is drawn in each animation frame, from this one on, ending any recording before;
+ * with `routes`, each routed link's path data too (`MotionFrame.routes`).
+ */
+export function motionStart({routes = false}: {routes?: boolean} = {}): void {
   globalThis.projectionsMotion?.stop()
   const frames: MotionFrame[] = []
   const start = performance.now()
   let handle = 0
+  const drawn = (ms: number): MotionFrame => (routes ? {ms, ...drawnItems(), routes: drawnRoutes()} : {ms, ...drawnItems()})
   const record = (now: number) => {
-    frames.push({ms: now - start, items: drawnItems()})
+    frames.push(drawn(now - start))
     handle = requestAnimationFrame(record)
   }
-  frames.push({ms: 0, items: drawnItems()})
+  frames.push(drawn(0))
   handle = requestAnimationFrame(record)
-  globalThis.projectionsMotion = {frames, start, stop: () => cancelAnimationFrame(handle)}
+  globalThis.projectionsMotion = {frames, start, stop: () => cancelAnimationFrame(handle), drawn}
 }
 
 /** Ends the recording and returns its frames, the last drawn now; none when no recording was started. */
@@ -65,7 +79,7 @@ export function motionRead(): {frames: MotionFrame[]; viewport: {width: number; 
   recording?.stop()
   const frames = recording?.frames ?? []
   // Drawn now, however long after the last frame: a layout that held up the frames shows as the wait it was.
-  if (recording) frames.push({ms: performance.now() - recording.start, items: drawnItems()})
+  if (recording) frames.push(recording.drawn(performance.now() - recording.start))
   return {frames, viewport: {width: innerWidth, height: innerHeight}}
 }
 
@@ -86,14 +100,16 @@ export function motionFrames(): Promise<void> {
 }
 
 /**
- * Whether the view has come to rest: once `motionStillFrames` more frames are recorded, every item is drawn in the same
- * place in each of them. False without a recording.
+ * Whether the view has come to rest: once `motionStillFrames` more frames are recorded, every item (and every route,
+ * where the recording reads them) is drawn in the same place in each of them. False without a recording.
  */
 export async function motionStill(): Promise<boolean> {
   const recording = globalThis.projectionsMotion
   if (!recording) return false
   await afterFrames(motionStillFrames)
   const last = recording.frames.slice(-motionStillFrames)
-  const first = JSON.stringify(last[0]?.items)
-  return last.length === motionStillFrames && last.every(frame => JSON.stringify(frame.items) === first)
+  // Its routes too, where it records them: a route can still be moving into place round cards at rest.
+  const drawn = (frame: MotionFrame | undefined) => JSON.stringify([frame?.items, frame?.routes])
+  const first = drawn(last[0])
+  return last.length === motionStillFrames && last.every(frame => drawn(frame) === first)
 }

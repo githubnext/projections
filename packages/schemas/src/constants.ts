@@ -33,6 +33,16 @@ export const vocabularyNames = [
 /** A vocabulary name, such as `dependency-injection/v0`, from `vocabularyNames`. */
 export type Vocabulary = (typeof vocabularyNames)[number]
 /**
+ * What a label, or a part of one, is: `code` (an identifier, a path, a route, a package ID), which renderers set in the
+ * code font, or `text` (words people wrote: a display name, a task name, a schedule), set in the UI font. An item
+ * declares it with `labelFormat` or `labelParts`; a vocabulary can declare it for a kind; undeclared is `code`.
+ */
+export const labelFormats = ['code', 'text'] as const
+/** What a label or a label part is, `code` or `text`; see `labelFormats`. */
+export type LabelFormat = (typeof labelFormats)[number]
+/** The format of a label nothing declares one for: the item's own fields, nor its kind in a declared vocabulary. */
+export const undeclaredLabelFormat: LabelFormat = 'code'
+/**
  * A JSON value as the protocol carries it, such as `data` values and `parseJson` results. The engine rejects
  * nonfinite numbers and integers outside the safe range rather than rounding them.
  */
@@ -177,8 +187,6 @@ export const maxRendererSourcePathLength = 512
 export const maxSources = 256
 /** The most arguments a command extractor's `command` has, the program included. */
 export const maxCommandArguments = 256
-/** The most built-in extractions a command extractor builds on (`upstream`). */
-export const maxUpstreamExtractions = 8
 /** The longest noun a kind's presentation gives it for the summary bar, in characters. */
 export const maxKindNounLength = 64
 /** The most kinds a definition's `presentation.kinds` presents. */
@@ -344,10 +352,8 @@ export const sdkMaxWarnings = 20
 export const sdkMaxBasisParts = 16
 /** The longest basis part, in UTF-8 bytes; the Engine's `MAX_BASIS_PART_BYTES`. */
 export const sdkMaxBasisPartBytes = 256
-/** The largest request an SDK reads, upstream extractions aside. */
-export const sdkMaxRequestBytes = 2 * mebibyte
-/** Room for upstream extractions: twice the Engine's 128 MiB extraction ceiling. */
-export const sdkMaxUpstreamBytes = 256 * mebibyte
+/** The largest request an SDK reads: an expanded `repository.scope` alone can run to many mebibytes. */
+export const sdkMaxRequestBytes = 256 * mebibyte
 /** What a tool may write to stdout by default. */
 export const sdkDefaultStdout = 64 * mebibyte
 /** The most a tool may write to stdout: the Engine's extraction ceiling. */

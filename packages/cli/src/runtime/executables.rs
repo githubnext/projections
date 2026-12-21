@@ -26,19 +26,12 @@ use serde_json::{Value, json};
 
 use crate::extractors::programs;
 
-/// The paths of the programs `definition`'s built-in extractor, and each built-in its custom one builds on
-/// (`extractor.upstream`), runs: each a path from the project's directory (its program's own directory joined) or an
-/// absolute one. A name looked up on `PATH` (`go`, `terraform`) isn't a path: the environment's toolchain commands
+/// The paths of the programs `definition`'s built-in extractor runs: each a path from the project's directory (its
+/// program's own directory joined) or an absolute one. A name looked up on `PATH` (`go`, `terraform`) isn't a path: the environment's toolchain commands
 /// identify those.
 fn paths(definition: &Value) -> Vec<String> {
-    let upstream = definition["extractor"]["upstream"]
-        .as_object()
+    programs(definition)
         .into_iter()
-        .flatten()
-        .map(|(_, entry)| json!({"extractor": entry["extractor"], "inputs": entry["inputs"]}));
-    std::iter::once(definition.clone())
-        .chain(upstream)
-        .flat_map(|definition| programs(&definition))
         .filter(|program| program.program.contains(['/', '\\']))
         .map(|program| match program.directory {
             Some(directory) if !Path::new(&program.program).is_absolute() => format!("{directory}/{}", program.program),
@@ -189,10 +182,6 @@ mod tests {
         // Names looked up on PATH aren't identified, nor is anything an extractor that runs nothing names.
         assert!(identities(&json!({"extractor": "go-public-api", "inputs": {"goPath": "go"}})).is_empty());
         assert!(identities(&json!({"extractor": "repository-map"})).is_empty());
-
-        // A built-in a custom extractor builds on counts too.
-        let custom = json!({"extractor": {"command": ["x"], "upstream": {"api": go(&absolute)}}});
-        assert!(identities(&custom).contains_key(&absolute));
     }
 
     #[test]

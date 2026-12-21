@@ -148,12 +148,13 @@ impl Dialect {
         }
     }
 
-    /// The schema a name in this dialect is in when it names none, which IDs leave out: PostgreSQL's `public`, SQL
-    /// Server's `dbo`.
+    /// The schema a name in this dialect is in when it names none, which names leave out ([`crate::names::name`]):
+    /// PostgreSQL's `public`, SQL Server's `dbo`, SQLite's `main`.
     pub fn default_schema(self) -> Option<&'static str> {
         match self {
             Dialect::Postgres => Some("public"),
             Dialect::MsSql => Some("dbo"),
+            Dialect::Sqlite => Some("main"),
             _ => None,
         }
     }

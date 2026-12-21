@@ -2,7 +2,7 @@
 //! `bundler-dependencies` built-in; an extension is the defaults with stages of its own put before or after a named
 //! one, or one replaced.
 
-use crate::Database;
+use crate::{Database, Options};
 use projections_extractor_sdk::pipeline;
 
 /// Chooses what the extraction reads: the lockfile, or the gemspec of a gem that tracks none.
@@ -25,11 +25,25 @@ pub type Stage = pipeline::Stage<Databases>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<Databases>;
 
-/// The `bundler-dependencies` built-in: its stages, in order.
-pub fn defaults() -> Pipeline {
-    Pipeline::from(vec![
-        Stage::new(STAGE_FILES, |database| database.find_files()),
-        Stage::new(STAGE_READ, |database| database.read()),
-        Stage::new(STAGE_GRAPH, |database| database.draw()),
-    ])
+/// The files stage ([`STAGE_FILES`]): the lockfile `lockfile` names, else the one beside `gemspec` or at the root, or
+/// the gemspec of a gem that tracks none ([`Options`]).
+pub fn files(gemspec: Option<String>, lockfile: Option<String>) -> Stage {
+    Stage::new(STAGE_FILES, move |database| {
+        database.find_files(gemspec.as_deref(), lockfile.as_deref())
+    })
+}
+
+/// The read stage ([`STAGE_READ`]): the lockfile or gemspec the files stage chose.
+pub fn read() -> Stage {
+    Stage::new(STAGE_READ, |database| database.read())
+}
+
+/// The graph stage ([`STAGE_GRAPH`]): the project, its gems and what depends on what.
+pub fn graph() -> Stage {
+    Stage::new(STAGE_GRAPH, |database| database.draw())
+}
+
+/// The `bundler-dependencies` built-in: its stages, in order, the files stage given [`Options`].
+pub fn defaults(options: &Options) -> Pipeline {
+    Pipeline::from(vec![files(options.gemspec.clone(), options.lockfile.clone()), read(), graph()])
 }

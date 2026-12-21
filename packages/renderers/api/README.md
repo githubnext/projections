@@ -83,7 +83,9 @@ another value. A comparison without a compatibility classification puts each
 row's status in a column after the signature.
 
 Labels, IDs and signatures are code identifiers, drawn in the theme's monospace
-font; status words stay in the text font. A long or renamed label ends in an
+font, except a label its extractor declares in words or as runs of words and
+code (`labelFormat`, `labelParts`), which keeps those fonts in a list of any
+length; status words stay in the text font. A long or renamed label ends in an
 ellipsis (the full label is its tooltip) only when its column can't fit it.
 
 The host's summary bar counts every declaration, whatever its kind, as one
@@ -115,10 +117,12 @@ pop rows in and out.
     `required → optional`), a union member gained or lost
     (`parameter platform · union member` `"workerd"`), an object type's changed
     property (`parameter options · hash` `hash?: Function` →
-    `hash?: HashFunction`), a generic parameter, a supertype or an overload. Any
-    other list shows the items it gained and lost, an object of scalars as an
-    object literal (`{ kind: "namespace", source: "server.ts" }`). A contract
-    value nested deeper is named instead
+    `hash?: HashFunction`), a generic parameter, a supertype or an overload. The
+    declaration as its toolchain prints it (`contract.printed`) shows the lines
+    it lost and gained, never the whole text twice, and only when both revisions
+    have it. Any other list shows the items it gained and lost, an object of
+    scalars as an object literal (`{ kind: "namespace", source: "server.ts" }`).
+    A contract value nested deeper is named instead
     (`contract details changed: native.merged`), never drawn as JSON.
 
   Unchanged declarations are drawn exactly as in an unchanged comparison, with

@@ -605,7 +605,13 @@
                       "text": "{ right: T }"
                     }
                   ]
-                }
+                },
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
               }
             },
             "evidence": [

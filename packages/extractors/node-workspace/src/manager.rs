@@ -60,17 +60,17 @@ impl Manager {
     }
 }
 
-/// The manager `inputs.packageManager` names, else package.json
+/// The manager `requested` (`inputs.packageManager`) names, else package.json
 /// `packageManager`, else the one whose lockfile is present.
 pub(crate) fn detect(
-    definition: &Value,
+    requested: Option<&str>,
     manifest: &Value,
     lockfiles: &[&str],
     read_text: &dyn Fn(&str) -> Result<Option<String>>,
 ) -> Result<Manager> {
     let named = |name: &str, version: Option<&str>| named(name, version, lockfiles, read_text);
-    if let Some(value) = definition["inputs"].get("packageManager").filter(|v| !v.is_null()) {
-        return named(text(value, "inputs.packageManager")?, None);
+    if let Some(requested) = requested {
+        return named(requested, None);
     }
     if let Some(value) = manifest.get("packageManager").filter(|v| !v.is_null()) {
         let field = text(value, "package.json packageManager")?;

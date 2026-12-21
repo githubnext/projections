@@ -5,6 +5,7 @@ import type {Point} from '../../edge-arrows.js'
 import {farthestTravel, morphFrames, shiftFrame, viewChangeDuration, viewChangeMix} from '../../graph-canvas/view-change.js'
 import type {Bounds} from './framing.js'
 import type {GraphAnchor} from './props.js'
+import {keptCard, keptThrough} from './kept-cards.js'
 import type {HeldScale} from '../../zoom.js'
 import {noCardsInView, useCardsInView} from './cards-in-view.js'
 
@@ -55,19 +56,12 @@ export function foldsOf(
 }
 
 /**
- * The card a new scope keeps in place: the first of the cards in view (`inView`, best first, see `useCardsInView`) that
- * both the frame drawn last and the new one draw, or none when none is. Before the view has been read (a scope chosen
- * as soon as a layout is drawn), the first card both draw in reading order, changed ones first: where a view opens.
+ * What was drawn last as a move under way leaves it to the move that replaces it (the scope laid out again mid-move):
+ * with the cards that move's folds stand for (`folds`), which the frame drawn may not show yet, so they still open out
+ * of their fold rather than fading in where they land.
  */
-export function keptCard(inView: readonly string[], previous: GraphFrame, target: GraphFrame): string | undefined {
-  const now = new Set(target.nodes.filter(node => !node.group).map(node => node.id))
-  const shared = previous.nodes.filter(node => !node.group && now.has(node.id))
-  if (!inView.length) {
-    const changed = (node: (typeof shared)[number]) => Number(node.status !== 'unchanged')
-    return shared.toSorted((a, b) => changed(b) - changed(a) || a.y - b.y || a.x - b.x)[0]?.id
-  }
-  const was = new Set(shared.map(node => node.id))
-  return inView.find(id => was.has(id))
+export function drawnMidMove(last: Drawn, folds: ReadonlyMap<string, string>): Drawn {
+  return {...last, folds: new Map([...folds, ...last.folds])}
 }
 
 /** A move from one view's frame to another's: the frame it starts from, the layout it ends on, how far along it is. */
@@ -151,7 +145,24 @@ export function useViewChange(
     const kept = stays !== undefined && keep(last, previous, stays, stays)
     // At the scale drawn, even below the new scope's fit, so the card that stays keeps its size too.
     if (kept) setHeld({key: {scope: scopeKey}, scale: last.scale, below: true})
-    if (!reducedMotion && !anchored && !kept) setMorph(moveFrom(previous, last))
+    else if (!anchored) {
+      // No card stays: an earlier move's hold would otherwise undo a zoom the person chose since, as the new fit arrives,
+      // and its anchor would pin a card a relayout of this move must not keep.
+      setHeld(undefined)
+      setChange(undefined)
+      if (!reducedMotion) setMorph(moveFrom(previous, last))
+    }
+  }
+  // The scope a move is heading to laid out again mid-move (its cards measured for it, say), with no new move started
+  // here (an activation's, above): the move goes on to the new layout from the frame drawn now, so a card the new layout
+  // places elsewhere carries on from where it is, and the card kept in place is anchored there again (`change`), rather
+  // than the move ending in a frame with the new layout drawn at rest.
+  const retargeted = relaid && !anchored && !scope.rescoped && scope.key === scopeKey && morph?.to === last.transition && morph.mix < 1
+  if (retargeted) {
+    const drawn = drawnMidMove(last, morph.folds)
+    const stays = keptThrough(previous, change, used)
+    const kept = stays !== undefined && keep(drawn, previous, stays.from, stays.to)
+    if (!kept) setMorph(reducedMotion ? undefined : moveFrom(previous, drawn))
   }
   if (scoped !== scope) setScope(scoped)
   const moving = morph?.to === transition && morph.mix < 1

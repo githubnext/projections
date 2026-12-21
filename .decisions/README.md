@@ -69,16 +69,23 @@ Every change must uphold these. CI, lint or a test enforces most of them.
   ([0014](0014-failing-check-is-evidence.md))
 - Fixtures stay synthetic and reproducible, with no credentials, private source
   or machine state. ([0015](0015-synthetic-fixtures.md))
-- One extractor's output never refers to another extractor's output implicitly.
-  Extractions are combined only by an explicit downstream extractor that
-  declares the others under `extractor.upstream` and owns the merge.
-  ([0028](0028-extractors-are-self-contained.md))
 - Projections never parses shell command strings. It launches tools with an
   argument list, never through a shell, and reads anything about a command (its
   program, its arguments) only from an argument list it holds. A command that
   exists only as a string is opaque. An extractor SDK names a failed program
   only from its own tool runner: another library's error doesn't reliably say
   whether a shell ran the command. ([0033](0033-no-shell-string-parsing.md))
+- Every network access the Projections CLI and hosts start is part of an
+  obviously remote command or sits behind a named flag or setting, through one
+  lint-enforced gate. `--trust` isn't network permission: built-ins declare
+  `execution.network`. The CLI prints a line before each access, and hosts label
+  results that came from the network. One `--offline` switch turns every gated
+  access off. ([0040](0040-no-surprise-network-use.md))
+- One extractor's output never refers to another extractor's output. Extractions
+  combine only within one extractor, by composing stages from one or more
+  libraries. No extractor runs downstream of another, receives another's
+  extraction or reads another's output.
+  ([0045](0045-extractions-combine-within-one-extractor.md))
 
 <!-- end generated: invariants -->
 

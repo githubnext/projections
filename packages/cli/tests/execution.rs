@@ -3,6 +3,8 @@
 
 #![cfg(unix)]
 
+mod support;
+
 use projections_cli::{
     runtime::{Accepted, Runner},
     workspaces::Strategy,
@@ -83,7 +85,7 @@ impl Repository {
 
     fn runner(&self) -> Runner {
         let probe = self.requests.path().join("request.json");
-        Runner::new(self.path().into(), true)
+        crate::support::runner(self.path().into(), true)
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_variables(BTreeMap::from([("PROBE".to_owned(), probe.to_string_lossy().into_owned())]))
     }
@@ -535,7 +537,8 @@ fn artifact_batches_distinguish_absent_projections_from_unverified_ones() {
     let base = tempfile::tempdir().unwrap();
     let head = tempfile::tempdir().unwrap();
     let outside = tempfile::tempdir().unwrap();
-    let runner = || Runner::new(outside.path().into(), false).with_artifacts(vec![base.path().into(), head.path().into()], false);
+    let runner =
+        || crate::support::runner(outside.path().into(), false).with_artifacts(vec![base.path().into(), head.path().into()], false);
     artifact_of(base.path(), &[("probe", &probe)], 1);
     artifact_of(head.path(), &[("files", &files)], 1);
     let batch = runner().compare_all(&before, &after, &[], DefinitionSource::Base).unwrap();
@@ -598,7 +601,7 @@ fn ci_artifact_comparators_come_from_the_definition_commit_or_its_verified_copy(
         .unwrap();
     let outside = tempfile::tempdir().unwrap();
     let offline = || {
-        Runner::new(outside.path().into(), false)
+        crate::support::runner(outside.path().into(), false)
             .with_artifacts(imports.clone(), false)
             .compare("probe", &before, &after)
     };
@@ -609,7 +612,8 @@ fn ci_artifact_comparators_come_from_the_definition_commit_or_its_verified_copy(
     fs::write(repository.path().join(path), edited).unwrap();
     let revision = commit(repository.path());
     let changed = pack(&revision, edited, edited);
-    let imported = Runner::new(outside.path().into(), false).with_artifacts(vec![base.path().into(), changed.path().into()], false);
+    let imported =
+        crate::support::runner(outside.path().into(), false).with_artifacts(vec![base.path().into(), changed.path().into()], false);
     let judged = imported.compare("probe", &before, &revision).unwrap();
     assert_eq!(judged["comparator"], expected["comparator"]);
     assert!(judged["notices"].to_string().contains("changes the comparator"));
@@ -1345,7 +1349,7 @@ fn a_parity_check_compares_a_local_extraction_with_ci() {
 
 /// Runs the CLI in `root`, returning its JSON output and whether it succeeded.
 fn cli(root: &Path, args: &[&str]) -> (Value, bool) {
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args(args)
         .current_dir(root)
         .env("PROJECTIONS_CACHE_DIR", root.join(".git/test-cache"))
@@ -1521,7 +1525,7 @@ fn pure_built_ins_give_identical_reruns() {
         .unwrap();
     }
     let head = commit(root.path());
-    let runner = Runner::new(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
     for definition in &definitions {
         let id = definition["id"].as_str().unwrap();
         // From Git objects, in place, and again: always the same extraction.
@@ -1572,7 +1576,7 @@ fn a_verified_scope_keys_the_cache_so_edits_outside_it_are_hits() {
     let (root, first) = scoped_repository(false);
     let cache = tempfile::tempdir().unwrap();
     let runner = || {
-        Runner::new(root.path().into(), true)
+        crate::support::runner(root.path().into(), true)
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_cache_in(cache.path())
             .unwrap()
@@ -1635,7 +1639,7 @@ fn a_scope_with_globs_names_what_each_revision_matches() {
     .unwrap();
     let first = commit(root.path());
     let runner = || {
-        Runner::new(root.path().into(), true)
+        crate::support::runner(root.path().into(), true)
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_cache_base(tempfile::tempdir().unwrap().path())
     };
@@ -1663,7 +1667,7 @@ fn a_scope_with_globs_names_what_each_revision_matches() {
 #[test]
 fn a_scope_the_extractor_reads_outside_of_is_not_verified() {
     let (root, _) = scoped_repository(true);
-    let runner = Runner::new(root.path().into(), true)
+    let runner = crate::support::runner(root.path().into(), true)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_base(tempfile::tempdir().unwrap().path());
     let (_, variation, _) = runner.verify_scope("scoped").unwrap().unwrap();
@@ -1714,7 +1718,7 @@ fn a_built_in_reading_through_the_sdk_enforces_its_scope() {
     }
     let head = commit(root.path());
     let cache = tempfile::tempdir().unwrap();
-    let runner = Runner::new(root.path().into(), false)
+    let runner = crate::support::runner(root.path().into(), false)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_in(cache.path())
         .unwrap();
@@ -1739,7 +1743,7 @@ fn a_built_in_reading_through_the_sdk_enforces_its_scope() {
     // A built-in's inputs imply its scope; an edit outside it is a cache hit.
     runner.show("implied", "working-tree", None).unwrap();
     fs::write(root.path().join("notes.txt"), "edited").unwrap();
-    let again = Runner::new(root.path().into(), false)
+    let again = crate::support::runner(root.path().into(), false)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_in(cache.path())
         .unwrap();
@@ -1773,7 +1777,7 @@ fn schema_added_later() -> (tempfile::TempDir, String, String) {
 }
 
 fn run_cli(root: &Path, args: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_projections"))
+    crate::support::projections()
         .args(args)
         .current_dir(root)
         .env("PROJECTIONS_CACHE_DIR", root.join(".git/test-cache"))
@@ -1880,7 +1884,7 @@ fn a_schema_that_exists_but_does_not_parse_fails_without_the_executables_path() 
     let (root, _, _) = schema_added_later();
     fs::write(root.path().join("packages/api/prisma/schema.prisma"), "model User {\n").unwrap();
     let broken = commit(root.path());
-    let runner = Runner::new(root.path().into(), false)
+    let runner = crate::support::runner(root.path().into(), false)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_base(tempfile::tempdir().unwrap().path());
     let error = runner.show("database", &broken, None).unwrap_err();
@@ -2011,7 +2015,7 @@ fn a_definition_revision_too_large_to_copy_copies_only_the_projections_files() {
     let definition = commit(root);
     fs::write(root.join("data/a.txt"), "b").unwrap();
     commit(root);
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args([
             "show",
             "-p",
@@ -2394,7 +2398,7 @@ fn items_lockfile(root: &Path, dependent: bool) {
 /// How many cache hits `show`ing `revision` of `items` has with the cache in `cache` (and a workspace of `strategy`),
 /// and the extraction.
 fn show_items(root: &Path, cache: &Path, revision: &str, strategy: Option<Strategy>) -> (usize, Value) {
-    let runner = Runner::new(root.into(), true)
+    let runner = crate::support::runner(root.into(), true)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_workspace(strategy)
         .with_cache_in(cache)
@@ -2497,7 +2501,7 @@ fn a_scope_rejected_for_linked_source_is_no_longer_verified() {
     let root = items_importing_installed_packages(json!({"scope": ["data"]}));
     let cache = tempfile::tempdir().unwrap();
     let runner = || {
-        Runner::new(root.path().into(), true)
+        crate::support::runner(root.path().into(), true)
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_cache_base(cache.path())
     };
@@ -2926,7 +2930,7 @@ fn a_build_output_added_while_the_extractor_runs_makes_the_extraction_stale() {
 fn rebuilt_build_outputs_change_the_working_identity_and_the_watched_state() {
     let (repository, _) = with_build_outputs();
     // A built-in needs no trust to say whether its result is current.
-    let runner = Runner::new(repository.path().into(), false);
+    let runner = crate::support::runner(repository.path().into(), false);
     let default_branch = projections_cli::workspace::DefaultBranch::default();
     let observe = || {
         (
@@ -3122,7 +3126,7 @@ fn a_large_extraction_within_the_default_limits_compares_in_bounded_memory() {
     let before = commit(root);
     fs::write(root.join("large.json"), graph_of(49_500, 150)).unwrap();
     let after = commit(root);
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args(["compare", &format!("{before}..{after}"), "-p", "large", "--trust", "--json"])
         .current_dir(root)
         .env("PROJECTIONS_CACHE_DIR", root.join(".git/test-cache"))
@@ -3162,7 +3166,7 @@ fn a_sweep_builds_into_projections_go_cache_and_keeps_it_within_its_budget() {
         fs::write(root.join("file.txt"), number.to_string()).unwrap();
         commit(root);
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args([
             "explore",
             "--sweep",
@@ -3196,7 +3200,7 @@ fn a_sweep_builds_into_projections_go_cache_and_keeps_it_within_its_budget() {
 
     // Pruning trims it to its budget too.
     let prune = |budget: &str| {
-        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        let output = crate::support::projections()
             .args(["cache", "prune", "--json"])
             .current_dir(root)
             .env("PROJECTIONS_CACHE_DIR", root.join(".git/test-cache"))
@@ -3247,7 +3251,7 @@ fn extractor_cache_sweep(root: &Path, user: &Path, budget: &str) -> Vec<Vec<Stri
         fs::write(root.join("file.txt"), number.to_string()).unwrap();
         commit(root);
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args([
             "explore",
             "--sweep",
@@ -3320,7 +3324,7 @@ fn a_sweep_keeps_extractor_caches_within_their_budget_and_pruning_trims_them() {
     let root = root.path();
     extractor_cache_sweep(root, user.path(), "1000000");
     let prune = |budget: &str| {
-        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        let output = crate::support::projections()
             .args(["cache", "prune", "--json"])
             .current_dir(root)
             .env("PROJECTIONS_CACHE_DIR", root.join(".git/test-cache"))
@@ -3386,7 +3390,7 @@ fn module_sweep(root: &Path, revisions: usize, environment: &[(&str, &Path)], gr
         commit(root);
     }
     let last = (revisions - 1).to_string();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_projections"));
+    let mut command = crate::support::projections();
     command
         .args([
             "explore",
@@ -3472,6 +3476,124 @@ fn a_module_cache_the_user_set_and_granted_is_used_as_it_is_and_never_trimmed() 
     writable(root.path());
 }
 
+/// Every test reaches the CLI, a runner and the Inspector's service through `tests/support`, with a cache of its own,
+/// so none writes a failure's log, or anything else, to the user's own cache.
+#[test]
+fn tests_never_use_the_user_s_own_cache() {
+    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    // Assembled, so this test doesn't name them itself.
+    let forbidden = [
+        ["Command::new(env!(\"CARGO_BIN_EXE_", "projections\"))"].concat(),
+        ["Runner::", "new("].concat(),
+        ["Runner::", "at_checkout("].concat(),
+        ["execution: ", "Default::default()"].concat(),
+    ];
+    let mut files = vec![tests.clone()];
+    let mut found = Vec::new();
+    while let Some(path) = files.pop() {
+        if path.is_dir() {
+            if path != tests.join("support") {
+                files.extend(fs::read_dir(&path).unwrap().map(|entry| entry.unwrap().path()));
+            }
+            continue;
+        }
+        if path.extension().is_none_or(|extension| extension != "rs") {
+            continue;
+        }
+        let text = fs::read_to_string(&path).unwrap();
+        for (number, line) in text.lines().enumerate() {
+            if forbidden.iter().any(|pattern| line.contains(pattern.as_str())) {
+                found.push(format!("{}:{}: {}", path.display(), number + 1, line.trim()));
+            }
+        }
+        // Each test crate's root declares the module.
+        let root = path.parent() == Some(tests.as_path()) || path.file_name().is_some_and(|name| name == "main.rs");
+        if root && !text.contains("mod support;") {
+            found.push(format!("{}: no `mod support;`", path.display()));
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "use tests/support's projections(), runner() and policy():\n{}",
+        found.join("\n")
+    );
+}
+
+#[test]
+fn outside_ci_a_failure_s_whole_error_is_a_file_the_failure_names() {
+    let marker = "pj-canary-local-3b9e";
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    let assemble = "m=pj-canary-; m=\"${m}local-3b9e\"";
+    let summarized = r#"{"protocolVersion":0,"failure":{"summary":"A command exited with exit code 2"}}"#;
+    // Sixty lines, more than any summary keeps, and a URL with credentials.
+    let script = format!(
+        "{assemble}; printf '{summarized}'; i=0; while [ $i -lt 60 ]; do echo \"line $i\" >&2; i=$((i+1)); done; echo \"from https://user:$m@db.example.test/x\" >&2; exit 2"
+    );
+    fs::write(
+        root.path().join(".projections/import.json"),
+        serde_json::to_vec(&json!({"id": "import", "extractor": {"command": ["sh", "-c", script]}, "renderer": "graph"})).unwrap(),
+    )
+    .unwrap();
+    commit(root.path());
+    let cache = root.path().join(".git/test-cache");
+    let run = |args: &[&str]| {
+        let mut command = crate::support::projections();
+        command.args(args).current_dir(root.path()).env("PROJECTIONS_CACHE_DIR", &cache);
+        for name in [
+            "CI",
+            "GITHUB_ACTIONS",
+            "GITHUB_SERVER_URL",
+            "GITHUB_REPOSITORY",
+            "GITHUB_RUN_ID",
+            "GITHUB_RUN_ATTEMPT",
+        ] {
+            command.env_remove(name);
+        }
+        command.output().unwrap()
+    };
+    // Made by the first run, which fails.
+    let logs = || -> Vec<std::path::PathBuf> {
+        fs::read_dir(cache.join("logs"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect()
+    };
+    run(&["show", "--all", "HEAD", "--json", "--output", "batch.json", "--trust", "--in-place"]);
+    let batch: Value = serde_json::from_str(&fs::read_to_string(root.path().join("batch.json")).unwrap()).unwrap();
+    let message = batch["results"][0]["diagnostics"][0]["message"].as_str().unwrap().to_owned();
+    let written = logs();
+    assert_eq!(written.len(), 1, "{written:?}");
+    let log = &written[0];
+    let name = log.file_name().unwrap().to_string_lossy().into_owned();
+    assert!(name.ends_with("Z-import-sh.log"), "{name}");
+    // Named whole, since the test's cache isn't under the home directory, or from `~` when it is.
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    let shown = match home.as_deref().and_then(|home| log.strip_prefix(home).ok()) {
+        Some(rest) => format!("~/{}", rest.display()),
+        None => log.display().to_string(),
+    };
+    assert_eq!(message, format!("A command exited with exit code 2. The whole error is in {shown}"));
+    let whole = fs::read_to_string(log).unwrap();
+    assert!(whole.contains("line 0\n") && whole.contains("line 59\n"), "{whole}");
+    assert!(
+        whole.contains("from https://db.example.test/x") && !whole.contains(marker),
+        "{whole}"
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(fs::metadata(log).unwrap().permissions().mode() & 0o777, 0o600);
+    }
+    // The CLI's own report names it too, after the summary, and still says how to run the extractor yourself.
+    let output = run(&["show", "-p", "import", "--trust", "--in-place"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains(". The whole error is in "), "{stderr}");
+    assert!(stderr.contains("Run it yourself"), "{stderr}");
+    assert_eq!(logs().len(), 2);
+}
+
 #[test]
 fn a_batch_shares_a_failure_s_envelope_and_writes_what_its_tool_said_to_the_log() {
     let marker = "pj-canary-batch-7d2a";
@@ -3510,7 +3632,7 @@ fn a_batch_shares_a_failure_s_envelope_and_writes_what_its_tool_said_to_the_log(
     }
     commit(root.path());
     // As a GitHub Actions job runs it.
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args(["show", "--all", "HEAD", "--json", "--output", "batch.json", "--trust", "--in-place"])
         .current_dir(root.path())
         .env("PROJECTIONS_CACHE_DIR", root.path().join(".git/test-cache"))
@@ -3534,7 +3656,10 @@ fn a_batch_shares_a_failure_s_envelope_and_writes_what_its_tool_said_to_the_log(
         message("reported").starts_with("The build of app.csproj failed with 1 error. First: src/App.cs:12 CS0103."),
         "{batch}"
     );
-    assert!(message("unreported").contains("its stderr is in the run's log"), "{batch}");
+    assert!(
+        message("unreported").contains("It didn't report why.") && message("unreported").contains(". The whole error is in the run's log"),
+        "{batch}"
+    );
     // The run's log says what the tools said, without a URL's credentials.
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
@@ -3548,7 +3673,7 @@ fn a_batch_shares_a_failure_s_envelope_and_writes_what_its_tool_said_to_the_log(
         "{stderr}"
     );
     assert!(
-        message("summarized").starts_with("The import failed. What the tool said is in the run's log"),
+        message("summarized").starts_with("The import failed. The whole error is in the run's log"),
         "{batch}"
     );
     // A diagnosis only on stderr is in the log, and no line a tool wrote is read as a workflow command.

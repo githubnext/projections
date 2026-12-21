@@ -10,6 +10,10 @@ import {baseType, columnType} from './types.js'
 export interface ChangeLine {
   /** `label`, `type`, `nullable`, `columns`, `order` or `fields`, or a key's `on-delete` or `on-update`. */
   key: string
+  /** Words before `field`: the key a column's marker stands for (`Foreign key`, see `markerChanges`). */
+  lead?: string
+  /** The data field the line is about, as written (`maxLength`), drawn in the code font before `word` (`changed`). */
+  field?: string
   word: string
   /**
    * `word` as it follows another word, written out: a key's line under its column's marker reads `Foreign key columns
@@ -147,14 +151,15 @@ export function keyChanges(row: EntityChange<Entity>): ChangeLine[] {
 /**
  * What changed about a key a column's marker stands for (a single-column primary or foreign key), as lines under the
  * column: its referential actions as they are (`On delete changed`), the rest named for the key (`Foreign key
- * renamed`), each keyed `key-…` so they never read as the column's own changes.
+ * renamed`), each keyed `key-…` so they never read as the column's own changes. A field's line keeps its key as written
+ * after the title (`Foreign key` `deferrable` `changed`).
  */
 export function markerChanges(row: EntityChange<Entity>, title: string): ChangeLine[] {
-  return keyChanges(row).map(line =>
-    line.key === 'on-delete' || line.key === 'on-update'
-      ? {...line, of: [row.id]}
-      : {...line, key: `key-${line.key}`, word: `${title} ${line.phrase ?? line.word}`, of: [row.id]},
-  )
+  return keyChanges(row).map(line => {
+    if (line.key === 'on-delete' || line.key === 'on-update') return {...line, of: [row.id]}
+    if (line.field !== undefined) return {...line, key: `key-${line.key}`, lead: title, of: [row.id]}
+    return {...line, key: `key-${line.key}`, word: `${title} ${line.phrase ?? line.word}`, of: [row.id]}
+  })
 }
 
 export {rowShows} from './field-lines.js'

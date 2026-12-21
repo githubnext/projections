@@ -163,7 +163,7 @@ fn a_project_that_needs_a_missing_workload_is_skipped_with_a_limitation() {
                 "restore" if call.argv[2].ends_with("Mobile.csproj") => {
                     // As `dotnet restore` reports it, with the checkout's paths around it.
                     anyhow::bail!(
-                        "dotnet exited with exit status: 1: {0} : error NETSDK1147: To build this project, the following workloads must be installed: maui-android [{0}]",
+                        "dotnet exited with exit code 1: {0} : error NETSDK1147: To build this project, the following workloads must be installed: maui-android [{0}]",
                         call.argv[2]
                     )
                 }
@@ -212,10 +212,10 @@ fn windows_targeting(root: &Path, retried: Option<&'static str>, runs: Arc<Mutex
         let stdout = match call.argv[1].as_str() {
             "nuget" => format!("global-packages: {}/.nuget/packages/\n", call.environment["DOTNET_CLI_HOME"]),
             "restore" if call.argv[2].ends_with("Wpf.csproj") && !windows => {
-                anyhow::bail!("dotnet exited with exit status: 1: {NETSDK1100} [{}]", call.argv[2])
+                anyhow::bail!("dotnet exited with exit code 1: {NETSDK1100} [{}]", call.argv[2])
             }
             "restore" if call.argv[2].ends_with("Wpf.csproj") && retried.is_some() => {
-                anyhow::bail!("dotnet exited with exit status: 1: {} [{}]", retried.unwrap(), call.argv[2])
+                anyhow::bail!("dotnet exited with exit code 1: {} [{}]", retried.unwrap(), call.argv[2])
             }
             "restore" => {
                 let output = call
@@ -331,7 +331,7 @@ fn a_project_whose_feed_refuses_access_is_skipped_with_a_limitation() {
                     call.argv[2]
                 ));
                 return Err(Failure {
-                    message: "dotnet exited with exit status: 1".into(),
+                    message: "dotnet exited with exit code 1".into(),
                     stdout: said.into_bytes(),
                     stderr: Vec::new(),
                 }
@@ -380,7 +380,7 @@ fn host_paths(root: &Path, checkout: &Path, named: &Path, project: &str) -> Cont
                     // MSBuild on Windows separates with `\`; either names the same file there.
                     let shared = format!("{}/shared/Common.csproj", named.display());
                     return Err(Failure {
-                        message: "dotnet exited with exit status: 1".into(),
+                        message: "dotnet exited with exit code 1".into(),
                         stdout: format!(
                             "{0} : error NU1105: Unable to find project information for '{1}'. The project file may be invalid or missing targets required for restore. [{0}]\n",
                             call.argv[2], shared
@@ -458,7 +458,7 @@ fn build_properties(root: &Path) -> Context {
                     // Its package's version is `$(UNSET)`, which only its build sets.
                     "Versioned.csproj" => {
                         return Err(Failure {
-                            message: "dotnet exited with exit status: 1".into(),
+                            message: "dotnet exited with exit code 1".into(),
                             stdout: format!(
                                 "{0} : error NU1015: The following PackageReference item(s) do not have a version specified: Example.Client\n",
                                 call.argv[2]

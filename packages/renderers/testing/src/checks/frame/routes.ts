@@ -1,10 +1,10 @@
 // The checks that routed links go around the cards (or report the ones that can't), and keep clear of the boundaries
 // round cards with room for their arrowheads.
-import type {RouteCraft, RouteMeasurement, RouteShape, StageSubject} from '../../types.js'
+import type {RouteCraft, RouteMeasurement, StageSubject} from '../../types.js'
 import {routeCraftLimits} from '../../measure/route-craft.js'
-import {routeShapeLimits} from '../../measure/route-craft/constants.js'
 import type {CheckDriver} from '../catalog.js'
-import {Skip, limit, primaryMode, type Checks, type Settings} from '../support.js'
+import {Skip, binding, limit, primaryMode, type Checks, type Settings} from '../support.js'
+import {movingShapeLines, shapeLines} from './route-shapes.js'
 
 /** The link routes in the diff, when the subject has one, and at the end of the animation. */
 async function measured(
@@ -68,37 +68,6 @@ function craftLines(where: string, link: RouteCraft): string[] {
   return lines
 }
 
-/** How a link's shape breaks the kit's, one line each. */
-function shapeLines(where: string, link: RouteShape): string[] {
-  const {standardRadius} = routeShapeLimits
-  const lines: string[] = []
-  const list = (values: readonly number[]) => values.map(value => `${value}px`).join(', ')
-  if (link.diagonal !== undefined && link.diagonal.length > 0) {
-    lines.push(
-      `${where}, ${link.id} runs diagonally (${list(link.diagonal)}): draw every run horizontal or vertical, as the kit's routes are (\`orthogonalSpline\`)`,
-    )
-  }
-  for (const {degrees, radius} of link.curves ?? []) {
-    lines.push(
-      `${where}, ${link.id} curves ${degrees}° at a radius of ${radius}px, not a quarter turn square to the page: join its runs with quarter turns (\`orthogonalSpline\`)`,
-    )
-  }
-  if (link.radii !== undefined && link.radii.length > 0) {
-    lines.push(
-      `${where}, ${link.id} turns at a radius of ${list(link.radii)}: turn at ${standardRadius}px (the kit's \`routeRadius\`), smaller only where a turn meets the next, the route's start or its arrowhead's lead-in`,
-    )
-  }
-  for (const {shift, extent, slant} of link.swoops ?? []) {
-    lines.push(
-      `${where}, ${link.id} shifts ${shift}px sideways over ${extent}px with a ${slant}px slant: a small shift is a brief S, no longer than two ${standardRadius}px turns with a short slant (\`briefSpline\`)`,
-    )
-  }
-  if (link.kinks !== undefined && link.kinks > 0) {
-    lines.push(`${where}, ${link.id} has ${link.kinks} corner(s) drawn without a turn: round each with a quarter turn`)
-  }
-  return lines
-}
-
 export const routeChecks: Pick<Checks, 'link-routes' | 'link-craft' | 'link-shape'> = {
   async 'link-routes'(driver, subject, settings) {
     const failures: string[] = []
@@ -121,11 +90,16 @@ export const routeChecks: Pick<Checks, 'link-routes' | 'link-craft' | 'link-shap
     return failures.length > limit ? [...failures.slice(0, limit), `… and ${failures.length - limit} more.`] : failures
   },
   async 'link-shape'(driver, subject, settings) {
-    const failures: string[] = []
+    const resting: string[] = []
     for (const {where, routes} of await measured(driver, subject, settings)) {
       if (!routes.shape) throw new Skip("The probe doesn't measure the shape of links (the 'routes' call's shape).")
-      for (const link of routes.shape) failures.push(...shapeLines(where, link))
+      for (const link of routes.shape) resting.push(...shapeLines(where, link))
     }
-    return failures.length > limit ? [...failures.slice(0, limit), `… and ${failures.length - limit} more.`] : failures
+    const switched = await movingShapeLines(driver, subject, settings)
+    resting.push(...switched.resting)
+    const failures = [...resting, ...switched.moving]
+    const listed = failures.length > limit ? [...failures.slice(0, limit), `… and ${failures.length - limit} more.`] : failures
+    // A renderer whose routes are all square at rest routes square, so a route that leaves its shape while it moves fails.
+    return resting.length ? listed : binding(listed)
   },
 }

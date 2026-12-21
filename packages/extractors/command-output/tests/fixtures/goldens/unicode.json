@@ -8,7 +8,8 @@
       },
       "id": "output:text",
       "kind": "output",
-      "label": "text"
+      "label": "text",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

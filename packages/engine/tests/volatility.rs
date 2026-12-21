@@ -467,6 +467,31 @@ fn content_is_compared_modulo_variation_within_tolerance() {
     assert!(counted.unchanged());
 }
 
+#[test]
+fn a_printed_declaration_on_one_side_only_is_no_change() {
+    let declarations = declarations_of(&normalized(json!([]), json!([])), &normalized(json!([]), json!([])));
+    let declared = |printed: Option<&str>| {
+        let mut contract = json!({"declaration": "function"});
+        if let Some(text) = printed {
+            contract["printed"] = json!(text);
+        }
+        item(json!({"contract": contract}))
+    };
+    let assess = |a: Value, b: Value| assessed(&declarations, &a, &b);
+    assert!(assess(declared(None), declared(Some("export declare function f(): void;"))).unchanged());
+    assert!(assess(declared(Some("export declare function f(): void;")), declared(None)).unchanged());
+    let reprinted = assess(
+        declared(Some("export declare function f(): void;")),
+        declared(Some("export type { f } from \"<module>\";")),
+    );
+    assert!(!reprinted.unchanged());
+    assert_eq!(reprinted.residual, vec!["/data/contract"]);
+    // Only `printed` is skipped: another fact on one side is still a change.
+    let mut grown = declared(None);
+    grown["data"]["contract"]["static"] = json!(true);
+    assert!(!assess(declared(None), grown).unchanged());
+}
+
 fn results(duration: i64, status: &str) -> Value {
     normalized(
         json!([

@@ -17,42 +17,38 @@ by reflection. This extractor shares the .NET helper, configuration, application
 adapter contract and validation described in
 [.NET support](../dotnet-support/README.md).
 
+It requires the **.NET 10 runtime** beside the repository's SDK: its program,
+which composes the library's `DotnetDi.Defaults()`, runs on it, while the helper
+and the application still run on the .NET the repository selects (8 or newer).
+Without it, it fails with a report that names the requirement. A pre-exported
+`inputs.snapshot` needs neither.
+
 ## Extending
 
 The built-in draws what the container holds. A convention of your own, such as
 the modules your assembly scanning reads from an attribute, or the services a
 factory your `AddAcme…()` extension method registers resolves, is a stage of
-your own composed on top of the built-in. Everything it extracts is the public
-[`dotnet-services`](../dotnet-services/README.md) library: the helper reads the
-service collection's facts (each registration, and each type's interfaces,
-attributes and constructors), and named stages (`dotnet-di/registrations`,
+your own composed on top of the built-in. The built-in is a thin composition of
+[`GitHubNext.Projections.Extractors.DotnetServices`](../sdk-dotnet/GitHubNext.Projections.Extractors.DotnetServices/README.md):
+`DotnetDi.ReadModel` reads the application's service collection with the .NET
+helper (each registration, and each type's interfaces, attributes and
+constructors), and `DotnetDi.Defaults()` (`dotnet-di/registrations`,
 `dotnet-di/implementations`, `dotnet-di/dependencies`, `dotnet-di/limitations`)
-draw the extraction from them. The extension is a custom extractor: a small Rust
-program that runs the library's `main` with the default composition and your
-stages. It draws every item the built-in draws, under the same IDs, plus your
-own:
-
-```rust
-use projections_extractor_dotnet_services::{STAGE_DEPENDENCIES, Stage, defaults};
-
-fn main() -> std::process::ExitCode {
-    let modules = Stage::new("modules", |collection| {
-        // Read your convention from collection.facts; draw with collection.add_entity, link and derive.
-        Ok(())
-    });
-    projections_extractor_dotnet_services::main(defaults().after(STAGE_DEPENDENCIES, [modules]))
-}
-```
-
-The [`dotnet-services` README](../dotnet-services/README.md#extending) describes
-the facts, the stages and the utilities that draw as the built-in does, and the
+draw the extraction from it. A team's conventions are stages composed on top, in
+a program of their own that calls `DotnetDi.Main(stages)`; it draws every item
+the built-in draws, under the same IDs, plus its own. That README has the
 complete example its extension conformance test runs.
+
+Before this library, `dotnet-di` was composed from a Rust library,
+`projections-extractor-dotnet-services`, which is removed: an extension written
+against it moves to the C# library, whose stages and items are the same. The
+extraction is the same.
 
 ## Tests
 
 `tests/output.rs` pins the extraction (or failure) and the diagnostics the
 built-in writes for each fixture and input in `tests/fixtures/goldens`, byte for
-byte, and the facts the `dotnet-services` conformance test reads. It builds and
+byte, and the facts the `DotnetServices` library's tests read. It builds and
 runs the fixtures' applications, so it runs only with the native .NET suites
 selected, and with the .NET 8 runtime, which CI installs, beside any .NET SDK.
 It runs the helper on the oldest installed runtime it supports

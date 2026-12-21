@@ -1,8 +1,8 @@
-import {diffCardSpacing, fieldLines, statusParts} from '@githubnext/projections-renderer-kit'
+import {diffCardSpacing, fieldLines, statusParts, type FieldLine} from '@githubnext/projections-renderer-kit'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Comparison, Entity} from '@githubnext/projections-schemas'
 import type {InitPayload} from '@githubnext/projections-renderer-sdk/protocol'
-import {cardChanges, fieldWords} from '../facts/changes.js'
+import {cardChanges} from '../facts/changes.js'
 import {fieldPointer} from '../facts/fields.js'
 import {recordedReasons} from './recorded-reasons.js'
 
@@ -21,14 +21,16 @@ interface Reason {
 /**
  * The data fields a modified card's diff body lists: its field changes as the body words and orders them
  * (`cardChanges`, an implementation digest left out and `leading` first), up to `diffCardSpacing.fieldLineLimit`
- * lines. A line names its field in words (`deployment region`), as a summary (`config changed`) or as a place in it
+ * lines. A line names its field by its key as written, as a summary (`config` `changed`) or as a place in it
  * (`ports[1]`).
  */
 function listedFields(row: Row, keys: readonly string[], leading: readonly string[]): Set<string> {
   const lines = cardChanges(row, ['implementationDigest'], undefined, leading).slice(0, diffCardSpacing.fieldLineLimit)
-  const names = (key: string) => [fieldWords(key), `${fieldWords(key)} changed`]
+  // A line names a field by its key as written: its own (`deployment_region`), a summary's (`config` `changed`), or a
+  // place in it (`ports[1]`, `payload.Ordering.API`).
+  const named = (line: FieldLine) => line.field ?? line.key
   const lists = (key: string) =>
-    lines.some(line => names(key).includes(line.key) || line.key.startsWith(`${key}[`) || line.key.startsWith(`${key}.`))
+    lines.some(line => named(line) === key || named(line).startsWith(`${key}[`) || named(line).startsWith(`${key}.`))
   return new Set(keys.filter(lists))
 }
 
@@ -60,7 +62,7 @@ function reason(row: Row, phrase: Phrase, leading: readonly string[]): Reason | 
   if (field?.key === 'icon') return said('Icon changed', 'icon')
   if (field?.key === 'replicas') return said('Replicas changed', 'replicas')
   if (field?.key === 'folds') return said('Folds changed', 'folds')
-  if (field) return said(`Field ${fieldWords(field.key)} changed`, field.key)
+  if (field) return said(`Field ${field.key} changed`, field.key)
   if (before.label !== after.label) return said('Name changed')
   if (before.kind !== after.kind) return said('Kind changed', 'kind')
   return undefined

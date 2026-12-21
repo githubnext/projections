@@ -26,6 +26,19 @@ test('an item drawn at its new place for a frame, then back where it was before 
   assert.deepEqual(jumpedItems(path([100, 300, 100, ...glide(100, 300, 25)]), viewport), [{item: 'row', px: 200, ms: 0}])
 })
 
+test('an item that fades out where it was and back in where it goes, drawn in no frame between, is drawn again, not moved', () => {
+  const frames = [100, 100, undefined, undefined, 300, 300].map((y, index) => ({
+    ms: index * 40,
+    items: y === undefined ? {} : {row: [10, y, 200, 30]},
+    // Fading out on the frame before the gap, and in on the frame after it.
+    ...(index === 1 || index === 4 ? {fading: ['row']} : {}),
+  }))
+  assert.deepEqual(jumpedItems(frames, viewport), [])
+  // Drawn whole either side of a blank frame, it jumps: the view was drawn blank, and then the new one at once.
+  const blank = frames.map(({fading: _fading, ...frame}) => frame)
+  assert.deepEqual(jumpedItems(blank, viewport), [{item: 'row', px: 200, ms: 120}])
+})
+
 test('only items in view at either end that move at least a few pixels are read', () => {
   assert.deepEqual(jumpedItems(path([100, 104]), viewport), [], 'a nudge is no move')
   assert.deepEqual(jumpedItems(path([900, 1400]), viewport), [], 'out of view at both ends')
@@ -129,4 +142,55 @@ test('a switch is read once the renderer has drawn it, and recorded until its vi
   } finally {
     mock.timers.reset()
   }
+})
+
+test('link-shape reads the routes drawn while a switch moves them, and fails a renderer whose routes are square at rest', async () => {
+  const {runChecks} = await import('../dist/src/checks/runner.js')
+  const extraction = ids => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: ids.map(id => ({id, kind: 'item', label: id})),
+    relationships: [],
+  })
+  const subject = {
+    mode: 'comparison',
+    before: extraction(['b']),
+    after: extraction(['a', 'b']),
+    comparison: {
+      protocolVersion: 0,
+      changes: [{id: 'a', collection: 'entities', before: [], after: ['a'], status: 'added', correspondence: 'exact'}],
+      steps: [{changes: ['a']}],
+    },
+  }
+  const square = 'M0,0 C0,33 0,67 0,100'
+  // Mid-switch the route is blended point by point into a diagonal: from straight down to straight down further right.
+  const slanted = 'M0,0 C10,30 20,60 30,90'
+  const frames = [
+    {ms: 0, items: {}, routes: {link: square}},
+    {ms: 16, items: {}, routes: {link: slanted}},
+    {ms: 600, items: {}, routes: {link: 'M60,0 C60,33 60,67 60,100'}},
+  ]
+  const driver = (resting, recorded = frames) => ({
+    load: async () => ({capabilities: {changesScope: 'supported'}}),
+    filter: async () => undefined,
+    async measure(call) {
+      if (call === 'frameState') return {waiting: false}
+      if (call === 'motionStill') return true
+      if (call === 'motionRead') return {frames: recorded, viewport}
+      if (call === 'routes') return {count: 1, crossing: [], craft: [], shape: resting}
+      return undefined
+    },
+    sleep: async () => undefined,
+  })
+  const [binding] = await runChecks(driver([]), subject, {checks: ['link-shape']})
+  assert.equal(binding.status, 'fail', 'routes square at rest bind it')
+  assert.match(binding.details[0], /^Switching from the Changes scope to All, 16 ms in, link runs diagonally/u)
+  const [advice] = await runChecks(driver([{id: 'other', diagonal: [12]}]), subject, {checks: ['link-shape']})
+  assert.equal(advice.status, 'advice', 'a renderer whose routes break the shape at rest is advised')
+  assert.ok(advice.details.some(detail => detail.startsWith('Switching')))
+  // Square in the scope it opens in, but slanted at rest in the one a switch lands in: that is resting, so advice.
+  const landsSlanted = [...frames.slice(0, -1), {ms: 600, items: {}, routes: {link: 'M60,0 C70,30 80,60 90,90'}}]
+  const [elsewhere] = await runChecks(driver([], landsSlanted), subject, {checks: ['link-shape']})
+  assert.equal(elsewhere.status, 'advice', 'a route breaking the shape at rest in the other scope is read at rest')
+  assert.match(elsewhere.details[0], /^At rest after switching from the Changes scope to All, link runs diagonally/u)
 })

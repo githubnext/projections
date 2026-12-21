@@ -30,8 +30,9 @@ export function strokeOf(element: Element, cache: OpacityCache): SVGGeometryElem
   let best: SVGGeometryElement | undefined,
     length = 0
   for (const path of paths) {
-    // Not a definition (an arrowhead marker's outline), and drawn: a hidden or transparent shape isn't the route.
-    if (path.closest(definitions)) continue
+    // Not a definition (an arrowhead marker's outline) or an arrowhead's fill (`data-projections-edge="fill"`), however
+    // long its outline beside a short shaft, and drawn: a hidden or transparent shape isn't the route.
+    if (path.closest(definitions) || path.matches('[data-projections-edge="fill"]')) continue
     const style = getComputedStyle(path)
     if (unpainted(style) || style.visibility === 'hidden' || effectiveOpacity(path, cache) <= shownOpacity) continue
     const total = path.getTotalLength()

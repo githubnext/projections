@@ -8,7 +8,8 @@
       },
       "id": "output:args",
       "kind": "output",
-      "label": "args"
+      "label": "args",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

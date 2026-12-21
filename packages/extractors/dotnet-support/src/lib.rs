@@ -314,7 +314,7 @@ fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
     // own .NET installation; it is never restored or built here.
     let output = dotnet
         .run(cx, root, vec![helper.to_string_lossy().into_owned()], Some(&request))
-        .map_err(output::helper_summary_first)?;
+        .map_err(|error| output::helper_summary_first(cx, error))?;
     let value = parse_json(&output)?;
     if facts { Ok(Read::Facts(value)) } else { parse(value) }
 }
@@ -370,15 +370,15 @@ pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Valu
     let request = serde_json::to_string(cx.request())?;
     // The program's own host policy: the granted DOTNET_ROLL_FORWARD is for the helper and the application, which run
     // on the .NET the repository selects, while the program runs on .NET [`PROGRAM_RUNTIME`] or any later major.
-    let argv = [
-        executable.clone(),
-        "exec".to_owned(),
-        "--roll-forward".to_owned(),
-        PROGRAM_ROLL_FORWARD.to_owned(),
-        program.to_string_lossy().into_owned(),
-    ];
     let output = cx
-        .run(cx.root(), &argv, Some(&request), &environment)
+        .tool(&executable)
+        .args(["exec", "--roll-forward", PROGRAM_ROLL_FORWARD])
+        .arg(program.to_string_lossy())
+        .stdin(request)
+        .env_clear()
+        .envs(environment)
+        .skip_trust_check()
+        .run_reporting()
         .map_err(|error| program_failure(cx, contract.id, &executable, error))?;
     let mut value = parse_json(&output.stdout).with_context(|| format!("The {} program did not write an extraction", contract.id))?;
     if let Some(object) = value.as_object_mut() {
@@ -391,24 +391,25 @@ pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Valu
     Ok(value)
 }
 
-/// Why a built-in's program failed, when it didn't report the failure itself (`cx.run` reads a failure report): a
-/// `dotnet` that can't run .NET [`PROGRAM_RUNTIME`], as the requirement it is; else the error the program wrote last
-/// (`error: …`), as the runner reads an extractor's, with what it wrote before in the run's log; else the failure as
+/// Why a built-in's program failed, when it didn't report the failure itself (`cx.run` reads a failure report):
+/// the error the program wrote last (`error: …`), as the runner reads an extractor's, with what it wrote before in the
+/// run's log; else a `dotnet` that can't run .NET [`PROGRAM_RUNTIME`], as the requirement it is; else the failure as
 /// `dotnet` gave it, never what the program wrote, which can quote a tool (`.decisions/0032`).
 fn program_failure(cx: &Context, id: &str, executable: &str, error: anyhow::Error) -> anyhow::Error {
     let Some(failure) = error.downcast_ref::<Failure>() else {
         return toolchain::sdk_not_found(toolchain::unavailable(error, executable));
     };
     let stderr = String::from_utf8_lossy(&failure.stderr).into_owned();
+    // A program that wrote its own error ran, on .NET 10: what it quotes of the helper's own start is no runtime of its.
+    if let Some(at) = stderr.rfind(PROGRAM_ERROR).filter(|&at| at == 0 || stderr[..at].ends_with('\n')) {
+        cx.diagnose(&stderr[..at]);
+        return anyhow!("{}", stderr[at + PROGRAM_ERROR.len()..].trim_end());
+    }
     if stderr.contains("You must install or update .NET") || stderr.contains("The framework 'Microsoft.NETCore.App'") {
         cx.diagnose(&stderr);
         return anyhow!(
             "`{id}` needs the .NET {PROGRAM_RUNTIME} runtime, which `{executable}` doesn't have: install the .NET {PROGRAM_RUNTIME} runtime alongside your app's SDK where extraction runs (for example with actions/setup-dotnet, dotnet-version {PROGRAM_RUNTIME}.0.x), or set inputs.dotnet to a dotnet that has it"
         );
-    }
-    if let Some(at) = stderr.rfind(PROGRAM_ERROR).filter(|&at| at == 0 || stderr[..at].ends_with('\n')) {
-        cx.diagnose(&stderr[..at]);
-        return anyhow!("{}", stderr[at + PROGRAM_ERROR.len()..].trim_end());
     }
     error
 }

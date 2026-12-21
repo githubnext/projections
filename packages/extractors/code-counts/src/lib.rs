@@ -31,7 +31,7 @@ pub use pipeline::{
 pub use tokei::LanguageType;
 
 use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, array, extraction, glob, globs, object, text};
+use projections_extractor_sdk::{Context, LabelFormat, array, extraction, glob, globs, label_format, object, text};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::cmp::Ordering;
@@ -481,10 +481,12 @@ impl<'c> Statistics<'c> {
             for (field, value) in &t.data {
                 data[field] = value.clone();
             }
-            self.entities.push(json!({
+            // A language is named in words (`TypeScript`, `Visual Basic`).
+            let entity = json!({
                 "id":format!("{KIND}:{language}"),"kind":KIND,"label":language,
                 "data":data,"confidence":"derived","evidence":evidence,
-            }));
+            });
+            self.entities.push(label_format(entity, LabelFormat::Text));
         }
         Ok(())
     }

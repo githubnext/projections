@@ -38,7 +38,10 @@ keeping tool output and secrets out of it:
 `Extractor.Main(extract, summaries: Summaries.Messages)` designates your
 exceptions' messages for output instead: you are then responsible for none of
 them holding a tool's output or a secret, and a tool's error still says only the
-SDK's words.
+SDK's words. Either way, a tool run with a `ToolCommand.Purpose`, what the
+extractor was doing in your words, leads the summary with it
+(`Building the application failed: dotnet exited with exit code 1`); you are
+responsible for it holding no tool output and no secret.
 
 - `GitHubNext.Projections.Extractor`: the entry point (`Extractor.Main`,
   `Extractor.Fail`); the request, its accessors, the revision's files and the

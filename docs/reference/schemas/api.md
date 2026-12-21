@@ -136,6 +136,7 @@ The language-neutral facts compatibility rules read about one declaration. Boole
 | `typeParameters` | array of [`typeParameter`](#typeparameter) |  | Its generic parameters; a callable's are its signatures'. |
 | `supertypes` | array of [`supertype`](#supertype) |  | What it derives from or implements, as its ecosystem lists them: .NET base types and every implemented interface, TypeScript heritage clauses, Rust supertraits and the trait an implementation implements, the Go interfaces of the package a type implements. |
 | `constraints` | array of string |  | What an associated type must satisfy, each as the language writes it. |
+| `printed` | string |  | The declaration as its language's own toolchain prints it (TypeScript's declaration emit), normalized: a container's text leaves out the members drawn as declarations of their own. A change only this fact shows is still a change, classified `unknown`; a `printed` present on only one side of a comparison is ignored. |
 | `native` | object |  | Ecosystem-specific facts, read only by that ecosystem's compatibility rules. Each public API extractor documents its own. |
 
 No other properties are allowed.

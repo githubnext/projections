@@ -341,7 +341,8 @@ pub fn rustdoc(root: &Path, d: &Value, cx: &Context) -> Result<Documentation> {
         "--manifest-path".into(),
         cargo.manifest.clone(),
     ];
-    let metadata = parse_json(&cargo.run(argv)?).context("`cargo metadata` wrote invalid JSON")?;
+    let metadata =
+        parse_json(&cargo.run(argv, Some("Documenting the crate's public API"))?).context("`cargo metadata` wrote invalid JSON")?;
     let workspace = metadata["workspace_root"]
         .as_str()
         .context("`cargo metadata` names no workspace root")?;

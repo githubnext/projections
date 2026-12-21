@@ -112,6 +112,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     drawn,
     hold,
     strip,
+    overflow,
   )
   if (drawnLast?.transition !== transition || drawnLast.target !== target || drawnLast.bounds !== bounds || drawnLast.scale !== scale) {
     setDrawnLast({transition, target, bounds, scale, folds})

@@ -8,7 +8,8 @@
       },
       "id": "output:c00",
       "kind": "output",
-      "label": "c00"
+      "label": "c00",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -18,7 +19,8 @@
       },
       "id": "output:c01",
       "kind": "output",
-      "label": "c01"
+      "label": "c01",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -28,7 +30,8 @@
       },
       "id": "output:c02",
       "kind": "output",
-      "label": "c02"
+      "label": "c02",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -38,7 +41,8 @@
       },
       "id": "output:c03",
       "kind": "output",
-      "label": "c03"
+      "label": "c03",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -48,7 +52,8 @@
       },
       "id": "output:c04",
       "kind": "output",
-      "label": "c04"
+      "label": "c04",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -58,7 +63,8 @@
       },
       "id": "output:c05",
       "kind": "output",
-      "label": "c05"
+      "label": "c05",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -68,7 +74,8 @@
       },
       "id": "output:c06",
       "kind": "output",
-      "label": "c06"
+      "label": "c06",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -78,7 +85,8 @@
       },
       "id": "output:c07",
       "kind": "output",
-      "label": "c07"
+      "label": "c07",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -88,7 +96,8 @@
       },
       "id": "output:c08",
       "kind": "output",
-      "label": "c08"
+      "label": "c08",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -98,7 +107,8 @@
       },
       "id": "output:c09",
       "kind": "output",
-      "label": "c09"
+      "label": "c09",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -108,7 +118,8 @@
       },
       "id": "output:c10",
       "kind": "output",
-      "label": "c10"
+      "label": "c10",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -118,7 +129,8 @@
       },
       "id": "output:c11",
       "kind": "output",
-      "label": "c11"
+      "label": "c11",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -128,7 +140,8 @@
       },
       "id": "output:c12",
       "kind": "output",
-      "label": "c12"
+      "label": "c12",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -138,7 +151,8 @@
       },
       "id": "output:c13",
       "kind": "output",
-      "label": "c13"
+      "label": "c13",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -148,7 +162,8 @@
       },
       "id": "output:c14",
       "kind": "output",
-      "label": "c14"
+      "label": "c14",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -158,7 +173,8 @@
       },
       "id": "output:c15",
       "kind": "output",
-      "label": "c15"
+      "label": "c15",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

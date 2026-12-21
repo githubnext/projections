@@ -71,13 +71,26 @@ whole error is, and `fail` shares a reason.
   `failures` conformance cases hold every SDK to the rule: a raised error's
   summary starts with the shared words and repeats none of its messages, and
   every failure comes with stderr for the summary to point to.
-- The runner's shared envelope already ends with
-  `What the tool said is in the run's log (…).` when the extractor wrote to
-  stderr. Locally, the CLI keeps the whole stderr reachable and names where.
+- The runner's shared envelope always ends with where the whole error is: in CI,
+  `The whole error is in the run's log (…).`, linked when CI says where the log
+  is; locally, `The whole error is in ~/Library/Caches/projections/logs/….log`,
+  a file the CLI writes holding the extractor's whole stderr, credentials
+  removed. A built-in that cuts a tool's output says where the rest is
+  (`[N more lines of output omitted; the whole error is in the run's log]`) and
+  writes all the tool said to stderr.
 - Each SDK's guide shows `fail` as the way to share why an extractor failed.
 - The built-ins (Rust, the Go helpers and the C# .NET built-ins) opt into
   sharing their messages, which are Projections' own; turning their user-facing
   errors into `fail` summaries is gradual work per built-in.
+- A `purpose` is authored text too: every SDK's tool runner takes an optional
+  one, what the extractor was doing, in its author's words, and the summary
+  leads with it in either mode, once
+  (`Building the application failed: npm exited with exit code 1`). Its author
+  keeps tool output and secrets out of it.
+- Every SDK has that tool runner (TypeScript's and Python's `Request.run`,
+  Rust's `Context::tool`, Go's `Request.Run`, .NET's `Request.Run`): an argument
+  list, never a shell, with the same environment, trust and output bounds, whose
+  failure the summary names in the SDK's words.
 
 ## Rejected alternatives
 

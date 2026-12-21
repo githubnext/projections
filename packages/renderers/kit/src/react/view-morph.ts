@@ -10,6 +10,19 @@ import type {RendererProps} from './shell/props.js'
 /** How a renderer moves its own picture: the frame `mix` (0 to 1) of the way from one view to the next. */
 export type ViewMorph<F> = (from: F, to: F, mix: number) => F
 
+/** What `useViewMorph` draws: the frame, whether a change is under way, and how far it is (0 to 1; 1 at rest). */
+export interface ViewMorphing<F> {
+  /** The frame to draw. */
+  frame: F
+  /** Whether a change is under way. */
+  moving: boolean
+  /**
+   * How far the change is, on the view change clock (`viewChangeMix`): draw anything else that moves with the view, such
+   * as the stage's own offset, from it, so it moves on the same clock. 1 at rest.
+   */
+  mix: number
+}
+
 /** What `useViewMorph` needs besides the frame. */
 export interface ViewMorphOptions<F> {
   /** Draws every view at once, as under the host's reduced motion. */
@@ -34,15 +47,15 @@ export interface ViewMorphOptions<F> {
  * still moves over several painted frames. A new `document`, a change before the page is first painted (a host's scope
  * replayed just after its first message), and every change under reduced motion, draws `frame` at
  * once; so does a change of `frame` alone (scrubbing, a resize), which moves on to it while a change is under way.
- * `moving` is true while a change is under way. Mark the picture's root with the SDK's `ownViewChange`, so the page's
+ * `moving` is true while a change is under way, and `mix` says how far it is. Mark the picture's root with the SDK's `ownViewChange`, so the page's
  * own glide leaves what is inside it alone.
  */
-export function useViewMorph<F>(frame: F, view: unknown, morph: ViewMorph<F>, options: ViewMorphOptions<F>): {frame: F; moving: boolean} {
+export function useViewMorph<F>(frame: F, view: unknown, morph: ViewMorph<F>, options: ViewMorphOptions<F>): ViewMorphing<F> {
   const {reducedMotion, travel, document} = options
   const drawn = useRef(frame)
   const seen = useRef({view, document})
   const latest = useRef({frame, travel})
-  const [move, setMove] = useState<{from: F; mix: number}>()
+  const [move, setMove] = useState<{from: F; mix: number; view: unknown}>()
   // A view change before the page is first painted (a host's scope replayed after its first message) was never seen.
   const painted = usePainted()
   useLayoutEffect(() => {
@@ -70,23 +83,26 @@ export function useViewMorph<F>(frame: F, view: unknown, morph: ViewMorph<F>, op
       const done = elapsed >= duration
       // Drawn in this frame, before its layout and paint, so no painted frame misses a step.
       // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- each step must render in its frame, before its paint.
-      flushSync(() => setMove(done ? undefined : {from, mix: viewChangeMix(elapsed, duration)}))
+      flushSync(() => setMove(done ? undefined : {from, mix: viewChangeMix(elapsed, duration), view}))
       // This step's own render may have started the next change, which stopped this one: it asks for no more frames,
       // or it would go on drawing its own move between the next change's frames.
       if (!done && !stopped) handle = requestAnimationFrame(step)
     }
-    setMove({from, mix: viewChangeMix(0, duration)})
+    setMove({from, mix: viewChangeMix(0, duration), view})
     handle = requestAnimationFrame(step)
     return () => {
       stopped = true
       cancelAnimationFrame(handle)
     }
   }, [view, document, reducedMotion, painted])
-  const shown = move ? morph(move.from, frame, move.mix) : frame
+  // Only a move to the view asked for: in the render the view changes, the new frame at rest, so what is measured then
+  // (`useKeptView`) is where it goes, not the last change's move. The move to it starts in this commit's effect.
+  const current = move?.view === view ? move : undefined
+  const shown = current ? morph(current.from, frame, current.mix) : frame
   useLayoutEffect(() => {
     drawn.current = shown
   })
-  return {frame: shown, moving: move !== undefined}
+  return {frame: shown, moving: current !== undefined, mix: current?.mix ?? 1}
 }
 
 /**
@@ -100,7 +116,7 @@ export function useScopeMorph<F>(
   props: Pick<RendererProps, 'scope' | 'model' | 'reducedMotion'>,
   morph: ViewMorph<F>,
   travel?: (from: F, to: F) => number,
-): {frame: F; moving: boolean} {
+): ViewMorphing<F> {
   return useViewMorph(frame, props.scope ? 'changes' : 'all', morph, {
     reducedMotion: props.reducedMotion,
     travel,

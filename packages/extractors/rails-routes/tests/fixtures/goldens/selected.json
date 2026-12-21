@@ -75,7 +75,17 @@
       ],
       "id": "route:web:/up GET",
       "kind": "route",
-      "label": "GET /up"
+      "label": "GET /up",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/up"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -106,7 +116,17 @@
       ],
       "id": "route:web:/ GET",
       "kind": "route",
-      "label": "GET /"
+      "label": "GET /",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -137,7 +157,17 @@
       ],
       "id": "route:web:/session/new GET",
       "kind": "route",
-      "label": "GET /session/new"
+      "label": "GET /session/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/session/new"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -168,7 +198,17 @@
       ],
       "id": "route:web:/session DELETE",
       "kind": "route",
-      "label": "DELETE /session"
+      "label": "DELETE /session",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/session"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -199,7 +239,17 @@
       ],
       "id": "route:web:/session POST",
       "kind": "route",
-      "label": "POST /session"
+      "label": "POST /session",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/session"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -230,7 +280,17 @@
       ],
       "id": "route:web:/passwords POST",
       "kind": "route",
-      "label": "POST /passwords"
+      "label": "POST /passwords",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/passwords"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -261,7 +321,17 @@
       ],
       "id": "route:web:/passwords/new GET",
       "kind": "route",
-      "label": "GET /passwords/new"
+      "label": "GET /passwords/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/passwords/new"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -292,7 +362,17 @@
       ],
       "id": "route:web:/passwords/:token/edit GET",
       "kind": "route",
-      "label": "GET /passwords/:token/edit"
+      "label": "GET /passwords/:token/edit",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/passwords/:token/edit"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -323,7 +403,17 @@
       ],
       "id": "route:web:/passwords/:token PATCH",
       "kind": "route",
-      "label": "PATCH /passwords/:token"
+      "label": "PATCH /passwords/:token",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/passwords/:token"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -354,7 +444,17 @@
       ],
       "id": "route:web:/passwords/:token PUT",
       "kind": "route",
-      "label": "PUT /passwords/:token"
+      "label": "PUT /passwords/:token",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/passwords/:token"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -385,7 +485,17 @@
       ],
       "id": "route:web:/account/billing GET",
       "kind": "route",
-      "label": "GET /account/billing"
+      "label": "GET /account/billing",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/account/billing"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -416,7 +526,17 @@
       ],
       "id": "route:web:/account/new GET",
       "kind": "route",
-      "label": "GET /account/new"
+      "label": "GET /account/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/account/new"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -447,7 +567,17 @@
       ],
       "id": "route:web:/account/edit GET",
       "kind": "route",
-      "label": "GET /account/edit"
+      "label": "GET /account/edit",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/account/edit"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -478,7 +608,17 @@
       ],
       "id": "route:web:/account GET",
       "kind": "route",
-      "label": "GET /account"
+      "label": "GET /account",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/account"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -509,7 +649,17 @@
       ],
       "id": "route:web:/account PATCH",
       "kind": "route",
-      "label": "PATCH /account"
+      "label": "PATCH /account",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/account"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -540,7 +690,17 @@
       ],
       "id": "route:web:/account PUT",
       "kind": "route",
-      "label": "PUT /account"
+      "label": "PUT /account",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/account"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -571,7 +731,17 @@
       ],
       "id": "route:web:/account POST",
       "kind": "route",
-      "label": "POST /account"
+      "label": "POST /account",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/account"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -602,7 +772,17 @@
       ],
       "id": "route:web:/products/search GET",
       "kind": "route",
-      "label": "GET /products/search"
+      "label": "GET /products/search",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/products/search"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -633,7 +813,17 @@
       ],
       "id": "route:web:/products/on-sale GET",
       "kind": "route",
-      "label": "GET /products/on-sale"
+      "label": "GET /products/on-sale",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/products/on-sale"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -664,7 +854,17 @@
       ],
       "id": "route:web:/reviews/:review_id/comments GET",
       "kind": "route",
-      "label": "GET /reviews/:review_id/comments"
+      "label": "GET /reviews/:review_id/comments",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/reviews/:review_id/comments"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -695,7 +895,17 @@
       ],
       "id": "route:web:/reviews/:review_id/comments POST",
       "kind": "route",
-      "label": "POST /reviews/:review_id/comments"
+      "label": "POST /reviews/:review_id/comments",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/reviews/:review_id/comments"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -726,7 +936,17 @@
       ],
       "id": "route:web:/products/:product_sku/reviews GET",
       "kind": "route",
-      "label": "GET /products/:product_sku/reviews"
+      "label": "GET /products/:product_sku/reviews",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/products/:product_sku/reviews"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -757,7 +977,17 @@
       ],
       "id": "route:web:/products/:product_sku/reviews POST",
       "kind": "route",
-      "label": "POST /products/:product_sku/reviews"
+      "label": "POST /products/:product_sku/reviews",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/products/:product_sku/reviews"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -788,7 +1018,17 @@
       ],
       "id": "route:web:/products/:product_sku/reviews/new GET",
       "kind": "route",
-      "label": "GET /products/:product_sku/reviews/new"
+      "label": "GET /products/:product_sku/reviews/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/products/:product_sku/reviews/new"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -819,7 +1059,17 @@
       ],
       "id": "route:web:/reviews/:id/edit GET",
       "kind": "route",
-      "label": "GET /reviews/:id/edit"
+      "label": "GET /reviews/:id/edit",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/reviews/:id/edit"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -850,7 +1100,17 @@
       ],
       "id": "route:web:/reviews/:id GET",
       "kind": "route",
-      "label": "GET /reviews/:id"
+      "label": "GET /reviews/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/reviews/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -881,7 +1141,17 @@
       ],
       "id": "route:web:/reviews/:id PATCH",
       "kind": "route",
-      "label": "PATCH /reviews/:id"
+      "label": "PATCH /reviews/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/reviews/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -912,7 +1182,17 @@
       ],
       "id": "route:web:/reviews/:id PUT",
       "kind": "route",
-      "label": "PUT /reviews/:id"
+      "label": "PUT /reviews/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/reviews/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -943,7 +1223,17 @@
       ],
       "id": "route:web:/reviews/:id DELETE",
       "kind": "route",
-      "label": "DELETE /reviews/:id"
+      "label": "DELETE /reviews/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/reviews/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -974,7 +1264,17 @@
       ],
       "id": "route:web:/products GET",
       "kind": "route",
-      "label": "GET /products"
+      "label": "GET /products",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/products"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1005,7 +1305,17 @@
       ],
       "id": "route:web:/products/:sku GET",
       "kind": "route",
-      "label": "GET /products/:sku"
+      "label": "GET /products/:sku",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/products/:sku"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1036,7 +1346,17 @@
       ],
       "id": "route:web:/orders/:order_id/items GET",
       "kind": "route",
-      "label": "GET /orders/:order_id/items"
+      "label": "GET /orders/:order_id/items",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/orders/:order_id/items"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1067,7 +1387,17 @@
       ],
       "id": "route:web:/orders/:order_id/items POST",
       "kind": "route",
-      "label": "POST /orders/:order_id/items"
+      "label": "POST /orders/:order_id/items",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/orders/:order_id/items"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1098,7 +1428,17 @@
       ],
       "id": "route:web:/orders/:order_id/items/new GET",
       "kind": "route",
-      "label": "GET /orders/:order_id/items/new"
+      "label": "GET /orders/:order_id/items/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/orders/:order_id/items/new"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1129,7 +1469,17 @@
       ],
       "id": "route:web:/orders/:order_id/items/:id/edit GET",
       "kind": "route",
-      "label": "GET /orders/:order_id/items/:id/edit"
+      "label": "GET /orders/:order_id/items/:id/edit",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/orders/:order_id/items/:id/edit"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1160,7 +1510,17 @@
       ],
       "id": "route:web:/orders/:order_id/items/:id GET",
       "kind": "route",
-      "label": "GET /orders/:order_id/items/:id"
+      "label": "GET /orders/:order_id/items/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/orders/:order_id/items/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1191,7 +1551,17 @@
       ],
       "id": "route:web:/orders/:order_id/items/:id PATCH",
       "kind": "route",
-      "label": "PATCH /orders/:order_id/items/:id"
+      "label": "PATCH /orders/:order_id/items/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/orders/:order_id/items/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1222,7 +1592,17 @@
       ],
       "id": "route:web:/orders/:order_id/items/:id PUT",
       "kind": "route",
-      "label": "PUT /orders/:order_id/items/:id"
+      "label": "PUT /orders/:order_id/items/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/orders/:order_id/items/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1253,7 +1633,17 @@
       ],
       "id": "route:web:/orders/:order_id/items/:id DELETE",
       "kind": "route",
-      "label": "DELETE /orders/:order_id/items/:id"
+      "label": "DELETE /orders/:order_id/items/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/orders/:order_id/items/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1284,7 +1674,17 @@
       ],
       "id": "route:web:/orders/:order_id/shipment GET",
       "kind": "route",
-      "label": "GET /orders/:order_id/shipment"
+      "label": "GET /orders/:order_id/shipment",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/orders/:order_id/shipment"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1315,7 +1715,17 @@
       ],
       "id": "route:web:/orders/:id/receipt GET",
       "kind": "route",
-      "label": "GET /orders/:id/receipt"
+      "label": "GET /orders/:id/receipt",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/orders/:id/receipt"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1346,7 +1756,17 @@
       ],
       "id": "route:web:/orders/:id/cancel PATCH",
       "kind": "route",
-      "label": "PATCH /orders/:id/cancel"
+      "label": "PATCH /orders/:id/cancel",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/orders/:id/cancel"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1377,7 +1797,17 @@
       ],
       "id": "route:web:/orders/:id/archive POST",
       "kind": "route",
-      "label": "POST /orders/:id/archive"
+      "label": "POST /orders/:id/archive",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/orders/:id/archive"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1408,7 +1838,17 @@
       ],
       "id": "route:web:/orders/:id/archive DELETE",
       "kind": "route",
-      "label": "DELETE /orders/:id/archive"
+      "label": "DELETE /orders/:id/archive",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/orders/:id/archive"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1439,7 +1879,17 @@
       ],
       "id": "route:web:/orders GET",
       "kind": "route",
-      "label": "GET /orders"
+      "label": "GET /orders",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/orders"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1470,7 +1920,17 @@
       ],
       "id": "route:web:/orders POST",
       "kind": "route",
-      "label": "POST /orders"
+      "label": "POST /orders",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/orders"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1501,7 +1961,17 @@
       ],
       "id": "route:web:/orders/new GET",
       "kind": "route",
-      "label": "GET /orders/new"
+      "label": "GET /orders/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/orders/new"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1532,7 +2002,17 @@
       ],
       "id": "route:web:/orders/:id GET",
       "kind": "route",
-      "label": "GET /orders/:id"
+      "label": "GET /orders/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/orders/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1563,7 +2043,17 @@
       ],
       "id": "route:web:/orders/:id PATCH",
       "kind": "route",
-      "label": "PATCH /orders/:id"
+      "label": "PATCH /orders/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/orders/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1594,7 +2084,17 @@
       ],
       "id": "route:web:/orders/:id PUT",
       "kind": "route",
-      "label": "PUT /orders/:id"
+      "label": "PUT /orders/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/orders/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1625,7 +2125,17 @@
       ],
       "id": "route:web:/c/:id GET",
       "kind": "route",
-      "label": "GET /c/:id"
+      "label": "GET /c/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/c/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1656,7 +2166,17 @@
       ],
       "id": "route:web:/news GET",
       "kind": "route",
-      "label": "GET /news"
+      "label": "GET /news",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/news"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1687,7 +2207,17 @@
       ],
       "id": "route:web:/news/:id GET",
       "kind": "route",
-      "label": "GET /news/:id"
+      "label": "GET /news/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/news/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1720,7 +2250,17 @@
       ],
       "id": "route:web:/pages/:slug GET",
       "kind": "route",
-      "label": "GET /pages/:slug"
+      "label": "GET /pages/:slug",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/pages/:slug"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1753,7 +2293,17 @@
       ],
       "id": "route:web:/help GET",
       "kind": "route",
-      "label": "GET /help"
+      "label": "GET /help",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/help"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1784,7 +2334,17 @@
       ],
       "id": "route:web:/legacy/catalog GET",
       "kind": "route",
-      "label": "GET /legacy/catalog"
+      "label": "GET /legacy/catalog",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/legacy/catalog"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1816,7 +2376,17 @@
       ],
       "id": "route:web:/contact GET|POST",
       "kind": "route",
-      "label": "GET|POST /contact"
+      "label": "GET|POST /contact",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET|POST "
+        },
+        {
+          "format": "code",
+          "text": "/contact"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1847,7 +2417,17 @@
       ],
       "id": "route:web:/webhooks/:provider ANY",
       "kind": "route",
-      "label": "ANY /webhooks/:provider"
+      "label": "ANY /webhooks/:provider",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "ANY "
+        },
+        {
+          "format": "code",
+          "text": "/webhooks/:provider"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1880,7 +2460,17 @@
       ],
       "id": "route:web:(/:locale)/stores GET",
       "kind": "route",
-      "label": "GET (/:locale)/stores"
+      "label": "GET (/:locale)/stores",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "(/:locale)/stores"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1911,7 +2501,17 @@
       ],
       "id": "route:web:/promo/campaigns GET",
       "kind": "route",
-      "label": "GET /promo/campaigns"
+      "label": "GET /promo/campaigns",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/promo/campaigns"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1942,7 +2542,17 @@
       ],
       "id": "route:web:/promo/campaigns/:id GET",
       "kind": "route",
-      "label": "GET /promo/campaigns/:id"
+      "label": "GET /promo/campaigns/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/promo/campaigns/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -1973,7 +2583,17 @@
       ],
       "id": "route:web:/admin GET",
       "kind": "route",
-      "label": "GET /admin"
+      "label": "GET /admin",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2004,7 +2624,17 @@
       ],
       "id": "route:web:/admin/products/:product_id/variants GET",
       "kind": "route",
-      "label": "GET /admin/products/:product_id/variants"
+      "label": "GET /admin/products/:product_id/variants",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/products/:product_id/variants"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2035,7 +2665,17 @@
       ],
       "id": "route:web:/admin/products/:product_id/variants POST",
       "kind": "route",
-      "label": "POST /admin/products/:product_id/variants"
+      "label": "POST /admin/products/:product_id/variants",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/admin/products/:product_id/variants"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2066,7 +2706,17 @@
       ],
       "id": "route:web:/admin/products/:product_id/variants/new GET",
       "kind": "route",
-      "label": "GET /admin/products/:product_id/variants/new"
+      "label": "GET /admin/products/:product_id/variants/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/products/:product_id/variants/new"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2097,7 +2747,17 @@
       ],
       "id": "route:web:/admin/products/:product_id/variants/:id/edit GET",
       "kind": "route",
-      "label": "GET /admin/products/:product_id/variants/:id/edit"
+      "label": "GET /admin/products/:product_id/variants/:id/edit",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/products/:product_id/variants/:id/edit"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2128,7 +2788,17 @@
       ],
       "id": "route:web:/admin/products/:product_id/variants/:id PATCH",
       "kind": "route",
-      "label": "PATCH /admin/products/:product_id/variants/:id"
+      "label": "PATCH /admin/products/:product_id/variants/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/admin/products/:product_id/variants/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2159,7 +2829,17 @@
       ],
       "id": "route:web:/admin/products/:product_id/variants/:id PUT",
       "kind": "route",
-      "label": "PUT /admin/products/:product_id/variants/:id"
+      "label": "PUT /admin/products/:product_id/variants/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/admin/products/:product_id/variants/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2190,7 +2870,17 @@
       ],
       "id": "route:web:/admin/products/:product_id/variants/:id DELETE",
       "kind": "route",
-      "label": "DELETE /admin/products/:product_id/variants/:id"
+      "label": "DELETE /admin/products/:product_id/variants/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/admin/products/:product_id/variants/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2221,7 +2911,17 @@
       ],
       "id": "route:web:/admin/products GET",
       "kind": "route",
-      "label": "GET /admin/products"
+      "label": "GET /admin/products",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/products"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2252,7 +2952,17 @@
       ],
       "id": "route:web:/admin/products POST",
       "kind": "route",
-      "label": "POST /admin/products"
+      "label": "POST /admin/products",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/admin/products"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2283,7 +2993,17 @@
       ],
       "id": "route:web:/admin/products/new GET",
       "kind": "route",
-      "label": "GET /admin/products/new"
+      "label": "GET /admin/products/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/products/new"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2314,7 +3034,17 @@
       ],
       "id": "route:web:/admin/products/:id/edit GET",
       "kind": "route",
-      "label": "GET /admin/products/:id/edit"
+      "label": "GET /admin/products/:id/edit",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/products/:id/edit"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2345,7 +3075,17 @@
       ],
       "id": "route:web:/admin/products/:id GET",
       "kind": "route",
-      "label": "GET /admin/products/:id"
+      "label": "GET /admin/products/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/products/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2376,7 +3116,17 @@
       ],
       "id": "route:web:/admin/products/:id PATCH",
       "kind": "route",
-      "label": "PATCH /admin/products/:id"
+      "label": "PATCH /admin/products/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/admin/products/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2407,7 +3157,17 @@
       ],
       "id": "route:web:/admin/products/:id PUT",
       "kind": "route",
-      "label": "PUT /admin/products/:id"
+      "label": "PUT /admin/products/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/admin/products/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2438,7 +3198,17 @@
       ],
       "id": "route:web:/admin/products/:id DELETE",
       "kind": "route",
-      "label": "DELETE /admin/products/:id"
+      "label": "DELETE /admin/products/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/admin/products/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2469,7 +3239,17 @@
       ],
       "id": "route:web:/admin/orders/:id/refund POST",
       "kind": "route",
-      "label": "POST /admin/orders/:id/refund"
+      "label": "POST /admin/orders/:id/refund",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/admin/orders/:id/refund"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2500,7 +3280,17 @@
       ],
       "id": "route:web:/admin/orders GET",
       "kind": "route",
-      "label": "GET /admin/orders"
+      "label": "GET /admin/orders",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/orders"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2531,7 +3321,17 @@
       ],
       "id": "route:web:/admin/orders/:id GET",
       "kind": "route",
-      "label": "GET /admin/orders/:id"
+      "label": "GET /admin/orders/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/orders/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2562,7 +3362,17 @@
       ],
       "id": "route:web:/admin/orders/:id PATCH",
       "kind": "route",
-      "label": "PATCH /admin/orders/:id"
+      "label": "PATCH /admin/orders/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/admin/orders/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2593,7 +3403,17 @@
       ],
       "id": "route:web:/admin/orders/:id PUT",
       "kind": "route",
-      "label": "PUT /admin/orders/:id"
+      "label": "PUT /admin/orders/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/admin/orders/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2624,7 +3444,17 @@
       ],
       "id": "route:web:/admin/users/:user_id/notes GET",
       "kind": "route",
-      "label": "GET /admin/users/:user_id/notes"
+      "label": "GET /admin/users/:user_id/notes",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/users/:user_id/notes"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2655,7 +3485,17 @@
       ],
       "id": "route:web:/admin/users/:user_id/notes POST",
       "kind": "route",
-      "label": "POST /admin/users/:user_id/notes"
+      "label": "POST /admin/users/:user_id/notes",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/admin/users/:user_id/notes"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2686,7 +3526,17 @@
       ],
       "id": "route:web:/admin/users/:user_id/notes/new GET",
       "kind": "route",
-      "label": "GET /admin/users/:user_id/notes/new"
+      "label": "GET /admin/users/:user_id/notes/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/users/:user_id/notes/new"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2717,7 +3567,17 @@
       ],
       "id": "route:web:/admin/notes/:id/edit GET",
       "kind": "route",
-      "label": "GET /admin/notes/:id/edit"
+      "label": "GET /admin/notes/:id/edit",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/notes/:id/edit"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2748,7 +3608,17 @@
       ],
       "id": "route:web:/admin/notes/:id GET",
       "kind": "route",
-      "label": "GET /admin/notes/:id"
+      "label": "GET /admin/notes/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/notes/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2779,7 +3649,17 @@
       ],
       "id": "route:web:/admin/notes/:id PATCH",
       "kind": "route",
-      "label": "PATCH /admin/notes/:id"
+      "label": "PATCH /admin/notes/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/admin/notes/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2810,7 +3690,17 @@
       ],
       "id": "route:web:/admin/notes/:id PUT",
       "kind": "route",
-      "label": "PUT /admin/notes/:id"
+      "label": "PUT /admin/notes/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/admin/notes/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2841,7 +3731,17 @@
       ],
       "id": "route:web:/admin/notes/:id DELETE",
       "kind": "route",
-      "label": "DELETE /admin/notes/:id"
+      "label": "DELETE /admin/notes/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/admin/notes/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2872,7 +3772,17 @@
       ],
       "id": "route:web:/admin/users GET",
       "kind": "route",
-      "label": "GET /admin/users"
+      "label": "GET /admin/users",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/users"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2903,7 +3813,17 @@
       ],
       "id": "route:web:/admin/users POST",
       "kind": "route",
-      "label": "POST /admin/users"
+      "label": "POST /admin/users",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/admin/users"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2934,7 +3854,17 @@
       ],
       "id": "route:web:/admin/users/new GET",
       "kind": "route",
-      "label": "GET /admin/users/new"
+      "label": "GET /admin/users/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/users/new"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2965,7 +3895,17 @@
       ],
       "id": "route:web:/admin/users/:id/edit GET",
       "kind": "route",
-      "label": "GET /admin/users/:id/edit"
+      "label": "GET /admin/users/:id/edit",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/users/:id/edit"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -2996,7 +3936,17 @@
       ],
       "id": "route:web:/admin/users/:id GET",
       "kind": "route",
-      "label": "GET /admin/users/:id"
+      "label": "GET /admin/users/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/users/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3027,7 +3977,17 @@
       ],
       "id": "route:web:/admin/users/:id PATCH",
       "kind": "route",
-      "label": "PATCH /admin/users/:id"
+      "label": "PATCH /admin/users/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/admin/users/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3058,7 +4018,17 @@
       ],
       "id": "route:web:/admin/users/:id PUT",
       "kind": "route",
-      "label": "PUT /admin/users/:id"
+      "label": "PUT /admin/users/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/admin/users/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3089,7 +4059,17 @@
       ],
       "id": "route:web:/admin/users/:id DELETE",
       "kind": "route",
-      "label": "DELETE /admin/users/:id"
+      "label": "DELETE /admin/users/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/admin/users/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3120,7 +4100,17 @@
       ],
       "id": "route:web:/admin/inventory GET",
       "kind": "route",
-      "label": "GET /admin/inventory"
+      "label": "GET /admin/inventory",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/inventory"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3151,7 +4141,17 @@
       ],
       "id": "route:web:/admin/inventory/:id GET",
       "kind": "route",
-      "label": "GET /admin/inventory/:id"
+      "label": "GET /admin/inventory/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/inventory/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3182,7 +4182,17 @@
       ],
       "id": "route:web:/admin/reports/sales GET",
       "kind": "route",
-      "label": "GET /admin/reports/sales"
+      "label": "GET /admin/reports/sales",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/reports/sales"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3215,7 +4225,17 @@
       ],
       "id": "route:web:/api/v1/products GET",
       "kind": "route",
-      "label": "GET /api/v1/products"
+      "label": "GET /api/v1/products",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/api/v1/products"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3248,7 +4268,17 @@
       ],
       "id": "route:web:/api/v1/products/:id GET",
       "kind": "route",
-      "label": "GET /api/v1/products/:id"
+      "label": "GET /api/v1/products/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/api/v1/products/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3281,7 +4311,17 @@
       ],
       "id": "route:web:/api/v1/orders GET",
       "kind": "route",
-      "label": "GET /api/v1/orders"
+      "label": "GET /api/v1/orders",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/api/v1/orders"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3314,7 +4354,17 @@
       ],
       "id": "route:web:/api/v1/orders POST",
       "kind": "route",
-      "label": "POST /api/v1/orders"
+      "label": "POST /api/v1/orders",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/api/v1/orders"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3347,7 +4397,17 @@
       ],
       "id": "route:web:/api/v1/orders/:id GET",
       "kind": "route",
-      "label": "GET /api/v1/orders/:id"
+      "label": "GET /api/v1/orders/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/api/v1/orders/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3380,7 +4440,17 @@
       ],
       "id": "route:web:/api/v1/me GET",
       "kind": "route",
-      "label": "GET /api/v1/me"
+      "label": "GET /api/v1/me",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/api/v1/me"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3411,7 +4481,17 @@
       ],
       "id": "route:web:/reports GET",
       "kind": "route",
-      "label": "GET /reports"
+      "label": "GET /reports",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/reports"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3442,7 +4522,17 @@
       ],
       "id": "route:web:/checkout GET",
       "kind": "route",
-      "label": "GET /checkout"
+      "label": "GET /checkout",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/checkout"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3473,7 +4563,17 @@
       ],
       "id": "route:web:/checkout/confirm POST",
       "kind": "route",
-      "label": "POST /checkout/confirm"
+      "label": "POST /checkout/confirm",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/checkout/confirm"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3566,7 +4666,17 @@
       ],
       "id": "route:web:/support/tickets/:ticket_id/messages POST",
       "kind": "route",
-      "label": "POST /support/tickets/:ticket_id/messages"
+      "label": "POST /support/tickets/:ticket_id/messages",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/support/tickets/:ticket_id/messages"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3597,7 +4707,17 @@
       ],
       "id": "route:web:/support/tickets GET",
       "kind": "route",
-      "label": "GET /support/tickets"
+      "label": "GET /support/tickets",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/support/tickets"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3628,7 +4748,17 @@
       ],
       "id": "route:web:/support/tickets POST",
       "kind": "route",
-      "label": "POST /support/tickets"
+      "label": "POST /support/tickets",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/support/tickets"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3659,7 +4789,17 @@
       ],
       "id": "route:web:/support/tickets/:id GET",
       "kind": "route",
-      "label": "GET /support/tickets/:id"
+      "label": "GET /support/tickets/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/support/tickets/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3738,7 +4878,17 @@
       ],
       "id": "route:services/api:/:account_id/invoices GET",
       "kind": "route",
-      "label": "GET /:account_id/invoices"
+      "label": "GET /:account_id/invoices",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/invoices"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3771,7 +4921,17 @@
       ],
       "id": "route:services/api:/:account_id/invoices POST",
       "kind": "route",
-      "label": "POST /:account_id/invoices"
+      "label": "POST /:account_id/invoices",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/invoices"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3804,7 +4964,17 @@
       ],
       "id": "route:services/api:/:account_id/invoices/:id GET",
       "kind": "route",
-      "label": "GET /:account_id/invoices/:id"
+      "label": "GET /:account_id/invoices/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/invoices/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3837,7 +5007,17 @@
       ],
       "id": "route:services/api:/:account_id/invoices/:id PATCH",
       "kind": "route",
-      "label": "PATCH /:account_id/invoices/:id"
+      "label": "PATCH /:account_id/invoices/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/invoices/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3870,7 +5050,17 @@
       ],
       "id": "route:services/api:/:account_id/invoices/:id PUT",
       "kind": "route",
-      "label": "PUT /:account_id/invoices/:id"
+      "label": "PUT /:account_id/invoices/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/invoices/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3903,7 +5093,17 @@
       ],
       "id": "route:services/api:/:account_id/invoices/:id DELETE",
       "kind": "route",
-      "label": "DELETE /:account_id/invoices/:id"
+      "label": "DELETE /:account_id/invoices/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/invoices/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3936,7 +5136,17 @@
       ],
       "id": "route:services/api:/:account_id/payments GET",
       "kind": "route",
-      "label": "GET /:account_id/payments"
+      "label": "GET /:account_id/payments",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/payments"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -3969,7 +5179,17 @@
       ],
       "id": "route:services/api:/:account_id/payments POST",
       "kind": "route",
-      "label": "POST /:account_id/payments"
+      "label": "POST /:account_id/payments",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/payments"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4002,7 +5222,17 @@
       ],
       "id": "route:services/api:/:account_id/payments/:id GET",
       "kind": "route",
-      "label": "GET /:account_id/payments/:id"
+      "label": "GET /:account_id/payments/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/payments/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4035,7 +5265,17 @@
       ],
       "id": "route:services/api:/:account_id/payments/:id PATCH",
       "kind": "route",
-      "label": "PATCH /:account_id/payments/:id"
+      "label": "PATCH /:account_id/payments/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/payments/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4068,7 +5308,17 @@
       ],
       "id": "route:services/api:/:account_id/payments/:id PUT",
       "kind": "route",
-      "label": "PUT /:account_id/payments/:id"
+      "label": "PUT /:account_id/payments/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/payments/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4101,7 +5351,17 @@
       ],
       "id": "route:services/api:/:account_id/payments/:id DELETE",
       "kind": "route",
-      "label": "DELETE /:account_id/payments/:id"
+      "label": "DELETE /:account_id/payments/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/payments/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4134,7 +5394,17 @@
       ],
       "id": "route:services/api:/:account_id/entries/:entry_id/attachments GET",
       "kind": "route",
-      "label": "GET /:account_id/entries/:entry_id/attachments"
+      "label": "GET /:account_id/entries/:entry_id/attachments",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/entries/:entry_id/attachments"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4167,7 +5437,17 @@
       ],
       "id": "route:services/api:/:account_id/entries/:entry_id/attachments POST",
       "kind": "route",
-      "label": "POST /:account_id/entries/:entry_id/attachments"
+      "label": "POST /:account_id/entries/:entry_id/attachments",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/entries/:entry_id/attachments"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4200,7 +5480,17 @@
       ],
       "id": "route:services/api:/:account_id/attachments/:id DELETE",
       "kind": "route",
-      "label": "DELETE /:account_id/attachments/:id"
+      "label": "DELETE /:account_id/attachments/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/attachments/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4233,7 +5523,17 @@
       ],
       "id": "route:services/api:/:account_id/entries/:id/preview GET",
       "kind": "route",
-      "label": "GET /:account_id/entries/:id/preview"
+      "label": "GET /:account_id/entries/:id/preview",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/entries/:id/preview"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4266,7 +5566,17 @@
       ],
       "id": "route:services/api:/:account_id/ledgers/:ledger_id/entries GET",
       "kind": "route",
-      "label": "GET /:account_id/ledgers/:ledger_id/entries"
+      "label": "GET /:account_id/ledgers/:ledger_id/entries",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/ledgers/:ledger_id/entries"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4299,7 +5609,17 @@
       ],
       "id": "route:services/api:/:account_id/ledgers/:ledger_id/entries POST",
       "kind": "route",
-      "label": "POST /:account_id/ledgers/:ledger_id/entries"
+      "label": "POST /:account_id/ledgers/:ledger_id/entries",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/ledgers/:ledger_id/entries"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4332,7 +5652,17 @@
       ],
       "id": "route:services/api:/:account_id/entries/:id GET",
       "kind": "route",
-      "label": "GET /:account_id/entries/:id"
+      "label": "GET /:account_id/entries/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/entries/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4365,7 +5695,17 @@
       ],
       "id": "route:services/api:/:account_id/entries/:id PATCH",
       "kind": "route",
-      "label": "PATCH /:account_id/entries/:id"
+      "label": "PATCH /:account_id/entries/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/entries/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4398,7 +5738,17 @@
       ],
       "id": "route:services/api:/:account_id/entries/:id PUT",
       "kind": "route",
-      "label": "PUT /:account_id/entries/:id"
+      "label": "PUT /:account_id/entries/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/entries/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4431,7 +5781,17 @@
       ],
       "id": "route:services/api:/:account_id/entries/:id DELETE",
       "kind": "route",
-      "label": "DELETE /:account_id/entries/:id"
+      "label": "DELETE /:account_id/entries/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/entries/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4464,7 +5824,17 @@
       ],
       "id": "route:services/api:/:account_id/ledgers/:ledger_id/balance GET",
       "kind": "route",
-      "label": "GET /:account_id/ledgers/:ledger_id/balance"
+      "label": "GET /:account_id/ledgers/:ledger_id/balance",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/ledgers/:ledger_id/balance"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4497,7 +5867,17 @@
       ],
       "id": "route:services/api:/:account_id/ledgers GET",
       "kind": "route",
-      "label": "GET /:account_id/ledgers"
+      "label": "GET /:account_id/ledgers",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/ledgers"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4530,7 +5910,17 @@
       ],
       "id": "route:services/api:/:account_id/ledgers POST",
       "kind": "route",
-      "label": "POST /:account_id/ledgers"
+      "label": "POST /:account_id/ledgers",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/ledgers"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4563,7 +5953,17 @@
       ],
       "id": "route:services/api:/:account_id/ledgers/:id GET",
       "kind": "route",
-      "label": "GET /:account_id/ledgers/:id"
+      "label": "GET /:account_id/ledgers/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/ledgers/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4596,7 +5996,17 @@
       ],
       "id": "route:services/api:/:account_id/ledgers/:id PATCH",
       "kind": "route",
-      "label": "PATCH /:account_id/ledgers/:id"
+      "label": "PATCH /:account_id/ledgers/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/ledgers/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4629,7 +6039,17 @@
       ],
       "id": "route:services/api:/:account_id/ledgers/:id PUT",
       "kind": "route",
-      "label": "PUT /:account_id/ledgers/:id"
+      "label": "PUT /:account_id/ledgers/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/ledgers/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4662,7 +6082,17 @@
       ],
       "id": "route:services/api:/:account_id/ledgers/:id DELETE",
       "kind": "route",
-      "label": "DELETE /:account_id/ledgers/:id"
+      "label": "DELETE /:account_id/ledgers/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/:account_id/ledgers/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4693,7 +6123,17 @@
       ],
       "id": "route:services/api:/photos GET",
       "kind": "route",
-      "label": "GET /photos"
+      "label": "GET /photos",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/photos"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4724,7 +6164,17 @@
       ],
       "id": "route:services/api:/photos/search GET",
       "kind": "route",
-      "label": "GET /photos/search"
+      "label": "GET /photos/search",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/photos/search"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4755,7 +6205,17 @@
       ],
       "id": "route:services/api:/photos GET #2",
       "kind": "route",
-      "label": "GET /photos"
+      "label": "GET /photos",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/photos"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4786,7 +6246,17 @@
       ],
       "id": "route:services/api:/photos POST",
       "kind": "route",
-      "label": "POST /photos"
+      "label": "POST /photos",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/photos"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4817,7 +6287,17 @@
       ],
       "id": "route:services/api:/photos/:id GET",
       "kind": "route",
-      "label": "GET /photos/:id"
+      "label": "GET /photos/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/photos/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4848,7 +6328,17 @@
       ],
       "id": "route:services/api:/photos/:id PATCH",
       "kind": "route",
-      "label": "PATCH /photos/:id"
+      "label": "PATCH /photos/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/photos/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4879,7 +6369,17 @@
       ],
       "id": "route:services/api:/photos/:id PUT",
       "kind": "route",
-      "label": "PUT /photos/:id"
+      "label": "PUT /photos/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/photos/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4910,7 +6410,17 @@
       ],
       "id": "route:services/api:/photos/:id DELETE",
       "kind": "route",
-      "label": "DELETE /photos/:id"
+      "label": "DELETE /photos/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/photos/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4941,7 +6451,17 @@
       ],
       "id": "route:services/api:/tags GET",
       "kind": "route",
-      "label": "GET /tags"
+      "label": "GET /tags",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/tags"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -4972,7 +6492,17 @@
       ],
       "id": "route:services/api:/settings/keys GET",
       "kind": "route",
-      "label": "GET /settings/keys"
+      "label": "GET /settings/keys",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/settings/keys"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5003,7 +6533,17 @@
       ],
       "id": "route:services/api:/settings/keys POST",
       "kind": "route",
-      "label": "POST /settings/keys"
+      "label": "POST /settings/keys",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/settings/keys"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5034,7 +6574,17 @@
       ],
       "id": "route:services/api:/settings/export GET",
       "kind": "route",
-      "label": "GET /settings/export"
+      "label": "GET /settings/export",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/settings/export"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5065,7 +6615,17 @@
       ],
       "id": "route:services/api:/settings GET",
       "kind": "route",
-      "label": "GET /settings"
+      "label": "GET /settings",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/settings"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5096,7 +6656,17 @@
       ],
       "id": "route:services/api:/settings PATCH",
       "kind": "route",
-      "label": "PATCH /settings"
+      "label": "PATCH /settings",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/settings"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5127,7 +6697,17 @@
       ],
       "id": "route:services/api:/settings PUT",
       "kind": "route",
-      "label": "PUT /settings"
+      "label": "PUT /settings",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/settings"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5158,7 +6738,17 @@
       ],
       "id": "route:services/api:/settings DELETE",
       "kind": "route",
-      "label": "DELETE /settings"
+      "label": "DELETE /settings",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/settings"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5189,7 +6779,17 @@
       ],
       "id": "route:services/api:/settings POST",
       "kind": "route",
-      "label": "POST /settings"
+      "label": "POST /settings",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/settings"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5220,7 +6820,17 @@
       ],
       "id": "route:services/api:/backoffice/audits GET",
       "kind": "route",
-      "label": "GET /backoffice/audits"
+      "label": "GET /backoffice/audits",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/backoffice/audits"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5251,7 +6861,17 @@
       ],
       "id": "route:services/api:/backoffice/audits/:id GET",
       "kind": "route",
-      "label": "GET /backoffice/audits/:id"
+      "label": "GET /backoffice/audits/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/backoffice/audits/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5282,7 +6902,17 @@
       ],
       "id": "route:services/api:/backoffice/logout DELETE",
       "kind": "route",
-      "label": "DELETE /backoffice/logout"
+      "label": "DELETE /backoffice/logout",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/backoffice/logout"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5313,7 +6943,17 @@
       ],
       "id": "route:services/api:/backoffice/reports/daily(/:date) GET",
       "kind": "route",
-      "label": "GET /backoffice/reports/daily(/:date)"
+      "label": "GET /backoffice/reports/daily(/:date)",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/backoffice/reports/daily(/:date)"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5344,7 +6984,17 @@
       ],
       "id": "route:services/api:/i/jobs/:job_id/runs GET",
       "kind": "route",
-      "label": "GET /i/jobs/:job_id/runs"
+      "label": "GET /i/jobs/:job_id/runs",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/i/jobs/:job_id/runs"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5375,7 +7025,17 @@
       ],
       "id": "route:services/api:/i/jobs/:job_id/runs POST",
       "kind": "route",
-      "label": "POST /i/jobs/:job_id/runs"
+      "label": "POST /i/jobs/:job_id/runs",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/i/jobs/:job_id/runs"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5406,7 +7066,17 @@
       ],
       "id": "route:services/api:/i/runs/:id GET",
       "kind": "route",
-      "label": "GET /i/runs/:id"
+      "label": "GET /i/runs/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/i/runs/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5437,7 +7107,17 @@
       ],
       "id": "route:services/api:/i/runs/:id PATCH",
       "kind": "route",
-      "label": "PATCH /i/runs/:id"
+      "label": "PATCH /i/runs/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/i/runs/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5468,7 +7148,17 @@
       ],
       "id": "route:services/api:/i/runs/:id PUT",
       "kind": "route",
-      "label": "PUT /i/runs/:id"
+      "label": "PUT /i/runs/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/i/runs/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5499,7 +7189,17 @@
       ],
       "id": "route:services/api:/i/runs/:id DELETE",
       "kind": "route",
-      "label": "DELETE /i/runs/:id"
+      "label": "DELETE /i/runs/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/i/runs/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5530,7 +7230,17 @@
       ],
       "id": "route:services/api:/internal/jobs GET",
       "kind": "route",
-      "label": "GET /internal/jobs"
+      "label": "GET /internal/jobs",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/internal/jobs"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5561,7 +7271,17 @@
       ],
       "id": "route:services/api:/internal/jobs POST",
       "kind": "route",
-      "label": "POST /internal/jobs"
+      "label": "POST /internal/jobs",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/internal/jobs"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5592,7 +7312,17 @@
       ],
       "id": "route:services/api:/i/jobs/:id GET",
       "kind": "route",
-      "label": "GET /i/jobs/:id"
+      "label": "GET /i/jobs/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/i/jobs/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5623,7 +7353,17 @@
       ],
       "id": "route:services/api:/i/jobs/:id PATCH",
       "kind": "route",
-      "label": "PATCH /i/jobs/:id"
+      "label": "PATCH /i/jobs/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/i/jobs/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5654,7 +7394,17 @@
       ],
       "id": "route:services/api:/i/jobs/:id PUT",
       "kind": "route",
-      "label": "PUT /i/jobs/:id"
+      "label": "PUT /i/jobs/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/i/jobs/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5685,7 +7435,17 @@
       ],
       "id": "route:services/api:/i/jobs/:id DELETE",
       "kind": "route",
-      "label": "DELETE /i/jobs/:id"
+      "label": "DELETE /i/jobs/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/i/jobs/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5716,7 +7476,17 @@
       ],
       "id": "route:services/api:/v2/webhooks GET",
       "kind": "route",
-      "label": "GET /v2/webhooks"
+      "label": "GET /v2/webhooks",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/v2/webhooks"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5747,7 +7517,17 @@
       ],
       "id": "route:services/api:/v2/webhooks POST",
       "kind": "route",
-      "label": "POST /v2/webhooks"
+      "label": "POST /v2/webhooks",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/v2/webhooks"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5778,7 +7558,17 @@
       ],
       "id": "route:services/api:/ping GET",
       "kind": "route",
-      "label": "GET /ping"
+      "label": "GET /ping",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/ping"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5809,7 +7599,17 @@
       ],
       "id": "route:services/api:/version GET",
       "kind": "route",
-      "label": "GET /version"
+      "label": "GET /version",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/version"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5840,7 +7640,17 @@
       ],
       "id": "route:services/api:/public_feeds GET",
       "kind": "route",
-      "label": "GET /public_feeds"
+      "label": "GET /public_feeds",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/public_feeds"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5871,7 +7681,17 @@
       ],
       "id": "route:services/api:/public_feeds/:id GET",
       "kind": "route",
-      "label": "GET /public_feeds/:id"
+      "label": "GET /public_feeds/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/public_feeds/:id"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5904,7 +7724,17 @@
       ],
       "id": "route:services/api:/trending GET",
       "kind": "route",
-      "label": "GET /trending"
+      "label": "GET /trending",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/trending"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5935,7 +7765,17 @@
       ],
       "id": "route:services/api:/@:username GET",
       "kind": "route",
-      "label": "GET /@:username"
+      "label": "GET /@:username",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/@:username"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5966,7 +7806,17 @@
       ],
       "id": "route:services/api:/webhooks/stripe POST",
       "kind": "route",
-      "label": "POST /webhooks/stripe"
+      "label": "POST /webhooks/stripe",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/webhooks/stripe"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -5997,7 +7847,17 @@
       ],
       "id": "route:services/api:/webhooks/health GET",
       "kind": "route",
-      "label": "GET /webhooks/health"
+      "label": "GET /webhooks/health",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/webhooks/health"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -6028,7 +7888,17 @@
       ],
       "id": "route:services/api:/reports GET",
       "kind": "route",
-      "label": "GET /reports"
+      "label": "GET /reports",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/reports"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -6059,7 +7929,17 @@
       ],
       "id": "route:services/api:/reports/monthly GET",
       "kind": "route",
-      "label": "GET /reports/monthly"
+      "label": "GET /reports/monthly",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/reports/monthly"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -6090,7 +7970,17 @@
       ],
       "id": "route:services/api:/exports/:id.csv GET",
       "kind": "route",
-      "label": "GET /exports/:id.csv"
+      "label": "GET /exports/:id.csv",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/exports/:id.csv"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -6121,7 +8011,17 @@
       ],
       "id": "route:services/api:/feeds/:slug GET",
       "kind": "route",
-      "label": "GET /feeds/:slug"
+      "label": "GET /feeds/:slug",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/feeds/:slug"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -6152,7 +8052,17 @@
       ],
       "id": "route:services/api:/search GET",
       "kind": "route",
-      "label": "GET /search"
+      "label": "GET /search",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/search"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -6184,7 +8094,17 @@
       ],
       "id": "route:services/api:/graphql POST|GET",
       "kind": "route",
-      "label": "POST|GET /graphql"
+      "label": "POST|GET /graphql",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST|GET "
+        },
+        {
+          "format": "code",
+          "text": "/graphql"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -6215,7 +8135,17 @@
       ],
       "id": "route:services/api:/events POST",
       "kind": "route",
-      "label": "POST /events"
+      "label": "POST /events",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/events"
+        }
+      ]
     }
   ],
   "metadata": {

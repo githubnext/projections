@@ -19,6 +19,7 @@ export * from './presentation/review.js'
 export * from './presentation/no-changes.js'
 export * from './presentation/presence.js'
 export * from './presentation/code-text.js'
+export * from './presentation/label-runs.js'
 export * from './presentation/view-change.js'
 
 /**
@@ -93,6 +94,16 @@ export const declaredFontAttribute = 'data-projections-font'
 /** The attribute a declared font marks its element with (`declaredFontAttribute`), or none when it isn't declared. */
 export const declaredFont = (font: 'text' | 'code' | undefined): Record<string, string> =>
   font === undefined ? {} : {[declaredFontAttribute]: font}
+
+/**
+ * Marks the element that draws one run of an item's label (`labelRuns`), with the run's declared format, `code` or
+ * `text`. The `code-font` check judges each run on its own, never joined with its neighbours: a run declared text that
+ * holds code, or one set as code that reads as words, is a mistake in the declaration or the drawing.
+ */
+export const labelRunAttribute = 'data-projections-label-run'
+
+/** The attribute a label run's element carries (`labelRunAttribute`), with its format. */
+export const labelRun = (format: 'text' | 'code'): Record<string, string> => ({[labelRunAttribute]: format})
 
 /**
  * Marks an element that draws text cut short (ending in an ellipsis) with its whole text, which its renderer read to

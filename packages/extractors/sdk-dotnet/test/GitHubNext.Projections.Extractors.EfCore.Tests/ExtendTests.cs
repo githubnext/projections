@@ -30,7 +30,7 @@ public class ExtendTests
             }
         });
         var unkeyed = Gathered.Model(customersKeyed: false);
-        var stages = EfCoreSchema.Defaults.After(EfCoreSchema.StageKeys, keyed);
+        var stages = EfCoreSchema.Defaults().After(EfCoreSchema.StageKeys, keyed);
 
         var composition = Preservation.Compose(
             () => EfCoreSchema.Draw(unkeyed),

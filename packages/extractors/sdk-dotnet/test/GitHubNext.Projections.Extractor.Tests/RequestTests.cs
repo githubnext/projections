@@ -360,7 +360,19 @@ public class RequestTests
 
         extraction.Entities.Add(Team("team:a"));
         var error = Assert.Throws<ArgumentException>(() => request.Finish(extraction));
-        Assert.Equal("Two items have the id \"team:a\"; entities and relationships share one set of IDs", error.Message);
+        Assert.Equal("Two items have the id \"team:a\": \"team:a\" and \"team:a\"; entities and relationships share one set of IDs", error.Message);
+
+        // A duplicate ID names both items, so a reader can find the two declarations: by label, or a relationship's
+        // endpoints, and where their first evidence is.
+        var located = new Extraction
+        {
+            ProtocolVersion = 0,
+            Schema = "graph/v0",
+            Entities = [new() { Id = "a", Kind = "k", Label = "A", Evidence = [new() { Kind = "source", Source = "src/a.ts", Location = new() { Line = 3 } }] }],
+            Relationships = [new() { Id = "a", Kind = "k", From = "a", To = "a" }],
+        };
+        error = Assert.Throws<ArgumentException>(() => request.Finish(located));
+        Assert.Equal("Two items have the id \"a\": \"A\" (src/a.ts:3) and \"a\" \u2192 \"a\"; entities and relationships share one set of IDs", error.Message);
     }
 
     [Fact]

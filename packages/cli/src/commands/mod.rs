@@ -153,6 +153,7 @@ impl Sources {
             in_place: self.in_place,
             workspace: self.workspace.map(WorkspaceStrategy::strategy),
             regenerate: self.regenerate,
+            cache_base: None,
         }
     }
 }

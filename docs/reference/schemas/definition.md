@@ -62,17 +62,6 @@ Type: array of [`path`](#path). At most 256 items. Items are unique.
 
 No other properties are allowed.
 
-### `upstream`
-
-A built-in extractor, with its inputs, whose extraction of the same revision the command receives.
-
-| Property | Type | Required | Description |
-|---|---|---|---|
-| `extractor` | [`identifier`](#identifier) | Yes |  |
-| `inputs` | [`data`](extraction.md#data) |  |  |
-
-No other properties are allowed.
-
 ### `comparatorFile`
 
 A comparator file (`comparator.yaml` in the projection's folder, `.github/projections/<id>/comparator.yaml`, or any `<name>.comparator.yaml`; or `.yml`), relative to the definition's project: the custom comparator, run sandboxed over the default comparator.

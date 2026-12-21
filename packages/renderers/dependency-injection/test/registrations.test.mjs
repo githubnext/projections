@@ -708,3 +708,36 @@ test("a reversal keeps the row at the same place, and moves the others over thei
     ])
   assert.deepEqual(frames(step.time + step.radius), frames(1))
 })
+
+test('a listing drawn shorter than its rows, as a scope switch grows it, leaves the rows below it out of focus', async () => {
+  const {before, after} = loadPair('forwarded-headers')
+  const {model} = await compared(before, after)
+  const diff = createDiDiff(model)
+  const card = diff.units.find(unit => unit.id === filters)
+  const rows = card.listing.rows
+  const third = rows[2].text
+  const render = height =>
+    renderToStaticMarkup(
+      createElement(
+        'svg',
+        {},
+        createElement(ListingDiffCard, {
+          card: {...card, height},
+          listing: card.listing,
+          diff,
+          emphasis: stepEmphasis([], 1, 1),
+          selectedId: null,
+          onSelect: noop,
+          clipId: 'clip',
+          inset: 0,
+          fillInset: 0,
+          status: [],
+          speech: '',
+        }),
+      ),
+    )
+  const hidden = html => (html.match(/<g class="di-row"[^>]*aria-hidden="true"/gu) ?? []).length
+  assert.equal(hidden(render(card.height)), 0, 'every row shown at full height')
+  assert.equal(hidden(render(third.top)), 1, 'the last row, below the drawn bottom, is out of focus')
+  assert.equal(hidden(render(third.top + 1)), 0, 'shown once the card reaches it')
+})

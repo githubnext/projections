@@ -3,7 +3,7 @@ import type {Point} from '../edge-arrows.js'
 import type {GraphLayout} from '../layout.js'
 import {sampleSpline} from '../splines.js'
 import {hiddenMorphs} from './hidden-morphs.js'
-import {directRoute, interpolate, morphRoute, smoothJoins} from './morph.js'
+import {directRoute, interpolate, morphRoute, routesMorph, smoothJoins} from './morph.js'
 import {morphWiggles} from './quality.js'
 import {cellKeyOffset, cellKeyStride, crossingCell, morphSampleSpacing, scrubSamples} from '../constants.js'
 
@@ -99,7 +99,10 @@ export function crossingMorphs(
             : smoothJoins(morphRoute(a, b, mix)),
         fine,
       )
-    if (crosses || wiggles()) redraw.add(key)
+    // A square route that no corner-by-corner morph carries (`routesMorph`), and that isn't kept one S between its cards,
+    // is redrawn rather than drawn as one layout's until halfway and the other's after.
+    const unmorphable = () => !routesMorph(a, b) && !directRoute(key, before, after, 0, middle(edge.from, 0), middle(edge.to, 0), axis)
+    if (unmorphable() || crosses || wiggles()) redraw.add(key)
   }
   // And one of two whose morphs would meet on one course, drawn differently (see `hiddenMorphs`).
   // Every twentieth of the move: two routes on one course stay on it for longer than that.

@@ -10,7 +10,7 @@ its own conventions on top of it rather than fork it. The built-in is this
 crate's default composition:
 
 ```rust
-projections_extractor_mcp::extract(cx, projections_extractor_mcp::defaults())
+projections_extractor_mcp::extract(cx, projections_extractor_mcp::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_mcp::main(defaults().after(STAGE_LIST, [offered()]))
+    projections_extractor_mcp::main(|options| defaults(options).after(STAGE_LIST, [offered()]))
 }
 ```
 
@@ -34,7 +34,7 @@ serde_json = "1"
 
 ## The core
 
-- `read_launch(cx)` reads how the definition starts the server, a `Launch`:
+- `read_launch(cx, server)` resolves how a `Server` starts, a `Launch`:
   `inputs.command` (an argv, run in `inputs.directory`, the project's root by
   default) or `inputs.configuration` (`{file, server}`), a stdio server an MCP
   client configuration in the project names (`from_configuration`):
@@ -88,13 +88,20 @@ serde_json = "1"
 A `Stage` is a named step over the `Results` stages share: the extractor's
 context (`cx`), the `launch`, the `timeouts`, what the server listed
 (`surface`), and the `entities`, `limitations` and more `metadata` drawn.
-`defaults()` is, in order:
+`defaults(options)` is, in order:
 
 | Stage                 | What it does                                                                                              |
 | --------------------- | --------------------------------------------------------------------------------------------------------- |
 | `mcp-server/launch`   | Reads how the definition starts the server.                                                               |
 | `mcp-server/list`     | Fails unless trusted, then starts the server, lists its surface and stops it; its stderr is a diagnostic. |
 | `mcp-server/entities` | Draws a declaration for each tool, prompt, resource and template, with its tokens and contract.           |
+
+Each stage has a factory that makes it: `launch(server)`, `list_stage()` and
+`entities()`. `defaults(options)` builds the pipeline from them, giving the
+launch stage its part of `Options`, how the server starts (`server`, a
+`Server`), which `options(definition)` reads once from the definition's inputs;
+no stage reads the inputs while it runs. The launch stage checks the server as
+the inputs are checked, and fails without one.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have fails, naming the stages it has.
@@ -134,7 +141,7 @@ fn budget() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_mcp::main(defaults().after(STAGE_LIST, [offered()]).after(STAGE_ENTITIES, [budget()]))
+    projections_extractor_mcp::main(|options| defaults(options).after(STAGE_LIST, [offered()]).after(STAGE_ENTITIES, [budget()]))
 }
 ```
 

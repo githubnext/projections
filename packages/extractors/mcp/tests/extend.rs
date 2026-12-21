@@ -2,7 +2,7 @@
 //! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! example the README's "Extending" section shows. It starts the `mcp-server` built-in's fixture server with Node.
 
-use projections_extractor_mcp::{Pipeline, STAGE_ENTITIES, STAGE_LIST, Stage, defaults, extract};
+use projections_extractor_mcp::{Options, Pipeline, STAGE_ENTITIES, STAGE_LIST, Stage, defaults, extract};
 use projections_extractor_sdk::testing;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
@@ -28,8 +28,8 @@ fn budget() -> Stage {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().after(STAGE_LIST, [offered()]).after(STAGE_ENTITIES, [budget()])
+fn compose(options: &Options) -> Pipeline {
+    defaults(options).after(STAGE_LIST, [offered()]).after(STAGE_ENTITIES, [budget()])
 }
 
 /// The fixture server's After revision.
@@ -41,7 +41,7 @@ fn server() -> PathBuf {
 }
 
 /// The extraction `pipeline` make of the fixture server, started as its configuration says, trusted or not.
-fn collect_with(pipeline: Pipeline, trusted: bool) -> anyhow::Result<Value> {
+fn collect_with(compose: impl FnOnce(&Options) -> Pipeline, trusted: bool) -> anyhow::Result<Value> {
     let definition = json!({"id": "notes", "extractor": "mcp-server",
         "inputs": {"configuration": {"file": ".vscode/mcp.json", "server": "notes"}}});
     let root = server();
@@ -51,11 +51,11 @@ fn collect_with(pipeline: Pipeline, trusted: bool) -> anyhow::Result<Value> {
         testing::context(&root, definition)
     };
     let cx = cx.with_environment(testing::tool_environment());
-    testing::extract(&cx, |cx| extract(cx, pipeline))
+    testing::extract(&cx, |cx| extract(cx, compose))
 }
 
-fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
-    collect_with(pipeline, true)
+fn collect(compose: impl FnOnce(&Options) -> Pipeline) -> anyhow::Result<Value> {
+    collect_with(compose, true)
 }
 
 fn by_id(extraction: &Value) -> Map<String, Value> {
@@ -69,8 +69,8 @@ fn by_id(extraction: &Value) -> Map<String, Value> {
 
 #[test]
 fn a_teams_conventions_compose_on_the_built_in() {
-    let built_in = collect(defaults()).unwrap();
-    let extended = collect(compose()).unwrap();
+    let built_in = collect(defaults).unwrap();
+    let extended = collect(compose).unwrap();
     let (before, after) = (by_id(&built_in), by_id(&extended));
 
     // The destructive tool isn't offered, and each declaration says whether it fits the budget.
@@ -91,14 +91,17 @@ fn a_teams_conventions_compose_on_the_built_in() {
 
 #[test]
 fn the_server_starts_only_when_trusted() {
-    let error = format!("{:#}", collect_with(defaults(), false).unwrap_err());
+    let error = format!("{:#}", collect_with(defaults, false).unwrap_err());
     assert!(error.contains("pass --trust"), "{error}");
 }
 
 #[test]
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     // Before any stage runs: untrusted, listing would fail first.
-    let error = format!("{:#}", collect_with(defaults().after("tokens", [budget()]), false).unwrap_err());
+    let error = format!(
+        "{:#}",
+        collect_with(|options| defaults(options).after("tokens", [budget()]), false).unwrap_err()
+    );
     assert!(
         error.contains("a stage after `tokens`") && error.contains("mcp-server/launch, mcp-server/list, mcp-server/entities"),
         "{error}"

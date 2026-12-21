@@ -77,10 +77,10 @@ exclude = [
   # with no published schema. `Facts::from_value` reads them into typed values, and django-schema's output test pins
   # them byte for byte.
   "packages/extractors/django-models/tests/fixtures/*.facts.json",
-  # The .NET helper's service facts, which the dotnet-services conformance test reads: the library's own format, with
-  # no published schema. `Facts::from_value` reads them into typed values, and dotnet-di's output test pins them byte
-  # for byte.
-  "packages/extractors/dotnet-services/tests/fixtures/*.facts.json",
+  # The .NET helper's service facts, which the DotnetServices library's conformance test reads: a facts document of
+  # the .NET extractors' private format, whose schemas live in the .NET SDK (docs/contracts/facts.md), and
+  # dotnet-di's output test pins it byte for byte.
+  "packages/extractors/sdk-dotnet/test/GitHubNext.Projections.Extractors.DotnetServices.Tests/fixtures/*.facts.json",
   # The bean model spring-di's helper writes for its fixture application, beside its extraction goldens: the
   # spring-beans library's `Model` has no published schema, and spring-di's output test reads it into `Model` and
   # checks that the default stages draw it as gradle.json byte for byte.
@@ -349,6 +349,10 @@ schema = "./packages/schemas/internal/change-hues.json"
 [[schemas.associations]]
 file = ".built-ins/*/*.yaml"
 schema = "./packages/schemas/internal/built-ins.json"
+
+[[schemas.associations]]
+file = ".built-ins/stages-pending.json"
+schema = "./packages/schemas/internal/stages-pending.json"
 
 [[schemas.associations]]
 file = ".silent-failures.yaml"

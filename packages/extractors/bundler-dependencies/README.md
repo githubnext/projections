@@ -123,7 +123,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_bundler::main(defaults().after(STAGE_GRAPH, [internal]))
+    projections_extractor_bundler::main(|options| defaults(options).after(STAGE_GRAPH, [internal]))
 }
 ```
 

@@ -3,6 +3,7 @@
 import {importedPath, liveCode, nodesOf, scriptProgram, ts} from '../../test-evidence.mjs'
 import {normalize, parent, scriptImports} from '../sources.mjs'
 import {firstPartyScope, npmSdk, scriptFile} from '../names.mjs'
+import {scriptStages} from '../stages-script.mjs'
 
 export const typescript = {
   kind: 'npm',
@@ -53,4 +54,7 @@ export const typescript = {
   },
 
   testsThroughLibrary: (repo, file, source, library) => scriptImports(source).includes(library),
+
+  /** (e) and (f), for an SDK extractor library: its stage names, the factories that build them and its reads of the inputs. */
+  stages: scriptStages,
 }

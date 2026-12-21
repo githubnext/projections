@@ -20,14 +20,6 @@
           "files": {"file": "/tmp/projections/files.json"}
         },
         "capabilities": {"trusted": true, "network": false},
-        "upstream": {
-          "crates": {
-            "protocolVersion": 0,
-            "schema": "graph/v0",
-            "entities": [{"id": "crate:a", "kind": "crate", "label": "a"}],
-            "relationships": []
-          }
-        },
         "generations": {"file": "/tmp/projections/generations.jsonl"},
         "cache": {"directory": "/tmp/projections/cache/flags"}
       }

@@ -7,13 +7,13 @@ use super::volatile::declarations;
 use crate::canonical::{canonical_order, word};
 use crate::data_rules::VOCABULARIES;
 use crate::mib;
-use crate::model::{Extraction, Number};
+use crate::model::{Entity, Evidence, Extraction, Number, Relationship};
 use crate::presence;
 use crate::validate::{MAX_ENTITIES, MAX_EXTRACTION_BYTES, MAX_RELATIONSHIPS, SCHEMAS, check_identities, sort_items, validate_domain};
 use crate::volatility::check_bases;
 use crate::{Failure, fail, pointer};
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 /// At most this many missing inputs are recorded on an extraction.
 pub const MAX_MISSING_INPUTS: usize = 256;
@@ -63,7 +63,7 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
         relationships: Vec::new(),
         metadata: None,
     };
-    let mut ids = HashSet::new();
+    let mut ids = HashMap::new();
     extraction.entities = collection(value, path, "entities", MAX_ENTITIES, &mut ids, entity)?;
     extraction.relationships = collection(value, path, "relationships", MAX_RELATIONSHIPS, &mut ids, relationship)?;
     let items = !extraction.entities.is_empty() || !extraction.relationships.is_empty();
@@ -92,13 +92,13 @@ fn version(value: &Value, path: &str) -> Result<Number, Failure> {
 }
 
 /// One collection's items, each read and its ID, unique across both
-/// collections, recorded in `ids`.
+/// collections, recorded in `ids` with how a failure names its item.
 fn collection<T>(
     value: &Value,
     path: &str,
     name: &str,
     maximum: usize,
-    ids: &mut HashSet<String>,
+    ids: &mut HashMap<String, String>,
     read: fn(&Value, &str) -> Result<T, Failure>,
 ) -> Result<Vec<T>, Failure>
 where
@@ -117,9 +117,16 @@ where
     for (index, item) in items.iter().enumerate() {
         let item_path = pointer(&collection_path, &index.to_string());
         let item = read(item, &item_path)?;
-        if !ids.insert(item.id().to_owned()) {
-            return Err(fail("duplicate-id", &pointer(&item_path, "id"), "IDs must be globally unique"));
+        if let Some(first) = ids.get(item.id()) {
+            // Both items, so a reader can find the two declarations an extractor gave one ID, as the SDKs say it.
+            let message = format!(
+                "Two items have the id {}: {first} and {}; entities and relationships share one set of IDs",
+                quoted(item.id()),
+                item.described()
+            );
+            return Err(fail("duplicate-id", &pointer(&item_path, "id"), &message));
         }
+        ids.insert(item.id().to_owned(), item.described());
         result.push(item);
     }
     Ok(result)
@@ -127,11 +134,49 @@ where
 
 trait Identified {
     fn id(&self) -> &str;
+    /// The item as a failure names it: its label (a relationship without one, its endpoints), and where its first
+    /// evidence is.
+    fn described(&self) -> String;
 }
 
-impl<S> Identified for crate::model::Item<S> {
+impl Identified for Entity {
     fn id(&self) -> &str {
         &self.id
+    }
+
+    fn described(&self) -> String {
+        format!("{}{}", quoted(&self.shape.label), whereabouts(self.evidence.as_deref()))
+    }
+}
+
+impl Identified for Relationship {
+    fn id(&self) -> &str {
+        &self.id
+    }
+
+    fn described(&self) -> String {
+        let name = match &self.shape.label {
+            Some(label) => quoted(label),
+            None => format!("{} \u{2192} {}", quoted(&self.shape.from), quoted(&self.shape.to)),
+        };
+        format!("{name}{}", whereabouts(self.evidence.as_deref()))
+    }
+}
+
+/// `value` quoted as JSON, as the SDKs quote values in their messages.
+fn quoted(value: &str) -> String {
+    serde_json::to_string(value).unwrap_or_default()
+}
+
+/// ` (source:line)` for an item's first evidence, ` (source)` without a line, or nothing without evidence.
+fn whereabouts(evidence: Option<&[Evidence]>) -> String {
+    let Some(first) = evidence.and_then(<[Evidence]>::first) else {
+        return String::new();
+    };
+    match first.location.as_ref().map(|location| location.line) {
+        Some(Number::Integer(line)) => format!(" ({}:{line})", first.source),
+        Some(Number::Float(line)) => format!(" ({}:{line})", first.source),
+        None => format!(" ({})", first.source),
     }
 }
 

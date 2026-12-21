@@ -18,7 +18,18 @@
               "contract": {
                 "declaration": "interface",
                 "term": "interface",
-                "visibility": "public"
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "A",
+                    "constraints": []
+                  },
+                  {
+                    "name": "C",
+                    "constraints": [],
+                    "default": "Array<A>"
+                  }
+                ]
               }
             },
             "evidence": [
@@ -151,7 +162,18 @@
               "contract": {
                 "declaration": "interface",
                 "term": "interface",
-                "visibility": "public"
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "A",
+                    "constraints": []
+                  },
+                  {
+                    "name": "B",
+                    "constraints": [],
+                    "default": "A"
+                  }
+                ]
               }
             },
             "evidence": [
@@ -348,7 +370,14 @@
               "contract": {
                 "declaration": "interface",
                 "term": "interface",
-                "visibility": "public"
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": [],
+                    "default": "string"
+                  }
+                ]
               }
             },
             "evidence": [

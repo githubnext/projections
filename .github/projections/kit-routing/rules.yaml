@@ -82,12 +82,6 @@ rules:
           the first.
       - entity: graph/aspire-ordering/waits-for:src%2FShop.AppHost%3Abasket-api:src%2FShop.AppHost%3Acache:after
         field: data.label.hidden
-        value: diff
-        reason: >-
-          Main left it out here when this rule was adopted: basket-api's second label onto cache finds no place beside
-          the first.
-      - entity: graph/aspire-ordering/waits-for:src%2FShop.AppHost%3Abasket-api:src%2FShop.AppHost%3Acache:after
-        field: data.label.hidden
         value: animated
         reason: >-
           Main left it out here when this rule was adopted: basket-api's second label onto cache finds no place beside

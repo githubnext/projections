@@ -34,14 +34,6 @@ public sealed partial class Request
     public required Capabilities Capabilities { get; set; }
 
     /// <summary>
-    /// The normalized extractions of the definition's <c>extractor.upstream</c> built-ins, keyed by the names the
-    /// definition gives them. Present only when it declares some.
-    /// </summary>
-    [JsonPropertyName("upstream")]
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public Dictionary<string, Extraction>? Upstream { get; set; }
-
-    /// <summary>
     /// Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
     /// </summary>
     [JsonPropertyName("generations")]
@@ -249,6 +241,35 @@ public sealed partial class Capabilities
 }
 
 /// <summary>
+/// Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
+/// </summary>
+public sealed partial class GenerationSnapshot
+{
+    /// <summary>
+    /// A read-only JSON Lines snapshot of the generation store: one <c>{"path", "basis", "value"}</c> per line, keyed
+    /// by a generated declaration's <c>path</c> and its basis digest.
+    /// </summary>
+    [JsonPropertyName("file")]
+    public required string File { get; set; }
+}
+
+/// <summary>
+/// A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined
+/// revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under
+/// container isolation.
+/// </summary>
+public sealed partial class ExtractorCache
+{
+    /// <summary>
+    /// A directory the extractor may write, also named in <c>PROJECTIONS_EXTRACTOR_CACHE</c>: the projection's own,
+    /// kept across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is
+    /// none.
+    /// </summary>
+    [JsonPropertyName("directory")]
+    public required string Directory { get; set; }
+}
+
+/// <summary>
 /// One aspect of the code at one revision, as produced by an extractor on stdout.
 /// </summary>
 public sealed partial class Extraction
@@ -346,6 +367,22 @@ public sealed partial class Entity
     public required string Label { get; set; }
 
     /// <summary>
+    /// What the whole label is, <c>code</c> or <c>text</c>. Absent: the default the item's kind has in a vocabulary the
+    /// extraction declares, else <c>code</c>.
+    /// </summary>
+    [JsonPropertyName("labelFormat")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LabelFormat { get; set; }
+
+    /// <summary>
+    /// The label as runs of code and text, in order, for a label that mixes them, such as a route <c>GET /users</c>
+    /// (text, then code). Their texts joined must equal <c>label</c>. Takes precedence over <c>labelFormat</c>.
+    /// </summary>
+    [JsonPropertyName("labelParts")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<LabelPart>? LabelParts { get; set; }
+
+    /// <summary>
     /// What the renderer shows, as JSON.
     /// </summary>
     [JsonPropertyName("data")]
@@ -372,6 +409,41 @@ public sealed partial class Entity
     [JsonPropertyName("confidence")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Confidence { get; set; }
+}
+
+/// <summary>
+/// <c>code</c>: an identifier, a path, a route, a package ID, set in the code font. <c>text</c>: words people wrote (a
+/// display name, a task name, a schedule), set in the UI font.
+/// </summary>
+public static class LabelFormat
+{
+    /// <summary>
+    /// <c>code</c>.
+    /// </summary>
+    public const string Code = "code";
+
+    /// <summary>
+    /// <c>text</c>.
+    /// </summary>
+    public const string Text = "text";
+}
+
+/// <summary>
+/// One run of a label, in one format.
+/// </summary>
+public sealed partial class LabelPart
+{
+    /// <summary>
+    /// The run's text; never empty.
+    /// </summary>
+    [JsonPropertyName("text")]
+    public required string Text { get; set; }
+
+    /// <summary>
+    /// What the run is.
+    /// </summary>
+    [JsonPropertyName("format")]
+    public required string Format { get; set; }
 }
 
 /// <summary>
@@ -475,6 +547,22 @@ public sealed partial class Relationship
     [JsonPropertyName("label")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Label { get; set; }
+
+    /// <summary>
+    /// What the whole label is, <c>code</c> or <c>text</c>. Absent: the default the item's kind has in a vocabulary the
+    /// extraction declares, else <c>code</c>.
+    /// </summary>
+    [JsonPropertyName("labelFormat")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LabelFormat { get; set; }
+
+    /// <summary>
+    /// The label as runs of code and text, in order, for a label that mixes them, such as a route <c>GET /users</c>
+    /// (text, then code). Their texts joined must equal <c>label</c>. Takes precedence over <c>labelFormat</c>.
+    /// </summary>
+    [JsonPropertyName("labelParts")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<LabelPart>? LabelParts { get; set; }
 
     /// <summary>
     /// What the renderer shows, as JSON.
@@ -615,33 +703,4 @@ public static class Presence
     /// <c>absent</c>.
     /// </summary>
     public const string Absent = "absent";
-}
-
-/// <summary>
-/// Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
-/// </summary>
-public sealed partial class GenerationSnapshot
-{
-    /// <summary>
-    /// A read-only JSON Lines snapshot of the generation store: one <c>{"path", "basis", "value"}</c> per line, keyed
-    /// by a generated declaration's <c>path</c> and its basis digest.
-    /// </summary>
-    [JsonPropertyName("file")]
-    public required string File { get; set; }
-}
-
-/// <summary>
-/// A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined
-/// revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under
-/// container isolation.
-/// </summary>
-public sealed partial class ExtractorCache
-{
-    /// <summary>
-    /// A directory the extractor may write, also named in <c>PROJECTIONS_EXTRACTOR_CACHE</c>: the projection's own,
-    /// kept across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is
-    /// none.
-    /// </summary>
-    [JsonPropertyName("directory")]
-    public required string Directory { get; set; }
 }

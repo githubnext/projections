@@ -144,6 +144,14 @@ export const cardTextMetrics = {
   detailLength: 14,
 } as const
 /**
+ * How a label drawn in runs is cut short on one line (`cutRuns`): its ellipsis takes the place of this many characters
+ * of the run the cut lands in, in that run's font, and the label keeps at least this many of its own graphemes.
+ */
+export const labelCutMetrics = {
+  ellipsisCharacters: 1,
+  leastKept: 1,
+} as const
+/**
  * The narrowest and widest graph card, in card units (the widest grows by an icon's room on a card with an icon, see
  * `GraphCanvasProps.icon`). A graph's cards share one width, what its longest card text needs between the two (see
  * `graphCardWidth`), so a graph of short names packs densely and its layers stay aligned;
@@ -151,6 +159,7 @@ export const cardTextMetrics = {
  */
 export const cardWidthRange = {min: 112, max: 216} as const
 export {httpMethodPill, svgMethodMetrics} from './constants/http-method.js'
+export {drawsWindow, freeEndRuns, squareSlope} from './constants/square-routes.js'
 /** A recessed card section: room for a leading icon, rows, and overlapping system discs. */
 export const bandMetrics = {
   width: 320,

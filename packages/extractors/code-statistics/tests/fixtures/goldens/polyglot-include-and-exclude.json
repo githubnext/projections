@@ -26,7 +26,8 @@
       ],
       "id": "language:JavaScript",
       "kind": "language",
-      "label": "JavaScript"
+      "label": "JavaScript",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -54,7 +55,8 @@
       ],
       "id": "language:TSX",
       "kind": "language",
-      "label": "TSX"
+      "label": "TSX",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -82,7 +84,8 @@
       ],
       "id": "language:TypeScript",
       "kind": "language",
-      "label": "TypeScript"
+      "label": "TypeScript",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

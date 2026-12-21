@@ -58,7 +58,7 @@ impl Runner {
     pub(super) fn extract(&self, examined: &Revision, definition: &Value, program: &Revision) -> Result<Value> {
         self.require_trust(definition, super::TrustRequired::One)?;
         // A proposal `program` doesn't define itself is the working tree's: its environment, and so its prepare steps,
-        // and everything it builds on (an upstream extraction, CI's extraction it may reuse) come from there.
+        // and everything it builds on (CI's extraction it may reuse) come from there.
         let working = self.proposal_program(program, definition)?;
         let program = working.as_ref().unwrap_or(program);
         // Digesting checks the definition's sources before anything runs.
@@ -141,8 +141,6 @@ impl Runner {
             self.harvest(definition, &document, crate::generation_store::Source::Local);
             return Ok(document);
         }
-        // Upstream extractions run (or come from the cache) before this extractor is placed.
-        let (upstream, upstream_runs) = self.upstream_runs(examined, definition, program)?;
         let mut placement = self.place(examined, program, definition, files_only)?;
         placement.build_outputs = self
             .build_outputs(examined, definition, &mut placement)
@@ -155,9 +153,6 @@ impl Runner {
             _ => None,
         };
         let mut request = self.placed_request(definition, &placement);
-        if let Some(upstream) = upstream {
-            request["upstream"] = upstream;
-        }
         if let Some(snapshot) = &snapshot {
             request["generations"] = json!({"file": snapshot.path()});
         }
@@ -168,7 +163,7 @@ impl Runner {
         // What the extractor warned about without failing, among the extraction's limitations.
         placement.limitations.extend(warnings.iter().map(super::limits::warned));
         drop(snapshot);
-        self.label_changed_inputs(definition, &mut placement, &upstream_runs)?;
+        self.label_changed_inputs(definition, &mut placement)?;
         let mut document = self.extraction_document(
             examined,
             program,
@@ -181,7 +176,6 @@ impl Runner {
             document = record_generations(store, &placement, document)?;
         }
         if placement.cacheable()
-            && !super::freshness::upstream_approximate(&upstream_runs)
             && let (Some(key), Some(cache)) = (&key, &self.cache)
         {
             // A cache that can't be written never fails the extraction.

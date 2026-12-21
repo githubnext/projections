@@ -81,7 +81,8 @@ tables:
         production: [packages/schemas, packages/renderers/sdk, packages/renderers/kit]
         development: [packages/engine/js, packages/comparators/runtime/js]
       # @githubnext/projections-sdk bundles the renderer-facing packages into one published package.
-      # It also publishes the built-in extractors' libraries, on the TypeScript helper's loader and facts.
+      # It also publishes the built-in extractors' libraries, on the TypeScript helper's loader and facts; their tests
+      # judge real comparisons with the first-party comparator rules (typescript-public-api's compiler oracle).
       - key: packages/sdk
         development:
           - packages/schemas
@@ -89,6 +90,7 @@ tables:
           - packages/renderers/kit
           - packages/renderers/testing
           - packages/extractors/typescript-support
+          - packages/comparators/runtime/js
       - {key: 'examples/renderers/*', production: [packages/sdk]}
       # Separately versioned extractors a project installs, built on the published SDK.
       - {key: packages/extractors/prisma-typescript, production: [packages/sdk]}

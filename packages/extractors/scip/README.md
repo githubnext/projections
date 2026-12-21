@@ -10,7 +10,7 @@ a team can encode its own conventions on top of it rather than fork it. The
 built-in is this crate's default composition:
 
 ```rust
-projections_extractor_scip::extract(cx, projections_extractor_scip::defaults())
+projections_extractor_scip::extract(cx, projections_extractor_scip::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_scip::main(defaults().after(STAGE_DOCUMENTS, [generated()]))
+    projections_extractor_scip::main(|options| defaults(options).after(STAGE_DOCUMENTS, [generated()]))
 }
 ```
 
@@ -36,11 +36,11 @@ serde_json = "1"
 
 - `Index`, `Document`, `Occurrence` and `SymbolRole` are the SCIP project's own
   Rust bindings, re-exported so an extension uses the same version.
-- `run_indexer(root, files, prefix, definition, cx)` runs the project's indexer
-  (`inputs.indexer`, with trust) in the revision, with the checkout's installed
-  `node_modules` linked in, and returns the index it wrote: to a private path
-  for `{output}` (`OUTPUT`), else to `index.scip` (`DEFAULT_INDEX`), which it
-  never overwrites.
+- `run_indexer(root, files, prefix, argv, cx)` runs the project's indexer
+  (`inputs.indexer`'s argv, with trust) in the revision, with the checkout's
+  installed `node_modules` linked in, and returns the index it wrote: to a
+  private path for `{output}` (`OUTPUT`), else to `index.scip`
+  (`DEFAULT_INDEX`), which it never overwrites.
 - `symbol_key(symbol)` is a symbol's identity without its package version, so a
   version bump alone changes nothing.
 - `document_root(bytes, candidates, files, listed)` finds the directory a
@@ -61,7 +61,7 @@ context (`cx`), `inputs.root` (`prefix`), the `index`, where it came from
 (`source`) and whether an indexer `generated` it, whether it is `present`, the
 `documents` and those `excluded`, the `definitions`, the `connections` and the
 `external_references`, and the `entities`, `relationships` and `metadata`.
-`defaults()` is, in order:
+`defaults(options)` is, in order:
 
 | Stage                              | What it does                                                                                    |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -70,6 +70,15 @@ context (`cx`), `inputs.root` (`prefix`), the `index`, where it came from
 | `scip-file-references/definitions` | Finds the files that define each symbol that isn't local.                                       |
 | `scip-file-references/references`  | Connects each file to the files whose definitions it refers to; counts the external references. |
 | `scip-file-references/graph`       | Draws each connected file, and its references to each other file.                               |
+
+Each stage has a factory that makes it: `index(root, source)`,
+`documents(root)`, `definitions()`, `references()` and `graph()`.
+`defaults(options)` builds the pipeline from them, giving the index stage its
+part of `Options`, the root (`root`) and where the index comes from (`source`, a
+`Source`: an index, or an indexer's argv), and the documents stage the root,
+which `options(definition)` reads once from the definition's inputs; no stage
+reads the inputs while it runs. Each checks and normalizes its part as the
+inputs are.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -117,8 +126,9 @@ fn components() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    let pipeline = defaults().after(STAGE_DOCUMENTS, [generated()]).after(STAGE_GRAPH, [components()]);
-    projections_extractor_scip::main(pipeline)
+    projections_extractor_scip::main(|options| {
+        defaults(options).after(STAGE_DOCUMENTS, [generated()]).after(STAGE_GRAPH, [components()])
+    })
 }
 ```
 

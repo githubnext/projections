@@ -1831,7 +1831,6 @@ name = "projections-extractor-dotnet-di"
 version = "0.10.0"
 dependencies = [
  "anyhow",
- "projections-extractor-dotnet-services",
  "projections-extractor-dotnet-support",
  "projections-extractor-sdk",
  "serde_json",
@@ -1844,17 +1843,6 @@ dependencies = [
  "anyhow",
  "projections-extractor-dotnet-support",
  "projections-extractor-sdk",
- "serde_json",
-]
-
-[[package]]
-name = "projections-extractor-dotnet-services"
-version = "0.10.0"
-dependencies = [
- "anyhow",
- "projections-extractor-dotnet-support",
- "projections-extractor-sdk",
- "serde",
  "serde_json",
 ]
 

@@ -633,12 +633,22 @@ test("a push that created its branch, or a run with no push, compares with HEAD'
   }
 })
 
-test("a pull request compares with its base branch's tip; --base and a local merge base still win", () => {
+test('a pull request compares with the base its merge commit has, never a live tip that moved on since', () => {
+  const head = 'h'.repeat(40)
+  const base = 'p'.repeat(40)
+  for (const event of ['pull_request', 'merge_group']) {
+    const {git, calls} = shallow(head, {commits: {'HEAD^': base}, tip: 't'.repeat(40)})
+    assert.equal(baseRevision(git, [], {CI: 'true', GITHUB_EVENT_NAME: event, GITHUB_BASE_REF: 'main'}), base, event)
+    assert.ok(!calls.some(call => call.endsWith('origin main')), `${event}: the live tip is never fetched`)
+  }
+})
+
+test("a pull request without its merge commit's parent compares with its base branch's tip; --base and a local merge base still win", () => {
   const tip = 't'.repeat(40)
   const {git} = shallow('h'.repeat(40), {tip})
   assert.equal(baseRevision(git, [], {CI: 'true', GITHUB_EVENT_NAME: 'pull_request', GITHUB_BASE_REF: 'main'}), tip)
   assert.equal(baseRevision(git, ['--base', 'abc'], {CI: 'true', GITHUB_EVENT_NAME: 'push'}), 'abc')
-  assert.equal(baseRevision(git, [], {}), '', 'outside CI nothing is fetched')
+  assert.equal(baseRevision(shallow('h'.repeat(40), {tip}).git, [], {}), '', 'outside CI nothing is fetched')
   const local = (...args) => (args[0] === 'merge-base' ? {ok: true, output: 'm'.repeat(40)} : {ok: true, output: 'h'.repeat(40)})
   assert.equal(baseRevision(local, [], {CI: 'true', GITHUB_EVENT_NAME: 'push'}), 'm'.repeat(40))
 })

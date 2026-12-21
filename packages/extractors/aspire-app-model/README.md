@@ -158,7 +158,7 @@ fn main() -> std::process::ExitCode {
         model.kinds.define("AddAcmeBus", "broker").define("AddAcmeLedger", "database-server");
         Ok(())
     });
-    projections_extractor_aspire::main(defaults().before(STAGE_EVALUATE, [integrations]))
+    projections_extractor_aspire::main(|options| defaults(options).before(STAGE_EVALUATE, [integrations]))
 }
 ```
 

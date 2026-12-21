@@ -1,0 +1,27 @@
+// A declaration's label as the list draws it: in the code font whole, or run by run as its extractor declared it.
+import type {Entity} from '@githubnext/projections-schemas'
+import {labelRuns, runsFormat} from '@githubnext/projections-renderer-sdk/presentation'
+import {Identifier, LabelText} from '@githubnext/projections-renderer-kit/react'
+
+/**
+ * Whether a declaration's label is code whole, as an undeclared one is: set as one identifier. A label its extractor
+ * declares in words, or as runs of words and code (an operation's `GET` before its path), is set run by run
+ * (`LabelText`). No vocabulary applies to `api/v0`, so an item's own declaration is all there is.
+ */
+export const inCode = (entity: Entity): boolean => runsFormat(labelRuns(entity)) === 'code'
+
+/**
+ * A relabelled declaration's previous label, struck through and cut short, in its fonts. Its outermost element is the
+ * box that cuts it (`pk-truncate`), with the strike inside, so in its row's flex line it shrinks to an ellipsis before
+ * the current name does.
+ */
+export function PreviousLabel({previous}: {previous: Entity}) {
+  if (inCode(previous)) {
+    return (
+      <Identifier truncate title={previous.label}>
+        <del>{previous.label}</del>
+      </Identifier>
+    )
+  }
+  return <LabelText runs={labelRuns(previous)} truncate="end" removed />
+}

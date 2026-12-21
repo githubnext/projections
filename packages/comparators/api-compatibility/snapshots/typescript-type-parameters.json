@@ -1,0 +1,457 @@
+{
+  "changes": [
+    {
+      "after": [
+        "Bounded"
+      ],
+      "before": [
+        "Bounded"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Bounded",
+      "status": "modified",
+      "summary": "Unknown: Type parameter `T`'s constraint changed from `object` to `string`."
+    },
+    {
+      "after": [
+        "Box"
+      ],
+      "before": [
+        "Box"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Box",
+      "status": "modified",
+      "summary": "Breaking: Type parameter `T` lost its default `string`; code that leaves it out fails."
+    },
+    {
+      "after": [
+        "Dependent"
+      ],
+      "before": [
+        "Dependent"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Dependent",
+      "status": "modified",
+      "summary": "Unknown: Type parameter `T` was renamed to `V`; the rules can't tell whether every use followed it; Type parameter `U`'s default changed from `T` to `V`; it names a renamed type parameter, so the rename may be all that changed."
+    },
+    {
+      "after": [
+        "Handler"
+      ],
+      "before": [
+        "Handler"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Handler",
+      "status": "modified",
+      "summary": "Breaking: Type parameter `T`'s default changed from `string` to `number`; code that leaves it out gets the new one."
+    },
+    {
+      "after": [
+        "Inserted"
+      ],
+      "before": [
+        "Inserted"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Inserted",
+      "status": "modified",
+      "summary": "Unknown: Type parameter `T` was renamed to `D`; the rules can't tell whether every use followed it."
+    },
+    {
+      "after": [
+        "Job"
+      ],
+      "before": [
+        "Job"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Job",
+      "status": "modified",
+      "summary": "Breaking: Type parameter `U` was added without a default; code naming the type without it fails."
+    },
+    {
+      "after": [
+        "Lazy"
+      ],
+      "before": [
+        "Lazy"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Lazy",
+      "status": "modified",
+      "summary": "Unknown: Type parameter `T` gained the default `string`; a `new` expression that inferred it may now infer the default."
+    },
+    {
+      "after": [
+        "Legacy"
+      ],
+      "before": [
+        "Legacy"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Legacy",
+      "status": "modified",
+      "summary": "Breaking: Type parameter `U` was removed; code passing it fails."
+    },
+    {
+      "after": [
+        "List"
+      ],
+      "before": [
+        "List"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "List",
+      "status": "modified",
+      "summary": "Breaking: Type parameter `U` was added without a default; code naming the type without it fails."
+    },
+    {
+      "after": [
+        "Loosened"
+      ],
+      "before": [
+        "Loosened"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Loosened",
+      "status": "modified",
+      "summary": "Unknown: Type parameter `T`'s constraint changed from `object` to none."
+    },
+    {
+      "after": [
+        "Pair"
+      ],
+      "before": [
+        "Pair"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Pair",
+      "status": "modified",
+      "summary": "Additive: Type parameter `T` gained the default `unknown`; code may leave it out."
+    },
+    {
+      "after": [
+        "Registry"
+      ],
+      "before": [
+        "Registry"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Registry",
+      "status": "modified",
+      "summary": "Additive: Type parameter `V` was added with the default `string`; code may leave it out."
+    },
+    {
+      "after": [
+        "Renamed"
+      ],
+      "before": [
+        "Renamed"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Renamed",
+      "status": "modified",
+      "summary": "Unknown: Type parameter `T` was renamed to `U`; the rules can't tell whether every use followed it."
+    },
+    {
+      "after": [
+        "Swapped"
+      ],
+      "before": [
+        "Swapped"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Swapped",
+      "status": "modified",
+      "summary": "Unknown: Type parameter `T` was renamed to `U`; the rules can't tell whether every use followed it; Type parameter `U` was renamed to `T`; the rules can't tell whether every use followed it."
+    },
+    {
+      "after": [
+        "Unrecorded"
+      ],
+      "before": [
+        "Unrecorded"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Unrecorded",
+      "status": "modified",
+      "summary": "Compatible: Only the presentation of the signature changed."
+    },
+    {
+      "after": [
+        "Unrelated"
+      ],
+      "before": [
+        "Unrelated"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "Unrelated",
+      "status": "modified",
+      "summary": "Breaking: Type parameter `U`'s default changed from `string` to `number`; code that leaves it out gets the new one."
+    }
+  ],
+  "groups": [],
+  "metadata": {
+    "compatibility": {
+      "changes": {
+        "Bounded": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Type parameter `T`'s constraint changed from `object` to `string`",
+              "rule": "type-parameter-constraint"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Type parameter `T`'s constraint changed from `object` to `string`"
+        },
+        "Box": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Type parameter `T` lost its default `string`; code that leaves it out fails",
+              "rule": "type-parameter-default"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Type parameter `T` lost its default `string`; code that leaves it out fails"
+        },
+        "Dependent": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Type parameter `T` was renamed to `V`; the rules can't tell whether every use followed it",
+              "rule": "type-parameter-renamed"
+            },
+            {
+              "level": "unknown",
+              "reason": "Type parameter `U`'s default changed from `T` to `V`; it names a renamed type parameter, so the rename may be all that changed",
+              "rule": "type-parameter-default"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Type parameter `T` was renamed to `V`; the rules can't tell whether every use followed it; Type parameter `U`'s default changed from `T` to `V`; it names a renamed type parameter, so the rename may be all that changed"
+        },
+        "Handler": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Type parameter `T`'s default changed from `string` to `number`; code that leaves it out gets the new one",
+              "rule": "type-parameter-default"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Type parameter `T`'s default changed from `string` to `number`; code that leaves it out gets the new one"
+        },
+        "Inserted": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Type parameter `T` was renamed to `D`; the rules can't tell whether every use followed it",
+              "rule": "type-parameter-renamed"
+            },
+            {
+              "level": "additive",
+              "reason": "Type parameter `D` gained the default `string`; code may leave it out",
+              "rule": "type-parameter-default"
+            },
+            {
+              "level": "additive",
+              "reason": "Type parameter `T` was added with the default `number`; code may leave it out",
+              "rule": "type-parameter-added"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Type parameter `T` was renamed to `D`; the rules can't tell whether every use followed it"
+        },
+        "Job": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Type parameter `U` was added without a default; code naming the type without it fails",
+              "rule": "type-parameter-added"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Type parameter `U` was added without a default; code naming the type without it fails"
+        },
+        "Lazy": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Type parameter `T` gained the default `string`; a `new` expression that inferred it may now infer the default",
+              "rule": "type-parameter-default"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Type parameter `T` gained the default `string`; a `new` expression that inferred it may now infer the default"
+        },
+        "Legacy": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Type parameter `U` was removed; code passing it fails",
+              "rule": "type-parameter-removed"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Type parameter `U` was removed; code passing it fails"
+        },
+        "List": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Type parameter `U` was added without a default; code naming the type without it fails",
+              "rule": "type-parameter-added"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Type parameter `U` was added without a default; code naming the type without it fails"
+        },
+        "Loosened": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Type parameter `T`'s constraint changed from `object` to none",
+              "rule": "type-parameter-constraint"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Type parameter `T`'s constraint changed from `object` to none"
+        },
+        "Pair": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Type parameter `T` gained the default `unknown`; code may leave it out",
+              "rule": "type-parameter-default"
+            }
+          ],
+          "level": "additive",
+          "reason": "Type parameter `T` gained the default `unknown`; code may leave it out"
+        },
+        "Registry": {
+          "findings": [
+            {
+              "level": "additive",
+              "reason": "Type parameter `V` was added with the default `string`; code may leave it out",
+              "rule": "type-parameter-added"
+            }
+          ],
+          "level": "additive",
+          "reason": "Type parameter `V` was added with the default `string`; code may leave it out"
+        },
+        "Renamed": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Type parameter `T` was renamed to `U`; the rules can't tell whether every use followed it",
+              "rule": "type-parameter-renamed"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Type parameter `T` was renamed to `U`; the rules can't tell whether every use followed it"
+        },
+        "Swapped": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Type parameter `T` was renamed to `U`; the rules can't tell whether every use followed it",
+              "rule": "type-parameter-renamed"
+            },
+            {
+              "level": "unknown",
+              "reason": "Type parameter `U` was renamed to `T`; the rules can't tell whether every use followed it",
+              "rule": "type-parameter-renamed"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Type parameter `T` was renamed to `U`; the rules can't tell whether every use followed it; Type parameter `U` was renamed to `T`; the rules can't tell whether every use followed it"
+        },
+        "Unrecorded": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only the presentation of the signature changed",
+              "rule": "presentation"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only the presentation of the signature changed"
+        },
+        "Unrelated": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Type parameter `T` was renamed to `V`; the rules can't tell whether every use followed it",
+              "rule": "type-parameter-renamed"
+            },
+            {
+              "level": "breaking",
+              "reason": "Type parameter `U`'s default changed from `string` to `number`; code that leaves it out gets the new one",
+              "rule": "type-parameter-default"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Type parameter `U`'s default changed from `string` to `number`; code that leaves it out gets the new one"
+        }
+      },
+      "counts": {
+        "additive": 2,
+        "breaking": 6,
+        "compatible": 1,
+        "unknown": 7
+      },
+      "ecosystem": "typescript",
+      "notices": [],
+      "rules": "TypeScript assignability over the checker's types",
+      "version": 0
+    }
+  },
+  "order": {
+    "reverse": "mirror"
+  },
+  "protocolVersion": 0,
+  "steps": [
+    {
+      "changes": [
+        "Bounded",
+        "Box",
+        "Dependent",
+        "Handler",
+        "Inserted",
+        "Job",
+        "Lazy",
+        "Legacy",
+        "List",
+        "Loosened",
+        "Pair",
+        "Registry",
+        "Renamed",
+        "Swapped",
+        "Unrecorded",
+        "Unrelated"
+      ],
+      "kind": "restructure"
+    }
+  ]
+}

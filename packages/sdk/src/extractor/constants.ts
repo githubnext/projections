@@ -33,3 +33,12 @@ export const MAX_SUMMARY_CHARS = 1000
 export const WHITE_SPACE = /\p{White_Space}/u
 /** Maximum extraction JSON depth, counted from the document root as depth zero. */
 export const MAX_EXTRACTION_DEPTH = 50
+/** A kibibyte, for sizes said to people. */
+export const KIBIBYTE = 1024
+/** A mebibyte, for sizes said to people. */
+export const MEBIBYTE = KIBIBYTE * KIBIBYTE
+/**
+ * How much of a failed tool's output its message keeps, in bytes: with the extractor's context around it, it stays
+ * inside the 4,096 characters of an extractor's stderr that the runner shows.
+ */
+export const SHOWN_TOOL_BYTES = 3 * KIBIBYTE

@@ -126,7 +126,7 @@ impl Fake {
                 runs.lock().unwrap().push((argv.to_vec(), environment.clone()));
                 let version = version.with_context(|| format!("No such file: {}", argv[0]))?;
                 if let Some(failure) = failure.filter(|_| argv[1] == "run") {
-                    bail!("go exited with exit status: 1: {failure}");
+                    bail!("go exited with exit code 1: {failure}");
                 }
                 let stdout = if argv[1..] == ["env", "GOVERSION"] {
                     format!("{version}\n")
@@ -148,7 +148,13 @@ impl Fake {
                 };
                 if stdout.len() > call.max_stdout {
                     let (tool, limit, written) = (argv[0].clone(), call.max_stdout, Some(stdout.len()));
-                    return Err(TooMuchOutput { tool, limit, written }.into());
+                    return Err(TooMuchOutput {
+                        tool,
+                        limit,
+                        written,
+                        extraction_limit: None,
+                    }
+                    .into());
                 }
                 Ok(Output {
                     stdout,

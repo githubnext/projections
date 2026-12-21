@@ -9,6 +9,7 @@ import {
   cardIconNames,
   cardIconRoom,
   cardLabelLines,
+  cardLabelRunLines,
   cardLabelWidth,
   cardLabelWrapRoom,
   cardTextMetrics,
@@ -25,10 +26,13 @@ import {
   graphCardWidth,
   kindText,
   labelRoom,
+  labelRunLines,
   changedMethodRoom,
   methodLabel,
   methodLabelLines,
+  methodLabelRunLines,
   methodRoom,
+  methodRuns,
   scheduleSteps,
   titleLines,
   wrappedLabelRoom,
@@ -156,6 +160,67 @@ test("a route's label is measured with its method's pill room in place of its me
     method: side => side.label.split(' ')[0],
   }).lines.find(line => line.className === 'node-label')
   assert.equal(changed.x, changed.method.x + changedMethodRoom('GET', 'POST') * cardTextMetrics.monoAdvance)
+})
+
+test("a route's declared runs take its method's pill room as code, and keep their fonts after it", () => {
+  const advance = cardTextMetrics.monoAdvance
+  const widest = cardWidthRange.max - 2 * cardTextMetrics.inset
+  const text = lines => lines.map(line => line.map(run => run.text).join(''))
+  // A path in code lays out exactly as the label's text does with the pill's room (`methodLabelLines`), cut or not,
+  // whether the method itself is declared in words or not.
+  for (const label of ['GET /a', 'OPTIONS /api/representations/{representationId}', 'GET /api/orders/{id}/items/{itemId}']) {
+    const [method, path] = label.split(' ')
+    for (const runs of [
+      [{text: label, format: 'code'}],
+      [
+        {text: `${method} `, format: 'text'},
+        {text: path, format: 'code'},
+      ],
+    ]) {
+      for (const max of [1, 3]) {
+        const room = labelRoom(cardWidthRange.max, false)
+        const laid = methodLabelRunLines(runs, label, method, room * advance, widest, max)
+        const expected = methodLabelLines(label, method, room, max, 1, room)
+        assert.deepEqual({lines: text(laid.lines), method: laid.method}, expected, `${label} on ${max}`)
+        assert.ok(
+          laid.lines.flat().every(run => run.format === 'code'),
+          label,
+        )
+      }
+    }
+  }
+  // A suffix in words stays in words after the pill's room, in a card and in a diff card alike.
+  const label = 'POST newPet (webhook)'
+  const runs = [
+    {text: 'POST ', format: 'text'},
+    {text: 'newPet', format: 'code'},
+    {text: ' (webhook)', format: 'text'},
+  ]
+  const lead = 'POST'.padEnd(methodRoom('POST'))
+  assert.deepEqual(methodRuns(runs, label, 'POST'), [
+    {text: `${lead}newPet`, format: 'code'},
+    {text: ' (webhook)', format: 'text'},
+  ])
+  assert.deepEqual(methodLabelRunLines(runs, label, 'POST', widest, widest), {
+    lines: [
+      [
+        {text: `${lead}newPet`, format: 'code'},
+        {text: ' (webhook)', format: 'text'},
+      ],
+    ],
+    method: 'POST',
+  })
+  const line = diffCardText({after: {id: 'webhook', kind: 'route', label}, method: () => 'POST', labelRuns: () => runs}).lines.find(
+    each => each.className === 'node-label',
+  )
+  assert.equal(line?.method?.name, 'POST')
+  assert.deepEqual(
+    line?.spans.map(span => [span.text, span.format]),
+    [
+      ['newPet', 'code'],
+      [' (webhook)', 'text'],
+    ],
+  )
 })
 
 test("a card band item that leads with a request method draws its pill, then the rest, the pill's room taken", () => {
@@ -301,13 +366,30 @@ test('the card label wrap rule: a card wider than the widest keeps a label that 
       // A diff card wraps a label whole however many lines it takes; the other modes cut it after `titleLines`.
       if (diff.length > titleLines) continue
       // Diff and the other modes break the label alike, and the layout grows the card for exactly those lines.
-      assert.deepEqual(text.shown, diff, `${label} on a card ${width} wide`)
+      const shown = text.shown.map(line => line.map(run => run.text).join(''))
+      assert.deepEqual(shown, diff, `${label} on a card ${width} wide`)
       const grown = labelGrowth([row], {}, new Map([['a', width]]), 1, () => 0)?.get('a') ?? 0
       assert.equal(grown, (diff.length - 1) * cardTextMetrics.labelLine)
       // Where a card holds it, one line.
       if (label.length <= labelRoom(width, false)) assert.deepEqual(diff, [label])
     }
   }
+})
+
+test('a declared label breaks by the card label wrap rule in its own font, and mixed runs as labelRunLines lays them out', () => {
+  const widest = cardWidthRange.max - 2 * cardTextMetrics.inset
+  const text = 'Refund the ledger and keep its whole history'
+  const advance = cardTextWidth('x', 'label')
+  assert.ok(text.length > Math.floor(widest / advance))
+  const lines = room => cardLabelRunLines([{text, format: 'text'}], room, widest).map(line => line.map(run => run.text).join(''))
+  // A card wider than the widest, whose line holds it, keeps it on one line; the widest card balances it on two.
+  assert.deepEqual(lines((text.length + 1) * advance), [text])
+  assert.deepEqual(lines(widest), ['Refund the ledger and ', 'keep its whole history'])
+  const mixed = [
+    {text: 'GET ', format: 'text'},
+    {text: '/refunds/{refund_id}/ledger/history', format: 'code'},
+  ]
+  assert.deepEqual(cardLabelRunLines(mixed, 120, widest), labelRunLines(mixed, 120))
 })
 
 test('text cut short keeps its start, a kind line too', () => {

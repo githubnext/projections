@@ -24,6 +24,7 @@ fn arguments(value: &Value, builder: &Builder) -> String {
         return angle_bracketed(angle, builder);
     }
     if let Some(parenthesized) = value.get("parenthesized") {
+        // projections: not the definition's inputs (rustdoc JSON: a parenthesized generic's argument types)
         let inputs: Vec<String> = parenthesized["inputs"]
             .as_array()
             .into_iter()

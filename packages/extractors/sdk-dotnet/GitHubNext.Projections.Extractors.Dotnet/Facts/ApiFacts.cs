@@ -142,6 +142,8 @@ internal sealed class ApiSymbol : Fact
         CheckJsonType("contract.supertypes", Contract?["supertypes"], "array");
         CheckJsonNotNull("contract.constraints", Contract, "constraints");
         CheckJsonType("contract.constraints", Contract?["constraints"], "array");
+        CheckJsonNotNull("contract.printed", Contract, "printed");
+        CheckJsonType("contract.printed", Contract?["printed"], "string");
         CheckJsonNotNull("contract.native", Contract, "native");
         CheckJsonType("contract.native", Contract?["native"], "object");
     }

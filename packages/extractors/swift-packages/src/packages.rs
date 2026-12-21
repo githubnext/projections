@@ -2,13 +2,13 @@
 //! are read.
 
 use crate::constants::{MANIFEST, VARIANT_EXTENSION, VARIANT_PREFIX};
-use anyhow::{Context as _, Result, anyhow, bail};
-use projections_extractor_sdk::{Context, Scratch, basename, input, parent, path, run};
+use anyhow::{Context as _, Result, anyhow};
+use projections_extractor_sdk::{Context, Scratch, basename, parent, path};
 use projections_extractor_swift_support::manifest::{Manifest, Source, dump, statics};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeSet, VecDeque};
 
-/// How the manifests are read, from `inputs.manifest` and `inputs.manifestJsonPath` ([`mode`]).
+/// How the manifests are read, from `inputs.manifest` and `inputs.manifestJsonPath` ([`crate::mode`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Mode {
     /// Read `Package.swift` without running it.
@@ -63,27 +63,6 @@ impl Package {
     /// Its entry in `metadata.packages`: its path, name, tools version and how its manifest was read.
     pub fn describe(&self) -> Value {
         json!({"path": if self.dir.is_empty() { "." } else { &self.dir }, "name": self.manifest.name, "toolsVersion": self.manifest.tools_version, "manifest": self.how.name()})
-    }
-}
-
-/// How the definition's inputs read the manifests: `inputs.manifest` (`static`, the default, or `dump-package`), or
-/// `inputs.manifestJsonPath` to import dump-package output, which `dump-package` can't be combined with.
-pub fn mode(definition: &Value) -> Result<Mode> {
-    let inputs = &definition["inputs"];
-    let imported = inputs
-        .get("manifestJsonPath")
-        .map(|_| input(definition, "manifestJsonPath", None))
-        .transpose()?;
-    match (input(definition, "manifest", Some("static"))?, imported) {
-        ("static", None) => Ok(Mode::Static),
-        ("static", Some(path)) => Ok(Mode::Imported(path.to_owned())),
-        ("dump-package", None) => Ok(Mode::DumpPackage {
-            swift: input(definition, "swiftPath", Some("swift"))?.to_owned(),
-        }),
-        ("dump-package", Some(_)) => {
-            bail!("`inputs.manifestJsonPath` imports dump-package output; it can't be combined with `inputs.manifest: \"dump-package\"`")
-        }
-        (other, _) => bail!("`inputs.manifest` must be \"static\" or \"dump-package\", not {other:?}"),
     }
 }
 
@@ -159,17 +138,16 @@ pub fn dumped(cx: &Context, top: &str, dir: &str, swift: &str) -> Result<Manifes
     } else {
         swift
     };
-    let argv = [swift, "package", "--package-path"]
-        .map(str::to_owned)
-        .into_iter()
-        .chain([
-            package.to_string_lossy().into_owned(),
-            "--scratch-path".into(),
-            scratch.0.to_string_lossy().into_owned(),
-        ])
-        .chain(["dump-package".to_owned()])
-        .collect();
-    let document = run(cx, &package, argv, None, BTreeMap::new())?;
+    let document = cx
+        .tool(swift)
+        .args(["package", "--package-path"])
+        .arg(package.to_string_lossy())
+        .arg("--scratch-path")
+        .arg(scratch.0.to_string_lossy())
+        .arg("dump-package")
+        .dir(&package)
+        .purpose("Evaluating the Swift package's manifest")
+        .run_json()?;
     dump::read(&document).with_context(|| format!("`swift package dump-package` for {}", join(dir, MANIFEST)))
 }
 

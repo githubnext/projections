@@ -1,18 +1,11 @@
 import Type from 'typebox'
-import {ExtractionSchema} from './extraction.js'
-import {Closed, Dictionary} from './support.js'
+import {Closed} from './support.js'
 
 /**
- * What the runner gives an extractor request for this run beside the revision: the upstream extractions, the
- * generation store's snapshot and the custom extractor's cache directory.
+ * What the runner gives an extractor request for this run beside the revision: the generation store's snapshot and
+ * the custom extractor's cache directory.
  */
 export const ExtractorRunInputs = {
-  upstream: Type.Optional(
-    Dictionary(ExtractionSchema, {
-      description:
-        "The normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition gives them. Present only when it declares some.",
-    }),
-  ),
   generations: Type.Optional(
     Closed(
       {

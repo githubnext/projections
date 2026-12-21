@@ -26,7 +26,8 @@
       ],
       "id": "language:Dockerfile",
       "kind": "language",
-      "label": "Dockerfile"
+      "label": "Dockerfile",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -54,7 +55,8 @@
       ],
       "id": "language:Python",
       "kind": "language",
-      "label": "Python"
+      "label": "Python",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -90,7 +92,8 @@
       ],
       "id": "language:Rust",
       "kind": "language",
-      "label": "Rust"
+      "label": "Rust",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

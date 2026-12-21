@@ -1,4 +1,4 @@
-// Tokenizers: a text as the items a text diff aligns (align.ts), its lines or its words.
+// Tokenizers: a text as the items a text diff aligns (align.ts), its lines or its words (sentences: passage.ts).
 
 /** One line of text and the terminator that ended it (`''` for a final line without one). */
 export interface Line {

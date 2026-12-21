@@ -37,13 +37,23 @@ pub fn options(definition: &Value) -> Result<Options> {
         Some(value) => strings(value, "inputs.namespaces")?,
         None => Vec::new(),
     };
-    for namespace in &namespaces {
+    check_namespaces(&namespaces)?;
+    Ok(Options { root, namespaces })
+}
+
+/// That `namespaces` are PHP namespaces, as `inputs.namespaces`' must be: each a nonempty string without NULs, then
+/// each a namespace such as `Acme\Ledger`. The declarations stage checks them too.
+pub(crate) fn check_namespaces(namespaces: &[String]) -> Result<()> {
+    for namespace in namespaces {
+        text(&json!(namespace), "inputs.namespaces")?;
+    }
+    for namespace in namespaces {
         ensure!(
             !namespace.trim_matches('\\').is_empty() && namespace.trim_matches('\\').split('\\').all(is_identifier),
             "inputs.namespaces names PHP namespaces such as `Acme\\Ledger`, not {namespace:?}"
         );
     }
-    Ok(Options { root, namespaces })
+    Ok(())
 }
 
 /// The package's directory `root` as a repository path, as `inputs.root` gives it and the manifest stage reads it.

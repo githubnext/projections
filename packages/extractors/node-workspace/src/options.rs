@@ -31,10 +31,18 @@ pub fn options(definition: &Value) -> Result<Options> {
     workspace_root(&root)?;
     let package_manager = definition["inputs"].get("packageManager").filter(|value| !value.is_null());
     let package_manager = package_manager.map(|value| text(value, "inputs.packageManager")).transpose()?;
+    package_manager.map(self::package_manager).transpose()?;
     Ok(Options {
         root,
         package_manager: package_manager.map(str::to_owned),
     })
+}
+
+/// The package manager `name` names, checked as `inputs.packageManager` is: a nonempty string without NULs. The
+/// workspace stage checks it before anything else, so it fails on every revision as the input does.
+pub(crate) fn package_manager(name: &str) -> Result<&str> {
+    text(&json!(name), "inputs.packageManager")?;
+    Ok(name)
 }
 
 /// The workspace directory `root` names, as a repository path (`""` for the repository's root), checked and

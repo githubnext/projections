@@ -91,6 +91,7 @@ impl<'c> Api<'c> {
     pub fn find_packages(&mut self, root: &str, names: &[String]) -> Result<()> {
         let cx = self.cx;
         self.root = options::project_root(root)?;
+        options::check_packages(names)?;
         self.names = names.to_vec();
         let manifest_path = join(&self.root, PYPROJECT);
         let files = cx.files()?;
@@ -154,6 +155,9 @@ impl<'c> Api<'c> {
     /// interpreter is older; what it reads only partly (a computed `__all__`) is a warning. `python` names the
     /// interpreter ([`Options::python`]); without one, the first default launcher that runs the helper does.
     pub fn parse(&mut self, python: Option<&str>) -> Result<()> {
+        if let Some(python) = python {
+            options::check_python(python)?;
+        }
         if self.absent {
             return Ok(());
         }

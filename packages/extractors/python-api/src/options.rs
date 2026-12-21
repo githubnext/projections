@@ -42,17 +42,36 @@ pub fn options(definition: &Value) -> Result<Options> {
         Some(value) => strings(value, "inputs.packages")?,
         None => Vec::new(),
     };
-    for name in &packages {
+    check_packages(&packages)?;
+    let python = inputs
+        .get("python")
+        .map(|value| text(value, "inputs.python").map(str::to_owned))
+        .transpose()?;
+    if let Some(python) = &python {
+        check_python(python)?;
+    }
+    Ok(Options { root, packages, python })
+}
+
+/// That `names` are Python import names, as `inputs.packages`' must be: each a nonempty string without NULs, then
+/// each a dotted name such as `acme.client`. The packages stage checks them too.
+pub(crate) fn check_packages(names: &[String]) -> Result<()> {
+    for name in names {
+        text(&json!(name), "inputs.packages")?;
+    }
+    for name in names {
         ensure!(
             !name.is_empty() && name.split('.').all(layout::is_identifier),
             "inputs.packages names Python import names such as `acme` or `acme.client`, not {name:?}"
         );
     }
-    let python = inputs
-        .get("python")
-        .map(|value| text(value, "inputs.python").map(str::to_owned))
-        .transpose()?;
-    Ok(Options { root, packages, python })
+    Ok(())
+}
+
+/// That `python` names an interpreter as `inputs.python` must: a nonempty string without NULs. The parse stage checks
+/// it too.
+pub(crate) fn check_python(python: &str) -> Result<()> {
+    text(&json!(python), "inputs.python").map(|_| ())
 }
 
 /// The project's directory `root` as a repository path, as `inputs.root` gives it and the packages stage reads it.

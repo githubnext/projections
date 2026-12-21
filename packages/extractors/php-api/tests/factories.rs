@@ -87,3 +87,19 @@ fn the_manifest_stage_rejects_what_inputs_root_rejects() {
         assert_eq!(format!("{failure:#}"), format!("{input:#}"), "{written:?}");
     }
 }
+
+#[test]
+fn the_declarations_stage_checks_its_namespaces_as_inputs_namespaces_is() {
+    let empty = tempfile::tempdir().unwrap();
+    let definition = json!({"id": "api", "extractor": "php-public-api", "inputs": {}});
+    for root in [package(), empty] {
+        for namespaces in [vec!["Bad-Name"], vec![""], vec!["Acme\\Shop", "Bad-Name", " "], vec!["\\"]] {
+            let cx = testing::context(root.path(), definition.clone()).with_files(repository_files(root.path()).unwrap());
+            let given = namespaces.iter().map(|namespace| (*namespace).to_owned()).collect();
+            let by_hand = Pipeline::from(vec![manifest(".".into()), parse(), declarations(given)]);
+            let failure = extract(&cx, |_| by_hand).expect_err(&format!("{namespaces:?}"));
+            let input = options(&json!({"inputs": {"namespaces": namespaces}})).unwrap_err();
+            assert_eq!(format!("{failure:#}"), format!("{input:#}"), "{namespaces:?}");
+        }
+    }
+}

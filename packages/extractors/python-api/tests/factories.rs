@@ -55,3 +55,36 @@ fn the_packages_stage_rejects_what_inputs_root_rejects() {
         assert_eq!(format!("{failure:#}"), format!("{input:#}"), "{written:?}");
     }
 }
+
+#[test]
+fn the_packages_and_parse_stages_check_their_parts_as_the_inputs_are() {
+    let root = tempfile::tempdir().unwrap();
+    let definition = json!({"id": "api", "extractor": "python-public-api", "inputs": {}});
+    let names = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>();
+    let cases = [
+        (
+            packages(".".into(), names(&["my-tool"])),
+            parse(None),
+            json!({"packages": ["my-tool"]}),
+        ),
+        (
+            packages(".".into(), names(&["acme", "", "my-tool"])),
+            parse(None),
+            json!({"packages": ["acme", "", "my-tool"]}),
+        ),
+        (
+            packages(".".into(), names(&["acme", "my-tool", " "])),
+            parse(None),
+            json!({"packages": ["acme", "my-tool", " "]}),
+        ),
+        (packages(".".into(), vec![]), parse(Some(String::new())), json!({"python": ""})),
+        (packages(".".into(), vec![]), parse(Some(" ".into())), json!({"python": " "})),
+    ];
+    for (packages_stage, parse_stage, inputs) in cases {
+        let cx = testing::context(root.path(), definition.clone()).with_files(vec![]);
+        let by_hand = Pipeline::from(vec![packages_stage, modules(), parse_stage]);
+        let failure = extract(&cx, |_| by_hand).expect_err(&inputs.to_string());
+        let input = options(&json!({"inputs": inputs})).unwrap_err();
+        assert_eq!(format!("{failure:#}"), format!("{input:#}"), "{inputs}");
+    }
+}

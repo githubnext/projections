@@ -161,6 +161,7 @@ impl<'c> Api<'c> {
     /// classes that can be extended, as `api/v0`, leaving out `@internal` ones. A declaration declared again is
     /// warned of; the first, by path, is shown.
     pub fn declare(&mut self, namespaces: &[String]) -> Result<()> {
+        options::check_namespaces(namespaces)?;
         if self.absent {
             return Ok(());
         }

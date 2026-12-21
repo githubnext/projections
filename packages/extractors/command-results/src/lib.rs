@@ -32,7 +32,7 @@ pub use options::{Options, options, read_commands};
 pub use pipeline::{Pipeline, ResultsFamily, STAGE_COMMANDS, STAGE_ENTITIES, STAGE_RUN, Stage, commands, defaults, entities, run_stage};
 
 use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{Context, LabelFormat, array, extraction, label_format, object, text};
+use projections_extractor_sdk::{Context, LabelFormat, extraction, label_format, object};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
@@ -111,16 +111,14 @@ impl Command {
     /// The ID of `value`, the command at `index`: [`Command::read`]'s first check.
     pub fn read_id(value: &Value, index: usize) -> Result<&str> {
         object(value, &format!("inputs.commands[{index}]"))?;
-        let id = text(&value["id"], "command.id")?;
-        ensure!(is_stable_id(id), "inputs.commands[{index}].id must be a stable name");
-        Ok(id)
+        options::command_id(&value["id"], index)
     }
 
     /// Reads `value`, the command at `index`: its `id`, `label`, `presentation` and `command`, in that order; the first
     /// that isn't valid is the error.
     pub fn read(value: &Value, index: usize) -> Result<Self> {
         let id = Command::read_id(value, index)?.to_owned();
-        let label = text(&value["label"], "command.label")?.to_owned();
+        let label = options::command_label(&value["label"])?.to_owned();
         let presentation = match value.get("presentation") {
             None => Presentation::default(),
             Some(name) => {
@@ -128,17 +126,7 @@ impl Command {
                 Presentation::parse(name).with_context(|| format!("inputs.commands[{index}].presentation must be prose or formatted"))?
             }
         };
-        let argv = array(&value["command"], "command.command")?
-            .iter()
-            .map(|argument| {
-                argument
-                    .as_str()
-                    .filter(|argument| !argument.is_empty() && !argument.contains('\0'))
-                    .map(str::to_owned)
-                    .context("command must be a nonempty argv array without NULs")
-            })
-            .collect::<Result<Vec<_>>>()?;
-        ensure!(!argv.is_empty(), "command must be a nonempty argv array without NULs");
+        let argv = options::command_argv(&value["command"])?;
         Ok(Command {
             id,
             label,

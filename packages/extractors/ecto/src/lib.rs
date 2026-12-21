@@ -183,7 +183,7 @@ impl<'c> Database<'c> {
     /// schema.
     pub fn read_files(&mut self, selected: Option<&[String]>) -> Result<()> {
         if let Some(paths) = selected {
-            options::some_paths(paths)?;
+            options::check_paths(paths)?;
         }
         let (cx, files) = (self.cx, self.cx.files()?);
         let chosen = |f: &str| match &selected {
@@ -247,6 +247,9 @@ impl<'c> Database<'c> {
     /// The migrations stage: the migrations in `directories` ([`Options::migrations`]; every `priv/<repo>/migrations`
     /// when it's `None`, none when it's empty), applied in their timestamps' order.
     pub fn apply_migrations(&mut self, directories: Option<&[String]>) -> Result<()> {
+        if let Some(directories) = directories {
+            options::check_migrations(directories)?;
+        }
         let (cx, files) = (self.cx, self.cx.files()?);
         let mut migration_files: Vec<&String> = files
             .iter()

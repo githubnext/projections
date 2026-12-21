@@ -115,6 +115,7 @@ impl<'c> Dependencies<'c> {
     pub fn read_workspace(&mut self, root: &str, package_manager: Option<&str>) -> Result<()> {
         let cx = self.cx;
         let prefix = options::workspace_root(root)?;
+        let package_manager = package_manager.map(options::package_manager).transpose()?;
         let files = cx.files()?;
         self.base = if prefix.is_empty() { String::new() } else { format!("{prefix}/") };
         let present: BTreeSet<&str> = files.iter().map(String::as_str).collect();

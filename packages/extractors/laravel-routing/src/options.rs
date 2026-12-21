@@ -19,6 +19,7 @@ pub fn options(definition: &Value) -> Result<Options> {
         Some(value) => Some(text(value, "inputs.application")?.to_owned()),
         None => None,
     };
+    application.as_deref().map(application_root).transpose()?;
     Ok(Options { application })
 }
 

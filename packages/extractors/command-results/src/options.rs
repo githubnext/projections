@@ -2,9 +2,9 @@
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
 use crate::{Command, MAX_COMMANDS, is_stable_id};
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::array;
-use serde_json::Value;
+use anyhow::{Context as _, Result, ensure};
+use projections_extractor_sdk::{array, text};
+use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
 /// The built-in's inputs: the commands to run (`inputs.commands`), the part [`crate::commands`] takes. The default names
@@ -25,10 +25,7 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// with a duplicate ID the error before the rest of its command). The first that isn't valid is the error.
 pub fn read_commands(inputs: &Value) -> Result<Vec<Command>> {
     let commands = array(&inputs["commands"], "inputs.commands")?;
-    ensure!(
-        !commands.is_empty() && commands.len() <= MAX_COMMANDS,
-        "inputs.commands must contain 1–{MAX_COMMANDS} commands"
-    );
+    command_count(commands.len())?;
     let mut seen = BTreeSet::new();
     commands
         .iter()
@@ -41,28 +38,57 @@ pub fn read_commands(inputs: &Value) -> Result<Vec<Command>> {
         .collect()
 }
 
-/// That `commands` are what `inputs.commands` must be, failing as [`read_commands`] does: 1 to [`MAX_COMMANDS`], with
-/// distinct stable IDs, each labelled and with a nonempty argv without NULs, checked in order.
+/// That `commands` are what `inputs.commands` must be, failing as [`read_commands`] does, through the same checks: 1
+/// to [`MAX_COMMANDS`], with distinct stable IDs, each labelled and with a nonempty argv without NULs, checked in order.
 pub(crate) fn check_commands(commands: &[Command]) -> Result<()> {
-    ensure!(
-        !commands.is_empty() && commands.len() <= MAX_COMMANDS,
-        "inputs.commands must contain 1–{MAX_COMMANDS} commands"
-    );
-    let text = |value: &str| !value.trim().is_empty() && !value.contains('\0');
+    command_count(commands.len())?;
     let mut seen = BTreeSet::new();
     for (index, command) in commands.iter().enumerate() {
-        ensure!(text(&command.id), "command.id must be a nonempty string without NULs");
-        ensure!(is_stable_id(&command.id), "inputs.commands[{index}].id must be a stable name");
+        command_id(&json!(command.id), index)?;
         ensure!(
             seen.insert(command.id.as_str()),
             "Duplicate command-output command ID: {}",
             command.id
         );
-        ensure!(text(&command.label), "command.label must be a nonempty string without NULs");
-        ensure!(
-            !command.argv.is_empty() && command.argv.iter().all(|argument| !argument.is_empty() && !argument.contains('\0')),
-            "command must be a nonempty argv array without NULs"
-        );
+        command_label(&json!(command.label))?;
+        command_argv(&json!(command.argv))?;
     }
     Ok(())
+}
+
+/// That there are 1 to [`MAX_COMMANDS`] commands.
+fn command_count(count: usize) -> Result<()> {
+    ensure!(
+        (1..=MAX_COMMANDS).contains(&count),
+        "inputs.commands must contain 1–{MAX_COMMANDS} commands"
+    );
+    Ok(())
+}
+
+/// The ID of the command at `index`: a nonempty string without NULs, and a stable name.
+pub(crate) fn command_id(id: &Value, index: usize) -> Result<&str> {
+    let id = text(id, "command.id")?;
+    ensure!(is_stable_id(id), "inputs.commands[{index}].id must be a stable name");
+    Ok(id)
+}
+
+/// A command's label: a nonempty string without NULs.
+pub(crate) fn command_label(label: &Value) -> Result<&str> {
+    text(label, "command.label")
+}
+
+/// A command's argv: an array of nonempty strings without NULs, at least one.
+pub(crate) fn command_argv(argv: &Value) -> Result<Vec<String>> {
+    let argv = array(argv, "command.command")?
+        .iter()
+        .map(|argument| {
+            argument
+                .as_str()
+                .filter(|argument| !argument.is_empty() && !argument.contains('\0'))
+                .map(str::to_owned)
+                .context("command must be a nonempty argv array without NULs")
+        })
+        .collect::<Result<Vec<_>>>()?;
+    ensure!(!argv.is_empty(), "command must be a nonempty argv array without NULs");
+    Ok(argv)
 }

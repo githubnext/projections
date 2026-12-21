@@ -50,3 +50,14 @@ fn the_workspace_stage_rejects_what_inputs_root_rejects() {
         assert_eq!(format!("{failure:#}"), format!("{input:#}"), "{root}");
     }
 }
+
+#[test]
+fn the_workspace_stage_checks_its_package_manager_as_inputs_package_manager_is() {
+    let directory = tempfile::tempdir().unwrap();
+    for name in ["", " ", "p\0npm"] {
+        let by_hand = Pipeline::from(vec![workspace(".".into(), Some(name.into())), lockfile(), graph()]);
+        let failure = run(directory.path(), by_hand).expect_err(name);
+        let input = options(&json!({"inputs": {"packageManager": name}})).unwrap_err();
+        assert_eq!(format!("{failure:#}"), format!("{input:#}"), "{name:?}");
+    }
+}

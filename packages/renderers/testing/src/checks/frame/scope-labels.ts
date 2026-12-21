@@ -43,6 +43,8 @@ interface LabelStep {
   speed: number
   ms: number
   at: number
+  /** The recording's frame it ends in. */
+  frame: number
 }
 
 /**
@@ -63,27 +65,53 @@ function labelSteps(frames: readonly MotionFrame[], label: string): LabelStep[] 
       continue
     }
     const stopped = stalled > motionStallMs
-    if (stopped) steps.push({px: 0, speed: 0, ms: stalled, at: frame.ms - ms})
+    if (stopped) steps.push({px: 0, speed: 0, ms: stalled, at: frame.ms - ms, frame: index})
     const timed = stopped ? ms : ms + stalled
-    steps.push({px, speed: px / Math.max(timed, 1), ms, at: frame.ms})
+    steps.push({px, speed: px / Math.max(timed, 1), ms, at: frame.ms, frame: index + 1})
     stalled = 0
   }
   return steps
 }
 
+/** How far an item's top left corner moves into frame `index` of a recording, CSS px; 0 where either frame lacks it. */
+function itemStep(frames: readonly MotionFrame[], item: string, index: number): number {
+  const [a, b] = [frames[index - 1]?.items[item], frames[index]?.items[item]]
+  return a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0
+}
+
+/**
+ * How much farther than in the frames either side the picture moves into each frame of a recording, by frame: the
+ * median, over the items moving then, of each one's step against the longer of its steps either side. About 1 where the
+ * picture moves at an even pace; more where a busy machine drew two frames' travel in one, carrying every label and
+ * card alike, which is no label's hop.
+ */
+function framePace(frames: readonly MotionFrame[]): number[] {
+  return frames.map((frame, index) => {
+    const ratios = Object.keys(frame.items).flatMap(item => {
+      const step = itemStep(frames, item, index)
+      const around = Math.max(itemStep(frames, item, index - 1), itemStep(frames, item, index + 1))
+      return step >= motionStillPx && around >= motionStillPx ? [step / around] : []
+    })
+    return ratios.length ? (ratios.toSorted((a, b) => a - b)[Math.floor(ratios.length / 2)] ?? 1) : 1
+  })
+}
+
 /**
  * The labels a recorded view change (`frames`) moves by a hop rather than with their arrows (`MotionFrame.labels`): in
  * one frame, within `motionJumpMs` of the last, at least `motionLabelHopPx` and `motionHopRatio` times as fast as in the
- * steps either side (`labelSteps`). The first hop of each, farthest first.
+ * steps either side (`labelSteps`), and as much more than the picture around it moves then (`framePace`). The first
+ * hop of each, farthest first.
  */
 export function hoppingLabels(frames: readonly MotionFrame[]): Hop[] {
   const keys = new Set(frames.flatMap(frame => Object.keys(frame.labels ?? {})))
   const hops: Hop[] = []
+  const pace = keys.size ? framePace(frames) : []
   for (const label of keys) {
     const steps = labelSteps(frames, label)
     const hop = steps.find((step, index) => {
       const around = Math.max(steps[index - 1]?.speed ?? 0, steps[index + 1]?.speed ?? 0, motionHopFloor)
-      return step.ms <= motionJumpMs && step.px >= motionLabelHopPx && step.speed >= motionHopRatio * around
+      const picture = Math.max(pace[step.frame] ?? 1, 1)
+      return step.ms <= motionJumpMs && step.px >= motionLabelHopPx && step.speed >= motionHopRatio * around * picture
     })
     if (hop) hops.push({label, px: Math.round(hop.px), ms: Math.round(hop.at)})
   }

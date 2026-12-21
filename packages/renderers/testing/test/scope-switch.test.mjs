@@ -101,6 +101,13 @@ test('a label that travels with its arrow moves; one that leaps along it in one 
   // A busy machine that misses three frames: the pill stands still for them, then catches up four frames' travel at once.
   const caughtUp = labelled([0, 23, 46, 46, 46, 46, 138, 161, 184].map(x => ({pill: [x, 100]})))
   assert.deepEqual(hoppingLabels(caughtUp), [])
+  // A frame that draws three frames' travel at once, its cards with it: the picture's pace, not the label's hop.
+  const xs = [0, 15, 30, 45, 90, 105, 120]
+  const together = xs.map((x, index) => ({ms: index * 16, items: {card: [x, 50, 100, 40]}, labels: {pill: [x * 1.5, 100, 60, 20]}}))
+  assert.deepEqual(hoppingLabels(together), [])
+  // Its cards moving at their pace while the label leaps: it hops.
+  const alone = together.map((frame, index) => ({...frame, items: {card: [index * 15, 50, 100, 40]}}))
+  assert.deepEqual(hoppingLabels(alone), [{label: 'pill', px: 68, ms: 64}])
   // One at rest for longer, which then leaps: it hops.
   const leaping = labelled([0, 0, 0, 0, 0, 0, 0, 0, 0, 104, 104].map(x => ({pill: [x, 100]})))
   assert.deepEqual(hoppingLabels(leaping), [{label: 'pill', px: 104, ms: 144}])

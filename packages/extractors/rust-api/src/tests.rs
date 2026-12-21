@@ -1,6 +1,7 @@
 //! The extractor's runs of Cargo, against fixture rustdoc JSON.
 
 use super::*;
+use anyhow::bail;
 
 /// The built-in's composition.
 fn collect(cx: &Context) -> Result<Value> {
@@ -111,8 +112,12 @@ fn a_workspace_members_evidence_is_relative_to_the_workspace_root() {
 fn a_stable_toolchain_reports_the_nightly_requirement() {
     let root = scratch_root();
     let definition = json!({"id": "api", "extractor": EXTRACTOR, "inputs": {}});
-    let error = format!("{:#}", collect(&context(&root, definition, true, Arc::default())).unwrap_err());
-    assert!(error.contains("requires a nightly toolchain"), "{error}");
+    let error = collect(&context(&root, definition, true, Arc::default())).unwrap_err();
+    // The summary is the built-in's own words; what Cargo said is its first error.
+    let failed = projections_extractor_sdk::Failed::summarized(&error, projections_extractor_sdk::Summaries::Sdk);
+    assert_eq!(failed.summary, NIGHTLY);
+    let first = failed.first.unwrap().message;
+    assert!(first.contains("only accepted on the nightly compiler"), "{first}");
     fs::remove_dir_all(root).unwrap();
 }
 

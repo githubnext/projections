@@ -9,7 +9,8 @@ const FAKE_GO: &str = if cfg!(windows) {
 };
 
 use super::*;
-use projections_extractor_sdk::{Output, TooMuchOutput, testing};
+use anyhow::bail;
+use projections_extractor_sdk::{Failed, Output, Summaries, TooMuchOutput, testing};
 use serde_json::json;
 use std::fs;
 use std::path::PathBuf;
@@ -200,7 +201,12 @@ fn fake(version: Option<&'static str>, granted: &[(&str, &str)]) -> Fake {
 fn missing_or_old_go_reports_the_toolchain_requirement() {
     for version in [None, Some("go1.23.9")] {
         let go = fake(version, &[]);
-        let error = format!("{:#}", collect_with(&go, &[]).unwrap_err());
+        let error = collect_with(&go, &[]).unwrap_err();
+        assert_eq!(
+            Failed::summarized(&error, Summaries::Sdk).summary,
+            "Go 1.24 or newer isn't installed: install it on PATH, or name its go executable in inputs.goPath"
+        );
+        let error = format!("{error:#}");
         assert!(error.contains(&requirement("go-example")), "{error}");
         assert_eq!(go.runs.lock().unwrap().len(), 1);
     }
@@ -521,8 +527,14 @@ fn a_module_needing_a_newer_go_names_the_toolchain_to_install() {
     assert_eq!(toolchain_advice("go: cannot find main module"), None);
     let mut go = fake(Some("go1.27.1"), &[("HOME", FAKE_HOME)]);
     go.failure = Some("go: go.mod requires go >= 1.27.4 (running go 1.27.1; GOTOOLCHAIN=local)");
-    let error = format!("{:#}", collect_with(&go, &["HOME"]).unwrap_err());
-    assert!(error.starts_with("The module needs Go 1.27.4"), "{error}");
+    // The summary is the built-in's own words; the versions, which Go wrote, are its first error.
+    let failed = Failed::summarized(&collect_with(&go, &["HOME"]).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "The module needs a newer Go than the one that ran: install it on PATH or name it in inputs.goPath, or grant GOTOOLCHAIN=auto through execution.environment"
+    );
+    let first = failed.first.unwrap().message;
+    assert!(first.starts_with("The module needs Go 1.27.4"), "{first}");
 }
 
 #[test]

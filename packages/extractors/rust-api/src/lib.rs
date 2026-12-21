@@ -14,6 +14,7 @@
 //! extractor.
 
 mod cargo;
+mod failure;
 mod model;
 mod pipeline;
 
@@ -22,8 +23,8 @@ pub use pipeline::{Apis, Pipeline, STAGE_DECLARATIONS, STAGE_RUSTDOC, Stage, def
 
 use cargo::{Cargo, dependencies, read_rustdoc};
 
-use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{Context, Scratch, input, parse_json, path, read_json, slashed, strings};
+use anyhow::{Context as _, Result, ensure};
+use projections_extractor_sdk::{Context, Diagnostic, Scratch, fail, input, parse_json, path, read_json, slashed, strings};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -39,10 +40,38 @@ const SCHEMA: &str = "api/v0";
 /// The largest rustdoc JSON document read, which includes paths into std.
 pub(crate) const MAX_RUSTDOC_BYTES: usize = 32 * 1024 * 1024;
 
-const MISSING: &str = "`rust-public-api` uses an installed rustup toolchain and never installs one: install `inputs.toolchain` \
-    with `rustup toolchain install`, and grant `RUSTUP_HOME` and `CARGO_HOME` in `execution.environment` when rustup isn't in your home directory";
-const NIGHTLY: &str = "`rust-public-api` reads rustdoc's JSON output, which requires a nightly toolchain: \
-    set `inputs.toolchain` to an installed nightly (for example `nightly-2026-09-17`), or import a generated file with `inputs.rustdocJson`";
+const MISSING: &str = "The rustup toolchain isn't installed, and this extractor never installs one: install inputs.toolchain \
+    with rustup toolchain install, and grant RUSTUP_HOME and CARGO_HOME in execution.environment when rustup isn't in your home directory";
+const NIGHTLY: &str = "rustdoc's JSON output requires a nightly toolchain: set inputs.toolchain to an installed nightly, such as \
+    nightly-2026-09-17, or import a generated file with inputs.rustdocJson";
+
+/// The failure of `inputs.{name}`, one of the built-in's inputs, that isn't what it must be, for `error`.
+fn invalid(name: &str, error: &anyhow::Error) -> anyhow::Error {
+    let (what, instead) = match name {
+        "rustdocJson" => (
+            "a file in the repository",
+            "set it to the rustdoc JSON file's path, relative to the project",
+        ),
+        "manifestPath" => (
+            "a file in the repository",
+            "set it to the crate's Cargo.toml, relative to the project",
+        ),
+        "package" => ("a package name", "set it to the name of the workspace package to document"),
+        "features" => ("a list of feature names", "set it to the features to enable, such as serde"),
+        "allFeatures" | "noDefaultFeatures" => ("true or false", "set it to a boolean"),
+        "toolchain" => (
+            "a rustup toolchain",
+            "set it to an installed one's name, such as nightly-2026-09-17",
+        ),
+        "rustflags" | "rustdocflags" => ("a list of flags", "set it to a list of strings, one per flag"),
+        "cargoPath" => ("a program", "set it to the Cargo executable's name or path"),
+        _ => ("what this extractor reads", "fix it"),
+    };
+    fail(
+        format!("inputs.{name} isn't {what}: {instead}"),
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
+}
 
 /// What the stages read and build: the crate's rustdoc JSON, then its declarations.
 pub struct Api<'c> {
@@ -83,8 +112,8 @@ impl<'c> Api<'c> {
         let cx = self.cx;
         let (root, definition) = (cx.root(), cx.definition());
         let declared = match definition["inputs"].get("rustdocJson") {
-            Some(_) => input(definition, "rustdocJson", None)?,
-            None => input(definition, "manifestPath", Some("Cargo.toml"))?,
+            Some(_) => input(definition, "rustdocJson", None).map_err(|error| invalid("rustdocJson", &error))?,
+            None => input(definition, "manifestPath", Some("Cargo.toml")).map_err(|error| invalid("manifestPath", &error))?,
         };
         // A revision without the declared rustdoc JSON or manifest (before it was added) has no API.
         if !cx.subject_exists(declared)? {
@@ -99,7 +128,7 @@ impl<'c> Api<'c> {
         // Nor does one without the requested package: a crate a change adds or removes.
         if definition["inputs"].get("rustdocJson").is_none()
             && definition["inputs"].get("package").is_some()
-            && !declares_package(cx, input(definition, "package", None)?)?
+            && !declares_package(cx, input(definition, "package", None).map_err(|error| invalid("package", &error))?)?
         {
             cx.missing_input(input(definition, "package", None)?);
             let mut absent = projections_extractor_sdk::extraction(SCHEMA, vec![], vec![], Some(json!({"ecosystem": "rust"})));
@@ -109,7 +138,13 @@ impl<'c> Api<'c> {
         }
         self.documentation = Some(if definition["inputs"].get("rustdocJson").is_some() {
             Documentation {
-                document: read_json(root, declared)?,
+                document: read_json(root, declared).map_err(|error| {
+                    failure::failing(
+                        "The rustdoc JSON file doesn't read as JSON: generate it again with rustdoc's JSON output",
+                        Some(declared),
+                        error,
+                    )
+                })?,
                 dependencies: Vec::new(),
                 limitations: BTreeSet::new(),
                 base: ".".to_owned(),
@@ -126,7 +161,15 @@ impl<'c> Api<'c> {
         let Some(documentation) = &self.documentation else {
             return Ok(());
         };
-        let converted = convert(&documentation.document, &documentation.dependencies, &documentation.base)?;
+        // An imported file is where its problem is.
+        let imported = self.cx.definition()["inputs"]["rustdocJson"].as_str();
+        let converted = convert(&documentation.document, &documentation.dependencies, &documentation.base).map_err(|error| {
+            failure::failing(
+                "The rustdoc JSON isn't rustdoc's output as this extractor reads it: generate it again with rustdoc's JSON output",
+                imported,
+                error,
+            )
+        })?;
         let mut extraction = converted.extraction;
         if !documentation.limitations.is_empty() {
             let mut limitations = documentation.limitations.clone();
@@ -209,9 +252,7 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
 pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 /// A crate's rustdoc JSON, the JSON of the crates its re-exports read from
@@ -258,21 +299,23 @@ fn package_name(manifest: &str) -> Option<String> {
 /// member's manifest.
 pub fn rustdoc(root: &Path, d: &Value, cx: &Context) -> Result<Documentation> {
     cx.require_trust()?;
-    let manifest_input = input(d, "manifestPath", Some("Cargo.toml"))?;
-    let manifest = path(root, manifest_input, false, false)?;
+    let manifest_input = input(d, "manifestPath", Some("Cargo.toml")).map_err(|error| invalid("manifestPath", &error))?;
+    let manifest = path(root, manifest_input, false, false).map_err(|error| invalid("manifestPath", &error))?;
     let scratch = Scratch::temporary("rustdoc")?;
     let package = match d["inputs"].get("package") {
-        Some(_) => Some(input(d, "package", None)?.to_owned()),
+        Some(_) => Some(input(d, "package", None).map_err(|error| invalid("package", &error))?.to_owned()),
         None => None,
     };
     let features = match d["inputs"].get("features") {
-        Some(features) => strings(features, "inputs.features")?,
+        Some(features) => strings(features, "inputs.features").map_err(|error| invalid("features", &error))?,
         None => Vec::new(),
     };
     let mut switches = Vec::new();
     for (name, flag) in [("allFeatures", "--all-features"), ("noDefaultFeatures", "--no-default-features")] {
         if let Some(value) = d["inputs"].get(name) {
-            ensure!(value.is_boolean(), "`inputs.{name}` must be a boolean");
+            if !value.is_boolean() {
+                return Err(invalid(name, &anyhow::anyhow!("`inputs.{name}` must be a boolean")));
+            }
             if value == true {
                 switches.push(flag.to_owned());
             }
@@ -282,11 +325,15 @@ pub fn rustdoc(root: &Path, d: &Value, cx: &Context) -> Result<Documentation> {
     // whatever rustup home they find, and could leave it half installed.
     let mut overrides = BTreeMap::from([("RUSTUP_AUTO_INSTALL".to_owned(), "0".to_owned())]);
     if d["inputs"].get("toolchain").is_some() {
-        let toolchain = input(d, "toolchain", None)?;
-        ensure!(
-            !toolchain.starts_with('-') && !toolchain.contains(['/', '\\']),
-            "`inputs.toolchain` must name a rustup toolchain"
-        );
+        let toolchain = input(d, "toolchain", None)
+            .and_then(|toolchain| {
+                ensure!(
+                    !toolchain.starts_with('-') && !toolchain.contains(['/', '\\']),
+                    "`inputs.toolchain` must name a rustup toolchain"
+                );
+                Ok(toolchain)
+            })
+            .map_err(|error| invalid("toolchain", &error))?;
         overrides.insert("RUSTUP_TOOLCHAIN".to_owned(), toolchain.to_owned());
     }
     // Each list in Cargo's encoded form, which keeps a flag with spaces whole; it takes the place of `RUSTFLAGS` (or
@@ -296,13 +343,16 @@ pub fn rustdoc(root: &Path, d: &Value, cx: &Context) -> Result<Documentation> {
         ("rustdocflags", "CARGO_ENCODED_RUSTDOCFLAGS"),
     ] {
         if let Some(flags) = d["inputs"].get(name) {
-            overrides.insert(variable.to_owned(), strings(flags, &format!("inputs.{name}"))?.join("\u{1f}"));
+            let flags = strings(flags, &format!("inputs.{name}")).map_err(|error| invalid(name, &error))?;
+            overrides.insert(variable.to_owned(), flags.join("\u{1f}"));
         }
     }
     let cargo = Cargo {
         cx,
         root,
-        program: input(d, "cargoPath", Some("cargo"))?.to_owned(),
+        program: input(d, "cargoPath", Some("cargo"))
+            .map_err(|error| invalid("cargoPath", &error))?
+            .to_owned(),
         manifest: manifest.to_string_lossy().into_owned(),
         package,
         features,
@@ -313,23 +363,33 @@ pub fn rustdoc(root: &Path, d: &Value, cx: &Context) -> Result<Documentation> {
     cargo.rustdoc(cargo.package.as_deref(), cargo.selection(false)).map_err(|error| {
         let detail = format!("{error:#}");
         if detail.contains("is not installed") && detail.contains("toolchain") {
-            error.context(MISSING)
+            failure::failing(MISSING, None, error)
         } else if detail.contains("only accepted on the nightly") || detail.contains("unstable-options") {
-            error.context(NIGHTLY)
+            failure::failing(NIGHTLY, None, error)
         } else {
             error
         }
     })?;
     let documents: Vec<_> = fs::read_dir(scratch.0.join("doc"))
-        .context("`cargo rustdoc` wrote no documentation")?
+        .context("`cargo rustdoc` wrote no documentation")
+        .map_err(|error| {
+            failure::failing(
+                "cargo rustdoc wrote no documentation: check that the package has a library, and select it with inputs.package",
+                None,
+                error,
+            )
+        })?
         .filter_map(|entry| entry.ok().map(|entry| entry.path()))
         .filter(|file| file.extension().is_some_and(|extension| extension == "json"))
         .collect();
     let [document] = documents.as_slice() else {
-        bail!(
-            "`cargo rustdoc` wrote {} JSON documents; select one library with `inputs.package`",
-            documents.len()
-        );
+        return Err(fail(
+            "cargo rustdoc documented more than one library: select one with inputs.package",
+            Some(Diagnostic::new(format!(
+                "`cargo rustdoc` wrote {} JSON documents; select one library with `inputs.package`",
+                documents.len()
+            ))),
+        ));
     };
     let document = read_rustdoc(document)?;
     let argv = vec![

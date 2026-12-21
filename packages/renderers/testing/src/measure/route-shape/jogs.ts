@@ -37,14 +37,14 @@ export interface Brief {
 }
 
 /**
- * The brief S starting at `index`, if one does: a bend leaving square to the page and turning less than a quarter, a
- * straight slant (or none, and at any angle), and a bend of the same radius and angle back to the same direction. It keeps within a
+ * The brief S starting at `index`, if one does: a bend leaving square to the page and turning less than a quarter (or,
+ * shifting just under two turns, about a quarter), a straight slant (or none, and at any angle), and a bend of the same radius and angle back to the same direction. It keeps within a
  * brief S's bounds (the kit's `briefSpline`) when it shifts less than two standard turns, its bends are no wider than
  * a standard turn, its slant is at most `briefSlant` and it reaches no further along than two standard turns.
  */
 export function briefAt(parts: readonly Stretch[], index: number): Brief | undefined {
   const first = parts[index]
-  if (first?.kind !== 'turn' || first.quarter) return undefined
+  if (first?.kind !== 'turn') return undefined
   const [p0, p1] = first.cubic
   const leaving = unit(p0, p1)
   if (!squareToPage(p0, p1)) return undefined
@@ -54,7 +54,9 @@ export function briefAt(parts: readonly Stretch[], index: number): Brief | undef
   const slanted = middle?.kind === 'straight'
   const last = index + (slanted ? 2 : 1)
   const second = parts[last]
-  if (second?.kind !== 'turn' || second.quarter) return undefined
+  // Two quarter turns are read as turns. One bend of an S shifting just under two turns can read as a quarter turn
+  // (its slant, a fraction of a unit, merged into it) while its pair reads a degree or so short of one.
+  if (second?.kind !== 'turn' || (first.quarter && second.quarter)) return undefined
   const [, , q2, q3] = second.cubic
   if (!squareToPage(q2, q3)) return undefined
   const arriving = unit(q2, q3)
@@ -68,7 +70,7 @@ export function briefAt(parts: readonly Stretch[], index: number): Brief | undef
     b.circular &&
     Math.abs(a.degrees - b.degrees) <= Math.max(degrees, a.degrees * briefLeeway) &&
     Math.abs(a.radius - b.radius) <= Math.max(leeway, a.radius * briefLeeway)
-  if (!alike || a.degrees >= halfTurnDegrees / 2) return undefined
+  if (!alike || a.degrees > halfTurnDegrees / 2 + degrees) return undefined
   const span = {x: second.to.x - first.from.x, y: second.to.y - first.from.y}
   const extent = Math.abs(span.x * leaving.x + span.y * leaving.y),
     shift = Math.abs(span.x * leaving.y - span.y * leaving.x)

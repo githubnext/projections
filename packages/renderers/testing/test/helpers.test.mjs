@@ -2361,6 +2361,11 @@ test('brief S shapes the kit draws pass link-shape, however their path data roun
   const lastPiece =
     'M378.19,585.82 C376.48,585.82 374.78,585.82 373.07,585.82 C372.39,585.82 371.72,585.78 371.05,585.72 C370.39,585.65 369.73,585.58 369.07,585.51 C368.4,585.45 367.72,585.41 367.05,585.41 C366.48,585.41 365.91,585.41 365.35,585.41 C356.13,585.41 346.92,585.41 337.71,585.41'
   assert.equal(routeShapeOf('last-piece', lastPiece), undefined)
+  // Shifting just under two turns, its bends a degree short of quarters: one, its sliver of slant merged in, reads as a
+  // quarter turn and the other as a degree short of one. Still a brief S.
+  const nearlyQuarters =
+    'M675.63,57.79 C619.95,57.79 564.28,57.79 508.6,57.79 C497.67,57.79 488.77,66.56 488.6,77.49 C488.6,77.55 488.6,77.62 488.6,77.69 C488.44,88.61 479.53,97.39 468.6,97.39 C465.77,97.39 462.94,97.39 460.1,97.39'
+  assert.equal(routeShapeOf('nearly-quarters', nearlyQuarters), undefined)
   // A jog of a pixel and a half drawn as straight pieces is seen: diagonal, with a kink at each end.
   const seen = routeShapeOf('seen-jog', 'M0,0 L0,30 L0.75,31 L1.5,32 L1.5,100')
   assert.deepEqual([seen?.diagonal, seen?.kinks], [[2.5], 2])

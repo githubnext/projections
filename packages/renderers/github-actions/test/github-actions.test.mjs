@@ -808,6 +808,38 @@ test('a scope switch fades out what only the old layout draws, and grows or shri
   assert.equal(late.needs.get('build').presence, 0.25)
 })
 
+test('an arrow arriving on a card that grows with the move stays on its face as drawn', async () => {
+  const {morphLayout, restingLayout} = await import('../node_modules/.cache/test/scope-morph.js')
+  const layout = (points, routes, sizes) => ({
+    points: new Map(Object.entries(points)),
+    routes: new Map(Object.entries(routes)),
+    sizes: new Map(Object.entries(sizes)),
+    groups: new Map(),
+    blocks: new Map(),
+    wraps: new Map(),
+    width: 1000,
+    height: 600,
+  })
+  const from = restingLayout(layout({a: {x: 100, y: 100}}, {}, {a: {width: 200, height: 60}}), new Map([['a', {width: 200, height: 60}]]))
+  const grown = {a: {width: 200, height: 100}, b: {width: 200, height: 60}}
+  const to = restingLayout(
+    layout(
+      {a: {x: 100, y: 100}, b: {x: 100, y: 400}},
+      {
+        'a>b': [
+          {x: 100, y: 150},
+          {x: 100, y: 370},
+        ],
+      },
+      grown,
+    ),
+    new Map(Object.entries(grown)),
+  )
+  const frame = morphLayout(from, to, 0.75, new Map([['a>b', {from: 'a', to: 'b'}]]))
+  assert.equal(frame.sizes.get('a').height, 90)
+  assert.deepEqual(frame.layout.routes.get('a>b')[0], {x: 100, y: 145}, "on the card's bottom as drawn, 45 below its centre")
+})
+
 test('an arrow whose card resizes between the layouts is drawn again, carried with its cards, not morphed off them', async () => {
   const {morphLayout, restingLayout} = await import('../node_modules/.cache/test/scope-morph.js')
   const layout = (points, routes, sizes) => ({

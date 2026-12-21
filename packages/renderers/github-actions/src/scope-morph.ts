@@ -11,7 +11,9 @@ import {
   type Point,
 } from '@githubnext/projections-renderer-kit'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
-import {drawingBetween, leavingPresence, type Drawing} from './scope-leaving.js'
+import {carriedOffset, drawingBetween, leavingPresence, needsBetween, type Drawing, type MovingNote} from './scope-leaving.js'
+
+export type {MovingNote} from './scope-leaving.js'
 
 const mixed = (a: number, b: number, mix: number) => a + (b - a) * mix
 
@@ -19,12 +21,6 @@ const mixed = (a: number, b: number, mix: number) => a + (b - a) * mix
 export interface CardSize {
   width: number
   height: number
-}
-
-/** A note one layout draws on a card and the other doesn't (the needs it leaves out): how many, and how present. */
-export interface MovingNote {
-  count: number
-  presence: number
 }
 
 /**
@@ -69,23 +65,6 @@ function sizesBetween(from: MovingLayout, to: MovingLayout, mix: number): Map<st
   // A card only `from` drew keeps its size while it fades.
   for (const [id, size] of from.sizes ?? []) if (!sizes.has(id)) sizes.set(id, size)
   return sizes
-}
-
-/**
- * Each card's note `mix` of the way from `from` to `to`: one both draw stays (rising to whole from as present as it
- * was), one only `to` draws grows in, and one only `from` drew shrinks away, so a card grows or shrinks with it.
- */
-function needsBetween(from: MovingLayout, to: MovingLayout, mix: number): Map<string, MovingNote> {
-  const needs = new Map<string, MovingNote>()
-  for (const [id, note] of to.needs ?? []) {
-    const was = from.needs?.get(id)?.presence ?? 0
-    needs.set(id, {count: note.count, presence: mixed(was, 1, mix)})
-  }
-  for (const [id, note] of from.needs ?? []) {
-    const presence = note.presence * (1 - mix)
-    if (!needs.has(id) && presence > 0) needs.set(id, {count: note.count, presence})
-  }
-  return needs
 }
 
 /** The cards an arrow joins, by its key. */
@@ -140,15 +119,20 @@ export function morphLayout<Node extends {id: string}, Link extends {key: string
   }
   // Each card's size as drawn, between the two layouts'.
   const sizes = sizesBetween(from, to, mix)
+  // How far `point`, on the card `to` puts at `id`, is drawn from there: at the same place on the card as drawn, at its
+  // size as drawn, so a route on its new course stays on the card's face while the card grows or shrinks.
+  const onto = (id: string | undefined, point: Point | undefined): Point => {
+    if (id === undefined || !point) return away(id)
+    const [drawn, centre, size] = [points.get(id), now.points.get(id), now.sizes.get(id)]
+    return drawn && centre ? carriedOffset(point, centre, size, drawn, sizes?.get(id) ?? size) : still
+  }
   // How far `point`, on the card `from` put at `id`, is drawn from there: at the same place on the card as drawn, at
   // its size as drawn, so a route on its old course stays on the card's face.
   const fromWas = (id: string, point: Point | undefined): Point => {
-    const [drawn, centre, size] = [points.get(id), was.points.get(id), was.sizes.get(id)]
-    const sized = sizes?.get(id) ?? now.sizes.get(id)
+    // The box it was drawn in: the old picture's as drawn (mid-move, if a switch back interrupts it), else its layout's.
+    const [drawn, centre, size] = [points.get(id), was.points.get(id), from.sizes?.get(id) ?? was.sizes.get(id)]
     if (!drawn || !centre || !point) return still
-    const ratio = (then: number | undefined, later: number | undefined) => (then !== undefined && then > 0 ? (later ?? then) / then : 1)
-    const [across, down] = [ratio(size?.width, sized?.width), ratio(size?.height, sized?.height)]
-    return {x: drawn.x + (point.x - centre.x) * across - point.x, y: drawn.y + (point.y - centre.y) * down - point.y}
+    return carriedOffset(point, centre, size, drawn, sizes?.get(id) ?? now.sizes.get(id) ?? size)
   }
   const routes = new Map(
     [...now.routes].map(([key, route]) => {
@@ -170,12 +154,12 @@ export function morphLayout<Node extends {id: string}, Link extends {key: string
         return [
           key,
           showsAfter(mix)
-            ? followEndpoints(route, away(joined.from), away(joined.to))
+            ? followEndpoints(route, onto(joined.from, route[0]), onto(joined.to, route.at(-1)))
             : followEndpoints(old, fromWas(joined.from, old[0]), fromWas(joined.to, old.at(-1))),
         ]
       }
       arriving.set(key, arrivalPresence(mix, false))
-      return [key, followEndpoints(route, away(joined?.from), away(joined?.to))]
+      return [key, followEndpoints(route, onto(joined?.from, route[0]), onto(joined?.to, route.at(-1)))]
     }),
   )
   // An arrow only `from` drew stays on its old course, carried with its cards, fading out.
@@ -200,7 +184,7 @@ export function morphLayout<Node extends {id: string}, Link extends {key: string
     arriving,
     ...(drawing ? {drawing} : {}),
     ...(sizes ? {sizes} : {}),
-    needs: needsBetween(from, to, mix),
+    needs: needsBetween(from.needs, to.needs, mix),
   }
 }
 

@@ -70,6 +70,13 @@ test('a listing card whose collection line only the new layout draws grows its s
   const back = morphPicture(to, from, 0.25, new Map())
   assert.deepEqual(back.units[0].scopeSplit, {split: 34.5, collection: {lines: collection, presence: 0.75}}, 'and shrinks it back')
   assert.equal(morphPicture(from, from, 0.5, new Map()).units[0].scopeSplit, undefined, 'one both draw alike is drawn as it is')
+  // Switched back halfway, it goes on from where it was drawn.
+  const reversed = morphPicture(half, from, 0, new Map())
+  assert.deepEqual(reversed.units[0].scopeSplit, {split: 31, collection: {lines: collection, presence: 0.5}})
+  assert.deepEqual(morphPicture(half, from, 0.5, new Map()).units[0].scopeSplit, {
+    split: 27.5,
+    collection: {lines: collection, presence: 0.25},
+  })
 })
 
 test("the old picture is drawn in the new one's bounds, where it sat in its own", async () => {

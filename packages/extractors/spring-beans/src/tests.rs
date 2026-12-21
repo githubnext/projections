@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 
 /// The extraction of the built-in's composition, as spring-di runs it.
 fn collect(cx: &projections_extractor_sdk::Context) -> anyhow::Result<Value> {
-    extract(cx, defaults())
+    extract(cx, defaults)
 }
 
 #[test]

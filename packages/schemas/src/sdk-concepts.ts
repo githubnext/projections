@@ -2,9 +2,6 @@
 // it, which tools/sdkgen writes into docs/contracts/extractors.md and extractor-sdks.test.mjs checks the SDKs declare.
 import type {SdkConcept} from './sdk.js'
 
-/** No generated-value helpers in the Python module yet. */
-const notYet = {gap: 'not yet: the module has no generated-value helpers'}
-const notYetShort = {gap: 'not yet'}
 const scriptEntry = {gap: 'a script reads `request` and calls `result()`'}
 const scriptFail = {gap: '`fail()` writes it and exits'}
 
@@ -178,17 +175,23 @@ export const sdkConcepts: readonly SdkConcept[] = [
   {concept: 'The default schema', constants: ['defaultSchema']},
   {
     concept: "A generated value's basis",
-    cells: {typescript: ['basis()'], python: notYet, rust: ['Basis'], go: ['NewBasis'], dotnet: ['Basis.Of()']},
+    cells: {typescript: ['basis()'], python: ['basis()'], rust: ['Basis'], go: ['NewBasis'], dotnet: ['Basis.Of()']},
   },
   {
     concept: 'Its digest',
-    cells: {typescript: ['basisDigest()'], python: notYetShort, rust: ['basis_digest'], go: ['BasisDigest'], dotnet: ['Basis.Digest()']},
+    cells: {
+      typescript: ['basisDigest()'],
+      python: ['basis_digest()'],
+      rust: ['basis_digest'],
+      go: ['BasisDigest'],
+      dotnet: ['Basis.Digest()'],
+    },
   },
   {
     concept: 'The generation store',
     cells: {
       typescript: ['generations()'],
-      python: notYetShort,
+      python: ['generations()'],
       rust: ['Context::generations'],
       go: ['LoadGenerations'],
       dotnet: ['Generations.Read()'],
@@ -198,7 +201,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
     concept: 'Reuse or generate a value',
     cells: {
       typescript: ['Generations.generate'],
-      python: notYetShort,
+      python: ['Generations.generate'],
       rust: ['Generations::generate'],
       go: ['Generate'],
       dotnet: ['Generations.Generate()'],
@@ -214,16 +217,16 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['CanonicalJson.Write()'],
     },
   },
-  {concept: 'The basis limits', constants: ['maxBasisParts', 'maxBasisPartBytes'], gaps: {python: 'not yet'}},
+  {concept: 'The basis limits', constants: ['maxBasisParts', 'maxBasisPartBytes']},
   {
     concept: 'Compose a pipeline of stages',
-    cells: {typescript: ['Pipeline'], python: notYetShort, rust: ['pipeline::Pipeline'], go: ['pipeline.Pipeline'], dotnet: ['Pipeline']},
+    cells: {typescript: ['Pipeline'], python: ['Pipeline'], rust: ['pipeline::Pipeline'], go: ['pipeline.Pipeline'], dotnet: ['Pipeline']},
   },
   {
     concept: "Check an extension preserves the built-in's items",
     cells: {
       typescript: ['compose()'],
-      python: notYetShort,
+      python: ['compose()'],
       rust: ['testing::compose'],
       go: ['pipeline.Preserve'],
       dotnet: ['Preservation.Compose()'],

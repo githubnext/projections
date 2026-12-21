@@ -258,7 +258,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_spring_beans::main(defaults().after(STAGE_REGISTRATIONS, [contexts]))
+    projections_extractor_spring_beans::main(|options| defaults(options).after(STAGE_REGISTRATIONS, [contexts]))
 }
 ```
 

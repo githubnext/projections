@@ -661,3 +661,41 @@ fn follows_the_applications_schema_format_when_it_keeps_both_files() {
     // An application with only db/structure.sql.
     assert_eq!(sources(&["db/structure.sql"]), json!(["db/structure.sql"]));
 }
+
+#[test]
+fn a_schema_qualified_name_puts_its_item_in_that_namespace() {
+    // With several PostgreSQL schemas, Rails dumps each name qualified by its schema.
+    let entities = entities(&from_source(
+        r#"ActiveRecord::Schema[8.1].define(version: 2026_01_05_090000) do
+  create_schema "billing"
+  create_enum "billing.invoice_state", ["draft", "sent"]
+  create_table "billing.invoices", force: :cascade do |t|
+    t.bigint "customer_id", null: false
+  end
+  create_table "customers", force: :cascade do |t|
+    t.string "name"
+  end
+  add_foreign_key "billing.invoices", "customers"
+end
+"#,
+    ));
+    let namespace = |id: &str| entities[id]["data"].get("namespace").cloned();
+    assert_eq!(namespace("table:/billing.invoices"), Some(json!("billing")));
+    assert_eq!(namespace("enum:billing.invoice_state"), Some(json!("billing")));
+    assert_eq!(namespace("table:/customers"), None);
+}
+
+#[test]
+fn a_structure_sql_enum_is_in_the_schema_its_identifiers_name() {
+    let extraction = extract(
+        &[(
+            "db/structure.sql".to_owned(),
+            "CREATE SCHEMA billing;\nCREATE TYPE billing.\"invoice.state\" AS ENUM ('open');\n".to_owned(),
+        )],
+        &Inflections::default(),
+    )
+    .unwrap();
+    let entities = entities(&extraction);
+    let item = entities.values().find(|entity| entity["kind"] == "enum").unwrap();
+    assert_eq!(item["data"]["namespace"], json!("billing"));
+}

@@ -160,18 +160,27 @@ The runner gives the extractor process a minimal, explicit environment, which
 find and run programs, a private temporary directory, the toolchain caches
 Projections keeps and the variables its definition grants.
 
-For custom extractors, `PYTHONPATH` starts with the directory of the bundled
-`projections` Python module, followed by the runner's own `PYTHONPATH` if
-`execution.environment` includes it. The runner unpacks this module into its
-per-user cache so a Python extractor can read requests and emit extractions
+For custom extractors, `PYTHONPATH` starts with a directory the runner unpacks
+into its per-user cache, followed by the runner's own `PYTHONPATH` if
+`execution.environment` includes it. That directory holds a copy of the Python
+extractor SDK, the `projections` module, and a `sitecustomize.py` that Python
+runs as it starts, so a Python extractor can read requests and emit extractions
 without hand-writing JSON or installing packages:
 `from projections import request, result`, then
 `result(entities=..., relationships=...)` (see
-[first extractor](../guides/first-extractor.md#1-write-the-program)). You can
-run `projections __python-path` to print that directory when testing an
-extractor manually. Built-in extractors do not receive it, and the underlying
-protocol remains plain JSON over stdin and stdout so any language works
-directly.
+[first extractor](../guides/first-extractor.md#1-write-the-program)). The SDK
+the extractor's environment installed (`githubnext-projections`, the version it
+pins, in a virtual environment or on the passed-through `PYTHONPATH`) always
+comes first; only when nothing on `sys.path` provides `projections` as a module
+or a regular package does the bundled copy load (an installed one that fails to
+import fails as it would without the runner). As such an extractor exits, the
+bundled copy writes a warning that it ran as the last line of stderr, and the
+runner keeps it among the extraction's limitations, since the project didn't
+choose that version. Python run with `-S` or `-I` skips `sitecustomize.py`, and
+so the fallback. You can run `projections __python-path` to print that directory
+when testing an extractor manually. Built-in extractors do not receive it, and
+the underlying protocol remains plain JSON over stdin and stdout so any language
+works directly.
 
 Custom extractors whose program is the bare name `node` get the same helpers for
 JavaScript and TypeScript. Before the command's own arguments, the runner
@@ -180,15 +189,20 @@ when the command enables Node's permission model with `--permission`, grants
 read access to that directory; before Node 22.15 the hook also requires
 `--allow-worker`, otherwise the import resolves normally). The preload registers
 a resolve hook for a single specifier, `@githubnext/projections-sdk/extractor`,
-loading the module bundled with the runner ahead of any installed copy while
-leaving every other import untouched. Because ES modules don't search
-`NODE_PATH`, extractors in `.mjs`, `.js`, or `.ts` can import
-`{request, result}` without installing anything. Installing
-`@githubnext/projections-sdk` adds its TypeScript types and lets other runners
-such as `npx tsx` import it. Run `projections __node-require` to print the
-preload script's path when running an extractor by hand. Both the Python and
-Node modules share the same behavior and error messages, enforced by
-`packages/schemas/fixtures/sdk/protocol.json`. The
+leaving every other import untouched. The SDK the extractor's project installed,
+the version its lockfile pins, always comes first; only when the project has no
+such package does the hook load the module bundled with the runner (an installed
+one that doesn't resolve, such as an unbuilt one, fails as it would without the
+runner). Because ES modules don't search `NODE_PATH`, extractors in `.mjs`,
+`.js`, or `.ts` can then import `{request, result}` without installing anything.
+As such an extractor exits, the bundled module writes a warning that it ran as
+the last line of stderr, and the runner keeps it among the extraction's
+limitations, since the project didn't choose that version. Installing
+`@githubnext/projections-sdk` pins the version the extractor runs with, adds its
+TypeScript types and lets other runners such as `npx tsx` import it. Run
+`projections __node-require` to print the preload script's path when running an
+extractor by hand. Both the Python and Node modules share the same behavior and
+error messages, enforced by `packages/schemas/fixtures/sdk/protocol.json`. The
 [Go extractor SDK](../../packages/extractors/sdk-go/README.md), a Go module an
 extractor depends on rather than one the runner injects, runs the same cases.
 
@@ -377,16 +391,17 @@ unreported presence as unknown.
 ## SDK consistency
 
 Projections has an extractor SDK per language: TypeScript
-(`@githubnext/projections-sdk/extractor`), Python (the `projections` module the
-runner provides), Rust (`projections-extractor-sdk`) and Go
-(`packages/extractors/sdk-go`), and expects more. They differ only where a
-language's idioms require it, so an extractor reads the same in each. Names
-follow TypeScript's, in each language's case: Python and Rust use snake_case,
-and Go's exported names are capitalized. Messages use the same words, the SDK
-contract's shared messages, and every SDK runs the same cases
-([conformance](#conformance)). Each adds the inputs it records as missing to
-those an extractor gives, as one set in byte order, and leaves a `missingInputs`
-that isn't an array of strings for the runner to report.
+(`@githubnext/projections-sdk/extractor`), Python (`githubnext-projections`, the
+`projections` module, which the runner also bundles), Rust
+(`projections-extractor-sdk`) and Go (`packages/extractors/sdk-go`), and expects
+more. They differ only where a language's idioms require it, so an extractor
+reads the same in each. Names follow TypeScript's, in each language's case:
+Python and Rust use snake_case, and Go's exported names are capitalized.
+Messages use the same words, the SDK contract's shared messages, and every SDK
+runs the same cases ([conformance](#conformance)). Each adds the inputs it
+records as missing to those an extractor gives, as one set in byte order, and
+leaves a `missingInputs` that isn't an array of strings for the runner to
+report.
 
 Swift has no extractor SDK yet. Its `projections init` starter speaks the
 protocol directly: it decodes the request and encodes the extraction with
@@ -425,14 +440,14 @@ rather than the table:
 | Run the extractor process | — a script reads `request` and calls `result()` | — a script reads `request` and calls `result()` | `main`, `serve` | `Main` | `Extractor.Main()`, `Extractor.MainAsync()` |
 | The protocol's version | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `ProtocolVersion` | `ProtocolVersion` |
 | The default schema | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DefaultSchema` | `DefaultSchema` |
-| A generated value's basis | `basis()` | — not yet: the module has no generated-value helpers | `Basis` | `NewBasis` | `Basis.Of()` |
-| Its digest | `basisDigest()` | — not yet | `basis_digest` | `BasisDigest` | `Basis.Digest()` |
-| The generation store | `generations()` | — not yet | `Context::generations` | `LoadGenerations` | `Generations.Read()` |
-| Reuse or generate a value | `Generations.generate` | — not yet | `Generations::generate` | `Generate` | `Generations.Generate()` |
+| A generated value's basis | `basis()` | `basis()` | `Basis` | `NewBasis` | `Basis.Of()` |
+| Its digest | `basisDigest()` | `basis_digest()` | `basis_digest` | `BasisDigest` | `Basis.Digest()` |
+| The generation store | `generations()` | `generations()` | `Context::generations` | `LoadGenerations` | `Generations.Read()` |
+| Reuse or generate a value | `Generations.generate` | `Generations.generate` | `Generations::generate` | `Generate` | `Generations.Generate()` |
 | Canonical JSON | `canonicalJson()` | `canonical_json()` | `canonical_json` | `CanonicalJSON` | `CanonicalJson.Write()` |
-| The basis limits | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | — not yet | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MaxBasisParts`, `MaxBasisPartBytes` | `MaxBasisParts`, `MaxBasisPartBytes` |
-| Compose a pipeline of stages | `Pipeline` | — not yet | `pipeline::Pipeline` | `pipeline.Pipeline` | `Pipeline` |
-| Check an extension preserves the built-in's items | `compose()` | — not yet | `testing::compose` | `pipeline.Preserve` | `Preservation.Compose()` |
+| The basis limits | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MaxBasisParts`, `MaxBasisPartBytes` | `MaxBasisParts`, `MaxBasisPartBytes` |
+| Compose a pipeline of stages | `Pipeline` | `Pipeline` | `pipeline::Pipeline` | `pipeline.Pipeline` | `Pipeline` |
+| Check an extension preserves the built-in's items | `compose()` | `compose()` | `testing::compose` | `pipeline.Preserve` | `Preservation.Compose()` |
 | Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` | `Request.Warn()` |
 | A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` | `Diagnostic` |
 | The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` | `MaxWarnings` |

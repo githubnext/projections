@@ -665,7 +665,7 @@ fn ci_artifacts_of_every_version_the_contract_reads_are_reused_and_others_are_re
 
     // A version this CLI doesn't read is refused, never guessed at.
     let future = tempfile::tempdir().unwrap();
-    artifact_of(future.path(), &[("probe", &extracted)], 3);
+    artifact_of(future.path(), &[("probe", &extracted)], 4);
     let error = format!("{:#}", show(future.path()).unwrap_err());
     assert!(
         error.contains("not a projections.artifact manifest of a version this CLI reads"),
@@ -3685,4 +3685,77 @@ fn a_batch_shares_a_failure_s_envelope_and_writes_what_its_tool_said_to_the_log(
         !token.is_empty() && stderr[forged..].contains(&format!("\n::{token}::\n")),
         "{stderr}"
     );
+}
+
+/// The `probe` projection's renderer, `renderer` (a definition's `renderer` object), with `files` written under the
+/// repository.
+fn with_renderer(repository: &Repository, renderer: Value, files: &[(&str, &str)]) {
+    let definition = repository.path().join(".projections/probe.json");
+    let mut value: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
+    value["renderer"] = renderer;
+    fs::write(definition, serde_json::to_vec(&value).unwrap()).unwrap();
+    for (path, contents) in files {
+        let path = repository.path().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, contents).unwrap();
+    }
+}
+
+const RENDERER_MANIFEST: &str =
+    r#"{"format":"projections.renderer","version":0,"name":"probe-view","title":"Probe view","handles":["graph/v0"]}"#;
+
+#[test]
+fn ci_artifact_renderers_come_from_the_revision_the_batch_projects() {
+    let repository = Repository::new("");
+    let files = |html| [("view/index.html", html), ("view/renderer.json", RENDERER_MANIFEST)];
+    with_renderer(&repository, json!({"bundle": "view"}), &files("first"));
+    let first = commit(repository.path());
+    fs::write(repository.path().join("view/index.html"), "second").unwrap();
+    let second = commit(repository.path());
+    let renderer = |revision: &str| {
+        let batch = repository.runner().show_all(revision, &["probe".into()]).unwrap();
+        batch["results"][0]["renderer"].clone()
+    };
+    let drawn = |html: &str| json!(projections_cli::artifact::base64(html.as_bytes()));
+    // The checkout's commit and its clean working tree pack the checkout's renderer, with one digest of its sources.
+    let head = renderer(&second);
+    assert_eq!((&head["status"], &head["document"]), (&json!("built"), &drawn("second")), "{head}");
+    let working = renderer("working-tree");
+    assert_eq!(
+        (&working["status"], &working["document"]),
+        (&json!("built"), &drawn("second")),
+        "{working}"
+    );
+    assert_eq!(working["inputs"], head["inputs"], "{working}");
+    // An earlier revision packs the renderer it committed, never the checkout's, with its own sources' digest.
+    let earlier = renderer(&first);
+    assert_eq!(
+        (&earlier["status"], &earlier["document"]),
+        (&json!("built"), &drawn("first")),
+        "{earlier}"
+    );
+    assert_ne!(earlier["inputs"], head["inputs"]);
+    // An uncommitted change is the working tree's renderer, and its digest says so.
+    fs::write(repository.path().join("view/index.html"), "third").unwrap();
+    let changed = renderer("working-tree");
+    assert_eq!(changed["document"], drawn("third"), "{changed}");
+    assert_ne!(changed["inputs"], head["inputs"]);
+}
+
+#[test]
+fn a_renderer_package_output_the_job_did_not_produce_is_not_produced() {
+    let repository = Repository::new("");
+    let source = r#"{"format":"projections.renderer","version":0,"name":"probe-view","title":"Probe view","handles":["graph/v0"],"output":"view.html"}"#;
+    with_renderer(&repository, json!({"source": "view"}), &[("view/renderer.json", source)]);
+    let head = commit(repository.path());
+    let batch = repository.runner().show_all(&head, &["probe".into()]).unwrap();
+    let renderer = &batch["results"][0]["renderer"];
+    assert_eq!(renderer["status"], "not-produced", "{batch}");
+    assert_eq!(renderer["diagnostics"][0]["code"], "RENDERER_OUTPUT_UNAVAILABLE", "{batch}");
+    // A revision other than the checkout's never builds or reads the checkout's output: only what it committed.
+    fs::write(repository.path().join("view/view.html"), "<!doctype html>").unwrap();
+    fs::write(repository.path().join("file.txt"), "second").unwrap();
+    commit(repository.path());
+    let batch = repository.runner().show_all(&head, &["probe".into()]).unwrap();
+    assert_eq!(batch["results"][0]["renderer"]["status"], "not-produced", "{batch}");
 }

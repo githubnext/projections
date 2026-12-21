@@ -272,6 +272,13 @@
       "schema": "database/v0",
       "vocabulary": null,
       "collection": "entities",
+      "kinds": ["table","view","enum"],
+      "fields": [{"name":"namespace","type":"nullable-string","required":false}]
+    },
+    {
+      "schema": "database/v0",
+      "vocabulary": null,
+      "collection": "entities",
       "kinds": ["column"],
       "fields": [
         {"name":"type","type":"text","required":true},

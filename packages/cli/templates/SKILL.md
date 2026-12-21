@@ -605,8 +605,10 @@ field is an error; put extensions in `data`), and each schema below says which
 `data` fields the engine checks, which of those are required and which objects
 are closed, with a link to every field.
 
-**In Python, don't write this JSON yourself.** Projections puts its
-`projections` module on the extractor's `PYTHONPATH` (nothing to install):
+**In Python, don't write this JSON yourself.** Projections provides the
+`projections` module when the extractor's environment has none installed
+(nothing to install; installing the `githubnext-projections` package pins its
+version, which then comes first):
 `request` is the request (a `dict`; `request.root` is the project's directory
 in the examined revision, `request.checkout` where its dependencies are,
 `request.inputs` the definition's inputs, `request.files()` the project's
@@ -625,8 +627,10 @@ result(entities={"service:payments": {"kind": "service", "label": "Payments"}},
 ```
 
 **In JavaScript or TypeScript, don't either.** For an extractor it runs with
-`node`, Projections provides `@githubnext/projections-sdk/extractor` (nothing to
-install; install the `@githubnext/projections-sdk` package only for its types):
+`node`, Projections provides `@githubnext/projections-sdk/extractor` when the
+project has none installed (nothing to install; installing the
+`@githubnext/projections-sdk` package pins its version, which then comes first,
+and adds its types):
 the same `request`, with camelCase accessors (`request.root`,
 `request.checkout`, `request.inputs`, `request.files()`), and
 `result({entities, relationships})`, with `schema`, `metadata`, `volatile` and

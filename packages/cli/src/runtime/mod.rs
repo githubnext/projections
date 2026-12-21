@@ -3,6 +3,7 @@
 
 mod apart;
 mod batch;
+mod batch_renderer;
 mod borrowing;
 mod build_outputs;
 mod cache_key;

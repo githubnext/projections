@@ -23,15 +23,17 @@ import {reportFailure} from './failure.ts'
 
 export * from './typescript-public-api/library.ts'
 
-/** The paths the definition's inputs declare: its tsconfigs and its entry points' sources and patterns. */
-function declared(request: Request): string[] {
-  const {tsconfig, tsconfigs, entrypoints} = request.inputs
+/**
+ * The paths the definition's inputs declare, given `inputs.tsconfig`, `inputs.tsconfigs` and `inputs.entrypoints`: its
+ * tsconfigs and its entry points' sources and patterns.
+ */
+function declared(given: readonly (Json | undefined)[]): string[] {
   const paths = (value: Json | undefined): Json[] => {
     if (Array.isArray(value)) return value.flatMap(paths)
     if (typeof value === 'object' && value !== null) return Object.values(value).flatMap(paths)
     return value === undefined ? [] : [value]
   }
-  return [tsconfig, tsconfigs, entrypoints].flatMap(paths).filter((value): value is string => typeof value === 'string')
+  return given.flatMap(paths).filter((value): value is string => typeof value === 'string')
 }
 
 /**
@@ -84,7 +86,8 @@ function inRevision(request: Request, declaredPath: string, missing: Set<string>
 export async function main(compose: (options: Options) => Pipeline<Api> = defaults): Promise<void> {
   try {
     const request = readRequest()
-    const paths = declared(request)
+    const {tsconfig, tsconfigs, entrypoints} = request.inputs
+    const paths = declared([tsconfig, tsconfigs, entrypoints])
     // Every declared path is checked, so the anchors list each one the revision lacks.
     const missing = new Set<string>()
     const found = paths.filter(file => inRevision(request, file, missing))

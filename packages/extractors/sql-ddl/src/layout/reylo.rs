@@ -1,17 +1,52 @@
 //! Reylo Migrate's order: its migrations as `reylo migrate` runs them, in the order the `reylo.lock` beside their
 //! directory lists them.
 
-use super::{Migration, Ordered, file_name};
+use super::{ATLAS_SUM, Layout, Migration, Ordered, file_name};
 use crate::constants::{REYLO_LOCK_VERSION, REYLO_TIMESTAMP_DIGITS};
 use anyhow::{Result, bail};
 use projections_extractor_sdk::parse_yaml;
 use serde_json::Value;
+use std::collections::HashSet;
 
 /// Reylo Migrate's lock, beside its migrations directory: the migrations in the order they run.
 pub const REYLO_LOCK: &str = "reylo.lock";
 
 /// The migration `reylo migrate init` writes, which runs before every other.
 const REYLO_INIT: &str = "init.sql";
+
+/// A migration directory's files with the lock that orders them: the [`REYLO_LOCK`] `beside` the directory, when there
+/// is one, and never one inside it, as Reylo reads its lock only beside its migrations.
+pub(crate) fn group(mut files: Vec<String>, beside: Option<String>) -> Vec<String> {
+    files.retain(|path| file_name(path) != REYLO_LOCK);
+    files.extend(beside);
+    files
+}
+
+/// Groups of migrations merged as they run, in the order they were named: a Reylo directory with a lock of its own (the
+/// layout `chosen`, or detected without one, after Atlas's sum as detection has it) apart, as each lock orders only its
+/// own directory's migrations; the groups next to each other with the same lock, or none, as one. Each lists a file
+/// once, in the order it was named.
+pub(crate) fn by_lock(groups: Vec<Vec<String>>, chosen: Option<Layout>) -> Vec<Vec<String>> {
+    let detected = |group: &[String]| !group.iter().any(|path| file_name(path) == ATLAS_SUM) && project(group.iter().map(String::as_str));
+    let reylo = |group: &[String]| chosen.map_or_else(|| detected(group), |l| l == Layout::Reylo);
+    let lock = |group: &[String]| group.iter().find(|path| file_name(path) == REYLO_LOCK).cloned();
+    let mut merged: Vec<(Option<String>, Vec<String>)> = Vec::new();
+    for group in groups {
+        let key = reylo(&group).then(|| lock(&group)).flatten();
+        match merged.last_mut() {
+            Some((last, files)) if *last == key => files.extend(group),
+            _ => merged.push((key, group)),
+        }
+    }
+    merged
+        .into_iter()
+        .map(|(_, mut files)| {
+            let mut seen = HashSet::new();
+            files.retain(|path| seen.insert(path.clone()));
+            files
+        })
+        .collect()
+}
 
 /// Whether a directory's files, with the lock beside it, are a Reylo Migrate project's: its [`REYLO_LOCK`] is among
 /// them, and every `.sql` file is named as a Reylo migration, as `reylo migrate` refuses a directory holding any other.
@@ -50,13 +85,17 @@ pub(super) fn order(files: &[(String, String)]) -> Result<Ordered> {
     }
     found.sort_by(|a, b| name_order(a).cmp(&name_order(b)));
     let (lock, listed) = lock.unwrap_or_default();
-    for name in listed {
-        match found.iter().position(|m| file_name(&m.path) == name) {
-            Some(at) => ordered.migrations.push(found.remove(at)),
-            None => ordered
-                .ignored
-                .push((lock.to_owned(), format!("lists {name}, which the directory doesn't have"))),
+    // A lock's problems cite its entries by number, never what they hold: what's shared is what Projections wrote.
+    for (at, name) in listed.iter().enumerate() {
+        if let Some(index) = found.iter().position(|m| file_name(&m.path) == name) {
+            ordered.migrations.push(found.remove(index));
+            continue;
         }
+        let why = match listed[..at].iter().position(|earlier| earlier == name) {
+            Some(first) => format!("entry {} of its migrations repeats entry {}", at + 1, first + 1),
+            None => format!("entry {} of its migrations names a file the directory doesn't have", at + 1),
+        };
+        ordered.ignored.push((lock.to_owned(), why));
     }
     ordered.migrations.extend(found);
     Ok(ordered)
@@ -91,7 +130,7 @@ fn reylo_lock(text: &str, path: &str) -> Result<Vec<String>> {
         .is_ok_and(|version| (1..=REYLO_LOCK_VERSION).contains(&version))
     {
         bail!(
-            "{path} is a version {version} lock, which Projections doesn't read (it reads 1 to {REYLO_LOCK_VERSION}); set inputs.schema to read the schema file instead"
+            "{path} is a lock of a version Projections doesn't read (it reads 1 to {REYLO_LOCK_VERSION}); set inputs.schema to read the schema file instead"
         );
     }
     let entries = match &lock["migrations"] {
@@ -101,14 +140,15 @@ fn reylo_lock(text: &str, path: &str) -> Result<Vec<String>> {
     };
     entries
         .iter()
-        .map(|entry| {
+        .enumerate()
+        .map(|(at, entry)| {
             let name = match entry {
                 Value::Object(fields) => fields.get("name").and_then(Value::as_str),
                 Value::String(line) => line.split_whitespace().next(),
                 _ => None,
             };
             name.map(str::to_owned)
-                .ok_or_else(|| anyhow::anyhow!("{path} lists a migration without its name: {entry}"))
+                .ok_or_else(|| anyhow::anyhow!("entry {} of {path}'s migrations has no name", at + 1))
         })
         .collect()
 }

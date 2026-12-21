@@ -11,7 +11,7 @@
 //!   elsewhere.
 //! - A type is declared by `CREATE TYPE` or `CREATE DOMAIN` anywhere in the files' text, a `DO` block's included, by an
 //!   enum, by a table or view (PostgreSQL's row types), by a widely used extension whether or not the files create it,
-//!   or by name in [`crate::Database::types`] (`inputs.types`). A file that creates an extension this list doesn't know
+//!   or by name in the types stage's names ([`crate::types_stage`], `inputs.types`). A file that creates an extension this list doesn't know
 //!   (in a `DO` block too) turns the check off.
 
 use crate::dialect::Dialect;

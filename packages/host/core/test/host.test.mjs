@@ -68,6 +68,7 @@ test('the renderer policy is identical for serving layers and forbids every requ
   assert.doesNotMatch(sdkPolicy, /'self'/u)
   assert.equal(rendererResponseHeaders('x/index.html')['content-security-policy'], sdkPolicy)
   assert.equal(rendererResponseHeaders('x/index.html')['x-content-type-options'], 'nosniff')
+  assert.equal(rendererResponseHeaders('x/index.html')['x-dns-prefetch-control'], 'off')
 })
 
 test('rows list changes in step order, then unchanged items, with plain-language descriptions', () => {

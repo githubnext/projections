@@ -1,0 +1,5 @@
+# Left behind in the migrations directory; Reylo reads only the lock beside it.
+version: 1
+migrations:
+  - name: init.sql
+    checksum: 8f2a61c0

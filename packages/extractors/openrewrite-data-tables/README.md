@@ -43,20 +43,22 @@ every module, source, package and artifact the built-in draws, under the same
 IDs, plus what your stages add:
 
 ```rust
-use projections_extractor_openrewrite::{STAGE_USES, Stage, comments, defaults, parse, project_source, source_id};
+use projections_extractor_openrewrite::{STAGE_USES, Stage, comments, defaults, drawing, parse, project_source, source_id};
 use projections_extractor_sdk::{key, relationship};
 use serde_json::json;
 
 fn main() -> std::process::ExitCode {
     // The team's `FindFeatureFlags` recipe exports which flags each source file checks.
-    let flags = Stage::new("feature-flags", |database| {
+    let flags = |root: Option<String>| Stage::new("feature-flags", move |database| {
+        // Its source files are placed as the built-in's are, from the root the definition gives.
+        let drawing = drawing(database.cx, root.as_deref())?;
         for path in &database.beside {
             let text = database.cx.read_source(path)?;
             if !comments(&text).0.iter().any(|comment| comment == "@name com.example.table.FeatureFlagChecks") {
                 continue;
             }
             for row in parse(&text)?.rows {
-                let Some(source) = project_source(&database.options, &row[0]) else { continue };
+                let Some(source) = project_source(&drawing, &row[0]) else { continue };
                 let source = source_id(&source);
                 if database.graph.entities.contains_key(&source) {
                     let id = key(&["flag", &row[1]]);
@@ -68,7 +70,10 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_openrewrite::main(defaults().after(STAGE_USES, [flags]))
+    projections_extractor_openrewrite::main(|options| {
+        let root = options.root.clone();
+        defaults(options).after(STAGE_USES, [flags(root)])
+    })
 }
 ```
 

@@ -136,24 +136,22 @@ extraction's limitations.
 A routing helper of your own, such as `api_version 2 do … end` for a versioned
 scope or `health_check` for the route every service has, is listed as
 unresolved: the reader can't know what it draws. Teach it the helper instead, as
-a method of the routing DSL defined by a stage of your own before `evaluate`.
-The extension is a custom extractor: a small Rust program that runs the
-library's `main` with the default composition and your stage. It draws every
-route the built-in draws, under the same IDs, plus your helpers' routes:
+a method of the routing DSL the `evaluate` stage is made with. The extension is
+a custom extractor: a small Rust program that runs the library's `main` with the
+default composition, its evaluate stage made with your DSL. It draws every route
+the built-in draws, under the same IDs, plus your helpers' routes:
 
 ```rust
-use projections_extractor_rails_routing::{Method, STAGE_EVALUATE, Stage, defaults};
+use projections_extractor_rails_routing::{Dsl, Method, STAGE_EVALUATE, defaults, evaluate_stage};
 
 fn main() -> std::process::ExitCode {
-    let helpers = Stage::new("helpers", |routing| {
-        // `health_check` stands for one line of Rails routing.
-        routing.dsl.define(
-            "health_check",
-            Method::new(|mapper, expr, _, _| mapper.expand(expr, r#"get "/up", to: "rails/health#show""#)),
-        );
-        Ok(())
-    });
-    projections_extractor_rails_routing::main(defaults().before(STAGE_EVALUATE, [helpers]))
+    let mut helpers = Dsl::rails();
+    // `health_check` stands for one line of Rails routing.
+    helpers.define(
+        "health_check",
+        Method::new(|mapper, expr, _, _| mapper.expand(expr, r#"get "/up", to: "rails/health#show""#)),
+    );
+    projections_extractor_rails_routing::main(|options| defaults(options).replace(STAGE_EVALUATE, evaluate_stage(helpers)))
 }
 ```
 

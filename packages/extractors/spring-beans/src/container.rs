@@ -4,7 +4,7 @@
 use crate::SCHEMA;
 use crate::constants::{ORDINAL, PROTOCOL_VERSION};
 use crate::model::{Bean, Dependency, Model};
-use crate::options::{Include, Options};
+use crate::options::{Include, overridden};
 use serde_json::{Map, Value, json};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -202,8 +202,6 @@ pub fn depends_on(bean: &str, dependency: &Dependency, target: &str) -> Value {
 pub struct Container {
     /// The application's beans, as the helper read them.
     pub model: Model,
-    /// The definition's inputs.
-    pub options: Options,
     /// The beans the extraction keeps, by name: by [`crate::STAGE_SELECT`].
     pub kept: BTreeSet<String>,
     /// The extraction's entities, by ID; one drawn again with the same ID replaces it.
@@ -219,12 +217,11 @@ pub struct Container {
 }
 
 impl Container {
-    /// What stages start from: `model`, read with `options`, and nothing kept or drawn yet.
-    pub fn new(model: Model, options: Options) -> Self {
+    /// What stages start from: `model`, and nothing kept or drawn yet.
+    pub fn new(model: Model) -> Self {
         let index = model.beans.iter().enumerate().map(|(at, bean)| (bean.name.clone(), at)).collect();
         Container {
             model,
-            options,
             kept: BTreeSet::new(),
             entities: BTreeMap::new(),
             relationships: BTreeMap::new(),
@@ -267,9 +264,10 @@ impl Container {
         self.relationships.insert(id, relationship);
     }
 
-    /// The select stage: every bean ([`Include::All`]) or the application's, plus the beans they inject.
-    pub fn select(&mut self) {
-        let all = self.options.include == Include::All;
+    /// The select stage: every bean ([`Include::All`]) or the application's, as `include` says
+    /// ([`crate::Options::include`]), plus the beans they inject.
+    pub fn select(&mut self, include: Include) {
+        let all = include == Include::All;
         let selected: Vec<String> = self
             .model
             .beans
@@ -331,9 +329,10 @@ impl Container {
         }
     }
 
-    /// The metadata stage: Spring's versions, the main class, which beans are kept, the application's packages, and the
-    /// limitations.
-    pub fn describe(&mut self) {
+    /// The metadata stage: Spring's versions, the main class, which beans are kept (`include`), the application's
+    /// packages, and the limitations, with what the effective `properties` override ([`crate::Options::include`],
+    /// [`crate::Options::effective_properties`]).
+    pub fn describe(&mut self, include: Include, properties: &BTreeMap<String, String>) {
         let model = &self.model;
         if let Some(version) = &model.spring_framework {
             self.metadata.insert("springFramework".into(), json!(version));
@@ -342,16 +341,16 @@ impl Container {
             self.metadata.insert("springBoot".into(), json!(version));
         }
         self.metadata.insert("mainClass".into(), json!(model.main_class));
-        self.metadata.insert("include".into(), json!(self.options.include.name()));
+        self.metadata.insert("include".into(), json!(include.name()));
         self.metadata
             .insert("applicationPackages".into(), json!(model.application_packages));
-        let overridden = self.options.overridden();
+        let overridden = overridden(properties);
         let services = if overridden.is_empty() {
             format!("{WITHOUT_SERVICES}.")
         } else {
             format!("{WITHOUT_SERVICES}, except as inputs.properties sets: {}.", overridden.join(", "))
         };
-        let kept = match self.options.include {
+        let kept = match include {
             Include::All => EVERY_BEAN,
             Include::Application => APPLICATION_BEANS,
         };

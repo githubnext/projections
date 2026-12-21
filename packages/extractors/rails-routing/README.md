@@ -10,7 +10,7 @@ encode its own routing conventions on top of it rather than fork it. The
 built-in is this crate's default composition:
 
 ```rust
-projections_extractor_rails_routing::extract(cx, projections_extractor_rails_routing::defaults())
+projections_extractor_rails_routing::extract(cx, projections_extractor_rails_routing::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_rails_routing::main(defaults().before(STAGE_EVALUATE, [helpers()]))
+    projections_extractor_rails_routing::main(|options| defaults(options).replace(STAGE_EVALUATE, evaluate_stage(helpers())))
 }
 ```
 
@@ -61,59 +61,68 @@ what Rails' own methods are built from:
 | `unresolved(text, line, reason)`         | Lists a declaration whose routes aren't expanded, with why.                                          |
 
 `Options::from_ruby("path: \"v2\", module: \"v2\"")` reads keyword options
-written in Ruby.
+written in Ruby. The definition's inputs are another type, `options::Options`,
+which `options(definition)` reads once: the routes files (`inputs.routes`) and
+the inflections file (`inputs.inflections`).
 
 ## Stages
 
 A `Stage` is a named step over the `Routing` stages share: the extractor's
-context (`cx`), the `dsl`, each application's routes file (`files`), what each
-evaluates to (`evaluated`), the `entities` and more `metadata`. `defaults()` is,
-in order:
+context (`cx`), each application's routes file (`files`), what each evaluates to
+(`evaluated`), the `entities` and more `metadata`. `defaults(options)` is, in
+order:
 
 | Stage                   | What it does                                                                                                |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `rails-routes/files`    | Finds each application's routes file (`inputs.routes`, else every `config/routes.rb` outside test folders). |
-| `rails-routes/evaluate` | Evaluates each with `Routing::dsl`, reading the files it draws.                                             |
+| `rails-routes/evaluate` | Evaluates each with the routing DSL it was made with, reading the files it draws.                           |
 | `rails-routes/entities` | Draws each application's constrained scopes, routes and unresolved declarations.                            |
+
+Each stage has a factory that makes it: `files(routes, inflections)`,
+`evaluate_stage(dsl)` and `entities_stage()`. `defaults(options)` builds the
+pipeline from them, giving the files stage the routes and inflections of
+`options::Options`, and the evaluate stage `Dsl::rails()`; no stage reads the
+inputs while it runs. The files stage checks what it's given as the inputs are
+checked, before it reads anything.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
-fails, naming the stages it has. Define routing helpers before `evaluate`;
-change or add to entities after `entities`. Items an extension adds use an ID
-prefix of its own, never the built-in's (`route:`, `mount:`, `scope:`,
-`unresolved:`).
+fails, naming the stages it has. Make the evaluate stage with a DSL that defines
+your routing helpers; change or add to entities after `entities`. Items an
+extension adds use an ID prefix of its own, never the built-in's (`route:`,
+`mount:`, `scope:`, `unresolved:`).
 
 ## Extending
 
-A team's routing helpers are methods of its own in the DSL. This stage teaches
-the reader two: `api_version N do … end` scopes its routes under `vN` (path,
-controller module and route names), and `health_check` draws the health route
-every service has. Without them both are listed as unresolved:
+A team's routing helpers are methods of its own in the DSL. This DSL, Rails' own
+with two more, makes the evaluate stage that teaches the reader them:
+`api_version N do … end` scopes its routes under `vN` (path, controller module
+and route names), and `health_check` draws the health route every service has.
+Without them both are listed as unresolved:
 
 ```rust
-use projections_extractor_rails_routing::{Method, Options, STAGE_EVALUATE, Stage, defaults};
+use projections_extractor_rails_routing::{Dsl, Method, Options, STAGE_EVALUATE, defaults, evaluate_stage};
 
-fn helpers() -> Stage {
-    Stage::new("helpers", |routing| {
-        routing.dsl.define(
-            "api_version",
-            Method::new(|mapper, expr, call, _| {
-                let version = call.positional().next().map(|v| v.text.clone()).unwrap_or_default();
-                let body = call.block.as_ref().map_or(&[][..], |block| &block.body[..]);
-                let options = Options::from_ruby(&format!("path: \"v{version}\", module: \"v{version}\", as: \"v{version}\""))?;
-                mapper.scope_block(expr, &options, None, body)
-            }),
-        );
-        routing.dsl.define(
-            "health_check",
-            Method::new(|mapper, expr, _, _| mapper.expand(expr, r#"get "/up", to: "rails/health#show", as: :rails_health_check"#)),
-        );
-        Ok(())
-    })
+fn helpers() -> Dsl {
+    let mut dsl = Dsl::rails();
+    dsl.define(
+        "api_version",
+        Method::new(|mapper, expr, call, _| {
+            let version = call.positional().next().map(|v| v.text.clone()).unwrap_or_default();
+            let body = call.block.as_ref().map_or(&[][..], |block| &block.body[..]);
+            let options = Options::from_ruby(&format!("path: \"v{version}\", module: \"v{version}\", as: \"v{version}\""))?;
+            mapper.scope_block(expr, &options, None, body)
+        }),
+    );
+    dsl.define(
+        "health_check",
+        Method::new(|mapper, expr, _, _| mapper.expand(expr, r#"get "/up", to: "rails/health#show", as: :rails_health_check"#)),
+    );
+    dsl
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_rails_routing::main(defaults().before(STAGE_EVALUATE, [helpers()]))
+    projections_extractor_rails_routing::main(|options| defaults(options).replace(STAGE_EVALUATE, evaluate_stage(helpers())))
 }
 ```
 

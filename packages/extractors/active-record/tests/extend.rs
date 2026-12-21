@@ -2,7 +2,9 @@
 //! of the built-in's default composition, through the public library alone, without changing the built-in. Its stages
 //! are the examples the README's "Extending" section shows.
 
-use projections_extractor_active_record::{Declaration, ForeignKey, Options, Pipeline, STAGE_SCHEMAS, Stage, defaults, extract};
+use projections_extractor_active_record::{
+    Declaration, Dsl, ForeignKey, Options, Pipeline, STAGE_SCHEMAS, Stage, defaults, extract, schemas,
+};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -33,25 +35,24 @@ end
 
 /// TimescaleDB's statement: `create_hypertable "table", time_column: "column"` makes the table a hypertable, kept in
 /// the table's data.
-fn timescale() -> Stage {
-    Stage::new("timescale", |database| {
-        database.dsl.define(
-            "create_hypertable",
-            Declaration::new(|schema, statement| {
-                let call = statement.call;
-                let name = call.positional().next().and_then(|name| name.name()).map(str::to_owned);
-                let column = call.option("time_column").and_then(|column| column.name()).map(str::to_owned);
-                match (name.and_then(|name| schema.table_mut(&name)), column) {
-                    (Some(table), Some(column)) => {
-                        table.data.insert("hypertable".into(), json!({"timeColumn": column}));
-                    }
-                    _ => schema.skip(statement.expr.line, &statement.expr.text),
+fn timescale() -> Dsl {
+    let mut dsl = Dsl::active_record();
+    dsl.define(
+        "create_hypertable",
+        Declaration::new(|schema, statement| {
+            let call = statement.call;
+            let name = call.positional().next().and_then(|name| name.name()).map(str::to_owned);
+            let column = call.option("time_column").and_then(|column| column.name()).map(str::to_owned);
+            match (name.and_then(|name| schema.table_mut(&name)), column) {
+                (Some(table), Some(column)) => {
+                    table.data.insert("hypertable".into(), json!({"timeColumn": column}));
                 }
-                Ok(())
-            }),
-        );
-        Ok(())
-    })
+                _ => schema.skip(statement.expr.line, &statement.expr.text),
+            }
+            Ok(())
+        }),
+    );
+    dsl
 }
 
 /// The team's convention: `created_by_id` refers to the user who created the row, without a database constraint.
@@ -85,10 +86,10 @@ fn authors() -> Stage {
     })
 }
 
-/// The conventions on top of the built-in.
+/// The conventions on top of the built-in: its schemas stage made with TimescaleDB's statement, and a stage after it.
 fn compose() -> Pipeline {
     defaults(&Options::default())
-        .before(STAGE_SCHEMAS, [timescale()])
+        .replace(STAGE_SCHEMAS, schemas(timescale()))
         .after(STAGE_SCHEMAS, [authors()])
 }
 

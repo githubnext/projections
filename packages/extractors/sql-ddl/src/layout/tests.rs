@@ -138,7 +138,7 @@ fn reylo_runs_its_lock_s_order_then_what_it_doesn_t_list_yet() {
         ordered.ignored,
         [(
             "reylo.lock".to_owned(),
-            "lists 20240101000000_gone.sql, which the directory doesn't have".to_owned()
+            "entry 2 of its migrations names a file the directory doesn't have".to_owned()
         )]
     );
 }
@@ -146,9 +146,12 @@ fn reylo_runs_its_lock_s_order_then_what_it_doesn_t_list_yet() {
 #[test]
 fn a_reylo_lock_it_can_t_read_fails() {
     for (lock, error) in [
-        ("version: 3\nmigrations: []\n", "version 3 lock, which Projections doesn't read"),
+        ("version: 3\nmigrations: []\n", "a lock of a version Projections doesn't read"),
         ("migrations: init.sql\n", "migrations aren't a list"),
-        ("migrations:\n  - checksum: 1a2b3c4d\n", "lists a migration without its name"),
+        (
+            "migrations:\n  - checksum: 1a2b3c4d\n",
+            "entry 1 of reylo/reylo.lock's migrations has no name",
+        ),
         ("migrations: [\n", "Invalid YAML"),
     ] {
         let found = files(&[("reylo/reylo.lock", lock), ("reylo/migrations/init.sql", "")]);

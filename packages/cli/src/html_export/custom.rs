@@ -23,6 +23,28 @@ pub(super) struct Custom {
     title: String,
 }
 
+/// The digits of a commit a page names it by.
+const SHORT_COMMIT: usize = 7;
+
+impl Custom {
+    /// What a pull request artifact page says of where its renderer comes from, which About this projection shows: the
+    /// bundle the pull request workflow supplies (`--renderer-bundle`) is the repository's renderer as merged on the base
+    /// branch, at the comparison's base commit when `document` records one.
+    pub(super) fn merged_origin(&self, document: &Value) -> String {
+        let commit = document["before"]["provenance"]["revision"]["commit"]
+            .as_str()
+            .filter(|commit| commit.len() >= SHORT_COMMIT && commit.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        match commit {
+            Some(commit) => format!(
+                "Drawn by this repository's renderer, {}, as merged on the base branch at {}.",
+                self.title,
+                &commit[..SHORT_COMMIT]
+            ),
+            None => format!("Drawn by this repository's renderer, {}, as merged on the base branch.", self.title),
+        }
+    }
+}
+
 /// The built-in renderers `manifest` (a bundle's `renderer.json`) declares it nests; none when it has no manifest.
 pub(super) fn declared_nests(manifest: Option<Vec<u8>>) -> Result<Vec<String>> {
     let Some(bytes) = manifest else { return Ok(Vec::new()) };
@@ -150,5 +172,31 @@ mod tests {
             oversize_notice(&request(&document, None), 17_930_000).unwrap(),
             "The custom renderer Service map (3.0 MiB) would make this page 17.1 MiB, over GitHub's 16 MiB limit for an artifact. Keep the renderer's build under 4 MiB, or view this comparison locally with projections compare --trust."
         );
+    }
+
+    #[test]
+    fn a_pull_request_artifacts_renderer_is_named_as_merged_on_the_base_branch_at_the_base_commit() {
+        let custom = Custom {
+            html: String::new(),
+            notices: None,
+            nests: Vec::new(),
+            title: "Service map".into(),
+        };
+        let commit = "b2c19f831ce26ce1e2cc3d22ec120a8485efd56f";
+        let comparison = json!({"format": "projections.comparison", "before": {"provenance": {"revision": {"commit": commit}}}});
+        assert_eq!(
+            custom.merged_origin(&comparison),
+            "Drawn by this repository's renderer, Service map, as merged on the base branch at b2c19f8."
+        );
+        // A head drawn alone, or a base that records no commit, names no commit; nor does a value that isn't one.
+        for document in [
+            json!({"format": "projections.extraction"}),
+            json!({"format": "projections.comparison", "before": {"provenance": {"revision": {"commit": "main; rm"}}}}),
+        ] {
+            assert_eq!(
+                custom.merged_origin(&document),
+                "Drawn by this repository's renderer, Service map, as merged on the base branch."
+            );
+        }
     }
 }

@@ -34,11 +34,12 @@ reader's system, with the selected item's details docked beside the view. It's
 drawn with the same renderer as the comment's images: the repository's custom
 renderer as the base branch's push run packaged it, when that run had
 `trust: true`, and the built-in renderer for the schema otherwise. Its Renderer
-menu names the renderer that drew and switches to the built-in one. It opens in
-one step: a still of the view, drawn when the comparison was made, holds the
-place where the view will draw and fades into it, with no loading screen
-between. Where the page's scripts can't run, that still and the list of changes
-show instead.
+menu names the renderer that drew and switches to the built-in one, and **About
+this projection** says a custom one is this repository's renderer as merged on
+the base branch, and at which commit. It opens in one step: a still of the view,
+drawn when the comparison was made, holds the place where the view will draw and
+fades into it, with no loading screen between. Where the page's scripts can't
+run, that still and the list of changes show instead.
 
 The page presents the comparison as the workflow saved it, made with the
 projection's own comparator: the default one, a built-in one or its comparator

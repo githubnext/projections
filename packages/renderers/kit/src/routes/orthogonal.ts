@@ -3,9 +3,10 @@
  * vertical), joined by quarter-circle turns of `routeRadius`. A turn is smaller only where a leg beside it is too short
  * to hold it, and then it uses that leg up: it meets the next turn (half a leg two turns share, or more when the other
  * turn needs less), the route's start (all of the first leg), or the arrowhead's lead-in (all of the last leg but the
- * lead-in). No turn is wider than `routeRadius`. The one exception to square runs and quarter turns is a jog that
- * shifts the route sideways by less than two full turns need: a brief S (`briefSpline`), two bends of one radius joined
- * by a short slant, at most two full turns long along the route.
+ * lead-in). No turn is wider than `routeRadius`. The one named exception to square runs and quarter turns is a jog
+ * that shifts the route sideways by less than two full turns need: a brief S (`briefSpline`), two bends of one radius
+ * joined by a short slant, at most two full turns long along the route. It is deliberate (decision 0047 in
+ * `.decisions/`): don't replace it with two quarter turns.
  */
 import type {Point} from '../edge-arrows.js'
 import {joinSplines, lineSpline, type Spline} from '../splines.js'

@@ -376,12 +376,12 @@ perpendicular stub leaves the source (at least `routeTail`, 8 units), a quarter
 circle turns sideways, a straight run crosses the gap perpendicular to the
 layers, a second quarter circle turns back, and a straight stub enters the
 target perpendicular to its face, finishing with the arrowhead's lead-in
-(`arrowHeadReach`). Straight segments are never diagonal, every join is
-tangent-continuous, and routes have a single inflection without doubling back.
-Every route is built by `orthogonalSpline`: horizontal and vertical runs joined
-by quarter turns of `routeRadius` (20), smaller only where a leg is too short. A
-shift under two radii is a **brief S** (`briefSpline`): two matching bends and a
-short slant. (`sTurn` computes an S without rendering it.)
+(`arrowHeadReach`). Joins are tangent-continuous, with one inflection and no
+doubling back. `orthogonalSpline` builds every route: horizontal and vertical
+runs joined by quarter turns of `routeRadius` (20), smaller only where a leg is
+too short. Its one named exception is a shift under two radii: a **brief S**
+(`briefSpline`), not two quarter turns
+([0047](../../.decisions/0047-brief-s.md)). `sTurn` only computes one.
 
 A route prefers to turn in the gap immediately after its source (its band to the
 next layer) so edges leaving the same card in the same direction share a single

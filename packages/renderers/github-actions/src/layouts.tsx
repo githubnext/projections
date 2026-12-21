@@ -5,7 +5,7 @@ import {DrawnContext, HeldPane} from '@githubnext/projections-renderer-kit/react
 import {revision, type Side} from './model.js'
 import type {Frame} from './values.js'
 import {TriggerCard} from './trigger.js'
-import {JobCard} from './job.js'
+import {JobCard, movingNote} from './job.js'
 import type {Size} from './stage.js'
 import {straighten} from './straighten.js'
 import {changesFirst} from './order.js'
@@ -94,6 +94,29 @@ interface DiffMeasured {
   measuredWith: Map<string, Size>
   sizes: Map<string, Size>
   floor: number
+}
+
+/**
+ * Copies of the cards whose note on the needs left out moves with a scope switch (`movingNote`), drawn as the scope
+ * asked for draws them (`frame`, each note whole or absent), not shown: `useCardSizes` reads their sizes, so the layout
+ * is laid out for that scope while the drawn cards' notes grow and shrink. Always drawn, empty when none moves, so
+ * `useCardSizes` watches it.
+ */
+export function ScopeMeasure({nodes, drawn, frame}: {nodes: Graph['nodes']; drawn: Frame; frame: Frame}) {
+  const moving = nodes.filter(row => movingNote(drawn.hiddenNeeds?.get(row.id)))
+  return (
+    <HeldPane value={undefined}>
+      <DrawnContext value={undefined}>
+        <div className="gha-scope-measure" data-gha-scope-measure="" aria-hidden="true" inert>
+          {moving.map(row => (
+            <ul key={row.id} className="gha-node" data-gha-measure-for={row.id}>
+              <JobCard row={row} frame={frame} />
+            </ul>
+          ))}
+        </div>
+      </DrawnContext>
+    </HeldPane>
+  )
 }
 
 /**

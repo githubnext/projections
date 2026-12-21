@@ -63,12 +63,6 @@ const unsettledScopeJumps: Record<string, string> = {
       "Switching scope, the schema draws a key's marker, a constraint row, a link or a table at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
     ]),
   ),
-  'dependency-injection/nestjs-orders':
-    "Switching scope, an arrow whose cards differ between the two scopes (OrdersService's `audit` property) is redrawn on its new course at once (8 px wide becomes 156) and the view's move then carries it; the check reads its far end jumping where the switch's first frame is drawn late (WebKit).",
-  'dependency-injection/several-registrations':
-    "Switching scope, a registration card (Shop.IEventSink's second) takes its new height (14 px) in one frame while the composition's move carries its place: the renderer morphs where cards are, not how big.",
-  'github-actions/pipeline':
-    "Switching scope, a job card (package) takes its new height (12 px) in one frame while the workflow's move carries its place: the renderer morphs where cards are, not how big.",
 }
 
 /** Whether a known issue applies on the platform the checks run on. */

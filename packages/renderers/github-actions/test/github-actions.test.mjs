@@ -760,6 +760,54 @@ test('a scope switch moves each card and arrow both layouts draw, and fades in w
   assert.equal(morphLayout(from, to, 1).arriving.get('test'), 1)
 })
 
+test('a scope switch fades out what only the old layout draws, and grows or shrinks each card and its note with the move', async () => {
+  const {morphLayout, restingLayout} = await import('../node_modules/.cache/test/scope-morph.js')
+  const layout = (points, routes) => ({
+    points: new Map(Object.entries(points)),
+    routes: new Map(Object.entries(routes)),
+    sizes: new Map(),
+    groups: new Map(),
+    blocks: new Map(),
+    wraps: new Map(),
+    width: 1000,
+    height: 600,
+  })
+  const line = [
+    {x: 160, y: 100},
+    {x: 340, y: 100},
+  ]
+  const drawing = (nodes, links) => ({nodes: nodes.map(id => ({id})), links})
+  const from = restingLayout(
+    layout({build: {x: 400, y: 100}, docs: {x: 700, y: 100}}, {'build>docs': line}),
+    new Map([
+      ['build', {width: 200, height: 90}],
+      ['docs', {width: 200, height: 60}],
+    ]),
+    new Map([['build', 1]]),
+    drawing(['build', 'docs'], [{key: 'build>docs', from: 'build', to: 'docs'}]),
+  )
+  const to = restingLayout(
+    layout({build: {x: 400, y: 300}}, {}),
+    new Map([['build', {width: 200, height: 78}]]),
+    new Map(),
+    drawing(['build'], []),
+  )
+  const early = morphLayout(from, to, 0.25)
+  assert.deepEqual(early.layout.points.get('docs'), {x: 700, y: 100}, 'a card only the old layout draws stays where it was')
+  assert.ok(early.arriving.get('docs') > 0 && early.arriving.get('docs') < 1, 'fading out')
+  assert.ok(early.layout.routes.has('build>docs') && early.arriving.get('build>docs') < 1, 'and so does its arrow')
+  assert.deepEqual(
+    early.drawing.nodes.map(node => node.id),
+    ['build', 'docs'],
+    'drawn with its row while it fades',
+  )
+  assert.equal(early.sizes.get('build').height, 87, 'a card shrinks with the move')
+  assert.equal(early.needs.get('build').presence, 0.75, 'and its note shrinks away')
+  const late = morphLayout(from, to, 0.75)
+  assert.ok(!late.layout.points.has('docs') && !late.drawing.nodes.some(node => node.id === 'docs'), 'gone by the middle')
+  assert.equal(late.needs.get('build').presence, 0.25)
+})
+
 test('an arrow whose card resizes between the layouts is drawn again, carried with its cards, not morphed off them', async () => {
   const {morphLayout, restingLayout} = await import('../node_modules/.cache/test/scope-morph.js')
   const layout = (points, routes, sizes) => ({

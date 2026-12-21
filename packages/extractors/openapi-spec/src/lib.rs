@@ -4,9 +4,8 @@
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md):
 //! everything it extracts is the public `projections-extractor-openapi`
 //! library, and its extraction is that library's default composition,
-//! `collect(cx, |options| defaults(&options.extensions))`, as a custom
-//! extractor that composes its own conventions on top runs it. This crate only
-//! describes it.
+//! `collect(cx, defaults)`, as a custom extractor that composes its own
+//! conventions on top runs it. This crate only describes it.
 
 use anyhow::Result;
 use projections_extractor_openapi::{collect as compose, defaults};
@@ -60,5 +59,5 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 
 /// The default pipeline of the `openapi` library's stages, keeping the `x-` extensions `inputs.extensions` names.
 pub fn collect(cx: &Context) -> Result<Value> {
-    compose(cx, |options| defaults(&options.extensions))
+    compose(cx, defaults)
 }

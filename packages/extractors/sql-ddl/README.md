@@ -60,14 +60,21 @@ Each part is public and typed, and usable without the others:
   statement's change to a `Schema`: its `tables` (each `Table` with its
   `columns`, `constraints`, `data`, `settings` and `comments`), `foreign_keys`,
   `enums` and `extensions`, with each item's `Origin`. It returns whether it
-  read the statement; the caller lists one it didn't (`Schema::skip`). `Rules`
-  say which tables are left out (`excluded`), and which statements and
-  `ALTER TABLE` operations are applied. `ignorable(words)` names what sessions
-  and tools write around a schema (`SET`, `BEGIN`, `GRANT`, sequences);
+  read the statement; one it didn't changes nothing, and the caller lists it
+  (`Schema::skip`). `Rules` say which tables are left out (`excluded`), and
+  which statements and `ALTER TABLE` operations are applied (a statement with
+  one that isn't is not read). `ignorable(words)` names what sessions and tools
+  write around a schema (`SET`, `BEGIN`, `GRANT`, sequences);
   `bookkeeping(table)` the migration tools' own tables.
   `read(files, dialect, rules)` applies files in order without a revision.
   `Schema::finish` resolves foreign keys that name no columns to their target's
-  primary key.
+  primary key, and names every table and column a key, index or foreign key
+  refers to as it was declared.
+- **Names**: `names::name(dialect, name)` names a table, view or index as the
+  dialect does: without the dialect's own default schema (PostgreSQL's `public`,
+  and SQL Server's `dbo` and SQLite's `main` in any case), and with a quoted
+  identifier that holds a dot (`"main.users"`, `[dbo.x]`) kept as one name,
+  written quoted. `names::split(name)` gives a name's schema and the rest.
 - **Types**: `types::unknown(schema, dialect, declared)` lists the columns whose
   type PostgreSQL or MySQL doesn't have and nothing declares, most often a typo
   that still parses (`ADD COLUM oops` adds a column `colum` of type `oops`).

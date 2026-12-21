@@ -2,7 +2,7 @@
 //! `mix-dependencies` built-in; an extension is the defaults with stages of its own put before or after a named one, or
 //! one replaced.
 
-use crate::Database;
+use crate::{Database, Options};
 use projections_extractor_sdk::pipeline;
 
 /// Reads the projects: the root's `mix.exs` and, for an umbrella, each application's.
@@ -25,11 +25,22 @@ pub type Stage = pipeline::Stage<Databases>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<Databases>;
 
-/// The `mix-dependencies` built-in: its stages, in order.
-pub fn defaults() -> Pipeline {
-    Pipeline::from(vec![
-        Stage::new(STAGE_PROJECTS, |database| database.read_projects()),
-        Stage::new(STAGE_LOCKFILE, |database| database.read_lockfile()),
-        Stage::new(STAGE_GRAPH, |database| database.draw()),
-    ])
+/// The projects stage ([`STAGE_PROJECTS`]): the `mix.exs` in `root` ([`Options::root`]) and an umbrella's applications.
+pub fn projects(root: String) -> Stage {
+    Stage::new(STAGE_PROJECTS, move |database| database.read_projects(&root))
+}
+
+/// The lockfile stage ([`STAGE_LOCKFILE`]): `mix.lock`.
+pub fn lockfile() -> Stage {
+    Stage::new(STAGE_LOCKFILE, |database| database.read_lockfile())
+}
+
+/// The graph stage ([`STAGE_GRAPH`]): the projects, the packages and what depends on what.
+pub fn graph_stage() -> Stage {
+    Stage::new(STAGE_GRAPH, |database| database.draw())
+}
+
+/// The `mix-dependencies` built-in: its stages, in order, the projects stage given [`Options::root`].
+pub fn defaults(options: &Options) -> Pipeline {
+    Pipeline::from(vec![projects(options.root.clone()), lockfile(), graph_stage()])
 }

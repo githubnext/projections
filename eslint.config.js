@@ -13,6 +13,7 @@ import tseslint from 'typescript-eslint'
 import {consideredPlugin} from './tools/scripts/considered-rule.mjs'
 import {constantsPlugin} from './tools/scripts/constants-rule.mjs'
 import {wordsPlugin} from './tools/scripts/words-rule.mjs'
+import {ternariesPlugin} from './tools/scripts/ternaries-rule.mjs'
 import {engineContracts, engineContractsRule} from './tools/scripts/engine-contracts.mjs'
 import {schemaContracts} from './tools/scripts/schema-contracts.mjs'
 import {lifecycleFiles, machinesPlugin} from './tools/scripts/check-machines/lifecycle-rule.mjs'
@@ -522,6 +523,13 @@ export default defineConfig(
     // (docs/maintainers/linting.md#rules-of-our-own). Tests too: a test's expectation should read as plainly as the code.
     files: ['**/*.{ts,tsx}'],
     rules: {'no-nested-ternary': 'error'},
+  },
+  {
+    // After an if, guard clauses included, a decision finishes with else if / else, not a returned ternary
+    // (tools/scripts/ternaries-rule.mjs, docs/maintainers/linting.md#rules-of-our-own). Tests too.
+    files: ['**/*.{ts,tsx,js,mjs,cjs}'],
+    plugins: {ternaries: ternariesPlugin},
+    rules: {'ternaries/no-returned-after-if': 'error'},
   },
   {
     // No word is derived from another: a count's words are declared for one and for any other count, a word that starts a

@@ -57,12 +57,15 @@ export function Arrows({
   links,
   side,
   strength,
+  presence,
 }: {
   layout: GraphLayout
   sizes: ReadonlyMap<string, Size>
   links: readonly Link[]
   side: Side
   strength: (row: EntityChange<Relationship>) => number
+  /** How present each arrow only a new layout draws is while the view moves to it, by its key; others are whole. */
+  presence?: ReadonlyMap<string, number> | undefined
 }) {
   // The cards an arrow could cross, for its route's marker (`routeMark`).
   const cards: RouteObstacle[] = [...sizes].flatMap(([id, size]) => {
@@ -94,6 +97,7 @@ export function Arrows({
             data-entity-id={row.id}
             // What it draws, as the kit's graph links say it: a rewired need draws two arrows of one relationship.
             data-link-key={link.key}
+            opacity={presence?.get(link.key)}
             data-from={link.from}
             data-to={link.to}
             data-kind={revision(row, link.part ?? side).kind}

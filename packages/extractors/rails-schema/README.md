@@ -202,7 +202,7 @@ fn main() -> std::process::ExitCode {
         );
         Ok(())
     });
-    projections_extractor_active_record::main(defaults().before(STAGE_SCHEMAS, [timescale]))
+    projections_extractor_active_record::main(|options| defaults(options).before(STAGE_SCHEMAS, [timescale]))
 }
 ```
 

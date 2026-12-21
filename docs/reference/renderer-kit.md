@@ -10,6 +10,14 @@ framework-free (the comparison model, step timeline, staged motion, graph layout
 
 ## Framework-free (`@githubnext/projections-sdk/kit`)
 
+### `alignedItems`
+
+```ts
+alignedItems<T>(before: ReadonlyArray<T>, after: ReadonlyArray<T>, steps: ReadonlyArray<AlignStep>): Array<AlignedItem<T>>
+```
+
+An alignment's steps with their items (`AlignedItem`), for a caller that reads the items rather than their indices.
+
 ### `alignItems`
 
 ```ts
@@ -20,6 +28,46 @@ The two lists aligned item by item, in order (the SDK's `alignSequences`): a lon
 items kept, each other item removed (Before's) or added (After's), a stretch's removed items before its added ones.
 Lists longer than `limit` (`listDiffMaxItems` by default) are aligned only where they start and end alike.
 
+### `Alignment`
+
+```ts
+interface Alignment
+```
+
+Two sequences aligned (`alignSequences`): every item's step, and whether the alignment is a shortest one.
+
+| Member | Signature | Description |
+|---|---|---|
+| `minimal` | `minimal: boolean` | False when the limits stopped the search and the changed middle reads as replaced whole: removed, then added. |
+| `steps` | `steps: Array<AlignStep>` | Every item of both sequences once, in order: `same` and `removed` steps spell `before`, `same` and `added` `after`. |
+
+### `AlignOptions`
+
+```ts
+interface AlignOptions extends AlignLimits
+```
+
+How `alignSequences` searches: its limits, which of several shortest alignments it keeps, and whether it trims.
+
+| Member | Signature | Description |
+|---|---|---|
+| `budget` | `budget?: number` | Upper bound on edit distance × items compared, the work the search may do. Defaults to `alignBudget`. |
+| `maxDistance` | `maxDistance?: number` | Upper bound on the edit distance searched. Defaults to `alignMaxDistance`. |
+| `ties` | `ties?: AlignTies` | Which of several equally short alignments to keep (`AlignTies`). Defaults to `reading`. |
+| `trim` | `trim?: boolean` | Keep the items both sequences start and end with first, in linear time, and search only the middle between them: fast for long texts changed in one place. The budget is spent on the middle alone. |
+
+### `alignSequences`
+
+```ts
+alignSequences<T>(before: ReadonlyArray<T>, after: ReadonlyArray<T>, key?: (item: T) => string, options?: AlignOptions): Alignment
+```
+
+Aligns two sequences: the items both keep, in order, and the ones only `before` or only `after` has, by index, in
+reading order. Items are equal when `key` gives them the same string (by default, the item as a string). The
+alignment is a shortest one (Myers' algorithm, in memory the square of the edit distance), the tie-break choosing
+among several (`ties`), unless the limits stop the search: then the changed middle reads as removed whole, then
+added whole, and `minimal` is false.
+
 ### `alignSplines`
 
 ```ts
@@ -28,6 +76,14 @@ alignSplines(before: Spline, after: Spline): [Spline, Spline]
 
 Two chains split into the same number of segments that correspond by position along each route (see `align`), so
 each control point of one has its counterpart in the other: the same curves, ready to interpolate point by point.
+
+### `AlignStep`
+
+```ts
+type AlignStep = { after: number; before: number; op: "same" } | { after: number; op: "added" } | { before: number; op: "removed" }
+```
+
+One step of an alignment: an item both sequences keep, or one only `before` or only `after` has, by its index.
 
 ### `architectureIcon`
 
@@ -635,6 +691,39 @@ or an opening bracket (see `wrapText`), onto at most `max` lines (`titleLines` b
 more, or a word longer than a line, is cut, keeping its end (`cutKeepingEnd`), where names that share a start tell
 themselves apart. With `max` 1 (a file's path) a longer label is cut on its one line the same way.
 
+### `cardLabelRunLines`
+
+```ts
+cardLabelRunLines(runs: ReadonlyArray<LabelRun>, room: number, widest: number, max?: number, textScale?: number): Array<Array<LabelRun>>
+```
+
+A graph card's label runs on lines `room` card units wide, on a graph whose widest card's label lines are `widest`
+units. Runs of one format break by the card label wrap rule (`cardLabelWrapRoom`), by characters of their font, as
+an undeclared label always has; mixed runs as `labelRunLines` lays them out in `room`.
+
+### `cardLabelRuns`
+
+```ts
+cardLabelRuns(text: CardLabelText): (entity: Entity) => ReadonlyArray<LabelRun>
+```
+
+The card label runs rule: a card the renderer marks as prose (`prose`, its own summary card) is text whole; any
+other has the runs the renderer gives (`labelRuns`, by default as the extraction declares them, `rowLabelRuns`), or
+is code whole.
+
+### `CardLabelText`
+
+```ts
+interface CardLabelText
+```
+
+What decides a card label's runs: the renderer's prose cards, and each entity's runs (see `GraphCanvasProps`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `labelRuns` | `labelRuns?: ((entity: Entity) => ReadonlyArray<LabelRun>) \| undefined` | Each other card's label as runs; absent, the label is code whole. |
+| `prose` | `prose?: ((entity: Entity) => boolean) \| undefined` | Whether a card's label is the renderer's own words (a summary card), drawn as text whole. |
+
 ### `cardLabelWidth`
 
 ```ts
@@ -738,6 +827,17 @@ The narrowest and widest graph card, in card units (the widest grows by an icon'
 `GraphCanvasProps.icon`). A graph's cards share one width, what its longest card text needs between the two (see
 `graphCardWidth`), so a graph of short names packs densely and its layers stay aligned;
 text longer than the widest card holds is cut short with an ellipsis, and the card's tooltip has it whole.
+
+### `carrySquare`
+
+```ts
+carrySquare(square: SquareRoute, source: Point, target: Point): Spline
+```
+
+A square route carried with its cards, `source` and `target` away from where it was drawn: every run moves square to
+itself, the first with its source and the last with its target and those between by their place along the course, so
+every corner stays where its two runs meet and the route stays square, attached to both cards. A course of one
+straight run whose ends move apart across it jogs halfway along.
 
 ### `Categories`
 
@@ -1613,6 +1713,15 @@ opportunity (`textBreaks`) and takes at most `keptEndShare` of the room, and the
 a break (one long word), the text is cut at its end inside the word, as `wrapText` cuts one. Show the whole text
 where the reader can find it: a tooltip, the details.
 
+### `cutRuns`
+
+```ts
+cutRuns(runs: ReadonlyArray<LabelRun>, room: number, textScale?: number, cut?: LabelCut): Array<LabelRun>
+```
+
+`runs` cut to fit `room` card units on one line, from the `end` (keeping the start) or the `start` (keeping the
+end), with an ellipsis in the font of the run the cut lands in (`runCut`). Runs that fit come back whole.
+
 ### `cutText`
 
 ```ts
@@ -1765,9 +1874,10 @@ What `diffCardText` lays out: an entity row's two versions and the renderer's ca
 | `icon` | `icon?: boolean \| undefined` | Whether the card shows an icon before its kind line (see `GraphCanvasProps.icon`), which its kind line makes room for. |
 | `kind` | `kind?: undefined \| { context?: boolean; identifier?: boolean; note?: string; text: string }` | The card's kind line (see `GraphCanvasProps.kindLine`); the entity's kind otherwise. |
 | `labelLines` | `labelLines?: number \| undefined` | Most lines the label's width is measured on (see `GraphCanvasProps.labelLines`, `titleLines` by default), by the card label width rule (`cardLabelWidth`): a label longer than the widest card holds on one line needs only the widest line of the block it wraps onto, so long dotted names don't widen the card to the widest. It still wraps whole, however many lines it takes. |
+| `labelRuns` | `labelRuns?: ((entity: Entity) => ReadonlyArray<LabelRun>) \| undefined` | Each revision's label as runs (see `GraphCanvasProps.labelRuns`), each drawn in its own font, as a card in the other comparison modes draws it. Absent, a label is one run: text when `prose`, else code. |
 | `method` | `method?: ((entity: Entity) => string \| undefined) \| undefined` | The request method an entity's label leads with, drawn as a pill (see `GraphCanvasProps.method`). |
 | `metrics` | `metrics?: CardMetrics \| undefined` | Header metrics, measured including their value transitions (see `GraphCanvasProps.metrics`). |
-| `prose` | `prose?: boolean` | The label is human language, drawn in sans. |
+| `prose` | `prose?: boolean` | The label is human language, drawn in sans; read only without `labelRuns`. |
 | `reserve` | `reserve?: number \| undefined` | Room kept free at the right of the kind line, for an expander (see `EntityCard`). |
 | `status` | `status?: ReadonlyArray<StatusPart> \| undefined` | The parts of the card's status footer (see `SvgChangeStatus`), which the card is wide enough to hold. |
 | `statusFit` | `statusFit?: StatusFit \| undefined` | How the footer holds an explanation wider than the card (`StatusFit`); cut short by default. |
@@ -1798,7 +1908,7 @@ One line of a diff card's text: an SVG `<text>` at (`x`, `y`) made of styled spa
 ### `diffCardMetrics`
 
 ```ts
-diffCardMetrics: { bottom: 15; changedValueLines: 12; charWidth: 7.5; fieldGap: 2; fieldLineLimit: 3; fieldsGap: 6; fileTextLeft: 40; firstBaseline: 21; labelGap: 6; line: 14; proseCharWidth: 6.6; textInset: 16; textLeft: 16; valueLineLimit: 6 }
+diffCardMetrics: { bottom: 15; changedValueLines: 12; charWidth: 7.5; fieldGap: 2; fieldLineLimit: 3; fieldsGap: 6; fileTextLeft: 40; firstBaseline: 21; labelGap: 6; labelLines: number; line: 14; proseCharWidth: 6.6; textInset: 16; textLeft: 16; valueLineLimit: 6 }
 ```
 
 Card geometry in card units: text runs from `textLeft` (`fileTextLeft` on a file card, after its icon) to
@@ -1825,6 +1935,8 @@ A run of a diff card line's text in one tone.
 |---|---|---|
 | `changed` | `changed?: boolean` | A note that names what changed in a value (a summary's changed paths, `FieldLine.details`): a changed value. |
 | `context` | `context?: boolean` | A note that describes the view around the card rather than the card (see `KindLineText.context`). |
+| `font` | `font?: "code"` | `code` sets this run in the code font on a line that isn't (a data key a summary line names, see `FieldLine.field`): one line of text and code runs. |
+| `format` | `format?: "code" \| "text"` | The format of the label run the span is part of, on a label line that mixes code and text (see `DiffCardInput.labelRuns`): the span sets that run's font. Absent, the span is in its line's font. |
 | `text` | `text: string` | The text, verbatim. |
 | `tone` | `tone?: "arrow" \| "note" \| "now" \| "was"` | `was` (struck, removed hue), `now` (added hue), `arrow` or `note` (muted sans). |
 
@@ -2327,12 +2439,13 @@ The emphasis a change needs to be drawn (`isDrawn`, above `drawn`) and to be sai
 ### `Entity`
 
 ```ts
-interface Entity extends { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; previousIds?: string[]; }
+interface Entity extends { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }
 ```
 
 A thing an extraction describes: a unique nonblank `id`, its `kind`, a `label` (required, may be empty) and optional
-`data`, `previousIds` (identity continuity, never fuzzy matching), `evidence` and `confidence`. IDs are unique
-across entities and relationships.
+`labelFormat` or `labelParts` (whether the label is code or text, which renderers set it by), `data`, `previousIds`
+(identity continuity, never fuzzy matching), `evidence` and `confidence`. IDs are unique across entities and
+relationships.
 
 | Member | Signature | Description |
 |---|---|---|
@@ -2342,6 +2455,8 @@ across entities and relationships.
 | `id` | `id: string` |  |
 | `kind` | `kind: string` |  |
 | `label` | `label: string` |  |
+| `labelFormat` | `labelFormat?: "code" \| "text"` |  |
+| `labelParts` | `labelParts?: Array<{ format: "code" \| "text"; text: string; }>` |  |
 | `previousIds` | `previousIds?: Array<string>` |  |
 
 ### `entityKindLine`
@@ -2384,7 +2499,7 @@ that starts where the two differ), which `wrap-before-cut` passes by.
 ### `Extraction`
 
 ```ts
-interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
+interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
 ```
 
 One aspect of the code at one revision, as an extractor writes it to stdout.
@@ -2506,6 +2621,7 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 | `after` | `after?: string \| undefined` | The After value as written (`formatValue`); `undefined` when only Before has the field, which it then shows as removed (see `fieldStatus`). |
 | `before` | `before?: string \| undefined` | The Before value as written (`formatValue`); `undefined` when only After has the field, which it then shows as added (see `fieldStatus`). |
 | `details` | `details?: ChangedDetails` | The paths within the field's value that changed (`changedDetails`), for two values too deep or long to draw: the line is then a summary that names them after `key` (`summaryText`: `payload details changed: [5].type`). |
+| `field` | `field?: string` | The field a summary line names, as written (`payload`, `methods.add.basis`): drawn in the code font before the line's words in `key` (`changed`), so the line reads `payload changed`. |
 | `key` | `key: string` | The field's name, or a leaf's path within an object field (`hardwareProfile.vmSize`, `ingress[0].from_port`). |
 | `members` | `members?: ListMembers` | A list's change as the members it gained and lost (see `listMembers`), each as written: drawn as those members rather than the two lists whole, where one changed item hides among the rest. |
 | `of` | `of?: ReadonlyArray<string>` | The items whose change the line shows, when they aren't the card it is drawn on: a relationship into the card (see `GraphCanvasProps.changedRelationshipFields`). Its values are marked as theirs (the SDK's `changedValueOf`). |
@@ -2551,7 +2667,8 @@ fieldLineWords(line: FieldLine): string
 ```
 
 A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added`,
-`indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone.
+`indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone,
+after the field it names (`payload changed`).
 
 ### `fieldStatus`
 
@@ -2782,9 +2899,9 @@ probe, the probe's policy and the hook it attaches to.
 followEndpoints(points: Spline, source: Point, target: Point): Spline
 ```
 
-Moves a chain with its endpoints: each control point follows the source
-and target displacement in proportion to its place along the chain, so the
-route stays attached while its cards move.
+Moves a chain with its endpoints, so the route stays attached while its cards move. A square route (`squareRoute`)
+moves run by run and is drawn again as the kit drew it (`carrySquare`), so it stays square; any other has each
+control point follow the source and target displacement in proportion to its place along the chain.
 
 ### `FontSizeStep`
 
@@ -3036,9 +3153,10 @@ What decides a graph card's width, besides its entity: the renderer's card text 
 | `kindLabel` | `kindLabel?: ((kind: string) => string \| undefined) \| undefined` | The renderer's declared word for a kind's kind line (`GraphCanvasProps.kindLabel`), which `entityKindLine` shows. |
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | The renderer's kind line for an entity (`GraphCanvasProps.kindLine`); `entityKindLine` of its kind otherwise. |
 | `labelLines` | `labelLines?: number \| undefined` | Most lines a label wraps onto (`GraphCanvasProps.labelLines`, `titleLines` by default): the card then needs only its widest line's width. |
+| `labelRuns` | `labelRuns?: ((entity: Entity) => ReadonlyArray<LabelRun>) \| undefined` | Each entity's label as runs of code and text, each measured in its font; code whole when absent. |
 | `method` | `method?: ((entity: Entity) => string \| undefined) \| undefined` | The request method an entity's label leads with, drawn as a pill (`GraphCanvasProps.method`), which it makes room for. |
 | `metrics` | `metrics?: CardMetrics \| undefined` | The card's header metrics in reading order (see `GraphCanvasProps.metrics`). |
-| `prose` | `prose?: ((entity: Entity) => boolean) \| undefined` | Whether an entity's label is human language, measured in semibold sans; otherwise it is measured as code. |
+| `prose` | `prose?: ((entity: Entity) => boolean) \| undefined` | Whether an entity's label is human language, measured in semibold sans whole (`cardLabelRuns`). |
 | `status` | `status?: ((row: EntityChange<Entity>) => ReadonlyArray<StatusPart> \| undefined) \| undefined` | In a comparison, the parts of a row's status footer (the domain's wording, else the comparison's own), which the card makes room for; leave it out for one revision, which has no status. |
 | `statusFit` | `statusFit?: StatusFit \| undefined` | How the status footer holds an explanation wider than the card (`StatusFit`): `fit` widens the card for it. |
 | `textScale` | `textScale?: number` | The theme's extra-small type size over the default 12: text, and the cards that hold it, scale with it. |
@@ -3120,6 +3238,7 @@ How `layoutGraph` lays out a graph; every option has a default.
 | `columnPitch` | `columnPitch?: number` | The column pitch of a reference layout (`GraphLayout.columnPitch`): the cards snap to columns this far apart, and count their spans by it, whatever their own breadths. A transition passes its union's, so a step whose cards are narrower or wider than the union's on the whole keeps its columns, and a wrapped layer's cards their places. |
 | `compound` | `compound?: ReadonlyArray<string> \| boolean` | Group unambiguous containment-only entities into compound boundaries: `true` for `module`s (architecture), or the entity kinds that may become boundaries (infrastructure: modules, resource groups, parent resources). |
 | `hints` | `hints?: ReadonlyMap<string, Point>` | Where cards were in a reference layout. ELK then keeps that order within each layer (semi-interactive crossing minimization) and still minimizes the crossings of long edges. Transitions pass their union layout, so cards keep their relative places from step to step. |
+| `hintSizes` | `hintSizes?: ReadonlyMap<string, { height: number; width: number }>` | The sizes of the cards in the reference layout `hints` come from (its `GraphLayout.sizes`). Cards side by side there share a layer's top, so a layout whose cards are sized differently (a transition's steps, whose cards show fewer changes than their union's) still finds each card's layer where it was. |
 | `junctions` | `junctions?: boolean` | Route each complete shared-prerequisite stage (two or more sources that each precede exactly the same two or more targets) through one join/split point (DAGs). Ignored by `layering: 'depth'`. |
 | `layerGap` | `layerGap?: number` | Space between layers. Defaults to `layerGap`, grown (once) to fit the widest bundle of parallel runs that share one gap at full radius; pass a layout's own `layerGap` to lay another out with the same spacing, as a transition does for every layout it moves between. |
 | `layering` | `layering?: "balanced" \| "depth"` | Which layer each card takes. `balanced` (the default) lets ELK shorten long relationships, so a card can sit nearer the cards it leads to than the ones it follows. `depth` puts every card in the layer of its longest chain from a card nothing leads to, so a layer is a stage: a workflow's jobs by their `needs`, as github.com draws a run. Cards with no relationships, sources themselves, go in the first layer unless hinted, and there are no junctions (see `junctions`), each of which would take a layer of its own. A hinted layout keeps its reference's layers either way. |
@@ -3586,6 +3705,16 @@ The items a folded list draws that `shown` leaves out: a lone one between two sh
 row because its fold would take as much room. An opened fold's run isn't counted: it is still folded, the person
 opened it. Report them (`useScopeKept`), so the host doesn't count a row it sees as hidden.
 
+### `keptShare`
+
+```ts
+keptShare(before: string, after: string): number
+```
+
+The share of the longer passage's words that both keep, in order (their longest common subsequence of words): 1 for
+the same words, 0 when they share none or either has none. Spaces and punctuation don't count. Passages too far
+apart to compare within `alignSequences`' default limits keep only the words they start and end with.
+
 ### `kindColorToken`
 
 ```ts
@@ -3670,6 +3799,14 @@ A box in layout units.
 | `x` | `x: number` | Its left edge. |
 | `y` | `y: number` | Its top edge. |
 
+### `LabelCut`
+
+```ts
+type LabelCut = "end" | "start"
+```
+
+Which end of a label gives way when it doesn't fit: its `end` (a name, read from its start) or its `start` (a path).
+
 ### `LabelledEdge`
 
 ```ts
@@ -3724,6 +3861,49 @@ labelRoom(width: number, prose: boolean, textScale?: number, reserve?: number): 
 ```
 
 How many characters of a card's label fit on a line of a card `width` wide, with `reserve` kept free at its right.
+
+### `LabelRun`
+
+```ts
+interface LabelRun
+```
+
+One run of a label in one format: `code` is set in the code font, `text` in the UI font.
+
+| Member | Signature | Description |
+|---|---|---|
+| `format` | `format: "code" \| "text"` | What the run is, which decides its font. |
+| `text` | `text: string` | The run's text: the runs of a label, in order, join to it. |
+
+### `labelRunLines`
+
+```ts
+labelRunLines(runs: ReadonlyArray<LabelRun>, room: number, max?: number, textScale?: number, cut?: LabelCut): Array<Array<LabelRun>>
+```
+
+A label's runs on lines `room` card units wide, each run in its own font. Runs of one format are laid out as a card
+label of that font always was (`cardLabelLines`, by characters of its advance), so declaring a format never moves a
+line break. Mixed runs fill each line with whole pieces (`pieces`: between runs and at each run's break
+opportunities), and a label needing more than `max` lines, or a piece wider than a line, has its last line cut
+(`cutRuns`, at its `end` or `start`). An empty label is one empty line.
+
+### `labelRunsCardWidth`
+
+```ts
+labelRunsCardWidth(runs: ReadonlyArray<LabelRun>, room: number, lines?: number, textScale?: number): number
+```
+
+The width a card's label needs, as `cardLabelWidth` measures one in a single font: runs of one format exactly as it
+does; mixed runs their widest line when they wrap onto at most `lines` lines in `room` card units (the widest
+card's label room), else their whole width.
+
+### `labelRunsWidth`
+
+```ts
+labelRunsWidth(runs: ReadonlyArray<LabelRun>, textScale?: number): number
+```
+
+How wide `runs` are on a card, each in its own font, in card units.
 
 ### `labelText`
 
@@ -3914,6 +4094,17 @@ lerpPoint(a: Point, b: Point, mix: number): Point
 ```
 
 A point `mix` of the way from `a` to `b`.
+
+### `lineDiff`
+
+```ts
+lineDiff(beforeText: string, afterText: string, limits?: AlignLimits): LineDiff
+```
+
+A line diff of two texts. Lines are equal only when their text and their terminator match, so line-ending and
+final-newline changes show as changed lines. Common leading and trailing lines are kept in linear time and the
+middle is aligned in Myers' classic order (`alignSequences`), within `limits`, beyond which the middle shows as
+wholly replaced (`minimal: false`).
 
 ### `lineSpline`
 
@@ -4196,6 +4387,18 @@ the path after the room is cut. On a line with too little room for the pill and 
 (`svgMethodMetrics.pathLeast`), the label is laid out as text, its method too, and no method is drawn as a pill.
 Given `widest` (a line of the widest card), it breaks by the card label wrap rule, as a diff card's label does.
 
+### `methodLabelRunLines`
+
+```ts
+methodLabelRunLines(runs: ReadonlyArray<LabelRun>, label: string, method: string | undefined, room: number, widest: number, max?: number, textScale?: number): { lines: Array<Array<LabelRun>>; method: string | undefined }
+```
+
+A label's runs on their lines, as `methodLabelLines` lays out its text: with its method's pill room kept whole
+(`methodRuns`) and the method its first line leads with as a pill, on lines `room` card units wide that break by the
+card label wrap rule on a card whose label lines are `widest` units (`cardLabelRunLines`). Where it is cut on its
+first line, only what follows the room is cut, keeping its end; on a line with too little room for the pill and some
+of its path (`svgMethodMetrics.pathLeast`), the label is laid out as written, its method too, and draws no pill.
+
 ### `methodLeast`
 
 ```ts
@@ -4223,6 +4426,16 @@ methodRoom(method: string, textScale?: number): number
 
 How many characters of code a request method's pill and the gap after it take in a card's text (`SvgHttpMethod`):
 a route's label is measured, wrapped and cut with that room in place of its method and space (`methodLabel`).
+
+### `methodRuns`
+
+```ts
+methodRuns(runs: ReadonlyArray<LabelRun>, label: string, method: string | undefined, textScale?: number): Array<LabelRun>
+```
+
+A label's runs as a card measures them where it draws `method` as a pill (`methodLabel`): a code run of the pill's
+room (`methodRoom`) in place of the method and its space, then the rest of the label in its own runs. Any other
+label's runs are themselves.
 
 ### `mixedChange`
 
@@ -4266,6 +4479,18 @@ A card a morphing route must keep clear of.
 | `shown` | `shown?: (mix: number) => boolean` | Whether it is drawn `mix` of the way through the move (one that isn't is never in the way); drawn throughout if absent. |
 | `swept` | `swept: FaceBox` | The box its box sweeps over the whole move (moving and resizing steadily, the box around its two ends). |
 | `travel` | `travel: number` | How far any of its edges moves over the whole move, both axes together (`boxTravel`). |
+
+### `morphRoute`
+
+```ts
+morphRoute(a: Spline, b: Spline, mix: number): Spline
+```
+
+Morphs one route into another. A square route (`squareRoute`) is never blended point by point: it moves corner by
+corner (`squareMorph`), or, where it can't, is drawn as `a` until halfway and as `b` after (a caller that can fade
+redraws it instead; see `routesMorph`). Two routes that both end with the arrowhead's straight lead-in morph their
+bodies by position along them and the lead-ins separately, so the route still runs straight into its arrowhead in
+every frame.
 
 ### `MorphSlot`
 
@@ -4615,6 +4840,74 @@ partOwners(model: ComparisonModel | undefined): ReadonlyMap<string, string>
 The change each further part of a split or merge presents, by its row's ID: the host's filter names the change, and
 the part is kept with it (`InteractionOptions.partOf`).
 
+### `passageDiff`
+
+```ts
+passageDiff(before: string, after: string, options?: PassageDiffOptions): PassageDiffResult
+```
+
+Two versions of a passage of prose compared sentence by sentence (`sentenceTokens`, aligned by `alignSequences`):
+each run of changed sentences whole, with `context` unchanged sentences on each side of it, in hunks; the unchanged
+sentences between and around them counted rather than drawn. Runs whose context would meet share a hunk, so no count
+is ever 0. Sentences compare without the space after them, so a sentence that only moved to the passage's end is the
+same sentence. A change keeping under `rewriteShare` of the longer side's words is a rewrite (`PassagePart`).
+
+### `PassageDiffOptions`
+
+```ts
+interface PassageDiffOptions
+```
+
+How a passage diff reads: how much context it draws, and where a change becomes a rewrite.
+
+| Member | Signature | Description |
+|---|---|---|
+| `context` | `context?: number` | Unchanged sentences drawn on each side of a change, for context. Defaults to `passageContextSentences`. |
+| `rewriteShare` | `rewriteShare?: number` | The share of the longer side's words a change must keep (`keptShare`) to read word by word; below it, it is a rewrite. Defaults to `passageRewriteShare`. |
+
+### `PassageDiffResult`
+
+```ts
+interface PassageDiffResult
+```
+
+Two versions of a passage compared sentence by sentence (`passageDiff`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `hunks` | `hunks: Array<PassageHunk>` | The changed stretches, in order; none when no sentence changed. |
+| `later` | `later: number` | How many unchanged sentences come after the last hunk, not drawn: every sentence, when none changed. |
+
+### `PassageHunk`
+
+```ts
+interface PassageHunk
+```
+
+A stretch of a passage diff that is drawn: changes, with the unchanged sentences around them for context.
+
+| Member | Signature | Description |
+|---|---|---|
+| `earlier` | `earlier: number` | How many unchanged sentences come between the previous hunk (or the passage's start) and this one, not drawn. |
+| `parts` | `parts: Array<PassagePart>` | The hunk in reading order: its context and any unchanged sentences between its changes, and its changes. |
+
+### `PassagePart`
+
+```ts
+type PassagePart = { after: string; before: string; op: "changed"; rewrite: boolean } | { after: string; before: string; op: "same" }
+```
+
+One part of a passage diff's hunk: unchanged sentences drawn for context, or a change.
+
+### `pathSpline`
+
+```ts
+pathSpline(d: string): Spline | undefined
+```
+
+A chain read back from path data as `splinePath` writes it: an absolute `M`, then absolute `C` segments, a straight
+`L` taken as one straight cubic (`lineSpline`). Undefined for path data with any other command.
+
 ### `pillMethod`
 
 ```ts
@@ -4822,6 +5115,16 @@ one removed run then one added run (`gatherChanges`), spaced from the run it rep
 where it starts. A rewrite instead where the diff keeps too little (`isRewrite`), or the passages are too long to
 compare (`proseDiffMaxTokens`).
 
+### `proseDiffPieces`
+
+```ts
+proseDiffPieces(pieces: ReadonlyArray<ProsePiece>): ProseDiffResult
+```
+
+A word diff of a passage in pieces (a passage diff's sentences, `PassageDiff`): an unchanged piece's words kept as
+they are, and each changed piece compared on its own (`proseDiff`), so a rewrite, or the size limit, applies to that
+piece alone: struck through then followed by its new wording, inline, never taking the unchanged sentences around it.
+
 ### `ProseDiffResult`
 
 ```ts
@@ -4851,6 +5154,20 @@ A piece of a run: words, or inline code, as `Prose` would set it (its backticks 
 |---|---|---|
 | `code` | `code: boolean` | Whether the piece is inline code (set in the code font, wrapping only between its words). |
 | `text` | `text: string` | The piece's characters, as drawn. |
+
+### `ProsePiece`
+
+```ts
+interface ProsePiece
+```
+
+One piece of a passage diffed piece by piece (`proseDiffPieces`): its two wordings, and whether it changed.
+
+| Member | Signature | Description |
+|---|---|---|
+| `after` | `after: string` | The piece as After words it, its spaces included. |
+| `before` | `before: string` | The piece as Before words it, its spaces included. |
+| `changed` | `changed: boolean` | Whether the piece changed: an unchanged one is drawn as it is, whatever spaces its two sides differ by. |
 
 ### `ProseRun`
 
@@ -4896,6 +5213,34 @@ proseTokens(passage: string): Array<ProsePart>
 
 A passage's tokens as `Prose` reads it (`proseSpans`: backticks delimit code, an escaped or unclosed one is literal),
 each a word, spaces or punctuation, words and code apart.
+
+### `proseWordDiff`
+
+```ts
+proseWordDiff(before: string, after: string): Array<ProseWordRun> | undefined
+```
+
+A word diff of two passages of protocol prose (inline code in backtick spans, as `proseSpans` reads them), as runs
+in reading order, or `undefined` when either is too long to compare. Each code span is one token, compared whole and
+with its font, so code that became words (or words code) is a change; the text between them is compared word by word.
+Changes separated only by spaces gather into one, removed then added (`gatherRuns`), and an added run that would
+touch the removed text it replaces says it needs a space before it (`spaced`). Runs carry their text without
+backticks, for a host to set code in its code font.
+
+### `ProseWordRun`
+
+```ts
+interface ProseWordRun extends WordRun
+```
+
+One run of a prose word diff (`proseWordDiff`): its words, or one inline code span, and whether it is code.
+
+| Member | Signature | Description |
+|---|---|---|
+| `code` | `code: boolean` | Whether the run is inline code (a backtick span of the prose, its backticks gone), set in the code font. |
+| `op` | `op: "added" \| "removed" \| "same"` | `same` for text both passages have, `removed` for text only `before` has, `added` for text only `after` has. |
+| `spaced` | `spaced?: true` | Set on the first added run of a change that replaces removed text when neither has a space between them: draw a space before it, outside its mark, so the new words don't run into the old ones. |
+| `text` | `text: string` | The run's text, never empty: the `same` and `removed` runs spell `before`, the `same` and `added` runs `after`. |
 
 ### `RadiusStep`
 
@@ -4970,7 +5315,7 @@ refinedNouns(base: SummaryNouns | undefined, refined: SummaryNouns | undefined):
 ### `Relationship`
 
 ```ts
-interface Relationship extends { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; previousIds?: string[]; to: string; }
+interface Relationship extends { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }
 ```
 
 A directed connection `from` one entity `to` another, both of which must exist in the extraction, with a unique
@@ -4986,6 +5331,8 @@ entity.
 | `id` | `id: string` |  |
 | `kind` | `kind: string` |  |
 | `label` | `label?: string` |  |
+| `labelFormat` | `labelFormat?: "code" \| "text"` |  |
+| `labelParts` | `labelParts?: Array<{ format: "code" \| "text"; text: string; }>` |  |
 | `previousIds` | `previousIds?: Array<string>` |  |
 | `to` | `to: string` |  |
 
@@ -5139,6 +5486,19 @@ A route's marker for the `link-routes` check: `around` the cards, or `crossing` 
 renderer that routes its own links spreads it onto each link's element, with `surfaceMark('route')` on copies drawn
 again over the others.
 
+### `RouteMorphing`
+
+```ts
+interface RouteMorphing
+```
+
+A morph from one layout's route to the next's: its drawing at any mix of the move.
+
+| Member | Signature | Description |
+|---|---|---|
+| `at` | `at: (mix: number) => Spline` | Its drawing `mix` of the way through the move; exactly either layout's route at either end. |
+| `travel` | `travel: number` | How far any of its control points moves over the whole move, both axes together (see `morphStaysClear`). |
+
 ### `RouteObstacle`
 
 ```ts
@@ -5207,6 +5567,17 @@ routesCross(a: Spline, b: Spline, ignore?: ReadonlyArray<Point>, radius?: number
 
 Whether two routes cross (see `routeCrossings`).
 
+### `routesMorph`
+
+```ts
+routesMorph(a: Spline, b: Spline): boolean
+```
+
+Whether `morphRoute` morphs `a` into `b` keeping its shape: always, unless either is square (`squareRoute`); then
+only corner by corner (`squareMorph`), since blending a square route point by point cuts its corners into
+diagonals. Where it doesn't, draw the route again: out on `a`'s course and in on `b`'s, each carried with its cards
+(`followEndpoints`), at `redrawPresence`.
+
 ### `routeTail`
 
 ```ts
@@ -5254,6 +5625,26 @@ rowIcons(row: { after?: Entity | undefined; before?: Entity | undefined }, icon:
 
 A row's card icon in each revision, or undefined where it names none in `cardIconNames`.
 
+### `rowLabelRuns`
+
+```ts
+rowLabelRuns(model: Pick<ComparisonModel, "after" | "before" | "entities" | "entityRow">): (entity: Entity) => Array<LabelRun>
+```
+
+The comparison row label rule. A card is one row of both revisions, so its label keeps one font per run across them:
+each revision's runs as declared when both revisions' runs have the same formats in the same order (a rename within
+a task name in words stays in words, `GET /users` to `GET /orders` keeps its two fonts); otherwise both are drawn as
+code, so a crossfade or a diff card's two names never switch font mid-animation. A row with one revision, or an
+entity the model has no row for, has its own runs.
+
+### `runAdvance`
+
+```ts
+runAdvance(format: LabelRun["format"], textScale?: number): number
+```
+
+The advance of one character of a run of `format` on a card, at `textScale` times the default size.
+
 ### `RunGlyph`
 
 ```ts
@@ -5269,6 +5660,14 @@ One character of a rolled version's run (see `versionRollRuns`).
 | `rise` | `rise: number` | How far it is from the baseline, in card units, as `RolledGlyph.rise`. |
 | `role` | `role: "arriving" \| "held" \| "leaving" \| "still"` | `still`, `leaving` or `arriving` as in `RolledGlyph`; `held` for a character the run carries only for its layout. |
 | `text` | `text: string` | The character: its revision's, or the other revision's where it has none, drawn transparent to keep the run's layout. |
+
+### `runStyle`
+
+```ts
+runStyle(format: LabelRun["format"]): "label" | "mono"
+```
+
+The card text style a run of `format` is drawn in: code in monospace, text in the semibold sans of a label.
 
 ### `sameValue`
 
@@ -5462,6 +5861,16 @@ One part of a segment (`joinedRuns`): its text, and whether it is a run of separ
 | `joined` | `joined: boolean` | Whether it is a run of two or more separators, set whole. |
 | `text` | `text: string` | The part's text. |
 
+### `sentenceTokens`
+
+```ts
+sentenceTokens(text: string): Array<string>
+```
+
+Splits a passage of prose into its sentences, each with the space after it, so they spell the passage: a sentence
+ends after `.`, `!` or `?` and a space, or at a line break, never inside inline code (a backtick span, as `Prose`
+reads it), so `` `a.b` `` stays one sentence's.
+
 ### `settle`
 
 ```ts
@@ -5562,7 +5971,7 @@ smoothJoins(route: Spline): Spline
 
 A route with every join made tangent-continuous: at each join between
 segments, the two handles are turned onto one line (their lengths kept), so
-interpolated routes never show a kink.
+interpolated routes never show a kink. A square route's frame (`isDrawnSquare`) is already, and is left as it is.
 
 ### `smoothRoute`
 
@@ -5668,6 +6077,14 @@ splinePath(points: Spline): string
 
 The SVG path data of a chain.
 
+### `splitLines`
+
+```ts
+splitLines(text: string): Array<Line>
+```
+
+Splits text into lines, keeping each line's terminator. A trailing terminator ends the last line rather than starting an empty one.
+
 ### `spreadPorts`
 
 ```ts
@@ -5678,6 +6095,41 @@ Where `count` routes meet one side of a card (or a row), as offsets from
 the side's middle, in order: spread evenly over a band centred on the side,
 `spacing` apart at most and never closer than `inset` to its ends. One
 route meets the middle.
+
+### `squareMorph`
+
+```ts
+squareMorph(a: Spline, b: Spline): RouteMorphing | undefined
+```
+
+The morph from one square route to another (see `squareRoute`) that carries them corner by corner (`cornerMorphs`),
+moving their corners least: square in every frame, attached to cards whose boxes move steadily between the two
+layouts. Undefined when either isn't square, or they aren't drawn alike or their courses don't line up.
+
+### `squareRoute`
+
+```ts
+squareRoute(route: Spline): SquareRoute | undefined
+```
+
+A route as its square course (see `SquareRoute`), when it is one the kit draws that way: its corners read back from
+its segments, and the first of the kit's drawings of them that draws the route itself, both ways within
+`cornerFidelity`. Undefined for any other route, such as a flowing curve. Worked out once per route.
+
+### `SquareRoute`
+
+```ts
+interface SquareRoute
+```
+
+A square route as its course: the corners it rounds (its start and end first and last), and how the kit draws them.
+
+| Member | Signature | Description |
+|---|---|---|
+| `corners` | `corners: ReadonlyArray<Point>` | Its start, where each pair of runs meets (a jog's two corners), and its end; runs alternate across and along. |
+| `draw` | `draw: (corners: ReadonlyArray<Point>, lead?: number) => Spline` | Draws a course with these corners the kit's standard way (`squareSpline`), its arrowhead's lead-in `lead` long (this route's own, unless given): how a moving route is drawn in every frame between where it rests. |
+| `drawing` | `drawing: string` | Which of the kit's drawings (`smoothRoute` or `roundedSpline`) draws the route itself at rest. |
+| `lead` | `lead: number` | How long the arrowhead's straight lead-in at its end is: the kit's `arrowHeadReach`, or none. |
 
 ### `Stage`
 
@@ -6860,6 +7312,23 @@ withSegments(points: Spline, segments: number): Spline
 
 A chain with exactly `segments` segments drawing the same curve.
 
+### `wordDiff`
+
+```ts
+wordDiff(before: string, after: string): Array<WordRun> | undefined
+```
+
+A word diff of two passages, as runs in reading order (removed text before the text that replaced it), or
+`undefined` when either is too long to compare. Words, spaces and punctuation are the tokens.
+
+### `wordTokens`
+
+```ts
+wordTokens(text: string): Array<string>
+```
+
+Splits text into words, runs of space and single marks of punctuation: the tokens a word diff compares, which spell the text.
+
 ### `wrapAcross`
 
 ```ts
@@ -7011,6 +7480,19 @@ break is its own break opportunity, with none drawn after it (`endsInLineBreak`)
 collapses white space and still ends the line where text keeps it.
 A `title` names what the text stands for when it shows less (a name without the prefix its list shows once): a long
 segment's title has it rather than the text, so hovering it says what hovering what holds it says.
+
+### `CameraOffset`
+
+```ts
+interface CameraOffset
+```
+
+How far the drawing is offset from where the stage lays it out, CSS px, as a scope switch lands.
+
+| Member | Signature | Description |
+|---|---|---|
+| `x` | `x: number` | Across, CSS px. |
+| `y` | `y: number` | Down, CSS px. |
 
 ### `captureGlide`
 
@@ -7735,6 +8217,7 @@ and lays out again only when that changes.
 | `kindLabel` | `kindLabel?: ((kind: string) => string \| undefined) \| undefined` | A kind's word on its cards' kind line where `kindLine` gives none, exactly as declared ("Workspace", "Data source"): the renderer's own literal, since no casing is derived from a kind. The definition's declared singular for the kind (`presentation.kinds.<kind>.noun`) comes first, and without either the kind line is the kind as written (`entityKindLine`): the order counts and folds take (`useKindLabel`). |
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font. `note` follows it in the text font (`aws_db_instance · Replace`). The kind is the more important label: where the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end. |
 | `labelLines` | `labelLines?: number \| undefined` | Most lines a card's label takes (`titleLines`, 3, by default), by the wrap-before-truncating rule. A label longer than its card holds on one line wraps between its words, after its dots, slashes and other separators, onto a balanced block of up to this many lines (see `cardLabelWrapRoom`, `cardLabelLines`), and only a label that needs more is cut, keeping its end (`cutKeepingEnd`); the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the layout places it at that height. The graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but its width likewise holds only the widest line of the block it wraps onto in this many lines. Pass 1 only where a card has no room to grow. |
+| `labelRuns` | `labelRuns?: ((entity: Entity) => ReadonlyArray<LabelRun>) \| undefined` | Each card's label as runs of code and text, each drawn, measured, wrapped and cut short in its own font. By default as the extraction declares them (`labelFormat`, `labelParts`, a vocabulary's kind default, else code), one font per run across a row's revisions (`rowLabelRuns`). The label's words are never read to choose a font. |
 | `locale` | `locale: string` | BCP 47 locale for formatting numbers and dates, for example `en-US`. |
 | `method` | `method?: ((entity: Entity) => string \| undefined) \| undefined` | The request method a card's label leads with (`GET` of `GET /api/orders/{id}`), drawn as the kit's pill (`SvgHttpMethod`) before the rest of the label; undefined for a card that isn't a route. Its label is measured with the pill's room (`methodLabel`), so its card is sized and its label wraps and cuts as it is drawn. |
 | `metrics` | `metrics?: CardMetrics \| undefined` | Muted, right-aligned values with units and optional card icons, after the kind and any detail. The diff shows changed values as `was → now unit`; during playback each slot keeps its wider value's width. |
@@ -7747,7 +8230,7 @@ and lays out again only when that changes.
 | `pane` | `pane: "after" \| "before" \| undefined` | Set while this frame is one held pane of side by side or swipe (`RendererEnvironment.pane`): it shows only that revision, which the host labels, so leave out narration of the transition such as step captions. A pane is a static comparison that marks only its side's changes (`paneShows`); the kit's components read it (`useHeldPane`). |
 | `presence` | `presence: SubjectPresence` | Where what the projection describes exists: in the extraction, or on each side of the comparison and how the comparison changes it (`added`, `removed`, `absent` on both sides, or `present`), with the missing inputs that say so (`subjectPresence`). In a held pane or an extraction the shell draws an absent side itself (`AbsentDomain`) unless `MountOptions.absent` is `renderer`; a renderer that draws its sides through a transition draws `AbsentDomain` for an absent side where it would say it is empty. |
 | `progress` | `progress: number` | 0 (before) to 1 (after); always 1 for an extraction. |
-| `prose` | `prose?: ((entity: Entity) => boolean) \| undefined` | Cards whose label is human language rather than an identifier (for example a summary card), drawn in sans. |
+| `prose` | `prose?: ((entity: Entity) => boolean) \| undefined` | Cards whose label is the renderer's own words rather than an extracted label (for example a summary card), drawn in sans whole. It takes precedence over `labelRuns`. |
 | `reducedMotion` | `reducedMotion: boolean` | Whether the person prefers reduced motion: present each frame without decorative movement. |
 | `relationshipColor` | `relationshipColor?: ((relationship: Relationship) => string \| undefined) \| undefined` | A relationship's paint while its change isn't emphasized, such as a color per relationship kind. |
 | `rendererName` | `rendererName: string` | Definition renderer name the host matched, for example `graph-horizontal`. |
@@ -7955,6 +8438,32 @@ In a static medium (`useMedium`) it draws `still`, its static form (what the con
 it), or nothing. The choice is made as it renders, not hidden afterwards, so the layout is the medium's own. HTML and
 SVG alike: wrap a `<g>` as readily as a `<button>`.
 
+### `KeptViewOptions`
+
+```ts
+interface KeptViewOptions
+```
+
+What `useKeptView` reads of the switch and the picture.
+
+| Member | Signature | Description |
+|---|---|---|
+| `cards` | `cards: string` | The attribute each card carries, naming the same card in both layouts (such as `data-entity-id`). |
+| `laidScope` | `laidScope: string` | The scope the drawn layout was laid out for (`LaidOutScope.laidScope`). |
+| `morphing` | `morphing: boolean` | Whether the cards' own move is under way (`ViewMorphing.moving`), as of the last render. |
+| `reducedMotion` | `reducedMotion: boolean` | The host's reduced motion: the view is only scrolled. |
+| `switching` | `switching: boolean` | Whether a new scope is laid out while the old one's layout is drawn (`LaidOutScope.switching`). |
+
+### `keptViewStyle`
+
+```ts
+keptViewStyle(offset: CameraOffset | undefined, morph: Pick<ViewMorphing<unknown>, "mix" | "moving">): CSSProperties
+```
+
+The style that draws the picture at `offset` from where the stage lays it out (`useKeptView`), `1 - mix` of the way
+through the cards' own move (`useViewMorph`), so the kept card stays put on the cards' clock: spread it onto the
+element the drawing is laid out in.
+
 ### `KindLegend`
 
 ```ts
@@ -7983,6 +8492,34 @@ KitRenderer({ component: Renderer, options }: { component: ComponentType<Rendere
 ```
 
 Connects a kit renderer component to its host through the renderer frame protocol.
+
+### `LabelText`
+
+```ts
+LabelText({ runs, truncate, removed, className }: { className?: string; removed?: boolean; runs: ReadonlyArray<LabelRun>; truncate?: LabelCut | false }): Element
+```
+
+An item's label as its runs (`labelRuns`, or a row's `rowLabelRuns`): code runs in monospace, marked as identifiers,
+text runs in the UI font, each marked as its run (`labelRun`) for the `code-font` check. Whole, it wraps between
+runs and at each code run's break opportunities (`BreakableText`); with `truncate` it stays on one line and the
+browser cuts its `end` (a name) or its `start` (a path) with an ellipsis, each run keeping its font. `title` is the
+whole label for a cut one. A `removed` label (a renamed item's previous name) is struck through: its runs are a
+`<del>` inside the box that cuts them, as a line through text never reaches into an inline block, so the strike
+reaches the cut runs and the label's outer box is what shrinks in a flex row.
+
+### `LaidOutScope`
+
+```ts
+interface LaidOutScope<L>
+```
+
+A layout to draw across a scope switch (`useLaidOutScope`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `laidScope` | `laidScope: string` | The scope `layout` was laid out for: key `useViewMorph` on it, so the view moves once the new layout arrives. |
+| `layout` | `layout: L \| undefined` | What to draw: the layout laid out for the scope asked for, or while it is laid out, the one drawn before. |
+| `switching` | `switching: boolean` | Whether a new scope is being laid out while the old one's layout is drawn: draw it busy. |
 
 ### `LineLimitedText`
 
@@ -8168,6 +8705,22 @@ Notice({ shown, total, noun, children }: { children?: ReactNode; noun: string; s
 A status line saying a renderer draws only `shown` of `total` items (`noun`, plural, such as `entities`), then
 `children` when given (which items it kept and what it left out), pointing to search and the host's table for the
 rest. Renders nothing when everything is shown.
+
+### `PassageDiff`
+
+```ts
+PassageDiff({ before, after, context, emphasis, paint }: { after: string; before?: string | undefined; context?: number; emphasis?: number; paint?: boolean }): Element
+```
+
+A long prose passage that changed, drawn where it changed (the SDK's `passageDiff`), as one paragraph: each run of
+changed sentences whole, with one unchanged sentence of context on each side (`context` sentences), and the
+unchanged sentences around them counted in the flow ("… 4 sentences unchanged …") rather than drawn. A light edit
+reads with its context word by word, the edit compared on its own so its context is never marked
+(`proseDiffPieces`); a rewrite, where under half of the words survive, as the old sentences struck through, then the
+new ones, rather than interleaved. Everything runs inline, one space apart, with no line break the passage doesn't
+have. A sentence never ends inside inline code. A held pane draws its own revision's sentences in the same
+paragraph. Without `before`, or when nothing changed, it is the passage as `Prose`. For a short passage, where every
+sentence fits, use `ProseDiff`.
 
 ### `PillItem`
 
@@ -8360,6 +8913,40 @@ are held together, so the arrow never ends a line with nothing after it. The roo
 stem is the row's one gap (`space-1`), so the two read as one. Give the root's classes and data attributes (a
 change's `data-projections-changed-value`) in `className` and `attributes`; `text` for values that are text, not
 pills. Words for assistive technology are the values' own.
+
+### `ScopeLayout`
+
+```ts
+type ScopeLayout = { readonly from: string; readonly kind: "laying"; readonly to: string } | { readonly kind: "resting"; readonly scope: string }
+```
+
+Where a scope switch is. `resting`: the picture drawn is laid out for `scope`. `laying`: it is still the one laid out
+for `from`, while the scope last asked for, `to`, is laid out (`to` may be `from` again, when the person switched
+back before the new layout arrived).
+
+### `ScopeLayoutEvent`
+
+```ts
+type ScopeLayoutEvent = { readonly scope: string; readonly type: "asked" } | { readonly scope: string; readonly type: "laid" }
+```
+
+What moves a scope switch on.
+
+### `scopeLayoutMachine`
+
+```ts
+scopeLayoutMachine: Machine<ScopeLayout, ScopeLayoutEvent, never, never>
+```
+
+The lifecycle of a scope switch of a picture laid out in the background (`ScopeLayout`): `useLaidOutScope` runs it.
+
+### `scopeLayoutStart`
+
+```ts
+scopeLayoutStart(scope: string): ScopeLayout
+```
+
+A switch resting on the layout of `scope`.
 
 ### `selectControlAttribute`
 
@@ -8820,6 +9407,36 @@ useHeldPane(): "after" | "before" | undefined
 
 The held pane this frame shows (`HeldPane`), or undefined.
 
+### `useHeldScale`
+
+```ts
+useHeldScale(scope: string, drawnScale: number, fit: number, view: { laidScope?: string | undefined; moving: boolean; switching: boolean }): HeldScale | undefined
+```
+
+The drawn scale to hold across a switch between Changes and All (`StageZoomOptions.hold`): the scale drawn as `scope`
+changed (`drawnScale`, the last render's), held again as each new fit is measured while the new layout is laid out
+(`switching`) and the view moves to it (`moving`), and let go once the move has run, or once the switch is taken
+back before its layout lands (`laidScope`, for a picture laid out in the background: see `nextScopeHold`). Without a
+switch, undefined, so the view opens as it always has. Under reduced motion, where nothing moves, it is held until
+the next switch.
+
+### `useKeptView`
+
+```ts
+useKeptView(scroller: RefObject<HTMLElement | null>, canvas: RefObject<Element | null>, view: KeptViewOptions, keep: () => void): { offset: CameraOffset | undefined; travel: () => number }
+```
+
+Keeps a card the person was looking at where it was on screen across a scope switch, as the graph canvas does, while
+the rest move around it. As the host's new scope arrives (the kit shell's `ScopeSwitchContext`), or else as the
+switch begins (`switching`), it notes where every card and the canvas are; once the
+new scope's layout is drawn (`laidScope` changes), it scrolls so the card both layouts draw that showed most of
+itself in the view has its centre where the new layout puts it under where its centre was. The cards start their move where the old layout
+put them (`morphLayout`), so the drawing is drawn `offset` away from where the stage lays it out, by how far the
+scroll moved the canvas: draw it at `offset` times `1 - mix` of the cards' own move (`ViewMorphing.mix`), so the kept
+card stays put on the cards' own clock, and add the offset to how far they travel (`travel`), which times the move.
+While the drawing is offset (until the cards' move has run, or `cameraHoldMs` if it hasn't started by then:
+`cameraHoldMachine`), later commits whose fit or padding move it in the stage are scrolled back. Under reduced motion it only scrolls. `keep` tells the stage the view was placed.
+
 ### `useKindLabel`
 
 ```ts
@@ -8839,6 +9456,19 @@ useKindNoun(): (kind: string) => SummaryNoun | undefined
 ```
 
 A kind's declared words in this frame, or `undefined` (see `KindNouns`).
+
+### `useLaidOutScope`
+
+```ts
+useLaidOutScope<L>(scope: string, laidOut: L | undefined): LaidOutScope<L>
+```
+
+The layout to draw of a picture laid out for each scope in the background: `laidOut`, the layout for the scope asked
+for (`scope`, as `useScopeMorph` keys it), undefined while it is laid out, and never another scope's: one defined in
+the render a switch begins is the new scope's, already to hand, and lands at once. Across a switch, the layout drawn before
+stays drawn (`switching`) until one for the scope last asked for arrives, however often the person switches back and
+forth meanwhile (`scopeLayoutMachine`); `laidScope` changes in the render that first draws the new layout. A layout
+laid out again for the same scope (another size, another side) is drawn as it arrives.
 
 ### `useLegend`
 
@@ -8933,7 +9563,7 @@ whose new scope is drawn in the render the switch makes needs none.
 ### `useScopeMorph`
 
 ```ts
-useScopeMorph<F>(frame: F, props: Pick<RendererProps, "model" | "reducedMotion" | "scope">, morph: ViewMorph<F>, travel?: (from: F, to: F) => number): { frame: F; moving: boolean }
+useScopeMorph<F>(frame: F, props: Pick<RendererProps, "model" | "reducedMotion" | "scope">, morph: ViewMorph<F>, travel?: (from: F, to: F) => number): ViewMorphing<F>
 ```
 
 `useViewMorph` keyed on the host's scope: a renderer that lays out its own picture moves it from the Changes scope's
@@ -9116,7 +9746,7 @@ and set it. Spread them: `<DataTable {...useTableProps(props)} label columns row
 ### `useViewMorph`
 
 ```ts
-useViewMorph<F>(frame: F, view: unknown, morph: ViewMorph<F>, options: ViewMorphOptions<F>): { frame: F; moving: boolean }
+useViewMorph<F>(frame: F, view: unknown, morph: ViewMorph<F>, options: ViewMorphOptions<F>): ViewMorphing<F>
 ```
 
 The frame to draw of a picture the renderer lays out itself: `frame`, or, after `view` changes (a new scope, a fold
@@ -9126,7 +9756,7 @@ in its own animation frame, and a slow frame advances the change by at most its 
 still moves over several painted frames. A new `document`, a change before the page is first painted (a host's scope
 replayed just after its first message), and every change under reduced motion, draws `frame` at
 once; so does a change of `frame` alone (scrubbing, a resize), which moves on to it while a change is under way.
-`moving` is true while a change is under way. Mark the picture's root with the SDK's `ownViewChange`, so the page's
+`moving` is true while a change is under way, and `mix` says how far it is. Mark the picture's root with the SDK's `ownViewChange`, so the page's
 own glide leaves what is inside it alone.
 
 ### `ValueChange`
@@ -9248,6 +9878,20 @@ type ViewMorph<F> = (from: F, to: F, mix: number) => F
 ```
 
 How a renderer moves its own picture: the frame `mix` (0 to 1) of the way from one view to the next.
+
+### `ViewMorphing`
+
+```ts
+interface ViewMorphing<F>
+```
+
+What `useViewMorph` draws: the frame, whether a change is under way, and how far it is (0 to 1; 1 at rest).
+
+| Member | Signature | Description |
+|---|---|---|
+| `frame` | `frame: F` | The frame to draw. |
+| `mix` | `mix: number` | How far the change is, on the view change clock (`viewChangeMix`): draw anything else that moves with the view, such as the stage's own offset, from it, so it moves on the same clock. 1 at rest. |
+| `moving` | `moving: boolean` | Whether a change is under way. |
 
 ### `ViewMorphOptions`
 

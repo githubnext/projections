@@ -10,7 +10,7 @@
 //! of loading that no built-in runs any more.
 
 use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{Context, Scratch, execute, input, parse_json, path, repository_path, run, strings, tool_failure};
+use projections_extractor_sdk::{Context, Scratch, ToolCommand, input, parse_json, path, repository_path, strings, tool_failure};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -107,8 +107,6 @@ pub fn run_program(cx: &Context, package: &str, args: Vec<String>, stdin: Option
     };
     if d["inputs"].get("goHelperPath").is_some() {
         let executable = input(d, "goHelperPath", None)?;
-        let mut argv = vec![executable.to_owned()];
-        argv.extend(args);
         // A prebuilt helper runs `go` too, so the runner's module cache is seeded for it as well: best effort, since
         // it may run without a `go` to ask where the user's module cache is.
         if runner_cache(cx, "GOMODCACHE") {
@@ -120,7 +118,7 @@ pub fn run_program(cx: &Context, package: &str, args: Vec<String>, stdin: Option
                 &modules::sums(root, &directory),
             );
         }
-        return run(cx, root, argv, stdin, BTreeMap::new());
+        return reading(cx.tool(executable).args(args).dir(root), stdin).run_json();
     }
     let helper = cx.helper(HELPER_ASSET, Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("sdk-go"))?;
     ensure!(
@@ -136,15 +134,15 @@ pub fn run_program(cx: &Context, package: &str, args: Vec<String>, stdin: Option
     let work = Scratch::temporary("go-work")?;
     let mut env = go_environment(d, cx, &scratch.0, &executable)?;
     env.insert("GOTMPDIR".into(), work.0.to_string_lossy().into_owned());
-    let output = execute(
-        cx,
-        &helper,
-        vec![executable.clone(), "env".into(), "GOVERSION".into()],
-        None,
-        env.clone(),
-        true,
-    )
-    .context(requirement.clone())?;
+    let output = cx
+        .tool(&executable)
+        .args(["env", "GOVERSION"])
+        .dir(&helper)
+        .envs(env.clone())
+        .purpose("Checking the Go toolchain's version")
+        .run()
+        .map(|output| output.stdout)
+        .context(requirement.clone())?;
     if go_version(&output).is_some_and(|found| found < MINIMUM_GO) {
         bail!("{requirement}; found {}", output.trim());
     }
@@ -173,9 +171,16 @@ pub fn run_program(cx: &Context, package: &str, args: Vec<String>, stdin: Option
     // The module has no requirements, so it builds without the module cache or
     // network whatever the project's GOFLAGS say; the flag stays on the command
     // line so GOFLAGS for the project's own `go list` is untouched.
-    let mut argv = vec![executable, "run".into(), "-mod=mod".into(), package.to_owned()];
-    argv.extend(args);
-    run_go(cx, &helper, argv, stdin, env)
+    let command = cx.tool(&executable).args(["run", "-mod=mod", package]).args(args).dir(&helper);
+    run_go(cx, reading(command, stdin), &executable, env)
+}
+
+/// `command`, reading `stdin` when there is one.
+fn reading<'cx>(command: ToolCommand<'cx>, stdin: Option<&str>) -> ToolCommand<'cx> {
+    match stdin {
+        Some(stdin) => command.stdin(stdin),
+        None => command,
+    }
 }
 
 /// The Go executable `inputs.goPath` names (default `go`), a relative path resolved in the repository.
@@ -208,14 +213,17 @@ const GO_CONFIGURATION: [&str; 11] = [
 /// the rest are caches and `GOPATH`, which [`go_environment`] decides.
 const USER_CONFIGURATION: &[&str] = GO_CONFIGURATION.split_at(8).0;
 
-/// Runs the helper in [`build_environment`], with `stdin` when given.
-fn run_go(cx: &Context, helper: &Path, argv: Vec<String>, stdin: Option<&str>, env: BTreeMap<String, String>) -> Result<Value> {
+/// Runs `command`, the helper run by `executable`, in exactly [`build_environment`] of `env`.
+fn run_go(cx: &Context, command: ToolCommand<'_>, executable: &str, env: BTreeMap<String, String>) -> Result<Value> {
     let environment = build_environment(cx, env)?;
-    let output = cx
-        .run(helper, &argv, stdin, &environment)
+    let output = command
+        .env_clear()
+        .envs(environment)
+        .skip_trust_check()
+        .run_reporting()
         .map_err(|error| match toolchain_advice(&format!("{error:#}")) {
             Some(advice) => error.context(advice),
-            None => tool_failure(&argv[0], error),
+            None => tool_failure(executable, error),
         })?;
     parse_json(&output.stdout).context("Extractor tool did not produce valid JSON")
 }
@@ -273,9 +281,15 @@ pub(crate) fn user_setting(
         }
     }
     cx.require_trust()?;
-    let argv = [executable.to_owned(), "env".into(), name.into()];
     let output = cx
-        .run(helper, &argv, None, &query)
+        .tool(executable)
+        .args(["env", name])
+        .dir(helper)
+        .env_clear()
+        .envs(query)
+        .skip_trust_check()
+        .purpose("Locating the user's Go caches")
+        .run_reporting()
         .map_err(|error| tool_failure(executable, error))?;
     let value = output.stdout.trim();
     Ok((!value.is_empty() && Path::new(value).is_absolute()).then(|| value.to_owned()))

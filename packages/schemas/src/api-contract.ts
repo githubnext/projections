@@ -220,6 +220,11 @@ export const apiContract = {
         'What it derives from or implements, as its ecosystem lists them: .NET base types and every implemented interface, TypeScript heritage clauses, Rust supertraits and the trait an implementation implements, the Go interfaces of the package a type implements.',
     },
     constraints: {type: 'strings', description: 'What an associated type must satisfy, each as the language writes it.'},
+    printed: {
+      type: 'string',
+      description:
+        "The declaration as its language's own toolchain prints it (TypeScript's declaration emit), normalized: a container's text leaves out the members drawn as declarations of their own. A change only this fact shows is still a change, classified `unknown`; a `printed` present on only one side of a comparison is ignored.",
+    },
     native: {
       type: 'object',
       description:

@@ -64,7 +64,7 @@ export function rustPathDependencies(directory, manifest, workspace = '') {
 }
 
 /** The end of the Rust item starting at `start`: past its `;`, or its braces' match, whichever comes first. */
-function rustItemEnd(source, start) {
+export function rustItemEnd(source, start) {
   const semicolon = source.indexOf(';', start)
   const brace = source.indexOf('{', start)
   if (brace < 0 || (semicolon >= 0 && semicolon < brace)) return semicolon < 0 ? source.length : semicolon + 1
@@ -76,13 +76,13 @@ function rustItemEnd(source, start) {
   return source.length
 }
 
+/** A Rust comment, string literal or char literal, matched left to right so a `//` in a string or a `{` in a char is neither. */
+export const rustLexeme =
+  /\/\/[^\n]*|\/\*[\s\S]*?\*\/|r(#*)"[\s\S]*?"\1|b?"(?:\\[\s\S]|[^"\\])*"|b?'(?:\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|.)|[^'\\\n])'/gu
+
 /** A Rust file's code without comments, each string and char literal emptied (`""`): its test-only items kept. */
 export function rustSource(source) {
-  // Literals first, left to right with comments, so a `//` in a string or a `{` in a char is neither.
-  return source.replaceAll(
-    /\/\/[^\n]*|\/\*[\s\S]*?\*\/|r(#*)"[\s\S]*?"\1|b?"(?:\\[\s\S]|[^"\\])*"|b?'(?:\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|.)|[^'\\\n])'/gu,
-    token => (token.startsWith('/') ? ' ' : '""'),
-  )
+  return source.replaceAll(rustLexeme, token => (token.startsWith('/') ? ' ' : '""'))
 }
 
 /** A Rust file's code without its test-only items (each `#[cfg(test)]` item: a `use`, a module, a function) or comments. */

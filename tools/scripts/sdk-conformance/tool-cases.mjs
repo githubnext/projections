@@ -32,7 +32,9 @@ export function failuresVerdict(testCase, answer, matched) {
   const unlogged = (testCase.raise ?? []).filter(message => message && !stderr.includes(message))
   if (unlogged.length > 0) return `expected stderr to hold the whole error, ${unlogged.join(', ')} among it, got ${JSON.stringify(stderr)}`
   const logged = {...answer, value}
-  return testCase.secrets || testCase.summaryStartsWith || testCase.summaryOfType ? keptSecrets(testCase, logged) : matched(logged)
+  return testCase.secrets || testCase.summaryStartsWith || testCase.summaryOfType || testCase.summaryIncludes
+    ? keptSecrets(testCase, logged)
+    : matched(logged)
 }
 
 export function keptSecrets(testCase, answer) {
@@ -63,6 +65,10 @@ export function keptSecrets(testCase, answer) {
   if (testCase.summaryStartsWith !== undefined && !summary.startsWith(testCase.summaryStartsWith)) {
     return `expected the summary to start ${JSON.stringify(testCase.summaryStartsWith)}, got ${JSON.stringify(summary)}`
   }
+  const missing = (testCase.summaryIncludes ?? []).filter(words => !summary.includes(words))
+  if (missing.length > 0) return `expected the summary to say ${JSON.stringify(missing)}, got ${JSON.stringify(summary)}`
+  const said = (testCase.summaryExcludes ?? []).filter(words => summary.includes(words))
+  if (said.length > 0) return `expected the summary not to say ${JSON.stringify(said)}, got ${JSON.stringify(summary)}`
   const {summary: _summary, ...failure} = report.failure
   const rest = {...report, failure}
   if (testCase.expected.report && !isDeepStrictEqual(rest, testCase.expected.report)) {
@@ -73,5 +79,15 @@ export function keptSecrets(testCase, answer) {
   const program = basename(testCase.tools[0].ran, RAN_SUFFIX)
   if (testCase.named && !summary.includes(program)) return `expected the summary to name ${program}, got ${JSON.stringify(summary)}`
   if (testCase.unnamed && summary.includes(program)) return `expected the summary not to name ${program}, got ${JSON.stringify(summary)}`
+  // How the tool ended, in the words every SDK uses.
+  if (testCase.ended !== undefined && !summary.includes(` ${testCase.ended}`)) {
+    return `expected the summary to say the tool ${testCase.ended}, got ${JSON.stringify(summary)}`
+  }
+  // The SDK's words for the tool come last: nothing a wrapper said of it follows where they name its program.
+  const named = testCase.tools[0].command?.[0] ?? program
+  const before = summary.slice(0, summary.lastIndexOf(named))
+  if (testCase.endsWithTool && (!summary.includes(named) || (before !== '' && !before.endsWith(': ')))) {
+    return `expected the summary to end with the SDK's words for ${named}, got ${JSON.stringify(summary)}`
+  }
   return undefined
 }

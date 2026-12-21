@@ -5,8 +5,8 @@ import type {CardIconName, ComparisonModel} from '@githubnext/projections-render
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {labelsInWords} from './label-font.js'
 import {
+  basisFields,
   cardChanges,
   cardFacts,
   drawnKinds,
@@ -100,8 +100,9 @@ export function FactGraph(
   const changedFields = useMemo(() => {
     const pointers = [sizeBy, badges, labels, highlights, tags].map(pointerField).filter((field): field is string => field !== undefined)
     if (model.schema === 'architecture/v0') pointers.push('implementationDigest')
-    return (row: EntityChange<Entity>) => cardChanges(row, [...pointers, ...shownMetrics(row, metrics)], locale, leadingFields)
-  }, [sizeBy, badges, labels, highlights, tags, metrics, locale, leadingFields, model.schema])
+    return (row: EntityChange<Entity>) =>
+      cardChanges(row, [...pointers, ...shownMetrics(row, metrics)], locale, leadingFields, basisFields(model, row))
+  }, [sizeBy, badges, labels, highlights, tags, metrics, locale, leadingFields, model])
   // Only the chosen kind of relationship is drawn; a presentation that derives its model (architecture) limits it first.
   const graph = useMemo(() => withRelationships(canvas.model, shown), [canvas.model, shown])
   useLegend(props.reportLegend, facts.legend)
@@ -124,14 +125,6 @@ export function FactGraph(
     if (!chosen) return kindSubtitle
     return (entity: Entity) => chosen(entity) ?? kindSubtitle(entity)
   }, [facts.subtitle, kindSubtitle])
-  // A label in words ("Refresh upcoming and missing episodes", a scheduled task's name) is set in sans, as words; one
-  // that is code (`TmdbRefreshUpcomingEpisodes`) stays monospace (`labelsInWords`). A presentation's own prose cards (a
-  // collapsed boundary's summary) stay sans.
-  const presentationProse = canvas.prose
-  const labelInWords = useMemo(() => {
-    const words = labelsInWords(graph)
-    return (entity: Entity) => presentationProse?.(entity) === true || words(entity)
-  }, [graph, presentationProse])
   // A synthetic card (a collapsed boundary's summary) carries the facts its presentation gives it in its `data`.
   return (
     <GraphCanvas
@@ -143,7 +136,6 @@ export function FactGraph(
       accent={facts.accent}
       subtitle={cardSubtitle}
       icon={cardIcon}
-      prose={labelInWords}
       detail={facts.detail ?? canvas.detail}
       metrics={facts.metrics ?? canvas.metrics}
       relationshipColor={facts.relationshipColor}

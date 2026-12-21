@@ -1,10 +1,16 @@
 //! The database families an application's manifests name, each manifest read by its own format and outside its
-//! comments: npm's `dependencies`, a Gemfile's `gem` lines, Python's requirements and `pyproject.toml` or Pipfile
-//! dependency fields, Go, Maven and Gradle coordinates, .NET `PackageReference`s and a Prisma datasource's `provider`.
+//! comments: npm's `dependencies`, a Gemfile's `gem` lines, Python's runtime requirements and `pyproject.toml` or
+//! Pipfile dependency fields, Go modules, Maven's direct dependencies and Gradle's coordinates, .NET
+//! `PackageReference`s and a Prisma datasource's `provider`.
 
 use serde_json::Value;
 
+mod dotnet;
+mod gradle;
 mod jvm_go;
+mod maven;
+mod python;
+mod xml;
 
 /// A database family a manifest names: one of `sql-schema`'s dialects (`inputs.dialect`), or a database it doesn't
 /// read (H2, CockroachDB), which makes the families ambiguous all the same.
@@ -38,22 +44,6 @@ const GEMS: &[(&str, &str)] = &[
     ("activerecord-oracle_enhanced-adapter", "oracle"),
 ];
 
-/// PyPI distributions that are database drivers, by their normalized names, and their families.
-const PYPI: &[(&str, &str)] = &[
-    ("psycopg", "postgresql"),
-    ("psycopg2", "postgresql"),
-    ("psycopg2-binary", "postgresql"),
-    ("asyncpg", "postgresql"),
-    ("mysqlclient", "mysql"),
-    ("pymysql", "mysql"),
-    ("mysql-connector-python", "mysql"),
-    ("aiomysql", "mysql"),
-    ("aiosqlite", "sqlite"),
-    ("cx-oracle", "oracle"),
-    ("oracledb", "oracle"),
-    ("pymssql", "sqlserver"),
-];
-
 /// Prisma's datasource providers and their families.
 const PRISMA_PROVIDERS: &[(&str, &str)] = &[
     ("postgresql", "postgresql"),
@@ -64,40 +54,36 @@ const PRISMA_PROVIDERS: &[(&str, &str)] = &[
     ("cockroachdb", OTHER),
 ];
 
-/// NuGet packages that are database drivers or EF Core providers, by the start of their IDs, and their families.
-const NUGET: &[(&str, &str)] = &[
-    ("Npgsql", "postgresql"),
-    ("Pomelo.EntityFrameworkCore.MySql", "mysql"),
-    ("MySqlConnector", "mysql"),
-    ("MySql.Data", "mysql"),
-    ("MySql.EntityFrameworkCore", "mysql"),
-    ("Microsoft.EntityFrameworkCore.SqlServer", "sqlserver"),
-    ("Microsoft.Data.SqlClient", "sqlserver"),
-    ("System.Data.SqlClient", "sqlserver"),
-    ("Microsoft.EntityFrameworkCore.Sqlite", "sqlite"),
-    ("Microsoft.Data.Sqlite", "sqlite"),
-    ("Oracle.ManagedDataAccess", "oracle"),
-    ("Oracle.EntityFrameworkCore", "oracle"),
-];
-
 /// The families a manifest's text names.
-pub(super) type Reader = fn(&str) -> Vec<&'static str>;
+type Reader = fn(&str) -> Vec<&'static str>;
 
-/// How `file` names its database, when it is a manifest this reads. Central package versions
+/// The byte order mark an editor may write at the start of UTF-8 text.
+const BYTE_ORDER_MARK: char = '\u{feff}';
+
+/// How `file` names its database, when it is a manifest this reads: the families its text names, read past a UTF-8
+/// byte order mark.
+pub(super) fn reader(file: &str) -> Option<impl Fn(&str) -> Vec<&'static str>> {
+    let read = format(file)?;
+    Some(move |text: &str| read(text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text)))
+}
+
+/// The reader of `file`'s format, when it is a manifest this reads. Central package versions
 /// (`Directory.Packages.props`) pin packages without referencing them, so they aren't read.
-pub(super) fn reader(file: &str) -> Option<Reader> {
-    let lower = file.rsplit('/').next().unwrap_or(file).to_ascii_lowercase();
-    match lower.as_str() {
+fn format(file: &str) -> Option<Reader> {
+    let path = file.to_ascii_lowercase();
+    let name = path.rsplit('/').next().unwrap_or(&path);
+    match name {
         "package.json" => Some(npm),
         "gemfile" => Some(gems),
-        "pyproject.toml" => Some(pyproject),
-        "pipfile" => Some(pipfile),
+        "pyproject.toml" => Some(python::pyproject),
+        "pipfile" => Some(python::pipfile),
         "go.mod" => Some(jvm_go::go_mod),
-        "pom.xml" => Some(jvm_go::maven),
-        "build.gradle" | "build.gradle.kts" => Some(jvm_go::gradle),
-        _ if lower.ends_with(".prisma") => Some(prisma),
-        _ if lower.starts_with("requirements") && lower.ends_with(".txt") => Some(requirements),
-        _ if lower.ends_with(".csproj") || lower.ends_with(".fsproj") || lower.ends_with(".vbproj") => Some(dotnet),
+        "pom.xml" => Some(maven::maven),
+        "build.gradle" => Some(gradle::groovy),
+        "build.gradle.kts" => Some(gradle::kotlin),
+        _ if name.ends_with(".prisma") => Some(prisma),
+        _ if python::runtime_requirements(&path) => Some(python::requirements),
+        _ if name.ends_with(".csproj") || name.ends_with(".fsproj") || name.ends_with(".vbproj") => Some(dotnet::dotnet),
         _ => None,
     }
 }
@@ -105,20 +91,6 @@ pub(super) fn reader(file: &str) -> Option<Reader> {
 /// The family `table` gives the package `name`.
 fn family(table: &[(&str, &'static str)], name: &str) -> Option<&'static str> {
     table.iter().find(|(known, _)| *known == name).map(|(_, family)| *family)
-}
-
-/// `text` without the spans from each `open` to its `close` (XML's and block comments).
-pub(super) fn without_blocks(text: &str, open: &str, close: &str) -> String {
-    let mut kept = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(start) = rest.find(open) {
-        kept.push_str(&rest[..start]);
-        rest = rest[start + open.len()..]
-            .find(close)
-            .map_or("", |end| &rest[start + open.len() + end + close.len()..]);
-    }
-    kept.push_str(rest);
-    kept
 }
 
 /// `text` with each line cut at `marker` outside a double-quoted string (`//` in Go, Gradle and Prisma).
@@ -141,7 +113,7 @@ fn cut<'a>(line: &'a str, marker: &str) -> &'a str {
 
 /// `package.json`'s dependencies (not its devDependencies, where a test database is).
 fn npm(text: &str) -> Vec<&'static str> {
-    let Ok(manifest) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) else {
+    let Ok(manifest) = serde_json::from_str::<Value>(text) else {
         return Vec::new();
     };
     ["dependencies", "optionalDependencies", "peerDependencies"]
@@ -158,82 +130,6 @@ fn gems(text: &str) -> Vec<&'static str> {
             let rest = line.trim_start().strip_prefix("gem")?.trim_start();
             let quote = rest.chars().next().filter(|c| *c == '"' || *c == '\'')?;
             family(GEMS, rest[1..].split(quote).next()?)
-        })
-        .collect()
-}
-
-/// The family of a Python requirement (`psycopg[binary]>=3; python_version > "3.8"`), by its name normalized as PyPI
-/// normalizes it.
-fn requirement(text: &str) -> Option<&'static str> {
-    let text = text.trim();
-    let end = text
-        .find(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')))
-        .unwrap_or(text.len());
-    family(PYPI, &text[..end].to_ascii_lowercase().replace(['_', '.'], "-"))
-}
-
-/// A requirements file's requirements, each line's up to its comment.
-fn requirements(text: &str) -> Vec<&'static str> {
-    text.lines()
-        .filter_map(|line| requirement(line.split('#').next().unwrap_or("")))
-        .collect()
-}
-
-/// `pyproject.toml`'s dependencies: PEP 621's `project.dependencies` and Poetry's `tool.poetry.dependencies` (not
-/// optional, development or test groups).
-fn pyproject(text: &str) -> Vec<&'static str> {
-    let Ok(manifest) = text.parse::<toml::Table>() else {
-        return Vec::new();
-    };
-    let listed = manifest
-        .get("project")
-        .and_then(|project| project.get("dependencies"))
-        .and_then(toml::Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(toml::Value::as_str)
-        .filter_map(requirement);
-    let poetry = manifest
-        .get("tool")
-        .and_then(|tool| tool.get("poetry"))
-        .and_then(|poetry| poetry.get("dependencies"))
-        .and_then(toml::Value::as_table)
-        .into_iter()
-        .flat_map(|dependencies| dependencies.keys())
-        .filter_map(|name| requirement(name));
-    listed.chain(poetry).collect()
-}
-
-/// A Pipfile's `[packages]` (not its `[dev-packages]`).
-fn pipfile(text: &str) -> Vec<&'static str> {
-    let Ok(manifest) = text.parse::<toml::Table>() else {
-        return Vec::new();
-    };
-    manifest
-        .get("packages")
-        .and_then(toml::Value::as_table)
-        .into_iter()
-        .flat_map(|packages| packages.keys())
-        .filter_map(|name| requirement(name))
-        .collect()
-}
-
-/// A .NET project's `PackageReference`s outside its comments, by the start of each `Include`, in either quote.
-fn dotnet(text: &str) -> Vec<&'static str> {
-    let text = without_blocks(text, "<!--", "-->");
-    text.split("<PackageReference")
-        .skip(1)
-        .filter_map(|element| {
-            let element = &element[..element.find('>').unwrap_or(element.len())];
-            let value = element.split("Include").nth(1)?.trim_start().strip_prefix('=')?.trim_start();
-            let quote = value.chars().next().filter(|c| *c == '"' || *c == '\'')?;
-            let id = value[1..].split(quote).next()?;
-            // NuGet IDs match whatever their case.
-            let id = id.to_ascii_lowercase();
-            NUGET
-                .iter()
-                .find(|(prefix, _)| id.starts_with(&prefix.to_ascii_lowercase()))
-                .map(|(_, family)| *family)
         })
         .collect()
 }
@@ -257,64 +153,4 @@ fn prisma(text: &str) -> Vec<&'static str> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn read(file: &str, text: &str) -> Vec<&'static str> {
-        reader(file).map(|read| read(text)).unwrap_or_default()
-    }
-
-    #[test]
-    fn dotnet_references_are_read_in_either_quote_and_outside_comments() {
-        let project = "<Project>\n  <!-- <PackageReference Include=\"Npgsql\" /> -->\n  <PackageReference Include='MySqlConnector' Version='2' />\n</Project>";
-        assert_eq!(read("Api/Api.csproj", project), ["mysql"]);
-        assert_eq!(
-            read("Directory.Packages.props", "<PackageVersion Include=\"Npgsql\" Version=\"8\" />"),
-            Vec::<&str>::new()
-        );
-    }
-
-    #[test]
-    fn python_dependencies_are_read_from_their_fields() {
-        let project = "[project]\ndescription = \"psycopg integration example\"\ndependencies = []\n";
-        assert_eq!(read("pyproject.toml", project), Vec::<&str>::new());
-        assert_eq!(
-            read("pyproject.toml", "[project]\ndependencies = ['psycopg[binary]>=3']\n"),
-            ["postgresql"]
-        );
-        let poetry = "[tool.poetry.dependencies]\npython = \"^3.12\"\nmysqlclient = \"^2\"\n[tool.poetry.group.dev.dependencies]\naiosqlite = \"*\"\n";
-        assert_eq!(read("pyproject.toml", poetry), ["mysql"]);
-        assert_eq!(
-            read("Pipfile", "[packages]\nasyncpg = \"*\"\n[dev-packages]\naiosqlite = \"*\"\n"),
-            ["postgresql"]
-        );
-        assert_eq!(read("requirements.txt", "# psycopg2\nmysqlclient==2.2  # the driver\n"), ["mysql"]);
-    }
-
-    #[test]
-    fn comments_name_no_dependency() {
-        assert_eq!(
-            read(
-                "go.mod",
-                "require (\n\t// github.com/lib/pq v1\n\tgithub.com/go-sql-driver/mysql v1.8.0\n)\n"
-            ),
-            ["mysql"]
-        );
-        assert_eq!(
-            read(
-                "pom.xml",
-                "<!-- <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency> --><dependency><groupId>org.mariadb.jdbc</groupId><artifactId>mariadb-java-client</artifactId></dependency>"
-            ),
-            ["mysql"]
-        );
-        let gradle = "repositories { maven { url \"https://repo.example\" } }\n// implementation 'org.postgresql:postgresql'\n/* runtimeOnly 'com.h2database:h2' */\nruntimeOnly 'com.mysql:mysql-connector-j'\n";
-        assert_eq!(read("build.gradle", gradle), ["mysql"]);
-        assert_eq!(read("Gemfile", "# gem 'pg'\ngem 'mysql2'\n"), ["mysql"]);
-    }
-
-    #[test]
-    fn prisma_providers_are_read_past_comments() {
-        let schema = "// datasource old { }\ngenerator client {\n  provider = \"prisma-client-js\"\n}\ndatasource db {\n  provider = \"mysql\" // production\n  url = env(\"URL\")\n}\n";
-        assert_eq!(read("prisma/schema.prisma", schema), ["mysql"]);
-    }
-}
+mod tests;

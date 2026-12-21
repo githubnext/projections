@@ -2,7 +2,7 @@
 //! top of the built-in's default composition, through the public library alone, without changing the built-in. Its
 //! stages are the example the README's "Extending" section shows.
 
-use projections_extractor_cargo_packages::{PACKAGE, Pipeline, STAGE_GRAPH, STAGE_PACKAGES, Stage, defaults, extract};
+use projections_extractor_cargo_packages::{Options, PACKAGE, Pipeline, STAGE_GRAPH, STAGE_PACKAGES, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 
@@ -41,8 +41,8 @@ fn house() -> Stage {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [house()])
+fn compose(options: &Options) -> Pipeline {
+    defaults(options).before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [house()])
 }
 
 /// The metadata of a workspace with an application, an `xtask` crate, a crate from the team's registry and one from
@@ -78,13 +78,13 @@ fn metadata() -> Value {
     })
 }
 
-fn extraction(pipeline: Pipeline) -> anyhow::Result<Value> {
+fn extraction(compose: impl FnOnce(&Options) -> Pipeline) -> anyhow::Result<Value> {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().canonicalize().unwrap();
     std::fs::write(root.join("metadata.json"), metadata().to_string()).unwrap();
     let definition = json!({"id": "deps", "extractor": "cargo-dependencies", "inputs": {"metadataPath": "metadata.json"}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline))
+    testing::extract(&cx, |cx| extract(cx, compose))
 }
 
 /// The extraction's entities or relationships, by ID.
@@ -99,8 +99,8 @@ fn items(extraction: &Value, kind: &str) -> Map<String, Value> {
 
 #[test]
 fn a_teams_dependency_conventions_compose_on_the_default() {
-    let built_in = extraction(defaults()).unwrap();
-    let composed = extraction(compose()).unwrap();
+    let built_in = extraction(defaults).unwrap();
+    let composed = extraction(compose).unwrap();
     let (entities, relationships) = (items(&composed, "entities"), items(&composed, "relationships"));
     let (xtask, ledger) = (
         "cargo:xtask:local",
@@ -138,7 +138,7 @@ fn a_teams_dependency_conventions_compose_on_the_default() {
 fn a_composition_naming_a_stage_it_lacks_fails() {
     let error = format!(
         "{:#}",
-        extraction(defaults().without(STAGE_PACKAGES).after(STAGE_PACKAGES, [house()])).unwrap_err()
+        extraction(|options| defaults(options).without(STAGE_PACKAGES).after(STAGE_PACKAGES, [house()])).unwrap_err()
     );
     assert!(
         error.contains("a stage after `cargo-dependencies/packages`, which it doesn't have"),
@@ -151,15 +151,15 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = format!(
         "{:#}",
-        extraction(
-            defaults()
+        extraction(|options| {
+            defaults(options)
                 .before(
                     "cargo-dependencies/metadata",
-                    [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))]
+                    [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
                 )
                 .without(STAGE_PACKAGES)
                 .after(STAGE_PACKAGES, [house()])
-        )
+        })
         .unwrap_err()
     );
     assert!(
@@ -170,14 +170,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
-    let composition = || {
-        defaults()
+    let composition = |options: &Options| {
+        defaults(options)
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
-    let checked = format!("{:#}", composition().check().unwrap_err());
-    let error = format!("{:#}", extraction(composition()).unwrap_err());
+    let checked = format!("{:#}", composition(&Options::default()).check().unwrap_err());
+    let error = format!("{:#}", extraction(composition).unwrap_err());
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");

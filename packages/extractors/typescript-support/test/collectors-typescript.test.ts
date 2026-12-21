@@ -838,6 +838,9 @@ test('a type is written as the source names it: aliases by name at any depth, de
   assert.equal(signature('other'), 'other: Boxed<A, Array<string>>')
   // A default a later merged declaration gives is a default too.
   assert.equal(signature('merged'), 'merged(box: Merged): void')
+  const merged = state.entities.find(node => node.label === 'Merged')?.data?.contract
+  const parameters = typeof merged === 'object' && merged !== null && !Array.isArray(merged) ? merged.typeParameters : undefined
+  assert.deepEqual(parameters, [{name: 'T', constraints: [], default: 'string'}])
   // Overlapping unexported aliases give a shared constituent once: `true` twice isn't `boolean`.
   assert.equal(signature('Either'), 'type Either = number | string | true')
   assert.equal(signature('errorElement'), 'errorElement?: ReactElement')
@@ -2626,7 +2629,12 @@ test('contract facts record checker-resolved types for API compatibility', async
       },
     ],
   })
-  assert.deepEqual(contract('Job'), {declaration: 'interface', term: 'interface', visibility: 'public'})
+  assert.deepEqual(contract('Job'), {
+    declaration: 'interface',
+    term: 'interface',
+    visibility: 'public',
+    typeParameters: [{name: 'T', constraints: []}],
+  })
   assert.equal(contract('Status').declaration, 'alias')
   assert.deepEqual(
     (contract('priority').type as {union: Json[]}).union.map(item => (item as {text: string}).text),

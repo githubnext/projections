@@ -1,6 +1,6 @@
 // A compound boundary: a dotted outline round its children (dashes mean removed), with its heading and status footer,
 // and its heading drawn again over the relationships (`GroupLabels`).
-import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
+import {identifier, keyed, labelRun} from '@githubnext/projections-renderer-sdk/presentation'
 import {classifyChange, mixedChange} from '../../emphasis.js'
 import type {TransitionNode} from '../../graph-transition.js'
 import {SvgChangeStatus} from '../components.js'
@@ -15,6 +15,7 @@ import {useId, useRef, type CSSProperties} from 'react'
 import type {Drawing} from './drawing.js'
 import {surfaceMark} from '../../surfaces.js'
 import {isDrawn} from '../../policy/emphasis.js'
+import {cardLabelRuns} from '../../label-runs.js'
 
 /** `holdsChanges`: changes are drawn inside it, so it is drawn neutral (see `boundariesHoldingChanges`). */
 export function GroupNode({node, drawing, holdsChanges = false}: {node: TransitionNode; drawing: Drawing; holdsChanges?: boolean}) {
@@ -110,9 +111,17 @@ function GroupHeading({node, drawing, halo = false}: {node: TransitionNode; draw
       {halo ? <g filter={`url(#${haloFilter})`}>{icon}</g> : icon}
       <text className="node-label" x={left + (hasIcon(node, props.icon) ? cardIconRoom : 0)} y={baseline} {...(halo ? haloText : {})}>
         {groupHeading(kindOf(entity), entity.kind, diff, props.kindLabel?.(entity.kind))}
-        <tspan className="pk-diff-text" {...identifier} {...(halo ? {style: haloText.style} : {})}>
-          {entity.label}
-        </tspan>
+        {keyed(cardLabelRuns(props)(entity), run => `${run.format}:${run.text}`).map(([key, run]) => (
+          <tspan
+            key={key}
+            className="pk-diff-text"
+            {...(run.format === 'code' ? identifier : {})}
+            {...labelRun(run.format)}
+            {...(halo ? {style: haloText.style} : {})}
+          >
+            {run.text}
+          </tspan>
+        ))}
       </text>
     </>
   )

@@ -103,7 +103,7 @@ fn restoring(root: &Path, inputs: Value, restore: fn(&str, Value) -> Result<Opti
 /// workload, a feed, or properties their build passes do.
 fn restore(project: &str, mut assets: Value) -> Result<Option<Value>, Failure> {
     let failure = |said: &str| Failure {
-        message: "dotnet exited with exit status: 1".into(),
+        message: "dotnet exited with exit code 1".into(),
         stdout: said.as_bytes().to_vec(),
         stderr: Vec::new(),
     };

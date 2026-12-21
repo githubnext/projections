@@ -63,6 +63,15 @@ public sealed class ToolCommand
     public int? MaxStdout { get; init; }
 
     /// <summary>
+    /// What the extractor is doing by running the tool, in your words: when it fails, the failure's summary leads with
+    /// it, whichever <see cref="Summaries"/> the extractor chose (<c>Purpose = "Reading the project's packages"</c> gives
+    /// <c>Reading the project's packages failed: dotnet exited with exit code 1</c>). The summary is shared beyond the
+    /// run's log: you are responsible for it holding no tool output and no secret. It is said on one line, its whitespace
+    /// runs made single spaces; a blank one is none.
+    /// </summary>
+    public string? Purpose { get; init; }
+
+    /// <summary>
     /// Runs the tool as this command says, with exactly its <see cref="Environment" />, and waits for it to exit.
     /// </summary>
     /// <returns>Its stdout, and the end of its stderr.</returns>
@@ -72,13 +81,38 @@ public sealed class ToolCommand
     /// <exception cref="ToolException">The tool's stdout isn't UTF-8.</exception>
     /// <exception cref="InvalidOperationException">Both <see cref="Stdin" /> and <see cref="StdinBytes" /> are set.</exception>
     public ToolOutput Run() =>
-        ToolRunner.Run(
+        Purposed(() => ToolRunner.Run(
             Tool,
             Arguments,
             WorkingDirectory ?? Directory.GetCurrentDirectory(),
             Input(),
             Environment,
-            MaxStdout ?? Contract.DefaultStdout);
+            MaxStdout ?? Contract.DefaultStdout,
+            MaxStdout < Contract.MaxStdout ? Contract.MaxStdout : null));
+
+    /// <summary>
+    /// What <paramref name="run" /> returns; a <see cref="ToolException" /> it throws says this command's
+    /// <see cref="Purpose" />, on one line, when it has one.
+    /// </summary>
+    internal ToolOutput Purposed(Func<ToolOutput> run)
+    {
+        try
+        {
+            return run();
+        }
+        catch (ToolException error) when (OneLine(Purpose) is { } purpose)
+        {
+            error.Purpose = purpose;
+            throw;
+        }
+    }
+
+    /// <summary><paramref name="purpose" /> on one line, its whitespace runs made single spaces; <see langword="null" /> when nothing is left.</summary>
+    private static string? OneLine(string? purpose)
+    {
+        var words = purpose?.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries) ?? [];
+        return words.Length == 0 ? null : string.Join(' ', words);
+    }
 
     /// <summary>The UTF-8 bytes the tool reads on stdin: <see cref="StdinBytes" />, else <see cref="Stdin" /> encoded, else none.</summary>
     /// <exception cref="InvalidOperationException">Both are set.</exception>

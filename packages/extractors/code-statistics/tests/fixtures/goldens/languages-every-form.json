@@ -30,7 +30,8 @@
       ],
       "id": "language:C++",
       "kind": "language",
-      "label": "C++"
+      "label": "C++",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -58,7 +59,8 @@
       ],
       "id": "language:Makefile",
       "kind": "language",
-      "label": "Makefile"
+      "label": "Makefile",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -90,7 +92,8 @@
       ],
       "id": "language:PHP",
       "kind": "language",
-      "label": "PHP"
+      "label": "PHP",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -118,7 +121,8 @@
       ],
       "id": "language:Rust",
       "kind": "language",
-      "label": "Rust"
+      "label": "Rust",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -150,7 +154,8 @@
       ],
       "id": "language:TypeScript",
       "kind": "language",
-      "label": "TypeScript"
+      "label": "TypeScript",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

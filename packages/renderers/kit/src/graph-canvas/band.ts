@@ -1,6 +1,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {isCardIconName, type CardIconName} from '../card-icons.js'
-import {cardTextWidth, cardTextMetrics, cutText, pillMethod, svgMethodWidth} from '../card-text.js'
+import {cardTextWidth, cardTextMetrics, cutText} from '../card-text.js'
+import {pillMethod, svgMethodWidth} from '../card-method.js'
 import {bandMetrics as m, svgMethodMetrics} from '../constants.js'
 
 /** Glyph and display group for each outside-system category. */

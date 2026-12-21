@@ -1,4 +1,4 @@
-use crate::Database;
+use crate::{Database, Options};
 use anyhow::{Result, bail};
 
 /// Finds the migrations folder and reads its snapshots.
@@ -102,11 +102,32 @@ impl Pipeline {
     }
 }
 
-pub fn defaults() -> Pipeline {
+pub fn defaults(options: &Options) -> Pipeline {
     Pipeline(vec![
-        Stage::new(STAGE_FILES, |database| database.read_files()),
-        Stage::new(STAGE_ROWS, |database| database.read_rows()),
-        Stage::new(STAGE_SCHEMA, |database| database.read_schema()),
-        Stage::new(STAGE_ENTITIES, |database| database.draw()),
+        files(options.out.clone(), options.config.clone()),
+        rows(),
+        schema(),
+        entities(),
     ])
+}
+
+/// The files stage ([`STAGE_FILES`]): the migrations folder `out` names, else the one the config file `config`
+/// names, else the one discovered ([`Options`]), and its snapshots.
+pub fn files(out: Option<String>, config: Option<String>) -> Stage {
+    Stage::new(STAGE_FILES, move |database| database.read_files(out.as_deref(), config.as_deref()))
+}
+
+/// The rows stage ([`STAGE_ROWS`]): the latest migration's DDL rows.
+pub fn rows() -> Stage {
+    Stage::new(STAGE_ROWS, |database| database.read_rows())
+}
+
+/// The schema stage ([`STAGE_SCHEMA`]): the typed [`Schema`](crate::Schema) custom stages can edit.
+pub fn schema() -> Stage {
+    Stage::new(STAGE_SCHEMA, |database| database.read_schema())
+}
+
+/// The entities stage ([`STAGE_ENTITIES`]): the `database/v0` entities and relationships.
+pub fn entities() -> Stage {
+    Stage::new(STAGE_ENTITIES, |database| database.draw())
 }

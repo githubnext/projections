@@ -135,6 +135,23 @@ font you give (`font`, or a list's `valueFont`) is declared: the check takes it
 at its word, so a `Field` set to `font="text"` for a message that quotes a
 version or a module path isn't flagged.
 
+### Labels in their declared format
+
+An item's label says what it is: the extractor declares it code or text, whole
+(`labelFormat`) or run by run (`labelParts`), or its vocabulary declares it for
+the item's kind ([label formats](../contracts/extractions.md#label-formats)). A
+label nothing declares is code. Draw a label from its runs rather than choosing
+one font for it: `labelRuns(item, extraction)` from the SDK resolves them, and
+`LabelText` draws them in HTML, each code run in monospace and marked as an
+identifier and each text run in the UI font. With `truncate="end"` (a name) or
+`truncate="start"` (a path), `LabelText` stays on one line and the browser cuts
+it with an ellipsis, with each run keeping its font. In a comparison,
+`rowLabelRuns(model)` keeps one font per run across a row's two revisions, so a
+crossfade never switches font mid-animation. `GraphCanvas` draws card labels
+this way by default. Pass `labelRuns` to change the runs, or `prose` for cards
+whose label is the renderer's own words. `labelRunsWidth` and `cutRuns` measure
+and cut runs on an SVG card.
+
 ## Facts and value lists
 
 `Facts` and `Fact` render a key-value list with muted UI-font labels ("Runs on")
@@ -194,6 +211,41 @@ draws it as a word diff: `<ProseDiff before={was} after={now} />`.
 `proseDiff(before, after)` (the framework-free entry) returns the runs (each
 with a stable `key`, its `op`, its balanced `text` and whether it is `spaced`)
 or a rewrite, for drawing in SVG or elsewhere.
+
+A long passage (a page of instructions, a policy) that changed in a place or two
+is a `PassageDiff`: `<PassageDiff before={was} after={now} />`. It compares the
+passages sentence by sentence and draws only where they changed, as one
+paragraph:
+
+- **Changed sentences whole.** Each run of changed sentences is drawn whole,
+  with one unchanged sentence of context on each side (`context` sets how many).
+- **One paragraph.** Context, light edits and rewrites run inline in one text
+  flow, one space apart, with no line break the passage doesn't have. The held
+  Before and After panes read the same way, each with its own side's sentences.
+- **Counts in the flow.** The unchanged sentences left out are counted where
+  they would be, as a muted marker in the paragraph: "… 4 sentences unchanged
+  …", "… 1 sentence unchanged …". A sentence never ends inside inline code.
+- **Light edits and rewrites.** A light edit reads with its context word by word
+  (`ProseDiff`). A rewrite, where under half of the words survive, reads as the
+  old sentences struck through, followed inline by the new ones.
+
+`passageDiff(before, after)` returns the same as structured hunks (context,
+changes, a `rewrite` flag and the unchanged counts) for drawing elsewhere.
+
+To split prose into sentences, use `sentenceTokens(text)`, not a regular
+expression of your own. It ends a sentence at a line break, or at `.`, `!` or
+`?` followed by a space, and never inside a backtick code span, so `` `a.b c` ``
+or `` `.config/` `` stays whole. Its pieces rejoin into the text exactly. A
+splitter that cuts inside a code span leaves an odd backtick, and `Prose` then
+sets the rest of the passage as code.
+
+Don't write a diff of your own. The kit's main entry (and the renderer SDK's
+`presentation` entry) has one alignment that every text diff here uses,
+`alignSequences(before, after, key)` (Myers' algorithm, with work limits), its
+tokenizers (`splitLines`, `wordTokens`, `sentenceTokens`), `keptShare` (how much
+of a wording survives), and the diffs built on them: `lineDiff`, `wordDiff`,
+`proseWordDiff` and `passageDiff`. A refinement to any of them reaches every
+renderer that uses it.
 
 A list of prose items (the cases a rule covers, a checklist) is
 `ValueList layout="lines"`. Each item is a passage that wraps across the list's

@@ -13,6 +13,7 @@ import {alignWraps, columnGrid, gridCourses, placedWraps, snapToGrid} from './gr
 import type {LayoutWrap} from './wraps.js'
 import {routeCycles} from './cycle-routes.js'
 import {loopRooms} from './self-loops.js'
+import {alignRowTops} from './row-tops.js'
 
 /**
  * Lays the graph out with layer gap `gap`, in `given`'s order and alignment when given. With `redone`, it gives up on
@@ -48,6 +49,8 @@ export async function layOut(
   // boundaries keep ELK's own placement, which the boundaries' padding and nesting shape.
   const laidHints = new Map([...hints].filter(([id]) => elkId.has(id)))
   const {result, plan, alignment} = await placeCards(input, elkRun(input, gap), options, laidHints, gap, given)
+  // ELK lines a boundary graph's layers up by their middles at best: its cards side by side share their top too.
+  if (groups.size) alignRowTops(result, new Set([...elkId].filter(([id]) => !groups.has(id)).map(([, elk]) => elk)), direction)
 
   const boxes = new Map<string, Box>()
   const visit = (node: ElkNode) => {

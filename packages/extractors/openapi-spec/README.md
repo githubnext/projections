@@ -227,7 +227,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_openapi::main(|options| defaults(&options.extensions).after(STAGE_SECURITY, [internal]))
+    projections_extractor_openapi::main(|options| defaults(options).after(STAGE_SECURITY, [internal]))
 }
 ```
 

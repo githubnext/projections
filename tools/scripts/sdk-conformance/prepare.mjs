@@ -62,7 +62,9 @@ function writtenTools(tools, directory) {
     const program = join(directory, `tool-${index}`)
     const ran = `${program}${RAN_SUFFIX}`
     const prints = tool.prints === undefined ? '' : `printf '%s' ${quoted(tool.prints)}\n`
-    writeFileSync(program, `#!/bin/sh\n: > ${quoted(ran)}\n${prints}printf '%s\\n' ${quoted(tool.writes)} >&2\nexit ${tool.exit}\n`)
+    // A tool a signal stops sends it to itself; any other exits as it says.
+    const end = tool.signal === undefined ? `exit ${tool.exit}` : `kill -s ${tool.signal} $$`
+    writeFileSync(program, `#!/bin/sh\n: > ${quoted(ran)}\n${prints}printf '%s\\n' ${quoted(tool.writes)} >&2\n${end}\n`)
     chmodSync(program, 0o755)
     const fill = text => text.replaceAll('{tool}', program)
     return {...tool, ran, ...(tool.command ? {command: tool.command.map(fill)} : {}), ...(tool.shell ? {shell: fill(tool.shell)} : {})}

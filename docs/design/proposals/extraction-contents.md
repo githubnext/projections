@@ -323,7 +323,7 @@ fn main() -> std::process::ExitCode {
             }));
         Ok(())
     });
-    projections_extractor_terraform_configuration::main(defaults().before(STAGE_CONFIGURATION, [house]))
+    projections_extractor_terraform_configuration::main(|options| defaults(options).before(STAGE_CONFIGURATION, [house]))
 }
 ```
 

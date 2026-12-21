@@ -38,15 +38,37 @@ export const LIMITATIONS: readonly string[] = [
 
 const stage = (name: StageName, run: (context: ContractContext) => void): ContractStage => ({name, run})
 
-/** The default build: the package's stages in order. No input changes them yet; `options` keeps the shape a build takes. */
+/** The enums stage, `PRISMA.ENUMS`: `addEnums`. */
+export function enumsStage(): ContractStage {
+  return stage(PRISMA.ENUMS, addEnums)
+}
+
+/** The tables stage, `PRISMA.TABLES`: `addTables`. */
+export function tablesStage(): ContractStage {
+  return stage(PRISMA.TABLES, addTables)
+}
+
+/** The keys stage, `PRISMA.KEYS`: `addKeys`. */
+export function keysStage(): ContractStage {
+  return stage(PRISMA.KEYS, addKeys)
+}
+
+/** The foreign keys stage, `PRISMA.FOREIGN_KEYS`: `addForeignKeys`. */
+export function foreignKeysStage(): ContractStage {
+  return stage(PRISMA.FOREIGN_KEYS, addForeignKeys)
+}
+
+/** The many-to-many stage, `PRISMA.MANY_TO_MANY`: `addManyToMany`. */
+export function manyToManyStage(): ContractStage {
+  return stage(PRISMA.MANY_TO_MANY, addManyToMany)
+}
+
+/**
+ * The default build: the package's stages in order, each made by its factory. The options (`read.ts` parses the
+ * definition's inputs into them once, before the build) choose the contract to read; no stage takes a part of them yet.
+ */
 export function defaults(_options: Options = {}): Pipeline<Analysis> {
-  return new Pipeline([
-    stage(PRISMA.ENUMS, addEnums),
-    stage(PRISMA.TABLES, addTables),
-    stage(PRISMA.KEYS, addKeys),
-    stage(PRISMA.FOREIGN_KEYS, addForeignKeys),
-    stage(PRISMA.MANY_TO_MANY, addManyToMany),
-  ])
+  return new Pipeline([enumsStage(), tablesStage(), keysStage(), foreignKeysStage(), manyToManyStage()])
 }
 
 /** An extraction of `database/v0`, as the runner reads it. */

@@ -14,7 +14,6 @@ mod prepare_fields;
 mod presentation;
 mod relevance;
 mod tokens;
-mod upstream;
 mod values;
 
 pub use attribution::{AttributionNotices, attribution_notices, document_attribution_notices, ordered_notices};

@@ -2,7 +2,7 @@
 //! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_go_modules::{Pipeline, STAGE_REQUIREMENTS, Stage, defaults, extract};
+use projections_extractor_go_modules::{Options, Pipeline, STAGE_REQUIREMENTS, Stage, defaults, extract};
 use projections_extractor_sdk::{key, repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -46,7 +46,7 @@ fn without_siblings() -> Stage {
 
 /// The conventions on top of the built-in.
 fn compose() -> Pipeline {
-    defaults().after(STAGE_REQUIREMENTS, [ours(), without_siblings()])
+    defaults(&Options::default()).after(STAGE_REQUIREMENTS, [ours(), without_siblings()])
 }
 
 /// The extraction `pipeline` make of a module whose go.mod is `GO_MOD`.
@@ -55,7 +55,7 @@ fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
     fs::write(root.path().join("go.mod"), GO_MOD).unwrap();
     let definition = json!({"id": "go", "extractor": "go-dependencies", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline))
+    testing::extract(&cx, |cx| extract(cx, |_| pipeline))
 }
 
 fn by_id(extraction: &Value, field: &str) -> Map<String, Value> {
@@ -69,7 +69,7 @@ fn by_id(extraction: &Value, field: &str) -> Map<String, Value> {
 
 #[test]
 fn a_teams_conventions_compose_on_the_built_in() {
-    let built_in = collect(defaults()).unwrap();
+    let built_in = collect(defaults(&Options::default())).unwrap();
     let extended = collect(compose()).unwrap();
     let (entities, relationships) = (by_id(&extended, "entities"), by_id(&extended, "relationships"));
 
@@ -105,7 +105,9 @@ fn a_teams_conventions_compose_on_the_built_in() {
 
 #[test]
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
-    let error = collect(defaults().after("lockfile", [ours()])).unwrap_err().to_string();
+    let error = collect(defaults(&Options::default()).after("lockfile", [ours()]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage after `lockfile`")
             && error.contains("go-dependencies/manifest, go-dependencies/requirements, go-dependencies/graph"),
@@ -116,7 +118,7 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 #[test]
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
-        defaults()
+        defaults(&Options::default())
             .before(
                 "go-dependencies/manifest",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
@@ -131,7 +133,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])

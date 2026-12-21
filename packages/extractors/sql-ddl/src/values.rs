@@ -1,4 +1,4 @@
-//! Names and literals as SQL writes them: object names without PostgreSQL's default schema, literal defaults and
+//! Names and literals as SQL writes them: type names without PostgreSQL's default schema, literal defaults and
 //! PostgreSQL's array literals.
 
 use serde_json::{Map, Value, json};
@@ -7,14 +7,21 @@ use sqlparser::ast::{
     Value as Literal,
 };
 
-/// A name without PostgreSQL's default `public` schema or SQL Server's `dbo`.
+/// A type's name without PostgreSQL's default `public` schema or SQL Server's `dbo`, as enums and the columns of their
+/// types are matched. A table's, view's or index's name leaves out only its own dialect's ([`crate::names::name`]).
 pub fn unqualified(name: &str) -> &str {
     name.strip_prefix("public.").or_else(|| name.strip_prefix("dbo.")).unwrap_or(name)
 }
 
-/// A table, type or index name, unquoted and without PostgreSQL's default `public` schema: `public."Status"` is
-/// `Status`, `billing.invoices` stays.
+/// A type's name, unquoted and without PostgreSQL's default `public` schema: `public."Status"` is `Status`,
+/// `billing.status` stays (see [`unqualified`]).
 pub fn object(name: &ObjectName) -> String {
+    unqualified(&joined(name)).to_owned()
+}
+
+/// A name's identifiers, unquoted, joined by dots, as a collation is named: `"C"` is `C`, `"pg_catalog"."C"` is
+/// `pg_catalog.C`.
+pub fn joined(name: &ObjectName) -> String {
     let parts: Vec<String> = name
         .0
         .iter()
@@ -23,7 +30,7 @@ pub fn object(name: &ObjectName) -> String {
             other => other.to_string(),
         })
         .collect();
-    unqualified(&parts.join(".")).to_owned()
+    parts.join(".")
 }
 
 /// The line `ident` is on, or `fallback` when the parser didn't place it.

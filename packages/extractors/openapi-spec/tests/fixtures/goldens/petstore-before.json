@@ -32,7 +32,17 @@
       ],
       "id": "operation:listPets",
       "kind": "operation",
-      "label": "GET /pets"
+      "label": "GET /pets",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/pets"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -62,7 +72,17 @@
       ],
       "id": "operation:createPets",
       "kind": "operation",
-      "label": "POST /pets"
+      "label": "POST /pets",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/pets"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -92,7 +112,17 @@
       ],
       "id": "operation:showPetById",
       "kind": "operation",
-      "label": "GET /pets/{petId}"
+      "label": "GET /pets/{petId}",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/pets/{petId}"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -140,7 +170,17 @@
       ],
       "id": "operation:updatePet",
       "kind": "operation",
-      "label": "PUT /pets/{petId}"
+      "label": "PUT /pets/{petId}",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/pets/{petId}"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -187,7 +227,17 @@
       ],
       "id": "operation:POST /pets/{petId}/photo",
       "kind": "operation",
-      "label": "POST /pets/{petId}/photo"
+      "label": "POST /pets/{petId}/photo",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/pets/{petId}/photo"
+        }
+      ]
     },
     {
       "confidence": "authoritative",

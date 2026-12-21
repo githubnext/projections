@@ -4,9 +4,9 @@
 //! writes one symbol graph per module, or imports graphs generated elsewhere (by `swift build -emit-symbol-graph`,
 //! `xcodebuild` or `swift-symbolgraph-extract`).
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_GRAPHS`] reads or dumps the
-//! symbol graphs and chooses the modules, and [`STAGE_DECLARATIONS`] converts their public symbols into `api/v0`
-//! declarations. A team's conventions are stages of its own: one before [`STAGE_DECLARATIONS`] can leave symbols out of
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory:
+//! [`graphs_stage`] ([`STAGE_GRAPHS`]) reads or dumps the symbol graphs and chooses the modules ([`Options`]), and [`declarations`]
+//! ([`STAGE_DECLARATIONS`]) converts their public symbols into `api/v0` declarations. A team's conventions are stages of its own: one before [`STAGE_DECLARATIONS`] can leave symbols out of
 //! the API (its underscored or `@_spi` declarations, say) or mark them; one after it can annotate the declarations.
 //! [`main`] runs a composition as an extractor.
 //!
@@ -19,21 +19,23 @@
 //!         retain_symbols(&mut database.graphs, |symbol| !declared_name(symbol).starts_with('_'));
 //!         Ok(())
 //!     });
-//!     projections_extractor_swift_api::main(defaults().before(STAGE_DECLARATIONS, [underscored]))
+//!     projections_extractor_swift_api::main(|options| defaults(options).before(STAGE_DECLARATIONS, [underscored]))
 //! }
 //! ```
 
 mod model;
+mod options;
 mod pipeline;
 
 pub use model::{Sources, api};
-pub use pipeline::{Databases, Pipeline, STAGE_DECLARATIONS, STAGE_GRAPHS, Stage, defaults};
+pub use options::{Graphs, Options, options};
+pub use pipeline::{Databases, Pipeline, STAGE_DECLARATIONS, STAGE_GRAPHS, Stage, declarations, defaults, graphs_stage};
 
 use anyhow::{Context as _, Result, anyhow, bail};
-use projections_extractor_sdk::{Context, Failure, Scratch, canonical, execute, input, parse_json, path, read_file, run, slashed, strings};
+use projections_extractor_sdk::{Context, Failure, Scratch, ToolCommand, canonical, parse_json, path, read_file, slashed};
 use projections_extractor_swift_support::manifest::dump;
 use serde_json::{Map, Value, json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -77,18 +79,16 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The graphs stage: the symbol graphs `inputs.symbolGraphPath` holds, or those `swift package dump-symbol-graph`
-    /// writes for the package (with trust), and the modules to read: `inputs.modules`, else the imported graphs'
-    /// modules or the package's library products' targets. A revision without the package or the graphs has none.
-    pub fn read_graphs(&mut self) -> Result<()> {
-        let cx = self.cx;
-        let (root, definition) = (cx.root(), cx.definition());
-        let imported = definition["inputs"].get("symbolGraphPath").is_some();
-        let package = input(definition, "packagePath", Some("."))?;
-        let declared = if imported {
-            input(definition, "symbolGraphPath", None)?
-        } else {
-            package
+    /// The graphs stage: the symbol graphs `graphs` imports, or those `swift package dump-symbol-graph` writes for the
+    /// package in `package` (with trust), and the modules to read: `modules`, else the imported graphs' modules or the
+    /// package's library products' targets ([`Options`], each checked as its input is). A revision without the package
+    /// or the graphs has none.
+    pub fn read_graphs(&mut self, package: &str, graphs: &Graphs, modules: Option<&[String]>) -> Result<()> {
+        options::check(package, graphs, modules)?;
+        let (cx, root) = (self.cx, self.cx.root());
+        let (imported, declared) = match graphs {
+            Graphs::Imported(path) => (true, path.as_str()),
+            Graphs::Dumped { .. } => (false, package),
         };
         let manifest = if package == "." {
             "Package.swift".to_owned()
@@ -99,10 +99,7 @@ impl<'c> Database<'c> {
         if !cx.subject_exists(if imported { declared } else { manifest.as_str() })? {
             return Ok(());
         }
-        let requested = match definition["inputs"].get("modules") {
-            Some(modules) => Some(strings(modules, "inputs.modules")?.into_iter().collect::<BTreeSet<_>>()),
-            None => None,
-        };
+        let requested = modules.map(|modules| modules.iter().cloned().collect::<BTreeSet<_>>());
         let (graphs, modules, absolute) = if imported {
             let graphs = revision_graphs(cx, declared)?;
             let modules = requested.unwrap_or_else(|| {
@@ -114,7 +111,10 @@ impl<'c> Database<'c> {
             (graphs, modules, None)
         } else {
             let directory = canonical(&path(root, package, false, false)?)?;
-            let (graphs, libraries) = dumped(cx, definition, &directory, requested.as_ref())?;
+            let Graphs::Dumped { swift, scratch } = graphs else {
+                unreachable!("imported graphs are read above")
+            };
+            let (graphs, libraries) = dumped(cx, swift, scratch.as_deref(), &directory, requested.as_ref())?;
             (graphs, requested.unwrap_or(libraries), Some(slashed(&directory)))
         };
         let base = if imported { "." } else { package };
@@ -200,8 +200,10 @@ pub fn declared_name(symbol: &Value) -> &str {
         .unwrap_or_default()
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -217,12 +219,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     ))
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// Runs `swift package dump-symbol-graph` for the package in `directory` and
@@ -233,52 +233,49 @@ pub fn main(pipeline: Pipeline) -> ExitCode {
 /// emit graphs for the test modules it synthesizes, and exits 1 for that alone.
 fn dumped(
     cx: &Context,
-    definition: &Value,
+    swift: &str,
+    scratch: Option<&str>,
     directory: &Path,
     requested: Option<&BTreeSet<String>>,
 ) -> Result<(Vec<Value>, BTreeSet<String>)> {
     cx.require_trust()?;
-    let swift = input(definition, "swiftPath", Some("swift"))?.to_owned();
     let mut private = None;
-    let scratch = match definition["inputs"].get("scratchPath") {
-        Some(_) => path(directory, input(definition, "scratchPath", None)?, false, true)?,
+    let scratch = match scratch {
+        Some(scratch) => path(directory, scratch, false, true)?,
         None => private.insert(Scratch::temporary("symbolgraph")?).0.clone(),
     };
-    let package = |command: &[&str]| -> Vec<String> {
-        let mut argv = vec![
-            swift.clone(),
-            "package".into(),
-            "--package-path".into(),
-            directory.to_string_lossy().into_owned(),
-        ];
-        argv.extend(["--scratch-path".into(), scratch.to_string_lossy().into_owned()]);
-        if directory.join("Package.resolved").is_file() {
-            argv.push("--force-resolved-versions".into());
-        }
-        argv.extend(command.iter().map(|part| (*part).to_owned()));
-        argv
+    let package = |command: &[&str]| -> ToolCommand<'_> {
+        let resolved = directory.join("Package.resolved").is_file().then_some("--force-resolved-versions");
+        cx.tool(swift)
+            .args(["package", "--package-path"])
+            .arg(directory.to_string_lossy())
+            .arg("--scratch-path")
+            .arg(scratch.to_string_lossy())
+            .args(resolved)
+            .args(command.iter().copied())
+            .dir(directory)
     };
-    let manifest = dump::read(&run(cx, directory, package(&["dump-package"]), None, BTreeMap::new())?)?;
+    let manifest = dump::read(
+        &package(&["dump-package"])
+            .purpose("Evaluating the Swift package's manifest")
+            .run_json()?,
+    )?;
     let libraries: BTreeSet<String> = manifest
         .products
         .iter()
         .filter(|product| product.kind == "library")
         .flat_map(|product| product.targets.iter().cloned())
         .collect();
-    let dumped = execute(
-        cx,
-        directory,
-        package(&[
-            "dump-symbol-graph",
-            "--skip-synthesized-members",
-            "--minimum-access-level",
-            "public",
-            "--skip-inherited-docs",
-        ]),
-        None,
-        BTreeMap::new(),
-        true,
-    );
+    let dumped = package(&[
+        "dump-symbol-graph",
+        "--skip-synthesized-members",
+        "--minimum-access-level",
+        "public",
+        "--skip-inherited-docs",
+    ])
+    .purpose("Building the package's symbol graphs")
+    .run()
+    .map(|output| output.stdout);
     // Only a private build directory is fresh, so only its graphs are this run's.
     let (output, failure) = match dumped {
         Ok(output) => (output, None),

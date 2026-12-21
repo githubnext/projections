@@ -104,7 +104,6 @@ var contracts = map[string]any{
 	"maxBasisParts":     extractor.MaxBasisParts,
 	"maxBasisPartBytes": extractor.MaxBasisPartBytes,
 	"maxRequestBytes":   extractor.MaxRequestBytes,
-	"maxUpstreamBytes":  extractor.MaxUpstreamBytes,
 	"defaultStdout":     extractor.DefaultStdout,
 	"maxStdout":         extractor.MaxStdout,
 	"maxStderr":         extractor.MaxStderr,

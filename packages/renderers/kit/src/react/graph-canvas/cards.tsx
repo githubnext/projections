@@ -8,6 +8,7 @@ import {
   keyed,
   kindAttribute,
   kindNoteAttribute,
+  labelRun,
   wrapAttribute,
 } from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entity} from '@githubnext/projections-schemas'
@@ -68,11 +69,22 @@ export function groupHeading(given: KindLineText | undefined, fallback: string, 
 }
 
 /**
- * A diff card's text, laid out whole by `diffCardText`: each line in its own style, values struck or added. A line
- * holding only a note that describes the view around the card is marked as context whole, its paint with it.
+ * The font a diff card span sets: a label run's on a line mixing code and text (an identifier for code, the label's
+ * sans for text), marked as that run (`labelRun`), as a card in the other comparison modes sets it; none otherwise.
+ */
+function spanFont(span: DiffCardSpan): object {
+  if (!span.format) return {}
+  return {...(span.format === 'code' ? identifier : {}), ...labelRun(span.format)}
+}
+
+/**
+ * A diff card's text, laid out whole by `diffCardText`: each line in its own style, values struck or added, and a
+ * label mixing code and text run by run, each run in its own font. A line holding only a note that describes the view
+ * around the card is marked as context whole, its paint with it.
  */
 export function DiffCardLines({card, top, left, fieldOffset = 0}: {card: DiffCardText; top: number; left: number; fieldOffset?: number}) {
   const tones = {was: 'pk-svg-was', now: 'pk-svg-now', arrow: 'pk-svg-arrow', note: 'node-note'} as const
+  // A code run is marked as code itself: a tone sets its own font (a note's is sans), and a line in sans doesn't give it.
   return (
     <g className="node-text">
       {/* A line's key is its text as read, its method's pill's included (`keyed` numbers any that repeat). */}
@@ -103,13 +115,20 @@ export function DiffCardLines({card, top, left, fieldOffset = 0}: {card: DiffCar
                   <tspan
                     key={at}
                     className={tones[span.tone]}
+                    {...spanFont(span)}
                     {...(span.tone === 'note' && line.className === 'node-kind' ? kindNoteOf(span) : {})}
                     {...(span.tone === 'was' || span.tone === 'now' || span.changed ? changedValueFor(line) : {})}
+                    {...(span.font === 'code' ? identifier : {})}
                   >
                     {span.text}
                   </tspan>
                 ) : (
-                  <tspan key={at} {...(line.className === 'node-kind' ? kindAttributes : {})}>
+                  <tspan
+                    key={at}
+                    {...(line.className === 'node-kind' ? kindAttributes : {})}
+                    {...(span.font === 'code' && !line.identifier ? identifier : {})}
+                    {...spanFont(span)}
+                  >
                     {span.text}
                   </tspan>
                 ),

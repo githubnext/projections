@@ -2,7 +2,7 @@
 //! is the `composer-dependencies` built-in; an extension is the defaults with stages of its own put before or after a
 //! named one, or one replaced.
 
-use crate::Database;
+use crate::{Database, Options};
 use projections_extractor_sdk::pipeline;
 
 /// Finds and reads the projects: every `composer.json` under `inputs.root` that isn't excluded or installed.
@@ -25,11 +25,26 @@ pub type Stage = pipeline::Stage<Databases>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<Databases>;
 
-/// The `composer-dependencies` built-in: its stages, in order.
-pub fn defaults() -> Pipeline {
+/// The projects stage ([`STAGE_PROJECTS`]): the manifests under `root` but those `exclude` matches ([`Options`]).
+pub fn projects(root: String, exclude: Vec<String>) -> Stage {
+    Stage::new(STAGE_PROJECTS, move |database| database.read_projects(&root, &exclude))
+}
+
+/// The lockfiles stage ([`STAGE_LOCKFILES`]): each project's `composer.lock`.
+pub fn lockfiles() -> Stage {
+    Stage::new(STAGE_LOCKFILES, |database| database.read_lockfiles())
+}
+
+/// The graph stage ([`STAGE_GRAPH`]): every requirement resolved, and the projects, packages and dependencies drawn.
+pub fn graph_stage() -> Stage {
+    Stage::new(STAGE_GRAPH, |database| database.draw())
+}
+
+/// The `composer-dependencies` built-in: its stages, in order, the projects stage given [`Options`].
+pub fn defaults(options: &Options) -> Pipeline {
     Pipeline::from(vec![
-        Stage::new(STAGE_PROJECTS, |database| database.read_projects()),
-        Stage::new(STAGE_LOCKFILES, |database| database.read_lockfiles()),
-        Stage::new(STAGE_GRAPH, |database| database.draw()),
+        projects(options.root.clone(), options.exclude.clone()),
+        lockfiles(),
+        graph_stage(),
     ])
 }

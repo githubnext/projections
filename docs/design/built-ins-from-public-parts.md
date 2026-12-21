@@ -25,10 +25,11 @@ determinism and caching guarantees (its source is part of the cache key), and
 picks up fixes to the core automatically, because it composes the core rather
 than copying it.
 
-Declarative configuration, such as `go-request-flows`' `inputs.flagChecks`, is
-only sugar over the same utilities for the commonest cases: it builds a stage
-that a team could write itself, never a separate mechanism. Static configuration
-can't express real conventions, so it is never the only way in.
+A built-in's own declarative configuration, such as `go-request-flows`'
+`inputs.flagChecks`, is only sugar over the same utilities for the commonest
+cases: it builds a stage that a team could write itself, never a separate
+mechanism. Static configuration can't express real conventions, so it is never
+the only way in.
 
 The rule applies to every integration from now on, community contributions
 included.
@@ -86,6 +87,13 @@ model, family APIs and conformance expectations.
         │  starts it with the project's toolchain)          │ (custom extractor, its own source)
 ```
 
+The
+[extractor SDKs proposal](proposals/extractor-sdks.md#an-extractor-is-a-pipeline-of-named-stages)
+makes each built-in an extractor with a version of its own, and states this rule
+as a pipeline of named stages: small, typed, public stages sharing a typed
+context, and a short default pipeline that a team composes with stages of its
+own, inserting, replacing or dropping one anywhere.
+
 **Core utilities** do the work that needs care and that every variation shares:
 load and type-check the program, resolve calls, find routes, recognize sinks.
 They return typed facts and never decide what a projection draws. A core also
@@ -117,9 +125,11 @@ its source is its own. `efcore-schema`'s library is
 which loads the application and hands over its EF Core model in a format private
 to the extractor ([facts](../contracts/facts.md)), and its stages draw from the
 model's public types. Its entry is its Rust crate and a C# `Program.cs` that
-composes `EfCoreSchema.Defaults`. When a built-in's library moves to its
-ecosystem's SDK, the Rust library it replaces is removed in the same release,
-with a migration note.
+composes `EfCoreSchema.Defaults()`. `dotnet-di`'s is
+`GitHubNext.Projections.Extractors.DotnetServices`, the same way, over the
+application's service collection (`DotnetDi.Defaults()`). When a built-in's
+library moves to its ecosystem's SDK, the Rust library it replaces is removed in
+the same release, with a migration note.
 
 **The extension point** is the same entry the built-in uses. A team writes a
 custom extractor that calls it with the default pipeline plus its own stages.
@@ -247,11 +257,11 @@ Every built-in is either declared or pending. The `pending` list is a ratchet:
   repository code that its trust rule doesn't describe, and couple its build to
   the team's module graph. A custom extractor that composes the library gets the
   same result under rules that already exist.
-- **Composition through upstream extractions.** A custom extractor can already
-  [build on built-in extractions](extractor-composition.md), which is the right
-  tool for adding facts to finished items. A convention that changes what the
-  built-in reaches (new entry points that it then follows through the call
-  graph) needs the built-in's facts before they are drawn.
+- **Composition through upstream extractions.** A custom extractor could receive
+  a built-in's finished extraction (`extractor.upstream`, since
+  [removed](extractor-composition.md)) and add facts to its items. A convention
+  that changes what the built-in reaches (new entry points that it then follows
+  through the call graph) needs the built-in's facts before they are drawn.
 
 ## Appendix: migration plan
 
@@ -268,67 +278,67 @@ the `graph` renderer's architecture layout without forking it.
 
 <!-- Per-built-in entries (a built-in's library, its status) belong in .built-ins and the built-in's README, not here. -->
 
-| Built-in                     | Implementation, shared support             | Core utilities → stages                                                                                       | Effort |
-| ---------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ------ |
-| `go-request-flows`           | Rust runner + Go (`go-support` helper)     | loader, call graph, routes, sinks, convention facts → entry points, reach, capabilities, flags, folds, detail | pilot  |
-| `go-public-api`              | Rust runner + Go (`go-support` helper)     | loader (shared with the pilot), exported-symbol model → packages, declarations, methods, fields               | M      |
-| `go-orm-schema`              | Rust (reads Go source without Go)          | Go lexer, struct-tag reader, model, ORM naming → files, models, entities                                      | L      |
-| `go-dependencies`            | Rust                                       | `go.mod` model → requirements, replacements, graph                                                            | S      |
-| `dotnet-public-api`          | Rust runner + .NET (`dotnet-support`)      | project/assembly loader, API model → visibility, symbols                                                      | M      |
-| `dotnet-di`                  | Rust runner + .NET (`dotnet-support`)      | loader, registration model → registrations, service graph                                                     | M      |
-| `efcore-schema`              | Rust runner + C# (`sdk-dotnet`'s `EfCore`) | .NET helper's EF Core model → tables, columns, keys, indexes, checks, foreign keys                            | M      |
-| `nuget-dependencies`         | Rust (+ `dotnet` when restoring)           | restore/assets reader, package graph → assets, graph, limitations                                             | M      |
-| `typescript-public-api`      | Rust runner + Node (`typescript-support`)  | program loader, declaration model → exports, symbols                                                          | M      |
-| `effect-di`                  | Rust runner + Node (`typescript-support`)  | loader, layer model → services, provisions, layers                                                            | M      |
-| `nestjs-di`                  | Rust runner + Node (`typescript-support`)  | container loader, registration model → modules, registrations, dependencies                                   | M      |
-| `nestjs-routes`              | Rust (reads TypeScript without Node)       | TypeScript scanner, controller model, path builder → files, scan, controllers, applications, routes, entities | M      |
-| `bundler-dependencies`       | Rust (`ruby-support`)                      | `Gemfile.lock`/gemspec readers → graph, sources                                                               | M      |
-| `rails-schema`               | Rust (`ruby-support`)                      | Ruby reader, SQL reader, schema model, schema DSL → files, schemas, entities                                  | L      |
-| `rails-routes`               | Rust (`ruby-support`)                      | Ruby reader, mapper/resource/scope model, routing DSL → files, evaluate, entities                             | L      |
-| `mix-dependencies`           | Rust (`elixir-support`)                    | term/manifest readers → apps, dependencies                                                                    | M      |
-| `phoenix-routes`             | Rust (`elixir-support`)                    | Elixir reader, router model, router DSL → files, evaluate, entities                                           | M      |
-| `ecto-schema`                | Rust (`elixir-support`)                    | Elixir reader, schema and migration model, schema DSL → files, schemas, migrations, entities                  | L      |
-| `swift-public-api`           | Rust (`swift-support`)                     | symbol-graph model → graphs, declarations                                                                     | M      |
-| `swift-package-dependencies` | Rust (`swift-support`)                     | manifest and pin readers → graph                                                                              | M      |
-| `xcode-modules`              | Rust (`swift-support`)                     | project, target, plist and pin readers → targets, packages, modules                                           | L      |
-| `python-public-api`          | Rust runner + Python helper                | module layout, `ast` reader → modules, symbols                                                                | L      |
-| `django-schema`              | Rust runner + Python (the project's)       | model loader, schema model → apps, models, fields                                                             | M      |
-| `django-migrations`          | Rust (reads migrations without Python)     | operation reader, state model → replay, schema                                                                | L      |
-| `python-dependencies`        | Rust                                       | `pyproject` and lockfile readers, version model → graph                                                       | L      |
-| `spring-di`                  | Rust runner + Java helper                  | bean model, convention facts (annotations) → select, registrations, dependencies, metadata                    | L      |
-| `jpa-schema`                 | Rust (reads Java/Kotlin without a JDK)     | lexer, annotation model, naming → entities, relations                                                         | L      |
-| `rust-public-api`            | Rust (rustdoc JSON)                        | Cargo loader, rustdoc model → targets, items                                                                  | L      |
-| `cargo-dependencies`         | Rust                                       | Cargo metadata and lockfile model → members, edges                                                            | M      |
-| `workspace-dependencies`     | Rust                                       | workspace, manifest and lockfile readers → workspaces, versions, edges                                        | L      |
-| `composer-dependencies`      | Rust                                       | manifest, lockfile, constraint model → resolve, graph                                                         | L      |
-| `terraform-infrastructure`   | Rust (+ `terraform` when planning)         | plan and module model, references, sensitivity → resources, references                                        | L      |
-| `terraform-modules`          | Rust                                       | HCL expressions, values, references → modules, graph                                                          | L      |
-| `azure-what-if`              | Rust (+ `az` when running)                 | payload and resource-ID model → resources, references                                                         | M      |
-| `kubernetes-resources`       | Rust                                       | manifest and object model → namespaces, networking, workloads, scaling, access                                | done   |
-| `aspire-app-model`           | Rust                                       | lexer, parser, MSBuild reader → resources, references                                                         | L      |
-| `github-actions-jobs`        | Rust                                       | workflow and job model, expression and matrix evaluation → jobs, needs, services                              | M      |
-| `github-agentic-workflows`   | Rust                                       | document and import model, capability and trigger model → workflows, capabilities                             | L      |
-| `tetragon-policies`          | Rust (+ `helm`/`kustomize` when rendering) | CRD and policy model, selectors → hooks, scopes, enrichment                                                   | L      |
-| `openapi-spec`               | Rust                                       | document, schema and reference model → extensions, operations, shared, schemas, security                      | L      |
-| `graphql-schema`             | Rust                                       | lexer, parser, schema model → schema, types, directives                                                       | done   |
-| `openrewrite-data-tables`    | Rust                                       | CSV and table readers, run model → recipes, changes                                                           | L      |
-| `prisma-schema`              | Rust                                       | parser, model → models, relations                                                                             | M      |
-| `scip-file-references`       | Rust (+ the project's indexer)             | SCIP index reader → files, references                                                                         | M      |
-| `code-statistics`            | Rust                                       | file classifier, counters → aggregate                                                                         | S      |
-| `repository-map`             | Rust                                       | file inventory, path classifier → groups                                                                      | S      |
-| `command-output`             | Rust                                       | command runner, output parsers → items                                                                        | S      |
-| `renderer-scenarios`         | Rust                                       | scenario loader → fixtures (development input; low extension value)                                           | S      |
-| `graph`                      | TypeScript renderer on the kit             | fact graph, collapse and fold, architecture and dependency layouts → views                                    | L      |
-| `api`                        | TypeScript renderer on the kit             | API model, signatures, compatibility → sections, views                                                        | L      |
-| `database`                   | TypeScript renderer on the kit             | schema diff model, layout plan, link geometry → views                                                         | L      |
-| `dependency-injection`       | TypeScript renderer on the kit             | registration model, grouping and layout → cards                                                               | L      |
-| `github-actions`             | TypeScript renderer on the kit             | job graph, matrix and order layout → views                                                                    | L      |
-| `file-packing`               | TypeScript renderer on the kit             | hierarchy model, packing and arrangement → transitions                                                        | M      |
-| `code-statistics` (renderer) | TypeScript renderer on the kit             | series and timeline model → charts, tables                                                                    | M      |
-| `runtime-policy`             | TypeScript renderer on the kit             | policy model, placement and lanes → tables, chips                                                             | M      |
-| `agentic-workflows`          | TypeScript renderer on the kit             | workflow model, sections, matrix layout → cards                                                               | M      |
-| `text-diff`                  | TypeScript renderer on the kit             | diff, rows and folding → view                                                                                 | M      |
-| `gallery`                    | TypeScript renderer on the kit             | scenario nesting → frames (development surface; low extension value)                                          | S      |
+| Built-in                     | Implementation, shared support                     | Core utilities → stages                                                                                       | Effort |
+| ---------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------ |
+| `go-request-flows`           | Rust runner + Go (`go-support` helper)             | loader, call graph, routes, sinks, convention facts → entry points, reach, capabilities, flags, folds, detail | pilot  |
+| `go-public-api`              | Rust runner + Go (`go-support` helper)             | loader (shared with the pilot), exported-symbol model → packages, declarations, methods, fields               | M      |
+| `go-orm-schema`              | Rust (reads Go source without Go)                  | Go lexer, struct-tag reader, model, ORM naming → files, models, entities                                      | L      |
+| `go-dependencies`            | Rust                                               | `go.mod` model → requirements, replacements, graph                                                            | S      |
+| `dotnet-public-api`          | Rust runner + .NET (`dotnet-support`)              | project/assembly loader, API model → visibility, symbols                                                      | M      |
+| `dotnet-di`                  | Rust runner + C# (`sdk-dotnet`'s `DotnetServices`) | .NET helper's service collection → registrations, service graph                                               | M      |
+| `efcore-schema`              | Rust runner + C# (`sdk-dotnet`'s `EfCore`)         | .NET helper's EF Core model → tables, columns, keys, indexes, checks, foreign keys                            | M      |
+| `nuget-dependencies`         | Rust (+ `dotnet` when restoring)                   | restore/assets reader, package graph → assets, graph, limitations                                             | M      |
+| `typescript-public-api`      | Rust runner + Node (`typescript-support`)          | program loader, declaration model → exports, symbols                                                          | M      |
+| `effect-di`                  | Rust runner + Node (`typescript-support`)          | loader, layer model → services, provisions, layers                                                            | M      |
+| `nestjs-di`                  | Rust runner + Node (`typescript-support`)          | container loader, registration model → modules, registrations, dependencies                                   | M      |
+| `nestjs-routes`              | Rust (reads TypeScript without Node)               | TypeScript scanner, controller model, path builder → files, scan, controllers, applications, routes, entities | M      |
+| `bundler-dependencies`       | Rust (`ruby-support`)                              | `Gemfile.lock`/gemspec readers → graph, sources                                                               | M      |
+| `rails-schema`               | Rust (`ruby-support`)                              | Ruby reader, SQL reader, schema model, schema DSL → files, schemas, entities                                  | L      |
+| `rails-routes`               | Rust (`ruby-support`)                              | Ruby reader, mapper/resource/scope model, routing DSL → files, evaluate, entities                             | L      |
+| `mix-dependencies`           | Rust (`elixir-support`)                            | term/manifest readers → apps, dependencies                                                                    | M      |
+| `phoenix-routes`             | Rust (`elixir-support`)                            | Elixir reader, router model, router DSL → files, evaluate, entities                                           | M      |
+| `ecto-schema`                | Rust (`elixir-support`)                            | Elixir reader, schema and migration model, schema DSL → files, schemas, migrations, entities                  | L      |
+| `swift-public-api`           | Rust (`swift-support`)                             | symbol-graph model → graphs, declarations                                                                     | M      |
+| `swift-package-dependencies` | Rust (`swift-support`)                             | manifest and pin readers → graph                                                                              | M      |
+| `xcode-modules`              | Rust (`swift-support`)                             | project, target, plist and pin readers → targets, packages, modules                                           | L      |
+| `python-public-api`          | Rust runner + Python helper                        | module layout, `ast` reader → modules, symbols                                                                | L      |
+| `django-schema`              | Rust runner + Python (the project's)               | model loader, schema model → apps, models, fields                                                             | M      |
+| `django-migrations`          | Rust (reads migrations without Python)             | operation reader, state model → replay, schema                                                                | L      |
+| `python-dependencies`        | Rust                                               | `pyproject` and lockfile readers, version model → graph                                                       | L      |
+| `spring-di`                  | Rust runner + Java helper                          | bean model, convention facts (annotations) → select, registrations, dependencies, metadata                    | L      |
+| `jpa-schema`                 | Rust (reads Java/Kotlin without a JDK)             | lexer, annotation model, naming → entities, relations                                                         | L      |
+| `rust-public-api`            | Rust (rustdoc JSON)                                | Cargo loader, rustdoc model → targets, items                                                                  | L      |
+| `cargo-dependencies`         | Rust                                               | Cargo metadata and lockfile model → members, edges                                                            | M      |
+| `workspace-dependencies`     | Rust                                               | workspace, manifest and lockfile readers → workspaces, versions, edges                                        | L      |
+| `composer-dependencies`      | Rust                                               | manifest, lockfile, constraint model → resolve, graph                                                         | L      |
+| `terraform-infrastructure`   | Rust (+ `terraform` when planning)                 | plan and module model, references, sensitivity → resources, references                                        | L      |
+| `terraform-modules`          | Rust                                               | HCL expressions, values, references → modules, graph                                                          | L      |
+| `azure-what-if`              | Rust (+ `az` when running)                         | payload and resource-ID model → resources, references                                                         | M      |
+| `kubernetes-resources`       | Rust                                               | manifest and object model → namespaces, networking, workloads, scaling, access                                | done   |
+| `aspire-app-model`           | Rust                                               | lexer, parser, MSBuild reader → resources, references                                                         | L      |
+| `github-actions-jobs`        | Rust                                               | workflow and job model, expression and matrix evaluation → jobs, needs, services                              | M      |
+| `github-agentic-workflows`   | Rust                                               | document and import model, capability and trigger model → workflows, capabilities                             | L      |
+| `tetragon-policies`          | Rust (+ `helm`/`kustomize` when rendering)         | CRD and policy model, selectors → hooks, scopes, enrichment                                                   | L      |
+| `openapi-spec`               | Rust                                               | document, schema and reference model → extensions, operations, shared, schemas, security                      | L      |
+| `graphql-schema`             | Rust                                               | lexer, parser, schema model → schema, types, directives                                                       | done   |
+| `openrewrite-data-tables`    | Rust                                               | CSV and table readers, run model → recipes, changes                                                           | L      |
+| `prisma-schema`              | Rust                                               | parser, model → models, relations                                                                             | M      |
+| `scip-file-references`       | Rust (+ the project's indexer)                     | SCIP index reader → files, references                                                                         | M      |
+| `code-statistics`            | Rust                                               | file classifier, counters → aggregate                                                                         | S      |
+| `repository-map`             | Rust                                               | file inventory, path classifier → groups                                                                      | S      |
+| `command-output`             | Rust                                               | command runner, output parsers → items                                                                        | S      |
+| `renderer-scenarios`         | Rust                                               | scenario loader → fixtures (development input; low extension value)                                           | S      |
+| `graph`                      | TypeScript renderer on the kit                     | fact graph, collapse and fold, architecture and dependency layouts → views                                    | L      |
+| `api`                        | TypeScript renderer on the kit                     | API model, signatures, compatibility → sections, views                                                        | L      |
+| `database`                   | TypeScript renderer on the kit                     | schema diff model, layout plan, link geometry → views                                                         | L      |
+| `dependency-injection`       | TypeScript renderer on the kit                     | registration model, grouping and layout → cards                                                               | L      |
+| `github-actions`             | TypeScript renderer on the kit                     | job graph, matrix and order layout → views                                                                    | L      |
+| `file-packing`               | TypeScript renderer on the kit                     | hierarchy model, packing and arrangement → transitions                                                        | M      |
+| `code-statistics` (renderer) | TypeScript renderer on the kit                     | series and timeline model → charts, tables                                                                    | M      |
+| `runtime-policy`             | TypeScript renderer on the kit                     | policy model, placement and lanes → tables, chips                                                             | M      |
+| `agentic-workflows`          | TypeScript renderer on the kit                     | workflow model, sections, matrix layout → cards                                                               | M      |
+| `text-diff`                  | TypeScript renderer on the kit                     | diff, rows and folding → view                                                                                 | M      |
+| `gallery`                    | TypeScript renderer on the kit                     | scenario nesting → frames (development surface; low extension value)                                          | S      |
 
 ### Waves
 
@@ -342,7 +352,9 @@ core instead of each inventing one. The waves are the plan; progress is the
 1. **Go.** This wave was piloted on `go-request-flows`, whose core is in the Go
    SDK module, and `go-public-api` shares its loader. `go-dependencies` reads
    `go.mod` itself and `go-orm-schema` reads Go source itself, both without a
-   toolchain, so their cores become Rust library crates instead.
+   toolchain, so their cores become Rust library crates instead. Under the
+   [extractor SDKs proposal](proposals/extractor-sdks.md#extractors-on-sdks-we-have),
+   `go-orm-schema` later moves out as a Go extractor.
 2. **TypeScript helpers and the renderer kit.** `typescript-support` becomes a
    public typed loader exported from `@githubnext/projections-sdk`, and
    `typescript-public-api`, `effect-di` and `nestjs-di` become stages on top of
@@ -350,14 +362,17 @@ core instead of each inventing one. The waves are the plan; progress is the
    (`text-diff`, `runtime-policy`, `file-packing`) export their models and
    layouts through the SDK. This proves the pattern for renderers before `graph`
    does it.
-3. **.NET.** `dotnet-support` becomes a published, typed library for the helper,
-   with `dotnet-public-api`, `dotnet-di` and `efcore-schema` as compositions,
-   then `nuget-dependencies`.
+3. **.NET.** `dotnet-public-api`, `dotnet-di` and `efcore-schema` become C#
+   extractors on the .NET SDK, each running the helper privately
+   ([phase 1](proposals/extractor-sdks.md#phase-1-the-net-sdk-and-its-libraries)),
+   then `nuget-dependencies`, which stays bundled, in Rust.
 4. **Ruby and Elixir readers.** `ruby-support` and `elixir-support` become
    public Rust crates, followed by `rails-routes`, `rails-schema` and
    `bundler-dependencies`, then `phoenix-routes`, `ecto-schema` and
    `mix-dependencies`. Routes come first because conventions matter most there
-   (house route helpers and scopes).
+   (house route helpers and scopes). Under the extractor SDKs proposal, the
+   route and schema built-ins later move out as Ruby and Elixir extractors, one
+   at a time; the dependency built-ins stay bundled, in Rust.
 5. **Large renderers.** `graph` (architecture and dependency layouts), `api`,
    `database`, `dependency-injection` and `github-actions` move their models and
    stages into SDK exports.
@@ -367,7 +382,10 @@ core instead of each inventing one. The waves are the plan; progress is the
    `rust-public-api`, `workspace-dependencies`, `cargo-dependencies` and the
    rest. Each gets its parser and model published as a library crate with a
    default composition. Do the ones teams extend most often first: OpenAPI, JPA,
-   Spring and Terraform.
+   Spring and Terraform. Where the extractor SDKs proposal moves a built-in out
+   to an extractor in its ecosystem (JPA, Spring, Django and the public APIs,
+   among these), its Rust crate is interim: the release that ships the extractor
+   removes it.
 7. **Small and development-only built-ins.** `code-statistics`,
    `repository-map`, `command-output`, `renderer-scenarios` and `gallery` come
    last because they have little to extend.

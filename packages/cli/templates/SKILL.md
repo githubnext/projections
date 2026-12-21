@@ -1022,6 +1022,13 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
   anything drawn over an item instead of inside it with `pk-holds-changes`.
   The `nested-accents` check fails any change or accent color drawn directly
   on a background of another.
+- Where three lines meet and two of them share a hue, that hue paints the
+  junction pixel and the third line stops short of it. Where two changed rows
+  of different hues meet, the row that draws the line between them owns both
+  ends of that line: an amber line between a modified row and the added row
+  under it keeps its corners amber, with the green side starting under it. The
+  kit's change runs do this (`data-run-under` marks a run under another run's
+  bottom edge).
 
 ### Visual craft
 

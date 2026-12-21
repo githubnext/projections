@@ -28,11 +28,23 @@ const space = /\s/u
 const wordCharacter = /[\p{L}\p{N}]/u
 
 /**
- * Splits a passage into sentences in place of `sentenceTokens`' own rules (`parse-english`, `Intl.Segmenter` or any
- * splitter of your own): given the passage, it returns the offsets where one sentence ends and the next starts, as
- * string indices (UTF-16 code units), from 0 to the passage's length. The ends of the passage (0 and its length), and
- * any offset in the space it starts with, mean nothing, so a list of sentence starts or of sentence ends both work as
- * they are, and order and repeats don't matter.
+ * Splits a passage into sentences in place of `sentenceTokens`' own rules. Make one from the library you use, with no
+ * code of your own: `nlcstSplitter` for an nlcst parser (the parsers behind unified's retext, such as `parse-english`)
+ * and `segmenterSplitter` for `Intl.Segmenter`:
+ *
+ * ```tsx
+ * import {ParseEnglish} from 'parse-english'
+ *
+ * <PassageDiff before={was} after={now} sentenceSplitter={nlcstSplitter(ParseEnglish)} />
+ * ```
+ *
+ * To split every passage a kit renderer draws the same way, pass it once, as `mountRenderer`'s `sentenceSplitter`; a
+ * renderer without the kit binds it once with `passageText`.
+ *
+ * For any other library, write the function: given the passage, it returns the offsets where one sentence ends and the
+ * next starts, as string indices (UTF-16 code units), from 0 to the passage's length. The ends of the passage (0 and its
+ * length), and any offset in the space it starts with, mean nothing, so a list of sentence starts or of sentence ends
+ * both work as they are, and order and repeats don't matter.
  *
  * The splitter marks boundaries rather than returning pieces, so the sentences always spell the passage exactly,
  * whitespace included. The SDK then keeps its own rules: a boundary in a run of space moves past it, so each sentence
@@ -41,28 +53,6 @@ const wordCharacter = /[\p{L}\p{N}]/u
  * isn't a whole number from 0 to the passage's length breaks the contract, and `sentenceTokens` throws a `RangeError`
  * naming it rather than drawing a passage cut wrongly. Pass the same function each time (one declared once, at module
  * level), so `PassageDiff` doesn't compare its passages again on every render.
- *
- * With `parse-english` (a dependency of your renderer, not the SDK's), each sentence's end offset is a boundary:
- *
- * ```ts
- * import {ParseEnglish} from 'parse-english'
- * import type {SentenceSplitter} from '@githubnext/projections-sdk/renderer'
- *
- * const english = new ParseEnglish()
- *
- * export const englishSentences: SentenceSplitter = function* (text) {
- *   for (const paragraph of english.parse(text).children) {
- *     if (paragraph.type !== 'ParagraphNode') continue
- *     for (const sentence of paragraph.children) {
- *       const end = sentence.position?.end.offset
- *       if (sentence.type === 'SentenceNode' && end !== undefined) yield end
- *     }
- *   }
- * }
- * ```
- *
- * Then `<PassageDiff before={was} after={now} sentenceSplitter={englishSentences} />`. With `Intl.Segmenter`, each
- * segment's start is one: `` text => Array.from(segmenter.segment(text), segment => segment.index) ``.
  */
 export type SentenceSplitter = (text: string) => Iterable<number>
 
@@ -218,8 +208,8 @@ export interface PassageDiffOptions {
    */
   rewriteShare?: number
   /**
-   * Splits each passage into sentences in place of `sentenceTokens`' own rules (a `SentenceSplitter`, such as your own
-   * import of `parse-english`). Code spans and the space after a sentence keep the SDK's rules either way.
+   * Splits each passage into sentences in place of `sentenceTokens`' own rules (a `SentenceSplitter`, such as
+   * `nlcstSplitter(ParseEnglish)`). Code spans and the space after a sentence keep the SDK's rules either way.
    */
   sentenceSplitter?: SentenceSplitter
 }
@@ -295,4 +285,33 @@ function passagePart(stretch: Stretch, rewriteShare: number): PassagePart {
   const after = stretch.added.join('')
   const rewrite = before.trim() !== '' && after.trim() !== '' && keptShare(before, after) < rewriteShare
   return {op: 'changed', before, after, rewrite}
+}
+
+/** `sentenceTokens` and `passageDiff` with a renderer's passage options bound once (`passageText`). */
+export interface PassageText {
+  /** Splits a passage into its sentences (`sentenceTokens`) with the bound `sentenceSplitter`, or the SDK's rules. */
+  sentenceTokens: (text: string) => string[]
+  /** Compares two versions of a passage (`passageDiff`) with the bound options; options given here win. */
+  passageDiff: (before: string, after: string, options?: PassageDiffOptions) => PassageDiffResult
+}
+
+/**
+ * `sentenceTokens` and `passageDiff` with a renderer's passage options, such as its `sentenceSplitter`, bound once: for
+ * a renderer without the kit (a kit renderer passes `mountRenderer` its `sentenceSplitter` instead). Make it once, at
+ * module level, and use its functions wherever the renderer splits or compares passages:
+ *
+ * ```ts
+ * import {ParseEnglish} from 'parse-english'
+ *
+ * export const passages = passageText({sentenceSplitter: nlcstSplitter(ParseEnglish)})
+ * ```
+ *
+ * Nothing is shared between renderers or kept anywhere else: each `PassageText` holds only the options it was given.
+ */
+export function passageText(options: PassageDiffOptions): PassageText {
+  const bound = {...options}
+  return {
+    sentenceTokens: text => sentenceTokens(text, bound.sentenceSplitter),
+    passageDiff: (before, after, more = {}) => passageDiff(before, after, {...bound, ...more}),
+  }
 }

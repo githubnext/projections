@@ -132,11 +132,12 @@ fill shows between the dashes), and its status as text in its name's color, its
 change's icon (its bare mark, not encircled) and word (`Added`, `Removed`), or
 for a modified file what changed in it (`77 → 158 lines`, `+340 B`) without an
 icon, in a band reserved inside the circle when it fits, otherwise its icon
-alone; never a text glyph (`~`, `+`, `−`) for the change. The smallest circles
-state it in their accessible name. Where status goes depends only on a circle's
-size, never its emphasis, so nothing moves when status appears. Hovering or
-focusing a circle shows its path, size and, in a comparison, how its size
-changed.
+alone on the fill its ring and gap leave; never a text glyph (`~`, `+`, `−`) for
+the change, and never across the ring. Circles too small for that, and a
+folder's status where it would cover a circle inside the folder, state it in
+their accessible name. Where status goes depends only on a circle's size, never
+its emphasis, so nothing moves when status appears. Hovering or focusing a
+circle shows its path, size and, in a comparison, how its size changed.
 
 ## Fixtures
 

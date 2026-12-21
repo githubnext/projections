@@ -141,9 +141,10 @@ def _open_beneath_posix(root: str, segments: list[str], flags: int) -> int:
 
 
 def _open_beneath_windows(root: str, segments: list[str]) -> int:
-    """Each directory opened as itself (a reparse point's own handle, never its target) and held open without delete
-    sharing, so none can be renamed or replaced, then checked to be a plain directory; then the file opened as itself
-    too, so a reparse point in its place is refused as no regular file. As the C# SDK's `NoFollow.OpenBeneath` does."""
+    """Each directory opened to read as itself (a reparse point's own handle, never its target) and held open without
+    delete sharing, so none can be renamed or replaced, then checked through that handle to be a plain directory; then
+    the file opened as itself too, so a reparse point or a directory in its place is refused as no regular file. As the
+    C# SDK's `NoFollow.OpenBeneath` does."""
     import ctypes
     import msvcrt
     from ctypes import wintypes
@@ -162,7 +163,7 @@ def _open_beneath_windows(root: str, segments: list[str]) -> int:
     create.restype = wintypes.HANDLE
     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
     invalid = wintypes.HANDLE(-1).value
-    generic_read, read_attributes = 0x80000000, 0x80
+    generic_read = 0x80000000
     # Others may read and write, never delete or rename, while the handle is held.
     share = 0x1 | 0x2
     open_existing, backup_semantics, open_reparse_point = 3, 0x02000000, 0x00200000
@@ -173,24 +174,27 @@ def _open_beneath_windows(root: str, segments: list[str]) -> int:
             raise ctypes.WinError(ctypes.get_last_error())
         return handle
 
-    held = []
-    try:
-        path = root
-        for segment in segments[:-1]:
-            path = os.path.join(path, segment)
-            held.append(opened(path, read_attributes, backup_semantics | open_reparse_point))
-            entry = os.lstat(path)
-            if _is_link(entry) or not stat.S_ISDIR(entry.st_mode):
-                raise OSError(f"{path} is not a directory reached without a reparse point")
-        handle = opened(os.path.join(path, segments[-1]), generic_read, open_reparse_point)
+    def descriptor(handle: int) -> int:
         try:
             return msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
         except BaseException:
             kernel32.CloseHandle(handle)
             raise
+
+    held = []
+    try:
+        path = root
+        for segment in segments[:-1]:
+            path = os.path.join(path, segment)
+            held.append(descriptor(opened(path, generic_read, backup_semantics | open_reparse_point)))
+            # Asked of the handle held, the directory itself: a reparse point opened as itself says it is one.
+            entry = os.fstat(held[-1])
+            if _is_link(entry) or not stat.S_ISDIR(entry.st_mode):
+                raise OSError(f"{path} is not a directory reached without a reparse point")
+        return descriptor(opened(os.path.join(path, segments[-1]), generic_read, backup_semantics | open_reparse_point))
     finally:
-        for handle in held:
-            kernel32.CloseHandle(handle)
+        for each in held:
+            os.close(each)
 
 
 def _open_beneath(root: str, segments: list[str]) -> int:

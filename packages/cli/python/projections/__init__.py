@@ -173,11 +173,15 @@ class Request(dict):
         normalized = self.repository_path(relative)
         scope = self.repository.get("scope")
         if scope is not None:
-            declared = [_paths.normalize(entry) for entry in scope]
-            if not any(normalized == entry or normalized.startswith(entry + "/") for entry in declared):
+            # A scope's globs can list thousands of paths: indexed once, each read checks the path and its parents.
+            if getattr(self, "_scope", (None,))[0] is not scope:
+                self._scope = (scope, [_paths.normalize(entry) for entry in scope])
+                self._scope_index = set(self._scope[1])
+            parts = normalized.split("/")
+            if not any("/".join(parts[:end]) in self._scope_index for end in range(1, len(parts) + 1)):
                 raise _paths.ExtractorInputError(
-                    f"The extractor read {normalized}, outside its declared scope ({', '.join(declared)}); declare it "
-                    "in the definition's scope",
+                    f"The extractor read {normalized}, outside its declared scope ({', '.join(self._scope[1])}); "
+                    "declare it in the definition's scope",
                     relative,
                 )
         # A symlink is refused before the listing is read, so the refusal says why.

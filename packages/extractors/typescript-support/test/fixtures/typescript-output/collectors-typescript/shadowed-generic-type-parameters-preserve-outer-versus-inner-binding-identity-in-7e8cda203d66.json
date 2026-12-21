@@ -18,7 +18,13 @@
               "contract": {
                 "declaration": "class",
                 "term": "class",
-                "visibility": "public"
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
               }
             },
             "evidence": [
@@ -337,7 +343,13 @@
               "contract": {
                 "declaration": "class",
                 "term": "class",
-                "visibility": "public"
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
               }
             },
             "evidence": [
@@ -656,7 +668,13 @@
               "contract": {
                 "declaration": "class",
                 "term": "class",
-                "visibility": "public"
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
               }
             },
             "evidence": [

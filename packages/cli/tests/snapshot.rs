@@ -1710,6 +1710,49 @@ fn a_diff_drawn_taller_than_its_renderer_asks_grows_to_show_its_top_and_bottom()
     }
 }
 
+/// A custom renderer whose first card runs nearly the frame's whole width, closer to its sides than the band the cut
+/// check leaves out there, so its top rows read as a band right across the frame (a renderer's toolbar), with a faint
+/// fill a few levels off the frame's background and, inside it, a strip of the background's own colour (a bar's empty
+/// track, or the anti-aliased edge of its title's text), and a status footer fixed across the frame's foot. The fill
+/// goes on above the strip's row, so nothing is cut off there: the image says nothing of cutting the top or bottom off.
+#[test]
+fn a_wide_card_with_a_fixed_footer_is_not_cut_off() {
+    let Some(browser) = prerequisites("snapshot of a wide card with a fixed footer") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    let path = repo.path();
+    let (ground, fill, border) = ("rgb(239, 238, 233)", "rgb(243, 242, 239)", "rgb(176, 116, 21)");
+    let style = format!(
+        "<style>html, body {{ background: {ground} !important; }} body > * {{ visibility: hidden !important; }} \
+         body::before {{ content: ''; position: absolute; z-index: 10; top: 12px; left: 12px; right: 12px; height: 160px; \
+           box-sizing: border-box; border: 1px solid {border}; border-radius: 4px; background: {fill}; }} \
+         body::after {{ content: ''; position: absolute; z-index: 11; top: 60px; left: 200px; width: 40px; height: 2px; \
+           background: {ground}; }} \
+         html::after {{ content: ''; position: fixed; z-index: 12; left: 0; right: 0; bottom: 0; height: 32px; \
+           border-top: 1px solid {border}; background: {fill}; }}</style></head>"
+    );
+    let html = fs::read_to_string(assets().join("renderers/file-packing/index.html")).unwrap();
+    let bundle = path.join(".projections/files/ui");
+    fs::create_dir_all(&bundle).unwrap();
+    fs::write(bundle.join("index.html"), html.replacen("</head>", &style, 1)).unwrap();
+    fs::copy(assets().join("renderers/file-packing/renderer.json"), bundle.join("renderer.json")).unwrap();
+    fs::write(
+        definition_file(path.join(".projections/files/projection.json")),
+        serde_json::to_vec(&json!({"id": "files", "extractor": "repository-map", "renderer": {"bundle": ".projections/files/ui"}}))
+            .unwrap(),
+    )
+    .unwrap();
+    git(path, &["add", "--all"]);
+    git(path, &["commit", "--quiet", "-m", "wide card renderer"]);
+    let output = tempfile::tempdir().unwrap();
+    let png = output.path().join("wide.png").to_string_lossy().into_owned();
+    let drawn = cli(path, &browser, &["show", "-p", "files", "--trust", "--png", &png]);
+    succeeded(&drawn);
+    let notes = String::from_utf8_lossy(&drawn.stderr);
+    assert!(!notes.contains("cuts off"), "{notes}");
+}
+
 /// A two-card cycle, shown and compared with the graph that lacks its back edge: the back edge runs along a row below
 /// the cards, whose anti-aliased edges share a colour either side of its core, and is no fill cut off there. The image
 /// hugs the two cards, as it did before back edges were drawn, and says nothing of cutting them off.

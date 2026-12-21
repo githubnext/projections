@@ -38,10 +38,13 @@ fn untall(url: &str) -> String {
 /// It does where the topmost or bottommost row holding a run of content `EDGE_RUN` long (differing by more than `FAINT`
 /// from the colour most of the frame's four edges have: a renderer cut off at its left can fill most of that edge with
 /// the cards it cuts) and some background the stage doesn't cover goes on in the same colour through every row up to a
-/// couple of rows further in, inside the frame. That is a fill cut off there, at the frame's edge or at the renderer's
-/// view, which can end above it, rather than a card's border or a line running along the row: a line's anti-aliased
-/// edges, either side of its core, can share a colour, but not with the core between them. A band right across the
-/// frame (a renderer's toolbar) is no card.
+/// couple of rows further in, inside the frame, and stops at that row: the row beyond it, outward, is the frame's edge or
+/// another colour. That is a fill cut off there, at the frame's edge or at the renderer's view, which can end above it,
+/// rather than a card's border or a line running along the row: a line's anti-aliased edges, either side of its core,
+/// can share a colour, but not with the core between them. A band right across the frame (a renderer's toolbar) is no
+/// card, and nor are the rows of a card that runs nearly the frame's width: the first row showing background beside its
+/// fill (a bar's empty track, or a pixel of its text's anti-aliased edge) is in the middle of a fill that goes on
+/// outward, which isn't cut off there.
 pub(super) fn ends() -> String {
     format!(
         "((data, width, density, covered, [x0, x1, y0, y1], [bx0, bx1]) => {{ \
@@ -67,18 +70,19 @@ pub(super) fn ends() -> String {
              return true; \
            }}; \
            const reach = Math.ceil({EDGE_RUN} * density), step = Math.max(2, Math.round(2 * density)); \
-           const spans = (y, z = y) => {{ \
+           const stops = (x, y, out) => out < y0 || out > y1 || !same(x, y, out); \
+           const spans = (y, z = y, out) => {{ \
              let longest = 0, open = 0; \
              for (let x = bx0, length = 0; x <= bx1; x++) {{ \
                open += !covered(x, y) && !pale(x, y); \
-               length = pale(x, y) && same(x, y, z) ? length + 1 : 0; \
+               length = pale(x, y) && same(x, y, z) && (out === undefined || stops(x, y, out)) ? length + 1 : 0; \
                longest = Math.max(longest, length); \
              }} \
              return longest >= reach && open > 0; \
            }}; \
            let upper = y0; while (upper <= y1 && !spans(upper)) upper++; \
            let lower = y1; while (lower > upper && !spans(lower)) lower--; \
-           return upper + step <= y1 && spans(upper, upper + step) || lower - step >= y0 && spans(lower, lower - step) ? 1 : 0; \
+           return upper + step <= y1 && spans(upper, upper + step, upper - 1) || lower - step >= y0 && spans(lower, lower - step, lower + 1) ? 1 : 0; \
          }})"
     )
 }

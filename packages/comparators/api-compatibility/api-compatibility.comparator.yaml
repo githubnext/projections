@@ -1770,12 +1770,13 @@ functions:
   typescriptAdded:
     description: >-
       What adding a member to an existing type obliges: implementations and object literals of
-      an interface must provide a required member (`implement`; an index signature or a call or
-      construct signature has its own wording); subclasses, an abstract one (`inherit`).
+      an interface must provide a required instance member (`implement`; an index signature or a
+      call or construct signature has its own wording); static companion members and constructors
+      are additive; subclasses must implement an added abstract member (`inherit`).
     params: ['after', 'parent']
     body: |-
       cond({
-        kind(parent) == 'interface' && !is(after, 'optional'):
+        kind(parent) == 'interface' && !is(after, 'static') && kind(after) != 'constructor' && !is(after, 'optional'):
           match(kind(after), {'index': 'implement-index', 'call': 'implement-call', 'construct': 'implement-call'}, 'implement'),
         kind(parent) == 'class' && is(after, 'abstract'): 'inherit',
       }, 'added')
@@ -1790,7 +1791,7 @@ functions:
         + visibilityChanged('typescript', 'Visibility', orElse(fact(before, 'visibility'), 'public'),
           orElse(fact(after, 'visibility'), 'public'))
         + toggles('typescript', before, after, [kind(before) == 'class' ? 'abstract-class' : 'abstract', 'readonly',
-          variables.owner == 'interface' ? 'optional-interface' : 'optional'])
+          variables.owner == 'interface' && !is(before, 'static') ? 'optional-interface' : 'optional'])
         + typescriptByDeclaration(before, after, kind(after), variables.owner)
         + toggles('typescript', before, after, kind(after) == 'class' ? ['nominal'] : [])
   typescriptByDeclaration:
@@ -1993,7 +1994,7 @@ functions:
       variables.old == variables.new || (is(before, 'optional') != is(after, 'optional')
         && typescriptDefined(variables.old) == typescriptDefined(variables.new))
       ? [] : [typescriptPropertyVerdict(variables.old, variables.new,
-        owner == 'class' && is(before, 'readonly') && is(after, 'readonly'),
+        (owner == 'class' || is(before, 'static')) && is(before, 'readonly') && is(after, 'readonly'),
         typescriptAssignable(variables.new, variables.old), typescriptAssignable(variables.old, variables.new))]
   typescriptPropertyVerdict:
     description: >-

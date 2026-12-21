@@ -119,6 +119,7 @@ export function describeExport(
   symbol: ts.Symbol,
   name: string,
   declaration: ts.Declaration,
+  typeOnly = false,
 ): ExportDescription {
   // A namespace merged with an interface, class or type alias is described by that declaration, as before.
   if (typesOnlyNamespace(symbol)) {
@@ -127,8 +128,10 @@ export function describeExport(
   const isClass = Boolean(symbol.flags & ts.SymbolFlags.Class)
   const isInterface = Boolean(symbol.flags & ts.SymbolFlags.Interface)
   const isAlias = Boolean(symbol.flags & ts.SymbolFlags.TypeAlias)
-  const hasValue = Boolean(symbol.flags & ts.SymbolFlags.Value)
-  const isType = !hasValue && (isInterface || isAlias)
+  const rawHasValue = Boolean(symbol.flags & ts.SymbolFlags.Value)
+  const hasValue = rawHasValue && !typeOnly
+  const typeOnlyValue = typeOnly && rawHasValue
+  const isType = typeOnlyValue || (!hasValue && (isInterface || isAlias))
   const declared =
     isInterface || isAlias || isClass ? checker.getDeclaredTypeOfSymbol(symbol) : checker.getTypeOfSymbolAtLocation(symbol, declaration)
   const genericDeclaration = symbol.declarations!.find(
@@ -139,6 +142,7 @@ export function describeExport(
   const heritage = heritageText(checker, render, genericDeclaration)
   const calls = declared.getCallSignatures()
   const mergedFunctionNamespace =
+    !typeOnly &&
     !structuredType &&
     !isAlias &&
     Boolean(symbol.flags & ts.SymbolFlags.Function) &&
@@ -162,7 +166,9 @@ export function describeExport(
   const branding: Record<string, Json> = isClass
     ? {
         nominalBrand: declared.getProperties().some(privateMember),
-        staticNominalBrand: checker.getTypeOfSymbolAtLocation(symbol, declaration).getProperties().some(privateMember),
+        ...(typeOnlyValue
+          ? {}
+          : {staticNominalBrand: checker.getTypeOfSymbolAtLocation(symbol, declaration).getProperties().some(privateMember)}),
       }
     : {}
   const supers = supertypes(checker, render, genericDeclaration)
@@ -179,7 +185,7 @@ export function describeExport(
     value: () => ({...apiKind(valueKindOf(symbol)), type: render.fact(declared, symbol), ...constantValue}),
   }
   const contract = contracts[form]()
-  const valueSide = isClass || (isInterface && hasValue)
+  const valueSide = !typeOnly && (isClass || (isInterface && hasValue))
   const staticSurface = valueSide ? render.type(checker.getTypeOfSymbolAtLocation(symbol, declaration), new Set(), symbol) : ''
   const surface = structured
     ? `${signature}\n${JSON.stringify(branding)}\n${render.type(declared, new Set(), symbol)}\n${staticSurface}`

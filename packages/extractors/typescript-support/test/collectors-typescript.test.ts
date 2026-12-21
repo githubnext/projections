@@ -2640,7 +2640,7 @@ test('merged function and namespace exports preserve both callable signatures an
       before.entities.find(node => node.id.endsWith(':run:static:version')),
       'signature',
     ),
-    'static version: 1',
+    'static readonly version: 1',
   )
   assert.equal(
     stringData(
@@ -2685,4 +2685,118 @@ test('callable const values with properties do not synthesize static namespace m
     state.entities.filter(node => node.kind === 'member' && node.id.includes(':ThemeContext:')),
     [],
   )
+})
+test('callable companion objects with a call property do not collide on member IDs', async t => {
+  const extraction = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': [
+          'export interface Companion { readonly id: string }',
+          'export const Companion: { (): Companion; call: string } = Object.assign(() => ({ id: "1" }), { call: "ok" });',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const ids = extraction.entities.map(node => node.id)
+  assert.equal(new Set(ids).size, ids.length)
+  assert.equal(
+    stringData(
+      extraction.entities.find(node => node.id.endsWith(':Companion:static:call')),
+      'signature',
+    ),
+    'static call: string',
+  )
+  assert.equal(
+    stringData(
+      extraction.entities.find(node => node.id.endsWith(':Companion:static-call')),
+      'signature',
+    ),
+    'static (): Companion',
+  )
+})
+test('primitive and non-object companions record value types instead of prototype members', async t => {
+  const before = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': [
+          'export interface Companion { readonly id: string }',
+          'export const Companion = 1;',
+          'export interface Tagged { readonly name: string }',
+          'export const Tagged = "v1";',
+          'export interface Items { readonly count: number }',
+          'export const Items = [1, 2];',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const after = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': [
+          'export interface Companion { readonly id: string }',
+          'export const Companion = 2;',
+          'export interface Tagged { readonly name: string }',
+          'export const Tagged = "v2";',
+          'export interface Items { readonly count: number }',
+          'export const Items = [1, 2];',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const companionMembers = before.entities.filter(node => node.kind === 'member' && node.id.includes(':Companion:'))
+  assert.ok(!companionMembers.some(node => node.label === 'toFixed' || node.label === 'valueOf'))
+  const companionValue = before.entities.find(node => node.id.endsWith(':Companion:value'))
+  assert.equal(stringData(companionValue, 'signature'), 'static value: 1')
+  const itemsMembers = before.entities.filter(node => node.kind === 'member' && node.id.includes(':Items:'))
+  assert.ok(!itemsMembers.some(node => node.label === 'push' || node.label === 'map'))
+  assert.equal(
+    stringData(
+      before.entities.find(node => node.id.endsWith(':Items:value')),
+      'signature',
+    ),
+    'static value: Array<number>',
+  )
+  const comparison = await compareExtractions(before, after)
+  assert.equal(comparison.changed, true)
+  const modified = comparison.changes
+    .filter(change => change.collection === 'entities' && change.status === 'modified')
+    .flatMap(change => change.after)
+  assert.ok(modified.some(entityId => entityId.endsWith(':Companion:value')))
+  assert.ok(modified.some(entityId => entityId.endsWith(':Tagged:value')))
+})
+test('merged function namespace members distinguish let from const when explicitly annotated', async t => {
+  const before = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': ['export function run(): void {}', 'export namespace run {', '  export let version: number = 1;', '}'].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const after = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': ['export function run(): void {}', 'export namespace run {', '  export const version: number = 1;', '}'].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const letMember = before.entities.find(node => node.id.endsWith(':run:static:version'))
+  const constMember = after.entities.find(node => node.id.endsWith(':run:static:version'))
+  assert.equal(stringData(letMember, 'signature'), 'static version: number')
+  assert.equal(stringData(constMember, 'signature'), 'static readonly version: number')
+  const letContract = letMember?.data?.contract
+  const constContract = constMember?.data?.contract
+  assert.equal(typeof letContract === 'object' && letContract !== null && 'readonly' in letContract, false)
+  assert.equal(typeof constContract === 'object' && constContract !== null && Reflect.get(constContract, 'readonly'), true)
+  const comparison = await compareExtractions(before, after)
+  assert.equal(comparison.changed, true)
 })

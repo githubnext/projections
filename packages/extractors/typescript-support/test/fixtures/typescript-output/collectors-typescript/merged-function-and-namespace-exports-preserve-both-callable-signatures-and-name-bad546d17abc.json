@@ -101,12 +101,13 @@
             "kind": "member",
             "label": "version",
             "data": {
-              "signature": "static version: 1",
+              "signature": "static readonly version: 1",
               "contract": {
                 "declaration": "property",
                 "term": "property",
                 "visibility": "public",
                 "static": true,
+                "readonly": true,
                 "type": {
                   "text": "1",
                   "union": [

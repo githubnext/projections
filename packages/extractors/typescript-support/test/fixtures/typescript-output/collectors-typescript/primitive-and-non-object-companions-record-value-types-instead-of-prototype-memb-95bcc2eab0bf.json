@@ -1,0 +1,683 @@
+{
+  "test": "primitive and non-object companions record value types instead of prototype members",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion",
+            "kind": "export",
+            "label": "Companion",
+            "data": {
+              "signature": "interface Companion",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion:instance:id",
+            "kind": "member",
+            "label": "id",
+            "data": {
+              "signature": "readonly id: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 30
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion:value",
+            "kind": "member",
+            "label": "value",
+            "data": {
+              "signature": "static value: 1",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "static": true,
+                "type": {
+                  "text": "1",
+                  "union": [
+                    {
+                      "text": "1",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "1"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Items",
+            "kind": "export",
+            "label": "Items",
+            "data": {
+              "signature": "interface Items",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Items:instance:count",
+            "kind": "member",
+            "label": "count",
+            "data": {
+              "signature": "readonly count: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 26
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Items:value",
+            "kind": "member",
+            "label": "value",
+            "data": {
+              "signature": "static value: Array<number>",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "static": true,
+                "type": {
+                  "text": "Array<number>",
+                  "union": [
+                    {
+                      "text": "Array<number>"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Tagged",
+            "kind": "export",
+            "label": "Tagged",
+            "data": {
+              "signature": "interface Tagged",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Tagged:instance:name",
+            "kind": "member",
+            "label": "name",
+            "data": {
+              "signature": "readonly name: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 27
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Tagged:value",
+            "kind": "member",
+            "label": "value",
+            "data": {
+              "signature": "static value: \"v1\"",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "static": true,
+                "type": {
+                  "text": "\"v1\"",
+                  "union": [
+                    {
+                      "text": "\"v1\"",
+                      "primitive": "string"
+                    }
+                  ]
+                },
+                "value": "\"v1\""
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Companion:ts-api:%40example%2Fapp:.:Companion:instance:id",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Companion",
+            "to": "ts-api:%40example%2Fapp:.:Companion:instance:id"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Companion:ts-api:%40example%2Fapp:.:Companion:value",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Companion",
+            "to": "ts-api:%40example%2Fapp:.:Companion:value"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Items:ts-api:%40example%2Fapp:.:Items:instance:count",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Items",
+            "to": "ts-api:%40example%2Fapp:.:Items:instance:count"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Items:ts-api:%40example%2Fapp:.:Items:value",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Items",
+            "to": "ts-api:%40example%2Fapp:.:Items:value"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Tagged:ts-api:%40example%2Fapp:.:Tagged:instance:name",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Tagged",
+            "to": "ts-api:%40example%2Fapp:.:Tagged:instance:name"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Tagged:ts-api:%40example%2Fapp:.:Tagged:value",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Tagged",
+            "to": "ts-api:%40example%2Fapp:.:Tagged:value"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion",
+            "kind": "export",
+            "label": "Companion",
+            "data": {
+              "signature": "interface Companion",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion:instance:id",
+            "kind": "member",
+            "label": "id",
+            "data": {
+              "signature": "readonly id: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 30
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion:value",
+            "kind": "member",
+            "label": "value",
+            "data": {
+              "signature": "static value: 2",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "static": true,
+                "type": {
+                  "text": "2",
+                  "union": [
+                    {
+                      "text": "2",
+                      "primitive": "number"
+                    }
+                  ]
+                },
+                "value": "2"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Items",
+            "kind": "export",
+            "label": "Items",
+            "data": {
+              "signature": "interface Items",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Items:instance:count",
+            "kind": "member",
+            "label": "count",
+            "data": {
+              "signature": "readonly count: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 26
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Items:value",
+            "kind": "member",
+            "label": "value",
+            "data": {
+              "signature": "static value: Array<number>",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "static": true,
+                "type": {
+                  "text": "Array<number>",
+                  "union": [
+                    {
+                      "text": "Array<number>"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Tagged",
+            "kind": "export",
+            "label": "Tagged",
+            "data": {
+              "signature": "interface Tagged",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Tagged:instance:name",
+            "kind": "member",
+            "label": "name",
+            "data": {
+              "signature": "readonly name: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 27
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Tagged:value",
+            "kind": "member",
+            "label": "value",
+            "data": {
+              "signature": "static value: \"v2\"",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "static": true,
+                "type": {
+                  "text": "\"v2\"",
+                  "union": [
+                    {
+                      "text": "\"v2\"",
+                      "primitive": "string"
+                    }
+                  ]
+                },
+                "value": "\"v2\""
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Companion:ts-api:%40example%2Fapp:.:Companion:instance:id",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Companion",
+            "to": "ts-api:%40example%2Fapp:.:Companion:instance:id"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Companion:ts-api:%40example%2Fapp:.:Companion:value",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Companion",
+            "to": "ts-api:%40example%2Fapp:.:Companion:value"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Items:ts-api:%40example%2Fapp:.:Items:instance:count",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Items",
+            "to": "ts-api:%40example%2Fapp:.:Items:instance:count"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Items:ts-api:%40example%2Fapp:.:Items:value",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Items",
+            "to": "ts-api:%40example%2Fapp:.:Items:value"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Tagged:ts-api:%40example%2Fapp:.:Tagged:instance:name",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Tagged",
+            "to": "ts-api:%40example%2Fapp:.:Tagged:instance:name"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Tagged:ts-api:%40example%2Fapp:.:Tagged:value",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Tagged",
+            "to": "ts-api:%40example%2Fapp:.:Tagged:value"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

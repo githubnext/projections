@@ -215,19 +215,20 @@ const abbreviated = [
   ['Call `a.b()` first. Then `c`.', ['Call `a.b()` first. ', 'Then `c`.']],
 ]
 
-test('sentenceTokens reads past known abbreviations and periods before a lowercase word', () => {
+test('sentenceTokens reads past known abbreviations, dotted acronyms and initials', () => {
   for (const [passage, sentences] of abbreviated) assert.deepEqual(sentenceTokens(passage), sentences)
   assert.deepEqual(sentenceTokens('Mrs. Lee (i.e. the lead) signs off vs. the default. Done.'), [
     'Mrs. Lee (i.e. the lead) signs off vs. the default. ',
     'Done.',
   ])
-  // "etc." can end a sentence: it does before a capital, and not before a lowercase word.
-  assert.deepEqual(sentenceTokens('Pick apples, pears, etc. Then go.'), ['Pick apples, pears, etc. ', 'Then go.'])
   assert.deepEqual(sentenceTokens('Pick apples, pears, etc. and go.'), ['Pick apples, pears, etc. and go.'])
+  assert.deepEqual(sentenceTokens('J. R. Smith ships at 9 a.m. on Monday. Done.'), ['J. R. Smith ships at 9 a.m. on Monday. ', 'Done.'])
+  // A sentence may start with a lowercase identifier, bare or in backticks.
+  assert.deepEqual(sentenceTokens('Run the build. npm then installs it.'), ['Run the build. ', 'npm then installs it.'])
+  assert.deepEqual(sentenceTokens("It's done. `git status` shows it."), ["It's done. ", '`git status` shows it.'])
   // A word that only ends like an abbreviation ends its sentence; a line break always does.
   assert.deepEqual(sentenceTokens('Ask the editor. Then go.'), ['Ask the editor. ', 'Then go.'])
   assert.deepEqual(sentenceTokens('See Dr.\nsmith later.'), ['See Dr.\n', 'smith later.'])
-  assert.deepEqual(sentenceTokens('Wait... then go.'), ['Wait... then go.'])
 })
 
 /** `parse-english` as a `SentenceSplitter`: the example in `SentenceSplitter`'s documentation. */
@@ -369,7 +370,7 @@ test('sentenceTokens of a long passage with many code spans stays fast', () => {
   // A long run of punctuation with no space after it is one sentence, found without backtracking.
   const dots = `Wait${'.'.repeat(64_000)}then go. On.`
   assert.deepEqual(sentenceTokens(dots), [`Wait${'.'.repeat(64_000)}then go. `, 'On.'])
-  assert.deepEqual(sentenceTokens('Really?! Yes... Fine.'), ['Really?! ', 'Yes... ', 'Fine.'])
+  assert.deepEqual(sentenceTokens('Really?! Yes... fine.'), ['Really?! ', 'Yes... ', 'fine.'])
   assert.ok(performance.now() - started < 1000, 'linear in the passage')
 })
 

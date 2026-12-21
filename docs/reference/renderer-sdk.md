@@ -1850,8 +1850,9 @@ sentenceTokens(text: string, splitter?: SentenceSplitter): Array<string>
 
 Splits a passage of prose into its sentences, each with the space after it, so they spell the passage, never ending
 one inside inline code (a backtick span, as `Prose` reads it), so `` `a.b` `` stays one sentence's. By default a
-sentence ends at a line break, or after `.`, `!` or `?` and a space, except a period before a lowercase word (as in
-"the U.S. team" or "etc. and") or after a known abbreviation ("e.g.", "i.e.", "vs.", "Dr.", "Mr.", "Mrs."). A
+sentence ends at a line break, or after `.`, `!` or `?` and a space, except after a dotted acronym or initialism
+("e.g.", "i.e.", "U.S."), a single capital's initial ("J. Smith") or a known abbreviation ("etc.", "vs.", "Dr.",
+"Mr.", "Mrs."). A
 `splitter` (`SentenceSplitter`) decides the boundaries instead, under the same code-span and spacing rules.
 
 ### `sharedUnit`

@@ -235,11 +235,11 @@ changes, a `rewrite` flag and the unchanged counts) for drawing elsewhere.
 To split prose into sentences, use `sentenceTokens(text)`, not a regular
 expression of your own. It ends a sentence at a line break, or at `.`, `!` or
 `?` followed by a space, and never inside a backtick code span, so `` `a.b c` ``
-or `` `.config/` `` stays whole. A period after a known abbreviation ("e.g.",
-"i.e.", "vs.", "Dr.", "Mr.", "Mrs.") or before a lowercase word ("the U.S.
-team", "etc. and") doesn't end one. Its pieces rejoin into the text exactly. A
-splitter that cuts inside a code span leaves an odd backtick, and `Prose` then
-sets the rest of the passage as code.
+or `` `.config/` `` stays whole. A period after a dotted acronym or initialism
+("e.g.", "i.e.", "the U.S. team"), a single capital's initial ("J. Smith") or a
+known abbreviation ("etc.", "vs.", "Dr.", "Mr.", "Mrs.") doesn't end one. Its
+pieces rejoin into the text exactly. A splitter that cuts inside a code span
+leaves an odd backtick, and `Prose` then sets the rest of the passage as code.
 
 These rules are simple and fast, not a language model. For better sentence
 boundaries, pass a `SentenceSplitter` of your own, such as your renderer's

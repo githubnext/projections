@@ -15,8 +15,11 @@ import {wordTokens} from './tokens.js'
 const sentenceEnd = /[.!?]["'”’)\]]*\s+|[\r\n]\s*/gu
 /** A line break, which always ends a sentence in the default splitting. */
 const lineBreak = /[\r\n]/u
-/** A lowercase letter: a period before one ends no sentence (after "U.S." or "etc.", say, or an ellipsis). */
-const lowercase = /\p{Ll}/u
+/**
+ * A dotted acronym or initialism without its last period ("U.S", "e.g", "a.m"), or a single capital (an initial, as in
+ * "J. Smith"): its period never ends a sentence.
+ */
+const initialism = /^(?:\p{L}(?:\.\p{L})+|\p{Lu})$/u
 /** What an abbreviation is spelled with: letters, and the periods inside it ("e.g"). */
 const abbreviationCharacter = /[\p{L}.]/u
 /** Space a splitter's boundary moves past, so a sentence keeps the space after it. */
@@ -84,21 +87,20 @@ function codeStretches(text: string): [number, number][] {
 }
 
 /** Whether the period (or other mark) a `sentenceEnd` match starts with ends a sentence, by the default rules. */
-function endsSentence(text: string, match: RegExpExecArray, end: number): boolean {
+function endsSentence(text: string, match: RegExpExecArray): boolean {
   if (lineBreak.test(match[0]) || text.charAt(match.index) !== '.') return true
-  if (lowercase.test(text.charAt(end))) return false
   // The word before the period. Space follows every match, so the words read back never overlap: one pass in all.
   // `sentenceAbbreviations` is read here, not at module load, where the bundled SDK may not have initialized it yet.
   let start = match.index
   while (abbreviationCharacter.test(text.charAt(start - 1))) start--
-  return !sentenceAbbreviations.includes(text.slice(start, match.index).toLowerCase())
+  const word = text.slice(start, match.index)
+  return !initialism.test(word) && !sentenceAbbreviations.includes(word.toLowerCase())
 }
 
 /** The default splitting's sentence ends, in order: each after its mark or line break and the space after it. */
 function* defaultEnds(text: string): Generator<number> {
   for (const match of text.matchAll(sentenceEnd)) {
-    const end = match.index + match[0].length
-    if (endsSentence(text, match, end)) yield end
+    if (endsSentence(text, match)) yield match.index + match[0].length
   }
 }
 
@@ -127,8 +129,9 @@ function splitterEnds(text: string, splitter: SentenceSplitter): number[] {
 /**
  * Splits a passage of prose into its sentences, each with the space after it, so they spell the passage, never ending
  * one inside inline code (a backtick span, as `Prose` reads it), so `` `a.b` `` stays one sentence's. By default a
- * sentence ends at a line break, or after `.`, `!` or `?` and a space, except a period before a lowercase word (as in
- * "the U.S. team" or "etc. and") or after a known abbreviation ("e.g.", "i.e.", "vs.", "Dr.", "Mr.", "Mrs."). A
+ * sentence ends at a line break, or after `.`, `!` or `?` and a space, except after a dotted acronym or initialism
+ * ("e.g.", "i.e.", "U.S."), a single capital's initial ("J. Smith") or a known abbreviation ("etc.", "vs.", "Dr.",
+ * "Mr.", "Mrs."). A
  * `splitter` (`SentenceSplitter`) decides the boundaries instead, under the same code-span and spacing rules.
  */
 export function sentenceTokens(text: string, splitter?: SentenceSplitter): string[] {

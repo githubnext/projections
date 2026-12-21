@@ -82,10 +82,11 @@ helper module on `PYTHONPATH` and pipe in a request:
 `$env:PYTHONPATH = projections __python-path; Get-Content request.json | python tools/extract-flags.py`).
 
 In JavaScript or TypeScript, `@githubnext/projections-sdk/extractor` gives you
-the same helpers, and Projections injects it automatically for extractors run
-with `node`—so there's nothing to install here either. Its accessors use
-camelCase (`request.root`, `request.repositoryRoot`), and `result()` takes a
-single object. With the flags stored in JSON, which Node reads natively:
+the same helpers, and Projections provides its own copy for extractors run with
+`node` when the project has none installed—so there's nothing to install here
+either. Its accessors use camelCase (`request.root`, `request.repositoryRoot`),
+and `result()` takes a single object. With the flags stored in JSON, which Node
+reads natively:
 
 ```js
 // tools/extract-flags.mjs
@@ -104,12 +105,14 @@ result({
 })
 ```
 
-You only need to install `@githubnext/projections-sdk` as a development
-dependency if you want its TypeScript types. For an extractor that others extend
-with their own conventions, or that grows past one script, build it as a
-pipeline of named stages: see
-[write an extractor in TypeScript](write-an-extractor.md). To run the extractor
-by hand while debugging, preload the module the same way Projections does:
+Install `@githubnext/projections-sdk` as a development dependency to pin the
+version the extractor runs with and get its TypeScript types: an installed SDK
+always comes first. Until then, the extraction's limitations say it ran with the
+copy bundled with Projections. For an extractor that others extend with their
+own conventions, or that grows past one script, build it as a pipeline of named
+stages: see [write an extractor in TypeScript](write-an-extractor.md). To run
+the extractor by hand while debugging, preload the module the same way
+Projections does:
 `node --require "$(projections __node-require)" tools/extract-flags.mjs < request.json`.
 
 Under the hood, the request and extraction are plain JSON over stdin and stdout

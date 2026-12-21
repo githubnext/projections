@@ -180,14 +180,17 @@ when the command enables Node's permission model with `--permission`, grants
 read access to that directory; before Node 22.15 the hook also requires
 `--allow-worker`, otherwise the import resolves normally). The preload registers
 a resolve hook for a single specifier, `@githubnext/projections-sdk/extractor`,
-loading the module bundled with the runner ahead of any installed copy while
-leaving every other import untouched. Because ES modules don't search
-`NODE_PATH`, extractors in `.mjs`, `.js`, or `.ts` can import
-`{request, result}` without installing anything. Installing
-`@githubnext/projections-sdk` adds its TypeScript types and lets other runners
-such as `npx tsx` import it. Run `projections __node-require` to print the
-preload script's path when running an extractor by hand. Both the Python and
-Node modules share the same behavior and error messages, enforced by
+leaving every other import untouched. The SDK the extractor's project installed,
+the version its lockfile pins, always comes first; only when none resolves does
+the hook load the module bundled with the runner. Because ES modules don't
+search `NODE_PATH`, extractors in `.mjs`, `.js`, or `.ts` can then import
+`{request, result}` without installing anything, and the bundled module reports
+a warning that it ran, which the extraction's limitations keep, since the
+project didn't choose that version. Installing `@githubnext/projections-sdk`
+pins the version the extractor runs with, adds its TypeScript types and lets
+other runners such as `npx tsx` import it. Run `projections __node-require` to
+print the preload script's path when running an extractor by hand. Both the
+Python and Node modules share the same behavior and error messages, enforced by
 `packages/schemas/fixtures/sdk/protocol.json`. The
 [Go extractor SDK](../../packages/extractors/sdk-go/README.md), a Go module an
 extractor depends on rather than one the runner injects, runs the same cases.

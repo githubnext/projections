@@ -625,8 +625,10 @@ result(entities={"service:payments": {"kind": "service", "label": "Payments"}},
 ```
 
 **In JavaScript or TypeScript, don't either.** For an extractor it runs with
-`node`, Projections provides `@githubnext/projections-sdk/extractor` (nothing to
-install; install the `@githubnext/projections-sdk` package only for its types):
+`node`, Projections provides `@githubnext/projections-sdk/extractor` when the
+project has none installed (nothing to install; installing the
+`@githubnext/projections-sdk` package pins its version, which then comes first,
+and adds its types):
 the same `request`, with camelCase accessors (`request.root`,
 `request.checkout`, `request.inputs`, `request.files()`), and
 `result({entities, relationships})`, with `schema`, `metadata`, `volatile` and

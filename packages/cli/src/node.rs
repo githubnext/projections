@@ -3,8 +3,10 @@
 //! its extraction without handling the protocol's JSON. It is embedded in this executable and unpacked into the
 //! per-user cache on first use. ECMAScript modules don't search `NODE_PATH`, so for a custom extractor whose program
 //! is the bare name `node` the runner preloads `register.cjs` (`node --require`), whose resolve hook maps that one
-//! specifier to the module: `import {request, result} from '@githubnext/projections-sdk/extractor'` then works with
-//! nothing installed, from `.mjs`, `.js` and `.ts` alike.
+//! specifier to the module when nothing installed resolves it: `import {request, result} from
+//! '@githubnext/projections-sdk/extractor'` then works with nothing installed, from `.mjs`, `.js` and `.ts` alike. The
+//! SDK the extractor's project installed, the version its lockfile pins, always comes first; the bundled one, loaded
+//! through `fallback.mjs`, warns that it ran, so the extraction's limitations say so.
 
 use std::path::{Path, PathBuf};
 
@@ -18,6 +20,7 @@ pub const PRELOAD: &str = "register.cjs";
 
 const FILES: &[crate::cache::Entry] = &[
     ("extractor.mjs", include_bytes!("../node/extractor.mjs")),
+    ("fallback.mjs", include_bytes!("../node/fallback.mjs")),
     ("hooks.mjs", include_bytes!("../node/hooks.mjs")),
     ("register.cjs", include_bytes!("../node/register.cjs")),
 ];
@@ -148,10 +151,14 @@ mod tests {
                 .unwrap();
             let output = child.wait_with_output().unwrap();
             assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+            // With nothing installed, the bundled module ran, and its warning travels beside the extraction.
+            let written: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
             assert_eq!(
-                String::from_utf8(output.stdout).unwrap(),
-                r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"project:a","kind":"project","label":"x"}],"relationships":[]}"#
+                written["entities"],
+                serde_json::json!([{"id": "project:a", "kind": "project", "label": "x"}])
             );
+            let warning = written["warnings"][0]["message"].as_str().unwrap_or_default();
+            assert!(warning.contains("ran with the copy bundled with the Projections CLI"), "{written}");
             assert_eq!(
                 std::fs::read_dir(&directory).unwrap().count(),
                 FILES.len(),

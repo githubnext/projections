@@ -385,12 +385,14 @@ The prototype ([#1312](https://github.com/githubnext/projections/pull/1312))
 found three more requirements:
 
 - **The SDK is the runtime contract.** An extractor declares the SDK range it
-  needs, and core checks it, or provides that SDK. Today the runner preloads its
-  own copy of the TypeScript SDK's `/extractor` entry, stage primitives
-  included, for Node extractors, and resolves it ahead of the SDK the project
-  installed. So an extractor runs against the CLI's SDK rather than the version
-  its lockfile pins, and the two can differ
-  ([#1388](https://github.com/githubnext/projections/issues/1388)).
+  needs, and core checks it, or provides that SDK. The runner preloads its own
+  copy of the TypeScript SDK's `/extractor` entry, stage primitives included,
+  for Node extractors. It used to resolve that copy ahead of the SDK the project
+  installed, so an extractor ran against the CLI's SDK rather than the version
+  its lockfile pins
+  ([#1388](https://github.com/githubnext/projections/issues/1388)). Now the
+  project's installed SDK comes first, and the CLI's copy is only a fallback
+  when the project has none, which the extraction's limitations say.
 - **Extractors version on their own.** The versions gate holds every workspace
   in this repository at the CLI's version; an extractor published from it needs
   its own version, and the gate has to exempt it.

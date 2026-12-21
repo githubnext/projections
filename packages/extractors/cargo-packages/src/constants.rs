@@ -53,3 +53,6 @@ pub const RESOLVE: &str = "Cargo resolve includes target-specific dependency con
 pub const UNLOCKED: &str = "This revision has no Cargo.lock, so Cargo chose each version from the registry as it was at extraction time.";
 /// The limitation of an extraction in place by a Cargo that read a lockfile Git ignores.
 pub const APPROXIMATE: &str = "Approximate: this revision has no Cargo.lock, but Cargo older than 1.97 read the one Git ignores in the working tree, so versions follow it rather than the revision; Cargo 1.97 or later resolves without it.";
+
+/// What a failed `cargo metadata` says when the toolchain the project pins isn't installed.
+pub const TOOLCHAIN_ADVICE: &str = "cargo-dependencies uses an installed rustup toolchain and never installs one: install the toolchain the project pins with `rustup toolchain install`, and grant `RUSTUP_HOME` and `CARGO_HOME` in `execution.environment` when rustup isn't in your home directory";

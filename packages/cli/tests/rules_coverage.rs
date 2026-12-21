@@ -7,6 +7,8 @@
 //! does, adds the suites' counts and holds the sum to the comparator's gate.
 //! Without the variable it does nothing.
 
+mod support;
+
 use projections_cli::comparator_tests::{self, Context};
 use projections_rules_yaml::coverage;
 use serde_json::Value;

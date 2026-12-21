@@ -10,7 +10,7 @@ a team can encode its own gem conventions on top of it rather than fork it. The
 built-in is this crate's default composition:
 
 ```rust
-projections_extractor_bundler::extract(cx, projections_extractor_bundler::defaults())
+projections_extractor_bundler::extract(cx, projections_extractor_bundler::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_bundler::main(defaults().after(STAGE_GRAPH, [ownership()]))
+    projections_extractor_bundler::main(|options| defaults(options).after(STAGE_GRAPH, [ownership()]))
 }
 ```
 
@@ -60,13 +60,21 @@ A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the `subject` (`Subject::Lockfile` or `Subject::Gemspec`, with
 its path), the `lockfile` or `gemspec` read, the `gems` drawn, and the
 `entities`, `relationships` and `metadata`. `database.locked(id)` is the `Spec`
-and `Source` a locked gem's entity is drawn from. `defaults()` is, in order:
+and `Source` a locked gem's entity is drawn from. `defaults(options)` is, in
+order:
 
 | Stage                        | What it does                                                                                                               |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `bundler-dependencies/files` | Chooses the subject: `inputs.lockfile`, the default lockfile, or the gemspec of a gem that tracks none (`inputs.gemspec`). |
 | `bundler-dependencies/read`  | Reads the subject's lockfile or gemspec.                                                                                   |
 | `bundler-dependencies/graph` | Draws the project, each gem and what depends on what.                                                                      |
+
+Each stage has a factory that makes it: `files(gemspec, lockfile)`, `read()` and
+`graph()`. `defaults(options)` builds the pipeline from them, giving the files
+stage its part of `Options`, the gemspec (`gemspec`) and the lockfile
+(`lockfile`) the definition names, which `options(definition)` reads once from
+its inputs; no stage reads the inputs while it runs. The files stage checks and
+normalizes them as the inputs are.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -125,7 +133,7 @@ fn ownership() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_bundler::main(defaults().after(STAGE_GRAPH, [ownership()]))
+    projections_extractor_bundler::main(|options| defaults(options).after(STAGE_GRAPH, [ownership()]))
 }
 ```
 

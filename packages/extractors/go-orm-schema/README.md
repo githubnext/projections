@@ -146,7 +146,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_go_orm::main(defaults().after(STAGE_MODELS, [prefix]))
+    projections_extractor_go_orm::main(|options| defaults(options).after(STAGE_MODELS, [prefix]))
 }
 ```
 

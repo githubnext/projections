@@ -1,2 +1,8 @@
-parts: {}
-pending: [extractors/efcore-schema]
+parts:
+  extractors/efcore-schema:
+    library: [packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.EfCore]
+    entry: [packages/extractors/efcore-schema/src/lib.rs, packages/extractors/sdk-dotnet/cmd/efcore-schema/Program.cs]
+    runtime: packages/extractors/dotnet-support
+    composition: EfCoreSchema.Defaults()
+    conformance: packages/extractors/sdk-dotnet/test/GitHubNext.Projections.Extractors.EfCore.Tests/ExtendTests.cs
+pending: []

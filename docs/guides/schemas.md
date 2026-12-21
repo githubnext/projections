@@ -51,6 +51,11 @@ name their table and columns by label (`data.table`, `data.columns`), and
 `foreign-key` or `relation` relationships between tables can list their columns
 (`data.columns`, `data.principalColumns`).
 
+A `table`, `view` or `enum` can name the database namespace it's in with
+`data.namespace`: its schema, such as PostgreSQL's `billing`, or what the
+database calls it, such as a MySQL database. Omit it or set it to `null` for the
+default namespace, or when it isn't known.
+
 Domain schemas only type the `data` fields that viewers depend on; everything
 else in `data` is free-form. The engine validates every typed field and
 pinpoints any violation by path, such as `/entities/3/data/nullable`. Each
@@ -70,6 +75,19 @@ vocabulary's typed fields the same way it validates a domain schema, and
 renderers tailored to that vocabulary accept extractions declaring it. An
 `architecture/v0` extraction without any vocabulary remains valid with open
 `data`.
+
+A vocabulary can also declare the
+[label format](../contracts/extractions.md#label-formats) of a kind: whether
+every label of that kind is `code` or `text`. Its extractors then don't need to
+repeat `labelFormat` on each item. For example, `scenarios/v0` declares
+`scenario` labels `text` (scenario titles), and `infrastructure/v0` declares
+`resource` labels `code` (addresses such as `api[0]`). An item's own
+`labelFormat` or `labelParts` overrides its kind's format, and a label nothing
+declares is `code`. Vocabularies that apply to one schema never disagree on a
+kind's format. `kindLabelFormat(vocabularies, collection, kind)` from
+`@githubnext/projections-schemas` reads the table, and each vocabulary's
+[reference](../reference/schemas/README.md) lists its kinds' formats under
+“Label formats”.
 
 The machine-readable JSON Schema lives at
 [`packages/schemas/schemas/extraction/v0.json`](../../packages/schemas/schemas/extraction/v0.json)

@@ -10,7 +10,7 @@ team can encode its own dependency conventions on top of it rather than fork it.
 The built-in is this crate's default composition:
 
 ```rust
-projections_extractor_nuget::extract(cx, projections_extractor_nuget::defaults())
+projections_extractor_nuget::extract(cx, projections_extractor_nuget::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_nuget::main(defaults().before(STAGE_GRAPH, [shipped()]))
+    projections_extractor_nuget::main(|options| defaults(options).before(STAGE_GRAPH, [shipped()]))
 }
 ```
 
@@ -35,11 +35,17 @@ serde_json = "1"
 
 ## The core
 
-- `import(cx)` reads the assets files `inputs.assetsPaths` names, and
-  `restore(cx)` restores each project of the revision with the repository's
-  `dotnet` into a private folder (with trust), returning the projects it
-  `Restored` and the limitations naming those it skipped, with why. Both are
-  described in the [built-in's README](../nuget-dependencies/README.md).
+- `import(cx, paths)` reads the assets files `paths` names, and
+  `restore(cx, projects, dotnet)` restores each project of the revision (or
+  those `projects` names) with the repository's `dotnet` into a private folder
+  (with trust), returning the projects it `Restored` and the limitations naming
+  those it skipped, with why. Both check what they're given as
+  `inputs.assetsPaths`, `inputs.projects` and `inputs.dotnet` are checked, and
+  are described in the [built-in's README](../nuget-dependencies/README.md).
+- `options(definition)` reads the definition's inputs once into `Options`, whose
+  `Assets` is either `Import(paths)` or `Restore { projects, dotnet }`.
+  `requires_trust(inputs)` says whether they restore, so need `--trust`;
+  `extract` checks that before it reads them.
 - A `Project` is one project's assets: its `path` (what identifies it), the
   `file` its project references are relative to, the `source` its assets came
   from, and the `assets` as NuGet wrote them. `name()` checks they are a
@@ -59,13 +65,20 @@ serde_json = "1"
 A `Stage` is a named step over the `Dependencies` stages share: the extractor's
 context (`cx`), whether the assets were `restored`, the `projects`, the
 `skipped` projects' limitations, and the extraction's `entities`,
-`relationships` and `limitations`. `defaults()` is, in order:
+`relationships` and `limitations`. `defaults(options)` is, in order:
 
 | Stage                            | What it does                                                                                                                          |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `nuget-dependencies/assets`      | Imports `inputs.assetsPaths`, or restores each project (with trust) and keeps the limitations naming those it skipped.                |
 | `nuget-dependencies/graph`       | Draws each project, its target frameworks, the packages and project references each resolves, their dependencies and the direct ones. |
 | `nuget-dependencies/limitations` | `metadata.limitations`: how the assets were read, then each project the restore skipped, with why.                                    |
+
+Each stage has a factory that makes it: `assets(assets)`, `graph()` and
+`limitations()`. `defaults(options)` builds the pipeline from them, giving the
+assets stage the `Assets` of `Options`, which `options(definition)` reads once
+from the definition's inputs; no stage reads the inputs while it runs. The
+assets stage checks what it's given as the inputs are checked, before it reads
+or runs anything.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -117,7 +130,11 @@ fn owners() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_nuget::main(defaults().before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [owners()]))
+    projections_extractor_nuget::main(|options| {
+        defaults(options)
+            .before(STAGE_GRAPH, [shipped()])
+            .after(STAGE_GRAPH, [owners()])
+    })
 }
 ```
 

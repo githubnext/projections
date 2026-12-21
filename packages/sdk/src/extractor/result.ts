@@ -4,7 +4,8 @@ import type {Entity, Extraction, Relationship} from '@githubnext/projections-sch
 import {DEFAULT_SCHEMA, PROTOCOL_VERSION} from './constants/contract.generated.ts'
 import {article, described, isObject, quoted, say} from './messages.ts'
 import {withSubject} from './subject.ts'
-import {warnings} from './report.ts'
+import {extractionWritten, stdoutTaken, warnings, wroteExtraction} from './report.ts'
+import {writeAll} from './stdout.ts'
 
 export {DEFAULT_SCHEMA, PROTOCOL_VERSION} from './constants/contract.generated.ts'
 
@@ -75,12 +76,28 @@ export function sortedItems(entities: Items<Entity>, relationships: Items<Relati
     entities: listed(entities, 'entities') as unknown as Entity[],
     relationships: listed(relationships, 'relationships') as unknown as Relationship[],
   }
-  const seen = new Set<string>()
+  const seen = new Map<string, Entity | Relationship>()
   for (const item of [...sorted.entities, ...sorted.relationships]) {
-    if (seen.has(item.id)) throw new RangeError(say('duplicateId', {id: quoted(item.id)}))
-    seen.add(item.id)
+    const first = seen.get(item.id)
+    if (first !== undefined) {
+      throw new RangeError(say('duplicateId', {id: quoted(item.id), first: itemNamed(first), second: itemNamed(item)}))
+    }
+    seen.set(item.id, item)
   }
   return sorted
+}
+
+/**
+ * An item as a duplicate ID's message names it, as the Engine does: its label (a relationship without one, its
+ * endpoints), and where its first evidence is.
+ */
+function itemNamed(item: Entity | Relationship): string {
+  const name = item.label === undefined && 'from' in item ? `${quoted(item.from)} \u2192 ${quoted(item.to)}` : quoted(item.label)
+  // Evidence is the runner's to check: a malformed one names nothing, rather than failing here.
+  const evidence: unknown = Array.isArray(item.evidence) ? item.evidence[0] : undefined
+  if (!isObject(evidence) || typeof evidence.source !== 'string') return name
+  const line = isObject(evidence.location) ? evidence.location.line : undefined
+  return `${name} (${evidence.source}${typeof line === 'number' ? `:${line}` : ''})`
 }
 
 /**
@@ -125,7 +142,8 @@ let written = false
  * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
  */
 export function result(fields: ExtractionFields = {}): Extraction {
-  if (written) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
+  // Once by any copy of the SDK: stdout takes one document.
+  if (written || extractionWritten()) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
   const document = extraction(fields)
   const lists = new Set<unknown>([document.entities, document.relationships])
   // The warnings `warn()` reported travel beside the extraction; the runner takes them off before reading it.
@@ -142,7 +160,11 @@ export function result(fields: ExtractionFields = {}): Extraction {
     }
     return value
   })
-  process.stdout.write(text)
+  // A failure report holds stdout when an error ended the extractor first: stdout takes one document.
+  if (stdoutTaken()) return document
+  // Whole, before it returns: fail() or an uncaught error may end the process next.
+  writeAll(1, text)
   written = true
+  wroteExtraction()
   return document
 }

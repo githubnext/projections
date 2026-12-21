@@ -7,7 +7,7 @@ import {markOf, shownFields} from './of.js'
 import {inlineChange, transitionOnOneLine} from './transition.js'
 import {fieldKeyLines} from './field-key.js'
 import {cardTextMetrics, excerptBudget, excerptContext} from '../constants.js'
-import {methodLineExtra} from '../card-text.js'
+import {methodLineExtra} from '../card-method.js'
 import {pillRoomUnder} from './pill-line.js'
 
 /** A diff card's text as it is laid out, line by line: each line's baseline follows the one before. */

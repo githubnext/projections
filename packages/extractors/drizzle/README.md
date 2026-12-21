@@ -15,8 +15,8 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 
 ## Stages
 
-`defaults()` runs these stages in order. Each stage reads and updates the same
-`Database`.
+`defaults(options)` runs these stages in order. Each stage reads and updates the
+same `Database`.
 
 <!-- prettier-ignore -->
 | Stage | Result |
@@ -25,6 +25,13 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 | `STAGE_ROWS` | `dialect` and the DDL `rows` for the latest schema |
 | `STAGE_SCHEMA` | A typed `Schema` with tables, enums and views |
 | `STAGE_ENTITIES` | `database/v0` entities and relationships |
+
+Each stage has a factory that makes it: `files(out, config)`, `rows()`,
+`schema()` and `entities()`. `defaults(options)` builds the pipeline from them,
+giving the files stage its part of `Options`, the migrations folder (`out`) or
+the config file (`config`), which `options(definition)` reads once from the
+definition's inputs; no stage reads the inputs while it runs. The files stage
+checks them as the inputs' are.
 
 ## Extending
 
@@ -52,7 +59,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_drizzle::main(defaults().after(STAGE_ENTITIES, [soft_delete]))
+    projections_extractor_drizzle::main(|options| defaults(options).after(STAGE_ENTITIES, [soft_delete]))
 }
 ```
 

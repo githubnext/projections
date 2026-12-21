@@ -4,6 +4,8 @@ import {
   comparisonSides,
   maxArtifactComparatorBytes,
   maxArtifactProjections,
+  maxArtifactRuntimeBytes,
+  maxArtifactRuntimes,
   maxBuildOutputFiles,
   maxConfigurationFiles,
   maxDiagnosticCodeLength,
@@ -18,10 +20,12 @@ import {
   maxProducerLength,
   maxRecordedConfigurationGlobs,
   maxReleaseLength,
+  rendererArtifactVersion,
 } from '../constants.js'
 import Type, {type TSchema} from 'typebox'
 import {ComparisonSchema} from './comparison.js'
 import {DefinitionSchema, DeterminismClass, Identifier, RendererReference, ReproducibilityLevel} from './definition.js'
+import {artifactRenderers} from './artifact-renderers.js'
 import {ExtractionSchema} from './extraction.js'
 import {annotated, Closed, define, Dictionary} from './support.js'
 
@@ -432,7 +436,11 @@ function artifactProjection<E extends TSchema, V extends TSchema, C extends Reco
 export const ArtifactProjectionV0Schema = artifactProjection(ArtifactPath, ArtifactPath, {})
 
 /** A manifest of `version`, whose projection entries are `projection`: the producer, repository, run, subject and `trust`. */
-function artifactManifest<V extends 0 | 1 | 2, P extends TSchema, C extends Record<string, TSchema>>(version: V, projection: P, extra: C) {
+function artifactManifest<V extends 0 | 1 | 2 | 3, P extends TSchema, C extends Record<string, TSchema>>(
+  version: V,
+  projection: P,
+  extra: C,
+) {
   return Closed(
     {
       format: Type.Literal('projections.artifact'),
@@ -490,22 +498,51 @@ const comparatorPath = Type.String({
   description: 'Resolved repository-relative path, the key in comparators. Never used as an archive path.',
 })
 /** A version 2 extraction references its custom comparator by repository path. */
-export const ArtifactProjectionSchema = artifactProjection(ExtractionPath, VerificationPath, {comparator: Type.Optional(comparatorPath)})
+const ArtifactProjectionV2Schema = artifactProjection(ExtractionPath, VerificationPath, {comparator: Type.Optional(comparatorPath)})
+const project = Type.Optional(
+  Type.String({
+    maxLength: maxPathLength,
+    description: 'Nested project directory used in definition digests. Omitted at the repository root.',
+  }),
+)
+const comparators = Type.Array(
+  Closed({path: comparatorPath, sha256: ArtifactSha256, bytes: Type.Integer({minimum: 0, maximum: maxArtifactComparatorBytes})}),
+  {maxItems: maxArtifactProjections},
+)
 /** Version 2 stores one copy of each distinct comparator at comparators/<sha256>.yaml. */
+export const ArtifactManifestV2Schema = define(
+  artifact,
+  undefined,
+  artifactManifest(2, ArtifactProjectionV2Schema, {project, comparators}),
+  2,
+)
+
+const {rendererPath, ArtifactRendererSchema} = artifactRenderers(artifact, ArtifactSha256, DiagnosticSchema)
+/** A version 3 extraction references its custom comparator and its custom renderer by repository path. */
+export const ArtifactProjectionSchema = artifactProjection(ExtractionPath, VerificationPath, {
+  comparator: Type.Optional(comparatorPath),
+  renderer: Type.Optional(rendererPath),
+})
+/**
+ * Version 3 also stores one copy of each distinct renderer file, named by its SHA-256 (`renderers`, and the shared
+ * `runtimes` they were built against).
+ */
 export const ArtifactManifestSchema = define(
   artifact,
   undefined,
-  artifactManifest(2, ArtifactProjectionSchema, {
-    project: Type.Optional(
-      Type.String({
-        maxLength: maxPathLength,
-        description: 'Nested project directory used in definition digests. Omitted at the repository root.',
+  artifactManifest(rendererArtifactVersion, ArtifactProjectionSchema, {
+    project,
+    comparators,
+    runtimes: Type.Array(
+      Closed({
+        name: Type.Enum(['sdk', 'react']),
+        sha256: ArtifactSha256,
+        bytes: Type.Integer({minimum: 0, maximum: maxArtifactRuntimeBytes}),
+        sdk: Bounded(maxProducerLength),
       }),
+      {maxItems: maxArtifactRuntimes},
     ),
-    comparators: Type.Array(
-      Closed({path: comparatorPath, sha256: ArtifactSha256, bytes: Type.Integer({minimum: 0, maximum: maxArtifactComparatorBytes})}),
-      {maxItems: maxArtifactProjections},
-    ),
+    renderers: Type.Array(ArtifactRendererSchema, {maxItems: maxArtifactProjections}),
   }),
-  2,
+  rendererArtifactVersion,
 )

@@ -265,19 +265,31 @@ head's.
   (`renderer.json`'s `build`) runs repository code too, so it runs only with the
   same grant, and only in the working tree: another revision's built renderer
   isn't built locally, so the host draws that side with the built-in renderer
-  and says why (`rendererUnavailable`). Bundles referenced by a scenarios
+  and says why (`rendererUnavailable`). On a shared surface, the grant is the
+  repository's own instead: the pull request workflow draws a projection with
+  the custom renderer the **base branch's push run** packaged in its artifact
+  (version 3), only when that run's manifest records `trust: true`, and never
+  one from the pull request's run. The comment names the renderer that drew, and
+  the page's Renderer menu switches to the built-in one;
+  `custom-renderers: false` turns it off. Bundles referenced by a scenarios
   document follow [the scenarios rule](contracts/scenarios.md).
 
 Renderer iframes run with `sandbox="allow-scripts"` and a content security
 policy that grants no origin (not even the host's) and sets
 `connect-src 'none'`. That prevents a renderer from reading files, calling host
-APIs, or making network requests. Even so, browsers cannot stop a sandboxed
-frame from navigating itself, which means a malicious renderer could exfiltrate
-the data it receives inside a navigation URL. That is why renderer source
-remains a trust boundary. Without trust, hosts fall back to the built-in
-renderer for the extraction's schema (whichever renderer is named for or handles
-that schema family), or to their table and text views, along with a notice
-explaining why. Hosted views never load artifact-supplied renderers.
+APIs, or fetching anything. Hosts embed renderer frames from pages whose
+`frame-src` admits no remote origin, so a frame can't navigate itself to another
+site. Even so, a malicious renderer could exfiltrate the data it receives:
+browsers ship no directive that governs WebRTC, and WebKit opens `preconnect`
+connections
+([security, Layer 4](guides/security.md#layer-4-renderers-run-in-sandboxed-frames)).
+That is why renderer source remains a trust boundary. Without trust, hosts fall
+back to the built-in renderer for the extraction's schema (whichever renderer is
+named for or handles that schema family), or to their table and text views,
+along with a notice explaining why. Hosted views draw nothing from a pull
+request: only a repository's merged renderer, from the base branch's push run
+when it granted trust
+([security, Layer 6](guides/security.md#layer-6-nothing-from-a-pull-request-runs-in-a-hosted-view)).
 
 ## One implementation, native and browser
 

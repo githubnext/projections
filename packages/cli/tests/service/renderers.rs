@@ -66,7 +66,7 @@ async fn missing_source_and_incompatible_browser_assets_fail_before_startup() {
         executable: Some(env!("CARGO_BIN_EXE_projections").into()),
         explore: None,
         candidates: Vec::new(),
-        execution: Default::default(),
+        execution: crate::support::policy(),
     };
     assert!(service::Service::new(options()).await.is_err());
     assets(&root);

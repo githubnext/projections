@@ -10,7 +10,7 @@ encode its own schema conventions on top of it rather than fork it. The built-in
 is this crate's default composition:
 
 ```rust
-projections_extractor_active_record::extract(cx, projections_extractor_active_record::defaults())
+projections_extractor_active_record::extract(cx, projections_extractor_active_record::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_active_record::main(defaults().before(STAGE_SCHEMAS, [timescale()]))
+    projections_extractor_active_record::main(|options| defaults(options).before(STAGE_SCHEMAS, [timescale()]))
 }
 ```
 
@@ -52,7 +52,7 @@ serde_json = "1"
 - `extraction(sources)` draws the schemas as `database/v0` entities and
   relationships, and `extract_sources(files, inflections)` runs both on files in
   memory.
-- `schema_files(cx, files, definition)`, `inflections(...)`, `schema_file`,
+- `schema_files(cx, files, selected)`, `inflections(...)`, `schema_file`,
   `sql_format` and `is_sql` find an application's schema files and inflections
   as the built-in does.
 
@@ -66,53 +66,61 @@ key by Rails' defaults.
 
 A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the schema files' `sources`, the `inflections` (and the
-initializer they came from), the `dsl`, the `schemas` read, and the `entities`,
-`relationships` and more `metadata`. `defaults()` is, in order:
+initializer they came from), the `schemas` read, and the `entities`,
+`relationships` and more `metadata`. `defaults(options)` is, in order:
 
 | Stage                   | What it does                                                                                            |
 | ----------------------- | ------------------------------------------------------------------------------------------------------- |
 | `rails-schema/files`    | Finds the schema files (`inputs.schema`, `inputs.schemas`, or the application's) and its inflections.   |
-| `rails-schema/schemas`  | Reads each file's declarations, `db/schema.rb`'s with `Database::dsl`.                                  |
+| `rails-schema/schemas`  | Reads each file's declarations, `db/schema.rb`'s with the schema DSL it was made with.                  |
 | `rails-schema/entities` | Draws each table and view, its columns, keys and indexes, the foreign keys between them, and the enums. |
+
+Each stage has a factory that makes it: `files(schemas, inflections)`,
+`schemas(dsl)` and `entities()`. `defaults(options)` builds the pipeline from
+them, giving the files stage its part of `Options`, the schema files (`schemas`)
+and the inflections initializer (`inflections`) the definition names, which
+`options(definition)` reads once from its inputs, and the schemas stage Active
+Record's DSL (`Dsl::active_record()`); no stage reads the inputs while it runs.
+The files stage checks them as the inputs are. With `Options::snapshot`,
+`extract` reads the pre-exported schema instead.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
-fails, naming the stages it has. Define statements before `schemas`; change the
-schemas read (add the foreign keys your naming implies, say) after it, or the
-entities after `entities`. With `inputs.snapshot`, the extraction is the
-pre-exported schema and no stage runs.
+fails, naming the stages it has. Make the schemas stage with a DSL that defines
+your statements; change the schemas read (add the foreign keys your naming
+implies, say) after it, or the entities after `entities`. With
+`inputs.snapshot`, the extraction is the pre-exported schema and no stage runs.
 
 ## Extending
 
 A gem's statements in `db/schema.rb`, such as TimescaleDB's `create_hypertable`,
-are skipped by the built-in. This stage teaches the reader the statement, kept
-in the table's data, and a second adds the foreign key a team's naming implies
-but the database doesn't declare (`created_by_id` is the user who created the
-row):
+are skipped by the built-in. This DSL, Active Record's with the statement
+defined, makes the schemas stage that teaches the reader it, kept in the table's
+data, and a stage after it adds the foreign key a team's naming implies but the
+database doesn't declare (`created_by_id` is the user who created the row):
 
 ```rust
-use projections_extractor_active_record::{Declaration, ForeignKey, STAGE_SCHEMAS, Stage, defaults};
+use projections_extractor_active_record::{Declaration, Dsl, ForeignKey, STAGE_SCHEMAS, Stage, defaults, schemas};
 use serde_json::{Map, json};
 
-fn timescale() -> Stage {
-    Stage::new("timescale", |database| {
-        database.dsl.define(
-            "create_hypertable",
-            Declaration::new(|schema, statement| {
-                let call = statement.call;
-                let name = call.positional().next().and_then(|name| name.name()).map(str::to_owned);
-                let column = call.option("time_column").and_then(|column| column.name()).map(str::to_owned);
-                match (name.and_then(|name| schema.table_mut(&name)), column) {
-                    (Some(table), Some(column)) => {
-                        table.data.insert("hypertable".into(), json!({"timeColumn": column}));
-                    }
-                    _ => schema.skip(statement.expr.line, &statement.expr.text),
+fn timescale() -> Dsl {
+    let mut dsl = Dsl::active_record();
+    dsl.define(
+        "create_hypertable",
+        Declaration::new(|schema, statement| {
+            let call = statement.call;
+            let name = call.positional().next().and_then(|name| name.name()).map(str::to_owned);
+            let column = call.option("time_column").and_then(|column| column.name()).map(str::to_owned);
+            match (name.and_then(|name| schema.table_mut(&name)), column) {
+                (Some(table), Some(column)) => {
+                    table.data.insert("hypertable".into(), json!({"timeColumn": column}));
                 }
-                Ok(())
-            }),
-        );
-        Ok(())
-    })
+                _ => schema.skip(statement.expr.line, &statement.expr.text),
+            }
+            Ok(())
+        }),
+    );
+    dsl
 }
 
 fn authors() -> Stage {
@@ -146,9 +154,9 @@ fn authors() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_active_record::main(
-        defaults().before(STAGE_SCHEMAS, [timescale()]).after(STAGE_SCHEMAS, [authors()]),
-    )
+    projections_extractor_active_record::main(|options| {
+        defaults(options).replace(STAGE_SCHEMAS, schemas(timescale())).after(STAGE_SCHEMAS, [authors()])
+    })
 }
 ```
 

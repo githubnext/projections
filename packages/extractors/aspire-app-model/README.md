@@ -144,21 +144,19 @@ Teams wrap their infrastructure in integration packages of their own:
 `builder.AddAcmeBus("bus")` adds the team's message bus, and
 `builder.AddAcmeLedger("ledger")` its ledger database. The built-in names a
 resource's kind from its `Add*` method, so it draws these as plain `resource`s.
-Name your methods' kinds in a stage of your own before `evaluate`; a stage after
-it can change the resources read (`AppHost::resources`). The extension is a
-custom extractor: a small Rust program that runs the library's `main` with the
-default composition and your stage. Every resource keeps its ID and what the
-built-in reads of it:
+Name your methods' kinds in the `evaluate` stage you make; a stage after it can
+change the resources read (`AppHost::resources`). The extension is a custom
+extractor: a small Rust program that runs the library's `main` with the default
+composition, its evaluate stage made with your kinds. Every resource keeps its
+ID and what the built-in reads of it:
 
 ```rust
-use projections_extractor_aspire::{STAGE_EVALUATE, Stage, defaults};
+use projections_extractor_aspire::{Kinds, STAGE_EVALUATE, defaults, evaluate};
 
 fn main() -> std::process::ExitCode {
-    let integrations = Stage::new("integrations", |model| {
-        model.kinds.define("AddAcmeBus", "broker").define("AddAcmeLedger", "database-server");
-        Ok(())
-    });
-    projections_extractor_aspire::main(defaults().before(STAGE_EVALUATE, [integrations]))
+    let mut integrations = Kinds::aspire();
+    integrations.define("AddAcmeBus", "broker").define("AddAcmeLedger", "database-server");
+    projections_extractor_aspire::main(|options| defaults(options).replace(STAGE_EVALUATE, evaluate(integrations)))
 }
 ```
 

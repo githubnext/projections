@@ -3,7 +3,9 @@
 //! is the example the README's "Extending" section shows.
 
 use projections_extractor_sdk::{repository_files, testing};
-use projections_extractor_terraform_configuration::{Pipeline, SENSITIVE, STAGE_CONFIGURATION, Stage, defaults, extract, sensitive_name};
+use projections_extractor_terraform_configuration::{
+    Options, Pipeline, SENSITIVE, STAGE_CONFIGURATION, Stage, defaults, extract, sensitive_name,
+};
 use serde_json::{Map, Value, json};
 use std::fs;
 use std::rc::Rc;
@@ -46,17 +48,17 @@ fn dsn() -> Stage {
 }
 
 /// The convention on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().before(STAGE_CONFIGURATION, [dsn()])
+fn compose(options: &Options) -> Pipeline {
+    defaults(options).before(STAGE_CONFIGURATION, [dsn()])
 }
 
 /// The extraction `pipeline` make of a module whose configuration is `MAIN`.
-fn extraction(pipeline: Pipeline) -> Value {
+fn extraction(compose: impl FnOnce(&Options) -> Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("main.tf"), MAIN).unwrap();
     let definition = json!({"id": "modules", "extractor": "terraform-modules", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, compose)).unwrap()
 }
 
 /// The entities by ID.
@@ -71,8 +73,8 @@ fn entities(extraction: &Value) -> Map<String, Value> {
 
 #[test]
 fn a_teams_secret_names_compose_on_the_default() {
-    let built_in = extraction(defaults());
-    let extended = extraction(compose());
+    let built_in = extraction(defaults);
+    let extended = extraction(compose);
 
     // The built-in can't know a DSN holds a password: it copies all four. The convention replaces the three under
     // `*_dsn` names, and leaves the parameter's `value`, which its name doesn't cover.
@@ -109,7 +111,9 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "modules", "extractor": "terraform-modules", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, defaults().after("plan", [dsn()])).unwrap_err().to_string();
+    let error = extract(&cx, |options| defaults(options).after("plan", [dsn()]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage after `plan`")
             && error.contains("terraform-modules/files, terraform-modules/configuration, terraform-modules/graph"),
@@ -122,15 +126,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "modules", "extractor": "terraform-modules", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(
-        &cx,
-        defaults()
+    let error = extract(&cx, |options| {
+        defaults(options)
             .before(
                 "terraform-modules/files",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("plan", [dsn()]),
-    )
+            .after("plan", [dsn()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage after `plan`, which it doesn't have"), "{error}");
@@ -138,17 +141,17 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
-    let composition = || {
-        defaults()
+    let composition = |options: &Options| {
+        defaults(options)
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
-    let checked = format!("{:#}", composition().check().unwrap_err());
+    let checked = format!("{:#}", composition(&Options::default()).check().unwrap_err());
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "modules", "extractor": "terraform-modules", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, composition()).unwrap_err().to_string();
+    let error = extract(&cx, composition).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");

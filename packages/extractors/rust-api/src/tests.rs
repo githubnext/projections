@@ -4,7 +4,7 @@ use super::*;
 
 /// The built-in's composition.
 fn collect(cx: &Context) -> Result<Value> {
-    extract(cx, defaults())
+    extract(cx, defaults)
 }
 use projections_extractor_sdk::{Output, testing};
 use std::path::PathBuf;

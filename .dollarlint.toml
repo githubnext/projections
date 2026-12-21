@@ -38,6 +38,9 @@ exclude = [
   "packages/extractors/python-dependencies/tests/fixtures/**/pyproject.toml",
   "packages/extractors/python-public-api/tests/fixtures/**/pyproject.toml",
   "packages/renderers/graph/fixtures/python-workspace/**/pyproject.toml",
+  # The Python extractor SDK's own pyproject.toml, for the same reason: setuptools validates it as it builds the package
+  # (`pip install packages/cli/python`).
+  "packages/cli/python/pyproject.toml",
   # Composer packages as the php-public-api extractor tests read them. SchemaStore's catalog points composer.json at
   # getcomposer.org's schema, outside the allowed domains below; the extractor's tests parse them.
   "packages/extractors/php-public-api/tests/fixtures/**/composer.json",
@@ -77,10 +80,10 @@ exclude = [
   # with no published schema. `Facts::from_value` reads them into typed values, and django-schema's output test pins
   # them byte for byte.
   "packages/extractors/django-models/tests/fixtures/*.facts.json",
-  # The .NET helper's service facts, which the dotnet-services conformance test reads: the library's own format, with
-  # no published schema. `Facts::from_value` reads them into typed values, and dotnet-di's output test pins them byte
-  # for byte.
-  "packages/extractors/dotnet-services/tests/fixtures/*.facts.json",
+  # The .NET helper's service facts, which the DotnetServices library's conformance test reads: a facts document of
+  # the .NET extractors' private format, whose schemas live in the .NET SDK (docs/contracts/facts.md), and
+  # dotnet-di's output test pins it byte for byte.
+  "packages/extractors/sdk-dotnet/test/GitHubNext.Projections.Extractors.DotnetServices.Tests/fixtures/*.facts.json",
   # The bean model spring-di's helper writes for its fixture application, beside its extraction goldens: the
   # spring-beans library's `Model` has no published schema, and spring-di's output test reads it into `Model` and
   # checks that the default stages draw it as gradle.json byte for byte.
@@ -351,6 +354,10 @@ file = ".built-ins/*/*.yaml"
 schema = "./packages/schemas/internal/built-ins.json"
 
 [[schemas.associations]]
+file = ".built-ins/stages-pending.json"
+schema = "./packages/schemas/internal/stages-pending.json"
+
+[[schemas.associations]]
 file = ".silent-failures.yaml"
 schema = "./packages/schemas/internal/silent-failures.json"
 
@@ -437,6 +444,10 @@ schema = "./packages/schemas/internal/sdk-cases.json"
 
 [[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/preservation.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/failures.json"
 schema = "./packages/schemas/internal/sdk-cases.json"
 
 [[schemas.associations]]

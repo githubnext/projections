@@ -9,30 +9,33 @@
 //! Django's own `state_forwards` does. Content it can't read statically (SQL, Python code, custom field classes,
 //! operations it doesn't know) is recorded as opaque, never guessed.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] finds the apps and
-//! reads their migrations, [`STAGE_MIGRATIONS`] parses and orders them, [`STAGE_STATE`] replays their operations with
-//! [`Database::operations`], and [`STAGE_ENTITIES`] draws the tables. A team's conventions are stages of its own: an
-//! operation class of its own or another library's is an [`Operation`] it defines before [`STAGE_STATE`], which can
-//! replay the Django operations it stands for ([`Op::expand`]). [`main`] runs a composition as an extractor.
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory, the
+//! definition's inputs read once into [`Options`] ([`options`]): [`STAGE_FILES`] ([`files`]) finds the apps and reads
+//! their migrations, [`STAGE_MIGRATIONS`] ([`migrations_stage`]) parses and orders them, [`STAGE_STATE`]
+//! ([`state_stage`]) replays their operations with the [`Operations`] it's given, and [`STAGE_ENTITIES`] ([`entities`])
+//! draws the tables. A team's conventions are stages of its own, or the built-in's made with its own values: an
+//! operation class of its own or another library's is an [`Operation`] it defines in the operations it gives the state
+//! stage, which can replay the Django operations it stands for ([`Op::expand`]). [`main`] runs a composition as an
+//! extractor.
 //!
 //! ```no_run
-//! use projections_extractor_django::{Operation, STAGE_STATE, Stage, defaults};
+//! use projections_extractor_django::{Operation, Operations, STAGE_STATE, defaults, state_stage};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `CreateAuditTrigger('entry')` adds the `changed_by` column the trigger fills.
-//!     let audit = Stage::new("audit", |database| {
-//!         database.operations.define(
-//!             "shop.migrations.operations.CreateAuditTrigger",
-//!             Operation::new(|state, op| {
-//!                 let Some(model) = op.call.arg(0, "model_name").and_then(|model| model.as_str()) else {
-//!                     return Ok(());
-//!                 };
-//!                 op.expand(state, &format!("migrations.AddField({model:?}, 'changed_by', models.TextField(null=True))"))
-//!             }),
-//!         );
-//!         Ok(())
-//!     });
-//!     projections_extractor_django::main(defaults().before(STAGE_STATE, [audit]))
+//!     let mut operations = Operations::django();
+//!     operations.define(
+//!         "shop.migrations.operations.CreateAuditTrigger",
+//!         Operation::new(|state, op| {
+//!             let Some(model) = op.call.arg(0, "model_name").and_then(|model| model.as_str()) else {
+//!                 return Ok(());
+//!             };
+//!             op.expand(state, &format!("migrations.AddField({model:?}, 'changed_by', models.TextField(null=True))"))
+//!         }),
+//!     );
+//!     projections_extractor_django::main(|options| {
+//!         defaults(options).replace(STAGE_STATE, state_stage(options.swappable.clone(), operations))
+//!     })
 //! }
 //! ```
 
@@ -40,6 +43,7 @@ mod build;
 mod fields;
 mod lists;
 pub mod migrations;
+mod options;
 mod pipeline;
 pub mod python;
 mod state;
@@ -47,12 +51,16 @@ mod swappable;
 
 pub use fields::Backend;
 pub use migrations::{App, Dependency, Migration};
-pub use pipeline::{Databases, Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_MIGRATIONS, STAGE_STATE, Stage, defaults};
+pub use options::{DEFAULT_USER_MODEL, Options, Swappable, options};
+pub use pipeline::{
+    Databases, Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_MIGRATIONS, STAGE_STATE, Stage, defaults, entities, files, migrations_stage,
+    state_stage,
+};
 pub use python::{Call, Expr};
 pub use state::{Field, Item, Model, Op, Opaque, Operation, Operations, Origin, State};
 
-use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{Context, database_extraction, glob, object, strings, text};
+use anyhow::{Result, bail};
+use projections_extractor_sdk::{Context, database_extraction, glob, strings, text};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -94,6 +102,7 @@ impl Globs {
     }
 }
 
+/// The globs an input names: a glob, or a list of them.
 pub fn patterns(value: &Value, label: &str) -> Result<Vec<String>> {
     match value {
         Value::String(_) => Ok(vec![text(value, label)?.to_owned()]),
@@ -166,82 +175,6 @@ pub fn app_labels(files: &[String], read: impl Fn(&str) -> Option<String>) -> Ve
     labels.into_iter().collect()
 }
 
-/// The user model when `inputs.userModel` doesn't name one: Django's own.
-const DEFAULT_USER_MODEL: &str = "auth.User";
-
-/// What the inputs leave to a static reading: the backend whose column types are shown, the user model and other
-/// swappable models, and the Django field classes custom field classes stand for.
-pub struct Options {
-    pub backend: Backend,
-    pub user_model: String,
-    pub swappable: BTreeMap<String, String>,
-    pub fields: BTreeMap<String, &'static str>,
-}
-
-impl Default for Options {
-    fn default() -> Self {
-        Options {
-            backend: Backend::Postgresql,
-            user_model: DEFAULT_USER_MODEL.to_owned(),
-            swappable: BTreeMap::new(),
-            fields: BTreeMap::new(),
-        }
-    }
-}
-
-impl Options {
-    /// The options `inputs` give.
-    pub fn read(inputs: &Value) -> Result<Self> {
-        let backend = match inputs.get("backend") {
-            Some(value) => Backend::parse(text(value, "inputs.backend")?)?,
-            None => Backend::Postgresql,
-        };
-        let model = |value: &Value, label: &str| -> Result<String> {
-            let model = text(value, label)?;
-            ensure!(
-                model
-                    .split_once('.')
-                    .is_some_and(|(app, name)| !app.is_empty() && !name.is_empty() && !name.contains('.')),
-                "{label} must name a model as app_label.ModelName, not {model}"
-            );
-            Ok(model.to_owned())
-        };
-        let user_model = match inputs.get("userModel") {
-            Some(value) => model(value, "inputs.userModel")?,
-            None => DEFAULT_USER_MODEL.to_owned(),
-        };
-        let mut swappable = BTreeMap::new();
-        if let Some(value) = inputs.get("swappable") {
-            for (setting, value) in object(value, "inputs.swappable")? {
-                swappable.insert(setting.clone(), model(value, &format!("inputs.swappable.{setting}"))?);
-            }
-        }
-        let mut fields = BTreeMap::new();
-        if let Some(value) = inputs.get("fields") {
-            for (class, value) in object(value, "inputs.fields")? {
-                let django = text(value, &format!("inputs.fields.{class}"))?;
-                let known = fields::known(django)
-                    .with_context(|| format!("inputs.fields.{class} must be a Django field class, such as ForeignKey, not {django}"))?;
-                fields.insert(class.clone(), known);
-            }
-        }
-        Ok(Options {
-            backend,
-            user_model,
-            swappable,
-            fields,
-        })
-    }
-
-    /// The model the swappable `setting` names: `AUTH_USER_MODEL`'s is `user_model` unless `swappable` names another.
-    pub fn swappable(&self, setting: &str) -> Option<String> {
-        match setting {
-            "AUTH_USER_MODEL" => self.swappable.get(setting).cloned().or_else(|| Some(self.user_model.clone())),
-            _ => self.swappable.get(setting).cloned(),
-        }
-    }
-}
-
 /// One app to read: its label and directory, and its migration modules as
 /// paths and contents.
 pub struct AppSource {
@@ -259,17 +192,13 @@ const LIMITATIONS: [&str; 6] = [
     "An automatic many-to-many table's key has the class of its model's automatic key.",
 ];
 
-/// What stages share: the revision they read, the options its inputs give, its apps and their migrations, the
-/// operations they are replayed with, the state they build, and the entities, relationships and metadata drawn.
+/// What stages share: the revision they read, its apps and their migrations, the state they build, and the entities,
+/// relationships and metadata drawn, with the backend and user model they were drawn with.
 pub struct Database<'c> {
-    /// The extractor's context: the revision's files and the definition's inputs.
+    /// The extractor's context: the revision's files.
     pub cx: &'c Context,
-    /// The options `inputs` give, by [`STAGE_FILES`].
-    pub options: Options,
     /// The apps read, each with its migration modules, by [`STAGE_FILES`].
     pub apps: Vec<AppSource>,
-    /// The operations migrations are replayed with: Django's, unless a stage changes them.
-    pub operations: Operations,
     /// The migrations, in the order they apply, by [`STAGE_MIGRATIONS`].
     pub migrations: Vec<Migration>,
     /// What the migrations build, by [`STAGE_STATE`].
@@ -289,6 +218,10 @@ pub struct Database<'c> {
     /// More metadata of the extraction, beside its framework, backend, apps, extensions, external models, opaque
     /// content and limitations.
     pub metadata: Map<String, Value>,
+    /// The backend whose column types were drawn, by [`STAGE_ENTITIES`]: the extraction's `metadata.backend`.
+    pub backend: Backend,
+    /// The user model the keys to it were drawn to, by [`STAGE_ENTITIES`]: the extraction's `metadata.userModel`.
+    pub user_model: String,
 }
 
 impl<'c> Database<'c> {
@@ -296,9 +229,7 @@ impl<'c> Database<'c> {
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
-            options: Options::default(),
             apps: vec![],
-            operations: Operations::django(),
             migrations: vec![],
             state: State::default(),
             latest: BTreeMap::new(),
@@ -308,23 +239,18 @@ impl<'c> Database<'c> {
             external: vec![],
             notes: vec![],
             metadata: Map::new(),
+            backend: Backend::Postgresql,
+            user_model: DEFAULT_USER_MODEL.to_owned(),
         }
     }
 
-    /// The files stage: the options `inputs` give, and the apps `inputs.apps` selects (every app by default) but those
-    /// `inputs.exclude` leaves out, each with its label and its migration modules.
-    pub fn read_files(&mut self) -> Result<()> {
+    /// The files stage: the apps the globs `apps` select (every app without them) but those `exclude` leaves out
+    /// ([`DEFAULT_EXCLUDE`] without it), each with its label and its migration modules ([`Options::apps`],
+    /// [`Options::exclude`], checked as their inputs are).
+    pub fn read_files(&mut self, apps: Option<&[String]>, exclude: Option<&[String]>) -> Result<()> {
         let cx = self.cx;
-        let inputs = &cx.definition()["inputs"];
-        self.options = Options::read(inputs)?;
-        let include = match inputs.get("apps") {
-            Some(value) => Some(Globs::new(&patterns(value, "inputs.apps")?)?),
-            None => None,
-        };
-        let exclude = match inputs.get("exclude") {
-            Some(value) => Globs::new(&patterns(value, "inputs.exclude")?)?,
-            None => Globs::new(&DEFAULT_EXCLUDE.map(str::to_owned))?,
-        };
+        let include = apps.map(|patterns| options::globs(patterns, "inputs.apps")).transpose()?;
+        let exclude = options::exclusions(exclude)?;
         let files = cx.files()?;
         let kept: Vec<(String, Vec<String>)> = discover(files)
             .into_iter()
@@ -353,11 +279,12 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The migrations stage: each app's migrations parsed, their operations with every name resolved, in the order
-    /// their dependencies apply them. Two apps with one label fail.
-    pub fn read_migrations(&mut self) -> Result<()> {
-        let options = &self.options;
-        let swappable = |setting: &str| options.swappable(setting);
+    /// The migrations stage: each app's migrations parsed, their operations with every name resolved (a swappable
+    /// setting's model by `swappable`, checked as its inputs are), in the order their dependencies apply them. Two apps
+    /// with one label fail.
+    pub fn read_migrations(&mut self, swappable: &Swappable) -> Result<()> {
+        options::check_swappable(swappable)?;
+        let swappable = |setting: &str| swappable.model(setting);
         let mut labels: BTreeMap<&str, &str> = BTreeMap::new();
         for app in &self.apps {
             if let Some(other) = labels.insert(&app.label, &app.directory) {
@@ -386,27 +313,33 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The state stage: each migration's operations replayed, in order, with [`Database::operations`].
-    pub fn replay(&mut self) -> Result<()> {
-        let options = &self.options;
-        let swappable = |setting: &str| options.swappable(setting);
+    /// The state stage: each migration's operations replayed, in order, with `operations` (Django's, or a team's), a
+    /// swappable setting's model by `swappable`, checked as its inputs are.
+    pub fn replay(&mut self, swappable: &Swappable, operations: &Operations) -> Result<()> {
+        options::check_swappable(swappable)?;
+        let swappable = |setting: &str| swappable.model(setting);
         for migration in &self.migrations {
-            self.state.apply(migration, &swappable, &self.operations)?;
+            self.state.apply(migration, &swappable, operations)?;
             self.latest.insert(migration.app.clone(), migration.name.clone());
         }
         self.notes.append(&mut self.state.notes);
         Ok(())
     }
 
-    /// The entities stage: each table, its columns, keys, indexes and constraints, and the keys between them, with the
-    /// column types of `inputs.backend`.
-    pub fn draw(&mut self) -> Result<()> {
-        let options = &self.options;
-        let swappable = |setting: &str| options.swappable(setting);
+    /// The entities stage: each table, its columns, keys, indexes and constraints, and the keys between them, with
+    /// `backend`'s column types, a swappable setting's model by `swappable`, and the Django field class each custom field
+    /// class in `fields` stands for ([`Options::backend`], [`Options::swappable`], [`Options::fields`], checked as their
+    /// inputs are). [`Database::backend`] and [`Database::user_model`] record what they were drawn with.
+    pub fn draw(&mut self, backend: Backend, swappable: &Swappable, fields: &BTreeMap<String, String>) -> Result<()> {
+        options::check_swappable(swappable)?;
+        let fields = options::fields_of(fields)?;
+        self.backend = backend;
+        self.user_model.clone_from(&swappable.user_model);
+        let model = |setting: &str| swappable.model(setting);
         let settings = build::Settings {
-            backend: options.backend,
-            fields: &options.fields,
-            swappable: &swappable,
+            backend,
+            fields: &fields,
+            swappable: &model,
         };
         let built = build::extraction(&self.state, &settings)?;
         self.entities.extend(built.entities);
@@ -437,8 +370,8 @@ impl<'c> Database<'c> {
         let mut metadata = self.metadata;
         metadata.insert("framework".into(), json!("django"));
         metadata.insert("authority".into(), json!("Django migrations, replayed by Projections"));
-        metadata.insert("backend".into(), json!(self.options.backend.as_str()));
-        metadata.insert("userModel".into(), json!(self.options.user_model));
+        metadata.insert("backend".into(), json!(self.backend.as_str()));
+        metadata.insert("userModel".into(), json!(self.user_model));
         metadata.insert(
             "apps".into(),
             json!(
@@ -479,8 +412,10 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -489,10 +424,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     database.extraction()
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

@@ -62,8 +62,17 @@ only the permissions it needs:
    extractions with
    `projections compare --before-extraction … --after-extraction …`, using the
    newer of the two CLI releases that produced them, and draws each changed
-   projection light and dark, in the browser's sandbox, with the built-in
-   renderer for its schema. Only its first step gets the token.
+   projection light and dark, in the browser's sandbox. It draws with the
+   repository's custom renderer as the base branch's push run packaged it in its
+   artifact, when that run had `trust: true`, and with the built-in renderer for
+   the schema otherwise; the comment names the renderer that drew ("Drawn by
+   this repository's renderer, Service map, as merged at `abc1234`"), and says
+   when the pull request changes or adds a renderer, which draws once it's
+   merged. Nothing from the pull request's run draws, a fork's included, and
+   `custom-renderers: false` always draws with the built-in renderers. A CLI
+   release from before custom renderers in pull requests, which compare uses
+   when no newer release projected either side, draws with the built-in renderer
+   too, and the comment says so. Only its first step gets the token.
 2. **comment** (`pull-requests: write`, `actions: read` to read the compared
    run, and `contents: read` to load the workflow's own actions) creates or
    updates the one sticky comment, linking the comparison artifact, or deletes
@@ -110,9 +119,9 @@ of the base branch, when there is one, always comes first.
 
 **Interactive viewers.** With `html: true` (an input of the workflow and of the
 compare command), compare also exports each projection the pull request changes
-as a self-contained HTML viewer, `<id>.html`, drawn with the same built-in
-renderer as the images and needing no server or network. It uploads them
-together as the `<comparison-artifact-name>-html` artifact (the workflow's is
+as a self-contained HTML viewer, `<id>.html`, drawn with the same renderer as
+the images and needing no server or network. It uploads them together as the
+`<comparison-artifact-name>-html` artifact (the workflow's is
 `projections-comparison-<run ID>-html`; an unarchived artifact holds a single
 file, so they're in one archive), and lists them in its `html` output. The
 workflow's comment links that artifact (**Open the viewers**); arranging the
@@ -125,11 +134,11 @@ the CLI it installed, for later steps of its job.
 **Animated comparisons.** With `apng: true` (an input of the workflow and of the
 compare command), compare also records each projection the pull request changes
 as the viewer plays it, from before to after and back, as a looping animated
-PNG, light and dark (`<id>.<theme>.animated.png`), with the same built-in
-renderer, sandbox and `max-width` as the still images. They go where the stills
-go: into the comparison directory and artifact, listed in `comparison.json`
-(each projection's `animations`, `[{theme, path, sha256}]`, like its `images`)
-and in `snapshots.json` (marked `animated: true`), so the
+PNG, light and dark (`<id>.<theme>.animated.png`), with the same renderer,
+sandbox and `max-width` as the still images. They go where the stills go: into
+the comparison directory and artifact, listed in `comparison.json` (each
+projection's `animations`, `[{theme, path, sha256}]`, like its `images`) and in
+`snapshots.json` (marked `animated: true`), so the
 [images step](#images-in-the-comment) commits them beside the stills and its
 `images` output maps their names to their URLs. The comment shows the animation
 in place of the still image, with a **Still image** link under it: one image a

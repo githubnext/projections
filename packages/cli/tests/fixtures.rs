@@ -1,3 +1,4 @@
+mod support;
 use projections_cli::fixtures::{load, renderer_manifest, resolve, validate};
 use serde_json::{Value, json};
 use std::fs;

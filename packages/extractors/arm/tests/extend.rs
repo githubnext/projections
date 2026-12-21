@@ -2,7 +2,9 @@
 //! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! examples the README's "Extending" section shows.
 
-use projections_extractor_arm::{Pipeline, SENSITIVE, STAGE_REFERENCES, STAGE_RESOURCES, Stage, defaults, extract, lookup};
+use projections_extractor_arm::{
+    Options, Pipeline, SENSITIVE, STAGE_REFERENCES, STAGE_RESOURCES, Secrets, Stage, back_references, defaults, extract, lookup, resources,
+};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -14,11 +16,10 @@ const VAULT: &str =
     "/subscriptions/4f6c2b1e-9a3d-4c57-8e21-6b0d9f3a7c45/resourcegroups/rg-shop-prod/providers/microsoft.keyvault/vaults/kv-shop-prod";
 
 /// The team's secret naming: a property whose name has `pepper` in it holds the pepper its passwords are hashed with.
-fn peppers() -> Stage {
-    Stage::new("peppers", |database| {
-        database.secrets.words.push("pepper".into());
-        Ok(())
-    })
+fn peppers() -> Secrets {
+    let mut secrets = Secrets::default();
+    secrets.words.push("pepper".into());
+    secrets
 }
 
 /// The team's convention: a resource's `keyVault` tag names the vault it reads its secrets from, which its properties
@@ -38,9 +39,12 @@ fn vaults() -> Stage {
     })
 }
 
-/// The conventions on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().before(STAGE_RESOURCES, [peppers()]).after(STAGE_REFERENCES, [vaults()])
+/// The conventions on top of the built-in: its resources stage made with the team's secret naming, and a stage after
+/// the references stage.
+fn compose(options: &Options) -> Pipeline {
+    defaults(options)
+        .replace(STAGE_RESOURCES, resources(peppers(), back_references()))
+        .after(STAGE_REFERENCES, [vaults()])
 }
 
 /// The head fixture's what-if result, with the VM tagged with its vault and a pepper.
@@ -56,7 +60,7 @@ fn what_if() -> Value {
 }
 
 /// The extraction `pipeline` make of the result, with the head fixture's compiled template.
-fn extraction(pipeline: Pipeline) -> Value {
+fn extraction(compose: impl FnOnce(&Options) -> Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("what-if.json"), what_if().to_string()).unwrap();
     let template = Path::new(env!("CARGO_MANIFEST_DIR")).join("../azure-what-if/tests/fixtures/head/main.json");
@@ -64,7 +68,7 @@ fn extraction(pipeline: Pipeline) -> Value {
     let definition = json!({"id": "azure", "extractor": "azure-what-if",
         "inputs": {"whatIfJsonPath": "what-if.json", "templateJsonPath": "main.json"}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, compose)).unwrap()
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
@@ -86,8 +90,8 @@ fn reference<'a>(extraction: &'a Value, from: &str, to: &str) -> Option<&'a Valu
 
 #[test]
 fn a_teams_secret_naming_and_vault_tags_compose_on_the_default() {
-    let built_in = extraction(defaults());
-    let extended = extraction(compose());
+    let built_in = extraction(defaults);
+    let extended = extraction(compose);
 
     // The built-in can't know the team's names: it shows the pepper and draws no reference from the tag.
     assert_eq!(entity(&built_in, VM)["data"]["values"]["tags"]["hashPepper"], "salt-and-pepper");
@@ -119,7 +123,9 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "azure", "extractor": "azure-what-if", "inputs": {"whatIfJsonPath": "what-if.json"}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, defaults().after("graph", [vaults()])).unwrap_err().to_string();
+    let error = extract(&cx, |options| defaults(options).after("graph", [vaults()]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage after `graph`") && error.contains("azure-what-if/what-if, azure-what-if/resources, azure-what-if/containment, azure-what-if/references, azure-what-if/dependencies"),
         "{error}"
@@ -131,15 +137,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "azure", "extractor": "azure-what-if", "inputs": {"whatIfJsonPath": "what-if.json"}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(
-        &cx,
-        defaults()
+    let error = extract(&cx, |options| {
+        defaults(options)
             .before(
                 "azure-what-if/what-if",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("graph", [vaults()]),
-    )
+            .after("graph", [vaults()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage after `graph`, which it doesn't have"), "{error}");
@@ -147,17 +152,17 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
-    let composition = || {
-        defaults()
+    let composition = |options: &Options| {
+        defaults(options)
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
-    let checked = format!("{:#}", composition().check().unwrap_err());
+    let checked = format!("{:#}", composition(&Options::default()).check().unwrap_err());
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "azure", "extractor": "azure-what-if", "inputs": {"whatIfJsonPath": "what-if.json"}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, composition()).unwrap_err().to_string();
+    let error = extract(&cx, composition).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");

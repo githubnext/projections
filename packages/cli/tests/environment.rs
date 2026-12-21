@@ -3,6 +3,8 @@
 
 #![cfg(unix)]
 
+mod support;
+
 use projections_cli::{environment, runtime::Runner, workspaces::Strategy};
 use serde_json::{Value, json};
 use std::{
@@ -92,7 +94,7 @@ impl Repository {
     }
 
     fn runner(&self, trust: bool) -> Runner {
-        Runner::new(self.path().into(), trust)
+        crate::support::runner(self.path().into(), trust)
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_cache_base(self.cache.path())
             .with_variables(BTreeMap::from([(
@@ -215,7 +217,7 @@ fn without_trust_a_workspace_extracts_without_its_prepare_steps_and_says_so() {
     fs::write(path.join("README.md"), "later").unwrap();
     commit(path);
     let runner = |trust: bool| {
-        Runner::new(path.into(), trust)
+        crate::support::runner(path.into(), trust)
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_cache_base(cache.path())
             .with_workspace(Some(Strategy::Worktree))
@@ -303,7 +305,7 @@ fn cargo_proposal() -> Value {
 /// Sweeps `projections` over the last commits of the repository at `root` (its two changes), with the cargo proposal
 /// as a trial, in worktree workspaces cached in `cache`: the rows and the cells.
 fn sweep_proposal(root: &Path, cache: &Path, trust: bool, projections: &[&str]) -> (Vec<Value>, Vec<Value>) {
-    let runner = Runner::new(root.into(), trust)
+    let runner = crate::support::runner(root.into(), trust)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_base(cache)
         .with_workspace(Some(Strategy::Worktree))
@@ -425,7 +427,7 @@ fn a_clean_head_whose_working_tree_is_prepared_is_read_in_place() {
         path,
         &["worktree", "add", "--quiet", "--detach", &worktree.to_string_lossy(), "HEAD"],
     );
-    let document = Runner::new(worktree.clone(), true)
+    let document = crate::support::runner(worktree.clone(), true)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_base(repository.cache.path())
         .with_workspace(Some(Strategy::Worktree))
@@ -475,7 +477,7 @@ fn a_proposal_runs_the_working_trees_prepare_steps_on_commits_that_predate_them(
     let records = tempfile::tempdir().unwrap();
     let ran = records.path().join("ran");
     let [first, second, _] = proposal_repository(root.path(), &ran, &records.path().join("probed"));
-    let runner = Runner::new(root.path().into(), true)
+    let runner = crate::support::runner(root.path().into(), true)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_base(cache.path())
         .with_workspace(Some(Strategy::Worktree))
@@ -497,20 +499,6 @@ fn a_proposal_runs_the_working_trees_prepare_steps_on_commits_that_predate_them(
     assert!(ran.exists());
     let document = runner.show_by_default("cargo", &first, None).unwrap().0;
     assert_eq!(document["provenance"]["execution"]["prepared"][0]["id"], "metadata");
-    // So does the upstream extraction of a proposal that composes one, which runs as `composed.crates`.
-    let request = records.path().join("request.json");
-    let composed = json!({"id":"composed","renderer":"graph","extractor":{
-        "command":["/bin/sh","-c",format!("cat > '{}'; printf '%s' '{EXTRACTION}'", request.display())],"access":"files",
-        "upstream":{"crates":{"extractor":"cargo-dependencies","inputs":{"metadataPath":"cargo-metadata.json"}}}}});
-    // In fresh workspaces, which hold nothing an earlier step made.
-    let fresh = tempfile::tempdir().unwrap();
-    let runner = runner
-        .with_cache_base(fresh.path())
-        .with_trials(vec![cargo_proposal(), composed])
-        .unwrap();
-    runner.show_by_default("composed", &first, None).unwrap();
-    let request: Value = serde_json::from_slice(&fs::read(&request).unwrap()).unwrap();
-    assert_eq!(request["upstream"]["crates"]["entities"].as_array().unwrap().len(), 2, "{request}");
 }
 
 #[test]
@@ -635,45 +623,6 @@ fn a_definition_runs_only_the_prepare_steps_it_needs() {
             .any(|limitation| limitation.as_str().unwrap().contains("access: files")),
         "{limitations:?}"
     );
-    // An upstream built-in that reads a checkout runs the steps the definition names: none, so the broken one doesn't
-    // fail it; and every one when it names none.
-    probe["extractor"]["upstream"] = json!({"crates": {"extractor": "cargo-dependencies"}});
-    probe["execution"]["prepare"] = json!([]);
-    define(&probe);
-    show(true).unwrap();
-    probe["execution"] = json!({"environment": ["PROBE"]});
-    define(&probe);
-    let error = format!("{:#}", show(true).unwrap_err());
-    assert!(error.contains("Prepare step broken"), "{error}");
-}
-
-#[test]
-fn a_command_built_on_an_approximate_upstream_is_approximate_and_never_reused() {
-    // No environment: an upstream that reads a checkout borrows the working tree's dependencies, whose lockfile now
-    // differs from the commit's, so it is approximate.
-    let repository = Repository::new(INSTALL, false);
-    let path = repository.path();
-    let mut probe: Value = serde_json::from_slice(&fs::read(path.join(".projections/probe.json")).unwrap()).unwrap();
-    probe["extractor"]["access"] = json!("files");
-    probe["extractor"]["upstream"] = json!({"crates": {"extractor": "cargo-dependencies"}});
-    fs::write(path.join(".projections/probe.json"), serde_json::to_vec(&probe).unwrap()).unwrap();
-    let first = commit(path);
-    fs::write(path.join("src.txt"), "second").unwrap();
-    commit(path);
-    // Cargo's lockfile: a package-lock.json can't pin what `cargo-dependencies` reads.
-    fs::write(path.join("Cargo.lock"), "# changed").unwrap();
-    let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
-    let document = runner.show("probe", &first, None).unwrap();
-    assert_eq!(document["provenance"]["execution"]["fidelity"], "approximate", "{document}");
-    let limitations = document["provenance"]["limitations"].to_string();
-    assert!(
-        limitations.contains("an upstream extraction it builds on is approximate"),
-        "{limitations}"
-    );
-    // Not reused: the command runs again.
-    fs::remove_file(repository.requests.path().join("request.json")).unwrap();
-    runner.show("probe", &first, None).unwrap();
-    assert!(repository.requests.path().join("request.json").is_file());
 }
 
 #[test]
@@ -1022,7 +971,7 @@ printf '%s' '{EXTRACTION}'"#
     fs::write(repository.path().join("src.txt"), "second").unwrap();
     commit(repository.path());
     let run = || {
-        Command::new(env!("CARGO_BIN_EXE_projections"))
+        crate::support::projections()
             .args(["show", &first, "-p", "orphan", "--trust", "--json", "--workspace", "worktree"])
             .current_dir(repository.path())
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -1590,7 +1539,7 @@ fn yarn_repository(yarn: Option<&str>) -> (tempfile::TempDir, tempfile::TempDir)
 
 /// Runs the CLI in `root` with only `bin` on `PATH`: its stdout and stderr.
 fn run_with(root: &Path, bin: &Path, cache: &Path, args: &[&str]) -> (String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args(args)
         .current_dir(root)
         .env("PATH", bin)

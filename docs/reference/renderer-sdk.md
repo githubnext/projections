@@ -124,7 +124,7 @@ are rounded to hundredths of a pixel.
 | `annotation` | `annotation: (id: string) => void` | Reports that the person activated the annotation marker on an item (capability `annotations`); call `select(id)` first. |
 | `aspect` | `aspect: (ratio: number) => void` | Reports the shape (width / height) of the content the renderer fits to its stage, over the whole transition, so a host can arrange held panes for the larger fitted scale. Clamped to `rendererLimits.aspect`. |
 | `channel` | `readonly channel: string` | The frame's channel nonce, from the URL fragment. |
-| `declareOptions` | `declareOptions: (controls: Array<RendererControl>) => void` | Replaces the controls the host draws for this renderer (initially those in `capabilities.controls`). Throws if a declaration is invalid. |
+| `declareOptions` | `declareOptions: (controls: ReadonlyArray<RendererControl>) => void` | Replaces the controls the host draws for this renderer (initially those in `capabilities.controls`). Throws if a declaration is invalid. |
 | `details` | `details: (details: RendererDetails) => void` | Gives the host the renderer's own presentation of a selected item (`RendererDetails`), which it shows in its details of the item instead of its raw data. Send it for the selection whenever the selection, the document or the options change what it says; no sections says the renderer has nothing of its own for the item. Text is cut to its limits and items past what fits one message dropped (`fittingDetails`). Hosts before it ignore it. |
 | `dispose` | `dispose: () => void` | Stops listening for host messages. |
 | `drawn` | `drawn: (size: DrawnSize) => void` | Tells the host how much the renderer draws now (`DrawnSize`): what it lays out after its folds and the Changes scope, and how much of that is drawn as a change. Required: call it for every document before acknowledging its first paint (`rendered`), and again whenever it changes; a picture that draws nothing says `{items: 0, changes: 0}`. Counts are rounded to whole numbers, none negative, with no more `changes` than `items`. Opened on an item (`RendererFocus.id`), say whether the picture draws it (`focused`). |
@@ -136,10 +136,10 @@ are rounded to hundredths of a pixel.
 | `open` | `open: (path: string, line?: number) => void` | Asks the host to open a repository file; the host decides whether to navigate. |
 | `rendered` | `rendered: (progress: number, init?: InitPayload) => void` | Acknowledges that the frame for `progress` has been painted. Pass the `init` payload it painted when the acknowledgement is deferred (after a paint, say), so that a paint of a document the host has since replaced isn't taken for the new one; without it, the latest `init` is assumed. To a host that reads it (`paintSize`), it reports the size the frame was last painted at, and acknowledges again once a resize is painted (see `acknowledgeResizes`). |
 | `requestDocument` | `requestDocument: (name: string) => Promise<string>` | Asks the host for the document of the built-in renderer `name` (for example `graph`), to run in a frame nested in this one (`embedRenderer` does both). Resolves with its `index.html` text, as the host runs it; rejects with the host's reason when it supplies none (an unknown or custom renderer, or a host without documents), or after `rendererLimits.documentTimeoutMs` without an answer. Repeated requests for one name share one answer. |
-| `scope` | `scope: (context: Array<string>) => void` | Tells the host which unchanged items the renderer draws in the Changes scope beyond the comparison's own (the context it adds to place the changes), so the host doesn't count them as hidden; an empty list says it adds none. The host lists them in its own views of the scope, but the `filter`'s `scope` it sends stays the comparison's. Empty IDs are dropped, and the list is cut to what fits one message (`rendererLimits.filterIds` and `messageBytes`). |
+| `scope` | `scope: (context: ReadonlyArray<string>) => void` | Tells the host which unchanged items the renderer draws in the Changes scope beyond the comparison's own (the context it adds to place the changes), so the host doesn't count them as hidden; an empty list says it adds none. The host lists them in its own views of the scope, but the `filter`'s `scope` it sends stays the comparison's. Empty IDs are dropped, and the list is cut to what fits one message (`rendererLimits.filterIds` and `messageBytes`). |
 | `select` | `select: (id: null \| string, path?: string) => void` | Reports the renderer's selection, or `null` when it clears it. `path`, an RFC 6901 pointer such as `/data/owner`, selects a property of the item (capability `properties`); it is ignored with a `null` ID and throws if invalid. |
 | `setControl` | `setControl: (id: string, value: ControlValue) => void` | Sets a declared control's value from the renderer's own content, as the person changed it there (a sortable column header, say). The host applies it as if they had set it in its settings and answers with `options`; it ignores a value the control doesn't accept. |
-| `steps` | `steps: (ends: Array<number>, slots?: number) => void` | Declares progress values at which the host may hold during playback, and optionally how many step slots the presentation spans (`timelineSlots`), for the host's default pace. |
+| `steps` | `steps: (ends: ReadonlyArray<number>, slots?: number) => void` | Declares progress values at which the host may hold during playback, and optionally how many step slots the presentation spans (`timelineSlots`), for the host's default pace. |
 | `subscribe` | `subscribe: (listener: (message: HostMessage) => void) => () => void` | Observes every valid host message after the handlers run. Returns a function that stops observing. |
 | `summary` | `summary: (summary: RendererSummary) => void` | Gives the host the words for its summary bar: a figure per extraction kind in the renderer's vocabulary (`SummaryItem`), in display order; an empty list returns the bar to the host's own words. Throws when the summary is invalid. |
 | `viewport` | `viewport: (position: ScrollPosition) => void` | Reports that the person scrolled a container (capability `scrollSync`). |
@@ -473,7 +473,7 @@ An alignment step with its item: one both sequences keep or `before` alone has (
 ### `alignedItems`
 
 ```ts
-alignedItems<T>(before: Array<T>, after: Array<T>, steps: Array<AlignStep>): Array<AlignedItem<T>>
+alignedItems<T>(before: ReadonlyArray<T>, after: ReadonlyArray<T>, steps: ReadonlyArray<AlignStep>): Array<AlignedItem<T>>
 ```
 
 An alignment's steps with their items (`AlignedItem`), for a caller that reads the items rather than their indices.
@@ -522,7 +522,7 @@ How `alignSequences` searches: its limits, which of several shortest alignments 
 ### `alignSequences`
 
 ```ts
-alignSequences<T>(before: Array<T>, after: Array<T>, key?: (item: T) => string, options?: AlignOptions): Alignment
+alignSequences<T>(before: ReadonlyArray<T>, after: ReadonlyArray<T>, key?: (item: T) => string, options?: AlignOptions): Alignment
 ```
 
 Aligns two sequences: the items both keep, in order, and the ones only `before` or only `after` has, by index, in
@@ -560,7 +560,7 @@ A basis value as the extraction records it: named parts.
 ### `changeContext`
 
 ```ts
-changeContext(rows: Array<ScopeRow>, revisions: { after: ContainmentSource; before: ContainmentSource }, changes?: Iterable<string>): ChangesScope
+changeContext(rows: ReadonlyArray<ScopeRow>, revisions: { after: ContainmentSource; before: ContainmentSource }, changes?: Iterable<string>): ChangesScope
 ```
 
 The context of a comparison's changes: each change's own (`Change.context`, the Engine's core context and what
@@ -595,7 +595,7 @@ relationship's label drawn over the cards.
 ### `changedValueOf`
 
 ```ts
-changedValueOf(ids: Array<string>): { "data-projections-changed-value": string }
+changedValueOf(ids: ReadonlyArray<string>): { "data-projections-changed-value": string }
 ```
 
 Marks an element that shows the change of the items `ids` names, wherever it is drawn (see `changedValueAttribute`).
@@ -654,7 +654,7 @@ Which code-statistics count to show: lines of code, comment lines, blank lines, 
 ### `codeStatisticsMeasures`
 
 ```ts
-codeStatisticsMeasures: Array<{ id: CodeStatisticsMeasure; label: string; unit: string }>
+codeStatisticsMeasures: ReadonlyArray<{ id: CodeStatisticsMeasure; label: string; unit: string }>
 ```
 
 Every measure with its display label and the unit its rows carry, in menu order.
@@ -685,7 +685,7 @@ Which files a count covers: every file, files the extractor classified as tests,
 ### `codeStatisticsScopes`
 
 ```ts
-codeStatisticsScopes: Array<{ id: CodeStatisticsScope; label: string }>
+codeStatisticsScopes: ReadonlyArray<{ id: CodeStatisticsScope; label: string }>
 ```
 
 Every scope with its display label, in menu order.
@@ -693,7 +693,7 @@ Every scope with its display label, in menu order.
 ### `compileTimeline`
 
 ```ts
-compileTimeline<T>(steps: Array<T>, options?: { lead?: (step: T) => boolean; tail?: (step: T) => boolean }): Array<T & { hold: number; lead: number; radius: number; slots: number; tail: number; time: number }>
+compileTimeline<T>(steps: ReadonlyArray<T>, options?: { lead?: (step: T) => boolean; tail?: (step: T) => boolean }): Array<T & { hold: number; lead: number; radius: number; slots: number; tail: number; time: number }>
 ```
 
 Turns ordered steps into windows on [0, 1], separated by holds. Comparisons
@@ -829,12 +829,12 @@ by the comparison. This is presentation state, not a protocol document.
 | `previousId` | `previousId?: string` | The `before` item's ID when `renamed`, for showing what it was called. |
 | `renamed` | `renamed?: boolean` | True when the item kept its identity under another ID (a `declared`, `split` or `merge` correspondence). |
 | `status` | `status: ChangeStatus` | The comparison's status for the item; `unchanged` for items it doesn't mention and in a snapshot. |
-| `varied` | `varied?: Array<Varied>` | The comparison's `change.varied`: volatile values that differ between the two sides, each within its tolerance or beyond it. An `unchanged` row with `varied` varied only within tolerance and is presented as unchanged; a `modified` one with a value beyond tolerance carries the volatile marker (`variedBeyond`). |
+| `varied` | `varied?: ReadonlyArray<Varied>` | The comparison's `change.varied`: volatile values that differ between the two sides, each within its tolerance or beyond it. An `unchanged` row with `varied` varied only within tolerance and is presented as unchanged; a `modified` one with a value beyond tolerance carries the volatile marker (`variedBeyond`). |
 
 ### `entityLabels`
 
 ```ts
-entityLabels(...extractions: Array<Pick<Extraction, "entities"> | undefined>): (id: string) => string | undefined
+entityLabels(...extractions: ReadonlyArray<Pick<Extraction, "entities"> | undefined>): (id: string) => string | undefined
 ```
 
 Looks up entity labels in extractions, the first that has the entity winning (for example after, then before).
@@ -869,7 +869,7 @@ How `createFrame` times a comparison.
 | Member | Signature | Description |
 |---|---|---|
 | `direction` | `direction?: -1 \| 1` | The direction of travel this transition presents, from a `DirectionLatch` (default 1). It matters only for a comparison with explicit `reverseSteps`. |
-| `schedule` | `schedule?: Array<ScheduledStep>` | A schedule to time the frame by; defaults to `scheduleSteps(changes, direction)`. |
+| `schedule` | `schedule?: ReadonlyArray<ScheduledStep>` | A schedule to time the frame by; defaults to `scheduleSteps(changes, direction)`. |
 
 ### `generatedLabel`
 
@@ -895,7 +895,7 @@ One generated value of an item: its concrete pointer, and its basis's.
 ### `generatedPaths`
 
 ```ts
-generatedPaths(extraction: { readonly volatile?: Array<{ basis?: string; collection?: string; generated?: boolean; kinds?: Array<string>; path: string }> | undefined }, item: undefined | { readonly [key: string]: unknown; readonly kind?: string }, collection?: "entities" | "relationships"): Array<GeneratedPath>
+generatedPaths(extraction: { readonly volatile?: ReadonlyArray<{ basis?: string; collection?: string; generated?: boolean; kinds?: ReadonlyArray<string>; path: string }> | undefined }, item: undefined | { readonly [key: string]: unknown; readonly kind?: string }, collection?: "entities" | "relationships"): Array<GeneratedPath>
 ```
 
 An item's generated values, from the extraction's `volatile` declarations: each concrete pointer (under `/data/`)
@@ -1027,10 +1027,20 @@ isScopeChange(row: Pick<ScopeRow, "correspondence" | "status">): boolean
 
 Whether a row is one of a comparison's changes: its status, or its identity (a rename, split or merge), changed.
 
+### `keptShare`
+
+```ts
+keptShare(before: string, after: string): number
+```
+
+The share of the longer passage's words that both keep, in order (their longest common subsequence of words): 1 for
+the same words, 0 when they share none or either has none. Spaces and punctuation don't count. Passages too far
+apart to compare within `alignSequences`' default limits keep only the words they start and end with.
+
 ### `keyed`
 
 ```ts
-keyed<T>(items: Array<T>, keyOf: (item: T) => string): Array<[string, T]>
+keyed<T>(items: ReadonlyArray<T>, keyOf: (item: T) => string): Array<[string, T]>
 ```
 
 Each item with a React key: its occurrence among the items with the same `keyOf`, then that (`1:a`, `1:b`, `2:a`).
@@ -1064,6 +1074,72 @@ kindNoteAttribute: "data-projections-kind-note"
 ```
 
 Marks the note after a card's kind label (`Inferred`, `Replace`), in the kind's parent element (see `kindAttribute`).
+
+### `LabelledItem`
+
+```ts
+interface LabelledItem
+```
+
+What `labelRuns` reads of an item: its kind and label, how it declares the label's format, and its endpoints.
+
+| Member | Signature | Description |
+|---|---|---|
+| `from` | `from?: string \| undefined` | A relationship's endpoints: an item with both is a relationship, whose kinds a vocabulary declares apart. |
+| `kind` | `kind: string` | The item's kind, whose label format a declared vocabulary may give. |
+| `label` | `label?: string \| undefined` | The label; absent or empty, it has no runs. |
+| `labelFormat` | `labelFormat?: "code" \| "text" \| undefined` | What the whole label is, when the item declares it. |
+| `labelParts` | `labelParts?: ReadonlyArray<LabelPart> \| undefined` | The label as runs, when the item declares them; they take precedence over `labelFormat`. |
+| `to` | `to?: string \| undefined` | A relationship's target, with `from`. |
+
+### `labelRun`
+
+```ts
+labelRun(format: "code" | "text"): Record<string, string>
+```
+
+The attribute a label run's element carries (`labelRunAttribute`), with its format.
+
+### `LabelRun`
+
+```ts
+interface LabelRun
+```
+
+One run of a label in one format: `code` is set in the code font, `text` in the UI font.
+
+| Member | Signature | Description |
+|---|---|---|
+| `format` | `format: "code" \| "text"` | What the run is, which decides its font. |
+| `text` | `text: string` | The run's text: the runs of a label, in order, join to it. |
+
+### `labelRunAttribute`
+
+```ts
+labelRunAttribute: "data-projections-label-run"
+```
+
+Marks the element that draws one run of an item's label (`labelRuns`), with the run's declared format, `code` or
+`text`. The `code-font` check judges each run on its own, never joined with its neighbours: a run declared text that
+holds code, or one set as code that reads as words, is a mistake in the declaration or the drawing.
+
+### `labelRuns`
+
+```ts
+labelRuns(item: LabelledItem, source?: LabelSource): Array<LabelRun>
+```
+
+An item's label as runs of code and text, in order, normalised (`normalizedRuns`): its `labelParts` when it declares
+them, else the whole label in `wholeLabelFormat`. An empty or absent label has no runs. The runs always join to the
+label: parts that don't (the engine rejects them) give way to the whole label.
+
+### `LabelSource`
+
+```ts
+type LabelSource = { vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; }
+```
+
+What `labelRuns` reads of the extraction an item comes from: the vocabularies it declares.
 
 ### `Line`
 
@@ -1162,6 +1238,14 @@ The words for a comparison without changes (`noChangesWords`).
 | `heading` | `heading: string` | `No workflow changes`, or without a noun `No changes tracked by “CI”`. |
 | `sentence` | `sentence: string` | The heading and the detail as one line, for text: `No workflow changes. Both revisions present the same items.` |
 
+### `normalizedRuns`
+
+```ts
+normalizedRuns(runs: ReadonlyArray<LabelRun>): Array<LabelRun>
+```
+
+Runs with no empty text, and neighbours in one format joined into one run.
+
 ### `openingFloorPx`
 
 ```ts
@@ -1178,6 +1262,85 @@ shows everything, however small. The kit's `useStageZoom` applies it and the
 built-in `opens-fitted` check verifies it. Added on 2026-11-10, the day
 always fitting was adopted, after fitting drew the largest graphs' text at
 2-6 px.
+
+### `ownViewChange`
+
+```ts
+ownViewChange: { "data-projections-own-view-change": "" }
+```
+
+Spread onto the root of a subtree that moves itself across a view change (`ownViewChangeAttribute`).
+
+### `ownViewChangeAttribute`
+
+```ts
+ownViewChangeAttribute: "data-projections-own-view-change"
+```
+
+Marks the root of a subtree that moves itself across a view change, such as a canvas laid out by the renderer: the
+kit's page glide carries the element only as far as the block it sits in moves, and leaves its own move, and what is
+inside it, to the renderer. Spread `ownViewChange` onto it.
+
+### `passageDiff`
+
+```ts
+passageDiff(before: string, after: string, options?: PassageDiffOptions): PassageDiffResult
+```
+
+Two versions of a passage of prose compared sentence by sentence (`sentenceTokens`, with `sentenceSplitter` when
+given, aligned by `alignSequences`):
+each run of changed sentences whole, with `context` unchanged sentences on each side of it, in hunks; the unchanged
+sentences between and around them counted rather than drawn. Runs whose context would meet share a hunk, so no count
+is ever 0. Sentences compare without the space after them, so a sentence that only moved to the passage's end is the
+same sentence. A change keeping under `rewriteShare` of the longer side's words is a rewrite (`PassagePart`).
+
+### `PassageDiffOptions`
+
+```ts
+interface PassageDiffOptions
+```
+
+How a passage diff reads: how much context it draws, and where a change becomes a rewrite.
+
+| Member | Signature | Description |
+|---|---|---|
+| `context` | `context?: number` | Unchanged sentences drawn on each side of a change, for context. Defaults to `passageContextSentences`. |
+| `rewriteShare` | `rewriteShare?: number` | The share of the longer side's words a change must keep (`keptShare`) to read word by word; below it, it is a rewrite. Defaults to `passageRewriteShare`. |
+| `sentenceSplitter` | `sentenceSplitter?: SentenceSplitter` | Splits each passage into sentences in place of `sentenceTokens`' own rules (a `SentenceSplitter`, such as your own import of `parse-english`). Code spans and the space after a sentence keep the SDK's rules either way. |
+
+### `PassageDiffResult`
+
+```ts
+interface PassageDiffResult
+```
+
+Two versions of a passage compared sentence by sentence (`passageDiff`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `hunks` | `hunks: Array<PassageHunk>` | The changed stretches, in order; none when no sentence changed. |
+| `later` | `later: number` | How many unchanged sentences come after the last hunk, not drawn: every sentence, when none changed. |
+
+### `PassageHunk`
+
+```ts
+interface PassageHunk
+```
+
+A stretch of a passage diff that is drawn: changes, with the unchanged sentences around them for context.
+
+| Member | Signature | Description |
+|---|---|---|
+| `earlier` | `earlier: number` | How many unchanged sentences come between the previous hunk (or the passage's start) and this one, not drawn. |
+| `parts` | `parts: Array<PassagePart>` | The hunk in reading order: its context and any unchanged sentences between its changes, and its changes. |
+
+### `PassagePart`
+
+```ts
+type PassagePart = { after: string; before: string; op: "changed"; rewrite: boolean } | { after: string; before: string; op: "same" }
+```
+
+One part of a passage diff's hunk: unchanged sentences drawn for context, or a change.
 
 ### `phaseProgress`
 
@@ -1341,7 +1504,7 @@ own label.
 ### `presentOrder`
 
 ```ts
-presentOrder(rows: { entities: Array<{ after?: undefined | { id: string }; before?: undefined | { id: string }; id: string; status: string }>; relationships: Array<{ after?: undefined | { id: string }; before?: undefined | { id: string }; id: string; status: string }> }, comparison: Comparison): PresentedOrder
+presentOrder(rows: { entities: ReadonlyArray<{ after?: undefined | { id: string }; before?: undefined | { id: string }; id: string; status: string }>; relationships: ReadonlyArray<{ after?: undefined | { id: string }; before?: undefined | { id: string }; id: string; status: string }> }, comparison: Comparison): PresentedOrder
 ```
 
 Resolves a comparison's steps (and explicit `reverseSteps`) from change IDs
@@ -1445,7 +1608,7 @@ Where a bar sits on a zero-anchored track, as fractions of the track's length fr
 ### `quantityShares`
 
 ```ts
-quantityShares(values: Array<number | undefined>): Array<number> | undefined
+quantityShares(values: ReadonlyArray<number | undefined>): Array<number> | undefined
 ```
 
 Each value's share of their total, summing to 1, for share charts; all zeros when every value is 0. `undefined`
@@ -1482,7 +1645,7 @@ an expression (`name in (api, web)`) is not prose.
 ### `regenerated`
 
 ```ts
-regenerated(change: { status?: string | undefined; varied?: Array<Varied> | undefined }): boolean
+regenerated(change: { status?: string | undefined; varied?: ReadonlyArray<Varied> | undefined }): boolean
 ```
 
 Whether a change only regenerated generated values from the same inputs: `unchanged`, with a generated `varied`
@@ -1514,7 +1677,7 @@ label, then its own `label` when it has one, for example "api → serde (depends
 ### `removalsFirst`
 
 ```ts
-removalsFirst(steps: Array<AlignStep>): Array<AlignStep>
+removalsFirst(steps: ReadonlyArray<AlignStep>): Array<AlignStep>
 ```
 
 Steps with each run of changes (the steps between two `same` ones) reordered to its removals, then its additions:
@@ -1543,18 +1706,26 @@ A change row's context: the rows that give it context, and the comparator rules 
 |---|---|---|
 | `derived` | `derived: boolean` | Whether it was derived from the comparison's structure because the comparison carries no context at all (one saved before comparisons had context). |
 | `rows` | `rows: Array<string>` | The row IDs of its context, in the order found. |
-| `rules` | `rules: Array<string>` | The comparator `context` rules that added to it (`ChangeContext.rules`). |
+| `rules` | `rules: ReadonlyArray<string>` | The comparator `context` rules that added to it (`ChangeContext.rules`). |
 
 ### `rowContexts`
 
 ```ts
-rowContexts(rows: Array<ScopeRow>, revisions: { after: ContainmentSource; before: ContainmentSource }): (row: ScopeRow) => RowContext
+rowContexts(rows: ReadonlyArray<ScopeRow>, revisions: { after: ContainmentSource; before: ContainmentSource }): (row: ScopeRow) => RowContext
 ```
 
 The context of each change row of a comparison: the comparison's own (`Change.context`), none for a row it gives
 none, or, for a comparison saved without any context, the structural derivation the Engine's core context makes (a
 changed relationship's endpoints, and the items containing a changed or context entity, `isContainment`, with the
 containment relationships between them). Returns a function from a row to its context.
+
+### `runsFormat`
+
+```ts
+runsFormat(runs: ReadonlyArray<LabelRun>): "code" | "mixed" | "text"
+```
+
+The one format every run has, or `mixed` when they differ; `code` for no runs, as an undeclared label is.
 
 ### `ScheduledStep`
 
@@ -1591,7 +1762,7 @@ to leave is emphasized and read before it goes.
 ### `scheduleSteps`
 
 ```ts
-scheduleSteps<S extends PresentedStep = PresentedStep>(order: { reverse: "explicit" | "mirror"; reverseSteps?: Array<S> | undefined; steps: Array<S> }, direction?: -1 | 1): Array<S & { hold: number; lead: number; radius: number; tail: number; time: number; travel: -1 | 1 }>
+scheduleSteps<S extends PresentedStep = PresentedStep>(order: { reverse: "explicit" | "mirror"; reverseSteps?: ReadonlyArray<S> | undefined; steps: ReadonlyArray<S> }, direction?: -1 | 1): Array<S & { hold: number; lead: number; radius: number; tail: number; time: number; travel: -1 | 1 }>
 ```
 
 The steps placed on the progress axis, in ascending time. Playing forward,
@@ -1613,8 +1784,8 @@ A row as `changeContext` reads it: a host row, or a presented change (`scopeRows
 
 | Member | Signature | Description |
 |---|---|---|
-| `after` | `after: Array<string>` | The row's item IDs in the after extraction. |
-| `before` | `before: Array<string>` | The row's item IDs in the before extraction. |
+| `after` | `after: ReadonlyArray<string>` | The row's item IDs in the after extraction. |
+| `before` | `before: ReadonlyArray<string>` | The row's item IDs in the before extraction. |
 | `collection` | `collection: "entities" \| "relationships"` | Whether the row is an entity or a relationship. |
 | `context` | `context?: ChangeContext \| undefined` | The comparison's context for the change (`Change.context`); absent for a comparison saved without it. |
 | `correspondence` | `correspondence?: Correspondence \| undefined` | How the comparison matched the row's items; anything but `exact` is an identity change. |
@@ -1628,6 +1799,61 @@ scopeRows(presented: Pick<PresentedChanges, "entities" | "relationships">): Arra
 ```
 
 A presented comparison's rows (`presentComparison`) as `changeContext` reads them.
+
+### `SentenceSplitter`
+
+```ts
+type SentenceSplitter = (text: string) => Iterable<number>
+```
+
+Splits a passage into sentences in place of `sentenceTokens`' own rules (`parse-english`, `Intl.Segmenter` or any
+splitter of your own): given the passage, it returns the offsets where one sentence ends and the next starts, as
+string indices (UTF-16 code units), from 0 to the passage's length. The ends of the passage (0 and its length), and
+any offset in the space it starts with, mean nothing, so a list of sentence starts or of sentence ends both work as
+they are, and order and repeats don't matter.
+
+The splitter marks boundaries rather than returning pieces, so the sentences always spell the passage exactly,
+whitespace included. The SDK then keeps its own rules: a boundary in a run of space moves past it, so each sentence
+keeps the space after it, and a boundary inside inline code (a backtick span, as `Prose` reads it) is dropped, so a
+splitter needn't know about code spans. Line breaks end a sentence only where the splitter says so. An offset that
+isn't a whole number from 0 to the passage's length breaks the contract, and `sentenceTokens` throws a `RangeError`
+naming it rather than drawing a passage cut wrongly. Pass the same function each time (one declared once, at module
+level), so `PassageDiff` doesn't compare its passages again on every render.
+
+With `parse-english` (a dependency of your renderer, not the SDK's), each sentence's end offset is a boundary:
+
+```ts
+import {ParseEnglish} from 'parse-english'
+import type {SentenceSplitter} from '@githubnext/projections-sdk/renderer'
+
+const english = new ParseEnglish()
+
+export const englishSentences: SentenceSplitter = function* (text) {
+  for (const paragraph of english.parse(text).children) {
+    if (paragraph.type !== 'ParagraphNode') continue
+    for (const sentence of paragraph.children) {
+      const end = sentence.position?.end.offset
+      if (sentence.type === 'SentenceNode' && end !== undefined) yield end
+    }
+  }
+}
+```
+
+Then `<PassageDiff before={was} after={now} sentenceSplitter={englishSentences} />`. With `Intl.Segmenter`, each
+segment's start is one: `` text => Array.from(segmenter.segment(text), segment => segment.index) ``.
+
+### `sentenceTokens`
+
+```ts
+sentenceTokens(text: string, splitter?: SentenceSplitter): Array<string>
+```
+
+Splits a passage of prose into its sentences, each with the space after it, so they spell the passage, never ending
+one inside inline code (a backtick span, as `Prose` reads it), so `` `a.b` `` stays one sentence's. By default a
+sentence ends at a line break, or after `.`, `!` or `?` and a space, except after a dotted acronym or initialism
+("e.g.", "i.e.", "U.S."), a single capital's initial ("J. Smith") or a known abbreviation ("etc.", "vs.", "Dr.",
+"Mr.", "Mrs."). A
+`splitter` (`SentenceSplitter`) decides the boundaries instead, under the same code-span and spacing rules.
 
 ### `sharedUnit`
 
@@ -1648,7 +1874,7 @@ Whether a side's subject is absent: `before` or `after` of a comparison, or (`un
 ### `snapshotChanges`
 
 ```ts
-snapshotChanges<T extends { id: string }>(entities: Array<T>): Array<EntityChange<T>>
+snapshotChanges<T extends { id: string }>(entities: ReadonlyArray<T>): Array<EntityChange<T>>
 ```
 
 Rows for a single extraction's items: each `unchanged`, with only `after`, under its own ID, in the given order.
@@ -1708,7 +1934,7 @@ Aggregates collected counts for presentation, each language at its own step (`lo
 ### `stepEnds`
 
 ```ts
-stepEnds(schedule: Array<Pick<ScheduledStep, "hold" | "radius" | "time">>, direction?: -1 | 1): Array<number>
+stepEnds(schedule: ReadonlyArray<Pick<ScheduledStep, "hold" | "radius" | "time">>, direction?: -1 | 1): Array<number>
 ```
 
 Progress values where a host may hold between steps: for each step, the
@@ -1720,7 +1946,7 @@ Report them with `client.steps`.
 ### `stepHolds`
 
 ```ts
-stepHolds(schedule: Array<Pick<ScheduledStep, "radius" | "time">>): Array<{ end: number; start: number }>
+stepHolds(schedule: ReadonlyArray<Pick<ScheduledStep, "radius" | "time">>): Array<{ end: number; start: number }>
 ```
 
 The still intervals of a schedule, in ascending order: before the first
@@ -1919,7 +2145,7 @@ Either way, the summary shows kinds in count order (`summaryCounts`), whatever o
 ### `summarySentence`
 
 ```ts
-summarySentence(items: Array<{ added?: number | undefined; count: number; kind?: string | undefined; modified?: number | undefined; noun?: SummaryNoun | undefined; removed?: number | undefined }>, locale?: string): string
+summarySentence(items: ReadonlyArray<{ added?: number | undefined; count: number; kind?: string | undefined; modified?: number | undefined; noun?: SummaryNoun | undefined; removed?: number | undefined }>, locale?: string): string
 ```
 
 The summary as one sentence, the same words the summary bar shows: `12 workspaces · 18 dependencies` for one
@@ -1936,7 +2162,7 @@ What a summary counts: one extraction, or a comparison of two (the shape of `Ini
 ### `sumQuantities`
 
 ```ts
-sumQuantities(values: Array<number | undefined>): number | undefined
+sumQuantities(values: ReadonlyArray<number | undefined>): number | undefined
 ```
 
 The total of `values`, or `undefined` when any is missing or the sum isn't finite: a partial total would mislead.
@@ -1954,7 +2180,7 @@ time, so nothing moves while the host holds.
 ### `timelineSlots`
 
 ```ts
-timelineSlots(schedule: Array<Pick<ScheduledStep, "hold" | "lead" | "tail"> & { slots?: number }>): number
+timelineSlots(schedule: ReadonlyArray<Pick<ScheduledStep, "hold" | "lead" | "tail"> & { slots?: number }>): number
 ```
 
 How many step slots a schedule spans: each step's (`PresentedStep.slots`, one
@@ -2000,7 +2226,7 @@ A row with the comparison's status and volatile values (`EntityChange`, a host r
 | Member | Signature | Description |
 |---|---|---|
 | `status` | `status?: ChangeStatus \| undefined` | The row's change status; `variedWithin` looks for `unchanged` and `variedBeyond` for `modified`. |
-| `varied` | `varied?: Array<Varied> \| undefined` | The comparison's volatile values for the row (`change.varied`), each within or beyond its tolerance. |
+| `varied` | `varied?: ReadonlyArray<Varied> \| undefined` | The comparison's volatile values for the row (`change.varied`), each within or beyond its tolerance. |
 
 ### `variedName`
 
@@ -2032,7 +2258,7 @@ or motion.
 ### `variedWithinTolerance`
 
 ```ts
-variedWithinTolerance(change: { status?: string | undefined; varied?: Array<Varied> | undefined }): boolean
+variedWithinTolerance(change: { status?: string | undefined; varied?: ReadonlyArray<Varied> | undefined }): boolean
 ```
 
 Whether a change is `unchanged` with a volatile value other than a generated one varied within its tolerance,
@@ -2045,6 +2271,16 @@ variedWords(within: boolean): string
 ```
 
 How a varied value relates to its tolerance, in words: `within tolerance` or `beyond tolerance (volatile)`.
+
+### `viewChangeAnimationId`
+
+```ts
+viewChangeAnimationId: "projections-view-change"
+```
+
+The Web Animations `id` of a renderer's view change, on every animation the kit's page glide plays. The renderer
+checks' `settle` waits for animations with it to finish, so a check measures a view once it has landed; give a view
+change a renderer plays with the Web Animations API itself the same `id`.
 
 ### `ViewerAction`
 
@@ -2099,7 +2335,7 @@ The scopes of a comparison view: every item, the changes and their context, or t
 ### `viewScopes`
 
 ```ts
-viewScopes: Array<ViewScope>
+viewScopes: ReadonlyArray<ViewScope>
 ```
 
 Every `ViewScope`, in the order a host offers them.
@@ -2112,6 +2348,15 @@ visibleHierarchy(frame: PresentationFrame, collapsed: ReadonlySet<string>): Set<
 
 The IDs of `frame.nodes` still shown when the items in `collapsed` are collapsed: every node except the descendants
 of a collapsed one, following edges from `from` to `to` (cycles are safe). Collapsed nodes themselves stay visible.
+
+### `wholeLabelFormat`
+
+```ts
+wholeLabelFormat(item: LabelledItem, source?: LabelSource): "code" | "text"
+```
+
+The format an item's whole label has when it declares no parts: its own `labelFormat`, else the format the
+vocabularies its extraction declares give its kind (`kindLabelFormat`), else code (`undeclaredLabelFormat`).
 
 ### `wholeText`
 
@@ -2187,7 +2432,7 @@ Spread onto each line of a wrapped value: `<text {...wrapped('label')}>`.
 ### `AcceptedExtraction`
 
 ```ts
-type AcceptedExtraction<A extends Array<RendererAccepts>> = { [I in keyof A]: A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabulary: infer V extends "agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0"; } ? ExtractionOf<S, V> : A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; } ? ExtractionOf<S, never> : never; }[number]
+type AcceptedExtraction<A extends ReadonlyArray<RendererAccepts>> = { [I in keyof A]: A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabulary: infer V extends "agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0"; } ? ExtractionOf<S, V> : A[I] extends { schema: infer S extends "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; } ? ExtractionOf<S, never> : never; }[number]
 ```
 
 The typed extraction a renderer that accepts `A` receives: the union of what each entry guarantees.
@@ -2195,7 +2440,7 @@ The typed extraction a renderer that accepts `A` receives: the union of what eac
 ### `acceptsExtraction`
 
 ```ts
-acceptsExtraction(accepts: Array<RendererAccepts> | undefined, extraction: { schema: string; vocabularies?: Array<string> | undefined }): boolean
+acceptsExtraction(accepts: ReadonlyArray<RendererAccepts> | undefined, extraction: { schema: string; vocabularies?: ReadonlyArray<string> | undefined }): boolean
 ```
 
 Whether a renderer that accepts `accepts` presents `extraction`. Every renderer without `accepts` does.
@@ -2278,7 +2523,7 @@ A badge's disc by default (`--projections-icon-badge`): a solid circle filling t
 ### `badgeIconNames`
 
 ```ts
-badgeIconNames: Array<"added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x">
+badgeIconNames: ReadonlyArray<"added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x">
 ```
 
 The icons drawn as badges by default, a solid disc with the glyph cut out of it so they read as marks rather than
@@ -2362,7 +2607,7 @@ A control's value: a choice's `value`, a toggle's boolean or a range's number.
 ### `controlValues`
 
 ```ts
-controlValues(controls: Array<RendererControl>, options?: RendererOptions): Record<string, ControlValue>
+controlValues(controls: ReadonlyArray<RendererControl>, options?: RendererOptions): Record<string, ControlValue>
 ```
 
 Each control's value from `options`, or its default when absent or invalid.
@@ -2389,7 +2634,7 @@ built-ins projection reads them as source; a renderer's `nounsOf` only refines t
 ### `defaultComparisonMode`
 
 ```ts
-defaultComparisonMode(modes: Array<"animated" | "diff" | "side-by-side" | "swipe">): "animated" | "diff" | "side-by-side" | "swipe"
+defaultComparisonMode(modes: ReadonlyArray<"animated" | "diff" | "side-by-side" | "swipe">): "animated" | "diff" | "side-by-side" | "swipe"
 ```
 
 The mode a comparison opens in: the renderer's first supported mode in
@@ -2399,7 +2644,7 @@ renderer chooses only which modes it supports.
 ### `defaultComparisonModes`
 
 ```ts
-defaultComparisonModes: Array<"animated" | "diff" | "side-by-side" | "swipe">
+defaultComparisonModes: ReadonlyArray<"animated" | "diff" | "side-by-side" | "swipe">
 ```
 
 The modes a renderer supports when it declares none: every progress-driven mode.
@@ -2423,7 +2668,7 @@ The default value of every token for a color mode.
 ### `defineControls`
 
 ```ts
-defineControls<T extends Array<RendererControl>>(controls: T): T
+defineControls<T extends ReadonlyArray<RendererControl>>(controls: T): T
 ```
 
 Validates control declarations up front, typed for `capabilities.controls`. Throws when any is invalid.
@@ -2431,7 +2676,7 @@ Validates control declarations up front, typed for `capabilities.controls`. Thro
 ### `describeAccepts`
 
 ```ts
-describeAccepts(accepts: Array<RendererAccepts>): string
+describeAccepts(accepts: ReadonlyArray<RendererAccepts>): string
 ```
 
 `accepts` in words: `` `database/v0` `` or `` `architecture/v0` with `dependency-injection/v0` ``.
@@ -2776,7 +3021,7 @@ Every other icon has one form, its glyph alone, which is `bare`.
 ### `iconVariantsOf`
 
 ```ts
-iconVariantsOf(name: string): Array<"bare" | "filled" | "outline">
+iconVariantsOf(name: string): ReadonlyArray<"bare" | "filled" | "outline">
 ```
 
 The variants an icon can be drawn in: all of them for a drawn icon (`variantIconNames`), else only `bare`.
@@ -2923,7 +3168,7 @@ app's own quiet rule rather than a 3:1 edge; renderers fall back to `color-divid
 ### `orderComparisonModes`
 
 ```ts
-orderComparisonModes(modes: Array<"animated" | "diff" | "side-by-side" | "swipe">): Array<"animated" | "diff" | "side-by-side" | "swipe">
+orderComparisonModes(modes: ReadonlyArray<"animated" | "diff" | "side-by-side" | "swipe">): Array<"animated" | "diff" | "side-by-side" | "swipe">
 ```
 
 Modes in the order hosts show them, whatever order a renderer declares
@@ -3578,7 +3823,7 @@ A noun of the renderer's domain, for one item and for any other count: `{singula
 ### `supportedComparisonModes`
 
 ```ts
-supportedComparisonModes(declared: undefined | { comparisonModes?: Array<"animated" | "diff" | "side-by-side" | "swipe"> | undefined }): Array<"animated" | "diff" | "side-by-side" | "swipe">
+supportedComparisonModes(declared: undefined | { comparisonModes?: ReadonlyArray<"animated" | "diff" | "side-by-side" | "swipe"> | undefined }): ReadonlyArray<"animated" | "diff" | "side-by-side" | "swipe">
 ```
 
 The comparison modes a renderer supports, in canonical order (see `defaultComparisonMode`).
@@ -3647,7 +3892,7 @@ A drawn icon's name (`variantIconNames`): one Projections draws itself, in every
 ### `variantIconNames`
 
 ```ts
-variantIconNames: Array<"added" | "blocked" | "breaking" | "changed" | "check" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "search" | "upgraded" | "x">
+variantIconNames: ReadonlyArray<"added" | "blocked" | "breaking" | "changed" | "check" | "downgraded" | "import" | "modified" | "moved" | "read" | "redeploy" | "removed" | "renamed" | "replace" | "search" | "upgraded" | "x">
 ```
 
 The icons Projections draws itself, each in every variant (`iconVariants`): the change kinds (`added` to `moved`,
@@ -3706,17 +3951,17 @@ lower edge `changeMarkRise` above the baseline.
 
 | Member | Signature | Description |
 |---|---|---|
-| `bars` | `bars: Array<ChangeMarkBar>` | Its solid bars: two for `+`, one for `−`, none for `~`. |
+| `bars` | `bars: ReadonlyArray<ChangeMarkBar>` | Its solid bars: two for `+`, one for `−`, none for `~`. |
 | `centre` | `centre: number` | The height of the bars' centre line from the box's top, which the wave swings about. |
 | `height` | `height: number` | Its box's height. |
 | `stroke` | `stroke: number` | The width of its strokes: the bars' thickness and the wave's line. |
-| `wave` | `wave?: Array<readonly [number, number]>` | The points `~`'s line passes through, left to right; absent for `+` and `−`. |
+| `wave` | `wave?: ReadonlyArray<readonly [number, number]>` | The points `~`'s line passes through, left to right; absent for `+` and `−`. |
 | `width` | `width: number` | Its width, from its box's left edge to the end of its ink. |
 
 ### `ExtractionAccepted`
 
 ```ts
-type ExtractionAccepted<A extends Array<RendererAccepts> | undefined> = A extends readonly RendererAccepts[] ? AcceptedExtraction<A> : Extraction
+type ExtractionAccepted<A extends ReadonlyArray<RendererAccepts> | undefined> = A extends readonly RendererAccepts[] ? AcceptedExtraction<A> : Extraction
 ```
 
 The extraction a renderer that accepts `A` receives: any extraction when it declares nothing.
@@ -3753,7 +3998,7 @@ without the kit provides `renderer.environment?.medium ?? 'interactive'` around 
 ### `refusal`
 
 ```ts
-refusal(accepts: Array<RendererAccepts> | undefined, init: InitPayload): string | undefined
+refusal(accepts: ReadonlyArray<RendererAccepts> | undefined, init: InitPayload): string | undefined
 ```
 
 Why a renderer that accepts `accepts` refuses `init`, or undefined when it presents it.
@@ -3783,7 +4028,7 @@ The host state `useRenderer` keeps, each field as the host last sent it.
 ### `useDeclaredOptions`
 
 ```ts
-useDeclaredOptions(client: RendererClient | undefined, controls: Array<RendererControl>, options: RendererOptions): Record<string, ControlValue>
+useDeclaredOptions(client: RendererClient | undefined, controls: ReadonlyArray<RendererControl>, options: RendererOptions): Record<string, ControlValue>
 ```
 
 Declares controls after connecting, for example when they depend on the
@@ -3816,7 +4061,7 @@ scrolled, else `interactive`. Read it, never guess it.
 ### `useRenderer`
 
 ```ts
-useRenderer<A extends Array<RendererAccepts> | undefined = undefined>(options: UseRendererOptions<A>): RendererState<ExtractionAccepted<A>> & { client: RendererClient | undefined; controlValues: Record<string, ControlValue>; failure: string | undefined }
+useRenderer<A extends ReadonlyArray<RendererAccepts> | undefined = undefined>(options: UseRendererOptions<A>): RendererState<ExtractionAccepted<A>> & { client: RendererClient | undefined; controlValues: Record<string, ControlValue>; failure: string | undefined }
 ```
 
 React binding for the renderer frame protocol. Connects once on mount (`connectRenderer`), keeps the latest host
@@ -3828,7 +4073,7 @@ refuses. Disconnects on unmount.
 ### `UseRendererOptions`
 
 ```ts
-interface UseRendererOptions<A extends Array<RendererAccepts> | undefined = undefined>
+interface UseRendererOptions<A extends ReadonlyArray<RendererAccepts> | undefined = undefined>
 ```
 
 What `useRenderer` declares and how it behaves.
@@ -4034,19 +4279,19 @@ A renderer bundle's build. Give exactly one of `view` and `entry`:
 
 | Member | Signature | Description |
 |---|---|---|
-| `accepts` | `accepts?: Array<RendererAccepts>` | The extractions the bundle presents, written to `renderer.json` (and, with `view`, passed to `mountRenderer`): hosts don't send it others, and `AcceptedExtraction<typeof accepts>` types what it receives. Omit it for a renderer of any extraction. |
+| `accepts` | `accepts?: ReadonlyArray<RendererAccepts>` | The extractions the bundle presents, written to `renderer.json` (and, with `view`, passed to `mountRenderer`): hosts don't send it others, and `AcceptedExtraction<typeof accepts>` types what it receives. Omit it for a renderer of any extraction. |
 | `capabilities` | `capabilities?: Omit<RendererCapabilities, "changeHighlighting" \| "comparisonModes">` | With `view`: the generated entry's other capabilities (`drawsRelationships`, `pace`, …); `changeHighlighting` and `comparisonModes` are options of their own. |
 | `changeHighlighting` | `changeHighlighting?: RendererCapabilities["changeHighlighting"]` | With `view`: whether the view visibly emphasizes changes using `highlighting` (default `supported`), for the generated entry's capabilities. |
-| `comparisonModes` | `comparisonModes?: Array<"animated" \| "diff" \| "side-by-side" \| "swipe">` | Comparison modes the bundle supports, written to `renderer.json` and, with `view`, to the generated entry's capabilities. With `entry`, declare the same list in its `mountRenderer` capabilities. Omit it for the default (`animated`, `side-by-side`, `swipe`). |
+| `comparisonModes` | `comparisonModes?: ReadonlyArray<"animated" \| "diff" \| "side-by-side" \| "swipe">` | Comparison modes the bundle supports, written to `renderer.json` and, with `view`, to the generated entry's capabilities. With `entry`, declare the same list in its `mountRenderer` capabilities. Omit it for the default (`animated`, `side-by-side`, `swipe`). |
 | `entry` | `entry?: string` | Script entry of your own, for example `src/main.tsx`, in place of `view`. |
 | `handles` | `handles?: Array<string>` | Definition renderer names this bundle presents, for example `["graph", "dag"]`. |
 | `jsx` | `jsx?: RendererJsx` | How to compile JSX; absent, Vite reads `tsconfig.json`. |
 | `kit` | `kit?: string` | With `view`: the renderer kit the generated entry mounts with (default `@githubnext/projections-sdk/kit`): it imports `mountRenderer` from its `/react` entry and its styles from `/react.css`. |
 | `name` | `name: string` | Bundle name, a lowercase identifier; the host serves the bundle at `renderers/<name>/`. |
-| `nests` | `nests?: Array<string>` | The built-in renderers this one runs in frames of its own (`embedRenderer`, `document-request`), written to `renderer.json`. Hosts supply a custom renderer only these; absent, it nests none. |
+| `nests` | `nests?: ReadonlyArray<string>` | The built-in renderers this one runs in frames of its own (`embedRenderer`, `document-request`), written to `renderer.json`. Hosts supply a custom renderer only these; absent, it nests none. |
 | `nouns` | `nouns?: Readonly<Record<string, DeclaredNoun \| false>>` | The renderer's words for the kinds it draws (see `DeclaredNouns`), written to `renderer.json` and, with `view`, passed to `mountRenderer` unless the view's `options` give nouns of their own. With `entry`, pass the same object to `mountRenderer`, where function nouns may refine it. |
 | `outDir` | `outDir?: string` | Output directory (default `dist`). |
-| `styles` | `styles?: Array<string>` | Plain CSS stylesheets to include besides those the renderer's modules import, relative to the package. |
+| `styles` | `styles?: ReadonlyArray<string>` | Plain CSS stylesheets to include besides those the renderer's modules import, relative to the package. |
 | `title` | `title: string` | Human-readable title the host shows when this renderer is active. |
 | `view` | `view?: string` | The view module, for example `src/view.tsx`: the build generates the entry that mounts its `View` export. |
 

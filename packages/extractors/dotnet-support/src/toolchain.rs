@@ -3,7 +3,7 @@
 //! restores.
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, execute, input, path, strings};
+use projections_extractor_sdk::{Context, input, path, strings, text};
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -36,7 +36,13 @@ impl Dotnet {
     /// `inputs.dotnet` (default `dotnet` on `PATH`); a relative path with a
     /// separator is the revision's own file.
     pub fn executable(cx: &Context) -> Result<String> {
-        let configured = input(cx.definition(), "dotnet", Some("dotnet"))?;
+        Self::resolve(cx, input(cx.definition(), "dotnet", Some("dotnet"))?)
+    }
+
+    /// The `dotnet` `configured` names (as `inputs.dotnet` does, and checked as it is), for the revision `cx` examines:
+    /// one written with a separator and not absolute is a path in the checkout.
+    pub fn resolve(cx: &Context, configured: &str) -> Result<String> {
+        text(&serde_json::json!(configured), "inputs.dotnet")?;
         Ok(if configured.contains(['/', '\\']) && !Path::new(configured).is_absolute() {
             path(cx.root(), configured, false, false)?.to_string_lossy().into_owned()
         } else {
@@ -50,7 +56,11 @@ impl Dotnet {
     /// an absolute executable. [`Dotnet::use_packages`] gives restores NuGet's
     /// scratch folder.
     pub fn new(cx: &Context, scratch: &Path) -> Result<Self> {
-        let executable = Self::executable(cx)?;
+        Self::with_executable(cx, scratch, Self::executable(cx)?)
+    }
+
+    /// [`Dotnet::new`] with the `executable` given ([`Dotnet::resolve`]d) rather than the definition's.
+    pub fn with_executable(cx: &Context, scratch: &Path, executable: String) -> Result<Self> {
         let mut env = BTreeMap::from([
             ("DOTNET_CLI_TELEMETRY_OPTOUT".into(), "1".into()),
             ("DOTNET_NOLOGO".into(), "1".into()),
@@ -141,9 +151,15 @@ impl Dotnet {
     /// [`Dotnet::run`] keeping all a failed command said ([`crate::said_in_full`]),
     /// for a caller that tells why it failed before [`crate::abridged`] reports it.
     pub fn run_unabridged(&self, cx: &Context, cwd: &Path, args: Vec<String>, stdin: Option<&str>) -> Result<String> {
-        let mut argv = vec![self.executable.clone()];
-        argv.extend(args);
-        execute(cx, cwd, argv, stdin, self.env.clone(), true).map_err(|error| sdk_not_found(unavailable(error, &self.executable)))
+        let command = cx.tool(&self.executable).args(args).dir(cwd).envs(self.env.clone());
+        let command = match stdin {
+            Some(stdin) => command.stdin(stdin),
+            None => command,
+        };
+        command
+            .run()
+            .map(|output| output.stdout)
+            .map_err(|error| sdk_not_found(unavailable(error, &self.executable)))
     }
 }
 
@@ -238,21 +254,15 @@ fn granted(cx: &Context, name: &str) -> bool {
 /// which `globalPackagesFolder` the repository's configuration sets, if any; NuGet
 /// applies its own rules for `nuget.config` discovery, `<clear />` and relative paths.
 fn repository_packages(cx: &Context, directory: &Path, executable: &str, env: &BTreeMap<String, String>) -> Result<Option<PathBuf>> {
-    let output = execute(
-        cx,
-        directory,
-        vec![
-            executable.into(),
-            "nuget".into(),
-            "locals".into(),
-            "global-packages".into(),
-            "--list".into(),
-        ],
-        None,
-        env.clone(),
-        true,
-    )
-    .map_err(|error| sdk_not_found(unavailable(error, executable)))?;
+    let output = cx
+        .tool(executable)
+        .args(["nuget", "locals", "global-packages", "--list"])
+        .dir(directory)
+        .envs(env.clone())
+        .purpose("Finding the repository's NuGet packages folder")
+        .run()
+        .map(|output| output.stdout)
+        .map_err(|error| sdk_not_found(unavailable(error, executable)))?;
     let folder = reported_folder(&output).context("`dotnet nuget locals global-packages --list` did not report a folder")?;
     let home = env
         .get("DOTNET_CLI_HOME")

@@ -1,27 +1,44 @@
 package extractor
 
 import (
-	"errors"
 	"fmt"
+	"io"
 	"os"
 )
 
 // Main runs an extractor: it reads the request on stdin, calls extract, adds what the subject checks found and the
-// warnings it reported ([Request.Finish]) and writes the extraction to stdout. When any of it fails it writes "error: "
-// and the message to stderr and exits with status 1; when the error is a [Failed] ([Fail]), it first writes the
-// failure report to stdout, so the runner names its first error. Call it from your main function:
+// warnings it reported ([Request.Finish]) and writes the extraction to stdout. When any of it fails it writes the
+// failure report to stdout, so the runner names the failure rather than a line of stderr: the one extract returned
+// ([Fail]), else one whose summary is only the SDK's words ([failedOf]), never the error's message. Then it writes
+// "error: " and the message to stderr, the run's log the summary points to, and exits with status 1. Call it from your
+// main function:
 //
 //	func main() { extractor.Main(extract) }
 func Main(extract func(*Request) (Extraction, error)) {
+	MainWith(SummariesSDK, extract)
+}
+
+// MainWith is [Main], its failure's summary as summaries says: [SummariesMessages] designates the error's message for
+// output, and you then keep it free of a program's output and secrets.
+func MainWith(summaries Summaries, extract func(*Request) (Extraction, error)) {
 	request, err := run(extract)
 	if err != nil {
-		var failed *Failed
-		if errors.As(err, &failed) {
-			_, _ = os.Stdout.Write(FailureReport(failed, request))
-		}
+		reportFailure(os.Stdout, err, request, summaries)
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 		os.Exit(1)
 	}
+}
+
+// reportFailure writes err's failure report, its summary as summaries says, to stdout, unless stdout already holds its
+// one document: an extraction [Result] wrote, after which a failure is the log's alone.
+func reportFailure(stdout io.Writer, err error, request *Request, summaries Summaries) {
+	resultOnce.Lock()
+	defer resultOnce.Unlock()
+	if resultWritten {
+		return
+	}
+	_, _ = stdout.Write(FailureReport(failedWith(err, summaries), request))
+	resultWritten = true
 }
 
 func run(extract func(*Request) (Extraction, error)) (*Request, error) {

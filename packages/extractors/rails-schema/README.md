@@ -143,7 +143,8 @@ line.
 
 - `table`: identified by database and name (`table:/<name>` for the primary
   database, `table:<database>/<name>` for `db/<database>_schema.rb`). Data:
-  `database`, `comment`, `options`, `charset`, `collation`.
+  `database`, `namespace` (the schema a schema-qualified name such as
+  `billing.invoices` is in), `comment`, `options`, `charset`, `collation`.
 - `column`: identified by table and name. Data: `type`, the Rails type with its
   size as `bin/rails db:schema:dump` writes it (`string(100)`, `decimal(10,2)`,
   `datetime(6)`, `[]` for an array, a PostgreSQL enum's name); `railsType`;
@@ -155,7 +156,7 @@ line.
   its columns), and foreign keys, identified by their columns and target table.
   Data: `type`, `columns`, `databaseName` and the options above; foreign keys'
   `target`, `references`, `onDelete` and `onUpdate`.
-- `enum`: `create_enum`, with its `values`.
+- `enum`: `create_enum`, with its `values`, and its `namespace` as a table's.
 
 Defaults that Rails 7.0 changed are read as the file's own format declares:
 under `ActiveRecord::Schema[7.0]` and later a `datetime` without `precision:`
@@ -174,35 +175,33 @@ and the extraction's limitations.
 
 A gem's statement in `db/schema.rb`, such as TimescaleDB's `create_hypertable`
 or a partitioning gem's, is skipped: the reader can't know what it declares.
-Teach it the statement instead, as a declaration of the schema DSL defined by a
-stage of your own before `schemas`. Foreign keys your naming implies but the
-database doesn't declare are keys a stage adds after `schemas`. The extension is
-a custom extractor: a small Rust program that runs the library's `main` with the
-default composition and your stages. It draws every table, column and key the
-built-in draws, under the same IDs, plus what your stages add:
+Teach it the statement instead, as a declaration of the schema DSL the `schemas`
+stage is made with. Foreign keys your naming implies but the database doesn't
+declare are keys a stage adds after `schemas`. The extension is a custom
+extractor: a small Rust program that runs the library's `main` with the default
+composition, its schemas stage made with your DSL. It draws every table, column
+and key the built-in draws, under the same IDs, plus what your stages add:
 
 ```rust
-use projections_extractor_active_record::{Declaration, STAGE_SCHEMAS, Stage, defaults};
+use projections_extractor_active_record::{Declaration, Dsl, STAGE_SCHEMAS, defaults, schemas};
 
 fn main() -> std::process::ExitCode {
-    let timescale = Stage::new("timescale", |database| {
-        // `create_hypertable "metrics", time_column: "recorded_at"` marks the table it names.
-        database.dsl.define(
-            "create_hypertable",
-            Declaration::new(|schema, statement| {
-                let name = statement.call.positional().next().and_then(|name| name.name()).map(str::to_owned);
-                match name.and_then(|name| schema.table_mut(&name)) {
-                    Some(table) => {
-                        table.data.insert("hypertable".into(), true.into());
-                    }
-                    None => schema.skip(statement.expr.line, &statement.expr.text),
+    let mut timescale = Dsl::active_record();
+    // `create_hypertable "metrics", time_column: "recorded_at"` marks the table it names.
+    timescale.define(
+        "create_hypertable",
+        Declaration::new(|schema, statement| {
+            let name = statement.call.positional().next().and_then(|name| name.name()).map(str::to_owned);
+            match name.and_then(|name| schema.table_mut(&name)) {
+                Some(table) => {
+                    table.data.insert("hypertable".into(), true.into());
                 }
-                Ok(())
-            }),
-        );
-        Ok(())
-    });
-    projections_extractor_active_record::main(defaults().before(STAGE_SCHEMAS, [timescale]))
+                None => schema.skip(statement.expr.line, &statement.expr.text),
+            }
+            Ok(())
+        }),
+    );
+    projections_extractor_active_record::main(|options| defaults(options).replace(STAGE_SCHEMAS, schemas(timescale)))
 }
 ```
 

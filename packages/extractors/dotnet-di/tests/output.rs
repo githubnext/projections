@@ -39,7 +39,7 @@ const TRACE_SEPARATOR: &str = "--- End of ";
 /// What precedes the line and column of a diagnostic in an MSBuild targets file, which an SDK's servicing release moves.
 const TARGETS_POSITION: &str = ".targets(";
 
-/// The start of the name of an extraction's own scratch directory, which a process ID and a sequence follow.
+/// The start of the name of an extraction's own scratch directory, which a suffix unique to it follows.
 const EXTRACTION_SCRATCH: &str = ".projections-dotnet-";
 
 /// `text` with the run of characters `part` accepts after each `prefix` written `with`.
@@ -93,9 +93,10 @@ const FACTS: Contract = Contract {
     validate: |_| Ok(()),
 };
 
-/// The fixtures of the `dotnet-services` library, whose conformance test reads the facts pinned here.
+/// The fixtures of the `GitHubNext.Projections.Extractors.DotnetServices` library's tests, whose conformance test reads
+/// the facts pinned here.
 fn library_fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../dotnet-services/tests/fixtures")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../sdk-dotnet/test/GitHubNext.Projections.Extractors.DotnetServices.Tests/fixtures")
 }
 
 fn goldens() -> PathBuf {
@@ -227,7 +228,7 @@ impl Run {
         let text = replaced_after(
             &text.replace(&format!("{temp}/{EXTRACTION_SCRATCH}"), &format!("<temp>/{EXTRACTION_SCRATCH}")),
             &format!("<temp>/{EXTRACTION_SCRATCH}"),
-            |character| character.is_ascii_digit() || character == '-',
+            |character| character.is_ascii_alphanumeric() || character == '-',
             "<extraction>",
         );
         let mut out = String::new();
@@ -235,9 +236,14 @@ impl Run {
             if line.starts_with(FRAME) || line.starts_with(TRACE_SEPARATOR) || line.starts_with(&format!("   {TRACE_SEPARATOR}")) {
                 continue;
             }
-            match line.strip_prefix('[').and_then(|rest| rest.split_once(" more ")) {
-                Some((count, rest)) if count.parse::<usize>().is_ok() && rest.ends_with("of output omitted]") => {
-                    out.push_str("[lines of output omitted]");
+            match line
+                .strip_prefix('[')
+                .and_then(|rest| rest.split_once(" more "))
+                .and_then(|(count, rest)| Some((count, rest.split_once("of output omitted")?.1)))
+            {
+                // The count, without where the rest is said to be.
+                Some((count, rest)) if count.parse::<usize>().is_ok() && rest.ends_with(']') => {
+                    out.push_str(&format!("[lines of output omitted{rest}"));
                 }
                 _ => out.push_str(line),
             }
@@ -251,7 +257,10 @@ impl Run {
         inputs["dotnet"] = json!(dotnet());
         let definition = json!({"id": "services", "extractor": "dotnet-di", "inputs": inputs,
             "execution": {"timeoutMs": 300000, "network": false, "environment": granted}});
-        let request = testing::request(root, definition, trusted);
+        let mut request = testing::request(root, definition, trusted);
+        // A scratch copy, not a Git checkout, as the CLI says of a materialized revision: the built-in's C# program
+        // reads the request as the protocol has it, and lists such a revision's files by walking it.
+        request["repository"]["mode"] = json!("materialized");
         let mut environment = self.variables.clone();
         environment.extend(variables.clone());
         Context::new("dotnet-di", request).unwrap().with_environment(environment)
@@ -365,7 +374,7 @@ fn native_dotnet_di_output_is_pinned() {
     // An application registered by house conventions: what the built-in draws, and the facts the library's
     // conformance test composes its own conventions over.
     let fernhollow = scratch.0.join("fernhollow");
-    copy(&library_fixtures().join("fernhollow"), &fernhollow);
+    copy(&fixtures.join("fernhollow"), &fernhollow);
     prime(&fernhollow, &["Fernhollow.csproj"], &packages, &home);
     let conventions = json!({"project": "Fernhollow.csproj", "factoryType": "Fernhollow.Composition", "factoryMethod": "Services"});
     run.check("fernhollow", &fernhollow, conventions.clone());

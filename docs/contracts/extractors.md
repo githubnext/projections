@@ -19,8 +19,7 @@ stderr.
 }
 ```
 
-Two optional fields extend the request when a projection uses generated values
-or upstream extractors:
+An optional field extends the request when a projection uses generated values:
 
 - `generations` points to the runner's generation store snapshot,
   `{"file": "/abs/path/generations.jsonl"}`—a read-only JSON Lines file of
@@ -29,17 +28,13 @@ or upstream extractors:
   An extractor that produces generated values should reuse any matching entry,
   while still working cleanly when `generations` is absent (such as on a first
   run or with `--regenerate`).
-- `upstream` carries the normalized extractions of any built-in extractors
-  listed in the definition's `extractor.upstream`, keyed by those names (for
-  example, `{"crates": {"protocolVersion": 0, "schema": "graph/v0", …}}`).
-  Before launching the command, the runner extracts each upstream from the same
-  revision as `<id>.<name>` using the built-in's `inputs` and the definition's
-  `execution.scope`, `timeoutMs`, `maxOutputBytes` and `maxEntities`. If any
-  upstream fails, the projection fails before the command runs. Only command
-  extractors can declare `upstream`, and only built-ins (1 to 8 of them) can
-  serve as upstream, which rules out recursion. Because upstream payloads can
-  exceed 2 MiB, the Rust SDK accepts requests up to 66 MiB (`MAX_REQUEST_BYTES`
-  plus `MAX_UPSTREAM_BYTES`).
+
+The request carries no other extraction: an extractor never receives another
+extractor's output. To build on a built-in, compose its library's stages within
+your own extractor
+([Add your own stages on top](../guides/write-an-extractor.md#7-add-your-own-stages-on-top));
+[extractor composition](../design/extractor-composition.md) explains why the
+request's former `upstream` field was removed.
 
 `repository.mode` tells the extractor how the runner is exposing the examined
 revision (see [why](../design/local-execution.md)):
@@ -165,18 +160,27 @@ The runner gives the extractor process a minimal, explicit environment, which
 find and run programs, a private temporary directory, the toolchain caches
 Projections keeps and the variables its definition grants.
 
-For custom extractors, `PYTHONPATH` starts with the directory of the bundled
-`projections` Python module, followed by the runner's own `PYTHONPATH` if
-`execution.environment` includes it. The runner unpacks this module into its
-per-user cache so a Python extractor can read requests and emit extractions
+For custom extractors, `PYTHONPATH` starts with a directory the runner unpacks
+into its per-user cache, followed by the runner's own `PYTHONPATH` if
+`execution.environment` includes it. That directory holds a copy of the Python
+extractor SDK, the `projections` module, and a `sitecustomize.py` that Python
+runs as it starts, so a Python extractor can read requests and emit extractions
 without hand-writing JSON or installing packages:
 `from projections import request, result`, then
 `result(entities=..., relationships=...)` (see
-[first extractor](../guides/first-extractor.md#1-write-the-program)). You can
-run `projections __python-path` to print that directory when testing an
-extractor manually. Built-in extractors do not receive it, and the underlying
-protocol remains plain JSON over stdin and stdout so any language works
-directly.
+[first extractor](../guides/first-extractor.md#1-write-the-program)). The SDK
+the extractor's environment installed (`githubnext-projections`, the version it
+pins, in a virtual environment or on the passed-through `PYTHONPATH`) always
+comes first; only when nothing on `sys.path` provides `projections` as a module
+or a regular package does the bundled copy load (an installed one that fails to
+import fails as it would without the runner). As such an extractor exits, the
+bundled copy writes a warning that it ran as the last line of stderr, and the
+runner keeps it among the extraction's limitations, since the project didn't
+choose that version. Python run with `-S` or `-I` skips `sitecustomize.py`, and
+so the fallback. You can run `projections __python-path` to print that directory
+when testing an extractor manually. Built-in extractors do not receive it, and
+the underlying protocol remains plain JSON over stdin and stdout so any language
+works directly.
 
 Custom extractors whose program is the bare name `node` get the same helpers for
 JavaScript and TypeScript. Before the command's own arguments, the runner
@@ -185,15 +189,20 @@ when the command enables Node's permission model with `--permission`, grants
 read access to that directory; before Node 22.15 the hook also requires
 `--allow-worker`, otherwise the import resolves normally). The preload registers
 a resolve hook for a single specifier, `@githubnext/projections-sdk/extractor`,
-loading the module bundled with the runner ahead of any installed copy while
-leaving every other import untouched. Because ES modules don't search
-`NODE_PATH`, extractors in `.mjs`, `.js`, or `.ts` can import
-`{request, result}` without installing anything. Installing
-`@githubnext/projections-sdk` adds its TypeScript types and lets other runners
-such as `npx tsx` import it. Run `projections __node-require` to print the
-preload script's path when running an extractor by hand. Both the Python and
-Node modules share the same behavior and error messages, enforced by
-`packages/schemas/fixtures/sdk/protocol.json`. The
+leaving every other import untouched. The SDK the extractor's project installed,
+the version its lockfile pins, always comes first; only when the project has no
+such package does the hook load the module bundled with the runner (an installed
+one that doesn't resolve, such as an unbuilt one, fails as it would without the
+runner). Because ES modules don't search `NODE_PATH`, extractors in `.mjs`,
+`.js`, or `.ts` can then import `{request, result}` without installing anything.
+As such an extractor exits, the bundled module writes a warning that it ran as
+the last line of stderr, and the runner keeps it among the extraction's
+limitations, since the project didn't choose that version. Installing
+`@githubnext/projections-sdk` pins the version the extractor runs with, adds its
+TypeScript types and lets other runners such as `npx tsx` import it. Run
+`projections __node-require` to print the preload script's path when running an
+extractor by hand. Both the Python and Node modules share the same behavior and
+error messages, enforced by `packages/schemas/fixtures/sdk/protocol.json`. The
 [Go extractor SDK](../../packages/extractors/sdk-go/README.md), a Go module an
 extractor depends on rather than one the runner injects, runs the same cases.
 
@@ -221,15 +230,15 @@ seconds (up to a maximum of an hour, 3600000 ms). Stdout, the extraction, is
 capped at 64 MiB and the extraction at 50,000 entities by default; a definition
 raises them with `execution.maxOutputBytes` (up to 128 MiB) and
 `execution.maxEntities` (up to 250,000), and an extraction over either fails
-with an error naming the setting and the value it needs. A tool run through the
-Rust SDK (`Context::run`, `execute`, `run`) is held to the same
+with an error naming the setting and the value it needs. A tool run through an
+SDK's tool runner (an argument list, never a shell) is held to the same
 `execution.maxOutputBytes` on its stdout, and one over it fails with that
 advice. Stderr is never a failure, however long: the runner keeps its last 1 MiB
 for diagnostics and writes all of it to a log in the per-user cache (`logs/`,
-the latest 32 runs), which the error names. On timeout, cancellation, missing
-tools, invalid output, or partial extraction, fail explicitly with a nonzero
-exit status and a clear message on stderr—never recover by emitting a
-valid-looking empty extraction.
+which keeps the latest 32 logs, none older than 14 days), which the error names.
+On timeout, cancellation, missing tools, invalid output, or partial extraction,
+fail explicitly with a nonzero exit status and a clear message on stderr—never
+recover by emitting a valid-looking empty extraction.
 
 ## Failures and warnings
 
@@ -255,16 +264,21 @@ it in the run's log.
 
 A failure is said two ways. Where others read it (a batch, a CI artifact's
 manifest, a pull request comment, a job summary, annotations, SARIF), the
-runner's diagnostic is its envelope: the summary, the first error's location and
-code, and where the rest is
-(`… First: src/plugins/build.ts:924 TS2353. What the tool said is in the run's log.`),
-never `first.message` or a line of stderr. A summary past 500 characters is cut
-there, never the location, the code or the reference to the run's log. A tool's
+runner's diagnostic is its envelope: the summary and the first error's location
+and code, never `first.message` or a line of stderr, then what only the runner
+knows (below), and it always ends by saying where the whole error is. In CI
+that's the run's log, linked when CI says where it is
+(`… First: src/plugins/build.ts:924 TS2353. The whole error is in the run's log (https://github.com/…/actions/runs/…/attempts/1).`,
+else `… The whole error is in the run's log.`). Outside CI it's a file the CLI
+writes for each failed extraction
+(`… The whole error is in ~/Library/Caches/projections/logs/2026-12-20T10-49-59Z-api-typescript-public-api.log`;
+see [the failure's log](#the-failures-log)). A summary past 500 characters is
+cut there, never the location, the code or where the whole error is. A tool's
 message can quote whatever the tool read, a credential in a connection string or
 a value a running application took from its configuration, so it stays in the
 run's log: the terminal, or the CI job's log, where a batch writes each failure
 in full, URL credentials removed: its reason, then what its process wrote to
-stderr (its start and end when it is long), so a diagnosis an extractor only
+stderr as the runner kept it (its last 1 MiB), so a diagnosis an extractor only
 printed is there too. In a GitHub Actions job, workflow commands are stopped
 around it, so no line of it becomes an annotation. So write `summary` yourself,
 from your own vocabulary, and never put a tool's or an application's text in it;
@@ -273,9 +287,32 @@ runner knows: what the run borrowed, such as the working tree's installed
 packages for a commit whose lockfiles differ, and, where it applies, every
 workspace strategy that can hold the commit.
 
+### The failure's log
+
+Outside CI (no `GITHUB_ACTIONS=true`, and no `CI` set to anything but `0` or
+`false`), the CLI writes each failed extraction's whole error to a file of its
+own, and the failure, shared or in the CLI's own report, names it from `~`: how
+the run's log says the failure, then everything the extractor wrote to stderr as
+the runner kept it (its last 1 MiB), with the credentials of URLs removed, as
+the run's log has them. If the extractor wrote nothing to stderr, the file says
+so. The files are in the per-user cache's `logs/` directory
+(`~/Library/Caches/projections/logs/` on macOS,
+`$XDG_CACHE_HOME/projections/logs/`, by default `~/.cache/projections/logs/`, on
+Linux, and `%LOCALAPPDATA%\projections\logs\` on Windows, or under
+`PROJECTIONS_CACHE_DIR`), named by when the extraction started, the projection
+and the extractor (`2026-12-20T10-49-59Z-api-typescript-public-api.log`). Only
+you can read them (the directory is mode 700 and each file 600 on Unix), and the
+directory keeps the latest 32 logs and none older than 14 days. Nothing is sent
+anywhere. If the file can't be written, the failure names the run's log instead,
+and the extraction fails as it would have anyway. A built-in that cuts a tool's
+output says where all of it is:
+`[34 more lines of output omitted; the whole error is in the run's log]`. It
+writes all the tool said to stderr too, so locally that's in the file the
+failure names.
+
 An extractor that doesn't report one is said, where others read it, by how it
-exited (`python3 exited with exit status: 1`), with a note that its stderr is in
-the run's log, linked to the run in GitHub Actions. **If you write a custom
+exited (`python3 exited with exit status: 1`), with a note that it didn't report
+why, then where its whole error is, as any failure ends. **If you write a custom
 extractor and want a pull request or a CI artifact to say why it failed, report
 the failure with `fail` and a summary a person can act on, in your own words**
 (`fail("No flags file at config/flags.yaml: add one or set inputs.path")`);
@@ -284,9 +321,10 @@ application's own text in `first.message`, never in the summary. The run's log
 names its stderr's line that says why: its first error line, else the first line
 naming a file and line with a message (`src/a.ts:3: …`,
 `App.cs(12,7): error CS0103: …`, never a warning), never just the last line when
-one names a file. The Rust SDK's `main` writes a failure report for every error,
-not only `fail`'s: one that isn't is reported by its own messages, where a tool
-that failed says only that it failed.
+one names a file. Every SDK reports any other error **in its own words**
+([0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md)): the
+stage, a failed tool's ending, else the error's type, never a message, led by
+the `purpose` you gave its tool runner.
 
 A warning is something about the revision that doesn't fail the extraction, such
 as errors in files outside what it reads. It is a diagnostic like `first`,
@@ -295,7 +333,11 @@ takes them off before it reads the extraction and records each among the saved
 extraction's limitations (`The extractor warned: …`). The SDKs do all of this:
 `warn()` and `fail()` in TypeScript and Python (`fail()` writes the report and
 exits), `Context::warn` and `fail` in Rust and `Request.Warn` and `Fail` in Go
-(returned as the error, which `main`/`Main` writes as the report).
+(returned as the error, which `main`/`Main` writes as the report). Limitations
+are shared wherever the extraction is, so a warning's message is the extractor's
+own words: it says where the problem is with `path`, `line` and `code`, and
+never quotes the sources or a tool's output, which can hold a credential. Those
+belong on stderr, the run's log.
 
 The protocol reserves the top-level names `failure` and `warnings` in what an
 extractor writes: neither is a field of an extraction in any schema, and the
@@ -328,37 +370,38 @@ has `presence: "absent"`, no items, and the missing path in `missingInputs` (see
 [presence](extractions.md#presence)). A pull request that adds the subject then
 compares an absent base with a present head and shows it as added.
 
-The helpers do this for you. Check each anchor of the subject, meaning a path or
-glob that names it, with `subject_exists`/`subject_matches` in the Rust SDK,
-`request.subjectExists()`/`request.subjectMatches()` in Node, or
-`request.subject_exists()`/`request.subject_matches()` in Python, or
-`request.SubjectExists`/`request.SubjectMatches` in Go. Each one records a
-missing anchor in `missingInputs`. At the end, the extraction is `absent` when
-no anchor checked exists and `present` otherwise. An extractor that finds none
-of its subject but still returns items fails with a message naming the anchors.
-A path, or a glob without a wildcard, outside the definition's declared scope is
-an error, not a missing anchor, since the revision's files there aren't listed.
-An anchor a scope glob holds (`repository.declaredScope`) is absent at a
-revision without it. A glob with a wildcard is matched within the scope, as the
-scope's own globs name only what they match in each revision. Check auxiliary
-inputs, whose absence leaves the subject in place, with Rust's `input_exists`
-instead; they never affect `presence`. An extractor that checks no anchor
-reports no `presence` unless it sets it itself, and hosts read an unreported
-presence as unknown.
+The helpers do this for you. Check each anchor of the subject, a path or glob
+that names it, with each SDK's subject check (Rust's `subject_exists` and
+`subject_matches`; see [SDK consistency](#sdk-consistency) for the others),
+which records a missing anchor in `missingInputs`. At the end, the extraction is
+`absent` when no anchor checked exists and `present` otherwise. An extractor
+that finds none of its subject but still returns items fails with a message
+naming the anchors. A path, or a glob without a wildcard, outside the
+definition's declared scope is an error, not a missing anchor, since the
+revision's files there aren't listed. An anchor a scope glob holds
+(`repository.declaredScope`) is absent at a revision without it. An anchor
+exists when the revision's listing (`repository.files`, with
+`repository.buildOutputs`) holds it, never because a prepare step left it on
+disk. A glob with a wildcard is matched within the scope's listing. Check
+auxiliary inputs, whose absence leaves the subject in place, with Rust's
+`input_exists` instead; they never affect `presence`. An extractor that checks
+no anchor reports no `presence` unless it sets it itself, and hosts read an
+unreported presence as unknown.
 
 ## SDK consistency
 
 Projections has an extractor SDK per language: TypeScript
-(`@githubnext/projections-sdk/extractor`), Python (the `projections` module the
-runner provides), Rust (`projections-extractor-sdk`) and Go
-(`packages/extractors/sdk-go`), and expects more. They differ only where a
-language's idioms require it, so an extractor reads the same in each. Names
-follow TypeScript's, in each language's case: Python and Rust use snake_case,
-and Go's exported names are capitalized. Messages use the same words, the SDK
-contract's shared messages, and every SDK runs the same cases
-([conformance](#conformance)). Each adds the inputs it records as missing to
-those an extractor gives, as one set in byte order, and leaves a `missingInputs`
-that isn't an array of strings for the runner to report.
+(`@githubnext/projections-sdk/extractor`), Python (`githubnext-projections`, the
+`projections` module, which the runner also bundles), Rust
+(`projections-extractor-sdk`) and Go (`packages/extractors/sdk-go`), and expects
+more. They differ only where a language's idioms require it, so an extractor
+reads the same in each. Names follow TypeScript's, in each language's case:
+Python and Rust use snake_case, and Go's exported names are capitalized.
+Messages use the same words, the SDK contract's shared messages, and every SDK
+runs the same cases ([conformance](#conformance)). Each adds the inputs it
+records as missing to those an extractor gives, as one set in byte order, and
+leaves a `missingInputs` that isn't an array of strings for the runner to
+report.
 
 Swift has no extractor SDK yet. Its `projections init` starter speaks the
 protocol directly: it decodes the request and encodes the extraction with
@@ -388,7 +431,7 @@ rather than the table:
 | Installed dependencies | `Request.checkout` | `Request.checkout` | `Context::checkout` | `Request.Checkout` | `Request.Checkout` |
 | The extractor's cache | `Request.cacheDirectory` | `Request.cache_directory` | `Context::cache_directory` | `Request.CacheDirectory` | `Request.CacheDirectory` |
 | Trust | `Request.trusted` | `Request.trusted` | `Context::trusted` | `Request.Trusted` | `Request.Trusted` |
-| Upstream extractions | `Request.upstream` | `Request.upstream` | `Context::upstream` | `Request.Upstream` | `Request.UpstreamExtractions` |
+| Run a tool, with a purpose | `Request.run()` | `Request.run()` | `Context::tool`, `ToolCommand` | `Request.Run` | `Request.Run()` |
 | A subject anchor, a path | `Request.subjectExists()` | `Request.subject_exists()` | `Context::subject_exists` | `Request.SubjectExists` | `Request.SubjectExists()` |
 | A subject anchor, a glob | `Request.subjectMatches()` | `Request.subject_matches()` | `Context::subject_matches` | `Request.SubjectMatches` | `Request.SubjectMatches()` |
 | Report the subject's presence | `extraction()` | `extraction()` | `Context::finish` | `Request.Finish` | `Request.Finish()` |
@@ -426,10 +469,8 @@ parameters. `Request.Finish` (Rust's `Context::finish`) is a separate step
 because Go keeps the subject checks on the request rather than in package state;
 `Main` applies it. C# follows Go's split (`Request.Finish`, `Request.Write`,
 `Extractor.Main`); its `Extractor.Fail` returns the `ExtractorFailedException`
-an extractor throws, and `Request.UpstreamExtractions` is empty where the
-protocol's `Request.Upstream` is absent. A new SDK adds a column to the
-contract, a file to `.sdks/` and a conformance driver. Rust's token helpers are
-the reference estimator's own
+an extractor throws. A new SDK adds a column to the contract, a file to `.sdks/`
+and a conformance driver. Rust's token helpers are the reference estimator's own
 ([`projections-tokens`](../../packages/tokens/README.md)); the others port it,
 with every version's weight table, and must give its answers exactly.
 
@@ -444,7 +485,7 @@ lists both):
 <!-- prettier-ignore -->
 | Tier | Families |
 |---|---|
-| `core` (required) | `protocol`, `scope-globs`, `round-trip`, `contract` |
+| `core` (required) | `protocol`, `scope-globs`, `round-trip`, `failures`, `contract` |
 | `paths-and-processes` | — none yet |
 | `generated-values` | — none yet |
 | `tokens` | `tokens` |

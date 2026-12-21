@@ -2,7 +2,7 @@ import {Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useS
 import type {Entity} from '@githubnext/projections-schemas'
 import {changedValue, type EntityChange, keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {statusParts, type ComparisonModel} from '@githubnext/projections-renderer-kit'
-import {EmptyDomain, Fold, StatusNotice, Group, useFolds, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {EmptyDomain, Fold, StatusNotice, Group, useFolds, useMedium, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import {lineLimit, readOutput, validateModel, type TextDiffLayout, type TextPresentation} from './model.js'
 import {digits, segments, type Segment} from './folding.js'
@@ -105,14 +105,24 @@ function PlainLines({text, presentation}: {text: string; presentation: TextPrese
   )
 }
 
-/** A folded run of unchanged lines, which activating shows; open, above the run, the way to fold it again. */
+/**
+ * A folded run of unchanged lines, which activating shows; open, above the run, the way to fold it again. In a still
+ * image, what it folds, as text in the button's place: nothing opens it there.
+ */
 function Gap({count, open = false, onToggle, span}: {count: number; open?: boolean; onToggle: () => void; span?: boolean}) {
+  const lines = `${count.toLocaleString()} unchanged ${count === 1 ? 'line' : 'lines'}`
   return (
     <div className={`td-row td-gap${span ? ' td-span' : ''}`} data-fold={open ? 'open' : 'closed'}>
-      <button type="button" className="td-expand" onClick={onToggle} aria-expanded={open}>
-        <span aria-hidden="true">⋯</span> {open ? 'Hide ' : ''}
-        {count.toLocaleString()} unchanged {count === 1 ? 'line' : 'lines'}
-      </button>
+      {useMedium() === 'static' ? (
+        <span className="td-expand" data-still="">
+          {lines}
+        </span>
+      ) : (
+        <button type="button" className="td-expand" onClick={onToggle} aria-expanded={open} data-projections-control="">
+          <span aria-hidden="true">⋯</span> {open ? 'Hide ' : ''}
+          {lines}
+        </button>
+      )}
     </div>
   )
 }

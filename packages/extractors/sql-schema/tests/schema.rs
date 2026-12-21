@@ -2,19 +2,20 @@
 //! and dialect it knows.
 
 use projections_extractor_sdk::{normalize_extraction, repository_files, testing};
+use projections_extractor_sql_ddl::{self as ddl, Dialect, Rules, Script, apply};
 use projections_extractor_sql_schema::collect;
 use serde_json::{Map, Value, json};
 use std::fs;
 use std::path::Path;
 
-fn write(root: &Path, path: &str, text: &str) {
+fn write(root: &Path, path: &str, text: impl AsRef<[u8]>) {
     let full = root.join(path);
     fs::create_dir_all(full.parent().unwrap()).unwrap();
     fs::write(full, text).unwrap();
 }
 
 /// The extraction of `files` with `inputs`, and its diagnostics.
-fn extract(files: &[(&str, &str)], inputs: Value) -> (Value, String) {
+fn extract(files: &[(&str, impl AsRef<[u8]>)], inputs: Value) -> (Value, String) {
     let root = tempfile::tempdir().unwrap();
     for (path, text) in files {
         write(root.path(), path, text);
@@ -100,7 +101,7 @@ fn statements_it_cannot_read_are_listed_with_bounded_diagnostics() {
         .collect();
     let (extraction, diagnostics) = extract(
         &[
-            ("db/migrations/1_functions.sql", &functions),
+            ("db/migrations/1_functions.sql", functions.as_str()),
             ("db/migrations/2_broken.sql", "CREATE TABLE broken (note text DEFAULT 'unclosed);\n"),
             (
                 "db/migrations/3_after.sql",
@@ -166,6 +167,232 @@ fn reads_liquibase_changelogs_and_atlas_directories() {
     assert_eq!(columns(&atlas, "a"), ["id", "b"]);
     // Atlas's own revisions table is bookkeeping.
     assert!(!entities(&atlas).contains_key("table:atlas_schema_revisions"));
+}
+
+/// Each entity's ID and data: what a comparison compares, without where each item was read from.
+fn items(extraction: &Value) -> Vec<(String, Value)> {
+    extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entity| (entity["id"].as_str().unwrap().to_owned(), entity["data"].clone()))
+        .collect()
+}
+
+/// The extraction of the fixture `tests/fixtures/<name>` with `inputs`, or why it failed.
+fn fixture(name: &str, inputs: Value) -> anyhow::Result<Value> {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name);
+    let definition = json!({"id": "schema", "extractor": "sql-schema", "inputs": inputs});
+    let cx = testing::context(&project, definition).with_files(repository_files(&project).unwrap());
+    testing::extract(&cx, collect)
+}
+
+/// The file names of an extraction's migrations, in the order they ran.
+fn migration_order(extraction: &Value) -> Vec<&str> {
+    extraction["metadata"]["migrations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["source"].as_str().unwrap().rsplit('/').next().unwrap())
+        .collect()
+}
+
+/// The journal fixture's migrations in the order its lock lists them: a migration merged second runs after the one
+/// before it, whatever its timestamp.
+const JOURNAL_LOCK_ORDER: [&str; 4] = [
+    "init.sql",
+    "20240305090000_entry_tags.sql",
+    "20240312150000_publications.sql",
+    "20240310120000_publication_slugs.sql",
+];
+
+#[test]
+fn reads_a_reylo_migrate_project_s_schema_sql_or_its_migrations_in_its_lock_s_order() {
+    // The schema.sql beside its lock is the schema, though its migrations directory is the one directory.
+    let declared = fixture("journal/v2", json!({})).unwrap();
+    assert_eq!(declared["metadata"]["sources"], json!(["reylo/schema.sql"]));
+    assert_eq!(declared["metadata"]["layout"], Value::Null);
+    // Its migrations replay in the lock's order, which runs a migration merged second after the one before it, and
+    // reach the tables schema.sql declares.
+    let migrated = fixture("journal/v2", json!({"migrations": "reylo/migrations"})).unwrap();
+    assert_eq!(migrated["metadata"]["layout"], "reylo");
+    assert_eq!(migration_order(&migrated), JOURNAL_LOCK_ORDER);
+    let mut from_schema = items(&declared);
+    let mut from_migrations = items(&migrated);
+    from_schema.sort_by(|a, b| a.0.cmp(&b.0));
+    from_migrations.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(from_migrations, from_schema);
+}
+
+#[test]
+fn a_reylo_migrations_directory_sqlc_names_replays_in_the_order_of_the_lock_beside_it() {
+    let extraction = fixture("journal/sqlc", json!({})).unwrap();
+    assert_eq!(extraction["metadata"]["layout"], "reylo");
+    assert_eq!(migration_order(&extraction), JOURNAL_LOCK_ORDER);
+    // The slugs migration finds the publications table it alters, so the migrations reach the declared schema.
+    assert_eq!(extraction["metadata"]["notes"], json!([]));
+    let mut from_migrations = items(&extraction);
+    let mut from_schema = items(&fixture("journal/v2", json!({})).unwrap());
+    from_schema.sort_by(|a, b| a.0.cmp(&b.0));
+    from_migrations.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(from_migrations, from_schema);
+    // Directories with locks of their own each replay in their own lock's order.
+    let two = fixture("journal/sqlc-two-locks", json!({})).unwrap();
+    assert_eq!(two["metadata"]["layout"], "reylo");
+    let billing = ["init.sql", "20240305000000_payments.sql", "20240302000000_payment_methods.sql"];
+    assert_eq!(migration_order(&two), [JOURNAL_LOCK_ORDER.as_slice(), &billing].concat());
+    assert_eq!(two["metadata"]["notes"], json!([]));
+    assert_eq!(columns(&two, "payments"), ["id", "invoice_id", "method"]);
+}
+
+#[test]
+fn only_the_reylo_lock_beside_the_migrations_directory_orders_it() {
+    // A reylo.lock left inside the migrations directory isn't Reylo's lock, as Reylo reads only the one beside it.
+    let extraction = fixture("journal/stray-lock", json!({})).unwrap();
+    assert_eq!(extraction["metadata"]["layout"], "reylo");
+    assert_eq!(migration_order(&extraction), JOURNAL_LOCK_ORDER);
+    assert_eq!(extraction["metadata"]["notes"], json!([]));
+}
+
+#[test]
+fn a_reylo_lock_s_problems_cite_its_entries_by_number_never_its_values() {
+    // A migration listed twice runs once, and its second entry is a duplicate, not a file the directory lacks.
+    let duplicate = fixture("journal/duplicate-entry", json!({})).unwrap();
+    assert_eq!(migration_order(&duplicate), ["init.sql", "20240305090000_entry_tags.sql"]);
+    assert_eq!(
+        duplicate["metadata"]["ignored"],
+        json!([{"source": "reylo/reylo.lock", "reason": "entry 3 of its migrations repeats entry 1"}])
+    );
+    // A lock it can't read fails, saying where without repeating what the file holds.
+    for (name, expected, value) in [
+        (
+            "journal/draft-version",
+            "reylo/reylo.lock is a lock of a version Projections doesn't read (it reads 1 to 2); set inputs.schema to read the schema file instead",
+            "draft",
+        ),
+        (
+            "journal/unnamed-entry",
+            "entry 2 of reylo/reylo.lock's migrations has no name",
+            "sample",
+        ),
+    ] {
+        let failure = format!("{:#}", fixture(name, json!({})).unwrap_err());
+        assert!(failure.contains(expected), "{name}: {failure}");
+        assert!(!failure.contains(value), "{name}: {failure}");
+    }
+}
+
+#[test]
+fn a_reylo_project_without_schema_sql_replays_its_migrations_in_its_lock_s_order() {
+    // Its schema from a command (`migrate.schema`), in a directory of its own (`dir`): no schema.sql to read.
+    let (extraction, diagnostics) = extract(
+        &[
+            (".reylo.yaml", "dir: db\nmigrate:\n  schema: $(cat schema/tables.sql)\n"),
+            (
+                "db/reylo.lock",
+                "version: 1\nmigrations:\n  - name: init.sql\n    checksum: 8f2a61c0\n  - name: 20240312150000_b.sql\n    checksum: c2e85a19\n  - name: 20240310120000_a.sql\n    checksum: 47fd0b63\n",
+            ),
+            (
+                "db/migrations/init.sql",
+                "create table notes (id bigint primary key, body text not null);\n",
+            ),
+            (
+                "db/migrations/20240312150000_b.sql",
+                "create table labels (id bigint primary key);\n",
+            ),
+            (
+                "db/migrations/20240310120000_a.sql",
+                "alter table labels add column name text not null;\n",
+            ),
+            // Written after the lock, and not yet in it: it runs last.
+            (
+                "db/migrations/20240401000000_draft.sql",
+                "alter table notes alter column body drop not null;\n",
+            ),
+            ("schema/tables.sql", "create table unrelated (id int);\n"),
+        ],
+        json!({}),
+    );
+    assert_eq!(extraction["metadata"]["layout"], "reylo");
+    assert_eq!(columns(&extraction, "labels"), ["id", "name"]);
+    assert_eq!(entities(&extraction)["column:table%3Anotes/body"]["data"]["nullable"], true);
+    assert!(!entities(&extraction).contains_key("table:unrelated"));
+    assert!(!diagnostics.contains("labels"), "{diagnostics}");
+}
+
+#[test]
+fn a_reylo_lock_names_the_layout_only_of_reylo_migrations_and_only_when_no_other_is_chosen() {
+    // Flyway's migrations beside a lock replay as Flyway's, and a schema.sql beside them isn't read.
+    let (flyway, _) = extract(
+        &[
+            ("db/reylo.lock", "version: 1\nmigrations: []\n"),
+            ("db/schema.sql", "CREATE TABLE declared (id int);\n"),
+            ("db/migrations/V1__a.sql", "CREATE TABLE a (id int);\n"),
+        ],
+        json!({}),
+    );
+    assert_eq!(flyway["metadata"]["layout"], "flyway");
+    assert_eq!(columns(&flyway, "a"), ["id"]);
+    assert!(!entities(&flyway).contains_key("table:declared"));
+    // A Reylo project's migrations replay in the layout chosen, rather than its schema.sql being read.
+    let reylo = [
+        (
+            "db/reylo.lock",
+            "version: 1\nmigrations:\n  - name: init.sql\n    checksum: 8f2a61c0\n",
+        ),
+        ("db/schema.sql", "CREATE TABLE declared (id int);\n"),
+        ("db/migrations/init.sql", "CREATE TABLE a (id int);\n"),
+    ];
+    let (chosen, _) = extract(&reylo, json!({"layout": "numbered"}));
+    assert_eq!(chosen["metadata"]["layout"], "numbered");
+    assert_eq!(columns(&chosen, "a"), ["id"]);
+    assert!(!entities(&chosen).contains_key("table:declared"));
+    let (as_flyway, _) = extract(&reylo, json!({"layout": "flyway"}));
+    assert_eq!(as_flyway["metadata"]["layout"], "flyway");
+    assert!(!entities(&as_flyway).contains_key("table:declared"));
+    let (declared, _) = extract(&reylo, json!({"layout": "reylo"}));
+    assert_eq!(declared["metadata"]["sources"], json!(["db/schema.sql"]));
+}
+
+#[test]
+fn only_sql_files_are_read_and_a_reylo_lock_only_to_order_a_reylo_directory() {
+    let not_utf8: &[u8] = b"\xff\xfe\n";
+    let (atlas, _) = extract(
+        &[
+            ("migrations/atlas.sum", not_utf8),
+            ("migrations/20240101000000_a.sql", b"CREATE TABLE a (id int);\n".as_slice()),
+        ],
+        json!({}),
+    );
+    assert_eq!(atlas["metadata"]["layout"], "atlas");
+    assert_eq!(columns(&atlas, "a"), ["id"]);
+    let (numbered, _) = extract(
+        &[
+            ("db/reylo.lock", not_utf8),
+            ("db/migrations/1_a.sql", b"CREATE TABLE a (id int);\n".as_slice()),
+        ],
+        json!({"layout": "numbered"}),
+    );
+    assert_eq!(columns(&numbered, "a"), ["id"]);
+}
+
+#[test]
+fn numbered_and_unnumbered_files_of_a_layout_it_doesn_t_know_warn_that_the_unnumbered_run_last() {
+    let mixed = [
+        ("db/migrations/init.sql", "CREATE TABLE a (id int);\n"),
+        ("db/migrations/20240101000000_b.sql", "ALTER TABLE a ADD COLUMN b int;\n"),
+    ];
+    let (extraction, diagnostics) = extract(&mixed, json!({}));
+    assert_eq!(extraction["metadata"]["layout"], "numbered");
+    assert!(
+        diagnostics.contains("init.sql has no leading number, so it runs after the numbered migrations"),
+        "{diagnostics}"
+    );
+    // The layout chosen, or every file numbered, is no assumption.
+    let (_, chosen) = extract(&mixed, json!({"layout": "numbered"}));
+    assert!(!chosen.contains("no leading number"), "{chosen}");
+    let (_, numbered) = extract(&[("db/migrations/1_a.sql", "CREATE TABLE a (id int);\n")], json!({}));
+    assert!(!numbered.contains("no leading number"), "{numbered}");
 }
 
 #[test]
@@ -455,6 +682,79 @@ fn reads_only_the_up_sections_of_migrations_sqlc_names_one_by_one() {
 }
 
 #[test]
+fn what_sqlc_names_runs_in_its_order_apart_only_from_reylo_directories_with_locks_of_their_own() {
+    // Files of the same name run in the order sqlc names them.
+    let (files, _) = extract(
+        &[
+            (
+                "sqlc.yaml",
+                "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: [\"z/schema.sql\", \"a/schema.sql\"]\n",
+            ),
+            ("z/schema.sql", "CREATE TABLE users (id int PRIMARY KEY);\n"),
+            ("a/schema.sql", "ALTER TABLE users ADD COLUMN email text;\n"),
+        ],
+        json!({}),
+    );
+    assert_eq!(columns(&files, "users"), ["id", "email"]);
+    assert_eq!(files["metadata"]["notes"], json!([]));
+    // A lock beside migrations that aren't Reylo's leaves them with the rest sqlc names, in their layout's order.
+    let (flyway, _) = extract(
+        &[
+            (
+                "sqlc.yaml",
+                "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: [\"db/migrations\", \"common\"]\n",
+            ),
+            ("db/reylo.lock", "version: 1\nmigrations: []\n"),
+            ("db/migrations/V2__email.sql", "ALTER TABLE users ADD COLUMN email text;\n"),
+            ("common/V1__users.sql", "CREATE TABLE users (id int PRIMARY KEY);\n"),
+        ],
+        json!({}),
+    );
+    assert_eq!(flyway["metadata"]["layout"], "flyway");
+    assert_eq!(columns(&flyway, "users"), ["id", "email"]);
+    assert_eq!(flyway["metadata"]["notes"], json!([]));
+    // Atlas's sum names its directory's layout before a lock beside it does, as detection has it.
+    let (atlas, _) = extract(
+        &[
+            (
+                "sqlc.yaml",
+                "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: [\"db/migrations\", \"common\"]\n",
+            ),
+            ("db/reylo.lock", "version: 1\nmigrations: []\n"),
+            ("db/migrations/atlas.sum", "h1:abc=\n"),
+            (
+                "db/migrations/20240102000000_email.sql",
+                "ALTER TABLE users ADD COLUMN email text;\n",
+            ),
+            ("common/20240101000000_users.sql", "CREATE TABLE users (id int PRIMARY KEY);\n"),
+        ],
+        json!({}),
+    );
+    assert_eq!(atlas["metadata"]["layout"], "atlas");
+    assert_eq!(columns(&atlas, "users"), ["id", "email"]);
+    // What sqlc names before and after a Reylo directory runs before and after it.
+    let (around, _) = extract(
+        &[
+            (
+                "sqlc.yaml",
+                "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: [\"common/000_base.sql\", \"reylo/migrations\", \"common/99999999999999_email.sql\"]\n",
+            ),
+            ("common/000_base.sql", "CREATE TABLE base (id int PRIMARY KEY);\n"),
+            (
+                "reylo/reylo.lock",
+                "version: 1\nmigrations:\n  - name: init.sql\n    checksum: 8f2a61c0\n",
+            ),
+            ("reylo/migrations/init.sql", "CREATE TABLE users (id int PRIMARY KEY);\n"),
+            ("common/99999999999999_email.sql", "ALTER TABLE users ADD COLUMN email text;\n"),
+        ],
+        json!({}),
+    );
+    assert_eq!(columns(&around, "users"), ["id", "email"]);
+    assert!(entities(&around).contains_key("table:base"));
+    assert_eq!(around["metadata"]["notes"], json!([]));
+}
+
+#[test]
 fn a_tsql_alter_table_continues_on_its_next_lines() {
     let (extraction, _) = extract(
         &[(
@@ -543,4 +843,394 @@ fn an_ssdt_project_s_files_apply_whatever_their_order() {
     assert!(tables.values().any(|e| e["data"]["databaseName"] == "IX_Orders_CustomerId"));
     assert_eq!(tables["table:Orders"]["data"]["comment"], "Each order");
     assert_eq!(extraction["metadata"]["skippedCount"], 0, "{}", extraction["metadata"]["skipped"]);
+}
+
+/// The relationships whose end isn't an entity of the extraction.
+fn dangling(extraction: &Value) -> Vec<String> {
+    let ids = entities(extraction);
+    extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|r| !ids.contains_key(r["from"].as_str().unwrap()) || !ids.contains_key(r["to"].as_str().unwrap()))
+        .map(|r| format!("{} {} -> {}", r["kind"], r["from"], r["to"]))
+        .collect()
+}
+
+/// Whether the extraction has a relationship of `kind` from `from` to `to`.
+fn related(extraction: &Value, kind: &str, from: &str, to: &str) -> bool {
+    extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r["kind"] == kind && r["from"] == from && r["to"] == to)
+}
+
+#[test]
+fn references_name_tables_and_columns_as_they_were_declared() {
+    // #1480: SQL Server and SQLite match names in any case, and bind these to Users(Id) and Accounts.email.
+    let sql = "CREATE TABLE Users (Id int PRIMARY KEY);
+CREATE TABLE Orders (Id int PRIMARY KEY, UserId int, CONSTRAINT fk_u FOREIGN KEY (userid) REFERENCES users(id));
+CREATE TABLE Accounts (id int PRIMARY KEY, email varchar(100), CONSTRAINT uq_e UNIQUE (EMAIL));
+CREATE INDEX ix_e ON Accounts (Email);
+";
+    for dialect in ["sqlserver", "sqlite"] {
+        let (extraction, _) = extract(&[("schema.sql", sql)], json!({"dialect": dialect}));
+        let key = constraint(&extraction, "Orders", "fk_u").unwrap();
+        assert_eq!(key["data"]["target"], "table:Users", "{dialect}");
+        assert_eq!(
+            (&key["data"]["columns"], &key["data"]["references"]),
+            (&json!(["UserId"]), &json!(["Id"])),
+            "{dialect}"
+        );
+        let id = key["id"].as_str().unwrap();
+        assert!(related(&extraction, "references", id, "table:Users"), "{dialect}");
+        assert!(
+            related(
+                &extraction,
+                "foreign-key",
+                "column:table%3AOrders/UserId",
+                "column:table%3AUsers/Id"
+            ),
+            "{dialect}"
+        );
+        for name in ["uq_e", "ix_e"] {
+            let item = constraint(&extraction, "Accounts", name).unwrap();
+            assert_eq!(item["data"]["columns"], json!(["email"]), "{dialect} {name}");
+            let id = item["id"].as_str().unwrap();
+            assert!(
+                related(&extraction, "constrains", id, "column:table%3AAccounts/email"),
+                "{dialect} {name}"
+            );
+        }
+        assert_eq!(dangling(&extraction), Vec::<String>::new(), "{dialect}");
+    }
+    // PostgreSQL's quoted "Users" and unquoted users are two tables, each its own key's target.
+    let (postgres, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE \"Users\" (id int PRIMARY KEY);\nCREATE TABLE users (id int PRIMARY KEY);
+CREATE TABLE a (u int, CONSTRAINT to_quoted FOREIGN KEY (u) REFERENCES \"Users\"(id), CONSTRAINT to_folded FOREIGN KEY (u) REFERENCES USERS(id));\n",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert_eq!(constraint(&postgres, "a", "to_quoted").unwrap()["data"]["target"], "table:Users");
+    assert_eq!(constraint(&postgres, "a", "to_folded").unwrap()["data"]["target"], "table:users");
+    assert_eq!(dangling(&postgres), Vec::<String>::new());
+}
+
+#[test]
+fn leaves_out_only_each_dialect_s_own_default_schema() {
+    // #1468: dbo is an ordinary schema in PostgreSQL.
+    let (postgres, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE public.users(id int);\nCREATE TABLE dbo.users(id int);\n",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    let tables = entities(&postgres);
+    assert!(
+        tables.contains_key("table:users") && tables.contains_key("table:dbo.users"),
+        "{:?}",
+        tables.keys()
+    );
+    assert_eq!(postgres["metadata"]["notes"], json!([]));
+    // SQL Server's dbo in any case.
+    let (tsql, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE [dbo].[Orders] (Id int);\nALTER TABLE [DBO].[Orders] ADD Total int;\n",
+        )],
+        json!({"dialect": "sqlserver"}),
+    );
+    assert_eq!(columns(&tsql, "Orders"), ["Id", "Total"]);
+    assert_eq!(tsql["metadata"]["skippedCount"], 0);
+    // SQLite's main, whichever statement names it.
+    for sql in [
+        "CREATE TABLE main.users (id INTEGER PRIMARY KEY);\nALTER TABLE main.users ADD COLUMN email TEXT;
+CREATE INDEX ix_users_email ON users(email);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES users(id));\n",
+        "CREATE TABLE users (id INTEGER PRIMARY KEY);\nALTER TABLE main.users ADD COLUMN email TEXT;
+CREATE INDEX main.ix_users_email ON users(email);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER REFERENCES main.users(id));\n",
+    ] {
+        let (sqlite, _) = extract(&[("schema.sql", sql)], json!({"dialect": "sqlite"}));
+        assert_eq!(columns(&sqlite, "users"), ["id", "email"], "{sql}");
+        let index = constraint(&sqlite, "users", "ix_users_email").unwrap();
+        assert_eq!(index["data"]["columns"], json!(["email"]));
+        let key = entities(&sqlite)
+            .into_values()
+            .find(|e| e["data"]["type"] == "foreign-key")
+            .unwrap();
+        assert_eq!(key["data"]["target"], "table:users", "{sql}");
+        assert_eq!(sqlite["metadata"]["skippedCount"], 0, "{}", sqlite["metadata"]["skipped"]);
+        assert_eq!(dangling(&sqlite), Vec::<String>::new());
+    }
+    // A quoted name with a dot in it is one name, not users in main, and its ID can't be users'.
+    let (quoted, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE \"main.users\" (id INTEGER PRIMARY KEY);\nCREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT);\n",
+        )],
+        json!({"dialect": "sqlite"}),
+    );
+    let tables = entities(&quoted);
+    assert_eq!(tables["table:%22main.users%22"]["label"], "\"main.users\"");
+    assert!(tables.contains_key("table:users"));
+    assert_eq!(quoted["metadata"]["notes"], json!([]));
+}
+
+#[test]
+fn a_tsql_default_for_a_column_names_the_column_whole() {
+    // #1468: [dbo.x] is one column's name, not x in dbo.
+    let (extraction, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE dbo.t ([dbo.x] int, [x] int);\nGO\nALTER TABLE dbo.t ADD CONSTRAINT df DEFAULT (7) FOR [dbo.x];\n",
+        )],
+        json!({"dialect": "sqlserver"}),
+    );
+    let tables = entities(&extraction);
+    assert_eq!(tables["column:table%3At/dbo.x"]["data"]["default"], "(7)");
+    assert_eq!(tables["column:table%3At/x"]["data"]["hasDefault"], false);
+}
+
+#[test]
+fn an_index_s_name_is_its_table_s_schema_s() {
+    // #1470: PostgreSQL creates an unqualified index in its table's schema.
+    let (extraction, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE public.u(id int);\nCREATE TABLE audit.o(id int);\nCREATE INDEX ix ON public.u(id);\nCREATE INDEX ix ON audit.o(id);
+COMMENT ON INDEX audit.ix IS 'audit''s';\n",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(constraint(&extraction, "u", "ix").is_some());
+    let audit = constraint(&extraction, "audit.o", "ix").unwrap();
+    assert_eq!(audit["data"]["comment"], "audit's");
+    assert_eq!(extraction["metadata"]["notes"], json!([]));
+}
+
+#[test]
+fn an_oracle_index_is_its_owner_s() {
+    // Oracle's index is its owner's, whatever its table's: s1.ix and s2.ix are two, and ix a third.
+    let (oracle, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t (a NUMBER, b NUMBER);\nCREATE INDEX s1.ix ON t (a);\nCREATE INDEX s2.ix ON t (b);
+CREATE INDEX ix ON t (a);\nDROP INDEX s2.ix;\nALTER INDEX s1.ix RENAME TO iy;
+CREATE INDEX \"ix.part\" ON t (b);\nDROP INDEX \"ix.part\";\nALTER INDEX ix RENAME TO \"ix.whole\";
+CREATE TABLE s1.u (a NUMBER, CONSTRAINT uq UNIQUE (a));\nALTER INDEX s1.uq RENAME TO ux;\n",
+        )],
+        json!({"dialect": "oracle"}),
+    );
+    let mut names: Vec<String> = entities(&oracle)
+        .values()
+        .filter(|e| e["data"]["type"] == "index")
+        .map(|e| e["data"]["databaseName"].as_str().unwrap().to_owned())
+        .collect();
+    names.sort();
+    // A quoted name with a dot in it is one name, unqualified, and a key declared with its table is its table's owner's.
+    assert_eq!(names, ["\"ix.whole\"", "S1.IY"]);
+    assert!(constraint(&oracle, "S1.U", "UX").is_some());
+    assert_eq!(oracle["metadata"]["notes"], json!([]));
+    // An index replacing a key found by its table's owner replaces it, whatever name each has.
+    let (replaced, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE s1.u (a NUMBER, CONSTRAINT uq UNIQUE (a));\nCREATE INDEX s1.uq ON s1.u (a);\n",
+        )],
+        json!({"dialect": "oracle"}),
+    );
+    assert!(constraint(&replaced, "S1.U", "UQ").is_none());
+    assert!(constraint(&replaced, "S1.U", "S1.UQ").is_some());
+    assert_eq!(oracle["metadata"]["skippedCount"], 0, "{}", oracle["metadata"]["skipped"]);
+}
+
+#[test]
+fn a_statement_not_read_changes_nothing() {
+    // #1483: a collated and a descending key column are a key's columns.
+    let (sqlite, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t (a TEXT, b INT, PRIMARY KEY (a COLLATE NOCASE, b DESC));\n",
+        )],
+        json!({"dialect": "sqlite"}),
+    );
+    let tables = entities(&sqlite);
+    let key = &tables["constraint:table%3At/primary-key/%5B%22a%22%2C%22b%22%5D"]["data"];
+    assert_eq!((&key["collation"], &key["order"]), (&json!({"a": "NOCASE"}), &json!({"b": "desc"})));
+    assert_eq!(tables["column:table%3At/a"]["data"]["primaryKey"], true);
+    assert_eq!(sqlite["metadata"]["skippedCount"], 0);
+    assert_eq!(diagnostics, "");
+    // A table with a key it can't read isn't created, nor its foreign keys, nor does it replace the one before it; an
+    // ALTER TABLE with an operation it can't read changes nothing.
+    let (postgres, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE p (id int PRIMARY KEY);\nCREATE TABLE c (id int);
+CREATE TABLE c (p int REFERENCES p (id), PRIMARY KEY ((p + 1)));
+CREATE TABLE d (p int REFERENCES p (id), PRIMARY KEY ((p + 1)));
+ALTER TABLE p ADD COLUMN n int, ALTER COLUMN id SET STATISTICS 100;\n",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    let tables = entities(&postgres);
+    assert!(!tables.contains_key("table:d"), "{:?}", tables.keys());
+    assert_eq!(columns(&postgres, "c"), ["id"]);
+    assert_eq!(columns(&postgres, "p"), ["id"]);
+    assert!(!tables.values().any(|e| e["data"]["type"] == "foreign-key"));
+    assert_eq!(postgres["metadata"]["skippedCount"], 3, "{}", postgres["metadata"]["skipped"]);
+    assert_eq!(postgres["metadata"]["notes"], json!([]));
+    // A T-SQL default with another operation after it isn't read; `WITH VALUES` is the default's own.
+    let (tsql, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t (a int, b int)\nGO\nALTER TABLE t ADD CONSTRAINT df DEFAULT (7) FOR a, CONSTRAINT ck CHECK (a > 0)
+GO\nALTER TABLE t ADD CONSTRAINT df_b DEFAULT (8) FOR b WITH VALUES\nGO\n",
+        )],
+        json!({"dialect": "sqlserver"}),
+    );
+    let tables = entities(&tsql);
+    assert_eq!(tables["column:table%3At/a"]["data"]["hasDefault"], false);
+    assert_eq!(tables["column:table%3At/b"]["data"]["default"], "(8)");
+    assert_eq!(tsql["metadata"]["skippedCount"], 1, "{}", tsql["metadata"]["skipped"]);
+}
+
+#[test]
+fn a_rename_of_a_column_that_doesn_t_exist_changes_nothing() {
+    // A key that names no columns references its target's primary key as it is once every statement is applied.
+    let sql = "CREATE TABLE p (id int PRIMARY KEY, code int);\nCREATE TABLE c (p int REFERENCES p);
+ALTER TABLE p RENAME COLUMN missing TO renamed;\n";
+    let script = Script::parse(sql, "schema.sql", Dialect::Postgres).unwrap();
+    let (mut schema, rules) = (ddl::Schema::default(), Rules::default());
+    let read: Vec<bool> = script
+        .statements()
+        .map(|statement| apply(&mut schema, &statement, "schema.sql", Dialect::Postgres, &rules))
+        .collect();
+    assert_eq!(read, [true, true, false]);
+    assert_eq!(schema.foreign_keys[0].references, Vec::<String>::new());
+}
+
+#[test]
+fn key_and_index_columns_keep_their_collation_and_order() {
+    let (postgres, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t (a text, b int, PRIMARY KEY (a COLLATE \"pg_catalog\".\"C\", b DESC));
+CREATE INDEX ON t (a COLLATE \"C\");\nCREATE INDEX ON t (a COLLATE \"POSIX\");\nCREATE INDEX ON t (a COLLATE \"C\" DESC);
+ALTER TABLE t RENAME COLUMN a TO name;\n",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    let data: Vec<Value> = entities(&postgres)
+        .into_values()
+        .filter(|e| e["kind"] == "constraint")
+        .map(|e| json!([e["data"]["type"], e["data"]["columns"], e["data"]["collation"], e["data"]["order"]]))
+        .collect();
+    // Unnamed indexes told apart by their collations and orders, and each renamed column's options with it.
+    for expected in [
+        json!(["primary-key", ["name", "b"], {"name": "pg_catalog.C"}, {"b": "desc"}]),
+        json!(["index", ["name"], {"name": "C"}, null]),
+        json!(["index", ["name"], {"name": "POSIX"}, null]),
+        json!(["index", ["name"], {"name": "C"}, {"name": "desc"}]),
+    ] {
+        assert!(data.contains(&expected), "{expected} in {data:?}");
+    }
+    assert_eq!(dangling(&postgres), Vec::<String>::new());
+    // A key on a column listed twice is a key on that column, with each occurrence's collation.
+    let (key, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE k (a TEXT, b INT, PRIMARY KEY (a COLLATE NOCASE, A COLLATE BINARY, b));\n",
+        )],
+        json!({"dialect": "sqlite"}),
+    );
+    let tables = entities(&key);
+    let primary = &tables["constraint:table%3Ak/primary-key/%5B%22a%22%2C%22b%22%5D"]["data"];
+    assert_eq!(primary["collation"], json!({"a": ["NOCASE", "BINARY"]}));
+    assert_eq!(tables["column:table%3Ak/a"]["data"]["primaryKey"], true);
+    assert_eq!(key["metadata"]["skippedCount"], 0, "{}", key["metadata"]["skipped"]);
+    assert_eq!(dangling(&key), Vec::<String>::new());
+    // SQLite's key on a column listed twice is two of its columns: not the rowid, and two to reference.
+    let (twice, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE p (a INTEGER, PRIMARY KEY (a COLLATE BINARY, a DESC));
+CREATE TABLE c (x INTEGER, y INTEGER, FOREIGN KEY (x, y) REFERENCES p);\n",
+        )],
+        json!({"dialect": "sqlite"}),
+    );
+    let tables = entities(&twice);
+    assert_eq!(tables["column:table%3Ap/a"]["data"]["nullable"], true);
+    assert!(
+        tables.contains_key("constraint:table%3Ap/primary-key/%5B%22a%22%5D"),
+        "{:?}",
+        tables.keys()
+    );
+    let key = tables.values().find(|e| e["data"]["type"] == "foreign-key").unwrap();
+    assert_eq!(key["data"]["references"], json!(["a", "a"]));
+    for column in ["x", "y"] {
+        let from = format!("column:table%3Ac/{column}");
+        assert!(related(&twice, "foreign-key", &from, "column:table%3Ap/a"), "{column}");
+    }
+    assert_eq!(dangling(&twice), Vec::<String>::new());
+    // A column listed twice with collations, in any case where the dialect matches names so, is an expression.
+    let (sqlite, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t (a TEXT);\nCREATE INDEX ix ON t (a COLLATE NOCASE, A COLLATE BINARY);\n",
+        )],
+        json!({"dialect": "sqlite"}),
+    );
+    let index = &constraint(&sqlite, "t", "ix").unwrap()["data"];
+    assert_eq!(
+        (&index["expression"], &index["columns"]),
+        (&json!("a COLLATE NOCASE, A COLLATE BINARY"), &json!([]))
+    );
+}
+
+#[test]
+fn an_item_s_namespace_is_the_schema_its_identifiers_name() {
+    let (extraction, _) = extract(
+        &[(
+            "db/schema.sql",
+            r#"CREATE SCHEMA billing;
+CREATE TYPE billing."invoice.state" AS ENUM ('open');
+CREATE TYPE "status.values" AS ENUM ('a');
+CREATE TYPE public.mood AS ENUM ('ok');
+CREATE TABLE billing."line.items" (id integer PRIMARY KEY);
+CREATE TABLE public.customers (id integer PRIMARY KEY);
+"#,
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    let entities = entities(&extraction);
+    let namespace = |kind: &str| {
+        entities
+            .values()
+            .filter(|entity| entity["kind"] == kind)
+            .map(|entity| {
+                (
+                    entity["label"].as_str().unwrap().to_owned(),
+                    entity["data"].get("namespace").cloned(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        namespace("enum"),
+        vec![
+            ("billing.invoice.state".to_owned(), Some(json!("billing"))),
+            ("mood".to_owned(), None),
+            ("status.values".to_owned(), None),
+        ]
+    );
+    assert_eq!(
+        namespace("table"),
+        vec![
+            ("billing.\"line.items\"".to_owned(), Some(json!("billing"))),
+            ("customers".to_owned(), None),
+        ]
+    );
 }

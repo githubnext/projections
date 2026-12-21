@@ -18,7 +18,16 @@
               "contract": {
                 "declaration": "interface",
                 "term": "interface",
-                "visibility": "public"
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": [
+                      "string"
+                    ],
+                    "default": "string"
+                  }
+                ]
               }
             },
             "evidence": [
@@ -136,6 +145,15 @@
                 "declaration": "class",
                 "term": "class",
                 "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": [
+                      "string"
+                    ],
+                    "default": "string"
+                  }
+                ],
                 "native": {
                   "nominalBrand": true
                 }
@@ -370,10 +388,16 @@
                   "text": "{ [K in keyof T]?: T[K] | undefined; }",
                   "union": [
                     {
-                      "text": "Wrapped<T>"
+                      "text": "{ [K in keyof T]?: T[K] | undefined; }"
                     }
                   ]
-                }
+                },
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
               }
             },
             "evidence": [
@@ -578,7 +602,16 @@
               "contract": {
                 "declaration": "interface",
                 "term": "interface",
-                "visibility": "public"
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": [
+                      "string"
+                    ],
+                    "default": "string"
+                  }
+                ]
               }
             },
             "evidence": [
@@ -696,6 +729,15 @@
                 "declaration": "class",
                 "term": "class",
                 "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": [
+                      "string"
+                    ],
+                    "default": "string"
+                  }
+                ],
                 "native": {
                   "nominalBrand": true
                 }
@@ -930,10 +972,16 @@
                   "text": "{ [K in keyof T]?: T[K] | undefined; }",
                   "union": [
                     {
-                      "text": "Wrapped<T>"
+                      "text": "{ [K in keyof T]?: T[K] | undefined; }"
                     }
                   ]
-                }
+                },
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
               }
             },
             "evidence": [

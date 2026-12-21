@@ -82,6 +82,25 @@
       "after": "fixtures/mass-removal-after.json"
     },
     {
+      "id": "identical-timeouts",
+      "title": "Identical changes, as one group",
+      "description": "Twelve CI jobs gain the same 15-minute timeout: the comparison groups them, and the Changes scope draws the group as one card, 12 jobs modified, that opens in place. A job that gains another timeout and drops its matrix, and two whose timeouts move to 15 minutes from different values, stay changes of their own.",
+      "presentation": {"kinds": {"job": {"noun": {"singular": "job", "plural": "jobs"}}}},
+      "renderer": "graph",
+      "before": "fixtures/identical-timeouts-before.json",
+      "after": "fixtures/identical-timeouts-after.json"
+    },
+    {
+      "id": "identical-timeouts-by-task",
+      "title": "Identical changes, grouped by a comparator",
+      "description": "The same twelve jobs, with a comparator file whose groups section splits them by what they run and says what each group shares: two cards of 6 jobs, each with its summary, drawn from the comparison's own groups.",
+      "presentation": {"kinds": {"job": {"noun": {"singular": "job", "plural": "jobs"}}}},
+      "renderer": "graph",
+      "before": "fixtures/identical-timeouts-before.json",
+      "after": "fixtures/identical-timeouts-after.json",
+      "comparator": "fixtures/identical-timeouts.comparator.yaml"
+    },
+    {
       "id": "test-timings",
       "title": "Test timings with volatile durations",
       "description": "Durations are declared volatile: parse and emit vary within tolerance and stay unchanged and neutral, load slows beyond it (modified, marked volatile), save fails and an export test arrives.",
@@ -566,6 +585,21 @@
       "description": "One revision, with no comparison language.",
       "renderer": "graph",
       "extraction": "fixtures/service-platform-after.json"
+    },
+    {
+      "id": "empty",
+      "title": "No entities, one revision",
+      "description": "What a new projection's starter extractor gives in a repository with no directories yet: the empty state, opened fitted at every width.",
+      "renderer": "graph",
+      "extraction": {"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []}
+    },
+    {
+      "id": "empty-comparison",
+      "title": "No entities on either side",
+      "description": "A new projection compared with HEAD before the repository has directories: the empty state on both sides, opened fitted at every width.",
+      "renderer": "graph",
+      "before": {"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []},
+      "after": {"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []}
     },
     {
       "renderer": "dag",
@@ -1901,6 +1935,22 @@
     },
     {
       "renderer": "architecture",
+      "id": "service-containers",
+      "title": "Services that contain their endpoints",
+      "description": "A synthetic service catalog whose containers are services, not modules: each service contains its endpoints, integration events and handlers, which publish, handle and call across services. Payment gains a failure event and Ordering a handler for it. Each service is drawn as a boundary round what it contains, since containment is all it takes part in.",
+      "before": "fixtures/service-contracts-before.json",
+      "after": "fixtures/service-contracts-after.json"
+    },
+    {
+      "renderer": "architecture",
+      "id": "event-payloads",
+      "title": "Integration events gain payloads",
+      "description": "A synthetic event catalog whose events record their payload per service as one object field (payload). Each card says each change once: the place in the object that changed (payload.Payment.API) with its old and new values, its keys as written.",
+      "before": "fixtures/event-payloads-before.json",
+      "after": "fixtures/event-payloads-after.json"
+    },
+    {
+      "renderer": "architecture",
       "id": "aspire-frontend",
       "title": "Aspire: the front end becomes optional",
       "description": "What aspire-app-model reads from a synthetic AppHost when its web front end moves under a configuration switch: the front end, and both its reference to the API and its wait for it, become conditional. Each of the two relationships between the same two resources is listed on the API's card under its own kind.",
@@ -2813,6 +2863,14 @@
       "description": "Senders in one package, each speaking a channel below, beside a taller gateway package laid out on its own: the senders' runs keep tracks of their own.",
       "renderer": "architecture",
       "extraction": "fixtures/boundary-transports.json"
+    },
+    {
+      "id": "scheduled-task-labels",
+      "title": "Scheduled tasks",
+      "description": "A media server's scheduled tasks and the triggers that start them: task names and schedules are words, implementations code, and routes a method in words before a path in code, each as its extractor declares it.",
+      "renderer": "graph",
+      "before": "fixtures/scheduled-tasks-before.json",
+      "after": "fixtures/scheduled-tasks-after.json"
     }
   ]
 }

@@ -2,7 +2,7 @@
 //! of the built-in's default composition, through the public library alone, without changing the built-in. Its macros
 //! are the example the README's "Extending" section shows.
 
-use projections_extractor_laravel_database::{Macro, Pipeline, STAGE_APPLY, Stage, defaults, extract};
+use projections_extractor_laravel_database::{Macro, Macros, Options, Pipeline, STAGE_APPLY, Stage, apply_stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -47,25 +47,29 @@ return new class extends Migration {
 
 /// The team's macros: `$table->auditColumns()` records who created and last changed a row, and
 /// `$table->money($name)` is an amount in the team's precision, never negative.
-fn macros() -> Stage {
-    Stage::new("macros", |schema| {
-        schema.macros.define(
-            "auditColumns",
-            Macro::new(|_| {
-                Ok("$table->foreignId('created_by')->nullable()->constrained('users');\n\
-                    $table->foreignId('updated_by')->nullable()->constrained('users');"
-                    .into())
-            }),
-        );
-        schema.macros.define(
-            "money",
-            Macro::new(|call| match call.text(0, "name") {
-                Some(name) => Ok(format!("$table->decimal('{name}', 12, 2)->unsigned();")),
-                None => Err("money takes the column's name".into()),
-            }),
-        );
-        Ok(())
-    })
+fn macros() -> Macros {
+    let mut macros = Macros::default();
+    macros.define(
+        "auditColumns",
+        Macro::new(|_| {
+            Ok("$table->foreignId('created_by')->nullable()->constrained('users');\n\
+                $table->foreignId('updated_by')->nullable()->constrained('users');"
+                .into())
+        }),
+    );
+    macros.define(
+        "money",
+        Macro::new(|call| match call.text(0, "name") {
+            Some(name) => Ok(format!("$table->decimal('{name}', 12, 2)->unsigned();")),
+            None => Err("money takes the column's name".into()),
+        }),
+    );
+    macros
+}
+
+/// A stage of the team's own, for compositions.
+fn mine() -> Stage {
+    Stage::new("mine", |_| Ok(()))
 }
 
 /// The team's tooling tables (Laravel Telescope's) aren't its schema.
@@ -78,13 +82,15 @@ fn without_tooling() -> Stage {
     })
 }
 
-/// The conventions on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().before(STAGE_APPLY, [macros()]).after(STAGE_APPLY, [without_tooling()])
+/// The conventions on top of the built-in: its apply stage made with the team's macros, and the tooling tables left out.
+fn compose(options: &Options) -> Pipeline {
+    defaults(options)
+        .replace(STAGE_APPLY, apply_stage(macros()))
+        .after(STAGE_APPLY, [without_tooling()])
 }
 
-/// The extraction `pipeline` make of an application whose second migration is `invoices`.
-fn extraction(pipeline: Pipeline, invoices: &str) -> Value {
+/// The extraction `compose` makes of an application whose second migration is `invoices`.
+fn extraction(compose: impl FnOnce(&Options) -> Pipeline, invoices: &str) -> Value {
     let root = tempfile::tempdir().unwrap();
     let migrations = root.path().join("database/migrations");
     fs::create_dir_all(&migrations).unwrap();
@@ -93,7 +99,7 @@ fn extraction(pipeline: Pipeline, invoices: &str) -> Value {
     fs::write(migrations.join("2024_01_02_000000_create_invoices_table.php"), invoices).unwrap();
     let definition = json!({"id": "schema", "extractor": "laravel-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, compose)).unwrap()
 }
 
 fn entities(extraction: &Value) -> Map<String, Value> {
@@ -116,8 +122,8 @@ fn unresolved(extraction: &Value) -> Vec<(u64, String)> {
 
 #[test]
 fn a_teams_schema_conventions_compose_on_the_default() {
-    let built_in = extraction(defaults(), INVOICES);
-    let extended = extraction(compose(), INVOICES);
+    let built_in = extraction(defaults, INVOICES);
+    let extended = extraction(compose, INVOICES);
 
     // The built-in can't know the macros: both calls are unresolved, and the tooling table is listed.
     assert_eq!(unresolved(&built_in).len(), 2, "{:?}", unresolved(&built_in));
@@ -153,7 +159,7 @@ fn a_macro_that_cant_apply_is_listed_at_its_call() {
     let invoices = INVOICES
         .replace("$table->money('total');", "$table->money($name);")
         .replace("$table->auditColumns();", "$table->auditColumns()->comment('who');");
-    let extended = extraction(compose(), &invoices);
+    let extended = extraction(compose, &invoices);
     let reasons = unresolved(&extended);
     assert!(reasons.contains(&(12, "money takes the column's name".into())), "{reasons:?}");
     assert!(reasons.contains(&(13, "calls a method on what a macro adds".into())), "{reasons:?}");
@@ -178,7 +184,7 @@ fn each_state_keeps_its_application_when_a_stage_reorders_them() {
     });
     let definition = json!({"id": "schema", "extractor": "laravel-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    let extraction = testing::extract(&cx, |cx| extract(cx, defaults().after(STAGE_APPLY, [reversed]))).unwrap();
+    let extraction = testing::extract(&cx, |cx| extract(cx, |options| defaults(options).after(STAGE_APPLY, [reversed]))).unwrap();
     let tables = entities(&extraction);
     assert!(tables.contains_key("table:api/users"), "{:?}", tables.keys());
     assert!(tables.contains_key("table:admin/invoices"), "{:?}", tables.keys());
@@ -195,7 +201,9 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "laravel-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, defaults().after("migrations", [macros()])).unwrap_err().to_string();
+    let error = extract(&cx, |options| defaults(options).after("migrations", [mine()]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage after `migrations`") && error.contains("laravel-schema/files, laravel-schema/apply, laravel-schema/tables"),
         "{error}"
@@ -207,15 +215,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "laravel-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(
-        &cx,
-        defaults()
+    let error = extract(&cx, |options| {
+        defaults(options)
             .before(
                 "laravel-schema/files",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("migrations", [macros()]),
-    )
+            .after("migrations", [mine()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage after `migrations`, which it doesn't have"), "{error}");
@@ -224,7 +231,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
@@ -233,7 +240,7 @@ fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "laravel-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, composition()).unwrap_err().to_string();
+    let error = extract(&cx, |_| composition()).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");

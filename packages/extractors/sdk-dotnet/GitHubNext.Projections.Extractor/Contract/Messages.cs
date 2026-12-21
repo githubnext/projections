@@ -48,7 +48,7 @@ internal static partial class Messages
     internal const string ItemNeedsField = "The {item} {id} needs {field}, a string";
 
     /// <summary>Said when two items share an ID.</summary>
-    internal const string DuplicateId = "Two items have the id {id}; entities and relationships share one set of IDs";
+    internal const string DuplicateId = "Two items have the id {id}: {first} and {second}; entities and relationships share one set of IDs";
 
     /// <summary>Said when the extraction names something other than a domain schema.</summary>
     internal const string SchemaNotDomain = "schema must name a domain schema, such as {defaultSchema}, not {schema}";
@@ -85,6 +85,9 @@ internal static partial class Messages
 
     /// <summary>Said when a failure's summary is not a nonempty string.</summary>
     internal const string FailNeedsSummary = "{function} needs a summary, a nonempty string, not {summary}";
+
+    /// <summary>Said when an extractor ends with an error that says nothing, which its failure report names.</summary>
+    internal const string ExtractorFailed = "The extractor failed";
 
     /// <summary>Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have.</summary>
     internal const string StageMissing = "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}";

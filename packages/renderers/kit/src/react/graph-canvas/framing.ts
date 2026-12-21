@@ -117,7 +117,7 @@ export interface Bounds {
 
 /**
  * Framing covers every layout the transition passes through, never the current frame, so the view never zooms while
- * scrubbing.
+ * scrubbing. Undefined when nothing is laid out: the canvas draws its empty state, unscaled, in placeholder bounds.
  */
 export function useFraming(transition: GraphTransition, diff: boolean) {
   // With the host's stage inset the drawing reaches exactly to its outermost cards and routes across, its strokes
@@ -126,6 +126,7 @@ export function useFraming(transition: GraphTransition, diff: boolean) {
   const framing = useMemo(() => {
     if (diff) {
       const {nodes, edges, blocks} = transition.diff
+      if (!nodes.length && !blocks.length && !edges.length) return undefined
       return {
         // Blocks' trays too, which reach past their cards.
         boxes: [...nodes, ...blocks].map(node => ({x: node.x, y: node.y, width: node.width, height: node.height})),
@@ -165,7 +166,7 @@ export function useFraming(transition: GraphTransition, diff: boolean) {
  * without an area fits everything whatever the floor. Zoom
  * enlarges it. All of it comes from the framing (every layout the transition passes through), so the scale only
  * changes with the frame, never while scrubbing. `hold` keeps a drawn scale across a new layout (see
- * `StageZoomOptions.hold`). `strip` is the room the footer strip takes at the stage's foot (`StripRoom`, see
+ * `StageZoomOptions.hold`), held again as the fit changes while the view moves to it (`moving`). `strip` is the room the footer strip takes at the stage's foot (`StripRoom`, see
  * `useGraphPadding`). Also reads the theme's border widths.
  */
 export function useGraphZoom(
@@ -178,9 +179,13 @@ export function useGraphZoom(
   drawn: readonly ContentBox[] = [],
   hold?: HeldScale,
   strip: StripRoom = noStrip,
+  moving = false,
 ) {
   const {area, request} = focus
-  const floor = useOpeningFloor(scroller, framing)
+  // With nothing laid out, the scroller holds only the empty state's message, which the stage doesn't scale: no floor,
+  // so the view opens fitted.
+  const measuredFloor = useOpeningFloor(scroller, framing)
+  const floor = framing ? measuredFloor : 0
   const padding = useCoveredPadding(scroller, bounds, useGraphPadding(strip))
   const flush = useStageInset() !== undefined
   // The scale drawn last: zoomed in, a content-sized stage grows to it (see `FitOptions.drawnScale`).
@@ -249,7 +254,12 @@ export function useGraphZoom(
       }),
     [area, request, floor, content, fit.scale, fit.width, fit.height, sized, orientation, padding, drawnPadding, bands],
   )
-  const zoom = useStageZoom(scroller, onAction, fit.scale, {floor, start, ...(opening ? {opening} : {}), ...(hold ? {hold} : {})})
+  // While the view moves to a new layout, the scale is held again as each new fit is measured (a notice the new layout
+  // brings shrinks the stage, say), so the cards keep their size through the move; after it, a resize or zoom is free.
+  const [heldFit, setHeldFit] = useState(fit.scale)
+  if (moving && heldFit !== fit.scale) setHeldFit(fit.scale)
+  const held = useMemo(() => hold && {...hold, key: [hold.key, heldFit]}, [hold, heldFit])
+  const zoom = useStageZoom(scroller, onAction, fit.scale, {floor, start, ...(opening ? {opening} : {}), ...(held ? {hold: held} : {})})
   if (drawnScale !== zoom.scale) setDrawnScale(zoom.scale)
   return {...zoom, borders, top: drawnPadding.top, bottom: drawnPadding.y}
 }

@@ -1,12 +1,15 @@
 // How a new view of the same document moves from the old one: the frames between them, and where the activated card was.
-import {useEffect, useState, type RefObject} from 'react'
+import {useEffect, useLayoutEffect, useState, type RefObject} from 'react'
+import {useMachine} from '@githubnext/projections-machine/react'
 import type {GraphFrame, GraphTransition} from '../../graph-transition.js'
 import type {Point} from '../../edge-arrows.js'
 import {farthestTravel, morphFrames, shiftFrame, viewChangeDuration, viewChangeMix} from '../../graph-canvas/view-change.js'
 import type {Bounds} from './framing.js'
 import type {GraphAnchor} from './props.js'
+import {keptCard, keptThrough} from './kept-cards.js'
 import type {HeldScale} from '../../zoom.js'
 import {noCardsInView, useCardsInView} from './cards-in-view.js'
+import {relayoutWaitMachine, relayoutWaitStart} from './relayout-wait.js'
 
 /** The scope key while the host hasn't said what it shows. */
 export const provisional = 'provisional'
@@ -55,19 +58,12 @@ export function foldsOf(
 }
 
 /**
- * The card a new scope keeps in place: the first of the cards in view (`inView`, best first, see `useCardsInView`) that
- * both the frame drawn last and the new one draw, or none when none is. Before the view has been read (a scope chosen
- * as soon as a layout is drawn), the first card both draw in reading order, changed ones first: where a view opens.
+ * What was drawn last as a move under way leaves it to the move that replaces it (the scope laid out again mid-move):
+ * with the cards that move's folds stand for (`folds`), which the frame drawn may not show yet, so they still open out
+ * of their fold rather than fading in where they land.
  */
-export function keptCard(inView: readonly string[], previous: GraphFrame, target: GraphFrame): string | undefined {
-  const now = new Set(target.nodes.filter(node => !node.group).map(node => node.id))
-  const shared = previous.nodes.filter(node => !node.group && now.has(node.id))
-  if (!inView.length) {
-    const changed = (node: (typeof shared)[number]) => Number(node.status !== 'unchanged')
-    return shared.toSorted((a, b) => changed(b) - changed(a) || a.y - b.y || a.x - b.x)[0]?.id
-  }
-  const was = new Set(shared.map(node => node.id))
-  return inView.find(id => was.has(id))
+export function drawnMidMove(last: Drawn, folds: ReadonlyMap<string, string>): Drawn {
+  return {...last, folds: new Map([...folds, ...last.folds])}
 }
 
 /** A move from one view's frame to another's: the frame it starts from, the layout it ends on, how far along it is. */
@@ -89,7 +85,8 @@ interface Morph {
  * both scopes draw (see `keptCard`), changed ones first, so what the person was looking at stays where it was
  * while the rest of the scope arrives or leaves around it, rather than the view moving to another part of the drawing.
  * Without either, or for the first view, it returns `target`. `last` is what the previous render drew; `folds` are the
- * cards the new view's folds stand for (see `foldsOf`). The cards in view are read from the drawing once it rests.
+ * cards the new view's folds stand for (see `foldsOf`); `stale` says the layout drawn waits for one of newer props (see
+ * `LaidOutGraphProps.stale`). The cards in view are read from the drawing once it rests.
  */
 export function useViewChange(
   scrollerRef: RefObject<HTMLDivElement | null>,
@@ -100,6 +97,7 @@ export function useViewChange(
   reducedMotion: boolean,
   scopeKey: string,
   folds: ReadonlyMap<string, string>,
+  stale: boolean,
 ) {
   // The cards in view as the person last saw it at rest, best first (see `useCardsInView`).
   const [inView, setInView] = useState(noCardsInView)
@@ -108,6 +106,9 @@ export function useViewChange(
   const [change, setChange] = useState<ViewChange>()
   const [scope, setScope] = useState({key: scopeKey, rescoped: false})
   const [morph, setMorph] = useState<Morph>()
+  // Whether a layout of the scope a move heads to was asked for during it (`stale` while it moved): that one moves on
+  // from the frame drawn even when it lands after the move has (see `retargeted`).
+  const [wait, send] = useMachine(relayoutWaitMachine, {state: relayoutWaitStart})
   // The frame drawn last: its target, or a step of the move to it.
   const previous =
     last && (morph?.to === last.transition && morph.mix < 1 ? morphFrames(morph.from, last.target, morph.mix, morph.folds) : last.target)
@@ -151,10 +152,44 @@ export function useViewChange(
     const kept = stays !== undefined && keep(last, previous, stays, stays)
     // At the scale drawn, even below the new scope's fit, so the card that stays keeps its size too.
     if (kept) setHeld({key: {scope: scopeKey}, scale: last.scale, below: true})
-    if (!reducedMotion && !anchored && !kept) setMorph(moveFrom(previous, last))
+    else if (!anchored) {
+      // No card stays: an earlier move's hold would otherwise undo a zoom the person chose since, as the new fit arrives,
+      // and its anchor would pin a card a relayout of this move must not keep.
+      setHeld(undefined)
+      setChange(undefined)
+      if (!reducedMotion) setMorph(moveFrom(previous, last))
+    }
+  }
+  // The scope a move is heading to laid out again mid-move (its cards measured for it, say), with no new move started
+  // here (an activation's, above): the move goes on to the new layout from the frame drawn now, so a card the new layout
+  // places elsewhere carries on from where it is, and the card kept in place is anchored there again (`change`), rather
+  // than the move ending in a frame with the new layout drawn at rest. So does a layout asked for mid-move that lands
+  // once the move has (`wait`: laid out more slowly than the rest of the move took, on a busy machine), from where the
+  // move landed, rather than being drawn at once.
+  const retargeted =
+    relaid &&
+    !anchored &&
+    !scope.rescoped &&
+    scope.key === scopeKey &&
+    morph?.to === last.transition &&
+    (morph.mix < 1 || (wait.kind === 'awaiting' && wait.to === last.transition))
+  if (retargeted) {
+    const drawn = drawnMidMove(last, morph.folds)
+    const stays = keptThrough(previous, change, used)
+    const kept = stays !== undefined && keep(drawn, previous, stays.from, stays.to)
+    if (!kept) setMorph(reducedMotion ? undefined : moveFrom(previous, drawn))
   }
   if (scoped !== scope) setScope(scoped)
   const moving = morph?.to === transition && morph.mix < 1
+  // A layout landing ends a wait before the move it starts begins one.
+  useLayoutEffect(() => send({type: 'laid'}), [transition, send])
+  useLayoutEffect(() => {
+    if (!moving) send({type: 'landed'})
+    else {
+      send({type: 'moving', to: transition})
+      if (stale) send({type: 'asked'})
+    }
+  }, [moving, stale, transition, send])
   const frame = moving ? morphFrames(morph.from, target, morph.mix, morph.folds) : target
   const moved = morph?.from
   const duration = morph?.ms

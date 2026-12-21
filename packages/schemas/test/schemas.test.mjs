@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {existsSync, readFileSync, readdirSync} from 'node:fs'
 import {test} from 'node:test'
 import Ajv2020 from 'ajv/dist/2020.js'
-import {schemaUrl} from '../dist/index.js'
+import {domainSchemas, kindLabelFormat, schemaUrl, vocabularies} from '../dist/index.js'
 
 // Extractor argv intentionally has an executable prefix and an open argument tail.
 const ajv = new Ajv2020({allErrors: true, strictTuples: false})
@@ -100,6 +100,7 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     [
       {name: 'artifact', version: 1},
       {name: 'artifact', version: 2},
+      {name: 'artifact', version: 3},
     ],
   )
   // Unknown keywords and formats are errors; artifact verification also enforces strict types.
@@ -165,6 +166,51 @@ test('extraction text is nonblank as the engine requires, and labels follow the 
   assert.equal(validate('extraction', {...with_([entity]), relationships: [relationship]}), true)
   assert.equal(validate('extraction', {...with_([entity]), relationships: [{...relationship, label: ''}]}), true)
   assert.equal(validate('extraction', {...with_([entity]), relationships: [{...relationship, from: ' '}]}), false)
+})
+
+test('labels declare their format whole or in parts; a relationship has parts only with a label', () => {
+  const entity = {id: 'a', kind: 'route', label: 'GET /users'}
+  const with_ = entities => ({...extraction, entities})
+  const parts = [
+    {text: 'GET ', format: 'text'},
+    {text: '/users', format: 'code'},
+  ]
+  assert.equal(validate('extraction', with_([{...entity, labelFormat: 'text'}])), true)
+  assert.equal(validate('extraction', with_([{...entity, labelParts: parts}])), true)
+  for (const invalid of [
+    {...entity, labelFormat: 'prose'},
+    {...entity, labelParts: []},
+    {...entity, labelParts: [{text: '', format: 'code'}]},
+    {...entity, labelParts: [{text: 'GET /users', format: 'code', font: 'mono'}]},
+  ]) {
+    assert.equal(validate('extraction', with_([invalid])), false, JSON.stringify(invalid))
+  }
+  const relationship = {id: 'r', kind: 'calls', from: 'a', to: 'a', labelParts: [{text: 'calls', format: 'text'}]}
+  assert.equal(validate('extraction', {...with_([entity]), relationships: [relationship]}), false)
+  assert.equal(validate('extraction', {...with_([entity]), relationships: [{...relationship, label: 'calls'}]}), true)
+})
+
+test('vocabularies that apply to one schema never disagree on the label format of a kind', () => {
+  for (const schema of domainSchemas) {
+    const seen = new Map()
+    for (const [name, vocabulary] of Object.entries(vocabularies)) {
+      if (!vocabulary.schemas.includes(schema)) continue
+      for (const [collection, formats] of Object.entries(vocabulary.labelFormats ?? {})) {
+        for (const [kind, format] of Object.entries(formats)) {
+          const key = `${collection}/${kind}`
+          const earlier = seen.get(key)
+          assert.ok(earlier === undefined || earlier.format === format, `${name} and ${earlier?.name} disagree on ${key}`)
+          seen.set(key, {name, format})
+        }
+      }
+    }
+  }
+  assert.equal(kindLabelFormat(['scenarios/v0'], 'entities', 'scenario'), 'text')
+  assert.equal(kindLabelFormat(['infrastructure/v0'], 'entities', 'resource'), 'code')
+  assert.equal(kindLabelFormat(['infrastructure/v0'], 'entities', 'service'), undefined)
+  assert.equal(kindLabelFormat(['infrastructure/v0'], 'relationships', 'resource'), undefined)
+  assert.equal(kindLabelFormat(['unknown/v0', 'toString'], 'entities', 'scenario'), undefined)
+  assert.equal(kindLabelFormat(undefined, 'entities', 'scenario'), undefined)
 })
 
 test('public schemas accept extractions, any-language extractors, component definitions and saved documents', () => {
@@ -413,14 +459,6 @@ test("a definition's conventions are checked against its built-in's own sections
   assert.equal(validate('definition', prisma({fields: {pii: {on: ['column', 'enum'], tag: 'pii'}}})), true)
   assert.equal(validate('definition', prisma({fields: {pii: {on: ['index'], tag: 'pii'}}})), false)
   assert.equal(validate('definition', prisma({naming: {tables: {prefix: 'shop_'}}})), false)
-  // So are an upstream entry's.
-  const upstream = conventions => ({
-    id: 'database',
-    renderer: 'database',
-    extractor: {command: ['node', 'x.mjs'], upstream: {schema: {extractor: 'prisma-schema', inputs: {conventions}}}},
-  })
-  assert.equal(validate('definition', upstream({fields: {pii: {on: ['column'], tag: 'pii'}}})), true)
-  assert.equal(validate('definition', upstream({naming: {tables: {prefix: 'shop_'}}})), false)
   // Another extractor's inputs are its own.
   assert.equal(validate('definition', {...prisma({}), extractor: 'repository-map', inputs: {conventions: {anything: 1}}}), true)
 })
@@ -669,6 +707,47 @@ test('a version 1 artifact manifest keeps each document role in its own director
   assert.equal(validate('artifact', {...manifest, version: 2}, 2), false)
   for (const invalid of [{path: 'nested/../comparator.yaml'}, {path: '/comparator.yaml'}, {sha256: 'bad'}, {bytes: comparator.bytes + 1}]) {
     assert.equal(validate('artifact', {...v2, comparators: [{...comparator, ...invalid}]}, 2), false)
+  }
+
+  // Version 3 also carries each distinct renderer file once, by SHA-256, and a projection names its renderer by path.
+  const rendererManifest = {format: 'projections.renderer', version: 0, name: 'flags', title: 'Flags', handles: [], nests: ['graph']}
+  const built = {
+    path: '.github/projections/flags/renderer',
+    status: 'built',
+    inputs: 'a'.repeat(64),
+    document: {sha256: 'b'.repeat(64), bytes: 41311},
+    notices: {sha256: 'c'.repeat(64), bytes: 912},
+    manifest: rendererManifest,
+  }
+  const unbuilt = {
+    path: '.',
+    status: 'not-produced',
+    diagnostics: [{severity: 'error', code: 'RENDERER_OUTPUT_UNAVAILABLE', path: '', message: 'Its output dist is not there'}],
+  }
+  const v3 = {
+    ...v2,
+    version: 3,
+    projections: [{...entry('api'), comparator: path, renderer: built.path}],
+    runtimes: [],
+    renderers: [built, unbuilt],
+  }
+  assert.equal(validate('artifact', v3, 3), true)
+  const module = {...built, document: undefined, module: {sha256: 'd'.repeat(64), bytes: 18234}, runtime: ['e'.repeat(64)]}
+  delete module.document
+  assert.equal(
+    validate('artifact', {...v3, runtimes: [{name: 'sdk', sha256: 'e'.repeat(64), bytes: 210000, sdk: '0.9.0'}], renderers: [module]}, 3),
+    true,
+  )
+  assert.equal(validate('artifact', {...v2, version: 3}, 3), false, 'version 3 lists its renderers and runtimes')
+  for (const invalid of [
+    {...built, path: 'a/../b'},
+    {...built, path: '/abs'},
+    {...built, document: {sha256: 'b'.repeat(64), bytes: 8 * 1024 * 1024 + 1}},
+    {...built, manifest: {...rendererManifest, build: {command: ['npm'], output: 'dist'}}},
+    {...built, module: module.module},
+    {...unbuilt, diagnostics: []},
+  ]) {
+    assert.equal(validate('artifact', {...v3, renderers: [invalid]}, 3), false, JSON.stringify(invalid))
   }
 })
 

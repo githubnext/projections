@@ -18,7 +18,8 @@
       ],
       "id": "scenarios:a%2Fscenarios.json",
       "kind": "scenarios",
-      "label": "Cards"
+      "label": "Cards",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",

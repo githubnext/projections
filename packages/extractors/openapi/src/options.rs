@@ -1,0 +1,47 @@
+//! The built-in's inputs, read once from the definition ([`options`]) into the typed [`Options`] a composition is built
+//! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
+
+use anyhow::{Result, ensure};
+use projections_extractor_sdk::{input, strings, text};
+use serde_json::{Value, json};
+
+/// The built-in's inputs: the document (`inputs.document`) and the `x-` extensions to keep (`inputs.extensions`), the
+/// part [`crate::extensions`] takes. The default names no document and keeps no extension.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Options {
+    pub document: String,
+    pub extensions: Vec<String>,
+}
+
+/// The built-in's inputs, read from the definition, failing as the built-in does on an invalid one.
+pub fn options(definition: &Value) -> Result<Options> {
+    Ok(Options {
+        document: input(definition, "document", None)?.to_owned(),
+        extensions: extensions(definition)?,
+    })
+}
+
+/// `inputs.extensions`: the `x-` extensions to keep, each a name (`x-permission`) or a prefix ending in `*` (`x-acme-*`).
+fn extensions(definition: &Value) -> Result<Vec<String>> {
+    let Some(value) = definition["inputs"].get("extensions").filter(|value| !value.is_null()) else {
+        return Ok(vec![]);
+    };
+    let names = strings(value, "inputs.extensions")?;
+    check_extensions(&names)?;
+    Ok(names)
+}
+
+/// That `names` are what `inputs.extensions` must name: each a nonempty string without NULs, then each an `x-`
+/// extension. The extensions stage checks them so too.
+pub(crate) fn check_extensions(names: &[String]) -> Result<()> {
+    for name in names {
+        text(&json!(name), "inputs.extensions")?;
+    }
+    for name in names {
+        ensure!(
+            name.starts_with("x-"),
+            "inputs.extensions names x- extensions, each exact or a prefix ending in *; {name:?} doesn't start with x-"
+        );
+    }
+    Ok(())
+}

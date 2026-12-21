@@ -2,10 +2,12 @@
 //! without color, layout or symbols, so they work in any terminal and with
 //! screen readers.
 
+mod brief;
 pub mod labels;
 mod no_changes;
 mod sides;
 
+pub use brief::brief;
 pub use no_changes::{NoChangesWords, document_no_changes, no_changes_words};
 
 use crate::runtime::short;
@@ -218,11 +220,22 @@ pub fn comparison_of(document: &Value, notices: &[String], sides: Option<(&str, 
 
 /// A comparison's changes counted by status: `3 changes in 2 steps: 2 added, 1 removed.`
 fn write_counts(out: &mut String, changes: &[Value], steps: usize) {
+    let _ = writeln!(
+        out,
+        "{} in {}: {}.",
+        plural(changes.len(), "change", "changes"),
+        plural(steps, "step", "steps"),
+        status_counts(changes)
+    );
+}
+
+/// How many of `changes` have each status: `2 added, 1 removed`.
+fn status_counts(changes: &[Value]) -> String {
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
     for change in changes {
         *counts.entry(text(&change["status"])).or_default() += 1;
     }
-    let summary = ["added", "removed", "modified", "unchanged"]
+    ["added", "removed", "modified", "unchanged"]
         .iter()
         .filter_map(|status| {
             counts.get(status).map(|count| {
@@ -234,13 +247,7 @@ fn write_counts(out: &mut String, changes: &[Value], steps: usize) {
             })
         })
         .collect::<Vec<_>>()
-        .join(", ");
-    let _ = writeln!(
-        out,
-        "{} in {}: {summary}.",
-        plural(changes.len(), "change", "changes"),
-        plural(steps, "step", "steps")
-    );
+        .join(", ")
 }
 
 /// Each result of a batch, separated by headings.

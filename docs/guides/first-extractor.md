@@ -58,11 +58,15 @@ for name, flag in flags.items():
 result(entities=entities, relationships=relationships)
 ```
 
-When Projections runs a Python extractor, it puts the `projections` helper
-module on `PYTHONPATH` automatically, so there's nothing to install. The
-`request` object wraps the JSON request (it's still a `dict`) and exposes
-convenient attributes: `request.root` points to the examined revision (or the
-project subdirectory for a
+The `projections` module is the Python extractor SDK. When the project has none
+installed, Projections provides its own copy for Python extractors, so there's
+nothing to install to start. Install `githubnext-projections` in the environment
+the extractor runs in to pin the version it runs with (see
+[the SDK's README](../../packages/cli/python/README.md#pin-it)): an installed
+SDK always comes first, and an extraction made with Projections' copy says so
+among its limitations. The `request` object wraps the JSON request (it's still a
+`dict`) and exposes convenient attributes: `request.root` points to the examined
+revision (or the project subdirectory for a
 [nested project](../runner/execution.md#nested-projects)), `request.checkout`
 points to where dependencies are installed, `request.inputs` holds the
 definition's `inputs`, and `request.files()` lists the project's files in the
@@ -75,17 +79,19 @@ accepts optional `metadata`, `volatile`, and `missing_inputs`. Before writing
 output, it sorts items by ID, checks required fields, and fails with a clear
 error if anything is missing.
 
-If you want to run the script directly from your shell while debugging, put the
-helper module on `PYTHONPATH` and pipe in a request:
+If you want to run the script directly from your shell while debugging, pipe in
+a request, with Projections' copy of the module on `PYTHONPATH` unless the
+environment installs the SDK:
 `PYTHONPATH="$(projections __python-path)" python3 tools/extract-flags.py < request.json`
 (or in PowerShell,
 `$env:PYTHONPATH = projections __python-path; Get-Content request.json | python tools/extract-flags.py`).
 
 In JavaScript or TypeScript, `@githubnext/projections-sdk/extractor` gives you
-the same helpers, and Projections injects it automatically for extractors run
-with `node`—so there's nothing to install here either. Its accessors use
-camelCase (`request.root`, `request.repositoryRoot`), and `result()` takes a
-single object. With the flags stored in JSON, which Node reads natively:
+the same helpers, and Projections provides its own copy for extractors run with
+`node` when the project has none installed—so there's nothing to install here
+either. Its accessors use camelCase (`request.root`, `request.repositoryRoot`),
+and `result()` takes a single object. With the flags stored in JSON, which Node
+reads natively:
 
 ```js
 // tools/extract-flags.mjs
@@ -104,12 +110,14 @@ result({
 })
 ```
 
-You only need to install `@githubnext/projections-sdk` as a development
-dependency if you want its TypeScript types. For an extractor that others extend
-with their own conventions, or that grows past one script, build it as a
-pipeline of named stages: see
-[write an extractor in TypeScript](write-an-extractor.md). To run the extractor
-by hand while debugging, preload the module the same way Projections does:
+Install `@githubnext/projections-sdk` as a development dependency to pin the
+version the extractor runs with and get its TypeScript types: an installed SDK
+always comes first. Until then, the extraction's limitations say it ran with the
+copy bundled with Projections. For an extractor that others extend with their
+own conventions, or that grows past one script, build it as a pipeline of named
+stages: see [write an extractor in TypeScript](write-an-extractor.md). To run
+the extractor by hand while debugging, preload the module the same way
+Projections does:
 `node --require "$(projections __node-require)" tools/extract-flags.mjs < request.json`.
 
 Under the hood, the request and extraction are plain JSON over stdin and stdout
@@ -251,6 +259,25 @@ no `flags.yaml`" from "`flags.yaml` declares no flags" (see
 files that make up the subject. A missing file whose absence leaves the subject
 in place belongs in `missingInputs` on its own.
 
+If the extractor raises instead, a pull request or CI artifact shows only the
+SDK's words (`The extractor failed with KeyError`) and where the whole error is,
+never the exception's message, which can hold a tool's output or a secret; the
+traceback goes to stderr, the run's log. **To share why, call `fail` with a
+reason in your own words** (`from projections import fail`), keeping tool output
+and secrets out of it:
+`fail("flags.yaml isn't a mapping: list the flags as keys")`.
+`set_summaries("messages")`, before reading the request, designates your
+exceptions' messages for output instead: keeping tool output and secrets out of
+them is then yours.
+
+Run a tool with `request.run(program, arguments, purpose=...)`: an argument
+list, never a shell, with the base environment and the variables the definition
+grants, its stdout bounded by `execution.maxOutputBytes`. When it fails, the
+summary says which tool and how, led by your purpose
+(`Reading the packages failed: npm exited with exit code 1`), in either mode.
+The purpose is shared too: you are responsible for it holding no tool output and
+no secret.
+
 Because the default comparator matches entities by `id`, pick IDs that stay
 stable when unrelated code changes. `flag:checkout-v2` is durable; `flag:3` (an
 array index) isn't. Keep mutable attributes like version numbers out of IDs and
@@ -365,50 +392,22 @@ in its workspace, with scripts disabled. See
 [environments and workspaces](../runner/environments.md#environments-and-workspaces)
 for all available fields and workspace strategies.
 
-## 7. Build on built-in extractions (optional)
+## 7. Build on a built-in (optional)
 
-If your extractor enriches information a built-in already collects—say, adding
-capability metadata to each Cargo crate and npm package—you don't need to
-re-parse Cargo metadata, manifests, and lockfiles yourself. Declare those
-built-ins in `extractor.upstream`, each with its own `inputs`:
+If your extractor enriches information a built-in already collects, such as
+adding capability metadata to each package a built-in finds, don't re-parse the
+manifests and lockfiles yourself. Build your extractor from the built-in's
+library instead: start from its default pipeline and add a stage of your own
+after the one that adds the items you want to describe. Your stage reads the
+library's typed model, so nothing is parsed twice, and it can add facts to the
+built-in's items or new items of its own.
+[Write an extractor in TypeScript](write-an-extractor.md#7-add-your-own-stages-on-top)
+shows how.
 
-```json
-{
-  "id": "topology",
-  "renderer": "architecture",
-  "extractor": {
-    "command": ["node", "tools/topology.mjs"],
-    "sources": ["tools/topology.mjs"],
-    "upstream": {
-      "crates": {"extractor": "cargo-dependencies"},
-      "packages": {"extractor": "workspace-dependencies", "inputs": {"root": "web"}}
-    }
-  }
-}
-```
-
-Before invoking your extractor, Projections runs each upstream built-in on the
-same revision as `<id>.<name>` (for example, `topology.crates`), using your
-definition's `execution.scope`, `timeoutMs`, `maxOutputBytes` and `maxEntities`.
-Every upstream extraction goes through the same trust checks, supervision,
-normalization, and caching as any other extraction. Your extractor then receives
-them in the request under the names you chose:
-
-```js
-const request = JSON.parse(readFileSync(0, 'utf8'))
-const {crates, packages} = request.upstream
-// crates.entities, packages.relationships, …: ordinary extractions to merge
-// (prefix their IDs to keep them apart), filter and add facts to.
-```
-
-In the Rust SDK, read them with `cx.upstream("crates")`. Because your extractor
-emits the final extraction, you're in full control of how to combine the
-upstream data—merging everything with an ID prefix per upstream, or pulling out
-only the pieces you need. You can declare up to eight upstream built-in
-extractors (custom extractors can't be upstream, and upstream isn't supported
-under container isolation). Because built-in versions are tied to the
-Projections executable, cached upstream extractions are reused only by the same
-version.
+An extractor never receives another extractor's extraction, so to combine
+several built-ins, compose their libraries' stages in one extractor.
+[Extractor composition](../design/extractor-composition.md) explains why, and
+what doesn't compose yet.
 
 ## Write an extractor in Rust
 
@@ -441,6 +440,14 @@ fn main() -> std::process::ExitCode {
     })
 }
 ```
+
+If `collect` returns an error, the failure's summary is only the SDK's words
+(`The extractor failed`), never the error's message, which can hold a tool's
+output or a secret; the whole error goes to stderr, the run's log the summary
+points to. To share why it failed, return `projections_extractor_sdk::fail` with
+a reason in your own words. `main_with(Summaries::Messages, …)` designates your
+errors' messages for output instead: keeping tool output and secrets out of them
+is then yours.
 
 Point `extractor.command` at the compiled binary and list its crate in
 `sources`. For a complete example with tests, see

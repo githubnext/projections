@@ -134,11 +134,6 @@ func accessor(r *extractor.Request, name string) (any, error) {
 		return r.Definition(), nil
 	case "inputs":
 		return r.Inputs(), nil
-	case "upstream":
-		if r.Upstream == nil {
-			return map[string]extractor.Extraction{}, nil
-		}
-		return r.Upstream, nil
 	case "trusted":
 		return r.Trusted(), nil
 	}

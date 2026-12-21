@@ -103,10 +103,12 @@ func TestAFlagDeclaredTwiceIsOneFlag(t *testing.T) {
 	}
 }
 
-func TestAFailureIsAMessageOnStderrAndNothingOnStdout(t *testing.T) {
+func TestAFailureIsAReportOnStdoutAndAMessageOnStderr(t *testing.T) {
 	stdout, stderr, code := run(t, `{"protocolVersion":1}`)
-	want := "error: The extractor request has protocolVersion 1; this module speaks 0. Use the module of the Projections that runs the extractor\n"
-	if code != 1 || stdout != "" || stderr != want {
+	said := "The extractor request has protocolVersion 1; this module speaks 0. Use the module of the Projections that runs the extractor"
+	// The summary is only the SDK's words; the message goes to stderr, the run's log the summary points to.
+	report := `{"protocolVersion":0,"failure":{"summary":"The extractor failed"}}`
+	if code != 1 || stdout != report || stderr != "error: "+said+"\n" {
 		t.Fatalf("exit %d\nstdout %q\nstderr %q", code, stdout, stderr)
 	}
 }

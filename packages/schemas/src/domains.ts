@@ -6,7 +6,8 @@
 // JSON. The engine enforces each rule with a diagnostic at the field's JSON path.
 
 import {apiContract, apiDeclarationKinds} from './api-contract.js'
-import type {DomainSchema, Json, Vocabulary} from './constants.js'
+import {databaseRules} from './database-rules.js'
+import type {DomainSchema, Json, LabelFormat, Vocabulary} from './constants.js'
 
 /** The value types a rule can require, and what the engine checks for each. */
 export const fieldTypes = {
@@ -82,28 +83,69 @@ export const domainDescriptions = {
   'architecture/v0': 'Components and their connections, as `graph/v0`, for architecture and infrastructure.',
 } as const satisfies Record<DomainSchema, string>
 
-/** What each vocabulary is for, the domain schemas it applies to, and the design document that defines it. */
+/**
+ * The label format a vocabulary declares for its kinds, by collection: what the labels of every item of that kind are,
+ * so its extractors don't repeat it on each item. An item's own `labelFormat` or `labelParts` overrides it.
+ */
+export interface KindLabelFormats {
+  entities?: Readonly<Record<string, LabelFormat>>
+  relationships?: Readonly<Record<string, LabelFormat>>
+}
+
+/**
+ * What each vocabulary is for, the domain schemas it applies to, the design document that defines it, and the label
+ * format of its kinds whose labels are always one (`labelFormats`).
+ */
 export const vocabularies = {
   'dependency-injection/v0': {
     schemas: ['architecture/v0'],
     document: 'docs/models/dependency-injection-model.md',
+    // Type names, tokens and module classes.
+    labelFormats: {entities: {service: 'code', registration: 'code', implementation: 'code', module: 'code'}},
     description:
       'Dependency-injection containers: services, the registrations that bind them with a lifetime, the implementations they produce, and the services implementations depend on.',
   },
   'infrastructure/v0': {
     schemas: ['architecture/v0'],
     document: 'docs/models/infrastructure-model.md',
+    // Addresses and names from the configuration: `api[0]`, `rg-shop-prod`, `vpc_id`.
+    labelFormats: {
+      entities: {
+        resource: 'code',
+        'data-source': 'code',
+        module: 'code',
+        'resource-group': 'code',
+        variable: 'code',
+        output: 'code',
+        local: 'code',
+      },
+    },
     description: 'Infrastructure as code and deployment plans: resources, data sources, modules and resource groups, with planned actions.',
   },
   'runtime-policy/v0': {
     schemas: ['architecture/v0'],
     document: 'docs/models/runtime-policy-model.md',
+    // Policy and selector names, kernel functions, binaries and workloads; the agent is named in words.
+    labelFormats: {
+      entities: {
+        policy: 'code',
+        probe: 'code',
+        hook: 'code',
+        selector: 'code',
+        subject: 'code',
+        workload: 'code',
+        kernel: 'code',
+        agent: 'text',
+      },
+    },
     description:
       'Kernel runtime policies, such as Tetragon: policies, probes, the hooks they attach to, selectors and the workloads they cover.',
   },
   'agentic-workflows/v0': {
     schemas: ['architecture/v0'],
     document: 'docs/models/agentic-workflow-model.md',
+    // A workflow is named by its file.
+    labelFormats: {entities: {workflow: 'code'}},
     description:
       'Agentic workflows, such as GitHub Agentic Workflows: what starts each one, what its agent can reach and write, its budgets and imports, and groups of workflows that work together.',
   },
@@ -132,6 +174,8 @@ export const vocabularies = {
   'scenarios/v0': {
     schemas: ['graph/v0'],
     document: 'docs/models/scenarios-model.md',
+    // A scenario is named by its title.
+    labelFormats: {entities: {scenario: 'text'}},
     description:
       'Renderer fixture scenarios (`projections.scenarios` documents) as data: each scenario with the renderer that draws it and its synthetic extraction, or before, after and their comparison.',
   },
@@ -149,13 +193,18 @@ export interface RelationshipKind {
   description: string
 }
 
-/** What a vocabulary declares: the domain schemas it applies to, its design document, and the relationship kinds it names. */
+/**
+ * What a vocabulary declares: the domain schemas it applies to, its design document, the relationship kinds it names
+ * and the label formats of its kinds.
+ */
 export interface VocabularyDefinition {
   schemas: readonly DomainSchema[]
   document: string
   description: string
   /** The relationship kinds it names, by kind, each with its label and meaning. */
   relationshipKinds?: Readonly<Record<string, RelationshipKind>>
+  /** The label format of its kinds whose labels are always one, by collection and kind. */
+  labelFormats?: KindLabelFormats
 }
 
 /**
@@ -168,6 +217,26 @@ export function relationshipKindLabel(declared: readonly string[], kind: string)
   for (const name of declared) {
     const label = Object.hasOwn(definitions, name) ? definitions[name]?.relationshipKinds?.[kind]?.label : undefined
     if (label !== undefined) return label
+  }
+  return undefined
+}
+
+/**
+ * The label format the vocabularies an extraction declares (`declared`, its `vocabularies`) give items of `kind` in
+ * `collection`; `undefined` when none of them declares one. Names that aren't vocabularies are skipped. Vocabularies
+ * that apply to one schema never disagree on a kind (the schemas package tests it), so the first that declares the
+ * kind is the answer.
+ */
+export function kindLabelFormat(
+  declared: readonly string[] | undefined,
+  collection: keyof KindLabelFormats,
+  kind: string,
+): LabelFormat | undefined {
+  const table: Readonly<Record<string, VocabularyDefinition>> = vocabularies
+  for (const name of declared ?? []) {
+    const formats = Object.hasOwn(table, name) ? table[name]?.labelFormats?.[collection] : undefined
+    const format = formats && Object.hasOwn(formats, kind) ? formats[kind] : undefined
+    if (format) return format
   }
   return undefined
 }
@@ -215,53 +284,7 @@ export const dataRules = [
       },
     },
   },
-  {
-    schema: 'database/v0',
-    collection: 'entities',
-    kinds: ['column'],
-    fields: {
-      type: {
-        type: 'text',
-        required: true,
-        description: "The column's type as the framework or source declares it, such as Prisma's `String` or Django's `CharField`.",
-      },
-      databaseType: {
-        type: 'nullable-string',
-        description: "The column's native database type with its arguments, such as `varchar(200)`; null or absent when unknown.",
-      },
-      nullable: {type: 'boolean', description: 'Whether the column accepts null.'},
-      list: {type: 'boolean', description: "Whether the column holds a list of `type` values, such as Prisma's `String[]`."},
-      primaryKey: {type: 'boolean', description: "Whether the column is (part of) its table's primary key."},
-    },
-  },
-  {
-    schema: 'database/v0',
-    collection: 'entities',
-    kinds: ['constraint'],
-    fields: {
-      type: {type: 'string', description: 'The kind of constraint, such as `primary-key`, `unique` or `foreign-key`.'},
-      table: {type: 'string', description: "The constrained table's label, when no relationship connects them."},
-      columns: {type: 'strings', description: 'The constrained columns, by label.'},
-    },
-  },
-  {
-    schema: 'database/v0',
-    collection: 'entities',
-    kinds: ['primary-key'],
-    fields: {
-      table: {type: 'string', description: "The keyed table's label, when no relationship connects them."},
-      columns: {type: 'strings', description: 'The key columns, by label.'},
-    },
-  },
-  {
-    schema: 'database/v0',
-    collection: 'relationships',
-    kinds: ['foreign-key', 'relation'],
-    fields: {
-      columns: {type: 'strings', description: 'The dependent table’s columns, by label, when the relationship connects tables.'},
-      principalColumns: {type: 'strings', description: 'The referenced columns, by label, in the order of `columns`.'},
-    },
-  },
+  ...databaseRules,
   // dependency-injection/v0 (docs/models/dependency-injection-model.md)
   {
     schema: 'architecture/v0',

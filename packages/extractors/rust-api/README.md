@@ -10,7 +10,7 @@ encode its own conventions on top of it rather than fork it. The built-in is
 this crate's default composition:
 
 ```rust
-projections_extractor_rust_api::extract(cx, projections_extractor_rust_api::defaults())
+projections_extractor_rust_api::extract(cx, projections_extractor_rust_api::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_rust_api::main(defaults().after(STAGE_DECLARATIONS, [stable_only()]))
+    projections_extractor_rust_api::main(|options| defaults(options).after(STAGE_DECLARATIONS, [stable_only()]))
 }
 ```
 
@@ -52,23 +52,35 @@ with is public:
 - `convert(document, dependencies, base)` converts rustdoc JSON into the
   extraction with each entity's rustdoc item (`Converted`); `api` is the
   extraction alone. `FORMAT_VERSIONS` is the rustdoc JSON formats it reads.
-- `rustdoc(root, definition, cx)` documents a package with `cargo rustdoc`, as
-  the built-in does, into a `Documentation`.
+- `options(definition)` reads the definition's inputs once into `Options`: the
+  rustdoc JSON to import (`inputs.rustdocJson`), or the `Build` that documents
+  the package (its manifest, package, features, toolchain, flags and `cargo`).
+- `rustdoc(cx, build)` documents a package with `cargo rustdoc`, as the built-in
+  does, into a `Documentation`, after checking `build` as its inputs are
+  checked.
 
 ## Stages
 
-`defaults()` runs these stages over an `Api`, in order:
+`defaults(options)` runs these stages over an `Api`, in order:
 
 | Stage                                                 | What it does                                                                                                                                                                                                                                                                   |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `rust-public-api/rustdoc` (`STAGE_RUSTDOC`)           | Imports `inputs.rustdocJson`, or runs `cargo rustdoc` for the package's library, then for each crate its glob re-exports, or named re-exports of a workspace crate, read from. A revision without the manifest, the file or the package is absent, and later stages do nothing |
 | `rust-public-api/declarations` (`STAGE_DECLARATIONS`) | Converts the rustdoc JSON into the crate's public declarations and the `contains` relationships between them, with what couldn't be documented among its limitations                                                                                                           |
 
+Each stage has a factory that makes it: `rustdoc_stage(rustdoc_json, build)` and
+`declarations()`. `defaults(options)` builds the pipeline from them, giving the
+rustdoc stage the rustdoc JSON and build of `Options`, which
+`options(definition)` reads once from the definition's inputs; no stage reads
+the inputs while it runs. The rustdoc stage checks what it's given as the inputs
+are checked, before it reads or runs anything.
+
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or
 with two stages of one name, fails, listing the stages it has.
-`extract(cx, pipeline)` runs the pipeline and writes the extraction,
-`main(pipeline)` runs it as an extractor process.
+`extract(cx, compose)` reads the options, runs the pipeline `compose(options)`
+makes and writes the extraction; `main(compose)` runs it as an extractor
+process.
 
 ## Extending
 
@@ -88,7 +100,7 @@ fn main() -> std::process::ExitCode {
         });
         Ok(())
     });
-    projections_extractor_rust_api::main(defaults().after(STAGE_DECLARATIONS, [stable_only]))
+    projections_extractor_rust_api::main(|options| defaults(options).after(STAGE_DECLARATIONS, [stable_only]))
 }
 ```
 

@@ -1,6 +1,6 @@
 // typescript-public-api's public library: the project it loads, the model of its public API that stages read and
 // draw, the utilities a team's conventions use, its named stages and its default composition. The built-in is
-// `defaults()` run over `analyze()` (packages/extractors/typescript-public-api/src/typescript.ts); an extension
+// `defaults(options)` run over `analyze()` (packages/extractors/typescript-public-api/src/typescript.ts); an extension
 // composes its own stages on top (packages/extractors/typescript-public-api/README.md#extending). The Node helper
 // bundles this module too, so it imports nothing a self-contained helper can't hold.
 export {Context, Graph, Pipeline} from '../../extractor/pipeline.ts'
@@ -23,22 +23,30 @@ export type {
   Unresolved,
   Warned,
 } from '@githubnext/projections-typescript-support/api'
-export {analyze, apiOptions} from './analysis.ts'
-export type {Analysis, Options} from './analysis.ts'
+export {analyze} from './analysis.ts'
+export type {Analysis} from './analysis.ts'
+export {options, withOptions} from './options.ts'
+export type {Definition, Options} from './options.ts'
 export {Api, ENTITY, NAMESPACE, RELATIONSHIP, RESERVED} from './api.ts'
 export type {ApiContext, Declaration, Export, Member, Resolved} from './api.ts'
-export {GENERATED_MARKERS} from './constants.ts'
+export {ELIDED_MODULE, GENERATED_MARKERS, PRINTED_FACT} from './constants.ts'
+export {printed} from './printed.ts'
+export type {PrintedOptions} from './printed.ts'
 export {declaredIn, generatedSource, hasTag, reexported, tagsOf} from './conventions.ts'
 export type {Tag} from './conventions.ts'
 export {
+  declarations,
   declare,
   defaults,
   drawMembers,
   ECOSYSTEM,
   emptyExtraction,
+  entries,
   exportId,
   exportsOf,
+  exportsStage,
   extract,
+  members,
   run,
   SCHEMA,
   TYPESCRIPT_PUBLIC_API,

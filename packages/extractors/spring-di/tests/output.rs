@@ -8,7 +8,7 @@
 //! (timestamps, process IDs) is their diagnostics, so only their extraction or failure is pinned.
 
 use projections_extractor_sdk::{Context, Failure, Output, testing};
-use projections_extractor_spring_beans::{Model, Options, VOCABULARY, analyze, compose, defaults};
+use projections_extractor_spring_beans::{Application, Model, VOCABULARY, analyze, compose, defaults, options};
 use projections_extractor_spring_di::{ID, collect};
 use serde_json::{Value, json};
 use std::fs;
@@ -166,7 +166,7 @@ fn orchestrated(name: &str, inputs: Value, tools: Tools) {
                 stderr: stderr.into(),
             }),
             Answer::Fails(stdout, stderr) => Err(Failure {
-                message: format!("{} exited with exit status: 1", argv[0]),
+                message: format!("{} exited with exit code 1", argv[0]),
                 stdout: stdout.into(),
                 stderr: stderr.into(),
             }
@@ -338,8 +338,8 @@ fn native_case(name: &str, overlays: &[&str], inputs: Value) {
     let cx = Context::new(ID, testing::request(&root, definition(inputs), true)).unwrap();
     check(name, &cx, &root, false);
     if name == MODELED {
-        let options = Options::read(&cx).unwrap().unwrap();
-        let model = analyze(&cx, &options).unwrap();
+        let application = Application::read(&cx, &options(cx.definition()).unwrap()).unwrap().unwrap();
+        let model = analyze(&cx, &application).unwrap();
         golden(
             &goldens().join(format!("{name}.model.json")),
             &pretty(&serde_json::to_value(model).unwrap()),
@@ -363,8 +363,9 @@ fn the_default_stages_draw_the_pinned_bean_model() {
     let root = fixtures();
     let cx = testing::trusted(&root, definition(json!({"project": "app"})));
     let extraction = testing::extract(&cx, |cx| {
-        let options = Options::read(cx)?.expect("the fixture application");
-        let mut extraction = compose(model, options, &defaults())?;
+        let options = options(cx.definition())?;
+        Application::read(cx, &options)?.expect("the fixture application");
+        let mut extraction = compose(model, &defaults(&options))?;
         extraction["vocabularies"] = json!([VOCABULARY]);
         Ok(extraction)
     })

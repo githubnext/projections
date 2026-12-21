@@ -136,9 +136,6 @@ pub(super) fn supplied(definition: &Value, extraction: &Value, written: Option<u
     Ok(())
 }
 
-/// How many extraction logs the cache keeps, the latest.
-const KEPT_LOGS: usize = 32;
-
 /// An extractor that wrote more to stdout than its definition allows is told
 /// how much it wrote and which setting to raise.
 pub(super) fn output_advice(definition: &Value, error: anyhow::Error) -> anyhow::Error {
@@ -199,22 +196,11 @@ fn entities_advice(definition: &Value, error: anyhow::Error) -> anyhow::Error {
     }
 }
 
-/// A new log for an extraction of `definition`'s stderr, in this runner's
-/// cache (`logs/`), which keeps the latest [`KEPT_LOGS`]; `None` without a cache.
+/// A new log for an extraction of `definition`'s stderr, in this runner's cache's logs, which keep the latest
+/// ([`super::failure_log::logs`]); `None` without a cache.
 pub(super) fn extraction_log(runner: &super::Runner, definition: &Value) -> Option<PathBuf> {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let directory = runner.cache_base().ok()?.join("logs");
-    crate::cache::private_directory(&directory).ok()?;
-    let mut logs: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(&directory)
-        .ok()?
-        .flatten()
-        .filter(|entry| entry.path().extension().is_some_and(|extension| extension == "log"))
-        .filter_map(|entry| Some((entry.metadata().ok()?.modified().ok()?, entry.path())))
-        .collect();
-    logs.sort();
-    for (_, old) in logs.iter().rev().skip(KEPT_LOGS - 1) {
-        let _ = std::fs::remove_file(old);
-    }
+    let directory = super::failure_log::logs(&runner.cache_base().ok()?)?;
     let id: String = definition["id"]
         .as_str()
         .unwrap_or("extraction")

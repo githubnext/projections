@@ -1,0 +1,317 @@
+{
+  "test": "merged interface and const exports preserve both instance type members and value members",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion",
+            "kind": "export",
+            "label": "Companion",
+            "data": {
+              "signature": "interface Companion",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion:instance:id",
+            "kind": "member",
+            "label": "id",
+            "data": {
+              "signature": "readonly id: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 30
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion:static:create",
+            "kind": "member",
+            "label": "create",
+            "data": {
+              "signature": "static create(id: string): Companion",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "static": true,
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "id",
+                        "type": {
+                          "text": "string",
+                          "union": [
+                            {
+                              "text": "string",
+                              "primitive": "string"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Companion",
+                      "union": [
+                        {
+                          "text": "Companion"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 28
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion:static:tag",
+            "kind": "member",
+            "label": "tag",
+            "data": {
+              "signature": "static tag: \"v1\"",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "static": true,
+                "type": {
+                  "text": "\"v1\"",
+                  "union": [
+                    {
+                      "text": "\"v1\"",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 78
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Companion:ts-api:%40example%2Fapp:.:Companion:instance:id",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Companion",
+            "to": "ts-api:%40example%2Fapp:.:Companion:instance:id"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Companion:ts-api:%40example%2Fapp:.:Companion:static:create",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Companion",
+            "to": "ts-api:%40example%2Fapp:.:Companion:static:create"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Companion:ts-api:%40example%2Fapp:.:Companion:static:tag",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Companion",
+            "to": "ts-api:%40example%2Fapp:.:Companion:static:tag"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion",
+            "kind": "export",
+            "label": "Companion",
+            "data": {
+              "signature": "interface Companion",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion:instance:id",
+            "kind": "member",
+            "label": "id",
+            "data": {
+              "signature": "readonly id: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "readonly": true,
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 30
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Companion:static:tag",
+            "kind": "member",
+            "label": "tag",
+            "data": {
+              "signature": "static tag: \"v1\"",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "static": true,
+                "type": {
+                  "text": "\"v1\"",
+                  "union": [
+                    {
+                      "text": "\"v1\"",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 28
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Companion:ts-api:%40example%2Fapp:.:Companion:instance:id",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Companion",
+            "to": "ts-api:%40example%2Fapp:.:Companion:instance:id"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Companion:ts-api:%40example%2Fapp:.:Companion:static:tag",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Companion",
+            "to": "ts-api:%40example%2Fapp:.:Companion:static:tag"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

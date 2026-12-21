@@ -1,7 +1,7 @@
 // The graph drawn for one laid-out transition.
 import {opensFocusAttribute} from '../../focus.js'
 import {useMemo, useRef, useState, type CSSProperties} from 'react'
-import {entityLabels, keyed} from '@githubnext/projections-renderer-sdk/presentation'
+import {entityLabels, keyed, ownViewChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
 import {emphasisInset} from '../../border.js'
 import {Notice, StatusNotice} from '../components.js'
@@ -62,7 +62,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     hold,
     overflow,
     change,
-  } = useViewChange(scroller, drawnLast, props.anchor, transition, target, props.reducedMotion, scopeKey, folds)
+  } = useViewChange(scroller, drawnLast, props.anchor, transition, target, props.reducedMotion, scopeKey, folds, props.stale === true)
   // What the graph draws once settled, after its folds, scope and cap: the target frame's cards and boundaries that
   // show, each a change when changed, holding changes folded into it, or joined by a changed relationship it draws.
   const {holdsChanges} = props
@@ -112,6 +112,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     drawn,
     hold,
     strip,
+    overflow,
   )
   if (drawnLast?.transition !== transition || drawnLast.target !== target || drawnLast.bounds !== bounds || drawnLast.scale !== scale) {
     setDrawnLast({transition, target, bounds, scale, folds})
@@ -177,6 +178,8 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
         <div
           className="graph-scroll pk-dot-grid"
           data-projections-scroll="graph"
+          // The canvas moves its own cards across a view change (`useViewChange`), not the page's glide.
+          {...ownViewChange}
           {...(request?.id === undefined ? {} : {[opensFocusAttribute]: ''})}
           role="region"
           aria-label="Scrollable graph"

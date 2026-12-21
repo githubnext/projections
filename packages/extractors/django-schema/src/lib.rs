@@ -3,7 +3,7 @@
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md):
 //! everything it extracts is the public `projections-extractor-django-models`
 //! library, and its extraction is that library's default composition,
-//! `collect(cx, defaults())`, as a custom extractor that composes its own
+//! `collect(cx, defaults)`, as a custom extractor that composes its own
 //! conventions on top runs it. This crate only describes it.
 
 use anyhow::Result;
@@ -79,5 +79,5 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
 
 /// The default pipeline of the `django-models` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
-    projections_extractor_django_models::collect(cx, defaults())
+    projections_extractor_django_models::collect(cx, defaults)
 }

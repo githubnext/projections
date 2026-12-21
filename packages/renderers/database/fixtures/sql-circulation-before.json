@@ -712,6 +712,7 @@
     {
       "confidence": "authoritative",
       "data": {
+        "namespace": "circulation",
         "values": [
           "out",
           "returned",
@@ -781,7 +782,9 @@
     },
     {
       "confidence": "authoritative",
-      "data": {},
+      "data": {
+        "namespace": "circulation"
+      },
       "evidence": [
         {
           "kind": "sql-schema",

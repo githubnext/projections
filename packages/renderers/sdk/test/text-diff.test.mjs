@@ -1,6 +1,17 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {alignedItems, alignSequences, lineDiff, removalsFirst, splitLines, wordTokens} from '../dist/presentation.js'
+import {ParseEnglish} from 'parse-english'
+import {
+  alignedItems,
+  alignSequences,
+  keptShare,
+  lineDiff,
+  passageDiff,
+  removalsFirst,
+  sentenceTokens,
+  splitLines,
+  wordTokens,
+} from '../dist/presentation.js'
 
 /** Steps as a compact string: `=` kept, `-` removed, `+` added, each with its index or indices. */
 const spelled = steps =>
@@ -181,4 +192,209 @@ test('lineDiff compares lines with their terminators, removals first', () => {
   const diff = lineDiff('a\nb\nc\n', 'a\nB\nc')
   assert.equal(diff.minimal, true)
   assert.equal(spelled(diff.steps), '=0.0 -1 -2 +1 +2')
+})
+
+test('sentenceTokens spells its passage and never ends a sentence inside inline code', () => {
+  const passage = 'Call `client.send()` once. Is it done?  Yes!\nThen `a. b` waits.'
+  const sentences = sentenceTokens(passage)
+  assert.deepEqual(sentences, ['Call `client.send()` once. ', 'Is it done?  ', 'Yes!\n', 'Then `a. b` waits.'])
+  assert.equal(sentences.join(''), passage)
+  // An unclosed backtick is literal, so a sentence may end after it.
+  assert.deepEqual(sentenceTokens('Type ` here. Then go.'), ['Type ` here. ', 'Then go.'])
+  // Every line break ends a sentence, a lone carriage return as well as a line feed.
+  for (const lineBreak of ['\n', '\r\n', '\r']) {
+    assert.deepEqual(sentenceTokens(`First line${lineBreak}Second line`), [`First line${lineBreak}`, 'Second line'])
+  }
+})
+
+/** The issue's cases (#1493): each passage, and the two sentences it reads as. */
+const abbreviated = [
+  ['Use a queue, e.g. Redis. Then retry.', ['Use a queue, e.g. Redis. ', 'Then retry.']],
+  ['Dr. Smith owns it. Mr. Jones reviews.', ['Dr. Smith owns it. ', 'Mr. Jones reviews.']],
+  ['Version 1.2 ships Monday. The U.S. team approves.', ['Version 1.2 ships Monday. ', 'The U.S. team approves.']],
+  ['Call `a.b()` first. Then `c`.', ['Call `a.b()` first. ', 'Then `c`.']],
+]
+
+test('sentenceTokens reads past known abbreviations, dotted acronyms and initials', () => {
+  for (const [passage, sentences] of abbreviated) assert.deepEqual(sentenceTokens(passage), sentences)
+  assert.deepEqual(sentenceTokens('Mrs. Lee (i.e. the lead) signs off vs. the default. Done.'), [
+    'Mrs. Lee (i.e. the lead) signs off vs. the default. ',
+    'Done.',
+  ])
+  assert.deepEqual(sentenceTokens('Pick apples, pears, etc. and go.'), ['Pick apples, pears, etc. and go.'])
+  assert.deepEqual(sentenceTokens('J. R. Smith ships at 9 a.m. on Monday. Done.'), ['J. R. Smith ships at 9 a.m. on Monday. ', 'Done.'])
+  // A sentence may start with a lowercase identifier, bare or in backticks.
+  assert.deepEqual(sentenceTokens('Run the build. npm then installs it.'), ['Run the build. ', 'npm then installs it.'])
+  assert.deepEqual(sentenceTokens("It's done. `git status` shows it."), ["It's done. ", '`git status` shows it.'])
+  // A word that only ends like an abbreviation ends its sentence; a line break always does.
+  assert.deepEqual(sentenceTokens('Ask the editor. Then go.'), ['Ask the editor. ', 'Then go.'])
+  assert.deepEqual(sentenceTokens('See Dr.\nsmith later.'), ['See Dr.\n', 'smith later.'])
+})
+
+/** `parse-english` as a `SentenceSplitter`: the example in `SentenceSplitter`'s documentation. */
+const english = new ParseEnglish()
+function* englishSentences(text) {
+  for (const paragraph of english.parse(text).children) {
+    if (paragraph.type !== 'ParagraphNode') continue
+    for (const sentence of paragraph.children) {
+      const end = sentence.position?.end.offset
+      if (sentence.type === 'SentenceNode' && end !== undefined) yield end
+    }
+  }
+}
+
+test('sentenceTokens splits with a sentence splitter of your own, under its code-span and spacing rules', () => {
+  for (const [passage, sentences] of abbreviated) assert.deepEqual(sentenceTokens(passage, englishSentences), sentences)
+  // Intl.Segmenter gives each sentence's start (0 among them) and splits after "e.g.": the splitter decides.
+  const segmenter = new Intl.Segmenter('en', {granularity: 'sentence'})
+  const starts = text => Array.from(segmenter.segment(text), segment => segment.index)
+  assert.deepEqual(sentenceTokens('Use a queue, e.g. Redis. Then retry.', starts), ['Use a queue, e.g. ', 'Redis. ', 'Then retry.'])
+  // A boundary inside inline code is dropped, even where the splitter cuts there.
+  const coded = 'Call `a. B` now. Done.'
+  assert.ok(
+    starts(coded).some(offset => offset > 5 && offset < 10),
+    'Intl.Segmenter cuts inside the code span',
+  )
+  assert.deepEqual(sentenceTokens(coded, starts), ['Call `a. B` now. ', 'Done.'])
+  // A boundary before or in a run of space moves past it, so each sentence keeps the space after it; the ends of the
+  // passage, repeats and order don't matter.
+  assert.deepEqual(
+    sentenceTokens('One.  Two. Three.', () => [10, 4, 0, 5, 17, 4]),
+    ['One.  ', 'Two. ', 'Three.'],
+  )
+  assert.deepEqual(
+    sentenceTokens('One. Two.', () => []),
+    ['One. Two.'],
+  )
+  assert.deepEqual(sentenceTokens('', englishSentences), [])
+  // A boundary at the start, or in the space the passage starts with, marks no sentence.
+  assert.deepEqual(
+    sentenceTokens('  One. Two.', () => [0, 1, 7]),
+    ['  One. ', 'Two.'],
+  )
+})
+
+test('sentenceTokens throws on a sentence splitter that breaks its contract, naming the offset', () => {
+  for (const offset of [-1, 1.5, Number.NaN, 10]) {
+    assert.throws(() => sentenceTokens('One. Two.', () => [offset]), {
+      name: 'RangeError',
+      message: `A sentence splitter returned ${String(offset)}: a boundary must be a whole number from 0 to the passage's length (9)`,
+    })
+  }
+  assert.throws(() => passageDiff('One. Two.', 'One. Three.', {sentenceSplitter: () => [-1]}), RangeError)
+})
+
+test("keptShare is the share of the longer side's words kept in order, punctuation aside", () => {
+  assert.equal(keptShare('The cache holds orders.', 'The cache holds orders!'), 1)
+  assert.equal(keptShare('The cache holds orders.', 'The cache holds every order.'), 3 / 5)
+  assert.equal(keptShare('Alpha beta.', 'Gamma delta.'), 0)
+  assert.equal(keptShare('', 'Gamma.'), 0)
+})
+
+/** A passage of `count` numbered sentences, with `edits` replacing some of them by index. */
+const passage = (count, edits = {}) =>
+  Array.from({length: count}, (_, index) => edits[index] ?? `Sentence ${index} stays as it is.`).join(' ')
+
+test('passageDiff draws a change with one sentence of context on each side and counts the rest', () => {
+  const diff = passageDiff(passage(10), passage(10, {5: 'Sentence 5 stays as it was.'}))
+  assert.equal(diff.hunks.length, 1)
+  const [hunk] = diff.hunks
+  assert.equal(hunk.earlier, 4)
+  assert.deepEqual(
+    hunk.parts.map(part => part.op),
+    ['same', 'changed', 'same'],
+  )
+  assert.deepEqual(hunk.parts[0], {op: 'same', before: 'Sentence 4 stays as it is. ', after: 'Sentence 4 stays as it is. '})
+  assert.deepEqual(hunk.parts[1], {
+    op: 'changed',
+    before: 'Sentence 5 stays as it is. ',
+    after: 'Sentence 5 stays as it was. ',
+    rewrite: false,
+  })
+  assert.equal(diff.later, 3)
+})
+
+test('passageDiff keeps changes whose context would meet in one hunk, and counts what lies between others', () => {
+  const near = passageDiff(passage(10), passage(10, {2: 'Two changed.', 4: 'Four changed.'}))
+  assert.equal(near.hunks.length, 1)
+  assert.deepEqual(
+    near.hunks[0].parts.map(part => part.op),
+    ['same', 'changed', 'same', 'changed', 'same'],
+  )
+  const far = passageDiff(passage(12), passage(12, {2: 'Two changed.', 8: 'Eight changed.'}))
+  assert.deepEqual(
+    far.hunks.map(hunk => hunk.earlier),
+    [1, 3],
+  )
+  assert.equal(far.later, 2)
+})
+
+test('passageDiff marks a change that keeps under half the words a rewrite', () => {
+  const before = 'Orders wait in a queue. The worker takes the oldest first and retries twice.'
+  const after = 'Orders wait in a queue. Each region runs its own pool, which scales with demand.'
+  const changed = passageDiff(before, after).hunks[0].parts.find(part => part.op === 'changed')
+  assert.equal(changed.rewrite, true)
+  const light = passageDiff(before, 'Orders wait in a queue. The worker takes the newest first and retries twice.')
+  assert.equal(light.hunks[0].parts.find(part => part.op === 'changed').rewrite, false)
+  // Sentences only added or only removed are never a rewrite.
+  const added = passageDiff(before, `${before} It logs each retry.`)
+  assert.deepEqual(added.hunks[0].parts.at(-1), {op: 'changed', before: '', after: 'It logs each retry.', rewrite: false})
+})
+
+test('keptShare and passageDiff of very long passages stay within the default limits', () => {
+  const words = prefix => Array.from({length: 40_000}, (_, index) => `${prefix}${index}`).join(' ')
+  const started = performance.now()
+  assert.equal(keptShare(`Same start ${words('a')} same end`, `Same start ${words('b')} same end`), 4 / 40_004)
+  const many = count => Array.from({length: count}, (_, index) => `Sentence ${index} stays.`).join(' ')
+  const diff = passageDiff(many(20_000), many(20_000).replace('Sentence 10000 stays.', 'Sentence 10000 moved.'))
+  assert.equal(diff.hunks.length, 1)
+  assert.ok(performance.now() - started < 5000, 'the limits bound the work')
+})
+
+test("passageDiff keeps each side's wording of an unchanged sentence, so both sides rejoin", () => {
+  const [hunk] = passageDiff('One. Two.', 'One.').hunks
+  assert.deepEqual(hunk.parts, [
+    {op: 'same', before: 'One. ', after: 'One.'},
+    {op: 'changed', before: 'Two.', after: '', rewrite: false},
+  ])
+  const side = name => hunk.parts.map(part => part[name]).join('')
+  assert.equal(side('before'), 'One. Two.')
+  assert.equal(side('after'), 'One.')
+})
+
+test('sentenceTokens of a long passage with many code spans stays fast', () => {
+  const coded = Array.from({length: 40_000}, (_, index) => `Call \`step.${index}\` now.`).join(' ')
+  const started = performance.now()
+  assert.equal(sentenceTokens(coded).length, 40_000)
+  assert.ok(performance.now() - started < 1000, 'one pass over the code spans')
+  // A long run of punctuation with no space after it is one sentence, found without backtracking.
+  const dots = `Wait${'.'.repeat(64_000)}then go. On.`
+  assert.deepEqual(sentenceTokens(dots), [`Wait${'.'.repeat(64_000)}then go. `, 'On.'])
+  assert.deepEqual(sentenceTokens('Really?! Yes... fine.'), ['Really?! ', 'Yes... ', 'fine.'])
+  assert.ok(performance.now() - started < 1000, 'linear in the passage')
+})
+
+test('passageDiff splits its passages with the sentence splitter given', () => {
+  const before = 'Use a queue, e.g. Redis. Then retry.'
+  const after = 'Use a queue, e.g. Valkey. Then retry.'
+  // By default "e.g." doesn't end a sentence, so the changed sentence is drawn whole.
+  assert.deepEqual(passageDiff(before, after).hunks[0].parts[0], {
+    op: 'changed',
+    before: 'Use a queue, e.g. Redis. ',
+    after: 'Use a queue, e.g. Valkey. ',
+    rewrite: false,
+  })
+  // A splitter that ends one after every period cuts it in two, and only the second half changed.
+  const everyPeriod = text => Array.from(text.matchAll(/\. /gu), match => match.index + 1)
+  const [hunk] = passageDiff(before, after, {sentenceSplitter: everyPeriod}).hunks
+  assert.deepEqual(hunk.parts.slice(0, 2), [
+    {op: 'same', before: 'Use a queue, e.g. ', after: 'Use a queue, e.g. '},
+    {op: 'changed', before: 'Redis. ', after: 'Valkey. ', rewrite: true},
+  ])
+})
+
+test('passageDiff of the same passage has no hunks and counts every sentence', () => {
+  assert.deepEqual(passageDiff(passage(3), passage(3)), {hunks: [], later: 3})
+  // A sentence that only gained or lost the space after it is the same sentence.
+  assert.deepEqual(passageDiff('One. Two.', 'One. Two. ').hunks, [])
 })

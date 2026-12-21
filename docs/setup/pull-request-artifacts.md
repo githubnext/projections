@@ -31,11 +31,15 @@ under its projection: **Open in the Artifacts tab** to explore it interactively.
 
 The artifact is the Projections viewer, in GitHub's look, light or dark with the
 reader's system, with the selected item's details docked beside the view. It's
-drawn with the same built-in renderer as the comparison's images. It opens in
-one step: a still of the view, drawn when the comparison was made, holds the
-place where the view will draw and fades into it, with no loading screen
-between. Where the page's scripts can't run, that still and the list of changes
-show instead.
+drawn with the same renderer as the comment's images: the repository's custom
+renderer as the base branch's push run packaged it, when that run had
+`trust: true`, and the built-in renderer for the schema otherwise. Its Renderer
+menu names the renderer that drew and switches to the built-in one, and **About
+this projection** says a custom one is this repository's renderer as merged on
+the base branch, and at which commit. It opens in one step: a still of the view,
+drawn when the comparison was made, holds the place where the view will draw and
+fades into it, with no loading screen between. Where the page's scripts can't
+run, that still and the list of changes show instead.
 
 The page presents the comparison as the workflow saved it, made with the
 projection's own comparator: the default one, a built-in one or its comparator
@@ -53,12 +57,15 @@ version of the pull request it describes. As the pull request changes, each run
 updates the artifacts. Once a projection stops changing, its artifact is
 removed.
 
-A reader who switches an artifact from **Preview** to **Code** sees the page's
-source, which opens on a comment: the Projections mark, drawn in `#` and spaces,
-then what the file is, the projection and commits it compares, and that it makes
-no network requests. To leave the mark out and keep only the words, give the
-pull request workflow (or the compare command) `pr-artifact-art: false`; on the
-command line, `--no-pr-artifact-art` does the same for `--pr-artifact`.
+A reader who sees an artifact in **Code** rather than **Preview** sees the
+page's source, which opens on a comment: the Projections mark, drawn in `#` and
+spaces, then what the file is and the projection and commits it compares, the
+comparison in brief (its counts, then a few of the removed, added and modified
+items by name, version and kind, with how many more), a line saying to switch to
+**Preview** for the viewer, and that it makes no network requests. To leave the
+mark out and keep only the words, give the pull request workflow (or the compare
+command) `pr-artifact-art: false`; on the command line, `--no-pr-artifact-art`
+does the same for `--pr-artifact`.
 
 ## Turn it on
 
@@ -161,12 +168,19 @@ input is in the
 
 ## What's left out
 
-- **Custom renderers.** A custom renderer is repository code, and code isn't
-  published in an artifact, so the page draws each projection with the built-in
-  renderer for its schema, as the comparison's images are.
-- **Large pages.** GitHub takes an artifact of up to 16 MiB. A page larger than
-  that isn't published, and the compare and artifact commands warn which one;
-  the comment still shows that projection's images.
+- **Renderers the base didn't vouch for.** A custom renderer is repository code,
+  so the page draws with one only when the base branch's push run packaged it
+  with `trust: true`, as the comment's images do; never the pull request's own.
+  A page that would be over GitHub's limit with the custom renderer is written
+  with the built-in renderer instead, and says so, naming the renderer and its
+  size against the limit. The `custom-renderers: false` input always draws with
+  the built-in renderers.
+- **Large pages.** GitHub takes an artifact of up to 16 MiB, and shows a page
+  only once it has all of it. A typical page is 2 to 3 MB, most of it the
+  renderer, the viewer and the engine (see
+  [Size](../design/pull-request-artifact-pages.md#size)). A page larger than 16
+  MiB isn't published, and the compare and artifact commands warn which one; the
+  comment still shows that projection's images.
 - **Projections the comment doesn't draw.** Pages are written for the
   projections compare draws, at most 20 a comparison, the same ones the comment
   shows.

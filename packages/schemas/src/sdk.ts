@@ -11,7 +11,6 @@ import {
   sdkMaxRequestBytes,
   sdkMaxStderr,
   sdkMaxStdout,
-  sdkMaxUpstreamBytes,
   sdkMaxWarnings,
 } from './constants.js'
 import {sdkConcepts} from './sdk-concepts.js'
@@ -86,13 +85,9 @@ export const sdkConstants: readonly SdkConstant[] = [
   {name: 'maxBasisPartBytes', description: 'The longest value of one basis part, in UTF-8 bytes.', value: sdkMaxBasisPartBytes},
   {
     name: 'maxRequestBytes',
-    description: 'The largest request an extractor reads, apart from its upstream extractions.',
+    description:
+      'The largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.',
     value: {bytes: sdkMaxRequestBytes},
-  },
-  {
-    name: 'maxUpstreamBytes',
-    description: 'Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.',
-    value: {bytes: sdkMaxUpstreamBytes},
   },
   {
     name: 'defaultStdout',
@@ -127,6 +122,8 @@ export const sdkCodes: readonly SdkCode[] = [
 
 const value = 'the value, quoted as JSON'
 const kind = 'the value described as its kind: null, a boolean, a number, a string, an array or an object'
+const item =
+  'an item: its label quoted as JSON (a relationship without one, its `from` and `to` quoted and joined by ` → `), then ` (source:line)` for its first evidence (` (source)` without a location), the way the Engine names it'
 
 /** The shared protocol messages (packages/schemas/fixtures/sdk/protocol.json holds the SDKs to them). */
 export const sdkMessages: readonly SdkMessage[] = [
@@ -220,8 +217,12 @@ export const sdkMessages: readonly SdkMessage[] = [
   {
     name: 'duplicateId',
     when: 'two items share an ID',
-    template: 'Two items have the id {id}; entities and relationships share one set of IDs',
-    placeholders: {id: value},
+    template: 'Two items have the id {id}: {first} and {second}; entities and relationships share one set of IDs',
+    placeholders: {
+      id: value,
+      first: `the first, ${item}`,
+      second: `the second, ${item}`,
+    },
   },
   {
     name: 'schemaNotDomain',
@@ -295,6 +296,12 @@ export const sdkMessages: readonly SdkMessage[] = [
     when: "a failure's summary is not a nonempty string",
     template: '{function} needs a summary, a nonempty string, not {summary}',
     placeholders: {function: "the SDK's name for reporting a failure", summary: value},
+  },
+  {
+    name: 'extractorFailed',
+    when: 'an extractor ends with an error that says nothing, which its failure report names',
+    template: 'The extractor failed',
+    placeholders: {},
   },
   {
     name: 'stageMissing',

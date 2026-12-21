@@ -317,6 +317,7 @@ pub(super) async fn draw_with(
             definition: source,
             definition_revision: revision.clone(),
             renderer_bundle: bundle.clone(),
+            withhold: None,
             target,
         }
     };
@@ -324,15 +325,33 @@ pub(super) async fn draw_with(
         export_html(path, export(html_export::Target::File))?;
     }
     if let Some(path) = &png.pr_artifact {
-        let pictures = stills::pr_artifact_pictures(png, &document, runner, source, override_revision.clone(), cancel.clone()).await;
-        export_html(
-            path,
-            export(html_export::Target::PrArtifact(html_export::PrArtifact::of(
+        let page = |pictures, withhold: Option<String>| html_export::Request {
+            withhold,
+            ..export(html_export::Target::PrArtifact(html_export::PrArtifact::of(
                 &exported,
                 pictures,
                 !png.no_pr_artifact_art,
-            ))),
-        )?;
+            )))
+        };
+        // The page carries its custom renderer, and its stills draw with it, unless that would make the page larger
+        // than GitHub takes: then both are the built-in renderer's, and the page says why.
+        let custom = html_export::carries_custom(&export(html_export::Target::File))?;
+        let stills = |custom: bool| {
+            let carried = stills::Carried {
+                custom,
+                bundle: renderer_bundle.clone(),
+            };
+            stills::pr_artifact_pictures(png, &document, runner, source, override_revision.clone(), carried, cancel.clone())
+        };
+        let mut request = page(stills(custom).await, None);
+        if custom {
+            let size = html_export::export(&request)?.html.len();
+            if size > html_export::MAX_PR_ARTIFACT_BYTES {
+                let reason = html_export::oversize_notice(&request, size)?;
+                request = page(stills(false).await, Some(reason));
+            }
+        }
+        export_html(path, request)?;
     }
     if png.png.is_none() && !png.plays() {
         return Ok(Drawn::Complete);

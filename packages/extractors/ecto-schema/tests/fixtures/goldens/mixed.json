@@ -212,6 +212,7 @@
         "database": "accounts",
         "module": "Shop.Accounts.User",
         "name": "users",
+        "namespace": "accounts",
         "unread": [
           "money :balance",
           "soft_delete()"

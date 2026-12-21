@@ -1,1 +1,1 @@
-inputs.layout is sqitch; it can be flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup, numbered
+inputs.layout is sqitch; it can be flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup, reylo, numbered

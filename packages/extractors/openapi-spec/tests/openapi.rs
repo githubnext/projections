@@ -466,13 +466,11 @@ fn security_and_kept_extensions_are_attributes() {
 
     // inputs.extensions names x- extensions only.
     let definition = |extensions: Value| json!({"inputs": {"document": "api.json", "extensions": extensions}});
-    assert_eq!(
-        projections_extractor_openapi::extensions(&definition(json!(["x-acme-*"]))).unwrap(),
-        ["x-acme-*"]
-    );
-    let failure = projections_extractor_openapi::extensions(&definition(json!(["acme"]))).unwrap_err();
+    let extensions = |value: Value| projections_extractor_openapi::options(&definition(value)).map(|options| options.extensions);
+    assert_eq!(extensions(json!(["x-acme-*"])).unwrap(), ["x-acme-*"]);
+    let failure = extensions(json!(["acme"])).unwrap_err();
     assert!(failure.to_string().contains("doesn't start with x-"), "{failure}");
-    assert!(projections_extractor_openapi::extensions(&definition(json!("x-acme"))).is_err());
+    assert!(extensions(json!("x-acme")).is_err());
 }
 
 #[test]

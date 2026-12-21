@@ -292,6 +292,20 @@ impl Browser {
 
     /// Sends one DevTools command (to `session`, or the browser) and waits for its result.
     pub fn call(&mut self, method: &str, params: Value, session: Option<&str>, deadline: Instant) -> Result<Value> {
+        self.call_until(method, params, session, deadline, &|| None)
+    }
+
+    /// [`Browser::call`], which also stops waiting, with the reason `stop` gives, once `stop` gives one: checked as
+    /// often as cancellation, so a command a page will never answer (its renderer process crashed) doesn't wait out its
+    /// deadline.
+    pub fn call_until(
+        &mut self,
+        method: &str,
+        params: Value,
+        session: Option<&str>,
+        deadline: Instant,
+        stop: &dyn Fn() -> Option<String>,
+    ) -> Result<Value> {
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
         let mut message = json!({"id": id, "method": method, "params": params});
         if let Some(session) = session {
@@ -308,6 +322,9 @@ impl Browser {
         loop {
             if self.cancel.load(Ordering::SeqCst) {
                 bail!("Cancelled");
+            }
+            if let Some(reason) = stop() {
+                bail!("{reason}");
             }
             let now = Instant::now();
             if now >= deadline {

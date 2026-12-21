@@ -77,7 +77,8 @@ table has, in the index's `prefix:`.
   `table:analytics/events`); when two modules map one table, the later one is
   `table:/customers/<Module>`, both labeled with their module. An embedded
   schema is `embedded:<Module>`, labeled `<Module> (embedded)`. Data: `module`,
-  `database` (the prefix), `name` or `embedded`, and `unread` when there is any.
+  `database` (the prefix), `namespace` (the prefix, when there is one), `name`
+  or `embedded`, and `unread` when there is any.
 - `column`: `column:<table>/<column>`. Data: `table`, `type` (the Ecto type as
   written), `primaryKey`, `hasDefault`, `default`, and `field` (when the column
   is a field's `source:`), `values`, `association`, `conditions` and `options`
@@ -101,29 +102,27 @@ that aren't valid Elixir) and the extraction's limitations.
 A field macro of your own, such as `money :balance` for an amount and its
 currency or `soft_delete()` for the column every soft-deleted table has, is
 listed in the table's `data.unread`: the reader can't know which columns it
-declares. Teach it the macro instead, as a macro of the schema DSL defined by a
-stage of your own before `schemas`. The extension is a custom extractor: a small
-Rust program that runs the library's `main` with the default composition and
-your stage. It draws every table, column and key the built-in draws, under the
-same IDs, plus your macros' columns:
+declares. Teach it the macro instead, as a macro of the schema DSL the `schemas`
+stage is made with. The extension is a custom extractor: a small Rust program
+that runs the library's `main` with the default composition, its schemas stage
+made with your DSL. It draws every table, column and key the built-in draws,
+under the same IDs, plus your macros' columns:
 
 ```rust
-use projections_extractor_ecto::{Macro, STAGE_SCHEMAS, Stage, defaults};
+use projections_extractor_ecto::{Dsl, Macro, STAGE_SCHEMAS, defaults, schemas_stage};
 
 fn main() -> std::process::ExitCode {
-    let macros = Stage::new("macros", |database| {
-        // `soft_delete()` stands for one line of Ecto, in the schema it is in.
-        database.dsl.define(
-            "soft_delete",
-            Macro::new(|reader, schema, call, within| {
-                if reader.expand(schema, call.statement, "field :deleted_at, :utc_datetime", within).is_err() {
-                    schema.unread.push((call.statement.line, call.statement.compact()));
-                }
-            }),
-        );
-        Ok(())
-    });
-    projections_extractor_ecto::main(defaults().before(STAGE_SCHEMAS, [macros]))
+    let mut macros = Dsl::ecto();
+    // `soft_delete()` stands for one line of Ecto, in the schema it is in.
+    macros.define(
+        "soft_delete",
+        Macro::new(|reader, schema, call, within| {
+            if reader.expand(schema, call.statement, "field :deleted_at, :utc_datetime", within).is_err() {
+                schema.unread.push((call.statement.line, call.statement.compact()));
+            }
+        }),
+    );
+    projections_extractor_ecto::main(|options| defaults(options).replace(STAGE_SCHEMAS, schemas_stage(macros)))
 }
 ```
 

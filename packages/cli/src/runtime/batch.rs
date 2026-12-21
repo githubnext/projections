@@ -81,10 +81,14 @@ impl Runner {
                 let copy = revision.copy()?;
                 let extraction = self.show_from(&copy, &copy, &id)?;
                 let mut item = json!({"id":id,"status":"extracted","extraction":extraction});
-                let definition = &item["extraction"]["provenance"]["definition"];
-                if let Some(path) = crate::project::comparator_file(definition) {
-                    let bytes = self.comparator_bytes(definition, &revision)?.context("Missing comparator file")?;
+                let definition = item["extraction"]["provenance"]["definition"].clone();
+                if let Some(path) = crate::project::comparator_file(&definition) {
+                    let bytes = self.comparator_bytes(&definition, &revision)?.context("Missing comparator file")?;
                     item["comparator"] = crate::ci_artifacts::batch_comparator(&path, &bytes)?;
+                }
+                // Its custom renderer's output, as the job's checkout has it, for artifact version 3.
+                if let Some(renderer) = self.batch_renderer(&definition, reference) {
+                    item["renderer"] = renderer;
                 }
                 // The projection step enforces the rules read from the same revision.
                 let read = self.rules_source_in(&revision, &id);
@@ -184,7 +188,8 @@ impl Runner {
             Ok(value) => value,
             Err(error) => {
                 self.check_cancelled()?;
-                // The shared diagnostic leaves out what a tool said; the run's log (stderr, a CI job's log) says it.
+                // The shared diagnostic leaves out what a tool said; the run's log (stderr, a CI job's log) says it, as does the
+                // file outside CI that the diagnostic names.
                 super::write_untrusted(&format!("projections: {id} failed: {}", super::logged(&error)));
                 let mut item = json!({"id":id,"status":"error","diagnostics":[diagnostic(&error)]});
                 if let Some(definition) = definition {

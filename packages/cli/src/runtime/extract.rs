@@ -58,7 +58,7 @@ impl Runner {
     pub(super) fn extract(&self, examined: &Revision, definition: &Value, program: &Revision) -> Result<Value> {
         self.require_trust(definition, super::TrustRequired::One)?;
         // A proposal `program` doesn't define itself is the working tree's: its environment, and so its prepare steps,
-        // and everything it builds on (an upstream extraction, CI's extraction it may reuse) come from there.
+        // and everything it builds on (CI's extraction it may reuse) come from there.
         let working = self.proposal_program(program, definition)?;
         let program = working.as_ref().unwrap_or(program);
         // Digesting checks the definition's sources before anything runs.
@@ -141,8 +141,6 @@ impl Runner {
             self.harvest(definition, &document, crate::generation_store::Source::Local);
             return Ok(document);
         }
-        // Upstream extractions run (or come from the cache) before this extractor is placed.
-        let (upstream, upstream_runs) = self.upstream_runs(examined, definition, program)?;
         let mut placement = self.place(examined, program, definition, files_only)?;
         placement.build_outputs = self
             .build_outputs(examined, definition, &mut placement)
@@ -155,9 +153,6 @@ impl Runner {
             _ => None,
         };
         let mut request = self.placed_request(definition, &placement);
-        if let Some(upstream) = upstream {
-            request["upstream"] = upstream;
-        }
         if let Some(snapshot) = &snapshot {
             request["generations"] = json!({"file": snapshot.path()});
         }
@@ -168,7 +163,7 @@ impl Runner {
         // What the extractor warned about without failing, among the extraction's limitations.
         placement.limitations.extend(warnings.iter().map(super::limits::warned));
         drop(snapshot);
-        self.label_changed_inputs(definition, &mut placement, &upstream_runs)?;
+        self.label_changed_inputs(definition, &mut placement)?;
         let mut document = self.extraction_document(
             examined,
             program,
@@ -181,7 +176,6 @@ impl Runner {
             document = record_generations(store, &placement, document)?;
         }
         if placement.cacheable()
-            && !super::freshness::upstream_approximate(&upstream_runs)
             && let (Some(key), Some(cache)) = (&key, &self.cache)
         {
             // A cache that can't be written never fails the extraction.
@@ -377,7 +371,7 @@ impl Runner {
                 },
             )
             .map_err(|error| super::limits::output_advice(definition, error))
-            .map_err(|error| self.timeout_advice(definition, error))?
+            .map_err(|error| self.timeout_advice(definition, error))
         } else {
             if let Some(directory) = python.as_deref().and_then(Path::to_str) {
                 crate::python::prepend(&mut environment, directory, crate::python::SEPARATOR);
@@ -407,15 +401,27 @@ impl Runner {
             .map_err(|error| super::limits::output_advice(definition, error))
             .map_err(|error| self.timeout_advice(definition, error))
             .map_err(|error| start_advice(definition, error))
-            .map_err(|error| super::temporary::disk_advice(error, &parent))?
+            .map_err(|error| super::temporary::disk_advice(error, &parent))
         };
+        // Outside CI, a failure's whole error goes to a file of its own, which the failure names.
+        let output = output.map_err(|error| super::failure_log::recorded(self.cache_base().ok(), definition, argv, error))?;
         self.record_output(
             self.current.lock().expect("revision lock")["ref"].as_str().unwrap_or(""),
             &output.stdout,
             &output.stderr,
         );
         let bytes = output.stdout.len() as u64;
-        let (extraction, warnings) = super::limits::decode(definition, &output.stdout)?;
+        let (extraction, mut warnings) = super::limits::decode(definition, &output.stdout)?;
+        // The bundled SDK says on stderr that it ran in place of one the project installed.
+        let fallbacks = [
+            node.is_some().then(|| crate::node::fallback_warning(&output.stderr)).flatten(),
+            python.is_some().then(|| crate::python::fallback_warning(&output.stderr)).flatten(),
+        ];
+        for warning in fallbacks.into_iter().flatten() {
+            if !warnings.contains(&warning) {
+                warnings.push(warning);
+            }
+        }
         let entities = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
         super::sizes::record(self, definition, bytes, entities);
         Ok((extraction, warnings))

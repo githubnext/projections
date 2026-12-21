@@ -7,6 +7,8 @@ export * from './stages.js'
 export * from './policy/emphasis.js'
 export {diffCardSpacing, emphasisThresholds} from './constants.js'
 export * from './motion.js'
+export * from './scope-glide.js'
+export {farthestTravel, viewChangeDuration, viewChangeMix} from './graph-canvas/view-change.js'
 export * from './version-roll.js'
 export * from './layout.js'
 export {boxEdgeTurn, corridorLanes, corridorWidth, type CorridorRun, type EdgeTurn} from './edge-arrows/corridor.js'
@@ -27,7 +29,11 @@ export * from './routes/smooth.js'
 export * from './routes/crossings-public.js'
 export * from './routes/turns.js'
 export {createGraphTransition} from './graph-transition/create.js'
-export {redrawPresence, smoothJoins} from './graph-transition/morph.js'
+export {morphRoute, redrawPresence, routesMorph, smoothJoins, squareMorph} from './graph-transition/morph.js'
+export type {RouteMorphing} from './graph-transition/route-pieces.js'
+export {carrySquare, squareRoute, type SquareRoute} from './routes/square.js'
+export {pathSpline} from './path-spline.js'
+export {followEndpoints} from './follow-endpoints.js'
 export * from './morph-clearance.js'
 export * from './padded-morph.js'
 export type * from './graph-transition.js'
@@ -41,6 +47,8 @@ export * from './diff/prose-diff.js'
 export * from './diff/list-diff.js'
 export {detailField, detailLines, detailPassage, sidesOf, type DetailSides} from './details.js'
 export * from './card-text.js'
+export * from './card-method.js'
+export * from './card-width.js'
 export * from './diff-card/metrics.js'
 export {diffCardText} from './diff-card/text.js'
 export {transitionArrow, transitionOnOneLine, transitionText} from './diff-card/transition.js'
@@ -55,6 +63,7 @@ export * from './cut.js'
 export * from './legend.js'
 export * from './http-routes.js'
 export * from './identifiers.js'
+export * from './label-runs.js'
 export * from './surfaces.js'
 export {focusContainers, focusedIds, opensFocusAttribute, placedAttribute} from './focus.js'
 export {changesScope, foldList, foldPrefix, isFold, keptBeyondScope, listedCount, scopedModel, showsNoChanges} from './scope.js'
@@ -101,6 +110,30 @@ export {
   variedWords,
 } from '@githubnext/projections-renderer-sdk/presentation'
 export {plainProse, proseSpans} from '@githubnext/projections-schemas'
+// The SDK's text diffs, so a renderer built on the kit segments, aligns and compares text with them rather than its own.
+export {
+  alignSequences,
+  alignedItems,
+  keptShare,
+  lineDiff,
+  passageDiff,
+  proseWordDiff,
+  sentenceTokens,
+  splitLines,
+  wordDiff,
+  wordTokens,
+} from '@githubnext/projections-renderer-sdk/presentation'
+export type {
+  AlignOptions,
+  AlignStep,
+  Alignment,
+  PassageDiffOptions,
+  PassageDiffResult,
+  PassageHunk,
+  PassagePart,
+  ProseWordRun,
+  SentenceSplitter,
+} from '@githubnext/projections-renderer-sdk/presentation'
 // The document types the kit's functions take, so a renderer built on the kit needn't import them from the schemas too.
 export type {Entity, Extraction, ProseSpan, Relationship} from '@githubnext/projections-schemas'
 export {token, tokenVar} from '@githubnext/projections-renderer-sdk/protocol'

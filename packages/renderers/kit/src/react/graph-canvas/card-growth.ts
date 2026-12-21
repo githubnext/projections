@@ -1,7 +1,9 @@
 // How much taller cards grow for what they hold beyond a kind line and a one-line label.
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {cardWidthRange, labelLinesSpan, labelRoom, methodLabelLines, titleLines} from '../../card-text.js'
+import {cardTextMetrics, cardWidthRange, titleLines} from '../../card-text.js'
+import {labelLinesSpan, methodLabelRunLines} from '../../card-method.js'
+import {cardLabelRuns} from '../../label-runs.js'
 import type {GraphCanvasProps} from './props.js'
 import {cardSection, type CardBand} from '../../graph-canvas/band.js'
 import {bandMetrics, cardFooterHeight, statusFitMetrics} from '../../constants.js'
@@ -10,7 +12,8 @@ import {classifyChange, statusParts} from '../../emphasis.js'
 import {statusNode} from './settled-callbacks.js'
 import type {GraphFrame, TransitionNode} from '../../graph-transition.js'
 import type {Point} from '../../edge-arrows.js'
-import {followEndpoints, inwardNormal} from '../../splines.js'
+import {inwardNormal} from '../../splines.js'
+import {followEndpoints} from '../../follow-endpoints.js'
 import {isDrawn} from '../../policy/emphasis.js'
 
 export type MeasuredSection = ReturnType<typeof cardSection> & {footer: number; growth: number}
@@ -125,7 +128,7 @@ export function cardSections(
  */
 export function labelGrowth(
   rows: readonly EntityChange<Entity>[],
-  props: Pick<GraphCanvasProps, 'labelLines' | 'prose' | 'method'>,
+  props: Pick<GraphCanvasProps, 'labelLines' | 'prose' | 'labelRuns' | 'method'>,
   widths: ReadonlyMap<string, number>,
   textScale: number,
   reserve: (row: EntityChange<Entity>) => number,
@@ -133,16 +136,21 @@ export function labelGrowth(
   const max = props.labelLines ?? titleLines
   if (max <= 1) return undefined
   const growth = new Map<string, number>()
+  const runsOf = cardLabelRuns(props)
+  const widest = cardWidthRange.max - 2 * cardTextMetrics.inset
   for (const row of rows) {
     const sides = [row.before, row.after].filter((side): side is Entity => side !== undefined && side.kind !== 'file')
     const span = Math.max(
       0,
       ...sides.map(side => {
-        const prose = props.prose?.(side) ?? false
-        const room = labelRoom(widths.get(row.id) ?? 0, prose, textScale, reserve(row))
-        const widest = labelRoom(cardWidthRange.max, prose, textScale)
-        const {lines, method} = methodLabelLines(side.label, props.method?.(side), room, max, textScale, widest)
-        return labelLinesSpan(lines, method)
+        const room = (widths.get(row.id) ?? 0) - 2 * cardTextMetrics.inset - reserve(row)
+        // Where a label breaks: the card label wrap rule, with a route's pill in place of its method, as its card
+        // draws it (see `methodLabelRunLines`).
+        const {lines, method} = methodLabelRunLines(runsOf(side), side.label, props.method?.(side), room, widest, max, textScale)
+        return labelLinesSpan(
+          lines.map(line => line.map(run => run.text).join('')),
+          method,
+        )
       }),
     )
     if (span > 0) growth.set(row.id, span)

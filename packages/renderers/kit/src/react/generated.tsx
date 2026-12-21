@@ -13,6 +13,7 @@ import {
 } from '@githubnext/projections-renderer-sdk/presentation'
 import {Prose} from './components.js'
 import {Icon} from './icons.js'
+import {Interactive} from './shell/frame.js'
 
 /** A word diff's run as the passage draws it: shared text plain, removed text struck through, added text inserted. */
 function wordRun(key: string, run: WordRun): ReactNode {
@@ -68,11 +69,21 @@ function Passage({value, side}: {value: unknown; side?: 'before' | 'after'}) {
   )
 }
 
+/** A toggle between a field's forms; a still image shows the form it opens in, with no toggle. */
 function Toggle({pressed, onToggle, children}: {pressed: boolean; onToggle: () => void; children: ReactNode}) {
   return (
-    <button type="button" className="pk-generated-toggle" data-projections-action="" aria-pressed={pressed} onClick={onToggle}>
-      {children}
-    </button>
+    <Interactive>
+      <button
+        type="button"
+        className="pk-generated-toggle"
+        data-projections-action=""
+        data-projections-control=""
+        aria-pressed={pressed}
+        onClick={onToggle}
+      >
+        {children}
+      </button>
+    </Interactive>
   )
 }
 
@@ -185,11 +196,13 @@ export function GeneratedText({
         pair
       )}
       {runs && (
-        <div className="pk-generated-note">
-          <Toggle pressed={shown} onToggle={() => setShown(!shown)}>
-            Word diff
-          </Toggle>
-        </div>
+        <Interactive>
+          <div className="pk-generated-note">
+            <Toggle pressed={shown} onToggle={() => setShown(!shown)}>
+              Word diff
+            </Toggle>
+          </div>
+        </Interactive>
       )}
     </div>
   )

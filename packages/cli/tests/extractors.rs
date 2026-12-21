@@ -1,4 +1,5 @@
-use projections_cli::{artifact, extractors, runtime::Runner};
+mod support;
+use projections_cli::{artifact, extractors};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -34,7 +35,7 @@ impl Fixture {
         extractors::collect(
             &self.0,
             &definition(id, inputs),
-            &Runner::new(self.0.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections")),
+            &crate::support::runner(self.0.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections")),
         )
     }
 }
@@ -62,7 +63,7 @@ fn ecosystem(id: &str, inputs: Value) -> Value {
     extractors::collect(
         &root,
         &definition(id, inputs),
-        &Runner::new(root.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections")),
+        &crate::support::runner(root.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections")),
     )
     .unwrap()
 }
@@ -327,7 +328,7 @@ fn all_pre_exported_schema_and_dotnet_inputs_are_native_without_trust() {
         let state = extractors::collect(
             &root,
             &definition(id, json!({"snapshot":filename})),
-            &Runner::new(root.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections")),
+            &crate::support::runner(root.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections")),
         )
         .unwrap();
         assert!(!state["entities"].as_array().unwrap().is_empty());
@@ -349,7 +350,7 @@ fn prisma_source_schemas_are_parsed_natively_without_node_or_prisma() {
         "prisma/schema/models/item.prisma",
         "model Item {\n  id Int @id\n  name String @unique\n}\n",
     );
-    let runner = Runner::new(fixture.0.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(fixture.0.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
     let state = extractors::collect(
         &fixture.0,
         &json!({"id":"fixture","extractor":"prisma-schema","renderer":"database","inputs":{"schema":"prisma/schema"},"execution":{"environment":[]}}),
@@ -464,7 +465,7 @@ fn scip_index_from_scip_typescript_becomes_file_references_without_trust() {
     let state = extractors::collect(
         &root,
         &definition("scip-file-references", inputs.clone()),
-        &Runner::new(root.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections")),
+        &crate::support::runner(root.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections")),
     )
     .unwrap();
     let edges: Vec<_> = state["relationships"]
@@ -489,7 +490,7 @@ fn scip_index_from_scip_typescript_becomes_file_references_without_trust() {
     let stale = extractors::collect(
         &fixture.0,
         &definition("scip-file-references", inputs),
-        &Runner::new(fixture.0.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections")),
+        &crate::support::runner(fixture.0.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections")),
     );
     assert!(stale.is_err());
     assert!(extractors::requires_trust(&definition(
@@ -540,7 +541,7 @@ fn no_follow_inputs_and_untrusted_execution_are_enforced() {
 #[test]
 fn trusted_command_output_is_native_and_rejects_binary_or_oversize_stdout() {
     let fixture = Fixture::new();
-    let runner = Runner::new(fixture.0.clone(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(fixture.0.clone(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
     let config = definition(
         "command-output",
         json!({"commands":[
@@ -593,7 +594,7 @@ fn native_dotnet_prebuilt_helper_collects_real_compiled_public_api() {
     let state = extractors::collect(
         &fixture.0,
         &d,
-        &Runner::new(fixture.0.clone(), true).with_executable(env!("CARGO_BIN_EXE_projections")),
+        &crate::support::runner(fixture.0.clone(), true).with_executable(env!("CARGO_BIN_EXE_projections")),
     )
     .unwrap();
     assert_eq!(state["schema"], "api/v0");
@@ -618,7 +619,7 @@ fn native_dotnet_prebuilt_helper_collects_real_compiled_public_api() {
         let state = extractors::collect(
             &fixture.0,
             &d,
-            &Runner::new(fixture.0.clone(), true).with_executable(env!("CARGO_BIN_EXE_projections")),
+            &crate::support::runner(fixture.0.clone(), true).with_executable(env!("CARGO_BIN_EXE_projections")),
         )
         .unwrap();
         assert_eq!(
@@ -639,14 +640,14 @@ fn native_dotnet_prebuilt_helper_collects_real_compiled_public_api() {
 fn extractor_requests_name_the_working_checkout() {
     let fixture = Fixture::new();
     let definition = definition("custom", json!({}));
-    let trusted = Runner::new(fixture.0.clone(), true)
+    let trusted = crate::support::runner(fixture.0.clone(), true)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .extractor_request(&definition, &fixture.0);
     assert_eq!(
         trusted["repository"]["checkout"],
         json!(projections_extractor_sdk::canonical(&fixture.0).unwrap())
     );
-    let untrusted = Runner::new(fixture.0.clone(), false)
+    let untrusted = crate::support::runner(fixture.0.clone(), false)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .extractor_request(&definition, &fixture.0);
     assert_eq!(untrusted["repository"]["checkout"], trusted["repository"]["checkout"]);
@@ -743,6 +744,13 @@ fn every_built_in_extracts_a_missing_declared_input_as_empty_and_names_it() {
                 "web/bootstrap/app.php",
                 "web/routes/*.php",
             ],
+        ),
+        ("nestjs-routes", json!({}), false, vec!["**/*.cts", "**/*.mts", "**/*.ts"]),
+        (
+            "nestjs-routes",
+            json!({"sources":["api/src","libs/**/*.controller.ts"]}),
+            false,
+            vec!["api/src", "libs/**/*.controller.ts"],
         ),
         (
             "laravel-schema",
@@ -898,7 +906,7 @@ fn every_built_in_extracts_a_missing_declared_input_as_empty_and_names_it() {
         let extraction = extractors::collect(
             &fixture.0,
             &definition(id, inputs.clone()),
-            &Runner::new(fixture.0.clone(), trusted).with_executable(env!("CARGO_BIN_EXE_projections")),
+            &crate::support::runner(fixture.0.clone(), trusted).with_executable(env!("CARGO_BIN_EXE_projections")),
         )
         .unwrap_or_else(|error| panic!("{id} {inputs}: {error:#}"));
         assert_eq!(extraction["entities"], json!([]), "{id} {inputs}");

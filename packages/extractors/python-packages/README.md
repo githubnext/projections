@@ -10,7 +10,7 @@ team can encode its own package conventions on top of it rather than fork it.
 The built-in is this crate's default composition:
 
 ```rust
-projections_extractor_python_packages::extract(cx, projections_extractor_python_packages::defaults())
+projections_extractor_python_packages::extract(cx, projections_extractor_python_packages::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_python_packages::main(defaults().after(STAGE_GRAPH, [ownership()]))
+    projections_extractor_python_packages::main(|options| defaults(options).after(STAGE_GRAPH, [ownership()]))
 }
 ```
 
@@ -46,8 +46,9 @@ serde_json = "1"
   `Locked` packages (name, version, source, dependencies and each extra's), what
   it records each project declaring, and the requirement lines it skipped.
   `apply(projects, lockfile)` puts what the lockfile records into the projects.
-- `Manager` and `manager(definition, manifest, lockfiles, requirements)` choose
-  whose files are read; `requirement_files` finds the requirements files.
+- `Manager` and `manager(requested, manifest, lockfiles, requirements)` choose
+  whose files are read; `requirement_files(requested, files, base)` finds the
+  requirements files.
 - `graph(projects, lockfile)` draws a `Graph`: each project, the locked packages
   they reach (following a package's extras only where something requests them),
   stable identities that leave versions out, the relationships, what no locked
@@ -63,13 +64,22 @@ its whole `pyproject.toml` as `document`), the `lockfile`, the `project_ids` and
 `packages` drawn, and the `entities`, `relationships` and `metadata`.
 `database.project(id)` is the `Project` an entity is drawn from, and
 `database.locked(id)` the `Locked` package behind a package's entity.
-`defaults()` is, in order:
+`defaults(options)` is, in order:
 
 | Stage                          | What it does                                                                                                 |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | `python-dependencies/projects` | Reads the root's `pyproject.toml` and a uv workspace's members, and chooses the manager.                     |
 | `python-dependencies/lockfile` | Reads the manager's lockfile, or the requirements files, and applies what it records the projects declaring. |
 | `python-dependencies/graph`    | Draws the projects, the packages and what depends on what, with the metadata.                                |
+
+Each stage has a factory that makes it:
+`projects_stage(root, manager, requirements)`, `lockfile()` and `graph_stage()`.
+`defaults(options)` builds the pipeline from them, giving the projects stage its
+part of `Options`, the project's directory (`root`), the manager it names
+(`manager`) and the requirements files (`requirements`), which
+`options(definition)` reads once from the definition's inputs; no stage reads
+the inputs while it runs. The projects stage checks and normalizes them as the
+inputs are.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -125,7 +135,7 @@ fn ownership() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_python_packages::main(defaults().after(STAGE_GRAPH, [ownership()]))
+    projections_extractor_python_packages::main(|options| defaults(options).after(STAGE_GRAPH, [ownership()]))
 }
 ```
 

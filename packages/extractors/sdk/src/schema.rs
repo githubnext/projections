@@ -6,7 +6,6 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::collections::BTreeMap;
 
 /// The document an extractor receives on stdin.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -23,10 +22,6 @@ pub struct Request {
     /// Whether the run is trusted and may use the network.
     #[serde(rename = "capabilities")]
     pub capabilities: Capabilities,
-    /// The normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition
-    /// gives them. Present only when it declares some.
-    #[serde(rename = "upstream", default, skip_serializing_if = "Option::is_none")]
-    pub upstream: Option<BTreeMap<String, Extraction>>,
     /// Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
     #[serde(rename = "generations", default, skip_serializing_if = "Option::is_none")]
     pub generations: Option<GenerationSnapshot>,
@@ -149,6 +144,27 @@ pub struct Capabilities {
     pub network: bool,
 }
 
+/// Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct GenerationSnapshot {
+    /// A read-only JSON Lines snapshot of the generation store: one `{"path", "basis", "value"}` per line, keyed by a
+    /// generated declaration's `path` and its basis digest.
+    #[serde(rename = "file")]
+    pub file: String,
+}
+
+/// A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined
+/// revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under
+/// container isolation.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ExtractorCache {
+    /// A directory the extractor may write, also named in `PROJECTIONS_EXTRACTOR_CACHE`: the projection's own, kept
+    /// across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is
+    /// none.
+    #[serde(rename = "directory")]
+    pub directory: String,
+}
+
 /// One aspect of the code at one revision, as produced by an extractor on stdout.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Extraction {
@@ -202,6 +218,14 @@ pub struct Entity {
     /// The entity's name as people read it.
     #[serde(rename = "label")]
     pub label: String,
+    /// What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the
+    /// extraction declares, else `code`.
+    #[serde(rename = "labelFormat", default, skip_serializing_if = "Option::is_none")]
+    pub label_format: Option<LabelFormat>,
+    /// The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text,
+    /// then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`.
+    #[serde(rename = "labelParts", default, skip_serializing_if = "Option::is_none")]
+    pub label_parts: Option<Vec<LabelPart>>,
     /// What the renderer shows, as JSON.
     #[serde(rename = "data", default, skip_serializing_if = "Option::is_none")]
     pub data: Option<Map<String, Value>>,
@@ -214,6 +238,27 @@ pub struct Entity {
     /// How the item is known.
     #[serde(rename = "confidence", default, skip_serializing_if = "Option::is_none")]
     pub confidence: Option<Confidence>,
+}
+
+/// `code`: an identifier, a path, a route, a package ID, set in the code font. `text`: words people wrote (a display
+/// name, a task name, a schedule), set in the UI font.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum LabelFormat {
+    #[serde(rename = "code")]
+    Code,
+    #[serde(rename = "text")]
+    Text,
+}
+
+/// One run of a label, in one format.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LabelPart {
+    /// The run's text; never empty.
+    #[serde(rename = "text")]
+    pub text: String,
+    /// What the run is.
+    #[serde(rename = "format")]
+    pub format: LabelFormat,
 }
 
 /// Where an item was found: a file and, optionally, a place in it.
@@ -271,6 +316,14 @@ pub struct Relationship {
     /// The link's name as people read it, if it has one.
     #[serde(rename = "label", default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    /// What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the
+    /// extraction declares, else `code`.
+    #[serde(rename = "labelFormat", default, skip_serializing_if = "Option::is_none")]
+    pub label_format: Option<LabelFormat>,
+    /// The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text,
+    /// then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`.
+    #[serde(rename = "labelParts", default, skip_serializing_if = "Option::is_none")]
+    pub label_parts: Option<Vec<LabelPart>>,
     /// What the renderer shows, as JSON.
     #[serde(rename = "data", default, skip_serializing_if = "Option::is_none")]
     pub data: Option<Map<String, Value>>,
@@ -346,27 +399,6 @@ pub enum Presence {
     Present,
     #[serde(rename = "absent")]
     Absent,
-}
-
-/// Earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct GenerationSnapshot {
-    /// A read-only JSON Lines snapshot of the generation store: one `{"path", "basis", "value"}` per line, keyed by a
-    /// generated declaration's `path` and its basis digest.
-    #[serde(rename = "file")]
-    pub file: String,
-}
-
-/// A custom extractor's cache for what it builds and downloads, such as a harness it compiles against the examined
-/// revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and under
-/// container isolation.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ExtractorCache {
-    /// A directory the extractor may write, also named in `PROJECTIONS_EXTRACTOR_CACHE`: the projection's own, kept
-    /// across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is
-    /// none.
-    #[serde(rename = "directory")]
-    pub directory: String,
 }
 
 /// A field that may be absent or null: `None` when absent, `Some(None)` when null, so it's written back as it was read.
@@ -484,6 +516,11 @@ pub mod api {
         /// What an associated type must satisfy, each as the language writes it.
         #[serde(rename = "constraints", default, skip_serializing_if = "Option::is_none")]
         pub constraints: Option<Vec<String>>,
+        /// The declaration as its language's own toolchain prints it (TypeScript's declaration emit), normalized: a
+        /// container's text leaves out the members drawn as declarations of their own. A change only this fact shows is
+        /// still a change, classified `unknown`; a `printed` present on only one side of a comparison is ignored.
+        #[serde(rename = "printed", default, skip_serializing_if = "Option::is_none")]
+        pub printed: Option<String>,
         /// Ecosystem-specific facts, read only by that ecosystem's compatibility rules. Each public API extractor
         /// documents its own.
         #[serde(rename = "native", default, skip_serializing_if = "Option::is_none")]
@@ -512,6 +549,12 @@ pub mod api {
         /// The primitive it is, or a literal of it widens to, such as `string` or `undefined`; absent for other types.
         #[serde(rename = "primitive", default, skip_serializing_if = "Option::is_none")]
         pub primitive: Option<String>,
+        /// The language's own array it is, as the compiler recognizes it, when its text writes it as one with its
+        /// elements: `mutable` (TypeScript's `T[]`, written `Array<T>`) or `readonly` (`readonly T[]`, written
+        /// `ReadonlyArray<T>`); absent for other types, including an array written by an alias's name and a type of the
+        /// project's that has an array's name.
+        #[serde(rename = "array", default, skip_serializing_if = "Option::is_none")]
+        pub array: Option<String>,
     }
 
     /// A property's accessors, each with who can use it; an accessor that is absent doesn't exist.
@@ -607,6 +650,8 @@ pub mod api {
             id: id.to_owned(),
             kind: "export".to_owned(),
             label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
             data: Some(data_of(data)),
             previous_ids: None,
             evidence: None,
@@ -620,6 +665,8 @@ pub mod api {
             id: id.to_owned(),
             kind: "type".to_owned(),
             label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
             data: Some(data_of(data)),
             previous_ids: None,
             evidence: None,
@@ -633,6 +680,8 @@ pub mod api {
             id: id.to_owned(),
             kind: "member".to_owned(),
             label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
             data: Some(data_of(data)),
             previous_ids: None,
             evidence: None,
@@ -646,6 +695,8 @@ pub mod api {
             id: id.to_owned(),
             kind: "function".to_owned(),
             label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
             data: Some(data_of(data)),
             previous_ids: None,
             evidence: None,
@@ -659,6 +710,8 @@ pub mod api {
             id: id.to_owned(),
             kind: "class".to_owned(),
             label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
             data: Some(data_of(data)),
             previous_ids: None,
             evidence: None,
@@ -672,6 +725,8 @@ pub mod api {
             id: id.to_owned(),
             kind: "interface".to_owned(),
             label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
             data: Some(data_of(data)),
             previous_ids: None,
             evidence: None,
@@ -685,6 +740,8 @@ pub mod api {
             id: id.to_owned(),
             kind: "method".to_owned(),
             label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
             data: Some(data_of(data)),
             previous_ids: None,
             evidence: None,
@@ -698,6 +755,8 @@ pub mod api {
             id: id.to_owned(),
             kind: "property".to_owned(),
             label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
             data: Some(data_of(data)),
             previous_ids: None,
             evidence: None,
@@ -711,6 +770,8 @@ pub mod api {
             id: id.to_owned(),
             kind: "enum".to_owned(),
             label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
             data: Some(data_of(data)),
             previous_ids: None,
             evidence: None,
@@ -731,6 +792,24 @@ pub mod api {
 pub mod database {
     use serde::{Deserialize, Serialize};
     use serde_json::{Map, Value};
+
+    /// What an entity's `data` holds when its kind is `table`, `view`, `enum`.
+    #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+    pub struct TableData {
+        /// The database namespace the item is in: its schema, such as PostgreSQL's `billing`, or what the database
+        /// calls it (a catalog-qualified `sales.billing`, a MySQL database). Null or absent when the item is in the
+        /// default one, or it's unknown.
+        #[serde(
+            rename = "namespace",
+            default,
+            skip_serializing_if = "Option::is_none",
+            with = "crate::schema::nullable"
+        )]
+        pub namespace: Option<Option<String>>,
+        /// Fields this release doesn't know, kept so that what is read is written back unchanged.
+        #[serde(flatten)]
+        pub unknown: Map<String, Value>,
+    }
 
     /// What an entity's `data` holds when its kind is `column`.
     #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -805,12 +884,59 @@ pub mod database {
         pub unknown: Map<String, Value>,
     }
 
+    /// A `table` entity, its `data` the record given.
+    pub fn table(id: &str, label: &str, data: &TableData) -> super::Entity {
+        super::Entity {
+            id: id.to_owned(),
+            kind: "table".to_owned(),
+            label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
+            data: Some(data_of(data)),
+            previous_ids: None,
+            evidence: None,
+            confidence: None,
+        }
+    }
+
+    /// A `view` entity, its `data` the record given.
+    pub fn view(id: &str, label: &str, data: &TableData) -> super::Entity {
+        super::Entity {
+            id: id.to_owned(),
+            kind: "view".to_owned(),
+            label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
+            data: Some(data_of(data)),
+            previous_ids: None,
+            evidence: None,
+            confidence: None,
+        }
+    }
+
+    /// A `enum` entity, its `data` the record given.
+    pub fn r#enum(id: &str, label: &str, data: &TableData) -> super::Entity {
+        super::Entity {
+            id: id.to_owned(),
+            kind: "enum".to_owned(),
+            label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
+            data: Some(data_of(data)),
+            previous_ids: None,
+            evidence: None,
+            confidence: None,
+        }
+    }
+
     /// A `column` entity, its `data` the record given.
     pub fn column(id: &str, label: &str, data: &ColumnData) -> super::Entity {
         super::Entity {
             id: id.to_owned(),
             kind: "column".to_owned(),
             label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
             data: Some(data_of(data)),
             previous_ids: None,
             evidence: None,
@@ -824,6 +950,8 @@ pub mod database {
             id: id.to_owned(),
             kind: "constraint".to_owned(),
             label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
             data: Some(data_of(data)),
             previous_ids: None,
             evidence: None,
@@ -837,6 +965,8 @@ pub mod database {
             id: id.to_owned(),
             kind: "primary-key".to_owned(),
             label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
             data: Some(data_of(data)),
             previous_ids: None,
             evidence: None,
@@ -852,6 +982,8 @@ pub mod database {
             from: from.to_owned(),
             to: to.to_owned(),
             label: None,
+            label_format: None,
+            label_parts: None,
             data: Some(data_of(data)),
             previous_ids: None,
             evidence: None,
@@ -867,6 +999,8 @@ pub mod database {
             from: from.to_owned(),
             to: to.to_owned(),
             label: None,
+            label_format: None,
+            label_parts: None,
             data: Some(data_of(data)),
             previous_ids: None,
             evidence: None,

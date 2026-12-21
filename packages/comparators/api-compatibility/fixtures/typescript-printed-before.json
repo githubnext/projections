@@ -1,0 +1,149 @@
+{
+  "protocolVersion": 0,
+  "schema": "api/v0",
+  "metadata": {
+    "ecosystem": "typescript"
+  },
+  "entities": [
+    {
+      "id": "only",
+      "kind": "member",
+      "label": "only",
+      "data": {
+        "signature": "only: string",
+        "contract": {
+          "declaration": "property",
+          "term": "property",
+          "visibility": "public",
+          "type": {
+            "text": "string",
+            "union": [
+              {
+                "text": "string",
+                "primitive": "string"
+              }
+            ]
+          },
+          "printed": "only: string;"
+        }
+      }
+    },
+    {
+      "id": "beside",
+      "kind": "member",
+      "label": "beside",
+      "data": {
+        "signature": "readonly beside: string",
+        "contract": {
+          "declaration": "property",
+          "term": "property",
+          "visibility": "public",
+          "type": {
+            "text": "string",
+            "union": [
+              {
+                "text": "string",
+                "primitive": "string"
+              }
+            ]
+          },
+          "readonly": true,
+          "printed": "readonly beside: Array<string>;"
+        }
+      }
+    },
+    {
+      "id": "breaks",
+      "kind": "member",
+      "label": "breaks",
+      "data": {
+        "signature": "breaks: string",
+        "contract": {
+          "declaration": "property",
+          "term": "property",
+          "visibility": "public",
+          "type": {
+            "text": "string",
+            "union": [
+              {
+                "text": "string",
+                "primitive": "string"
+              }
+            ]
+          },
+          "printed": "breaks: string;"
+        }
+      }
+    },
+    {
+      "id": "oneSided",
+      "kind": "member",
+      "label": "oneSided",
+      "data": {
+        "signature": "oneSided: string",
+        "contract": {
+          "declaration": "property",
+          "term": "property",
+          "visibility": "public",
+          "type": {
+            "text": "string",
+            "union": [
+              {
+                "text": "string",
+                "primitive": "string"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "dropped",
+      "kind": "member",
+      "label": "dropped",
+      "data": {
+        "signature": "dropped: string",
+        "contract": {
+          "declaration": "property",
+          "term": "property",
+          "visibility": "public",
+          "type": {
+            "text": "string",
+            "union": [
+              {
+                "text": "string",
+                "primitive": "string"
+              }
+            ]
+          },
+          "printed": "dropped: string;"
+        }
+      }
+    },
+    {
+      "id": "same",
+      "kind": "member",
+      "label": "same",
+      "data": {
+        "signature": "readonly same: string",
+        "contract": {
+          "declaration": "property",
+          "term": "property",
+          "visibility": "public",
+          "type": {
+            "text": "string",
+            "union": [
+              {
+                "text": "string",
+                "primitive": "string"
+              }
+            ]
+          },
+          "readonly": true,
+          "printed": "same: string;"
+        }
+      }
+    }
+  ],
+  "relationships": []
+}

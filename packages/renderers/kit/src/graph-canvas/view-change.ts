@@ -3,10 +3,12 @@
 // for it, where it has one, and with the cards it joins, for a relationship.
 import type {Point} from '../edge-arrows.js'
 import type {GraphFrame, TransitionBlock, TransitionEdge, TransitionNode} from '../graph-transition.js'
-import {interpolate, morphRoute, smoothJoins} from '../graph-transition/morph.js'
+import {interpolate, morphRoute, redrawPresence, routesMorph, smoothJoins} from '../graph-transition/morph.js'
 import {settle, smoothstep} from '../motion.js'
 import {isShown} from '../policy/emphasis.js'
-import {followEndpoints, type Spline} from '../splines.js'
+import type {Spline} from '../splines.js'
+import {followEndpoints} from '../follow-endpoints.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {
   firstFrameMix,
   viewChangeArrives,
@@ -127,7 +129,8 @@ export function followRoute(points: Spline, was: {from: Box; to: Box}, now: {fro
  * - A card that a fold stands for (`folds`, a card's ID to its fold card's, in either view) opens out of the fold's card
  *   when only `to` draws it and `from` draws the fold, moving and growing from the fold's place to its own as it fades
  *   in; when only `from` draws it and `to` draws the fold it folds back into the fold's card, the same frames backwards.
- * - A relationship both draw morphs its route with its cards. One only one view draws keeps its route, carried with its
+ * - A relationship both draw morphs its route with its cards; a square one moves corner by corner, or, where it can't,
+ *   is drawn again (out on its old course, in on its new one; see `routesMorph`). One only one view draws keeps its route, carried with its
  *   cards wherever they are now (see `followRoute`), and fades with the card that brings or takes it, or, between two
  *   cards both views draw, at the end it arrives or the start it leaves.
  */
@@ -226,9 +229,15 @@ export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number, folds
   const edges: TransitionEdge[] = [
     ...to.edges.map(edge => {
       const was = edgesBefore.get(edge.key)
-      return was !== undefined && was.points.length > 0 && edge.points.length > 0
-        ? {...edge, points: morphRoute(was.points, edge.points, mix), opacity: interpolate(was.opacity, edge.opacity, mix)}
-        : follow(edge, after, trayAfter, within(mix, viewChangeRewired, 1))
+      if (was === undefined || was.points.length === 0 || edge.points.length === 0) {
+        return follow(edge, after, trayAfter, within(mix, viewChangeRewired, 1))
+      }
+      if (routesMorph(was.points, edge.points)) {
+        return {...edge, points: morphRoute(was.points, edge.points, mix), opacity: interpolate(was.opacity, edge.opacity, mix)}
+      }
+      // A square route no corner-by-corner morph carries is drawn again: out on its old course, then in on its new one,
+      // each carried with its cards.
+      return showsAfter(mix) ? follow(edge, after, trayAfter, redrawPresence(mix)) : follow(was, before, trayBefore, redrawPresence(mix))
     }),
     ...from.edges
       .filter(edge => !edgesAfter.has(edge.key))

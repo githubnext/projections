@@ -10,7 +10,7 @@ can encode its own conventions on top of it rather than fork it. The built-in is
 this crate's default composition:
 
 ```rust
-projections_extractor_terraform_configuration::extract(cx, projections_extractor_terraform_configuration::defaults())
+projections_extractor_terraform_configuration::extract(cx, projections_extractor_terraform_configuration::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_terraform_configuration::main(defaults().before(STAGE_CONFIGURATION, [dsn()]))
+    projections_extractor_terraform_configuration::main(|options| defaults(options).before(STAGE_CONFIGURATION, [dsn()]))
 }
 ```
 
@@ -54,13 +54,20 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 
 A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the `.tf` `files`, the `secret` rule, the `configuration` read,
-and the `entities`, `relationships` and `metadata`. `defaults()` is, in order:
+and the `entities`, `relationships` and `metadata`. `defaults(options)` is, in
+order:
 
 | Stage                             | What it does                                                                                                         |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `terraform-modules/files`         | Selects the `.tf` files `inputs.include` and `inputs.exclude` choose, never under `.terraform`.                      |
 | `terraform-modules/configuration` | Reads them into modules and declarations, with the values of names that hold a secret (`Database::secret`) replaced. |
 | `terraform-modules/graph`         | Draws each module and declaration, and the references between them.                                                  |
+
+Each stage has a factory that makes it: `files(include, exclude)`,
+`configuration()` and `graph_stage()`. `defaults(options)` builds the pipeline
+from them, giving a stage its part of `Options`, the globs of the files to read
+and leave out (`include`, `exclude`), which `options(definition)` reads once
+from the definition's inputs; no stage reads the inputs while it runs.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -86,7 +93,7 @@ fn dsn() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_terraform_configuration::main(defaults().before(STAGE_CONFIGURATION, [dsn()]))
+    projections_extractor_terraform_configuration::main(|options| defaults(options).before(STAGE_CONFIGURATION, [dsn()]))
 }
 ```
 

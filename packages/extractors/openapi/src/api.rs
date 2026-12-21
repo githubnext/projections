@@ -1,8 +1,8 @@
 //! What stages share ([`Api`]): the document, the declarations read from it and the relationships between them; the
-//! stages themselves ([`Stage`], [`Pipeline`]) and [`defaults`], the `openapi-spec` built-in.
+//! stages themselves ([`Stage`], [`Pipeline`]), a factory for each, and [`defaults`], the `openapi-spec` built-in.
 
+use crate::Options;
 use crate::document::Document;
-use crate::{operations, schemas, security, shared};
 use projections_extractor_sdk::pipeline;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -120,40 +120,62 @@ pub type Stage = pipeline::Stage<Apis>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<Apis>;
 
-/// The extensions stage: keeps the `x-` extensions `patterns` names (exact names, or prefixes ending in `*`) as
-/// attributes of the declarations read after it.
+/// The extensions stage ([`STAGE_EXTENSIONS`]): keeps the `x-` extensions `patterns` names (exact names, or prefixes
+/// ending in `*`), [`Options::extensions`], as attributes of the declarations read after it.
 pub fn extensions(patterns: Vec<String>) -> Stage {
     Stage::new(STAGE_EXTENSIONS, move |api| {
+        crate::options::check_extensions(&patterns)?;
         api.document.keep_extensions(patterns.clone());
         Ok(())
     })
 }
 
-/// The `openapi-spec` built-in, keeping the `x-` extensions `kept` names (`inputs.extensions`): its stages, in order.
-pub fn defaults(kept: &[String]) -> Pipeline {
+/// The operations stage ([`STAGE_OPERATIONS`]): each operation and webhook, and the members it declares in place.
+pub fn operations() -> Stage {
+    Stage::new(STAGE_OPERATIONS, |api| {
+        let (declarations, relationships) = crate::operations::operations(&api.document, &api.source);
+        api.declarations.extend(declarations);
+        api.relationships.extend(relationships);
+        Ok(())
+    })
+}
+
+/// The shared stage ([`STAGE_SHARED`]): each shared parameter, request body and response.
+pub fn shared() -> Stage {
+    Stage::new(STAGE_SHARED, |api| {
+        let declarations = crate::shared::shared(&api.document, &api.source);
+        api.declarations.extend(declarations);
+        Ok(())
+    })
+}
+
+/// The schemas stage ([`STAGE_SCHEMAS`]): each named schema, its properties and an enum's values.
+pub fn schemas() -> Stage {
+    Stage::new(STAGE_SCHEMAS, |api| {
+        let (declarations, relationships) = crate::schemas::schemas(&api.document, &api.source);
+        api.declarations.extend(declarations);
+        api.relationships.extend(relationships);
+        Ok(())
+    })
+}
+
+/// The security stage ([`STAGE_SECURITY`]): each security scheme.
+pub fn security() -> Stage {
+    Stage::new(STAGE_SECURITY, |api| {
+        let declarations = crate::security::schemes(&api.document, &api.source);
+        api.declarations.extend(declarations);
+        Ok(())
+    })
+}
+
+/// The `openapi-spec` built-in: its stages, in order, each given its part of `options` (the extensions stage, the
+/// `x-` extensions to keep).
+pub fn defaults(options: &Options) -> Pipeline {
     Pipeline::from(vec![
-        extensions(kept.to_vec()),
-        Stage::new(STAGE_OPERATIONS, |api| {
-            let (declarations, relationships) = operations::operations(&api.document, &api.source);
-            api.declarations.extend(declarations);
-            api.relationships.extend(relationships);
-            Ok(())
-        }),
-        Stage::new(STAGE_SHARED, |api| {
-            let declarations = shared::shared(&api.document, &api.source);
-            api.declarations.extend(declarations);
-            Ok(())
-        }),
-        Stage::new(STAGE_SCHEMAS, |api| {
-            let (declarations, relationships) = schemas::schemas(&api.document, &api.source);
-            api.declarations.extend(declarations);
-            api.relationships.extend(relationships);
-            Ok(())
-        }),
-        Stage::new(STAGE_SECURITY, |api| {
-            let declarations = security::schemes(&api.document, &api.source);
-            api.declarations.extend(declarations);
-            Ok(())
-        }),
+        extensions(options.extensions.clone()),
+        operations(),
+        shared(),
+        schemas(),
+        security(),
     ])
 }

@@ -14,17 +14,18 @@ holds, by the kind of each declaration's outermost container (`contains`):
 **Routes** (`route`) for `openapi-spec`'s `operation` and `webhook` and
 `rails-routes`' `route`, `mount`, `scope` and `unresolved`, and
 `phoenix-routes`' `route`, `forward`, `pipeline`, `live_session` and
-`unresolved`, and `laravel-routes`' `route`, `middleware` and `unresolved`; then
-every other declaration (`symbol`), titled **Components** when they are all
-OpenAPI `schema`, `property`, `value`, `parameter` and `response` entities and
-**Declarations** otherwise; then **Security schemes** (`credential`) for
-`security-scheme`. Each header counts the declarations it lists, folded or not:
-a pane's revision's, or in the diff both revisions' (a removed declaration too),
-with the definition's noun for them when it has one. It counts the rows it is
-drawn from (the kit's `Group` `count`); past the 500-row limit it reads how many
-it draws of how many the section holds (`500 of 600`). A section exists only
-when it has declarations. The Changes scope folds within a section, never across
-two, and the 500-row limit and the compact density apply to the whole list.
+`unresolved`, `laravel-routes`' `route`, `middleware` and `unresolved`, and
+`nestjs-routes`' `route` and `unresolved`; then every other declaration
+(`symbol`), titled **Components** when they are all OpenAPI `schema`,
+`property`, `value`, `parameter` and `response` entities and **Declarations**
+otherwise; then **Security schemes** (`credential`) for `security-scheme`. Each
+header counts the declarations it lists, folded or not: a pane's revision's, or
+in the diff both revisions' (a removed declaration too), with the definition's
+noun for them when it has one. It counts the rows it is drawn from (the kit's
+`Group` `count`); past the 500-row limit it reads how many it draws of how many
+the section holds (`500 of 600`). A section exists only when it has
+declarations. The Changes scope folds within a section, never across two, and
+the 500-row limit and the compact density apply to the whole list.
 
 An MCP server's surface (`metadata.ecosystem: "mcp"`, from `mcp-server`, or
 declarations that are all `tool`, `prompt`, `resource` and `resource-template`
@@ -82,7 +83,9 @@ another value. A comparison without a compatibility classification puts each
 row's status in a column after the signature.
 
 Labels, IDs and signatures are code identifiers, drawn in the theme's monospace
-font; status words stay in the text font. A long or renamed label ends in an
+font, except a label its extractor declares in words or as runs of words and
+code (`labelFormat`, `labelParts`), which keeps those fonts in a list of any
+length; status words stay in the text font. A long or renamed label ends in an
 ellipsis (the full label is its tooltip) only when its column can't fit it.
 
 The host's summary bar counts every declaration, whatever its kind, as one
@@ -114,10 +117,12 @@ pop rows in and out.
     `required → optional`), a union member gained or lost
     (`parameter platform · union member` `"workerd"`), an object type's changed
     property (`parameter options · hash` `hash?: Function` →
-    `hash?: HashFunction`), a generic parameter, a supertype or an overload. Any
-    other list shows the items it gained and lost, an object of scalars as an
-    object literal (`{ kind: "namespace", source: "server.ts" }`). A contract
-    value nested deeper is named instead
+    `hash?: HashFunction`), a generic parameter, a supertype or an overload. The
+    declaration as its toolchain prints it (`contract.printed`) shows the lines
+    it lost and gained, never the whole text twice, and only when both revisions
+    have it. Any other list shows the items it gained and lost, an object of
+    scalars as an object literal (`{ kind: "namespace", source: "server.ts" }`).
+    A contract value nested deeper is named instead
     (`contract details changed: native.merged`), never drawn as JSON.
 
   Unchanged declarations are drawn exactly as in an unchanged comparison, with
@@ -172,7 +177,10 @@ and
 `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-phoenix-routes`
 regenerates them. The Laravel scenario's `fixtures/laravel-{before,after}.json`
 are `laravel-routes`'s extractions of its `tests/fixtures/helpdesk/{v1,v2}`,
-regenerated the same way with `-p projections-extractor-laravel-routes`.
+regenerated the same way with `-p projections-extractor-laravel-routes`, and the
+NestJS scenario's `fixtures/nestjs-{before,after}.json` are `nestjs-routes`'s
+extractions of its `tests/fixtures/orders/{v1,v2}`, with
+`-p projections-extractor-nestjs-routes`.
 
 ## Accessibility
 

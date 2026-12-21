@@ -35,7 +35,7 @@ export function useComparison({
   rules,
   renderers,
   rendererFailure,
-  customRendererBase,
+  custom: {base: customRendererBase, withheld: customRendererWithheld, origin: customRendererOrigin},
   rows,
   definitionRevision,
   overrides,
@@ -52,7 +52,11 @@ export function useComparison({
   rules: RulesRuntime | undefined
   renderers: readonly RendererEntry[] | undefined
   rendererFailure: string | undefined
-  customRendererBase: string | undefined
+  /**
+   * What the host says of the document's custom renderer (`InspectorAppProps`): where its bundles are served
+   * (`customRendererBase`), why it isn't (`customRendererWithheld`) and where it comes from (`customRendererOrigin`).
+   */
+  custom: {base?: string | undefined; withheld?: string | undefined; origin?: string | undefined}
   rows: Rows
   definitionRevision: string
   overrides: Record<string, PartOverrides>
@@ -115,7 +119,10 @@ export function useComparison({
   )
   const custom = useCallback(
     (document: ExtractionDocument): RendererEntry | WithheldRenderer | undefined => {
-      if (!customRendererBase || typeof document.projection.renderer === 'string') return undefined
+      if (typeof document.projection.renderer === 'string') return undefined
+      // The host decided its custom renderer isn't served here, and says why.
+      if (customRendererWithheld) return {withheld: customRendererWithheld}
+      if (!customRendererBase) return undefined
       const ref = definitionOf(document)
       const chosen = overrides[document.projection.id]?.renderer
       const source = chosen?.startsWith('custom:') ? chosen.slice('custom:'.length) : document.projection.id
@@ -148,9 +155,20 @@ export function useComparison({
         {...customManifest, title},
         development ??
           `${customRendererBase}${encodeURIComponent(revision)}/${encodeURIComponent(source)}/index.html${version ? `?v=${version}` : ''}`,
+        customRendererOrigin,
       )
     },
-    [customRendererBase, definitionOf, lists, authorized, trusted, rendererVersions, overrides],
+    [
+      customRendererBase,
+      customRendererWithheld,
+      customRendererOrigin,
+      definitionOf,
+      lists,
+      authorized,
+      trusted,
+      rendererVersions,
+      overrides,
+    ],
   )
   const builtins = useMemo(() => renderers ?? [], [renderers])
   const onComparison = useCallback((result: InspectorComparison | undefined) => setComputed(result), [])

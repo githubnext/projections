@@ -1,11 +1,11 @@
 ---
 id: '0030'
 title: "Bundled extractors: language-neutral formats and lockfile readers, each with its own version"
-status: accepted
+status: superseded
 date: 2026-12-18
 kind: decision
 supersedes: []
-superseded_by: []
+superseded_by: ['0048']
 keywords:
   - bundled
   - bundle
@@ -71,6 +71,9 @@ versions lets a team hold one extractor back without holding back the whole CLI.
   attributed to the version change.
 - Before 1.0 every change counts as breaking: no scheduled windows, deprecation
   warnings or migration commands.
+- Interim exception, until the .NET extractors publish to NuGet: the CLI also
+  bundles `efcore-schema`, `dotnet-di` and `dotnet-public-api`, in C#
+  ([0036](0036-dotnet-extractors-bundled-until-nuget.md)).
 
 ## Rejected alternatives
 

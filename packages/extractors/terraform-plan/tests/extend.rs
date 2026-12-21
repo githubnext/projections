@@ -3,7 +3,7 @@
 //! stage is the example the README's "Extending" section shows.
 
 use projections_extractor_sdk::{repository_files, testing};
-use projections_extractor_terraform_plan::{Pipeline, STAGE_GRAPH, Stage, defaults, extract};
+use projections_extractor_terraform_plan::{Options, Pipeline, STAGE_GRAPH, Stage, defaults, extract};
 use serde_json::{Map, Value, json};
 use std::fs;
 use std::path::Path;
@@ -21,8 +21,8 @@ fn owners() -> Stage {
 }
 
 /// The convention on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().after(STAGE_GRAPH, [owners()])
+fn compose(options: &Options) -> Pipeline {
+    defaults(options).after(STAGE_GRAPH, [owners()])
 }
 
 /// The AWS fixture's plan, with the API instances tagged as the checkout team's.
@@ -48,12 +48,12 @@ fn plan() -> Value {
 }
 
 /// The extraction `pipeline` make of the plan.
-fn extraction(pipeline: Pipeline) -> Value {
+fn extraction(compose: impl FnOnce(&Options) -> Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("plan.json"), plan().to_string()).unwrap();
     let definition = json!({"id": "infrastructure", "extractor": "terraform-infrastructure", "inputs": {"planJsonPath": "plan.json"}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, compose)).unwrap()
 }
 
 /// The entities by ID.
@@ -68,8 +68,8 @@ fn entities(extraction: &Value) -> Map<String, Value> {
 
 #[test]
 fn a_teams_ownership_convention_composes_on_the_default() {
-    let built_in = extraction(defaults());
-    let extended = extraction(compose());
+    let built_in = extraction(defaults);
+    let extended = extraction(compose);
 
     let owned: Vec<(String, Value)> = entities(&extended)
         .into_iter()
@@ -96,7 +96,9 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "infrastructure", "extractor": "terraform-infrastructure", "inputs": {"planJsonPath": "plan.json"}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, defaults().after("resources", [owners()])).unwrap_err().to_string();
+    let error = extract(&cx, |options| defaults(options).after("resources", [owners()]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage after `resources`") && error.contains("terraform-infrastructure/plan, terraform-infrastructure/graph"),
         "{error}"
@@ -108,15 +110,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "infrastructure", "extractor": "terraform-infrastructure", "inputs": {"planJsonPath": "plan.json"}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(
-        &cx,
-        defaults()
+    let error = extract(&cx, |options| {
+        defaults(options)
             .before(
                 "terraform-infrastructure/plan",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("resources", [owners()]),
-    )
+            .after("resources", [owners()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage after `resources`, which it doesn't have"), "{error}");
@@ -124,17 +125,17 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
-    let composition = || {
-        defaults()
+    let composition = |options: &Options| {
+        defaults(options)
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
-    let checked = format!("{:#}", composition().check().unwrap_err());
+    let checked = format!("{:#}", composition(&Options::default()).check().unwrap_err());
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "infrastructure", "extractor": "terraform-infrastructure", "inputs": {"planJsonPath": "plan.json"}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, composition()).unwrap_err().to_string();
+    let error = extract(&cx, composition).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");

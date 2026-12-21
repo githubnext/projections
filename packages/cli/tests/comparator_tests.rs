@@ -4,6 +4,8 @@
 //! by the same code. `UPDATE_COMPARATOR_TESTS=1` writes this repository's
 //! snapshots instead, as `projections check --update` does.
 
+mod support;
+
 use projections_cli::comparator_tests::{self, Context};
 use serde_json::{Value, json};
 use std::{
@@ -99,7 +101,7 @@ fn git(root: &Path, args: &[&str]) {
 }
 
 fn cli(root: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_projections"))
+    crate::support::projections()
         .args(args)
         .current_dir(root)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -423,7 +425,7 @@ fn listing_tells_a_repository_without_commits_from_definitions_that_cant_be_read
         "format: projections.comparator-tests\nversion: 0\ncases: []\n",
     )
     .unwrap();
-    let runner = projections_cli::runtime::Runner::new(root.to_path_buf(), false);
+    let runner = crate::support::runner(root.to_path_buf(), false);
     let listed = comparator_tests::list(&runner).unwrap();
     assert_eq!(listed["files"][0]["path"], "tools/order.comparator.test.yaml", "{listed}");
 

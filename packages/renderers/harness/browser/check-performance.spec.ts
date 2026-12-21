@@ -1,7 +1,7 @@
 import {rmSync} from 'node:fs'
 import {dirname} from 'node:path'
 import {expect, test, type Page} from '@playwright/test'
-import {allChecks} from '@githubnext/projections-renderer-testing'
+import {selectedChecks} from '@githubnext/projections-renderer-testing'
 import {
   checkScenario,
   startInspector,
@@ -12,6 +12,7 @@ import {
 import {cli, inspectorArguments} from '../scripts/inspector.mjs'
 import {calibrate, factorRange, typicalReferenceMs, type Calibration} from './calibration.js'
 import {largeScenarios} from './large.js'
+import {scopeJumpDetail} from './scope-jumps.js'
 
 /**
  * The built-in checks on documents the size real projects reach, within a time budget: a schema of 150 tables, an
@@ -31,7 +32,12 @@ import {largeScenarios} from './large.js'
  * loading its own views: stage-overflow, extraction-status, stage-frame, header-counts), the dependency graph's checks
  * grew there from 88 s to 103 s and failed. Checks that read a settled view now share its load (`settledReads` in the
  * testing package's presentations.ts), so a workstation takes about 81 s, 37 s and 45 s again, from 102 s, 48 s and
- * 50 s.
+ * 50 s. The `scope-switch` check switches each document between Changes and All and back, waiting out each move: about
+ * 4 s more for each graph on CI, whose budgets rose with it (the architecture's from 90 s to 98 s, the dependency
+ * graph's from 100 s to 108 s). `link-shape` reads the routes of each document's switches too, recording two more: on a
+ * workstation the graphs' checks went from about 46 s and 50 s to 54 s and 55 s, and their budgets rose with them (the
+ * architecture's from 50 s to 58 s, the dependency graph's from 55 s to 60 s; on CI from 98 s to 112 s, and from 108 s
+ * to 118 s).
  *
  * On CI the budgets are calibrated (calibration.ts): a fixed piece of browser work, timed first on the same runner, scales
  * them by how fast the runner is against a typical one, between 0.7 and 1.25 times. Over main's runs of December 2026
@@ -49,8 +55,8 @@ test.describe.configure({mode: 'default'})
 // budget, and CI's.
 const budgets = [
   {renderer: 'database', name: 'schema', budgetMs: 95_000, ciMs: 290_000},
-  {renderer: 'graph', name: 'architecture', budgetMs: 50_000, ciMs: 90_000},
-  {renderer: 'graph', name: 'dependencies', budgetMs: 55_000, ciMs: 100_000},
+  {renderer: 'graph', name: 'architecture', budgetMs: 58_000, ciMs: 112_000},
+  {renderer: 'graph', name: 'dependencies', budgetMs: 60_000, ciMs: 118_000},
 ]
 
 /**
@@ -69,6 +75,23 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
     'highlight-scope': 'After step 1 of 8, the foreign key FK_Table004_Table002 is emphasized, though step 4 is the one that changes it.',
   },
 }
+
+/**
+ * The large documents' scope switches that jump in the long frame their layout takes: whether that frame is short
+ * enough for `scope-switch` to read the jump depends on the machine, so each failure is waived when read, never required.
+ */
+const unsettledScopeJumps: Record<string, string> = {
+  'large/schema':
+    "Switching from the Changes scope to All, tables of a schema this large are drawn at their new places in one frame: the schema's own move (useFrameMorph) doesn't carry them; not yet investigated.",
+}
+
+/**
+ * What `link-shape` reads in the frames of a scope switch's move (`Switching …`) in documents this large: which frames
+ * a machine draws decides which it reads, and for a frame or two a route's end can sit a unit or two off its last run
+ * (see checks.spec.ts's `graphMovingShape`), so each is waived when read, never required.
+ */
+const movingShapeOnly = (result: {id: string; details: readonly string[]}) =>
+  result.id === 'link-shape' && result.details.every(detail => detail.startsWith('Switching '))
 
 let inspector: FixturesInspector | undefined
 let scenarios: string | undefined
@@ -136,10 +159,15 @@ for (const budget of budgets) {
       expect(
         found.map(result => result.id),
         `${key}: every check ran`,
-      ).toEqual(allChecks)
+      ).toEqual(selectedChecks({}))
       const known = knownIssues[key] ?? {}
       expect(
-        found.filter(result => result.status === 'fail' && !known[result.id]).map(result => `${result.title}: ${result.details[0] ?? ''}`),
+        found
+          .filter(result => result.status === 'fail' && !known[result.id])
+          // Waived when read, never required, and only for its jumps: a switch that never lands still fails.
+          .filter(result => !(result.id === 'scope-switch' && key in unsettledScopeJumps && result.details.every(scopeJumpDetail)))
+          .filter(result => !movingShapeOnly(result))
+          .map(result => `${result.title}: ${result.details[0] ?? ''}`),
         `${key}: the checks find only the known issues`,
       ).toEqual([])
       expect(

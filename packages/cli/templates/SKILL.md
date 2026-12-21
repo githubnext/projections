@@ -605,8 +605,10 @@ field is an error; put extensions in `data`), and each schema below says which
 `data` fields the engine checks, which of those are required and which objects
 are closed, with a link to every field.
 
-**In Python, don't write this JSON yourself.** Projections puts its
-`projections` module on the extractor's `PYTHONPATH` (nothing to install):
+**In Python, don't write this JSON yourself.** Projections provides the
+`projections` module when the extractor's environment has none installed
+(nothing to install; installing the `githubnext-projections` package pins its
+version, which then comes first):
 `request` is the request (a `dict`; `request.root` is the project's directory
 in the examined revision, `request.checkout` where its dependencies are,
 `request.inputs` the definition's inputs, `request.files()` the project's
@@ -625,8 +627,10 @@ result(entities={"service:payments": {"kind": "service", "label": "Payments"}},
 ```
 
 **In JavaScript or TypeScript, don't either.** For an extractor it runs with
-`node`, Projections provides `@githubnext/projections-sdk/extractor` (nothing to
-install; install the `@githubnext/projections-sdk` package only for its types):
+`node`, Projections provides `@githubnext/projections-sdk/extractor` when the
+project has none installed (nothing to install; installing the
+`@githubnext/projections-sdk` package pins its version, which then comes first,
+and adds its types):
 the same `request`, with camelCase accessors (`request.root`,
 `request.checkout`, `request.inputs`, `request.files()`), and
 `result({entities, relationships})`, with `schema`, `metadata`, `volatile` and
@@ -660,7 +664,8 @@ missing path in `missingInputs` when the subject doesn't exist.
 - **IDs must be stable**: the comparator matches items across revisions by
   ID. Use names (`route:GET /orders`), never positions or hashes of content;
   keep changing values in `data`. Declare a rename with `previousIds`.
-- **IDs must be unique** in an extraction; duplicates fail with `duplicate-id`.
+- **IDs must be unique** in an extraction; duplicates fail with `duplicate-id`,
+  naming both items by label and where their first evidence is.
   Registries often have multiple entries with the same name (variants behind
   feature flags, per-platform or per-version entries), so check for repeats
   before using a name as an ID. Merge them into one entity with the variants in
@@ -751,15 +756,13 @@ renderer, and `projections show -p <id> --png FILE` shows how one draws your
 extraction. A definition naming an unknown renderer shows the host's table
 view, with a notice.
 
-The `architecture` renderer nests by kind: only an entity of kind `module`,
-`package` or `app-host` that takes part in nothing but `contains` relationships,
-to children no other entity contains, is drawn as a boundary round them. Any
-other container (a `service` holding its endpoints, say) is a card with an arrow
-to each child, which for more than a few children is a tangle. So when your
-system has containers people think of as boundaries (services, projects,
-layers), give them one of those kinds (a service as `module`, with its own word
-in the label or data), keep their other relationships on their children, and
-let `contains` express only the nesting.
+The `architecture` renderer nests by containment: an entity of any kind that
+takes part in nothing but `contains` relationships, to children no other entity
+contains, is drawn as a boundary round them (a `service` holding its endpoints,
+a `module`, a layer). A container with any other relationship is a card with an
+arrow to each child, which for more than a few children is a tangle. So when
+your system has containers people think of as boundaries, keep their other
+relationships on their children and let `contains` express only the nesting.
 
 ## Custom renderer
 

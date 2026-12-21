@@ -228,6 +228,22 @@ export const alignBudget = 40_000_000
 /** Default upper bound on the edit distance aligning two sequences searches (`maxDistance`). */
 export const alignMaxDistance = 2_000
 
+// text-diff/passage.ts
+
+/** Unchanged sentences a passage diff draws on each side of a change, for context (`passageDiff`). */
+export const passageContextSentences = 1
+/**
+ * The share of the longer side's words a passage diff's change must keep to read word by word (`keptShare`): below
+ * it, little of the old wording survives, and the old sentences, then the new ones, read better than an interleave.
+ */
+export const passageRewriteShare = 0.5
+/**
+ * Abbreviations whose period never ends a sentence in `sentenceTokens`' default splitting, lowercase and without their
+ * last period: each is usually followed by more of its sentence (an example, a name, a figure). Dotted ones ("e.g.",
+ * "i.e.", "U.S.") need no entry: `sentenceTokens` reads any dotted acronym or initialism by its shape.
+ */
+export const sentenceAbbreviations: readonly string[] = ['approx', 'cf', 'dr', 'etc', 'fig', 'mr', 'mrs', 'ms', 'mx', 'prof', 'viz', 'vs']
+
 // text-diff/word-diff.ts
 
 /** The most tokens a passage may have to be word-diffed. */

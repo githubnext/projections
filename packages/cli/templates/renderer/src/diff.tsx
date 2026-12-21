@@ -36,8 +36,9 @@ export interface CardField {
 export function CardFields({fields}: {fields: readonly CardField[]}) {
   const [open, setOpen] = useState(false)
   if (!fields.length) return null
-  const folded = open ? [] : fields.slice(shownFields).filter(field => !field.changed)
-  const more = `${folded.length} more ${folded.length === 1 ? 'field' : 'fields'}`
+  const past = fields.slice(shownFields).filter(field => !field.changed)
+  const folded = open ? [] : past
+  const more = `${past.length} more ${past.length === 1 ? 'field' : 'fields'}`
   return (
     <>
       <Fields>
@@ -49,12 +50,12 @@ export function CardFields({fields}: {fields: readonly CardField[]}) {
             </Field>
           ))}
       </Fields>
-      {folded.length > 0 && (
-        <Control still={<Text tone="muted">{more}</Text>} onClick={() => setOpen(true)}>
-          Show {more}
+      {/* One control that toggles, so keyboard focus stays on it. */}
+      {past.length > 0 && (
+        <Control still={<Text tone="muted">{more}</Text>} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Show fewer fields' : `Show ${more}`}
         </Control>
       )}
-      {open && fields.length > shownFields && <Control onClick={() => setOpen(false)}>Show fewer fields</Control>}
     </>
   )
 }

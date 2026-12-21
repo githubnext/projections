@@ -15,6 +15,9 @@ tester.run('controls/still-aware', controlsPlugin.rules['still-aware'], {
     // A button of its own inside Interactive, however deep.
     'const a = <Interactive still={<span>3</span>}><div><button onClick={open}>Show 3</button></div></Interactive>',
     'const a = <sdk.Interactive><button onClick={open}>Show all</button></sdk.Interactive>',
+    // A still form inside an outer Interactive's children, which a still image doesn't draw.
+    'const a = <Interactive><Interactive still={<button onClick={open}>Open</button>} /></Interactive>',
+    'const a = <Interactive><Control still={<button onClick={open}>Open</button>}>Open</Control></Interactive>',
     // An Interactive inside a still form protects what it holds.
     'const a = <Interactive still={<Interactive><button onClick={open}>Show all</button></Interactive>}><span /></Interactive>',
     // An item drawn as its own button, which selects it.

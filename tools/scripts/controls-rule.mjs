@@ -36,12 +36,16 @@ function isItem(opening) {
 
 /**
  * Whether a JSX element is inside an `Interactive` element's children. Inside a `still` prop (`Interactive`'s or
- * `Control`'s) it is the still form, which a still image draws, so it isn't.
+ * `Control`'s) it is the still form, which a still image draws: the element that owns that prop doesn't protect it, but
+ * an `Interactive` around that element does.
  */
 function insideInteractive(node) {
-  for (let parent = node.parent; parent; parent = parent.parent) {
+  let parent = node.parent
+  while (parent) {
     if (parent.type === 'JSXElement' && elementName(parent.openingElement.name) === 'Interactive') return true
-    if (parent.type === 'JSXAttribute' && attributeName(parent) === 'still') return false
+    // From the prop, past its JSXOpeningElement and the element that owns it.
+    if (parent.type === 'JSXAttribute' && attributeName(parent) === 'still') parent = parent.parent.parent
+    parent = parent.parent
   }
   return false
 }

@@ -17,7 +17,7 @@ const document = `<!doctype html><html><body><div id="root"></div><script type="
     <div class="listened">3 unchanged fields <span class="inner">(open)</span></div>
     <span class="pointer" style="cursor: pointer">Sort</span>
     <svg width="40" height="20"><g class="react" data-x=""><rect width="40" height="20"></rect></g></svg>
-    <div class="card" data-entity-id="a">A <span class="pointer-inherited">B</span> <span class="part">C</span></div>
+    <div class="card" data-entity-id="a">A <span class="pointer-inherited">B</span> <span class="part">C</span> <span class="expander" style="cursor: pointer">+</span></div>
     <div class="react-root"></div>
     <div class="holds"><div data-entity-id="b">B</div></div>
     <div class="unseen" style="visibility: hidden">Hidden</div>
@@ -110,6 +110,7 @@ test('a still finds controls by their markup and by what they do, and passes ite
     'div.listened "3 unchanged fields (open)" (a click listener)',
     'span.pointer "Sort" (a pointer cursor)',
     'g.react (a click listener)',
+    'span.expander "+" (a pointer cursor)',
     'div.captured "Captured" (a click listener)',
     'div.readded "Readded" (a click listener)',
     'div.nulled "Nulled" (a click listener)',

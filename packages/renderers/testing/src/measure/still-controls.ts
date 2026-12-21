@@ -27,8 +27,25 @@ const item = '[data-entity-id], [aria-pressed], [data-projections-select]'
 /** How a control was found: by its markup, or by what it does though nothing marks it one. */
 type Behaviour = 'click listener' | 'pointer cursor'
 
-/** The element's own pointer cursor, rather than one it inherits from its parent: it says the element can be pressed. */
-function ownPointer(element: Element, cursors: Map<Element, string>): boolean {
+/**
+ * Whether the element sets a pointer cursor itself, though its parent's is one too: with the parent's cursor set to
+ * `auto` for the moment (inline, `!important`, then as it was), the element's is still a pointer.
+ */
+function declaresPointer(element: HTMLElement | SVGElement, parent: HTMLElement): boolean {
+  const value = parent.style.getPropertyValue('cursor')
+  const priority = parent.style.getPropertyPriority('cursor')
+  parent.style.setProperty('cursor', 'auto', 'important')
+  const declared = getComputedStyle(element).cursor === 'pointer'
+  if (value) parent.style.setProperty('cursor', value, priority)
+  else parent.style.removeProperty('cursor')
+  return declared
+}
+
+/**
+ * The element's own pointer cursor, rather than one it inherits from its parent: it says the element can be pressed.
+ * Inside an item, whose own pointer its parts inherit, one a part sets itself counts too, such as an expander's.
+ */
+function ownPointer(element: HTMLElement | SVGElement, cursors: Map<Element, string>): boolean {
   const cursor = (of: Element) => {
     let value = cursors.get(of)
     if (value === undefined) {
@@ -37,7 +54,10 @@ function ownPointer(element: Element, cursors: Map<Element, string>): boolean {
     }
     return value
   }
-  return cursor(element) === 'pointer' && (element.parentElement === null || cursor(element.parentElement) !== 'pointer')
+  if (cursor(element) !== 'pointer') return false
+  const parent = element.parentElement
+  if (parent === null || cursor(parent) !== 'pointer') return true
+  return !element.matches(item) && element.closest(item) !== null && declaresPointer(element, parent)
 }
 
 /**
@@ -50,9 +70,9 @@ function behavingControls(): [HTMLElement | SVGElement, Behaviour][] {
   const found: [HTMLElement | SVGElement, Behaviour][] = []
   const kept = new Set<Element>()
   for (const element of document.body.querySelectorAll<HTMLElement | SVGElement>('*')) {
+    if (element.matches(item) || element.closest(controls) !== null) continue
     const behaviour = behaviourOf(element, cursors)
-    if (behaviour === undefined) continue
-    if (element.matches(item) || element.querySelector(item) !== null || element.closest(controls) !== null) continue
+    if (behaviour === undefined || element.querySelector(item) !== null) continue
     if (element.closest('[inert]') || !visible(element)) continue
     // Document order: an ancestor found already stands for what is inside it.
     let ancestor = element.parentElement

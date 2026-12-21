@@ -1,9 +1,9 @@
 //! Files: the SQL a revision's schema is in, found and put in the order it runs. Schema files (`schema.sql`, or those
 //! `inputs.schema` names) come first, then each migration directory's migrations as its [`Layout`] runs them.
 
-use crate::{Database, Dialect, Layout, options};
+use crate::{Database, Dialect, Layout};
 use anyhow::{Result, bail, ensure};
-use projections_extractor_sdk::{Context, glob, parse_json, parse_yaml, strings};
+use projections_extractor_sdk::{Context, glob, parse_json, parse_yaml, strings, text};
 use serde_json::Value;
 
 /// Tables migration tools keep their own history in, left out of the schema by default.
@@ -137,7 +137,7 @@ fn name(path: &str) -> &str {
 /// `relative` joined to the directory `base` (`""` at the root), without `./`.
 /// `relative` joined to the directory `base` (`""` at the root), its `.` and `..` resolved; a path that leaves the
 /// project fails.
-pub(crate) fn join(base: &str, relative: &str) -> Result<String> {
+fn join(base: &str, relative: &str) -> Result<String> {
     let mut parts: Vec<&str> = base.split('/').filter(|part| !part.is_empty()).collect();
     for part in relative.split('/') {
         match part {
@@ -173,6 +173,16 @@ fn migration_directories(files: &[String]) -> Vec<String> {
     found
 }
 
+/// The paths an input names: a string or a list.
+fn listed(value: &Value, label: &str) -> Result<Vec<String>> {
+    let paths = match value {
+        Value::String(path) => vec![path.clone()],
+        other => strings(other, label)?,
+    };
+    ensure!(!paths.is_empty(), "{label} must name at least one path");
+    paths.iter().map(|path| join("", path)).collect()
+}
+
 /// Where sqlc reads the schema from, and its engine: the first `sql` (version 2) or `packages` (version 1) entry of a
 /// configuration, its `schema` paths relative to the configuration's directory.
 fn sqlc(cx: &Context, path: &str) -> Result<(Vec<String>, Option<Dialect>)> {
@@ -204,28 +214,33 @@ fn sqlc(cx: &Context, path: &str) -> Result<(Vec<String>, Option<Dialect>)> {
 }
 
 impl Database<'_> {
-    /// The files stage: `schema` (files or globs) and `migrations` (directories); else what sqlc's configuration
-    /// names; else an SSDT project's files; else the one migration directory, or the one `schema.sql`, outside test and
-    /// vendored directories. Each group of migrations is ordered by `layout`, or the layout its files show
-    /// ([`crate::Options`], each checked and normalized as its input is).
-    pub fn read_files(&mut self, schema: Option<&[String]>, migrations: Option<&[String]>, layout: Option<Layout>) -> Result<()> {
-        let schema = schema.map(|paths| options::check_paths(paths, "inputs.schema")).transpose()?;
-        let migrations = migrations
-            .map(|paths| options::check_paths(paths, "inputs.migrations"))
-            .transpose()?;
+    /// The files stage: `inputs.schema` (files or globs) and `inputs.migrations` (directories); else what sqlc's
+    /// configuration names; else an SSDT project's files; else the one migration directory, or the one `schema.sql`,
+    /// outside test and vendored directories. Each group of migrations is ordered by `inputs.layout`, or the layout its
+    /// files show.
+    pub fn read_files(&mut self) -> Result<()> {
         let cx = self.cx;
         let files = cx.files()?;
+        let inputs = &cx.definition()["inputs"];
+        if let Some(exclude) = inputs.get("exclude") {
+            let patterns = strings(exclude, "inputs.exclude")?
+                .iter()
+                .map(|pattern| glob(pattern))
+                .collect::<Result<Vec<_>>>()?;
+            let rules = std::mem::take(&mut self.rules);
+            self.rules = rules.excluding(move |table| patterns.iter().any(|pattern| pattern.is_match(table)));
+        }
         // Schema files, and groups of migrations, each a directory's files or the files sqlc names, ordered by layout.
         let (mut schemas, mut groups): (Vec<String>, Vec<Vec<String>>) = (Vec::new(), Vec::new());
         let mut kind = crate::Kind::Schema;
-        match (schema, migrations) {
+        match (inputs.get("schema"), inputs.get("migrations")) {
             (None, None) => {
                 if self.discover(files, &mut schemas, &mut groups)? {
                     kind = crate::Kind::Declarative;
                 }
             }
             (schema, migrations) => {
-                for path in schema.unwrap_or_default() {
+                for path in schema.map(|s| listed(s, "inputs.schema")).transpose()?.unwrap_or_default() {
                     match path.contains(['*', '?']) {
                         true => {
                             let pattern = glob(&path)?;
@@ -241,7 +256,7 @@ impl Database<'_> {
                         }
                     }
                 }
-                for directory in migrations.unwrap_or_default() {
+                for directory in migrations.map(|m| listed(m, "inputs.migrations")).transpose()?.unwrap_or_default() {
                     if cx.subject_matches(&format!("{directory}/*"), files)? {
                         groups.push(in_directory(files, &directory).into_iter().cloned().collect());
                     }
@@ -257,6 +272,17 @@ impl Database<'_> {
                 kind,
             });
         }
+        let layout = match inputs.get("layout") {
+            Some(name) => {
+                let name = text(name, "inputs.layout")?;
+                let names: Vec<&str> = Layout::ALL.iter().map(|l| l.name()).collect();
+                let Some(layout) = Layout::named(name) else {
+                    bail!("inputs.layout is {name}; it can be {}", names.join(", "));
+                };
+                Some(layout)
+            }
+            None => None,
+        };
         for group in groups {
             let found = group
                 .iter()

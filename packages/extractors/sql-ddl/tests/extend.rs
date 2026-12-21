@@ -4,7 +4,7 @@
 
 use projections_extractor_sdk::{repository_files, testing};
 use projections_extractor_sql_ddl::sqlparser::ast::Statement as Sql;
-use projections_extractor_sql_ddl::{Options, Pipeline, STAGE_APPLY, Stage, defaults, extract};
+use projections_extractor_sql_ddl::{Pipeline, STAGE_APPLY, Stage, defaults, extract};
 use serde_json::{Map, Value, json};
 use std::fs;
 
@@ -66,13 +66,11 @@ fn audit_triggers() -> Stage {
 }
 
 /// The conventions on top of the built-in.
-fn compose(options: &Options) -> Pipeline {
-    defaults(options)
-        .before(STAGE_APPLY, [audit_triggers()])
-        .after(STAGE_APPLY, [tags()])
+fn compose() -> Pipeline {
+    defaults().before(STAGE_APPLY, [audit_triggers()]).after(STAGE_APPLY, [tags()])
 }
 
-fn extraction(compose: impl FnOnce(&Options) -> Pipeline) -> Value {
+fn extraction(pipeline: Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     let migrations = root.path().join("db/migrations");
     fs::create_dir_all(&migrations).unwrap();
@@ -80,7 +78,7 @@ fn extraction(compose: impl FnOnce(&Options) -> Pipeline) -> Value {
     fs::write(migrations.join("002_audit.sql"), AUDIT).unwrap();
     let definition = json!({"id": "schema", "extractor": "sql-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, compose)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
 }
 
 fn entities(extraction: &Value) -> Map<String, Value> {
@@ -94,8 +92,8 @@ fn entities(extraction: &Value) -> Map<String, Value> {
 
 #[test]
 fn a_teams_schema_conventions_compose_on_the_default() {
-    let built_in = extraction(defaults);
-    let extended = extraction(compose);
+    let built_in = extraction(defaults());
+    let extended = extraction(compose());
 
     // The built-in doesn't read the team's helper: SELECT is a statement it passes over.
     assert_eq!(entities(&built_in)["table:customers"]["data"], json!({}));
@@ -118,9 +116,7 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "sql-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, |options| defaults(options).after("migrations", [tags()]))
-        .unwrap_err()
-        .to_string();
+    let error = extract(&cx, defaults().after("migrations", [tags()])).unwrap_err().to_string();
     assert!(
         error.contains("a stage after `migrations`")
             && error.contains("sql-schema/files, sql-schema/dialect, sql-schema/apply, sql-schema/types, sql-schema/tables"),

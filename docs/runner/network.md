@@ -39,10 +39,23 @@ naming `--remote` as the remedy. A workspace that already holds the commit's
 install reuses it without going online.
 
 The commands that extract take it, and so do `serve`, `view` and `mcp`, and
-`explore --sweep` and `adopt` for their installs. `"remote": true` in your
-[user configuration](environments.md) turns it on for every run, or for one
-repository's. `--ci`, and the configuration's `"ci"`, are its deprecated names:
+`explore --sweep` and `adopt` for their installs. `--remote` alone is
+`--remote=on`; `--remote=off` and `--remote=auto` (on when the GitHub CLI is
+signed in to the checkout's GitHub host) choose otherwise. `"remote"` in your
+[user configuration](environments.md) (`true`, `false` or `"auto"`) chooses for
+every run, or for one repository's, when the command line doesn't. Otherwise it
+is off, except in the commands that serve a host (`serve`, `view` and `mcp`,
+which the VS Code extension, the viewer and the Copilot canvas run): there it is
+`auto`, so a person signed in to GitHub sees CI's extractions, each labelled as
+it is shown. `--ci`, and the configuration's `"ci"`, are its deprecated names:
 they still turn it on, with a warning, for one more minor release.
+
+A host shows a side that came from the network where it shows the result: "CI
+run 4242 of owner/repo, downloaded just now", or "…, downloaded 18 Dec". The
+extraction records it in `provenance.execution.fetched`: when the CLI downloaded
+the artifact, and whether this run did
+([extraction document](../reference/schemas/extraction-document.md)). VS Code's
+Viewing view asks for the current branch's pull request only with remote use on.
 
 ## `--offline`
 

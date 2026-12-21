@@ -148,3 +148,29 @@ fn gh_is_the_one_the_environment_names() {
     environment.insert(GH_OVERRIDE.to_owned(), "/tmp/gh-stand-in".to_owned());
     assert_eq!(gh_program(&environment), "/tmp/gh-stand-in");
 }
+
+#[test]
+fn the_current_branchs_pull_request_needs_remote_use() {
+    let directory = repository();
+    let runner = Runner::new(directory.path().to_owned(), false);
+    let found = crate::history::pulls::branch(&runner).unwrap();
+    assert_eq!(found["available"], false);
+    assert!(found["reason"].as_str().unwrap().contains("--remote"), "{found}");
+    let offline = runner.with_network(Policy {
+        remote: true,
+        offline: true,
+    });
+    let found = crate::history::pulls::branch(&offline).unwrap();
+    assert!(found["reason"].as_str().unwrap().contains("--offline"), "{found}");
+}
+
+#[test]
+fn remote_use_is_chosen_or_follows_gh_for_a_host() {
+    // gh isn't signed in to the origin's host (github.invalid), so auto is off.
+    let directory = repository();
+    let runner = Runner::new(directory.path().to_owned(), false);
+    assert!(!gh_signed_in(&runner));
+    assert!(!runner.configured_network(Remote::Auto, true).remote);
+    assert!(runner.configured_network(Remote::On, false).remote);
+    assert!(!runner.configured_network(Remote::Off, true).remote);
+}

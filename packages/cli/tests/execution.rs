@@ -819,6 +819,10 @@ fn ci_artifacts_are_downloaded_from_the_repository_runs_for_the_commit() {
     );
     let calls = fs::read_to_string(&log).unwrap();
     assert!(calls.contains("run download 4242 --repo github.com/acme/demo --name projections"));
+    // It says it came from the network, just now.
+    assert_eq!(execution["fetched"]["now"], true, "{execution}");
+    let downloaded = execution["fetched"]["at"].clone();
+    assert!(downloaded.as_str().is_some_and(|at| at.ends_with('Z')), "{execution}");
     // CI's extraction isn't kept in the extraction cache: without artifacts,
     // the commit is extracted, never served as official from the cache.
     let local = repository
@@ -839,6 +843,11 @@ fn ci_artifacts_are_downloaded_from_the_repository_runs_for_the_commit() {
         .with_artifacts(Vec::new(), true);
     let reused = runner.show("probe", &first, None).unwrap();
     assert_eq!(reused["provenance"]["execution"]["official"], true);
+    // Downloaded before, not by this run.
+    assert_eq!(
+        reused["provenance"]["execution"]["fetched"],
+        json!({"at": downloaded, "now": false})
+    );
     assert!(!log.exists());
     assert!(!repository.probe_ran());
 

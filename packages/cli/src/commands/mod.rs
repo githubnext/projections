@@ -96,9 +96,9 @@ pub struct Sources {
     /// Don't read or write the persistent extraction cache
     #[arg(long)]
     pub no_cache: bool,
-    /// Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh from push and same-repository pull request runs, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ [default: the configuration's remote]
-    #[arg(long)]
-    pub remote: bool,
+    /// Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in [default: the configuration's remote, else auto for serve, view and mcp, off otherwise]
+    #[arg(long, value_enum, value_name = "WHEN", num_args = 0..=1, require_equals = true, default_missing_value = "on")]
+    pub remote: Option<RemoteChoice>,
     /// Deprecated: --remote replaces it
     #[arg(long, hide = true)]
     pub ci: bool,
@@ -117,6 +117,27 @@ pub struct Sources {
     /// Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis
     #[arg(long)]
     pub regenerate: bool,
+}
+
+/// When to go online for what this machine can't compute (`--remote`).
+#[derive(Clone, Copy, ValueEnum)]
+pub enum RemoteChoice {
+    /// Always
+    On,
+    /// Never, whatever the configuration says
+    Off,
+    /// When the GitHub CLI is signed in to the checkout's GitHub host
+    Auto,
+}
+
+impl RemoteChoice {
+    fn remote(self) -> crate::network::Remote {
+        match self {
+            Self::On => crate::network::Remote::On,
+            Self::Off => crate::network::Remote::Off,
+            Self::Auto => crate::network::Remote::Auto,
+        }
+    }
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -154,7 +175,12 @@ impl Sources {
         crate::runtime::ExecutionPolicy {
             cache: !self.no_cache,
             artifacts: self.artifact.clone(),
-            download: self.remote || self.ci,
+            remote: match (self.remote, self.ci) {
+                (Some(choice), _) => choice.remote(),
+                (None, true) => crate::network::Remote::On,
+                (None, false) => crate::network::Remote::Unset,
+            },
+            hosting: false,
             ci_workflows: self.ci_workflow.clone(),
             in_place: self.in_place,
             workspace: self.workspace.map(WorkspaceStrategy::strategy),
@@ -263,3 +289,6 @@ fn install_cancellation_for(cancel: Arc<AtomicBool>) -> Result<()> {
     });
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

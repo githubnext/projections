@@ -38,8 +38,9 @@ const GH_TIMEOUT_MS: u64 = 60_000;
 
 /// What looking for a commit's artifact found.
 pub enum Download {
-    /// The downloaded artifact's directory.
-    Found(PathBuf),
+    /// The downloaded artifact's directory, and whether this run downloaded it (rather than finding an earlier
+    /// download).
+    Found(PathBuf, bool),
     /// Why there is none: a run still queued or in progress, one that finished
     /// without publishing it, a run of a workflow file using the Action that
     /// wasn't counted as the Projections workflow ([`Unrecognized`]), or no
@@ -324,8 +325,8 @@ impl<'a> GitHub<'a> {
                     Stage::Completed(conclusion) => conclusion,
                 };
                 match self.download_run(id, &workflow, basis, base)? {
-                    Some(directory) if projected(&directory) == Some(commit.to_owned()) => {
-                        return Ok(Download::Found(directory));
+                    Some((directory, now)) if projected(&directory) == Some(commit.to_owned()) => {
+                        return Ok(Download::Found(directory, now));
                     }
                     // It projected another commit: an earlier merge commit of the same pull request, say.
                     Some(_) => {}
@@ -341,8 +342,9 @@ impl<'a> GitHub<'a> {
     }
 
     /// Downloads run `id`'s `projections` artifact into `base/<id>` (once),
-    /// recording the run beside it; `None` when the run has no such artifact.
-    fn download_run(&self, id: u64, workflow: &str, basis: Basis, base: &Path) -> Result<Option<PathBuf>> {
+    /// recording the run beside it, and when it was downloaded; `None` when the
+    /// run has no such artifact. Whether this call downloaded it comes too.
+    fn download_run(&self, id: u64, workflow: &str, basis: Basis, base: &Path) -> Result<Option<(PathBuf, bool)>> {
         let artifacts = self.api(&format!("repos/{}/actions/runs/{id}/artifacts?name=projections", self.repository))?;
         let available = artifacts["artifacts"]
             .as_array()
@@ -354,7 +356,8 @@ impl<'a> GitHub<'a> {
         }
         let target = base.join(id.to_string());
         crate::cache::private_directory(base)?;
-        if !target.join(&super::CONTRACT.manifest).is_file() {
+        let now = !target.join(&super::CONTRACT.manifest).is_file();
+        if now {
             let staging = tempfile::Builder::new().prefix(".staging-").tempdir_in(base)?;
             let directory = staging.path().to_string_lossy().into_owned();
             let repository = format!("{}/{}", self.host, self.repository);
@@ -391,10 +394,16 @@ impl<'a> GitHub<'a> {
         );
         // The record, not the artifact's own manifest, says whose run it is,
         // and on what basis its workflow was accepted.
+        // When it was downloaded: now, or as an earlier record of this download says.
+        let earlier = fs::read(super::record_path(&target))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+            .and_then(|record| record[super::DOWNLOADED_AT].as_str().map(str::to_owned));
+        let at = earlier.filter(|_| !now).unwrap_or_else(crate::runtime::utc_now);
         let record = json!({"host": self.host, "repository": self.repository, "run": id,
-            "workflow": workflow, "basis": basis.as_str()});
+            "workflow": workflow, "basis": basis.as_str(), super::DOWNLOADED_AT: at});
         fs::write(super::record_path(&target), serde_json::to_vec(&record)?)?;
-        Ok(Some(target))
+        Ok(Some((target, now)))
     }
 
     /// The run that published the imported artifact whose manifest is at
@@ -449,6 +458,7 @@ impl<'a> GitHub<'a> {
             run: id,
             workflow: Some(workflow),
             authentication: Some("attestation"),
+            fetched: None,
         })
     }
 }

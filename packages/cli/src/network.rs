@@ -282,6 +282,8 @@ pub(crate) fn ensure_permitted(argv: &[String], permit: Option<&Permit>, environ
 }
 
 pub mod declared;
+mod remote;
+pub use remote::{Remote, gh_signed_in};
 
 #[cfg(test)]
 mod tests;

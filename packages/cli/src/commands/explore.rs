@@ -164,7 +164,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             // The persistent extraction cache supplies what the latest sweep extracted in this same environment, so an
             // environmental projection, whose kept results aren't reused, is compared again without extracting again.
             let trial = Runner::new(root.clone(), args.trust);
-            let network = trial.configured_network(args.remote);
+            let network = trial.configured_network(remote(args.remote), false);
             let trial = trial
                 .with_network(network)
                 .with_trials(explore::trials(&candidates))?
@@ -310,12 +310,21 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     Ok(())
 }
 
+/// `--remote` on `explore --sweep` and `adopt`: on, else the configuration's.
+fn remote(flag: bool) -> crate::network::Remote {
+    if flag {
+        crate::network::Remote::On
+    } else {
+        crate::network::Remote::Unset
+    }
+}
+
 /// `explore --sweep`: each projection across recent changes, in the terminal.
 fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_proposed: Vec<Value>) -> Result<()> {
     use crate::sweep;
     // Its extractions go to the persistent cache, as other commands' do, for `adopt` and the next sweep.
     let runner = Runner::new(root.to_path_buf(), args.trust);
-    let network = runner.configured_network(args.remote);
+    let network = runner.configured_network(remote(args.remote), false);
     let runner = runner
         .with_network(network)
         .with_trials(crate::explore::trials(&candidates))?

@@ -238,9 +238,11 @@ pub struct ExecutionPolicy {
     pub cache: bool,
     /// Directories holding downloaded CI artifacts (`--artifact DIR`).
     pub artifacts: Vec<PathBuf>,
-    /// Go online for what can't be computed here (`--remote`): download the repository's own CI artifacts with `gh`,
-    /// and install a commit's own Node packages.
-    pub download: bool,
+    /// Whether to go online for what can't be computed here (`--remote`): download the repository's own CI artifacts
+    /// with `gh`, and install a commit's own Node packages.
+    pub remote: crate::network::Remote,
+    /// It serves a host (`serve`, `view`, `mcp`), whose remote use is [`crate::network::Remote::Auto`] unless chosen.
+    pub hosting: bool,
     /// The workflow files whose runs' artifacts are the repository's own CI
     /// output (`--ci-workflow`), ahead of the configuration's `ciWorkflows`.
     pub ci_workflows: Vec<String>,
@@ -346,30 +348,10 @@ impl Runner {
         self
     }
 
-    /// The network use `remote` (`--remote`) and the user configuration allow: the configuration's `remote` (or its
-    /// deprecated `ci`) turns remote use on too, and its `"network": "off"` turns the network off.
-    pub fn configured_network(&self, remote: bool) -> crate::network::Policy {
-        let configured = |name: &str| {
-            self.repository_root().ok().and_then(|root| {
-                crate::workspaces::config()
-                    .ok()
-                    .and_then(|config| crate::workspaces::setting(&config, &root, name))
-            })
-        };
-        let deprecated = configured("ci") == Some(json!(true));
-        if deprecated {
-            crate::network::ci_deprecated("the configuration's \"ci\"");
-        }
-        crate::network::Policy {
-            remote: remote || deprecated || configured("remote") == Some(json!(true)),
-            offline: configured("network") == Some(json!("off")),
-        }
-    }
-
     /// Applies an execution policy: the cache when enabled (a cache that
     /// can't be opened is reported and skipped), CI artifacts and `--in-place`.
     pub fn with_policy(self, policy: &ExecutionPolicy) -> Self {
-        let network = self.configured_network(policy.download);
+        let network = self.configured_network(policy.remote, policy.hosting);
         let mut workflows = policy.ci_workflows.clone();
         if workflows.is_empty()
             && let Ok(root) = self.repository_root()

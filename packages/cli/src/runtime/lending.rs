@@ -154,28 +154,6 @@ impl Lent {
         }
         self.linked(linked, missed)
     }
-
-    /// Notes the workspace packages among `linked`, the entries linked: those the copy doesn't hold, which load the
-    /// working tree's source. Returns those linked to the copy's source, `(name, path)`, with those among `missed`, the
-    /// entries that couldn't be linked or that the commit's own stand in for, which an installed package in the working
-    /// tree's `node_modules` may still import from there; and whether a `.bin` was linked.
-    fn linked(&mut self, linked: Vec<Entry>, missed: Vec<Entry>) -> (Vec<(String, String)>, bool) {
-        let (mut remapped, mut bin) = (Vec::new(), false);
-        for entry in missed {
-            if let Some(Workspace::Held(path) | Workspace::Unheld(path)) = entry.workspace {
-                remapped.push((entry.name, path));
-            }
-        }
-        for entry in linked {
-            bin |= entry.name == ".bin";
-            match entry.workspace {
-                Some(Workspace::Held(path)) => remapped.push((entry.name, path)),
-                Some(Workspace::Unheld(path)) => self.unheld.push((entry.name, path)),
-                None => {}
-            }
-        }
-        (remapped, bin)
-    }
 }
 
 impl Drop for Lent {
@@ -411,7 +389,7 @@ mod mounts;
 mod predict;
 pub(super) mod retained;
 
-use beside::{Beside, Entry, Workspace, targets};
+use beside::{Beside, Entry, targets};
 pub(crate) use cleanup::reclaim;
 use cleanup::{Lending, Linked, Made};
 pub(crate) use retained::forget as forget_installs;

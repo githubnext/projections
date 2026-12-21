@@ -93,6 +93,34 @@ export function workspaceArguments(setting: unknown): string[] {
   return typeof setting === 'string' && ['fresh', 'worktree', 'clone', 'sparse', 'none'].includes(setting) ? ['--workspace', setting] : []
 }
 
+/**
+ * The backend arguments for the `projections.remote` and `projections.network` settings: `--remote=WHEN` when one is
+ * chosen, and `--offline` when the network is off.
+ */
+export function networkArguments(remote: unknown, network: unknown): string[] {
+  return [
+    ...(typeof remote === 'string' && ['auto', 'on', 'off'].includes(remote) ? [`--remote=${remote}`] : []),
+    ...(network === 'off' ? ['--offline'] : []),
+  ]
+}
+
+/** How a download's day is said: "18 Dec", in UTC, as the host core's `networkSource` says it. */
+const downloadDay = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short', timeZone: 'UTC'})
+
+/**
+ * When the CLI downloaded a CI extraction (`provenance.execution.fetched`), as every host says it: "downloaded just now",
+ * or "downloaded 18 Dec, from the cache". The host core's `networkSource` uses the same words.
+ */
+export function downloadedWhen(fetched: unknown): string | undefined {
+  const field = (key: string): unknown => (typeof fetched === 'object' && fetched !== null ? Reflect.get(fetched, key) : undefined)
+  const at = field('at')
+  if (typeof at !== 'string') return undefined
+  if (field('now') === true) return 'downloaded just now'
+  const day = new Date(at)
+  if (Number.isNaN(day.getTime())) return undefined
+  return `downloaded ${downloadDay.format(day)}, from the cache`
+}
+
 /** The badge an extraction's run earns, from `provenance.execution`: who observed it, and how faithfully. */
 export interface ProvenanceBadge {
   label: 'From CI' | 'Imported' | 'Local' | 'Approximate' | 'Stale' | 'Observed'
@@ -110,9 +138,11 @@ export function provenanceBadge(document: unknown): ProvenanceBadge | undefined 
   if (execution.source === 'ci') {
     const ci = execution.ci as {repository?: string; run?: number} | undefined
     const run = `CI run ${ci?.run ?? '?'} of ${ci?.repository ?? 'this repository'}`
+    const fetched = downloadedWhen(execution.fetched)
+    const downloaded = fetched ? `, ${fetched}` : ''
     // Only an authenticated artifact is official; an imported one only claims its run.
     return execution.official === true
-      ? {label: 'From CI', detail: `The official extraction, published by ${run}${at}.`}
+      ? {label: 'From CI', detail: `The official extraction, published by ${run}${at}${downloaded}.`}
       : {label: 'Imported', detail: `Imported from an artifact that names ${run}${at}; unauthenticated, so not the official extraction.`}
   }
   if (execution.determinism === 'observed') return {label: 'Observed', detail: `An observation of varying data, made locally${at}.`}

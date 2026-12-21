@@ -21,7 +21,7 @@ import {ProjectionTab} from './panels/projection-tab.js'
 import {chooseFolder, folderFrom, pickPullRequest, QuickPicks} from './pickers.js'
 import {ProjectionSources} from './projection-sources.js'
 import {relativePath} from './protocol.js'
-import {pullRequests, resolveCommits} from './cli-facts.js'
+import {branchPullRequest, resolveCommits} from './cli-facts.js'
 import {RendererBuilds} from './renderer-builds.js'
 import {registerRulesLanguage} from './rules-language.js'
 import {enforceRules, RulesProblems} from './rules-problems.js'
@@ -192,10 +192,10 @@ export function activate(context: vscode.ExtensionContext) {
     (viewingView = new ViewingView(sidebar, {
       request: (folder, request) => services.withBackend(folder, runner => runner.request(request)),
       resolveCommits: (folder, pair) => services.withBackend(folder, runner => resolveCommits(runner, pair)),
-      // The CLI lists the open pull requests (asking the GitHub CLI) and names the current branch's.
+      // The CLI names the current branch's pull request, asking the GitHub CLI only with remote use on.
       pullRequest: folder =>
         services
-          .withBackend(folder, runner => pullRequests(runner))
+          .withBackend(folder, runner => branchPullRequest(runner))
           .then(
             listed => listed.branch ?? undefined,
             () => undefined,

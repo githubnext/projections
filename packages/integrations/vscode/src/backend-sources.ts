@@ -1,6 +1,6 @@
 import * as vscode from 'vscode'
 import type {BackendPool} from './backends.js'
-import {workspaceArguments} from './environment-model.js'
+import {networkArguments, workspaceArguments} from './environment-model.js'
 import {startRunner, type Runner} from './runner.js'
 import {ensureExecutable, incompatibility, resolveCli} from './runner/cli.js'
 import {scenarioRenderer, sourceArguments} from './sources.js'
@@ -60,11 +60,16 @@ export async function launch(context: vscode.ExtensionContext, output: vscode.Lo
     trust: (source.kind === 'repository' || source.kind === 'fixtures') && vscode.workspace.isTrusted,
     args: [
       ...sourceArguments({kind: source.kind, ...(path ? {path} : {}), renderer: scenarios?.renderer ?? false}),
-      ...(source.kind === 'repository' ? workspaceArguments(vscode.workspace.getConfiguration('projections').get('workspace')) : []),
+      ...(source.kind === 'repository' ? repositoryArguments(vscode.workspace.getConfiguration('projections')) : []),
     ],
     log: line => output.info(line),
     check: info => incompatibility(info, version, cli),
   })
+}
+
+/** A repository backend's arguments for its settings: `projections.workspace`, `projections.remote` and `projections.network`. */
+function repositoryArguments(settings: vscode.WorkspaceConfiguration): string[] {
+  return [...workspaceArguments(settings.get('workspace')), ...networkArguments(settings.get('remote'), settings.get('network'))]
 }
 
 /**

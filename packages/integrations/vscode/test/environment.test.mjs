@@ -2,7 +2,7 @@
 // backend, the output channel's lines, the workspace setting's arguments and provenance badges.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {eventLine, prepareEnvironment, provenanceBadge, workspaceArguments} from '../src/environment-model.ts'
+import {eventLine, networkArguments, prepareEnvironment, provenanceBadge, workspaceArguments} from '../src/environment-model.ts'
 
 const noop = () => undefined
 
@@ -89,4 +89,22 @@ test('event lines, workspace arguments and provenance badges', () => {
   assert.equal(local.label, 'Local')
   assert.equal(local.detail, 'Extracted on this machine in a worktree workspace at 2026-01-01T00:00:00Z.')
   assert.equal(provenanceBadge({provenance: {}}), undefined)
+})
+
+test('the network settings become backend arguments, and a downloaded side says when it was downloaded', () => {
+  assert.deepEqual(networkArguments('', 'on'), [])
+  assert.deepEqual(networkArguments('auto', 'on'), ['--remote=auto'])
+  assert.deepEqual(networkArguments('off', 'off'), ['--remote=off', '--offline'])
+  assert.deepEqual(networkArguments('sometimes', undefined), [])
+  const ci = fetched => ({
+    provenance: {execution: {source: 'ci', fidelity: 'exact', official: true, ci: {repository: 'o/r', run: 4}, fetched}},
+  })
+  assert.equal(
+    provenanceBadge(ci({at: '2026-12-21T12:00:00Z', now: true})).detail,
+    'The official extraction, published by CI run 4 of o/r, downloaded just now.',
+  )
+  assert.equal(
+    provenanceBadge(ci({at: '2026-12-18T09:00:00Z', now: false})).detail,
+    'The official extraction, published by CI run 4 of o/r, downloaded 18 Dec, from the cache.',
+  )
 })

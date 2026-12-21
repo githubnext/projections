@@ -57,6 +57,23 @@ the artifact, and whether this run did
 ([extraction document](../reference/schemas/extraction-document.md)). VS Code's
 Viewing view asks for the current branch's pull request only with remote use on.
 
+## In hosts
+
+The VS Code extension, the viewer and the Copilot canvas never go online
+themselves: they ask the CLI, which goes online as above.
+
+- **VS Code** passes its `projections.remote` setting (`auto`, `on` or `off`;
+  empty leaves it to your user configuration, else `auto`) as `--remote`, and
+  `projections.network: "off"` as `--offline`. Its Viewing view asks for the
+  current branch's pull request only with remote use on; the Pull request…
+  choice lists them when you open it. A tab whose side came from CI says so in
+  its badge's detail: "The official extraction, published by CI run 4242 of
+  owner/repo, downloaded just now."
+- **The viewer and the Copilot canvas** take your user configuration's `remote`
+  and `network`, as `projections view` does. **About this projection** says
+  where each side that came from the network came from: "Base: CI run 4242 of
+  owner/repo, downloaded 18 Dec, from the cache".
+
 ## `--offline`
 
 `--offline`, `PROJECTIONS_OFFLINE=1` or `"network": "off"` in your user

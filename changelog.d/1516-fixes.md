@@ -1,0 +1,5 @@
+---
+section: fixes
+---
+
+- **Every extractor SDK names a run's own stdout cap when that is what a tool exceeded** (#1516). The TypeScript and Python SDKs' `request.run(…, {maxStdout})` and `max_stdout=`, Go's `ToolCommand.MaxStdout` and .NET's `ToolCommand.MaxStdout` gave a too-much-output error that advised raising `execution.maxOutputBytes`, which can't help when the run's own, lower cap held the tool. It now says, as Rust's does, `<tool> wrote 11 bytes (11 bytes) to stdout, more than the command's limit of 10 bytes (10 bytes), which its maxStdout sets: set maxStdout to at least 11 (it may be up to the extraction's limit of 1000 bytes, 1000 bytes)`, with the SDK's own name for the option, and advises raising `execution.maxOutputBytes` too only when the tool wrote more than that allows. Each SDK's too-much-output error gains the extraction's limit (`extractionLimit`, `extraction_limit`, `ExtractionLimit`), set only when the run's cap was the binding one. A .NET `ToolCommand.Run()` without a request names its `MaxStdout` the same way when one is set.

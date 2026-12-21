@@ -8,6 +8,7 @@ import {canonicalTypeText, enumValue, parameterName, propertyKey, textOrder, wit
 import {enumsOf} from './enums.js'
 import {namedConstituents, parametersOf, withoutDefaults} from './aliases.js'
 import {ARRAY_NAMES, arrayKind} from './arrays.js'
+import {typeParameterScopes} from './type-parameters.js'
 import type {UntypedModule} from './untyped.js'
 import {EXPANSION_BUDGET, MAX_TYPE_DEPTH} from '../constants.js'
 
@@ -45,6 +46,7 @@ export function typeText(
   const unresolved = new Map<string, Unresolved>()
   /** The declarations being rendered, outermost first: where an unresolved type met while rendering them is written. */
   const frames: ts.Node[] = []
+  const scopes = typeParameterScopes(checker)
   const scanned = new Map<ts.Node, Unresolved[]>()
   const within = <T>(node: ts.Node | undefined, render: () => T): T => {
     if (!node) return render()
@@ -148,25 +150,27 @@ export function typeText(
   /** A signature's text, its return type after `separator`: `: ` as a member writes it, ` => ` as a function type does. */
   const signature = (value: ts.Signature, seen: Trail = new Set(), separator = ': '): string => {
     const declaration = signatureDeclaration(value)
-    return within(declaration, () => {
-      const parameters = [...(value.thisParameter ? [value.thisParameter] : []), ...value.getParameters()]
-      const returnType = returns(value, seen)
-      return `${typeParameters(declaration?.typeParameters, seen)}(${parameters
-        .map(parameter => {
-          const at = parameter.valueDeclaration ?? parameter.declarations?.[0] ?? declaration
-          if (!at) return parameter.name
-          const parameterDeclaration = ts.isParameter(at) ? at : undefined
-          const optional =
-            (parameter.flags & ts.SymbolFlags.Optional) !== 0 ||
-            parameterDeclaration?.questionToken !== undefined ||
-            parameterDeclaration?.initializer !== undefined
-          const parameterType = checker.getTypeOfSymbolAtLocation(parameter, at)
-          // A destructured parameter is written by its pattern, as its declaration writes it, not the compiler's `__0`.
-          const name = parameterDeclaration ? parameterName(parameterDeclaration.name) : parameter.name
-          return `${parameterDeclaration?.dotDotDotToken ? '...' : ''}${name}${optional ? '?' : ''}: ${within(at, () => written(annotation(at), seen) ?? (optional ? asWritten(parameterType, at, seen) : type(parameterType, seen)))}`
-        })
-        .join(', ')})${separator}${returnType}`
-    })
+    return within(declaration, () =>
+      scopes.withScope(declaration, () => {
+        const parameters = [...(value.thisParameter ? [value.thisParameter] : []), ...value.getParameters()]
+        const returnType = returns(value, seen)
+        return `${typeParameters(declaration?.typeParameters, seen)}(${parameters
+          .map(parameter => {
+            const at = parameter.valueDeclaration ?? parameter.declarations?.[0] ?? declaration
+            if (!at) return parameter.name
+            const parameterDeclaration = ts.isParameter(at) ? at : undefined
+            const optional =
+              (parameter.flags & ts.SymbolFlags.Optional) !== 0 ||
+              parameterDeclaration?.questionToken !== undefined ||
+              parameterDeclaration?.initializer !== undefined
+            const parameterType = checker.getTypeOfSymbolAtLocation(parameter, at)
+            // A destructured parameter is written by its pattern, as its declaration writes it, not the compiler's `__0`.
+            const name = parameterDeclaration ? parameterName(parameterDeclaration.name) : parameter.name
+            return `${parameterDeclaration?.dotDotDotToken ? '...' : ''}${name}${optional ? '?' : ''}: ${within(at, () => written(annotation(at), seen) ?? (optional ? asWritten(parameterType, at, seen) : type(parameterType, seen)))}`
+          })
+          .join(', ')})${separator}${returnType}`
+      }),
+    )
   }
   const member = (symbol: ts.Symbol, seen: Trail = new Set()): string => {
     const at = symbol.valueDeclaration ?? symbol.declarations?.[0]
@@ -334,7 +338,7 @@ export function typeText(
   function body(value: ts.Type, next: Trail, seen: Trail, expand: ts.Symbol | undefined): string {
     if (value.isUnion()) return union(writtenConstituents(value), next)
     if (value.isIntersection()) return value.types.map(item => operand(type(item, next))).join(' & ')
-    if (value.flags & ts.TypeFlags.TypeParameter) return symbolOf(value)?.name ?? 'unknown'
+    if (value.flags & ts.TypeFlags.TypeParameter) return scopes.nameOf(symbolOf(value), frames[0])
     const enumMember = memberOfEnum(value, next)
     if (enumMember) return enumMember
     if (value.flags & ts.TypeFlags.StringLiteral) return JSON.stringify((value as ts.StringLiteralType).value)
@@ -393,6 +397,7 @@ export function typeText(
     typeParameters,
     returns,
     within,
+    withTypeParameters: scopes.withScope,
     unresolved: (): Unresolved[] => [...unresolved.values()],
     named: () => namedFiles,
   }

@@ -27,9 +27,13 @@ fn whole_diagnostics_are_kept_whole_ahead_of_the_latest_without_credentials() {
          echo '{{\"protocolVersion\":0,\"failure\":{{\"summary\":\"The helper failed\"}}}}'; exit 1",
         "x".repeat(60)
     );
-    let argv = ["/bin/sh".to_owned(), "-c".to_owned(), script];
     let error = cx
-        .run(std::path::Path::new("/"), &argv, None, &Default::default(), None)
+        .tool("/bin/sh")
+        .args(["-c".to_owned(), script])
+        .dir(std::path::Path::new("/"))
+        .env_clear()
+        .skip_trust_check()
+        .run_reporting()
         .unwrap_err();
     assert_eq!(projections_extractor_sdk::Failed::of(&error).summary, "The helper failed");
     let diagnostics = cx.diagnostics();

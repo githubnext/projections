@@ -31,7 +31,10 @@ order:
    platform: nightly, manual runs, the `ci:full` label, any `full` file, and a
    push that holds the `smoke` section's `full` (the release version bump). A
    draft without `ci:full` runs only the `draft` section's jobs instead, and a
-   push to `main` only the `smoke` section's set.
+   push to `main` only the `smoke` section's set. A push's change is every file
+   changed since the branch's commit before it (`github.event.before`), however
+   many commits it holds; a push with none to compare (a new branch, a
+   force-push, a commit that can't be fetched) runs everything.
 3. **Touched and reached units.** The `code` files give the touched workspaces
    and crates. Those, and everything depending on one that contains or builds in
    a changed file, are reached. A crate whose tests alone read a file is touched
@@ -51,12 +54,18 @@ order:
    holds: the CLI's OS layer (processes, supervision, standard streams, signals,
    executables, links, toolchain caches), the extractor SDK's processes, tools
    and paths, the CLI's packaging scripts, the GitHub Action, the VS Code
-   extension, and any changed code file with OS-conditional code
-   (`#[cfg(windows)]`, `process.platform`, `runtime.GOOS` and the like, which
-   `{"contains": [regex]}` finds). Otherwise the browser suites run in Chromium
-   alone, each in its `chromiumShards`.
+   extension, the files guarded whole for one OS (`windows.rs`, `#![cfg(…)]`
+   test files, Go files named for an OS; a test keeps the list complete), an
+   edit inside code guarded for one OS (`osGuarded`: the planner reads the whole
+   file, before and after, to find each `#![cfg(…)]`, `//go:build` and OS
+   `#[cfg(…)]` and the item it covers, so an edit deep inside a
+   `#[cfg(windows)] mod` counts though its hunk shows no guard), and changed
+   lines that test the OS (`cfg!(windows)`, `process.platform`, `runtime.GOOS`
+   and the like, which `{"contains": [regex]}` finds in the changed lines and
+   three around them). Otherwise the browser suites run in Chromium alone, each
+   in its `chromiumShards`.
 
-A `when` is `"always"`, `"never"` (full runs only), `"docsOnly"`,
+A `when` is `"always"`, `"never"` (full runs only), `"docsOnly"`, `"osGuarded"`,
 `{"if": condition}`, `{"changes": globs}` (or
 `{"changes": {"facts": "mutants" | "coverage"}}`, files a mutants or coverage
 config in `.cargo` names), `{"contains": regexes}` (a changed code file's

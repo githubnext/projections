@@ -694,6 +694,11 @@
           "description": "Every changed file is documentation"
         },
         {
+          "type": "string",
+          "const": "osGuarded",
+          "description": "A changed code file's edited lines fall inside code guarded for one OS: a `#![cfg(…)]` or `//go:build` file, or a Rust item under an OS `#[cfg(…)]` (the whole file is read to find the guard)"
+        },
+        {
           "type": "object",
           "required": [
             "if"
@@ -794,7 +799,7 @@
             }
           },
           "additionalProperties": false,
-          "description": "The part of a changed code file the change touched (Git's hunks, three lines of context around each; a new or deleted file whole) matches one of these regular expressions"
+          "description": "A changed code file's changed lines, three lines of context around each, before or after the change (a new or deleted file whole), match one of these regular expressions"
         },
         {
           "type": "object",

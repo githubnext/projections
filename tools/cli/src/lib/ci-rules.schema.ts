@@ -41,6 +41,10 @@ export const When = Type.Cyclic(
       Type.Literal('always', {description: 'Every pull request, whatever changed: for jobs that check the whole repository cheaply'}),
       Type.Literal('never', {description: 'Only in full runs'}),
       Type.Literal('docsOnly', {description: 'Every changed file is documentation'}),
+      Type.Literal('osGuarded', {
+        description:
+          "A changed code file's edited lines fall inside code guarded for one OS: a `#![cfg(…)]` or `//go:build` file, or a Rust item under an OS `#[cfg(…)]` (the whole file is read to find the guard)",
+      }),
       Type.Object({if: Name}, {...Strict, description: 'A named condition holds'}),
       Type.Object(
         {changes: Type.Union([Globs, Type.Object({facts: Type.Union([Type.Literal('mutants'), Type.Literal('coverage')])}, Strict)])},
@@ -69,7 +73,7 @@ export const When = Type.Cyclic(
         {
           ...Strict,
           description:
-            "The part of a changed code file the change touched (Git's hunks, three lines of context around each; a new or deleted file whole) matches one of these regular expressions",
+            "A changed code file's changed lines, three lines of context around each, before or after the change (a new or deleted file whole), match one of these regular expressions",
         },
       ),
       Type.Object({any: Type.Array(Type.Ref('When'), {minItems: 1})}, {...Strict, description: 'Any of these holds'}),

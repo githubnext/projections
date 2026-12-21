@@ -207,8 +207,10 @@ export const memorySampleProcesses = 4
 /** Kernel and WebKit lines a failed browser job prints of each kind; the artifact keeps them all. */
 export const browserDeathLinesShown = 20
 
-/** Lines kept around a changed file's changed region, as `git diff` shows them (ci-files.ts's changedRegion). */
-export const regionContext = 3
+/** Lines of context around a changed line that the CI rules' `contains` reads, as Git's default hunks show them (ci-guards.ts). */
+export const hunkContext = 3
+/** Lines at a Go file's start where a build constraint (`//go:build`) may be, after its copyright header (ci-guards.ts). */
+export const goBuildLines = 5
 
 /**
  * Runner-minutes per check: medians of the last 8 full runs on main and of pull request runs (narrowed harness jobs,

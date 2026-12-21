@@ -15,8 +15,10 @@
 // (ci-modes.ts).
 import {browserJobs, type BrowserJob} from './ci-browser.ts'
 import type {RepoFacts} from './ci-facts.ts'
-import {changedPart, classifyFiles, type ClassifiedFile, type Contents} from './ci-files.ts'
+import {classifyFiles, type ClassifiedFile, type Contents} from './ci-files.ts'
 import {ruleProblems} from './ci-rules-check.ts'
+import {editsGuarded} from './ci-guards.ts'
+import {changedText} from './ci-lines.ts'
 import {decides, layouts, runOf, type Mode} from './ci-modes.ts'
 import {FULL, holds, reach, reasons, resolveGroups, RULES, type CiRules, type Context, type When} from './ci-rules.ts'
 
@@ -33,6 +35,8 @@ export interface Change {
   contents?: Contents
   /** Whether the pull request is a draft. */
   draft?: boolean
+  /** Why everything runs, from outside the change: a push with no earlier commit to compare with. */
+  reasons?: readonly string[]
 }
 
 export interface CiPlan {
@@ -80,7 +84,13 @@ export interface Execution {
   browsers?: string
 }
 
-function evaluate(rules: CiRules, facts: RepoFacts, files: readonly ClassifiedFile[], docsOnly: boolean, read: Context['read']): Context {
+function evaluate(
+  rules: CiRules,
+  facts: RepoFacts,
+  files: readonly ClassifiedFile[],
+  docsOnly: boolean,
+  {read, guarded}: Pick<Context, 'read' | 'guarded'>,
+): Context {
   const touched = new Set(files.flatMap(file => file.touches))
   const tested = new Set(files.flatMap(file => file.tested))
   // A unit some file builds in counts as built, though another file's tests alone read it.
@@ -96,6 +106,7 @@ function evaluate(rules: CiRules, facts: RepoFacts, files: readonly ClassifiedFi
     reached: reach(facts.units, touched, tested),
     codePaths: files.filter(file => file.class === 'code').map(file => file.path),
     read,
+    guarded,
   }
 }
 
@@ -116,7 +127,7 @@ function narrowed(facts: RepoFacts, rules: CiRules, files: readonly ClassifiedFi
     const kept = [...context.touched].filter(unit => members.has(unit)).toSorted()
     if (!kept.length || kept.length === members.size) continue
     const others = files.map(file => ({...file, touches: file.touches.filter(unit => !kept.includes(unit))}))
-    const {touched, reached} = evaluate(rules, facts, others, false, context.read)
+    const {touched, reached} = evaluate(rules, facts, others, false, context)
     if (suiteRuns(facts, rules, path, {...context, touched, reached})) continue
     const name = (unit: string) => unit.slice(unit.lastIndexOf('/') + 1)
     return {
@@ -131,23 +142,23 @@ function narrowed(facts: RepoFacts, rules: CiRules, files: readonly ClassifiedFi
 }
 
 export function ciPlan(facts: RepoFacts, rules: CiRules, change: Change): CiPlan {
-  const {paths, event = 'pull_request', labels = [], contents, draft = false} = change
+  const {paths, event = 'pull_request', labels = [], contents, draft = false, reasons: outside = []} = change
   const problems = ruleProblems(
     rules,
     facts.browserSuites.map(suite => suite.path),
   )
   if (problems.length) throw new Error(`${RULES}:\n${problems.join('\n')}`)
   const files = classifyFiles(facts, rules, paths, contents)
-  const read = (path: string) => changedPart(contents, path)
+  const access = {read: (path: string) => changedText(contents, path), guarded: (path: string) => editsGuarded(contents, path)}
   // The change on its own, not a full run: what the smoke set's `full`, the platforms' `when` and a draft's jobs read.
   const base = evaluate(
     rules,
     facts,
     files,
     files.every(file => file.class === 'docs'),
-    read,
+    access,
   )
-  const run = runOf(rules, files, base, {event, labels, draft})
+  const run = runOf(rules, files, base, {event, labels, draft, reasons: outside})
   const {mode, full, docsOnly, platforms} = run
   const all = full.length > 0
   const state: Context = {...base, docsOnly}

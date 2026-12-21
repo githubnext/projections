@@ -4,7 +4,8 @@ import {join, posix} from 'node:path'
 import {repoFacts} from '../../lib/ci-facts.ts'
 import {changeSince, contentsSince} from '../../lib/ci-change.ts'
 import {explain} from '../../lib/ci-explain.ts'
-import {changedPart} from '../../lib/ci-files.ts'
+import {editsGuarded} from '../../lib/ci-guards.ts'
+import {changedText} from '../../lib/ci-lines.ts'
 import {ciPlan, executions} from '../../lib/ci-plan.ts'
 import {checkoutPlanner, loadPlanner, mergedCommits, replay} from '../../lib/ci-replay.ts'
 import {loadCiRules} from '../../lib/ci-rules.ts'
@@ -34,7 +35,7 @@ export function ciExplainReport(root: string, {files, base, event, labels, draft
   const plan = ciPlan(facts, rules, {paths: change.paths, event, labels, draft, ...(change.contents ? {contents: change.contents} : {})})
   return {
     base: files.length ? 'the named files' : `${base} (merge base ${(commit ?? '').slice(0, shortCommitLength)})`,
-    ...explain(plan, rules, facts, path => changedPart(contents, path)),
+    ...explain(plan, rules, facts, {read: path => changedText(contents, path), guarded: path => editsGuarded(contents, path)}),
     next: [`node tools/scripts/ci-plan.mjs --base ${base}`, `${TOOLS} test tools/cli`],
   }
 }

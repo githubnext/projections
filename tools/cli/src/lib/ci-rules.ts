@@ -94,10 +94,12 @@ export interface Context {
   /** The changed files whose class is code (a lockfile's included), which `contains` reads. */
   codePaths: readonly string[]
   /**
-   * The part of a changed file the change touched (ci-files.ts's changedPart): Git's hunks, or its first to last changed
-   * line; the whole file when it's new or deleted; undefined when neither version is known.
+   * The changed lines of a file, three lines of context around each, before and after (ci-guards.ts's changedText);
+   * a new or deleted file whole; undefined when neither version is known.
    */
   read: (path: string) => string | undefined
+  /** Whether a change to a file edits a line an OS guard covers (ci-guards.ts's editsGuarded). */
+  guarded: (path: string) => boolean
 }
 
 function group(context: Context, name: string): Set<string> {
@@ -117,6 +119,7 @@ export function holds(when: When, context: Context): boolean {
   if (when === 'always') return true
   if (when === 'never') return false
   if (when === 'docsOnly') return context.docsOnly
+  if (when === 'osGuarded') return context.codePaths.some(path => context.guarded(path))
   if ('any' in when) return when.any.some(item => holds(item, context))
   if ('not' in when) return !holds(when.not, context)
   if ('if' in when) {

@@ -9,6 +9,8 @@
 //   node tools/scripts/ci-plan.mjs --event push        a run for that GitHub Actions event (full.events, smoke.events)
 //   node tools/scripts/ci-plan.mjs --labels a,b        a pull request with those labels (full.labels, platforms.labels)
 //   node tools/scripts/ci-plan.mjs --draft             a draft pull request: its cheap jobs alone (the rules' draft)
+//   node tools/scripts/ci-plan.mjs --before SHA        a push: the files changed since SHA, the branch's commit before it
+//                                  [--forced]          (everything when there's none to compare with, or it was forced)
 //   node tools/scripts/ci-plan.mjs --plan FILE         also write the plan and its checks as JSON
 //
 // `npm run tools -- ci explain` says why the plan runs or skips each job.
@@ -18,7 +20,8 @@
 import {appendFileSync, writeFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
-import {changeSince} from '../cli/src/lib/ci-change.ts'
+import {changeBetween, changeSince, pushBase} from '../cli/src/lib/ci-change.ts'
+import {git} from '../cli/src/lib/repo.ts'
 import {repoFacts} from '../cli/src/lib/ci-facts.ts'
 import {ciPlan, executions, planOutputs} from '../cli/src/lib/ci-plan.ts'
 import {loadCiRules} from '../cli/src/lib/ci-rules.ts'
@@ -30,15 +33,27 @@ const {values} = parseArgs({
     event: {type: 'string', default: 'pull_request'},
     labels: {type: 'string', default: ''},
     draft: {type: 'boolean', default: false},
+    before: {type: 'string'},
+    forced: {type: 'boolean', default: false},
     plan: {type: 'string'},
   },
 })
 // Committed, staged, unstaged and untracked changes since the merge base, as `tools affected` lists them; in CI, the
 // pull request's merge commit against its base. Lockfiles are compared with their versions at the merge base.
-const {commit, paths, contents} = changeSince(root, values.base)
+// A push compares with the branch's commit before it (`--before`), however many commits it holds, not HEAD^1.
+const pushed =
+  values.before === undefined
+    ? undefined
+    : pushBase(values.before, values.forced, sha => git(root, ['cat-file', '-e', `${sha}^{commit}`]) !== undefined)
+const reasons = pushed && 'full' in pushed ? [pushed.full] : []
+let change
+if (pushed && 'since' in pushed) change = changeBetween(root, pushed.since)
+else if (pushed) change = {commit: 'HEAD', paths: [], contents: undefined}
+else change = changeSince(root, values.base)
+const {commit, paths, contents} = change
 const labels = values.labels.split(',').filter(Boolean)
 const rules = loadCiRules(root)
-const plan = ciPlan(repoFacts(root), rules, {paths, event: values.event, labels, contents, draft: values.draft})
+const plan = ciPlan(repoFacts(root), rules, {paths, event: values.event, labels, contents, draft: values.draft, reasons})
 // The plan, with the checks it runs, for the workflow's artifact: what a run decided and why, after the fact.
 if (values.plan) {
   writeFileSync(

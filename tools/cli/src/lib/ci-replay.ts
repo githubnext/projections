@@ -10,7 +10,6 @@ import {pathToFileURL} from 'node:url'
 import type {Change, CiPlan, Execution} from './ci-plan.ts'
 import type {CiRules} from './ci-rules.ts'
 import {git} from './repo.ts'
-import {hunks} from './ci-change.ts'
 import {workflowMacosBuild, type MacosBuild} from './ci-harness-price.ts'
 import {price, type Priced} from './ci-price.ts'
 import {kindExamples, kindsListed, oneDecimalPlace, plannerArchiveBytes, shortCommitLength} from '../constants.ts'
@@ -182,7 +181,7 @@ export function replay(
     const contents = {
       before: (path: string) => git(root, ['show', `${commit.sha}^:${path}`]),
       after: (path: string) => git(root, ['show', `${commit.sha}:${path}`]),
-      diff: (path: string) => hunks(git(root, ['diff', '-U3', '--no-color', `${commit.sha}^`, commit.sha, '--', path])),
+      diff: (path: string) => git(root, ['diff', '-U0', '--no-color', `${commit.sha}^`, commit.sha, '--', path]),
     }
     const change = {paths: commit.paths, contents}
     const plan = before.plan(change)

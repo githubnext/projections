@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
+import {posix} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import test from 'node:test'
 import {Value} from 'typebox/value'
+import {pushBase} from '../src/lib/ci-change.ts'
 import {repoFacts, tomlStrings} from '../src/lib/ci-facts.ts'
 import {rendererGrep} from '../src/lib/ci-browser.ts'
 import {ciPlan, executions, planOutputs, type CiPlan} from '../src/lib/ci-plan.ts'
@@ -11,8 +13,8 @@ import {ruleProblems, sliceProblems} from '../src/lib/ci-rules-check.ts'
 import {FULL, loadCiRules, reach, type CiRules} from '../src/lib/ci-rules.ts'
 import {CiRules as Schema} from '../src/lib/ci-rules.schema.ts'
 import {CiPlanCases, type CiPlanCase} from '../src/lib/ci-plan-cases.schema.ts'
-import {readText} from '../src/lib/repo.ts'
-import {firstGroups, isRecord, parseJson, present, recordOf, shape} from '../src/lib/guards.ts'
+import {matches, readText} from '../src/lib/repo.ts'
+import {arrayOf, firstGroups, isRecord, isString, parseJson, present, recordOf, shape} from '../src/lib/guards.ts'
 
 // The plan is checked against this repository's own graph and rules, which it exists to read.
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -22,6 +24,7 @@ const suites = facts.browserSuites.map(suite => suite.path)
 const names = (jobs: {name: string}[]) => jobs.map(job => job.name)
 
 const everything = ciPlan(facts, rules, {paths: [], event: 'schedule'})
+const pushBaseFull = (base: ReturnType<typeof pushBase>) => ('full' in base ? base.full : undefined)
 // The working tree's files, which `contains` reads; with no earlier version, a lockfile still runs everything.
 const contents = {before: () => undefined, after: (path: string) => readText(root, path)}
 
@@ -300,15 +303,21 @@ test("a job the workflow shards is one check per shard, and a job limited to som
   assert.equal(ciPlan(facts, rules, {paths: ['README.md'], labels: ['ci:full']}).jobs['mutants-diff'], true)
 })
 
-test('OS-conditional code runs the platforms only where the change touches it', () => {
-  const code = (middle: string) => ['#[cfg(windows)]', 'fn job_object() {}', ...Array.from({length: 20}, () => '// …'), middle].join('\n')
-  const plan = (before: string | undefined, after: string, diff?: string) =>
-    ciPlan(facts, rules, {paths: ['packages/cli/src/doctor.rs'], contents: {before: () => before, after: () => after, diff: () => diff}})
-  // An edit twenty lines from the cfg leaves it out; an edit beside it, a new file, or Git's hunk naming it don't.
-  assert.deepEqual(plan(code('fn a() {}'), code('fn b() {}')).platforms, [])
-  assert.ok(plan(code('fn a() {}').replace('job_object', 'job'), code('fn a() {}')).platforms.length > 0)
-  assert.ok(plan(undefined, code('fn a() {}')).platforms.length > 0)
-  assert.ok(plan(code('fn a() {}'), code('fn b() {}'), '@@ -1,3 +1,3 @@\n #[cfg(windows)]').platforms.length > 0)
+test('every file guarded whole for one OS is a platform-dependent path, whatever its contents say', () => {
+  const condition = rules.conditions['platform-dependent']?.when
+  const items = typeof condition === 'object' && 'any' in condition ? condition.any : []
+  const globs = items.flatMap(item => (typeof item === 'object' && 'changes' in item && Array.isArray(item.changes) ? item.changes : []))
+  const guarded = spawnSync('git', ['grep', '-lE', String.raw`^#!\[cfg\([^]]*(windows|unix|target_os|target_family)`, '--', '*.rs'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+    .stdout.split('\n')
+    .filter(Boolean)
+  assert.ok(guarded.includes('packages/cli/tests/windows.rs'))
+  assert.deepEqual(
+    guarded.filter(path => !matches(path, globs)),
+    [],
+  )
 })
 
 test("platform-dependent's patterns find OS-conditional code as Git's hunks show it, and nothing else", () => {
@@ -332,4 +341,64 @@ test("platform-dependent's patterns find OS-conditional code as Git's hunks show
   for (const hunk of ['+#[cfg(test)]', '+#[cfg(feature = "unix-sockets")]\n+fn windows_title() {}', '+const platform = "linux"']) {
     assert.ok(!found(hunk), hunk)
   }
+})
+
+test('the scripts CI runs, and every module they import, run everything when changed', () => {
+  const scripts = ['ci-plan.mjs', 'ci-shard.mjs', 'ci-miss.mjs', 'browser-diagnostics.mjs', 'workspaces.mjs'].map(
+    name => `tools/scripts/${name}`,
+  )
+  const seen = new Set<string>()
+  for (let queue = [...scripts], file = queue.shift(); file !== undefined; file = queue.shift()) {
+    if (seen.has(file)) continue
+    seen.add(file)
+    const text = present(readText(root, file), file)
+    for (const [, relative = ''] of text.matchAll(/(?:from|import)\s*(?:\(\s*)?'(\.[^']+)'/gu)) {
+      queue.push(posix.normalize(posix.join(posix.dirname(file), relative)))
+    }
+  }
+  assert.ok(seen.has('tools/cli/src/lib/git.ts') && seen.has('tools/cli/src/lib/packages.ts'))
+  const plan = ciPlan(facts, rules, {paths: [...seen].toSorted()})
+  assert.deepEqual(
+    plan.files.filter(file => file.class !== 'full').map(file => file.path),
+    [],
+  )
+})
+
+test("a push is compared with the branch's commit before it, or runs everything when there's none", () => {
+  const sha = 'a'.repeat(40)
+  const known = () => true
+  assert.deepEqual(pushBase(sha, false, known), {since: sha})
+  assert.match(present(pushBaseFull(pushBase('0'.repeat(40), false, known)), 'zeros'), /new branch/u)
+  assert.match(present(pushBaseFull(pushBase('', false, known)), 'missing'), /new branch/u)
+  assert.match(present(pushBaseFull(pushBase(sha, true, known)), 'forced'), /force-push/u)
+  assert.match(present(pushBaseFull(pushBase(sha, false, () => false)), 'unfetched'), /couldn't be fetched/u)
+  // A push of a code commit then a documentation commit: the plan sees both, not just the last.
+  const commits = ['packages/engine/src/lib.rs', 'README.md']
+  assert.equal(ciPlan(facts, rules, {paths: commits, event: 'push'}).mode, 'smoke')
+  assert.equal(ciPlan(facts, rules, {paths: commits.slice(1), event: 'push'}).mode, 'change')
+  // With no commit to compare, everything runs, though the push holds documentation alone.
+  const unknown = ciPlan(facts, rules, {paths: ['README.md'], event: 'push', reasons: ['a force-push']})
+  assert.deepEqual(unknown.full, ['a force-push'])
+  assert.ok(unknown.platforms.length > 0)
+})
+
+test('ci-plan.mjs plans a push from --before, across every commit since it', () => {
+  // This checkout's last two first-parent commits, as one push: the diff runs from HEAD~2, not HEAD^1.
+  const run = (args: string[]) =>
+    spawnSync(process.execPath, ['tools/scripts/ci-plan.mjs', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+      env: {...process.env, GITHUB_OUTPUT: ''},
+    })
+  const before = spawnSync('git', ['rev-parse', 'HEAD~2'], {cwd: root, encoding: 'utf8'}).stdout.trim()
+  if (!before) return
+  const files = (output: string) =>
+    parseJson(output, shape({files: arrayOf(shape({path: isString}))}), 'The plan').files.map(file => file.path)
+  const twoCommits = files(run(['--event', 'push', '--before', before]).stdout)
+  const changed = spawnSync('git', ['diff', '--name-only', before, 'HEAD'], {cwd: root, encoding: 'utf8'})
+    .stdout.split('\n')
+    .filter(Boolean)
+  assert.deepEqual(twoCommits.toSorted(), changed.toSorted())
+  const zeros = parseJson(run(['--event', 'push', '--before', '0'.repeat(40)]).stdout, shape({full: arrayOf(isString)}), 'The plan')
+  assert.equal(zeros.full.length > 0, true)
 })

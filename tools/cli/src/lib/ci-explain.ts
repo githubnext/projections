@@ -48,7 +48,12 @@ const changedFacts: Record<'coverage' | 'mutants', string> = {
   mutants: 'changes a file a cargo-mutants configuration examines',
 }
 
-export function planContext(plan: CiPlan, rules: CiRules, facts: RepoFacts, read: Context['read'] = () => undefined): Context {
+export function planContext(
+  plan: CiPlan,
+  rules: CiRules,
+  facts: RepoFacts,
+  {read, guarded}: Partial<Pick<Context, 'read' | 'guarded'>> = {},
+): Context {
   return {
     rules,
     groups: resolveGroups(rules, facts),
@@ -59,7 +64,8 @@ export function planContext(plan: CiPlan, rules: CiRules, facts: RepoFacts, read
     touched: new Set(plan.changed),
     reached: new Map([...plan.changed.map(unit => [unit, unit] as const), ...Object.entries(plan.dependants)]),
     codePaths: plan.files.filter(file => file.class === 'code').map(file => file.path),
-    read,
+    read: read ?? (() => undefined),
+    guarded: guarded ?? (() => false),
   }
 }
 
@@ -68,6 +74,10 @@ export function trace(when: When, context: Context, plan: CiPlan): Trace {
   if (when === 'always') return leaf('always')
   if (when === 'never') return leaf('never: full runs only')
   if (when === 'docsOnly') return leaf('every changed file is documentation')
+  if (when === 'osGuarded') {
+    const hits = context.codePaths.filter(path => context.guarded(path))
+    return leaf(hits.length ? `edits code guarded for one OS: ${few(hits)}` : 'edits code guarded for one OS')
+  }
   if ('any' in when) return {holds: holds(when, context), text: 'any of', children: when.any.map(item => trace(item, context, plan))}
   if ('not' in when) return {holds: holds(when, context), text: 'not', children: [trace(when.not, context, plan)]}
   if ('if' in when) {
@@ -117,8 +127,8 @@ function decided(plan: CiPlan, rules: CiRules, job: string, entry?: string): str
   return undefined
 }
 
-export function explain(plan: CiPlan, rules: CiRules, facts: RepoFacts, read?: Context['read']): Explanation {
-  const context = planContext(plan, rules, facts, read)
+export function explain(plan: CiPlan, rules: CiRules, facts: RepoFacts, access?: Partial<Pick<Context, 'read' | 'guarded'>>): Explanation {
+  const context = planContext(plan, rules, facts, access)
   const full = plan.full.length ? [`Everything runs: ${plan.full.join('; ')}`] : undefined
   // A job limited to other events never runs for this one, full run or not, whatever its `when`.
   const traced = (job: string, when: When, entry?: string) => {

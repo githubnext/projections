@@ -44,7 +44,7 @@
       "class": "lockfile"
     },
     {
-      "description": "CI itself (its workflows and actions, these rules, the planner and the scripts the browser jobs run), a toolchain or a root manifest: run everything",
+      "description": "CI itself (its workflows and actions, these rules, the planner, the scripts the jobs run and what they import), a toolchain or a root manifest: run everything",
       "paths": [
         ".github/workflows/**",
         ".github/actions/**",
@@ -58,7 +58,8 @@
         ".cargo/**",
         ".config/nextest.toml",
         "tools/cli/src/ci.ts",
-        "tools/cli/src/lib/ci-*.ts",
+        "tools/cli/src/lib/**",
+        "tools/cli/src/constants.ts",
         "tools/cli/src/commands/work/ci.ts",
         "tools/scripts/ci-*.mjs",
         "tools/scripts/install-browsers.sh",
@@ -162,7 +163,7 @@
       }
     },
     "platform-dependent": {
-      "description": "Code whose behaviour depends on the operating system: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the SDK's processes, tools and paths, packaging, the GitHub Action and VS Code extension, and changed OS-conditional code",
+      "description": "Code whose behaviour depends on the operating system: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the SDK's processes, tools and paths, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
       "when": {
         "any": [
           {
@@ -181,7 +182,17 @@
               "packages/cli/scripts/**",
               "**/action.yml",
               "packages/integrations/github-action/**",
-              "packages/integrations/vscode/**"
+              "packages/integrations/vscode/**",
+              "**/windows.rs",
+              "**/windows/**",
+              "**/*_windows.*",
+              "packages/cli/tests/environment.rs",
+              "packages/cli/tests/execution.rs",
+              "packages/cli/tests/generated.rs",
+              "**/*_linux*.go",
+              "**/*_darwin*.go",
+              "**/*_bsd*.go",
+              "**/*_unix*.go"
             ]
           },
           {
@@ -189,7 +200,8 @@
               "\\bcfg(?:_attr)?!?\\([^)]*?(?<![\\w\"-])(?:windows|unix)(?![\\w\"-])|\\btarget_(?:os|family)\\b\\s*=",
               "\\b(?:process\\.platform|path\\.win32|os\\.EOL|runtime\\.GOOS|sys\\.platform|RuntimeInformation\\.IsOSPlatform|OperatingSystem\\.Is(?:Windows|Linux|MacOS))\\b|\\b(?:os\\.platform|platform\\.system)\\(\\)|^[ +-]?//go:build\\b"
             ]
-          }
+          },
+          "osGuarded"
         ]
       }
     },

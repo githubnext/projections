@@ -27,6 +27,8 @@ export interface Trigger {
   event: string
   labels: readonly string[]
   draft: boolean
+  /** Why everything runs, from outside the change. */
+  reasons: readonly string[]
 }
 
 /** Why each full file runs everything: its rule, with the files it matched. */
@@ -49,12 +51,18 @@ function platformReasons(rules: CiRules, labels: readonly string[], state: Conte
 }
 
 /** The plan's mode and why everything and the platforms run. `base` is the change on its own, not a full run. */
-export function runOf(rules: CiRules, files: readonly ClassifiedFile[], base: Context, {event, labels, draft}: Trigger): Run {
+export function runOf(
+  rules: CiRules,
+  files: readonly ClassifiedFile[],
+  base: Context,
+  {event, labels, draft, reasons: given}: Trigger,
+): Run {
   const fullLabels = labels.filter(label => rules.full.labels.includes(label))
   if (draft && event === 'pull_request' && !fullLabels.length) return {mode: 'draft', full: [], docsOnly: base.docsOnly, platforms: []}
   const smoke = rules.smoke.events.includes(event)
   const smokeFull = smoke && holds(rules.smoke.full.when, base) ? [rules.smoke.full.description] : []
   const full = [
+    ...given,
     ...(rules.full.events.includes(event) ? [`a ${event} run`] : []),
     ...fullLabels.map(label => `the ${label} label`),
     ...(smoke ? smokeFull : fullFiles(files)),

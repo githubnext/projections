@@ -13,7 +13,6 @@ import {lockfileReach} from './ci-lockfiles.ts'
 import type {CiRules} from './ci-rules.schema.ts'
 import {ownerOf} from './packages.ts'
 import {matches} from './repo.ts'
-import {regionContext} from '../constants.ts'
 
 export type FileClass = 'full' | 'docs' | 'checks' | 'code'
 
@@ -32,28 +31,8 @@ export interface ClassifiedFile {
 export interface Contents {
   before: (path: string) => string | undefined
   after: (path: string) => string | undefined
-  /** The file's change as Git's hunks (`git diff -U3`), when Git can give it. */
+  /** The file's change as Git's `-U0` hunks, which say which lines changed; without it, one region is compared. */
   diff?: (path: string) => string | undefined
-}
-
-/**
- * The part of a changed file a change touched, without Git's hunks: from its first changed line to its last, with three
- * lines around; the whole file when it's new or deleted, or there is no earlier version to compare.
- */
-export function changedRegion(before: string | undefined, after: string | undefined): string | undefined {
-  if (before === undefined || after === undefined) return after ?? before
-  const [old, now] = [before.split('\n'), after.split('\n')]
-  let start = 0
-  while (start < old.length && start < now.length && old[start] === now[start]) start++
-  let end = 0
-  while (end < old.length - start && end < now.length - start && old[old.length - 1 - end] === now[now.length - 1 - end]) end++
-  const around = (lines: string[]) => lines.slice(Math.max(0, start - regionContext), lines.length - Math.max(0, end - regionContext))
-  return [...around(old), ...around(now)].join('\n')
-}
-
-/** The part of a changed file a change touched: Git's hunks when known, else `changedRegion`. */
-export function changedPart(contents: Contents | undefined, path: string): string | undefined {
-  return contents?.diff?.(path) ?? changedRegion(contents?.before(path), contents?.after(path))
 }
 
 export const UNOWNED = 'No file rule matches it, and no workspace or crate contains or reads it: run everything, to be safe'

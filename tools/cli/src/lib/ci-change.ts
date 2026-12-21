@@ -14,13 +14,10 @@ export interface ChangeSince {
   contents: Contents
 }
 
-/** Git's diff output, or undefined when it failed or found no change. */
-export const hunks = (output: string | undefined) => (output === '' ? undefined : output)
-
-/** A file's contents at `commit` (before) and in the working tree (after), and its change as Git's hunks. */
+/** A file's contents at `commit` (before) and in the working tree (after). */
 export function contentsSince(root: string, commit: string): Contents {
   return {
-    diff: path => hunks(git(root, ['diff', '-U3', '--no-color', commit, '--', path])),
+    diff: path => git(root, ['diff', '-U0', '--no-color', commit, '--', path]),
     before: path => git(root, ['show', `${commit}:${path}`]),
     after: path => {
       try {
@@ -37,4 +34,25 @@ export function changeSince(root: string, base: string): ChangeSince {
   if (commit === undefined) throw new Error(`No merge base with ${base}; fetch it, or pass --base`)
   const paths = changedFiles(root, {ref: base, commit, reason: '--base'}).map(change => change.path)
   return {base, commit, paths, contents: contentsSince(root, commit)}
+}
+
+/** A Git object ID: 40 hexadecimal digits (SHA-1) or 64 (SHA-256). */
+const objectId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
+
+/**
+ * What a push is compared with (decision 0050): the commit the branch was at before it (`github.event.before`), however
+ * many commits the push holds, or, when there's none to compare with (a new branch's all-zero ID, a force-push, a
+ * commit Git doesn't have), a reason to run everything.
+ */
+export function pushBase(before: string, forced: boolean, known: (commit: string) => boolean): {since: string} | {full: string} {
+  if (forced) return {full: 'a force-push: no earlier commit of the branch to compare it with'}
+  if (!objectId.test(before) || /^0+$/u.test(before)) return {full: 'a push with no earlier commit to compare it with (a new branch)'}
+  if (!known(before)) return {full: `a push whose earlier commit ${before} couldn't be fetched`}
+  return {since: before}
+}
+
+/** The files committed between `commit` and HEAD, compared directly (no merge base), and their contents before and after. */
+export function changeBetween(root: string, commit: string): ChangeSince {
+  const paths = (changedFiles(root, {ref: commit, commit, reason: '--before'}, 'HEAD') ?? []).map(change => change.path)
+  return {base: commit, commit, paths, contents: contentsSince(root, commit)}
 }

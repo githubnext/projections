@@ -15,8 +15,13 @@ pub struct Options {
     pub exclude: Vec<String>,
     /// `inputs.renderedManifestsPath`: the one committed file of rendered manifests to read instead of `paths`.
     pub rendered_manifests_path: Option<String>,
-    /// `inputs.namespace`: the namespace of the objects that name none.
+    /// `inputs.namespace`: the namespace of the objects that name none; else `inputs.helm.namespace`, as Helm installs
+    /// what names no namespace into the release's.
     pub namespace: Option<String>,
+    /// `inputs.helm`: the chart to render with the user's `helm` (`{chart, values?, releaseName?, namespace?,
+    /// helmPath?}`), as [`projections_extractor_kubernetes_rendering::helm_template`] reads it. With it, `paths` is
+    /// read only when it is given too.
+    pub helm: Option<Value>,
 }
 
 /// The input the namespace of objects that name none is.
@@ -32,11 +37,19 @@ pub(crate) fn check_namespace(namespace: &str) -> Result<()> {
 pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     let given = |name: &str| inputs.get(name).filter(|value| !value.is_null());
-    let namespace = given("namespace").map(|value| text(value, NAMESPACE)).transpose()?;
+    let helm = given("helm");
+    let namespace = match (
+        given("namespace"),
+        helm.and_then(|helm| helm.get("namespace")).filter(|value| !value.is_null()),
+    ) {
+        (Some(value), _) => Some(text(value, NAMESPACE)?),
+        (None, Some(value)) => Some(text(value, "inputs.helm.namespace")?),
+        (None, None) => None,
+    };
     if let Some(path) = given("renderedManifestsPath") {
         ensure!(
-            given("paths").is_none() && given("exclude").is_none(),
-            "inputs.renderedManifestsPath names the one file to read, so inputs.paths and inputs.exclude don't apply"
+            given("paths").is_none() && given("exclude").is_none() && helm.is_none(),
+            "inputs.renderedManifestsPath names the one file to read, so inputs.paths, inputs.exclude and inputs.helm don't apply"
         );
         return Ok(Options {
             rendered_manifests_path: Some(text(path, "inputs.renderedManifestsPath")?.to_owned()),
@@ -55,5 +68,6 @@ pub fn options(definition: &Value) -> Result<Options> {
         exclude: exclude.unwrap_or_default(),
         rendered_manifests_path: None,
         namespace: namespace.map(str::to_owned),
+        helm: helm.cloned(),
     })
 }

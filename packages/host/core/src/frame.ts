@@ -16,7 +16,7 @@ import {
 import {HeightRequests, MessageGate} from './frame/admission.js'
 import {ProgressFlow} from './frame/progress-flow.js'
 import {initMessage, marksFor, replay, selectMessage} from './frame/replay.js'
-import {fillStyle, frameElement, frameUrl, nonce, observeFrameSize, observeViewport, viewportOf} from './frame/element.js'
+import {fillStyle, frameChannel, frameElement, frameUrl, observeFrameSize, observeViewport, viewportOf} from './frame/element.js'
 import {environmentOf, keptEnvironment, outgoing, selectableChange, unselectable} from './frame/environment.js'
 import {FrameLifecycle} from './frame/lifecycle.js'
 import {OpenedDocument} from './frame/opened.js'
@@ -55,7 +55,8 @@ const noop = () => undefined
  *   permissions-policy features, no referrer and an accessible name (`aria-label`, not a
  *   `title`, which browsers show as a tooltip). Its
  *   bundle must be served with the renderer content security policy.
- * - Each frame has a fresh channel nonce, passed in the URL fragment.
+ * - Each frame has a fresh channel nonce, passed in the URL fragment, unless
+ *   its host gives it one (`channel`) for frames it shows one at a time.
  *   Messages are accepted only from this frame's window, from an opaque
  *   origin, on this channel, within the size and rate bounds, and only if
  *   they validate strictly. Everything else is dropped.
@@ -110,7 +111,7 @@ export class RendererFrame {
     this.fill = options.fill ?? false
     this.builtinDocuments = options.builtinDocuments
     this.heights = new HeightRequests(this.view)
-    this.channel = nonce(this.view)
+    this.channel = frameChannel(options.channel, this.view)
     this.flow = new ProgressFlow(this.view, options.acknowledgementTimeoutMs ?? progressAcknowledgementMs, progress =>
       this.send({type: 'progress', ...progress}),
     )

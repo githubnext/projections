@@ -249,22 +249,38 @@ test('rejects invalid input', async () => {
 test('a cancelled check fails only its own caller: others keep their check, and a success is shared with later callers', async () => {
   const {cachedChecks} = await import('../dist/rules.js')
   const starts = []
+  let mineStarted
+  const mineRunning = new Promise(resolve => {
+    mineStarted = resolve
+  })
+  let sharedStarted
+  const sharedRunning = new Promise(resolve => {
+    sharedStarted = resolve
+  })
+  let finishChecks
+  const checksFinished = new Promise(resolve => {
+    finishChecks = resolve
+  })
   const check = cachedChecks(
     (rules, options) =>
       new Promise((resolve, reject) => {
         starts.push(options.signal)
-        options.signal?.addEventListener('abort', () => reject(new ComparatorRuntimeError('cancelled', 'cancelled')))
-        setTimeout(() => resolve({digest: 'sha256:d', canonical: '', warnings: []}), 50)
+        if (options.signal) {
+          options.signal.addEventListener('abort', () => reject(new ComparatorRuntimeError('cancelled', 'cancelled')), {once: true})
+          mineStarted()
+        } else {
+          sharedStarted()
+        }
+        checksFinished.then(() => resolve({digest: 'sha256:d', canonical: '', warnings: []}))
       }),
   )
   const rules = new TextEncoder().encode('rules: []')
   const controller = new AbortController()
   const mine = check(rules, {signal: controller.signal})
   const shared = check(rules)
-  await new Promise(resolve => {
-    setTimeout(resolve, 10)
-  })
+  await Promise.all([mineRunning, sharedRunning])
   controller.abort()
+  finishChecks()
   await rejects(mine, 'cancelled')
   assert.equal((await shared).digest, 'sha256:d')
   // A settled success is shared, even with a caller that has a signal, without checking again.
@@ -272,6 +288,70 @@ test('a cancelled check fails only its own caller: others keep their check, and 
   assert.equal(starts.length, 2)
   // An already-aborted caller gets no result, cached or not.
   await rejects(check(rules, {signal: AbortSignal.abort()}), 'cancelled')
+})
+
+test('a signal aborted while hashing rules rejects without starting a check or returning a cached result', async () => {
+  const {cachedChecks} = await import('../dist/rules.js')
+  const originalDigest = crypto.subtle.digest.bind(crypto.subtle)
+  let releaseDigest = () => undefined
+  const pauseDigest = () => {
+    const pending = new Promise(resolve => {
+      releaseDigest = resolve
+    })
+    crypto.subtle.digest = async (...args) => {
+      await pending
+      return originalDigest(...args)
+    }
+  }
+  const rules = new TextEncoder().encode('rules: []')
+  let starts = 0
+  const check = cachedChecks(async () => {
+    starts += 1
+    return {digest: 'sha256:d', canonical: '', warnings: []}
+  })
+  try {
+    pauseDigest()
+    const uncachedController = new AbortController()
+    const uncached = check(rules, {signal: uncachedController.signal})
+    let rejectedBeforeDigest = false
+    const observed = uncached.catch(() => {
+      rejectedBeforeDigest = true
+    })
+    uncachedController.abort(new Error('timed out while hashing'))
+    await new Promise(resolve => {
+      setImmediate(resolve)
+    })
+    releaseDigest()
+    await observed
+    await rejects(uncached, 'cancelled', /^the comparator run was cancelled: timed out while hashing$/u)
+    assert.equal(rejectedBeforeDigest, true)
+    assert.equal(starts, 0)
+
+    // Populate the cache normally, then abort another caller while hashing the same rules.
+    crypto.subtle.digest = originalDigest
+    assert.equal((await check(rules)).digest, 'sha256:d')
+    assert.equal(starts, 1)
+
+    pauseDigest()
+    const cachedController = new AbortController()
+    const cached = check(rules, {signal: cachedController.signal})
+    let cachedRejectedBeforeDigest = false
+    const observedCached = cached.catch(() => {
+      cachedRejectedBeforeDigest = true
+    })
+    cachedController.abort()
+    await new Promise(resolve => {
+      setImmediate(resolve)
+    })
+    releaseDigest()
+    await observedCached
+    await rejects(cached, 'cancelled')
+    assert.equal(cachedRejectedBeforeDigest, true)
+    assert.equal(starts, 1)
+  } finally {
+    releaseDigest()
+    crypto.subtle.digest = originalDigest
+  }
 })
 
 test("a worker's reply is checked: a code it can't fail with, or no message, is a worker failure", async () => {

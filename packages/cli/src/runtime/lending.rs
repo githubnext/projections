@@ -134,27 +134,38 @@ impl Lent {
     /// at the same path, which lending just made: each `@scope` directory's one level deeper. Returns the workspace
     /// packages it linked to the copy's source, `(name, path)`, and whether it linked a `.bin`.
     fn fill(&mut self, relative: &str, entries: Vec<Entry>, directory: &Path) -> (Vec<(String, String)>, bool) {
-        let mut linked = Vec::new();
+        let (mut linked, mut missed) = (Vec::new(), Vec::new());
         for entry in entries {
             if let Some((scope, _)) = entry.name.split_once('/')
                 && fs::symlink_metadata(directory.join(scope)).is_err()
                 && let Err(error) = fs::create_dir(directory.join(scope))
             {
                 self.failed.push(format!("{relative}/{scope} ({error})"));
+                missed.push(entry);
                 continue;
             }
             match link_entry(&entry.target, &directory.join(&entry.name)) {
                 Ok(()) => linked.push(entry),
-                Err(error) => self.failed.push(format!("{relative}/{} ({error})", entry.name)),
+                Err(error) => {
+                    self.failed.push(format!("{relative}/{} ({error})", entry.name));
+                    missed.push(entry);
+                }
             }
         }
-        self.linked(linked)
+        self.linked(linked, missed)
     }
 
     /// Notes the workspace packages among `linked`, the entries linked: those the copy doesn't hold, which load the
-    /// working tree's source. Returns those linked to the copy's source, `(name, path)`, and whether a `.bin` was.
-    fn linked(&mut self, linked: Vec<Entry>) -> (Vec<(String, String)>, bool) {
+    /// working tree's source. Returns those linked to the copy's source, `(name, path)`, with those among `missed`, the
+    /// entries that couldn't be linked or that the commit's own stand in for, which an installed package in the working
+    /// tree's `node_modules` may still import from there; and whether a `.bin` was linked.
+    fn linked(&mut self, linked: Vec<Entry>, missed: Vec<Entry>) -> (Vec<(String, String)>, bool) {
         let (mut remapped, mut bin) = (Vec::new(), false);
+        for entry in missed {
+            if let Some(Workspace::Held(path) | Workspace::Unheld(path)) = entry.workspace {
+                remapped.push((entry.name, path));
+            }
+        }
         for entry in linked {
             bin |= entry.name == ".bin";
             match entry.workspace {

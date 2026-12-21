@@ -59,7 +59,9 @@ pub(super) fn ignored(
             let entry = entry.with_context(unreadable)?;
             let name = entry.file_name();
             if modules(&directory, &name, &entry.path()) {
-                if !holds_tracked {
+                // Another repository checked out there (whatever holds a `.git`) isn't packages a run left.
+                let nested = fs::symlink_metadata(entry.path().join(".git")).is_ok();
+                if !holds_tracked && !nested {
                     let slashed = super::super::slashed(&relative);
                     match kept(&slashed, &entry.path()) {
                         Some(lockfile) => keeping.push((super::super::slashed(&relative.join(&name)), lockfile)),

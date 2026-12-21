@@ -29,9 +29,10 @@ impl Lent {
                 }
             }
         }
-        let mut linked = Vec::new();
+        let (mut linked, mut missed) = (Vec::new(), beside.shadowed_entries);
         for (entry, link) in beside.links {
             if entry.name.split_once('/').is_some_and(|(scope, _)| unmade.contains(scope)) {
+                missed.push(entry);
                 continue;
             }
             let at = link
@@ -45,15 +46,15 @@ impl Lent {
                     }
                     linked.push(entry);
                 }
-                Err(error) => self.failed.push(format!("{relative}/{} ({error})", entry.name)),
+                Err(error) => {
+                    self.failed.push(format!("{relative}/{} ({error})", entry.name));
+                    missed.push(entry);
+                }
             }
         }
         self.beside.push(relative.to_owned());
         self.shadowed.extend(beside.shadowed);
-        // Not linked, but the working tree's installed packages may import them as the working tree has them.
-        let (mut remapped, bin) = self.linked(linked);
-        remapped.extend(beside.shadowed_workspaces);
-        (remapped, bin)
+        self.linked(linked, missed)
     }
 }
 
@@ -104,9 +105,8 @@ pub(super) struct Beside {
     scopes: BTreeMap<String, Made>,
     links: Vec<(Entry, Option<Linked>)>,
     shadowed: Vec<String>,
-    /// The workspace packages among the entries the commit's own stand in for, `(name, path)`: an installed package in
-    /// the working tree's `node_modules` may still import the working tree's.
-    shadowed_workspaces: Vec<(String, String)>,
+    /// The entries the commit's own stand in for, which aren't linked.
+    shadowed_entries: Vec<Entry>,
 }
 
 impl Beside {
@@ -118,7 +118,7 @@ impl Beside {
             scopes: BTreeMap::new(),
             links: Vec::new(),
             shadowed: Vec::new(),
-            shadowed_workspaces: Vec::new(),
+            shadowed_entries: Vec::new(),
         };
         for entry in entries {
             let at = directory.join(&entry.name);
@@ -154,9 +154,7 @@ impl Beside {
     /// Notes that the commit's own `entry`, `relative` to the repository, stands in for the working tree's.
     fn shadow(&mut self, relative: &str, entry: Entry) {
         self.shadowed.push(format!("{relative}/{}", entry.name));
-        if let Some(Workspace::Held(path) | Workspace::Unheld(path)) = entry.workspace {
-            self.shadowed_workspaces.push((entry.name, path));
-        }
+        self.shadowed_entries.push(entry);
     }
 
     /// What it records, before anything is made.

@@ -647,6 +647,9 @@ fn discovery_leaves_nested_repositories_and_tracked_directories_spelled_another_
         fs::create_dir_all(copy.path().join(nested).join("node_modules/dep")).unwrap();
     }
     fs::write(copy.path().join("vendor/sub/.git"), "gitdir: ../../.git/modules/sub").unwrap();
+    // A checkout that is itself an ignored directory's node_modules, with work of its own.
+    fs::create_dir_all(copy.path().join("dist/node_modules/.git")).unwrap();
+    fs::write(copy.path().join("dist/node_modules/work.js"), "").unwrap();
     fs::create_dir_all(copy.path().join("tools/checkout/.git")).unwrap();
     // The revision tracks app/node_modules/vendor.js; the file system spells its directory App.
     fs::create_dir_all(copy.path().join("App/node_modules")).unwrap();
@@ -659,6 +662,7 @@ fn discovery_leaves_nested_repositories_and_tracked_directories_spelled_another_
     retained::settle(copy.path(), &files, &records, |_, _| false).unwrap();
     assert!(copy.path().join("vendor/sub/node_modules/dep").is_dir());
     assert!(copy.path().join("tools/checkout/node_modules/dep").is_dir());
+    assert!(copy.path().join("dist/node_modules/work.js").is_file());
     assert_eq!(copy.path().join("App/node_modules/vendor.js").is_file(), insensitive);
 }
 
@@ -677,4 +681,21 @@ fn a_workspace_package_the_commit_vendors_still_counts_as_linked_source() {
     assert!(!fs::symlink_metadata(copy.path().join("node_modules/model")).unwrap().is_symlink());
     // No lockfile says whether an installed package imports it, so one may.
     assert_eq!(lent.linked_source(|_| false), ["model → packages/model"]);
+}
+
+/// A workspace package whose link couldn't be made still counts as linked source: an installed package in the working
+/// tree's `node_modules` may import it from there.
+#[test]
+fn a_workspace_package_that_could_not_be_linked_still_counts_as_linked_source() {
+    let (repository, modules, copy, files) = partly_tracked();
+    let root = fs::canonicalize(repository.path()).unwrap();
+    fs::create_dir_all(root.join("packages/model")).unwrap();
+    symlink("../../packages/model", modules.join("@scope/model")).unwrap();
+    // The scope directory the commit tracks can't be written.
+    let scope = copy.path().join("node_modules/@scope");
+    fs::set_permissions(&scope, fs::Permissions::from_mode(0o500)).unwrap();
+    let lent = lend(repository.path(), copy.path(), &files, None).unwrap();
+    fs::set_permissions(&scope, fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(fs::symlink_metadata(scope.join("model")).is_err());
+    assert_eq!(lent.linked_source(|_| false), ["@scope/model → packages/model"]);
 }

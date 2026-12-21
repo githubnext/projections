@@ -98,7 +98,7 @@ impl<'c> Workflow<'c> {
     /// YAML and duplicate keys fail.
     pub fn read(&mut self, path: &str) -> Result<()> {
         let cx = self.cx;
-        self.path = path.to_owned();
+        self.path = options::workflow_path(path)?.to_owned();
         self.metadata.insert("source".to_owned(), json!(SOURCE));
         self.metadata.insert("workflow".to_owned(), json!(self.path));
         self.metadata.insert("limitations".to_owned(), json!([LIMITATION]));

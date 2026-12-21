@@ -3,7 +3,7 @@
 //! the example the README's "Extending" section shows.
 
 use projections_extractor_sdk::{repository_files, testing};
-use projections_extractor_swift_api::{Pipeline, STAGE_DECLARATIONS, Stage, declared_name, defaults, extract, retain_symbols};
+use projections_extractor_swift_api::{Options, Pipeline, STAGE_DECLARATIONS, Stage, declared_name, defaults, extract, retain_symbols};
 use serde_json::{Map, Value, json};
 use std::fs;
 use std::path::Path;
@@ -20,8 +20,8 @@ fn underscored() -> Stage {
 }
 
 /// The convention on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().before(STAGE_DECLARATIONS, [underscored()])
+fn compose(options: &Options) -> Pipeline {
+    defaults(options).before(STAGE_DECLARATIONS, [underscored()])
 }
 
 /// The `Ledger` module's symbol graph from the compatibility fixture, with a public `Ledger._debugDump()` method beside
@@ -64,14 +64,14 @@ fn graph() -> Value {
 }
 
 /// The extraction `pipeline` make of the graphs.
-fn extraction(pipeline: Pipeline) -> Value {
+fn extraction(compose: impl FnOnce(&Options) -> Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     let root = root.path().canonicalize().unwrap();
     fs::create_dir_all(root.join("graphs")).unwrap();
     fs::write(root.join("graphs/Ledger.symbols.json"), graph().to_string()).unwrap();
     let definition = json!({"id": "api", "extractor": "swift-public-api", "inputs": {"symbolGraphPath": "graphs"}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, compose)).unwrap()
 }
 
 /// The items of `kind` by ID.
@@ -86,8 +86,8 @@ fn items(extraction: &Value, kind: &str) -> Map<String, Value> {
 
 #[test]
 fn a_teams_api_convention_composes_on_the_default() {
-    let built_in = extraction(defaults());
-    let extended = extraction(compose());
+    let built_in = extraction(defaults);
+    let extended = extraction(compose);
 
     // The built-in shows the underscored method; the convention leaves it out, and what refers to it.
     let (entities, relationships) = (items(&built_in, "entities"), items(&built_in, "relationships"));
@@ -108,7 +108,9 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "api", "extractor": "swift-public-api", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, defaults().after("symbols", [underscored()])).unwrap_err().to_string();
+    let error = extract(&cx, |options| defaults(options).after("symbols", [underscored()]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage after `symbols`") && error.contains("swift-public-api/graphs, swift-public-api/declarations"),
         "{error}"
@@ -120,15 +122,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "api", "extractor": "swift-public-api", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(
-        &cx,
-        defaults()
+    let error = extract(&cx, |options| {
+        defaults(options)
             .before(
                 "swift-public-api/graphs",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("symbols", [underscored()]),
-    )
+            .after("symbols", [underscored()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage after `symbols`, which it doesn't have"), "{error}");
@@ -136,17 +137,17 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
-    let composition = || {
-        defaults()
+    let composition = |options: &Options| {
+        defaults(options)
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
-    let checked = format!("{:#}", composition().check().unwrap_err());
+    let checked = format!("{:#}", composition(&Options::default()).check().unwrap_err());
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "api", "extractor": "swift-public-api", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, composition()).unwrap_err().to_string();
+    let error = extract(&cx, composition).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
@@ -154,7 +155,7 @@ fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
 }
 
 /// The extraction of `graphs` (file name and graph) with `pipeline`.
-fn extraction_of(graphs: &[(&str, Value)], pipeline: Pipeline) -> Value {
+fn extraction_of(graphs: &[(&str, Value)], compose: impl FnOnce(&Options) -> Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     let root = root.path().canonicalize().unwrap();
     fs::create_dir_all(root.join("graphs")).unwrap();
@@ -163,7 +164,7 @@ fn extraction_of(graphs: &[(&str, Value)], pipeline: Pipeline) -> Value {
     }
     let definition = json!({"id": "api", "extractor": "swift-public-api", "inputs": {"symbolGraphPath": "graphs"}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, compose)).unwrap()
 }
 
 /// A fixture's symbol graph, by its path under the swift-public-api fixtures.
@@ -187,8 +188,8 @@ fn a_convention_reads_the_declared_name_not_the_qualified_title() {
     alias["pathComponents"] = json!(["Box", "_Storage"]);
     alias["names"]["title"] = json!("Box._Storage");
     let graphs = [("Repro.symbols.json", graph)];
-    let built_in = extraction_of(&graphs, defaults());
-    let extended = extraction_of(&graphs, compose());
+    let built_in = extraction_of(&graphs, defaults);
+    let extended = extraction_of(&graphs, compose);
     assert!(items(&built_in, "entities").keys().any(|id| id.contains("_Storage")));
     assert!(!items(&extended, "entities").keys().any(|id| id.contains("_Storage")));
 }
@@ -209,9 +210,9 @@ fn leaving_a_requirement_out_leaves_out_its_default_implementation() {
         retain_symbols(&mut database.graphs, |symbol| symbol["identifier"]["precise"] != REQUIREMENT);
         Ok(())
     });
-    let built_in = items(&extraction_of(&graphs, defaults()), "entities");
+    let built_in = items(&extraction_of(&graphs, defaults), "entities");
     let extended = items(
-        &extraction_of(&graphs, defaults().before(STAGE_DECLARATIONS, [requirement])),
+        &extraction_of(&graphs, |options| defaults(options).before(STAGE_DECLARATIONS, [requirement])),
         "entities",
     );
     assert!(built_in.contains_key("swift:Ledger.Account.post(_:)"), "{:?}", built_in.keys());

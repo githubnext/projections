@@ -1,11 +1,12 @@
 //! The agent tools (`projections_cli::tools`) against fixture repositories,
 //! through the Inspector service as `serve --stdio` and `mcp` call them.
 
+mod support;
+
 use std::{fs, path::Path, process::Command};
 
 use projections_cli::{
     explore,
-    runtime::Runner,
     service::{InspectorOptions, Service},
     tools::{self, Host, Outcome},
 };
@@ -106,7 +107,7 @@ async fn service(root: &Path, trust: bool, explore_session: bool) -> Service {
     let viewer = root.join("../viewer");
     assets(&viewer);
     let root = fs::canonicalize(root).unwrap();
-    let candidates = explore::candidates(&Runner::new(root.clone(), false), &root).unwrap();
+    let candidates = explore::candidates(&crate::support::runner(root.clone(), false), &root).unwrap();
     Service::new(InspectorOptions {
         repo: root,
         trust,
@@ -118,7 +119,7 @@ async fn service(root: &Path, trust: bool, explore_session: bool) -> Service {
         executable: Some(env!("CARGO_BIN_EXE_projections").into()),
         explore: explore_session.then(|| candidates.clone()),
         candidates,
-        execution: Default::default(),
+        execution: crate::support::policy(),
     })
     .await
     .unwrap()
@@ -156,7 +157,7 @@ fn explore_fails_with_why_when_the_definitions_cant_be_read() {
     fs::write(root.join("schema.prisma"), "model User {\n  id Int @id\n}\n").unwrap();
     git(&root, &["add", "."]);
     git(&root, &["commit", "--quiet", "-m", "Start"]);
-    let error = explore::candidates(&Runner::new(root.clone(), false), &root).unwrap_err();
+    let error = explore::candidates(&crate::support::runner(root.clone(), false), &root).unwrap_err();
     let message = format!("{error:#}");
     assert!(message.contains("can't tell which candidates are adopted"), "{message}");
     assert!(message.contains("regular directory"), "{message}");
@@ -167,7 +168,7 @@ fn explore_fails_with_why_when_the_definitions_cant_be_read() {
     std::os::unix::fs::symlink("schema.json", root.join(".projections/schema.json")).unwrap();
     git(&root, &["add", "-A"]);
     git(&root, &["commit", "--quiet", "-m", "Loop"]);
-    let error = explore::candidates(&Runner::new(root.clone(), false), &root).unwrap_err();
+    let error = explore::candidates(&crate::support::runner(root.clone(), false), &root).unwrap_err();
     assert!(
         format!("{error:#}").contains("can't tell which candidates are adopted"),
         "{error:#}"

@@ -61,7 +61,8 @@ Each stage has a factory that makes it: `manifest(module)`, `requirements()` and
 `graph()`. `defaults(options)` builds the pipeline from them, giving a stage its
 part of `Options`, the module's directory (`module`), which
 `options(definition)` reads once from the definition's inputs; no stage reads
-the inputs while it runs.
+the inputs while it runs. The manifest stage checks and normalizes the directory
+as `inputs.module`'s is.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

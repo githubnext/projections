@@ -106,7 +106,7 @@ fn native_dotnet_host_and_design_time_conventions() {
         )
         .unwrap();
     }
-    let runner = Runner::new(root.to_owned(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.to_owned(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
     let mut values = std::collections::BTreeMap::from([("NUGET_PACKAGES".to_owned(), packages.to_string_lossy().into_owned())]);
     for name in ["HOME", "TMPDIR", "DOTNET_ROOT", "DOTNET_ROLL_FORWARD"] {
         if let Ok(value) = std::env::var(name) {
@@ -429,7 +429,7 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
             .any(|name| name.starts_with("microsoft.codeanalysis") || name.starts_with("microsoft.build.locator")),
         "the fixture's own packages must not include the helper's"
     );
-    let runner = Runner::new(root.to_owned(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.to_owned(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
     let mut values = std::collections::BTreeMap::from([("NUGET_PACKAGES".to_owned(), packages.to_string_lossy().into_owned())]);
     for name in ["HOME", "TMPDIR", "DOTNET_ROOT", "DOTNET_ROLL_FORWARD"] {
         if let Ok(value) = std::env::var(name) {
@@ -1061,7 +1061,7 @@ fn native_dotnet_function_pointer_overloads_keep_stable_ids() {
         }
     }
     values.insert("NUGET_PACKAGES".to_owned(), packages.display().to_string());
-    let runner = Runner::new(root.to_owned(), true)
+    let runner = crate::support::runner(root.to_owned(), true)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_variables(values);
     let d = definition(
@@ -1154,7 +1154,7 @@ fn native_dotnet_public_api_of_a_windows_only_project_on_any_operating_system() 
             values.insert(name.to_owned(), value);
         }
     }
-    let runner = Runner::new(root.to_owned(), true)
+    let runner = crate::support::runner(root.to_owned(), true)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_variables(values);
     let d = definition(
@@ -1193,7 +1193,7 @@ fn native_dotnet_api_compatibility_reproduces_apicompat_rules() {
     let fixture = fixtures("dotnet-public-api").join("compatibility");
     copy(&fixture.join("before"), root, &["bin", "obj"]);
     let packages = prime_nuget_packages(&dotnet, &scratch.0, root, &["Payments.csproj"]);
-    let runner = Runner::new(root.to_owned(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(root.to_owned(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
     let mut values = std::collections::BTreeMap::from([("NUGET_PACKAGES".to_owned(), packages.to_string_lossy().into_owned())]);
     for name in ["HOME", "TMPDIR", "DOTNET_ROOT", "DOTNET_ROLL_FORWARD"] {
         if let Ok(value) = std::env::var(name) {

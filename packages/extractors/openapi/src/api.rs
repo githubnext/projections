@@ -124,6 +124,7 @@ pub type Pipeline = pipeline::Pipeline<Apis>;
 /// ending in `*`), [`Options::extensions`], as attributes of the declarations read after it.
 pub fn extensions(patterns: Vec<String>) -> Stage {
     Stage::new(STAGE_EXTENSIONS, move |api| {
+        crate::options::check_extensions(&patterns)?;
         api.document.keep_extensions(patterns.clone());
         Ok(())
     })

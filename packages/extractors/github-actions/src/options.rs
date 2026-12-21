@@ -3,8 +3,8 @@
 
 use crate::constants::WORKFLOW_PATH;
 use anyhow::Result;
-use projections_extractor_sdk::input;
-use serde_json::Value;
+use projections_extractor_sdk::{input, text};
+use serde_json::{Value, json};
 
 /// The built-in's inputs. The default names no workflow, so it's for a composition that reads none.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -18,4 +18,11 @@ pub fn options(definition: &Value) -> Result<Options> {
     Ok(Options {
         workflow_path: input(definition, WORKFLOW_PATH, None)?.to_owned(),
     })
+}
+
+/// The workflow file `path` names, checked as `inputs.workflowPath` is: a nonempty string without NULs. The workflow
+/// stage reads it so.
+pub(crate) fn workflow_path(path: &str) -> Result<&str> {
+    text(&json!(path), &format!("inputs.{WORKFLOW_PATH}"))?;
+    Ok(path)
 }

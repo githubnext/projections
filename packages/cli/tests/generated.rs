@@ -5,6 +5,8 @@
 
 #![cfg(unix)]
 
+mod support;
+
 use projections_cli::runtime::Runner;
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
@@ -91,7 +93,7 @@ impl Repository {
     }
 
     fn runner(&self) -> Runner {
-        Runner::new(self.path().into(), true)
+        crate::support::runner(self.path().into(), true)
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_cache_base(self.cache.path())
     }
@@ -151,7 +153,7 @@ fn a_comparison_across_a_basis_change_says_which_part_moved() {
 fn check_passes_a_reworded_rerun_and_warns_about_pure_generated_values() {
     let repository = Repository::new("environmental");
     let check = |args: &[&str]| -> Value {
-        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        let output = crate::support::projections()
             .args(["check", "-p", "summaries", "--no-render", "--trust", "--json"])
             .args(args)
             .current_dir(repository.path())

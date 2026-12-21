@@ -56,7 +56,10 @@ When an extractor fails, what others read (the CI artifact, pull request
 comments, job summaries and annotations) says what failed and where: the
 extractor's own summary, and its first error's file, line and code. What a tool
 or the application said, which can quote a connection string or a value read
-from configuration, stays in the run's log, with URL credentials removed.
+from configuration, stays in the run's log, with URL credentials removed, and
+every failure says where that is: the CI job's log, or, on your own machine, a
+file only you can read in your per-user cache
+([the failure's log](../contracts/extractors.md#the-failures-log)).
 
 Learn more: [the extractor process](../contracts/extractors.md#process) and
 [container isolation](../runner/environments.md#optional-container-isolation).

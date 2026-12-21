@@ -94,7 +94,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_swift_packages::main(defaults().before(STAGE_GRAPH, [shipped]))
+    projections_extractor_swift_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
 }
 ```
 

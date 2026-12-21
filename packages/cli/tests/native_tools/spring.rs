@@ -272,7 +272,7 @@ fn native_spring_boot_context_through_gradle_and_maven() {
     let summary = summary.as_str().unwrap();
     assert!(
         summary.starts_with(
-            "spring-di couldn't start the application's context; its diagnosis, with what to do, is in the run's log. What the tool said is in the run's log"
+            "spring-di couldn't start the application's context; its diagnosis, with what to do, is in the run's log. The whole error is in "
         ) && !summary.contains("ConnectException"),
         "{summary}\n{error:#}"
     );

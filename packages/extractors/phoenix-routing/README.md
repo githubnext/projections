@@ -81,7 +81,8 @@ Each stage has a factory that makes it: `files(router)`, `evaluate()` and
 `entities_stage()`. `defaults(options)` builds the pipeline from them, giving a
 stage its part of `Options`, the router files to read (`router`), which
 `options(definition)` reads once from the definition's inputs; no stage reads
-the inputs while it runs.
+the inputs while it runs. The files stage checks each router file as
+`inputs.router`'s are checked.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

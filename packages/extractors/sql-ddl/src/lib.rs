@@ -8,7 +8,7 @@
 //!   its tokens, its comments and sqlparser's tree; a statement the parser doesn't know has no tree, and the next one
 //!   still parses.
 //! - **order** ([`Layout`]): the migrations a tool runs from a directory, in its order: Flyway, golang-migrate, dbmate,
-//!   goose, Liquibase formatted SQL, Atlas, DbUp and plain numbered files.
+//!   goose, Liquibase formatted SQL, Atlas, DbUp, Reylo Migrate (by its `reylo.lock`) and plain numbered files.
 //! - **apply** ([`apply()`]): one statement's change to the [`Schema`] so far, by [`Rules`]; `CREATE`, `ALTER` and
 //!   `DROP` of tables, views, indexes and enum types, renames, `COMMENT ON` and extensions.
 //! - **types** ([`types`]): the columns whose type the dialect doesn't have and no statement declares, a typo that

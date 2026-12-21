@@ -30,7 +30,7 @@ function drawnAs(element: Element, id: string): string {
  * part-transparent, fading in or out (`motionFadingOpacity`); the keys of those inside a picture that moves itself
  * (`ownViewChangeAttribute`); and the labels drawn and visible (`drawnLabels`).
  */
-function drawnItems(): Pick<MotionFrame, 'items' | 'fading' | 'own' | 'labels'> {
+function drawnItems(): Pick<MotionFrame, 'items' | 'fading' | 'own' | 'labels' | 'fadingLabels'> {
   const items: Record<string, [number, number, number, number]> = {}
   const fading: string[] = []
   const own: string[] = []
@@ -51,24 +51,26 @@ function drawnItems(): Pick<MotionFrame, 'items' | 'fading' | 'own' | 'labels'> 
     if (effectiveOpacity(element, cache) < motionFadingOpacity) fading.push(key)
     if (element.closest(`[${ownViewChangeAttribute}]`)) own.push(key)
   }
-  const labels = drawnLabels(top, bottom)
-  return {items, ...(fading.length ? {fading} : {}), ...(own.length ? {own} : {}), ...(Object.keys(labels).length ? {labels} : {})}
+  const labels = drawnLabels(cache)
+  return {items, ...(fading.length ? {fading} : {}), ...(own.length ? {own} : {}), ...labels}
 }
 
 /**
- * The labels drawn and visible between `top` and `bottom` on screen, CSS px (`data-projections-label`), each by its key,
- * as its box.
+ * The labels drawn and visible (`data-projections-label`), each by its key, as its box on screen, CSS px, wherever it is
+ * (a label carried out of the view and back is drawn throughout, not hidden and shown again); and the keys of those drawn
+ * part-transparent (`motionFadingOpacity`), fading out or in with their relationships.
  */
-function drawnLabels(top: number, bottom: number): Record<string, [number, number, number, number]> {
+function drawnLabels(cache: OpacityCache): Pick<MotionFrame, 'labels' | 'fadingLabels'> {
   const labels: Record<string, [number, number, number, number]> = {}
+  const fading: string[] = []
   for (const element of document.querySelectorAll('[data-projections-label]')) {
     const {x, y, width, height} = element.getBoundingClientRect()
-    if ((!width && !height) || y + height < top || y > bottom) continue
-    if (element.checkVisibility({visibilityProperty: true, opacityProperty: true})) {
-      labels[element.getAttribute('data-projections-label') ?? ''] = [x, y, width, height]
-    }
+    if ((!width && !height) || !element.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue
+    const key = element.getAttribute('data-projections-label') ?? ''
+    labels[key] = [x, y, width, height]
+    if (effectiveOpacity(element, cache) < motionFadingOpacity) fading.push(key)
   }
-  return labels
+  return {...(Object.keys(labels).length ? {labels} : {}), ...(fading.length ? {fadingLabels: fading} : {})}
 }
 
 /** Each routed link drawn now, by its key, as its path data (see `shownRoutes`). */

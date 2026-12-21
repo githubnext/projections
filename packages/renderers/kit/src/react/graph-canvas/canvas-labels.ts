@@ -87,10 +87,9 @@ function startShares(last: DrawnShares, rested: ReadonlyMap<string, number>): Re
 /**
  * The labels a move draws throughout (`MoveLabels.kept`): those placed where it lands, and those drawn as it started
  * (`starts`) that it doesn't leave out. One its first frame could place but the view didn't draw stays out, so it
- * doesn't appear for the move alone. With nothing drawn to start from (no render committed yet), all it keeps.
+ * doesn't appear for the move alone.
  */
 function keptFrom(settled: MoveLabels, starts: ReadonlyMap<string, number>): Set<string> {
-  if (!starts.size) return settled.kept
   return new Set([...settled.kept].filter(key => settled.landed.has(key) || starts.has(key)))
 }
 

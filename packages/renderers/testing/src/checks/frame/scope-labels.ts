@@ -11,19 +11,37 @@ export interface Blink {
   changes: number
 }
 
+const shown = (frame: MotionFrame | undefined, label: string) => label in (frame?.labels ?? {})
+const fadingIn = (frame: MotionFrame | undefined, label: string) => frame?.fadingLabels?.includes(label) ?? false
+
+/**
+ * Whether `label` is hidden in frames `from` to `to` of a recording having faded out before them and fading back in
+ * after: drawn again with its relationship (a route redrawn on its new course), not blinking.
+ */
+const redrawn = (frames: readonly MotionFrame[], label: string, from: number, to: number) =>
+  fadingIn(frames[from - 1], label) && fadingIn(frames[to + 1], label)
+
 /**
  * The labels a recorded view change (`frames`) shows and hides more than once (`MotionFrame.labels`): one hidden for a
  * frame or two mid-move and shown again, or shown for a few frames and hidden again. A label may appear or leave once
- * as the move brings or takes its relationships, never blink. Most changes first.
+ * as the move brings or takes its relationships, and fade out and back in as one is drawn again (`redrawn`), never
+ * blink. Most changes first.
  */
 export function blinkingLabels(frames: readonly MotionFrame[]): Blink[] {
   const keys = new Set(frames.flatMap(frame => Object.keys(frame.labels ?? {})))
   const blinks: Blink[] = []
   for (const label of keys) {
     let changes = 0
+    let hiddenFrom: number | undefined
     for (const [index, frame] of frames.entries()) {
-      const previous = frames[index - 1]
-      if (previous && label in (previous.labels ?? {}) !== label in (frame.labels ?? {})) changes++
+      if (index === 0 || shown(frames[index - 1], label) === shown(frame, label)) continue
+      if (!shown(frame, label)) {
+        hiddenFrom = index
+        changes++
+        continue
+      }
+      // Shown again after a hidden run between fading frames: a redraw, which takes back the change that hid it.
+      changes += hiddenFrom !== undefined && redrawn(frames, label, hiddenFrom, index - 1) ? -1 : 1
     }
     if (changes > 1) blinks.push({label, changes})
   }
@@ -59,7 +77,8 @@ function labelSteps(frames: readonly MotionFrame[], label: string): LabelStep[] 
   for (const [index, frame] of frames.slice(1).entries()) {
     const [a, b] = [frames[index]?.labels?.[label], frame.labels?.[label]]
     const ms = frame.ms - (frames[index]?.ms ?? frame.ms)
-    const px = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0
+    // Its centre: a pill that grows or shrinks where it is hasn't moved.
+    const px = a && b ? Math.hypot(b[0] + b[2] / 2 - a[0] - a[2] / 2, b[1] + b[3] / 2 - a[1] - a[3] / 2) : 0
     if (a && b && px < motionStillPx) {
       stalled += ms
       continue

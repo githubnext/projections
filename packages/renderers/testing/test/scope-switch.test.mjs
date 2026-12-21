@@ -93,6 +93,26 @@ test('a label hidden mid-move and shown again blinks; one that arrives or leaves
   assert.deepEqual(blinkingLabels(labelled([{}, {}, {pill: [0, 0]}, {pill: [0, 0]}])), [])
 })
 
+test('a label that fades out and back in with its redrawn relationship, hidden between, does not blink', () => {
+  const frames = labelled([{pill: [0, 0]}, {pill: [0, 0]}, {pill: [0, 0]}, {}, {pill: [40, 0]}, {pill: [40, 0]}]).map((frame, index) => ({
+    ...frame,
+    ...(index === 2 || index === 4 ? {fadingLabels: ['pill']} : {}),
+  }))
+  assert.deepEqual(blinkingLabels(frames), [])
+  // Shown whole either side of the frame it's hidden in, it blinks.
+  assert.deepEqual(blinkingLabels(frames.map(({fadingLabels: _fading, ...frame}) => frame)), [{label: 'pill', changes: 2}])
+})
+
+test('a pill that grows where it is has not moved', () => {
+  // Centred at x 150 throughout, its width doubling in one frame.
+  const growing = [100, 100, 100, 200, 200].map((width, index) => ({
+    ms: index * 16,
+    items: {},
+    labels: {pill: [150 - width / 2, 100, width, 20]},
+  }))
+  assert.deepEqual(hoppingLabels(growing), [])
+})
+
 test('a label that travels with its arrow moves; one that leaps along it in one frame hops', () => {
   const travelling = labelled(glide(0, 300, 25).map(x => ({pill: [x, 100]})))
   assert.deepEqual(hoppingLabels(travelling), [])

@@ -27,4 +27,6 @@ export interface MotionFrame {
    * px: `[x, y, width, height]`, where any are.
    */
   labels?: Record<string, [number, number, number, number]>
+  /** The keys of labels drawn part-transparent, fading out or in with their relationships (`motionFadingOpacity`). */
+  fadingLabels?: string[]
 }

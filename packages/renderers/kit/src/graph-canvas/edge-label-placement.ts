@@ -1,7 +1,7 @@
 // Edge labels (#739): each label placed on its route, clear of cards, other labels, lines and outlines.
 import type {Point} from '../edge-arrows.js'
 import {sampleSpline, type Spline} from '../splines.js'
-import {edgeLabelMetrics} from '../constants/react.js'
+import {edgeLabelMetrics, routeMiddle} from '../constants/react.js'
 import type {EdgeLabel} from './edge-labels.js'
 import {centres} from './edge-label-runs.js'
 import {pointAlong} from './route-share.js'
@@ -167,12 +167,16 @@ export function placeEdgeLabels(
     const size = pillSize(request.label, measure, obstacles.scale)
     const share = obstacles.pinned?.get(request.label.key)
     const centred = share === undefined ? undefined : pointAlong(request.route, share)
-    const candidates = (centred ? [centred] : centres(request.route, size)).map(centre => ({
+    // A label a move keeps sits at its route's middle when the route is too short to offer a place.
+    const kept = obstacles.kept?.has(request.label.key) === true
+    const midpoint = kept ? pointAlong(request.route, routeMiddle) : undefined
+    const places = centred ? [centred] : centres(request.route, size)
+    const candidates = (places.length || !midpoint ? places : [midpoint]).map(centre => ({
       centre,
       box: {x: Math.round(centre.x - size.width / 2), y: Math.round(centre.y - size.height / 2), ...size},
     }))
     // A pill a move carries along its route, or keeps, is drawn where it goes whether or not that place is free.
-    const held = centred !== undefined || obstacles.kept?.has(request.label.key) === true
+    const held = centred !== undefined || kept
     const pill = candidates.find(candidate => fits(candidate.box, own)) ?? (held ? candidates[0] : undefined)
     if (pill) placed.push({label: request.label, ...pill})
     else hidden.push(request.label)

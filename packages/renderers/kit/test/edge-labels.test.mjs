@@ -126,6 +126,14 @@ test('a label a move keeps is drawn with no room rather than blinking out, and o
   const [kept] = placeEdgeLabels(request, {...crowded, kept: new Set(['a'])}).placed
   assert.ok(kept, 'a kept label is drawn')
   assert.deepEqual(kept.centre, placeEdgeLabels(request, {cards: [], lines: short}).placed[0].centre, 'at its first place')
+  // On a route too short to offer any place, it sits at the route's middle.
+  const tiny = lineSpline({x: 0, y: 0}, {x: 0, y: 10})
+  const [middle] = placeEdgeLabels([{label: label('a', 'waits for'), route: tiny}], {
+    cards: [],
+    lines: new Map([['a', tiny]]),
+    kept: new Set(['a']),
+  }).placed
+  assert.ok(middle && Math.abs(middle.centre.x) < 0.5 && Math.abs(middle.centre.y - 5) < 0.5, 'at the middle of a 10-unit route')
   // Pinned a quarter of the way along, it is there wherever its route has moved to, free or not.
   const moved = lineSpline({x: 100, y: 0}, {x: 100, y: 200})
   const [pinned] = placeEdgeLabels([{label: label('a', 'waits for'), route: moved}], {

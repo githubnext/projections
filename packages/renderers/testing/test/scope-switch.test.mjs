@@ -37,6 +37,23 @@ test('an item drawn at its new place for a frame, then back where it was before 
   assert.deepEqual(moved(path([100, 300, 100, ...glide(100, 300, 25)]), viewport), [{item: 'row', px: 200, ms: 0}])
 })
 
+test('an arrow drawn again, its old course swinging past where it goes, is no jump there and back', () => {
+  // Its width: 166 growing to 206 on its old course as it fades out, then drawn in no frame, then 151 growing to 188 on
+  // its new one as it fades in.
+  const widths = [166, 166, 176, 186, 196, 206, undefined, undefined, 151, 163, 176, 188, 188]
+  const fading = new Set([5, 8])
+  const frames = widths.map((width, index) => ({
+    ms: index * 16,
+    items: width === undefined ? {} : {arrow: [10, 10, width, 150]},
+    own: ['arrow'],
+    ...(fading.has(index) ? {fading: ['arrow']} : {}),
+  }))
+  assert.deepEqual(jumpedItems(frames, viewport).resized, [])
+  // Drawn whole either side of the frames it is missing from, it jumps there and back.
+  const whole = frames.map(({fading: _fading, ...frame}) => frame)
+  assert.deepEqual(jumpedItems(whole, viewport).resized, [{item: 'arrow', px: 22, ms: 0}])
+})
+
 test('an item that fades out where it was and back in where it goes, drawn in no frame between, is drawn again, not moved', () => {
   const frames = [100, 100, undefined, undefined, 300, 300].map((y, index) => ({
     ms: index * 40,

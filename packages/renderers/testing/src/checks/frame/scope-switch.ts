@@ -97,11 +97,13 @@ function jumpMs(path: readonly (readonly [number, number, number, boolean])[]): 
   const travel = path.reduce((sum, [, share], index) => sum + Math.abs(share - (path[index - 1]?.[1] ?? share)), 0)
   const least = (motionBetween.to - motionBetween.from) * Math.max(travel, 1)
   for (const [index, [ms, share, frame, fading]] of path.entries()) {
+    const previous = path[index - 1]
+    // Faded out where it was and back in where it goes, drawn in no frame between: drawn again, not moved. Where it had
+    // got to on its old course (past where it goes, say) is no arrival its new one comes back from.
+    const redrawn = previous !== undefined && frame - previous[2] > 1 && previous[3] && fading
+    if (redrawn) arrived = false
     if (arrived && share <= motionBetween.from) return 0
     if (share >= motionBetween.to) arrived = true
-    const previous = path[index - 1]
-    // Faded out where it was and back in where it goes, drawn in no frame between: drawn again, not moved.
-    const redrawn = previous !== undefined && frame - previous[2] > 1 && previous[3] && fading
     if (!previous || redrawn || previous[1] > motionBetween.from || share < motionBetween.to || ms - previous[0] > motionJumpMs) continue
     if (share - previous[1] < least) continue
     jumped ??= ms - previous[0]

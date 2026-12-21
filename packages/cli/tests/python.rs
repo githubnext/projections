@@ -201,5 +201,5 @@ fn the_python_starter_runs_as_is() {
     )))
     .unwrap();
     assert_eq!(saved["extraction"]["entities"][0]["id"], "directory:services");
-    assert_eq!(saved["extraction"]["entities"][0]["data"]["files"], json!(1));
+    assert_eq!(saved["extraction"]["entities"][0]["data"]["extensions"], json!([".yaml"]));
 }

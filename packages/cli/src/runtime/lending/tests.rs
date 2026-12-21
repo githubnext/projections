@@ -728,3 +728,22 @@ fn a_checkout_in_a_stale_node_modules_stops_its_removal() {
         assert!(checkout.join("work.js").is_file());
     }
 }
+
+/// A package of a tracked `node_modules` that is another repository's checkout (cloned into place, a submodule) fails
+/// settling rather than lose what the revision doesn't track in it: its `.git` and its work.
+#[test]
+fn a_checkout_in_a_tracked_node_modules_stops_settling() {
+    let copy = tempfile::tempdir().unwrap();
+    let slot = tempfile::tempdir().unwrap();
+    let records = crate::environment::Records::new(slot.path().to_path_buf());
+    let package = copy.path().join("node_modules/dep");
+    fs::create_dir_all(package.join(".git")).unwrap();
+    fs::write(package.join("index.js"), "").unwrap();
+    fs::write(package.join("work.js"), "").unwrap();
+    let files = ["node_modules/dep/index.js".to_owned(), "index.js".to_owned()];
+    let error = retained::settle(copy.path(), &files, &records, |_, _| false)
+        .err()
+        .expect("settled a checkout");
+    assert!(format!("{error:#}").contains("projections workspace clean"), "{error:#}");
+    assert!(package.join("work.js").is_file() && package.join(".git").is_dir());
+}

@@ -136,8 +136,11 @@ fn same_target(read: &Path, made: &Path) -> bool {
     {
         let plain = |path: &Path| {
             let text = path.to_string_lossy();
-            let text = text.strip_prefix(r"\\?\").or_else(|| text.strip_prefix(r"\??\")).unwrap_or(&text);
-            text.to_lowercase()
+            // Only the prefix: NTFS directories can be case-sensitive, so `Package` and `package` may differ.
+            text.strip_prefix(r"\\?\")
+                .or_else(|| text.strip_prefix(r"\??\"))
+                .unwrap_or(&text)
+                .to_owned()
         };
         plain(read) == plain(made)
     }

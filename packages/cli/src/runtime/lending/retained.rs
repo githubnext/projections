@@ -261,7 +261,10 @@ impl<'a> Tracked<'a> {
 fn untracked(root: &Path, path: &Path, relative: &str, listed: &Tracked<'_>, found: &mut Vec<PathBuf>) -> Result<()> {
     let unreadable = || format!("Cannot read {}, which may hold packages an earlier run left", path.display());
     // Another file system mounted here isn't the workspace's to clear, and what it holds may be loaded.
-    if cleanup::device(path) != cleanup::device(root) || super::mounts::mounted_at(root, path) {
+    // Nor is another repository's checkout there (one cloned into place, a submodule): its own files aren't the
+    // revision's, and what it holds may be loaded.
+    let checkout = fs::symlink_metadata(path.join(".git")).is_ok();
+    if checkout || cleanup::device(path) != cleanup::device(root) || super::mounts::mounted_at(root, path) {
         bail!(unremovable(path));
     }
     for entry in fs::read_dir(path).with_context(unreadable)? {

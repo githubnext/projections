@@ -61,4 +61,6 @@ test("the kit's Control is a marked button in a live view, and its still form, o
     '<span class="pk-control-still"><span>3 more fields</span></span>',
   )
   assert.equal(still(control(undefined)), '')
+  // A conditional's false is nothing too, with no form to take room.
+  assert.equal(still(control(false)), '')
 })

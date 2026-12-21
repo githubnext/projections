@@ -1,16 +1,38 @@
 // Which elements listen for clicks themselves, so a check can find a control by what it does, not only by its markup.
 
-/** The listeners the renderer document added for clicks, by the element they were added to (`watchClickListeners`). */
-const listeners = new WeakMap<EventTarget, Set<EventListenerOrEventListenerObject>>()
+/** A click listener as the browser keeps it: the callback and its capture flag, which together identify it. */
+interface Registration {
+  listener: EventListenerOrEventListenerObject
+  capture: boolean
+}
+
+/** The click listeners the renderer document has on each element (`watchClickListeners`). */
+const listeners = new WeakMap<EventTarget, Registration[]>()
 let watching = false
 
 /** Whether a listener's event type is a click. */
 const isClick = (type: string) => type === 'click'
 
+/** A registration's capture flag, from `addEventListener`'s or `removeEventListener`'s options. */
+const captureOf = (options: EventListenerOptions | boolean | undefined) =>
+  typeof options === 'boolean' ? options : options?.capture === true
+
+/** The index of the registration of `listener` with `capture` on `target`, or -1. */
+function registered(target: EventTarget, listener: EventListenerOrEventListenerObject, capture: boolean): number {
+  return (listeners.get(target) ?? []).findIndex(entry => entry.listener === listener && entry.capture === capture)
+}
+
+/** Forgets the registration of `listener` with `capture` on `target`, as the browser does when it goes. */
+function forget(target: EventTarget, listener: EventListenerOrEventListenerObject, capture: boolean): void {
+  const index = registered(target, listener, capture)
+  if (index !== -1) listeners.get(target)?.splice(index, 1)
+}
+
 /**
- * Records every click listener the renderer document adds to an element from now on (`addEventListener`), and forgets
- * one it removes, so `listensForClicks` can find them. The check probe calls it as it is injected, before the
- * renderer's own scripts run.
+ * Records every click listener the renderer document adds to an element from now on (`addEventListener`), as the
+ * browser keeps them: once per callback and capture flag, forgotten when removed with the same flag, when a `once`
+ * listener has fired, or when its `signal` aborts (and never kept when that signal had already). The check probe calls
+ * it as it is injected, before the renderer's own scripts run.
  */
 export function watchClickListeners(): void {
   if (watching) return
@@ -24,12 +46,17 @@ export function watchClickListeners(): void {
     listener: EventListenerOrEventListenerObject | null,
     options?: AddEventListenerOptions | boolean,
   ) {
-    if (listener && isClick(type)) {
-      const added = listeners.get(this) ?? new Set()
-      added.add(listener)
-      listeners.set(this, added)
-    }
     Reflect.apply(add, this, [type, listener, options])
+    const capture = captureOf(options)
+    const signal = typeof options === 'object' ? options.signal : undefined
+    if (!listener || !isClick(type) || signal?.aborted === true || registered(this, listener, capture) !== -1) return
+    listeners.set(this, [...(listeners.get(this) ?? []), {listener, capture}])
+    const gone = () => {
+      forget(this, listener, capture)
+    }
+    // Added after the renderer's listener, in the same phase, so it runs once that one has.
+    if (typeof options === 'object' && options.once === true) Reflect.apply(add, this, [type, gone, {capture, once: true}])
+    if (signal) Reflect.apply(add, signal, ['abort', gone, {once: true}])
   }
   EventTarget.prototype.removeEventListener = function (
     this: EventTarget,
@@ -37,7 +64,7 @@ export function watchClickListeners(): void {
     listener: EventListenerOrEventListenerObject | null,
     options?: EventListenerOptions | boolean,
   ) {
-    if (listener && isClick(type)) listeners.get(this)?.delete(listener)
+    if (listener && isClick(type)) forget(this, listener, captureOf(options))
     Reflect.apply(remove, this, [type, listener, options])
   }
 }
@@ -63,7 +90,7 @@ function reactHandler(element: Element, name: 'onClick' | 'onClickCapture'): unk
  */
 export function listensForClicks(element: HTMLElement | SVGElement): boolean {
   const reactRoot = keyed(element, '_reactListening') !== undefined
-  if (!reactRoot && ((listeners.get(element)?.size ?? 0) > 0 || typeof element.onclick === 'function')) return true
+  if (!reactRoot && ((listeners.get(element)?.length ?? 0) > 0 || typeof element.onclick === 'function')) return true
   if (typeof reactHandler(element, 'onClick') === 'function' || typeof reactHandler(element, 'onClickCapture') === 'function') return true
   return ['$$click', '__click'].some(key => typeof Reflect.get(element, key) === 'function')
 }

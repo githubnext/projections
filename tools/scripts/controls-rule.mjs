@@ -34,10 +34,14 @@ function isItem(opening) {
   return opening.attributes.some(attribute => itemAttributes.has(attributeName(attribute) ?? '') || spreadsSelection(attribute))
 }
 
-/** Whether a JSX element is inside an `Interactive` element. */
+/**
+ * Whether a JSX element is inside an `Interactive` element's children. Inside a `still` prop (`Interactive`'s or
+ * `Control`'s) it is the still form, which a still image draws, so it isn't.
+ */
 function insideInteractive(node) {
   for (let parent = node.parent; parent; parent = parent.parent) {
     if (parent.type === 'JSXElement' && elementName(parent.openingElement.name) === 'Interactive') return true
+    if (parent.type === 'JSXAttribute' && attributeName(parent) === 'still') return false
   }
   return false
 }

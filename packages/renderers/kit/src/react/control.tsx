@@ -23,9 +23,11 @@ export type ControlProps = Omit<ComponentPropsWithRef<'button'>, 'type'> & {
  * Its children are its label (`pk-label`, set on its capitals). Straight in an `EntityCard`, it and its still form
  * (`pk-control-still`) line up with the card's name. `className` adds to `pk-button`, so a quieter control restyles it from there.
  */
-export function Control({still = null, className, children, ...button}: ControlProps): ReactNode {
+export function Control({still, className, children, ...button}: ControlProps): ReactNode {
+  // Nothing (`null`, `undefined`, or a conditional's `false`) leaves no form, and no room for one.
+  const drawsStill = still !== null && still !== undefined && typeof still !== 'boolean'
   return (
-    <Interactive still={still === null ? null : <span className="pk-control-still">{still}</span>}>
+    <Interactive still={drawsStill ? <span className="pk-control-still">{still}</span> : null}>
       <button
         {...button}
         type="button"

@@ -22,6 +22,10 @@ const document = `<!doctype html><html><body><div id="root"></div><script type="
     <div class="holds"><div data-entity-id="b">B</div></div>
     <div class="unseen" style="visibility: hidden">Hidden</div>
     <div class="removed">Removed</div>
+    <div class="once">Once</div>
+    <div class="aborted">Aborted</div>
+    <div class="twice">Twice</div>
+    <div class="captured">Captured</div>
   \`
   const listen = selector => root.querySelector(selector).addEventListener('click', () => {})
   listen('.listened')
@@ -37,6 +41,21 @@ const document = `<!doctype html><html><body><div id="root"></div><script type="
   const removed = () => {}
   root.querySelector('.removed').addEventListener('click', removed)
   root.querySelector('.removed').removeEventListener('click', removed)
+  // Gone as the browser forgets them: a once listener that fired, one whose signal aborted, and one added twice (kept
+  // once) then removed. One removed with the other capture flag stays.
+  const once = root.querySelector('.once')
+  once.addEventListener('click', () => {}, {once: true})
+  once.click()
+  const abort = new AbortController()
+  root.querySelector('.aborted').addEventListener('click', () => {}, {signal: abort.signal})
+  abort.abort()
+  const twice = () => {}
+  root.querySelector('.twice').addEventListener('click', twice)
+  root.querySelector('.twice').addEventListener('click', twice)
+  root.querySelector('.twice').removeEventListener('click', twice)
+  const captured = () => {}
+  root.querySelector('.captured').addEventListener('click', captured, true)
+  root.querySelector('.captured').removeEventListener('click', captured)
   root.querySelector('.card').style.cursor = 'pointer'
   // React keeps an element's handlers in its props and calls them from the root it listens on.
   root.querySelector('.react')['__reactProps$test'] = {onClick: () => {}}
@@ -72,5 +91,6 @@ test('a still finds controls by their markup and by what they do, and passes ite
     'div.listened "3 unchanged fields (open)" (a click listener)',
     'span.pointer "Sort" (a pointer cursor)',
     'g.react (a click listener)',
+    'div.captured "Captured" (a click listener)',
   ])
 })

@@ -21,6 +21,7 @@ import {recordEvent} from './stage-events.js'
 import {StageProbe} from './stage-probe.js'
 import type {LayoutStore} from './layout-store.js'
 import {stallWatch} from './frame-stall.js'
+import {STAGE_CHANNEL_BYTES} from './constants.js'
 import {blank, frameEnvironment, presentation, sizeContainer, stageHighlighting, type PresentedEnvironment} from './stage-presentation.js'
 
 /**
@@ -66,6 +67,15 @@ export class Stage {
   private options: RendererOptions = {}
   /** The layouts the frames share while a check run lasts (see `shareLayouts`). */
   private layouts: LayoutStore | undefined
+  /**
+   * The channel every frame of this stage is given (`RendererFrameOptions.channel`): one renderer address for all of
+   * them, so the browser keeps each renderer's compiled code once. With a fresh channel each, a check run's hundreds of
+   * frames each left a compiled copy of their renderer in the page until memory ran short, and a worker started then
+   * (a fresh ELK layout's) could fail to start and take the page down (githubnext/projections#1474).
+   */
+  private readonly channel = Array.from(crypto.getRandomValues(new Uint8Array(STAGE_CHANNEL_BYTES)), byte =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('')
   private readonly probe = new StageProbe(
     () => (this.current.status === 'ready' ? this.frame?.iframe.contentWindow : undefined),
     () => this.layouts,
@@ -229,6 +239,7 @@ export class Stage {
       selection: this.current.selection,
       options: request.options ?? {},
       onEvent: this.onEvent,
+      channel: this.channel,
       ...(request.height ? {fill: true} : {}),
       ...(this.documents ? {builtinDocuments: this.documents} : {}),
     })

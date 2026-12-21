@@ -31,7 +31,9 @@ from ._contract import DEFAULT_SCHEMA, MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS, MA
 from ._extraction import extraction
 from ._files import _listed, _listed_before, _walk
 from ._generations import Generations, basis, basis_digest, generations, sha256
+from . import _paths
 from ._messages import _quoted, _say
+from ._paths import MAX_READ_BYTES, ExtractorInputError
 from ._pipeline import Context, Entry, Graph, Namespace, Pipeline, Stage, StageFailedError, relationship_id, stage_names
 from ._report import _extracted, _report_failures, _stdout_lock, _warnings, fail, set_summaries, warn
 from ._subject import _anchor, _anchor_name, _glob, _require_in_scope
@@ -51,12 +53,14 @@ from ._tools import (
 __all__ = [
     "DEFAULT_SCHEMA",
     "MAX_BASIS_PARTS",
+    "MAX_READ_BYTES",
     "MAX_BASIS_PART_BYTES",
     "MAX_WARNINGS",
     "PROTOCOL_VERSION",
     "TOKEN_ESTIMATORS",
     "Context",
     "Entry",
+    "ExtractorInputError",
     "Generations",
     "Graph",
     "Namespace",
@@ -126,15 +130,7 @@ class Request(dict):
         revision's files with this rather than walking `root` or running `git ls-files` yourself, which fails in a copy.
         """
         # Listed from the repository's root, so a revision from before a nested project existed has no files in it.
-        root = self.repository_root
-        listing = (self.repository.get("files") or {}).get("file")
-        if listing:
-            names = _listed_before(listing)
-        elif self.repository.get("mode") == "materialized":
-            names = _walk(root)
-        else:
-            names = _listed(root)
-        names = [*names, *(self.repository.get("buildOutputs") or [])]
+        names = self._revision_names()
         scope = self.repository.get("scope")
         prefix = f"{self.project}/" if self.project else ""
 
@@ -143,6 +139,64 @@ class Request(dict):
 
         files = {path[len(prefix) :] for path in names if path.startswith(prefix) and in_scope(path)}
         return sorted(files, key=lambda name: name.encode("utf-8", "surrogateescape"))
+
+    def _revision_names(self):
+        """The revision's own files, repository-relative, with the build outputs the definition declares: what `files()`
+        lists, before it narrows them to the project and the scope."""
+        root = self.repository_root
+        listing = (self.repository.get("files") or {}).get("file")
+        if listing:
+            names = _listed_before(listing)
+        elif self.repository.get("mode") == "materialized":
+            names = _walk(root)
+        else:
+            names = _listed(root)
+        return [*names, *(self.repository.get("buildOutputs") or [])]
+
+    def repository_path(self, relative):
+        """`relative`, a path in the project, as a repository-relative `/`-separated path: `..` may leave the project,
+        but never the repository, which raises `ExtractorInputError`."""
+        return _paths.join(self.project, relative)
+
+    def resolve_path(self, relative, *, allow_missing=False):
+        """Where `relative`, a path in the project, is on disk: in the revision's directory, reached through directories
+        alone, never a symlink, and existing unless `allow_missing`; else `ExtractorInputError` says why. Use it for a
+        directory to run a tool in; read files with `read_bytes()` or `read_text()`."""
+        return _paths.resolve(self.repository_root, self.repository_path(relative), allow_missing=allow_missing)
+
+    def read_bytes(self, relative, max_bytes=MAX_READ_BYTES):
+        """The bytes of `relative`, a file of the revision (a path in the project), at most `max_bytes`. It is never
+        read through a symlink, and only when it is one of the revision's own files: within the declared scope, and
+        among its files (a file Git ignores in a checkout isn't one). A path refused raises `ExtractorInputError`,
+        saying why; a file that can't be read, or holds more than `max_bytes`, raises `OSError`."""
+        normalized = self.repository_path(relative)
+        scope = self.repository.get("scope")
+        if scope is not None:
+            declared = [_paths.normalize(entry) for entry in scope]
+            if not any(normalized == entry or normalized.startswith(entry + "/") for entry in declared):
+                raise _paths.ExtractorInputError(
+                    f"The extractor read {normalized}, outside its declared scope ({', '.join(declared)}); declare it "
+                    "in the definition's scope",
+                    relative,
+                )
+        # A symlink is refused before the listing is read, so the refusal says why.
+        _paths.resolve(self.repository_root, normalized)
+        if not hasattr(self, "_revision"):
+            self._revision = {_paths.normalize(name) for name in self._revision_names()}
+        if normalized not in self._revision:
+            raise _paths.ExtractorInputError(
+                f"{normalized} is not a file of the examined revision (it doesn't exist, or Git ignores it)", relative
+            )
+        return _paths.read_beneath(self.repository_root, normalized, max_bytes)
+
+    def read_text(self, relative):
+        """`relative`, a UTF-8 file of the revision (a path in the project, at most `MAX_READ_BYTES`), read as
+        `read_bytes()` reads it. A leading byte order mark is kept; a file that isn't UTF-8 raises `OSError`."""
+        data = self.read_bytes(relative)
+        try:
+            return data.decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise OSError(f"Cannot read UTF-8 extractor input {relative}") from error
 
     def subject_exists(self, path):
         """Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema

@@ -26,6 +26,9 @@ const document = `<!doctype html><html><body><div id="root"></div><script type="
     <div class="aborted">Aborted</div>
     <div class="twice">Twice</div>
     <div class="captured">Captured</div>
+    <div class="stopped">Stopped</div>
+    <div class="readded">Readded</div>
+    <div class="nulled">Nulled</div>
   \`
   const listen = selector => root.querySelector(selector).addEventListener('click', () => {})
   listen('.listened')
@@ -56,6 +59,21 @@ const document = `<!doctype html><html><body><div id="root"></div><script type="
   const captured = () => {}
   root.querySelector('.captured').addEventListener('click', captured, true)
   root.querySelector('.captured').removeEventListener('click', captured)
+  // A once listener that stops the event is forgotten all the same, and still runs. One removed and added again lives
+  // on when the first one's signal aborts. Null options are none.
+  const stopped = root.querySelector('.stopped')
+  stopped.addEventListener('click', event => {
+    event.stopImmediatePropagation()
+    window.ranOnce = true
+  }, {once: true})
+  stopped.click()
+  const readded = () => {}
+  const first = new AbortController()
+  root.querySelector('.readded').addEventListener('click', readded, {signal: first.signal})
+  root.querySelector('.readded').removeEventListener('click', readded)
+  root.querySelector('.readded').addEventListener('click', readded)
+  first.abort()
+  root.querySelector('.nulled').addEventListener('click', () => {}, null)
   root.querySelector('.card').style.cursor = 'pointer'
   // React keeps an element's handlers in its props and calls them from the root it listens on.
   root.querySelector('.react')['__reactProps$test'] = {onClick: () => {}}
@@ -69,6 +87,7 @@ const document = `<!doctype html><html><body><div id="root"></div><script type="
 
 declare global {
   var found: string[] | undefined
+  var ranOnce: boolean | undefined
 }
 
 async function open(target: Page): Promise<string[]> {
@@ -92,5 +111,8 @@ test('a still finds controls by their markup and by what they do, and passes ite
     'span.pointer "Sort" (a pointer cursor)',
     'g.react (a click listener)',
     'div.captured "Captured" (a click listener)',
+    'div.readded "Readded" (a click listener)',
+    'div.nulled "Nulled" (a click listener)',
   ])
+  expect(await target.evaluate(() => globalThis.ranOnce), 'the once listener still ran').toBe(true)
 })

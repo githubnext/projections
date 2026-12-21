@@ -1,9 +1,14 @@
 // Which elements listen for clicks themselves, so a check can find a control by what it does, not only by its markup.
 
-/** A click listener as the browser keeps it: the callback and its capture flag, which together identify it. */
+/**
+ * A click listener as the browser keeps it: the callback and its capture flag, which together identify it; what was
+ * handed to the browser for it (`native`, a wrapper for a `once` listener); and what forgets it when the browser does.
+ */
 interface Registration {
   listener: EventListenerOrEventListenerObject
   capture: boolean
+  native: EventListenerOrEventListenerObject
+  cleanup: AbortController
 }
 
 /** The click listeners the renderer document has on each element (`watchClickListeners`). */
@@ -13,26 +18,39 @@ let watching = false
 /** Whether a listener's event type is a click. */
 const isClick = (type: string) => type === 'click'
 
-/** A registration's capture flag, from `addEventListener`'s or `removeEventListener`'s options. */
-const captureOf = (options: EventListenerOptions | boolean | undefined) =>
-  typeof options === 'boolean' ? options : options?.capture === true
+/** Listener options as an object, if they are one: a boolean is only the capture flag, and `null` is none. */
+const optionsObject = <T extends EventListenerOptions>(options: T | boolean | null | undefined): T | undefined =>
+  typeof options === 'object' && options !== null ? options : undefined
 
-/** The index of the registration of `listener` with `capture` on `target`, or -1. */
-function registered(target: EventTarget, listener: EventListenerOrEventListenerObject, capture: boolean): number {
-  return (listeners.get(target) ?? []).findIndex(entry => entry.listener === listener && entry.capture === capture)
+/** A registration's capture flag, from `addEventListener`'s or `removeEventListener`'s options. */
+const captureOf = (options: EventListenerOptions | boolean | null | undefined) =>
+  typeof options === 'boolean' ? options : optionsObject(options)?.capture === true
+
+/** The registration of `listener` with `capture` on `target`, if the browser keeps one. */
+function registered(target: EventTarget, listener: EventListenerOrEventListenerObject, capture: boolean): Registration | undefined {
+  return listeners.get(target)?.find(entry => entry.listener === listener && entry.capture === capture)
 }
 
-/** Forgets the registration of `listener` with `capture` on `target`, as the browser does when it goes. */
-function forget(target: EventTarget, listener: EventListenerOrEventListenerObject, capture: boolean): void {
-  const index = registered(target, listener, capture)
-  if (index !== -1) listeners.get(target)?.splice(index, 1)
+/** Forgets one registration, as the browser does when it goes, and stops what was watching for that. */
+function forget(target: EventTarget, registration: Registration): void {
+  const kept = listeners.get(target)
+  const index = kept?.indexOf(registration) ?? -1
+  if (index !== -1) kept?.splice(index, 1)
+  registration.cleanup.abort()
+}
+
+/** Calls a listener as the browser would: a function with the target as `this`, or an object's `handleEvent`. */
+function call(listener: EventListenerOrEventListenerObject, target: EventTarget, event: Event): void {
+  if (typeof listener === 'function') Reflect.apply(listener, target, [event])
+  else listener.handleEvent(event)
 }
 
 /**
  * Records every click listener the renderer document adds to an element from now on (`addEventListener`), as the
  * browser keeps them: once per callback and capture flag, forgotten when removed with the same flag, when a `once`
- * listener has fired, or when its `signal` aborts (and never kept when that signal had already). The check probe calls
- * it as it is injected, before the renderer's own scripts run.
+ * listener is called (it is handed to the browser wrapped, so it is forgotten as it runs; removing it removes the
+ * wrapper), or when its `signal` aborts, and never kept when that signal had already. The check probe calls it as it
+ * is injected, before the renderer's own scripts run.
  */
 export function watchClickListeners(): void {
   if (watching) return
@@ -44,28 +62,45 @@ export function watchClickListeners(): void {
     this: EventTarget,
     type: string,
     listener: EventListenerOrEventListenerObject | null,
-    options?: AddEventListenerOptions | boolean,
+    options?: AddEventListenerOptions | boolean | null,
   ) {
-    Reflect.apply(add, this, [type, listener, options])
+    const given = optionsObject(options)
     const capture = captureOf(options)
-    const signal = typeof options === 'object' ? options.signal : undefined
-    if (!listener || !isClick(type) || signal?.aborted === true || registered(this, listener, capture) !== -1) return
-    listeners.set(this, [...(listeners.get(this) ?? []), {listener, capture}])
-    const gone = () => {
-      forget(this, listener, capture)
+    if (!listener || !isClick(type) || given?.signal?.aborted === true) {
+      Reflect.apply(add, this, [type, listener, options])
+      return
     }
-    // Added after the renderer's listener, in the same phase, so it runs once that one has.
-    if (typeof options === 'object' && options.once === true) Reflect.apply(add, this, [type, gone, {capture, once: true}])
-    if (signal) Reflect.apply(add, signal, ['abort', gone, {once: true}])
+    // The browser ignores a listener it already has; so does the record.
+    if (registered(this, listener, capture)) return
+    const registration: Registration = {listener, capture, native: listener, cleanup: new AbortController()}
+    if (given?.once === true) {
+      // Called on the element it was added to, so `this` is that element.
+      registration.native = function (this: EventTarget, event: Event) {
+        forget(this, registration)
+        call(listener, this, event)
+      }
+    }
+    listeners.set(this, [...(listeners.get(this) ?? []), registration])
+    Reflect.apply(add, this, [type, registration.native, options])
+    if (given?.signal) {
+      Reflect.apply(add, given.signal, [
+        'abort',
+        () => {
+          forget(this, registration)
+        },
+        {once: true, signal: registration.cleanup.signal},
+      ])
+    }
   }
   EventTarget.prototype.removeEventListener = function (
     this: EventTarget,
     type: string,
     listener: EventListenerOrEventListenerObject | null,
-    options?: EventListenerOptions | boolean,
+    options?: EventListenerOptions | boolean | null,
   ) {
-    if (listener && isClick(type)) forget(this, listener, captureOf(options))
-    Reflect.apply(remove, this, [type, listener, options])
+    const registration = listener && isClick(type) ? registered(this, listener, captureOf(options)) : undefined
+    if (registration) forget(this, registration)
+    Reflect.apply(remove, this, [type, registration?.native ?? listener, options])
   }
 }
 

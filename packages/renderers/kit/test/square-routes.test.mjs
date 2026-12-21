@@ -125,3 +125,19 @@ test('a route of three runs carried past what its middle run can hold for both e
   assert.deepEqual(corners[0], {x: 0, y: 500})
   assert.deepEqual(corners.at(-1), {x: 200, y: 300})
 })
+
+test('a square route whose last stub ran into its lead-in as one segment keeps the lead-in while it moves', async () => {
+  // A turn 21 units before its end: the 4-unit stub after it and the 17-unit lead-in are drawn as one last segment.
+  const turned = course([0, 0], [0, 100], [60, 100], [60, 141])
+  const [from, , , to] = turned.slice(-4)
+  assert.equal(Math.round(Math.hypot(to.x - from.x, to.y - from.y)), 21)
+  assert.equal(squareRoute(turned)?.lead, 17)
+  // Moving from a straight route with its lead-in, every frame keeps one, so the arrowhead never takes the turn's place.
+  const {joinSplines, lineSpline} = await import('../dist/index.js')
+  const straight = joinSplines(lineSpline({x: 0, y: 0}, {x: 0, y: 124}), lineSpline({x: 0, y: 124}, {x: 0, y: 141}))
+  assert.equal(squareRoute(straight)?.lead, 17)
+  for (const mix of mixes) {
+    const [start, , , end] = morphRoute(straight, turned, mix).slice(-4)
+    assert.ok(Math.hypot(end.x - start.x, end.y - start.y) >= 17 - 0.5, `the lead-in ${mix} of the way`)
+  }
+})

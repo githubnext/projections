@@ -5,20 +5,27 @@ use crate::DEFAULT_INCLUDE;
 use anyhow::Result;
 use projections_extractor_sdk::{glob, globs};
 use regex::Regex;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// The built-in's inputs, read from the definition: [`Options::read`] of its `inputs`.
 pub fn options(definition: &Value) -> Result<Options> {
     Options::read(&definition["inputs"])
 }
 
-/// What the definition's inputs ask for, which the files stage takes ([`crate::files`]): which documents to read.
-#[derive(Debug, Clone, Default)]
+/// What the definition's inputs ask for, which the files stage takes ([`crate::files`]): which documents to read. The
+/// default is an empty definition's: [`DEFAULT_INCLUDE`].
+#[derive(Debug, Clone)]
 pub struct Options {
     /// `inputs.include`, else [`DEFAULT_INCLUDE`]: only matching paths are read.
     pub include: Vec<Regex>,
     /// `inputs.exclude`: matching paths are left out.
     pub exclude: Vec<Regex>,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options::read(&json!({})).expect("the default include is a valid glob")
+    }
 }
 
 impl Options {

@@ -43,10 +43,15 @@ serde_json = "1"
   `Read` of its rows (`None` for any other table) and `identify` says which it
   is.
 - `options(definition)` reads the definition's inputs once into `Options` (the
-  tables, detail, packages, projects and root, as written). `drawing(cx, root)`
-  is how the tables are drawn from a revision (a `Drawing`: the detail, packages
-  and projects, the definition's project, and where the tables' source paths
-  start, `source_root(cx, root)`, checked as `inputs.root` is).
+  tables, detail, packages, projects and root, as written). A `Drawing` is how
+  the tables are drawn from a revision: the detail, packages and projects, the
+  definition's project, and where the tables' source paths start
+  (`source_root(cx, root)`, checked as `inputs.root` is). `options.drawing(cx)`
+  is the definition's: its detail and project mappings, and its package prefixes
+  as the uses stage keeps them (`org.junit.*` keeps `org.junit.jupiter`), each
+  checked as its input is. `drawing(cx, root)` is the default for a root,
+  without the definition's settings: packages, every one kept, and no project
+  mappings.
 - `table_paths(cx, tables, drawing)` finds the tables: those `tables` names
   (checked as `inputs.tables` is), or the one directory that holds them, or the
   newest of several timestamped runs (`newest_run`), failing when the runs are

@@ -2,7 +2,7 @@
 //! with: the only module that reads `inputs`, so no stage reads them while it runs. The checks here are the ones the
 //! stages and the helpers that take these values make too, so a value given by hand is checked as its input is.
 
-use crate::Detail;
+use crate::{Detail, Drawing};
 use anyhow::{Result, bail, ensure};
 use projections_extractor_sdk::{Context, object, strings, text};
 use serde_json::{Value, json};
@@ -37,6 +37,26 @@ impl Default for Options {
             projects: BTreeMap::new(),
             root: None,
         }
+    }
+}
+
+impl Options {
+    /// How these options draw the tables from the revision `cx` examines (a [`Drawing`]): the detail, the package
+    /// prefixes as the uses stage keeps them (`org.junit.*` keeps `org.junit.jupiter`), the project mappings, `cx`'s
+    /// project and where the tables' source paths start ([`source_root`]), each checked as its input is, in the order
+    /// [`options`] reads them. A team's stage that draws with the definition's settings uses it; [`crate::drawing`] is
+    /// the default drawing for a root, without them.
+    pub fn drawing(&self, cx: &Context) -> Result<Drawing> {
+        let root = source_root(cx, self.root.as_deref())?;
+        let packages = packages(&self.packages)?;
+        check_projects(&self.projects)?;
+        Ok(Drawing {
+            detail: self.detail,
+            packages,
+            projects: self.projects.clone(),
+            project: cx.project().to_owned(),
+            root,
+        })
     }
 }
 

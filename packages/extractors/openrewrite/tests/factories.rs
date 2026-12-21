@@ -85,3 +85,57 @@ fn a_pipeline_made_by_hand_reads_the_tables_as_the_definition_does() {
         assert_eq!(run(&fixture, json!({}), |_| by_hand), declared, "{inputs}");
     }
 }
+
+#[test]
+fn the_options_drawing_reads_the_tables_as_the_stages_do() {
+    let empty = tempfile::tempdir().unwrap();
+    let cx = testing::context(
+        empty.path(),
+        json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {}}),
+    );
+    let given = Options {
+        detail: Detail::Type,
+        packages: list(&["org.junit.*", "org.mockito."]),
+        projects: BTreeMap::from([("Larkspur Core".to_owned(), "larkspur-core".to_owned())]),
+        root: Some("./build/".into()),
+        ..Options::default()
+    };
+    let drawn = given.drawing(&cx).unwrap();
+    // The prefixes as the uses stage keeps them: `org.junit.*` keeps `org.junit.jupiter`.
+    assert_eq!(drawn.packages, ["org.junit", "org.mockito"]);
+    assert_eq!(drawn.detail, Detail::Type);
+    assert_eq!(drawn.projects, given.projects);
+    assert_eq!(drawn.root, source_root(&cx, Some("./build/")).unwrap());
+    // `drawing(cx, root)` is the default drawing for a root, without the options' settings.
+    let plain = drawing(&cx, Some("./build/")).unwrap();
+    assert_eq!(
+        (plain.detail, plain.packages.is_empty(), plain.projects.is_empty()),
+        (Detail::Package, true, true)
+    );
+    for (invalid, inputs) in [
+        (
+            Options {
+                packages: list(&["org.junit", ""]),
+                ..Options::default()
+            },
+            json!({"packages": ["org.junit", ""]}),
+        ),
+        (
+            Options {
+                root: Some(String::new()),
+                ..Options::default()
+            },
+            json!({"root": ""}),
+        ),
+        (
+            Options {
+                projects: BTreeMap::from([("Core".to_owned(), String::new())]),
+                ..Options::default()
+            },
+            json!({"projects": {"Core": ""}}),
+        ),
+    ] {
+        let input = format!("{:#}", options(&json!({"inputs": inputs})).unwrap_err());
+        assert_eq!(format!("{:#}", invalid.drawing(&cx).unwrap_err()), input, "{inputs}");
+    }
+}

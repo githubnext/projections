@@ -5,7 +5,7 @@ use crate::{DEFAULT_EXCLUDES, DEFAULT_TESTS, LanguageType, detect, language};
 use anyhow::{Result, ensure};
 use projections_extractor_sdk::{array, glob, globs, object, text};
 use regex::Regex;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -15,8 +15,9 @@ pub fn options(definition: &Value) -> Result<Options> {
 }
 
 /// What the definition's inputs ask for, which the files stage takes ([`crate::files`]): which files to count, the
-/// language of an extension, and which files are tests.
-#[derive(Debug, Clone, Default)]
+/// language of an extension, and which files are tests. The default is an empty definition's: [`DEFAULT_EXCLUDES`] left
+/// out and [`DEFAULT_TESTS`] the tests.
+#[derive(Debug, Clone)]
 pub struct Options {
     /// `inputs.languages`: the language of each file extension, lowercased and without its leading `.`.
     pub languages: BTreeMap<String, LanguageType>,
@@ -26,6 +27,12 @@ pub struct Options {
     pub exclude: Vec<Regex>,
     /// `inputs.tests`, else [`DEFAULT_TESTS`]: a counted file matching any is a test.
     pub tests: Vec<Regex>,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Options::read(&json!({})).expect("the default globs are valid")
+    }
 }
 
 impl Options {

@@ -31,3 +31,14 @@ fn a_pipeline_made_by_hand_reads_the_documents_the_inputs_select() {
         assert_eq!(run(root.path(), json!({}), |_| by_hand), declared, "{inputs}");
     }
 }
+
+#[test]
+fn the_default_options_are_an_empty_definitions() {
+    let empty = options(&json!({"inputs": {}})).unwrap();
+    assert_eq!(format!("{:?}", Options::default()), format!("{empty:?}"));
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("a")).unwrap();
+    fs::write(root.path().join("a/scenarios.json"), "{\"format\": \"other\"}").unwrap();
+    let declared = run(root.path(), json!({}), defaults);
+    assert_eq!(run(root.path(), json!({}), |_| defaults(&Options::default())), declared);
+}

@@ -110,6 +110,16 @@ pub struct File {
     pub data: Map<String, Value>,
 }
 
+/// Where [`STAGE_LINES`] stopped counting lines: at the file that took the map past the entity limit it was made with
+/// ([`Layout::lines_stopped`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LinesStopped {
+    /// How many files, from the first, it counted the lines of.
+    pub files: usize,
+    /// The entity limit it stopped at.
+    pub limit: usize,
+}
+
 /// What stages share: the revision they read, the files selected, and the entities, relationships and metadata they
 /// draw.
 pub struct Layout<'c> {
@@ -128,6 +138,9 @@ pub struct Layout<'c> {
     /// they are drawn, so an error an earlier file meets, such as the entity limit, is the one the extraction fails
     /// with, as when each file is read and drawn in turn.
     pub stopped: Option<anyhow::Error>,
+    /// Where [`STAGE_LINES`] stopped counting lines, at its entity limit, when files are left after it: [`STAGE_TREE`]
+    /// draws none of those, so a file is never drawn without the lines asked for.
+    pub lines_stopped: Option<LinesStopped>,
 }
 
 impl<'c> Layout<'c> {
@@ -140,6 +153,7 @@ impl<'c> Layout<'c> {
             relationships: vec![],
             metadata: Map::new(),
             stopped: None,
+            lines_stopped: None,
         }
     }
 
@@ -204,6 +218,9 @@ impl<'c> Layout<'c> {
                 }
             }
             if entities > limit {
+                if index + 1 < self.files.len() {
+                    self.lines_stopped = Some(LinesStopped { files: index + 1, limit });
+                }
                 break;
             }
         }
@@ -212,11 +229,20 @@ impl<'c> Layout<'c> {
 
     /// [`STAGE_TREE`]: the root directory, then each file after the directories it's in that aren't drawn yet, each
     /// inside its parent, so only the directories some file is in are drawn. Fails once the entities are more than
-    /// `limit` ([`Options::limit`]), else with the error the files stopped at, if any ([`Layout::stopped`]).
+    /// `limit` ([`Options::limit`]), else with the error the files stopped at, if any ([`Layout::stopped`]). A file
+    /// after those [`STAGE_LINES`] counted, when it stopped at a lower limit ([`Layout::lines_stopped`]), isn't drawn:
+    /// the composition fails, so make both stages with the same limit.
     pub fn draw(&mut self, limit: usize) -> Result<()> {
         self.entities.push(json!({"id":directory_id(ROOT),"kind":DIRECTORY,"label":ROOT}));
         let mut directories = BTreeSet::from([ROOT.to_owned()]);
-        for file in &self.files {
+        for (index, file) in self.files.iter().enumerate() {
+            if let Some(stopped) = self.lines_stopped {
+                ensure!(
+                    index < stopped.files,
+                    "{STAGE_LINES} stopped counting lines at its entity limit ({}), but {STAGE_TREE} draws more files: make both stages with the same limit",
+                    stopped.limit
+                );
+            }
             let path = &file.path;
             let p = parent(path);
             add_directory(p, &mut directories, &mut self.entities, &mut self.relationships);

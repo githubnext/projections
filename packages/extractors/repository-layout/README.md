@@ -68,7 +68,10 @@ Each stage has a factory that makes it: `files(include, exclude)`,
 `lines(count, limit)` and `tree(limit)`. `defaults(options)` builds the pipeline
 from them, giving each stage its part of `Options`, which `options(definition)`
 reads once, after the revision's files are listed (so a list that can't be read
-is the error before any input); no stage reads the inputs while it runs.
+is the error before any input); no stage reads the inputs while it runs. Make
+the lines and tree stages with the same limit: the lines stage stops counting at
+its limit (`Layout::lines_stopped`), and the tree stage fails rather than draw a
+file after it without its lines.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

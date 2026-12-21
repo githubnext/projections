@@ -40,3 +40,34 @@ fn a_pipeline_made_by_hand_maps_as_the_definition_says() {
         assert_eq!(made, declared, "{given}");
     }
 }
+
+#[test]
+fn the_tree_draws_no_file_the_lines_stage_stopped_before() {
+    let root = tempfile::tempdir().unwrap();
+    for path in ["a.md", "b.md", "c.md", "d.md", "e.md"] {
+        fs::write(root.path().join(path), "one\n").unwrap();
+    }
+    let empty = json!({"id": "map", "extractor": "repository-map", "inputs": {}});
+    let composed = |scan: usize, draw: usize| {
+        let by_hand = Pipeline::from(vec![files(vec![], vec![]), lines(true, scan), tree(draw)]);
+        run(root.path(), empty.clone(), |_| by_hand).map_err(|error| format!("{error:#}"))
+    };
+    // A tree whose limit is the scan's fails where the scan stopped, as the built-in does.
+    let same = composed(3, 3).unwrap_err();
+    assert!(same.contains("more than 3 files and folders"), "{same}");
+    // One with a higher limit would draw files without their lines.
+    let higher = composed(3, 6).unwrap_err();
+    assert!(
+        higher.contains("repository-map/lines stopped counting lines at its entity limit (3)"),
+        "{higher}"
+    );
+    // Without counting, the tree's limit is the only one.
+    assert!(
+        run(root.path(), empty.clone(), |_| Pipeline::from(vec![
+            files(vec![], vec![]),
+            lines(false, 3),
+            tree(6)
+        ]))
+        .is_ok()
+    );
+}

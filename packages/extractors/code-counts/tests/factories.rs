@@ -37,3 +37,21 @@ fn a_pipeline_made_by_hand_counts_as_the_inputs_say() {
         assert_eq!(run(root.path(), json!({}), |_| by_hand), declared, "{inputs}");
     }
 }
+
+#[test]
+fn the_default_options_are_an_empty_definitions() {
+    let empty = options(&json!({"inputs": {}})).unwrap();
+    assert_eq!(format!("{:?}", Options::default()), format!("{empty:?}"));
+    let root = tempfile::tempdir().unwrap();
+    for (path, text) in [
+        ("src/main.rs", "fn main() {}\n"),
+        ("src/main_test.rs", "#[test]\nfn t() {}\n"),
+        ("vendor/x.js", "var x = 1;\n"),
+    ] {
+        let path = root.path().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let declared = run(root.path(), json!({}), defaults);
+    assert_eq!(run(root.path(), json!({}), |_| defaults(&Options::default())), declared);
+}

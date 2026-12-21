@@ -21,17 +21,15 @@ const lowercase = /\p{Ll}/u
 const abbreviationCharacter = /[\p{L}.]/u
 /** Space a splitter's boundary moves past, so a sentence keeps the space after it. */
 const space = /\s/u
-const abbreviations = new Set(sentenceAbbreviations)
-/** The longest abbreviation, so looking back for one stays a bounded step. */
-const abbreviationLength = Math.max(...sentenceAbbreviations.map(abbreviation => abbreviation.length))
 /** A word: a token with a letter or a digit, so spaces and punctuation don't count towards what a passage keeps. */
 const wordCharacter = /[\p{L}\p{N}]/u
 
 /**
  * Splits a passage into sentences in place of `sentenceTokens`' own rules (`parse-english`, `Intl.Segmenter` or any
  * splitter of your own): given the passage, it returns the offsets where one sentence ends and the next starts, as
- * string indices (UTF-16 code units), from 0 to the passage's length. The ends of the passage (0 and its length) mean
- * nothing, so a list of sentence starts or of sentence ends both work as they are, and order and repeats don't matter.
+ * string indices (UTF-16 code units), from 0 to the passage's length. The ends of the passage (0 and its length), and
+ * any offset in the space it starts with, mean nothing, so a list of sentence starts or of sentence ends both work as
+ * they are, and order and repeats don't matter.
  *
  * The splitter marks boundaries rather than returning pieces, so the sentences always spell the passage exactly,
  * whitespace included. The SDK then keeps its own rules: a boundary in a run of space moves past it, so each sentence
@@ -89,10 +87,11 @@ function codeStretches(text: string): [number, number][] {
 function endsSentence(text: string, match: RegExpExecArray, end: number): boolean {
   if (lineBreak.test(match[0]) || text.charAt(match.index) !== '.') return true
   if (lowercase.test(text.charAt(end))) return false
+  // The word before the period. Space follows every match, so the words read back never overlap: one pass in all.
+  // `sentenceAbbreviations` is read here, not at module load, where the bundled SDK may not have initialized it yet.
   let start = match.index
-  while (start > match.index - abbreviationLength - 1 && abbreviationCharacter.test(text.charAt(start - 1))) start--
-  if (abbreviationCharacter.test(text.charAt(start - 1))) return true
-  return !abbreviations.has(text.slice(start, match.index).toLowerCase())
+  while (abbreviationCharacter.test(text.charAt(start - 1))) start--
+  return !sentenceAbbreviations.includes(text.slice(start, match.index).toLowerCase())
 }
 
 /** The default splitting's sentence ends, in order: each after its mark or line break and the space after it. */
@@ -113,10 +112,12 @@ function splitterEnds(text: string, splitter: SentenceSplitter): number[] {
       )
     }
   }
-  offsets.sort((a, b) => a - b)
+  // The passage's ends, and any boundary in the space it starts with, mark no sentence: dropped before space is passed.
+  const leading = text.length - text.trimStart().length
+  const inside = offsets.filter(offset => offset > leading && offset < text.length).toSorted((a, b) => a - b)
   // Sorted, an offset before the last end moved lies in the same run of space, so each character is passed once.
   let end = 0
-  return offsets.map(offset => {
+  return inside.map(offset => {
     end = Math.max(offset, end)
     while (end < text.length && space.test(text.charAt(end))) end++
     return end

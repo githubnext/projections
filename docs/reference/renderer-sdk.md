@@ -1808,8 +1808,9 @@ type SentenceSplitter = (text: string) => Iterable<number>
 
 Splits a passage into sentences in place of `sentenceTokens`' own rules (`parse-english`, `Intl.Segmenter` or any
 splitter of your own): given the passage, it returns the offsets where one sentence ends and the next starts, as
-string indices (UTF-16 code units), from 0 to the passage's length. The ends of the passage (0 and its length) mean
-nothing, so a list of sentence starts or of sentence ends both work as they are, and order and repeats don't matter.
+string indices (UTF-16 code units), from 0 to the passage's length. The ends of the passage (0 and its length), and
+any offset in the space it starts with, mean nothing, so a list of sentence starts or of sentence ends both work as
+they are, and order and repeats don't matter.
 
 The splitter marks boundaries rather than returning pieces, so the sentences always spell the passage exactly,
 whitespace included. The SDK then keeps its own rules: a boundary in a run of space moves past it, so each sentence

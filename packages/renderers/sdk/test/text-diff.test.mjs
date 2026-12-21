@@ -266,6 +266,11 @@ test('sentenceTokens splits with a sentence splitter of your own, under its code
     ['One. Two.'],
   )
   assert.deepEqual(sentenceTokens('', englishSentences), [])
+  // A boundary at the start, or in the space the passage starts with, marks no sentence.
+  assert.deepEqual(
+    sentenceTokens('  One. Two.', () => [0, 1, 7]),
+    ['  One. ', 'Two.'],
+  )
 })
 
 test('sentenceTokens throws on a sentence splitter that breaks its contract, naming the offset', () => {

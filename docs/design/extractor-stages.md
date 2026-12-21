@@ -233,7 +233,7 @@ once by ID. Its testing package holds the extension conformance harness
 (`Preservation.Compose`). A built-in's library reads the typed
 [facts](../contracts/facts.md) its prebuilt helper gathers, in its own process,
 and composes stages over them; the helper never runs an extension's code
-([the facts seam](proposals/extractor-sdks.md#the-facts-seam)).
+([helpers stay inside the extractor](proposals/extractor-sdks.md#helpers-stay-inside-the-extractor)).
 
 ```csharp
 return DotnetServices.Main(DotnetServices.Defaults().After(DotnetServices.StageDependencies, ClassifyWidgets()));

@@ -133,7 +133,7 @@ contract:
 Teams customize a built-in with the first of these that can say what they mean.
 [Built-ins from public parts](../design/built-ins-from-public-parts.md) is the
 rule, and the
-[extractor SDKs proposal](../design/proposals/extractor-sdks.md#conventions-in-three-tiers)
+[extractor SDKs proposal](../design/proposals/extractor-sdks.md#conventions-options-then-code)
 plans the tiers in full:
 
 <!-- prettier-ignore -->
@@ -155,10 +155,10 @@ For a contributor, that means:
 - **A team that needs facts you already gathered shouldn't have to parse
   again.** Expose them from the library, so a convention reads them instead.
 
-A custom extractor can also add facts to a built-in's finished items without its
-library, by declaring that built-in under `extractor.upstream`
-([extractor composition](../design/extractor-composition.md)). That suits
-enrichment; a convention that changes what the built-in finds needs the library.
+The library is the only way in: a custom extractor never receives a built-in's
+finished extraction ([extractor composition](../design/extractor-composition.md)
+says why), so a team that wants to add facts to your items composes your stages
+too.
 
 ## Language and layout
 
@@ -235,12 +235,23 @@ the stage's exported constant (`STAGE_SCHEMAS`, `PRISMA.TABLES`, `StageTables`)
 in its body. Both count only if a custom extractor can import them: through the
 crate root in Rust (`pub mod`s, or a `pub use` of the item, its module or a
 glob), and through the library's public entry in TypeScript. A read of the
-inputs is code such as `definition["inputs"]`, the SDK's `input(…)`,
-`request.inputs` or `DecodeInputs`; besides the options module, only the
-library's `main` (`Main` in Go and C#), which runs a composition as an
-extractor, may read them. Libraries that don't follow them yet are listed in
-`.built-ins/stages-pending.json`, which only shrinks: a new violation fails, and
-so does a listed library that now follows the rule until you remove it.
+inputs is code such as `["inputs"]`, `.get("inputs")` or `.pointer("/inputs…")`
+on the definition however it's reached (`cx.definition()`, a variable or
+parameter holding it), the SDK's `input(…)`, `request.inputs` or `DecodeInputs`;
+an index into another document by another key (`value["sig"]["inputs"]`) isn't
+one. When another document's `inputs` is read some other way, say so on its line
+or the line above, and the check leaves it out:
+
+```rust
+// projections: not the definition's inputs (rustdoc JSON)
+let inputs = &parenthesized["inputs"];
+```
+
+Besides the options module, only the library's `main` (`Main` in Go and C#),
+which runs a composition as an extractor, may read them. Libraries that don't
+follow them yet are listed in `.built-ins/stages-pending.json`, which only
+shrinks: a new violation fails, and so does a listed library that now follows
+the rule until you remove it.
 
 ### The descriptor
 
@@ -327,7 +338,11 @@ code, so it requires `--trust`, like any custom extractor
 Declare it honestly: `Trust::WhenExecutingTools`, with `requires_trust` true for
 every input combination that runs something. The runner starts those tools
 without a shell, and a tool sees only the environment variables the projection
-definition grants.
+definition grants. Run each through the SDK's runner,
+`cx.tool(program).args(args)`, with a `purpose` that says what the extractor was
+doing (`.purpose("Building the project with Maven")`): a failure's summary leads
+with it. It is shared beyond the run's log, so keep it a fixed phrase, never a
+tool's output, a path or anything from the environment.
 
 ### Determinism
 

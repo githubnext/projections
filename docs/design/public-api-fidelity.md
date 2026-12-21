@@ -147,7 +147,9 @@ The rollout is readers first. Today's Engine rejects a contract field it doesn't
 know, so an older CLI or viewer would reject a whole extraction that has
 `printed`. One release teaches the Engine and the comparator the fact, and only
 a later one has a built-in write it by default, with a test that compares an
-artifact from each.
+artifact from each. The Engine, the comparator and the `api` renderer now read
+it; TypeScript's stage, `typescript-public-api/printed`, is outside `defaults()`
+until a release after theirs.
 
 ### The fact's name
 
@@ -416,6 +418,16 @@ whose usages compile is a finding.
 
 Cost: a catalogue of a few dozen mutations, a consumer generator of a few
 hundred lines, and one extra `tsc` run per mutation in CI.
+
+Built:
+[`typescript-public-api-oracle.test.ts`](../../packages/sdk/test/typescript-public-api-oracle.test.ts)
+runs 16 breaking mutations and 5 compatible controls in about 20 seconds,
+extracting with the `printed` stage. Without that stage, 5 of the breaking
+mutations fail:
+
+- #1451, #1452 and #1453's shapes, and a namespace that loses a member, show as
+  no change;
+- a type parameter's default changing is classified `compatible`.
 
 ### The official tools as oracles and as sources of rules
 

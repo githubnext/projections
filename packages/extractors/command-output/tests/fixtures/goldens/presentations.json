@@ -8,7 +8,8 @@
       },
       "id": "output:default",
       "kind": "output",
-      "label": "Default"
+      "label": "Default",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -18,7 +19,8 @@
       },
       "id": "output:prose",
       "kind": "output",
-      "label": "Prose"
+      "label": "Prose",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -28,7 +30,8 @@
       },
       "id": "output:formatted",
       "kind": "output",
-      "label": "Formatted"
+      "label": "Formatted",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

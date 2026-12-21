@@ -110,7 +110,18 @@ class _Group(Exception):
 
 
 def _tool_error(tool):
-    """The error a failures case's tool ends with, as Python runs a program: `CalledProcessError`."""
+    """The error a failures case's tool ends with: as the SDK's runner raises it, given its purpose, with `runner`; else
+    as Python runs a program, `CalledProcessError`."""
+    import projections
+
+    if tool.get("runner"):
+        try:
+            projections.request.run(
+                tool["command"][0], tool["command"][1:], purpose=tool.get("purpose"), max_stdout=tool.get("maxStdout")
+            )
+        except projections.ToolError as error:
+            return error
+        raise AssertionError(f"the tool {tool!r} succeeded")
     try:
         if "command" in tool:
             subprocess.run(tool["command"], capture_output=True, check=True)
@@ -135,10 +146,10 @@ def _wrapped(case):
             continue
         if "stage" in wrap:
             raise AssertionError("the Python SDK has no pipeline")
-        words = wrap.get("cause") or wrap.get("repeat") or wrap.get("embed") or wrap.get("quote")
+        words = wrap.get("cause") or wrap.get("dashed") or wrap.get("repeat") or wrap.get("embed") or wrap.get("quote")
         # What the first tool wrote, wherever its error now is.
         quoted = str(getattr(errors[0], "stderr", ""))[:_QUOTED_CHARS]
-        kinds = {"cause": words, "repeat": f"{words}: {error}", "embed": f"{words} ({error})", "quote": f"{words}: {quoted}"}
+        kinds = {"same": str(error), "dashed": f"{words} - {error}", "cause": words, "repeat": f"{words}: {error}", "embed": f"{words} ({error})", "quote": f"{words}: {quoted}"}
         message = kinds[next(iter(wrap))]
         raised = RuntimeError(message)
         raised.__cause__ = error

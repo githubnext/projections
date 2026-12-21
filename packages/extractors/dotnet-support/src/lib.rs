@@ -370,15 +370,15 @@ pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Valu
     let request = serde_json::to_string(cx.request())?;
     // The program's own host policy: the granted DOTNET_ROLL_FORWARD is for the helper and the application, which run
     // on the .NET the repository selects, while the program runs on .NET [`PROGRAM_RUNTIME`] or any later major.
-    let argv = [
-        executable.clone(),
-        "exec".to_owned(),
-        "--roll-forward".to_owned(),
-        PROGRAM_ROLL_FORWARD.to_owned(),
-        program.to_string_lossy().into_owned(),
-    ];
     let output = cx
-        .run(cx.root(), &argv, Some(&request), &environment)
+        .tool(&executable)
+        .args(["exec", "--roll-forward", PROGRAM_ROLL_FORWARD])
+        .arg(program.to_string_lossy())
+        .stdin(request)
+        .env_clear()
+        .envs(environment)
+        .skip_trust_check()
+        .run_reporting()
         .map_err(|error| program_failure(cx, contract.id, &executable, error))?;
     let mut value = parse_json(&output.stdout).with_context(|| format!("The {} program did not write an extraction", contract.id))?;
     if let Some(object) = value.as_object_mut() {

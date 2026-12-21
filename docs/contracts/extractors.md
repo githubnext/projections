@@ -19,8 +19,7 @@ stderr.
 }
 ```
 
-Two optional fields extend the request when a projection uses generated values
-or upstream extractors:
+An optional field extends the request when a projection uses generated values:
 
 - `generations` points to the runner's generation store snapshot,
   `{"file": "/abs/path/generations.jsonl"}`—a read-only JSON Lines file of
@@ -29,17 +28,13 @@ or upstream extractors:
   An extractor that produces generated values should reuse any matching entry,
   while still working cleanly when `generations` is absent (such as on a first
   run or with `--regenerate`).
-- `upstream` carries the normalized extractions of any built-in extractors
-  listed in the definition's `extractor.upstream`, keyed by those names (for
-  example, `{"crates": {"protocolVersion": 0, "schema": "graph/v0", …}}`).
-  Before launching the command, the runner extracts each upstream from the same
-  revision as `<id>.<name>` using the built-in's `inputs` and the definition's
-  `execution.scope`, `timeoutMs`, `maxOutputBytes` and `maxEntities`. If any
-  upstream fails, the projection fails before the command runs. Only command
-  extractors can declare `upstream`, and only built-ins (1 to 8 of them) can
-  serve as upstream, which rules out recursion. Because upstream payloads can
-  exceed 2 MiB, the Rust SDK accepts requests up to 66 MiB (`MAX_REQUEST_BYTES`
-  plus `MAX_UPSTREAM_BYTES`).
+
+The request carries no other extraction: an extractor never receives another
+extractor's output. To build on a built-in, compose its library's stages within
+your own extractor
+([Add your own stages on top](../guides/write-an-extractor.md#7-add-your-own-stages-on-top));
+[extractor composition](../design/extractor-composition.md) explains why the
+request's former `upstream` field was removed.
 
 `repository.mode` tells the extractor how the runner is exposing the examined
 revision (see [why](../design/local-execution.md)):
@@ -221,8 +216,8 @@ seconds (up to a maximum of an hour, 3600000 ms). Stdout, the extraction, is
 capped at 64 MiB and the extraction at 50,000 entities by default; a definition
 raises them with `execution.maxOutputBytes` (up to 128 MiB) and
 `execution.maxEntities` (up to 250,000), and an extraction over either fails
-with an error naming the setting and the value it needs. A tool run through the
-Rust SDK (`Context::run`, `execute`, `run`) is held to the same
+with an error naming the setting and the value it needs. A tool run through an
+SDK's tool runner (an argument list, never a shell) is held to the same
 `execution.maxOutputBytes` on its stdout, and one over it fails with that
 advice. Stderr is never a failure, however long: the runner keeps its last 1 MiB
 for diagnostics and writes all of it to a log in the per-user cache (`logs/`,
@@ -286,7 +281,8 @@ naming a file and line with a message (`src/a.ts:3: …`,
 `App.cs(12,7): error CS0103: …`, never a warning), never just the last line when
 one names a file. Every SDK reports any other error **in its own words**
 ([0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md)): the
-stage, a failed tool's ending, else the error's type, never a message.
+stage, a failed tool's ending, else the error's type, never a message, led by
+the `purpose` you gave its tool runner.
 
 A warning is something about the revision that doesn't fail the extraction, such
 as errors in files outside what it reads. It is a diagnostic like `first`,
@@ -392,7 +388,7 @@ rather than the table:
 | Installed dependencies | `Request.checkout` | `Request.checkout` | `Context::checkout` | `Request.Checkout` | `Request.Checkout` |
 | The extractor's cache | `Request.cacheDirectory` | `Request.cache_directory` | `Context::cache_directory` | `Request.CacheDirectory` | `Request.CacheDirectory` |
 | Trust | `Request.trusted` | `Request.trusted` | `Context::trusted` | `Request.Trusted` | `Request.Trusted` |
-| Upstream extractions | `Request.upstream` | `Request.upstream` | `Context::upstream` | `Request.Upstream` | `Request.UpstreamExtractions` |
+| Run a tool, with a purpose | `Request.run()` | `Request.run()` | `Context::tool`, `ToolCommand` | `Request.Run` | `Request.Run()` |
 | A subject anchor, a path | `Request.subjectExists()` | `Request.subject_exists()` | `Context::subject_exists` | `Request.SubjectExists` | `Request.SubjectExists()` |
 | A subject anchor, a glob | `Request.subjectMatches()` | `Request.subject_matches()` | `Context::subject_matches` | `Request.SubjectMatches` | `Request.SubjectMatches()` |
 | Report the subject's presence | `extraction()` | `extraction()` | `Context::finish` | `Request.Finish` | `Request.Finish()` |
@@ -430,10 +426,8 @@ parameters. `Request.Finish` (Rust's `Context::finish`) is a separate step
 because Go keeps the subject checks on the request rather than in package state;
 `Main` applies it. C# follows Go's split (`Request.Finish`, `Request.Write`,
 `Extractor.Main`); its `Extractor.Fail` returns the `ExtractorFailedException`
-an extractor throws, and `Request.UpstreamExtractions` is empty where the
-protocol's `Request.Upstream` is absent. A new SDK adds a column to the
-contract, a file to `.sdks/` and a conformance driver. Rust's token helpers are
-the reference estimator's own
+an extractor throws. A new SDK adds a column to the contract, a file to `.sdks/`
+and a conformance driver. Rust's token helpers are the reference estimator's own
 ([`projections-tokens`](../../packages/tokens/README.md)); the others port it,
 with every version's weight table, and must give its answers exactly.
 

@@ -65,8 +65,10 @@ export function elkOptions(
 /**
  * Layer and in-layer position constraints that reproduce a hinted layout's
  * structure among the cards present, per container (the root or a boundary):
- * cards whose hinted extents start together share a layer, layers keep their
- * order (emptied ones close up), and cards keep their order within a layer.
+ * cards whose hinted extents start together (at their sizes in the reference
+ * layout, `sizes`, where a row shares a top) or share a middle share a layer,
+ * layers keep their order (emptied ones close up), and cards keep their order
+ * within a layer.
  */
 export function hintedPlaces(
   nodes: readonly LayoutNode[],
@@ -74,10 +76,16 @@ export function hintedPlaces(
   member: ReadonlyMap<string, string>,
   hints: ReadonlyMap<string, Point>,
   direction: 'DOWN' | 'RIGHT',
+  sizes: ReadonlyMap<string, {width: number; height: number}> = new Map(),
 ): Map<string, LayoutOptions> {
   const flow = direction === 'DOWN' ? 'y' : 'x'
   const across = direction === 'DOWN' ? 'x' : 'y'
-  const extent = (node: LayoutNode) => (direction === 'DOWN' ? (node.height ?? cardHeight(node.kind)) : (node.width ?? cardWidth))
+  // A card's start in the reference layout, where its row shares a top, needs the card's size there.
+  const extent = (node: LayoutNode) => {
+    const size = sizes.get(node.id)
+    if (direction === 'DOWN') return size?.height ?? node.height ?? cardHeight(node.kind)
+    return size?.width ?? node.width ?? cardWidth
+  }
   const containers = new Map<string, {id: string; start: number; center: number; across: number}[]>()
   for (const node of nodes) {
     const point = hints.get(node.id)

@@ -25,10 +25,11 @@ determinism and caching guarantees (its source is part of the cache key), and
 picks up fixes to the core automatically, because it composes the core rather
 than copying it.
 
-Declarative configuration, such as `go-request-flows`' `inputs.flagChecks`, is
-only sugar over the same utilities for the commonest cases: it builds a stage
-that a team could write itself, never a separate mechanism. Static configuration
-can't express real conventions, so it is never the only way in.
+A built-in's own declarative configuration, such as `go-request-flows`'
+`inputs.flagChecks`, is only sugar over the same utilities for the commonest
+cases: it builds a stage that a team could write itself, never a separate
+mechanism. Static configuration can't express real conventions, so it is never
+the only way in.
 
 The rule applies to every integration from now on, community contributions
 included.
@@ -85,6 +86,13 @@ model, family APIs and conformance expectations.
         │ (a few lines, plus the runner that                │ Main(Default + its stage)
         │  starts it with the project's toolchain)          │ (custom extractor, its own source)
 ```
+
+The
+[extractor SDKs proposal](proposals/extractor-sdks.md#an-extractor-is-a-pipeline-of-named-stages)
+makes each built-in an extractor with a version of its own, and states this rule
+as a pipeline of named stages: small, typed, public stages sharing a typed
+context, and a short default pipeline that a team composes with stages of its
+own, inserting, replacing or dropping one anywhere.
 
 **Core utilities** do the work that needs care and that every variation shares:
 load and type-check the program, resolve calls, find routes, recognize sinks.
@@ -249,11 +257,11 @@ Every built-in is either declared or pending. The `pending` list is a ratchet:
   repository code that its trust rule doesn't describe, and couple its build to
   the team's module graph. A custom extractor that composes the library gets the
   same result under rules that already exist.
-- **Composition through upstream extractions.** A custom extractor can already
-  [build on built-in extractions](extractor-composition.md), which is the right
-  tool for adding facts to finished items. A convention that changes what the
-  built-in reaches (new entry points that it then follows through the call
-  graph) needs the built-in's facts before they are drawn.
+- **Composition through upstream extractions.** A custom extractor could receive
+  a built-in's finished extraction (`extractor.upstream`, since
+  [removed](extractor-composition.md)) and add facts to its items. A convention
+  that changes what the built-in reaches (new entry points that it then follows
+  through the call graph) needs the built-in's facts before they are drawn.
 
 ## Appendix: migration plan
 
@@ -344,7 +352,9 @@ core instead of each inventing one. The waves are the plan; progress is the
 1. **Go.** This wave was piloted on `go-request-flows`, whose core is in the Go
    SDK module, and `go-public-api` shares its loader. `go-dependencies` reads
    `go.mod` itself and `go-orm-schema` reads Go source itself, both without a
-   toolchain, so their cores become Rust library crates instead.
+   toolchain, so their cores become Rust library crates instead. Under the
+   [extractor SDKs proposal](proposals/extractor-sdks.md#extractors-on-sdks-we-have),
+   `go-orm-schema` later moves out as a Go extractor.
 2. **TypeScript helpers and the renderer kit.** `typescript-support` becomes a
    public typed loader exported from `@githubnext/projections-sdk`, and
    `typescript-public-api`, `effect-di` and `nestjs-di` become stages on top of
@@ -352,14 +362,17 @@ core instead of each inventing one. The waves are the plan; progress is the
    (`text-diff`, `runtime-policy`, `file-packing`) export their models and
    layouts through the SDK. This proves the pattern for renderers before `graph`
    does it.
-3. **.NET.** `dotnet-support` becomes a published, typed library for the helper,
-   with `dotnet-public-api`, `dotnet-di` and `efcore-schema` as compositions,
-   then `nuget-dependencies`.
+3. **.NET.** `dotnet-public-api`, `dotnet-di` and `efcore-schema` become C#
+   extractors on the .NET SDK, each running the helper privately
+   ([phase 1](proposals/extractor-sdks.md#phase-1-the-net-sdk-and-its-libraries)),
+   then `nuget-dependencies`, which stays bundled, in Rust.
 4. **Ruby and Elixir readers.** `ruby-support` and `elixir-support` become
    public Rust crates, followed by `rails-routes`, `rails-schema` and
    `bundler-dependencies`, then `phoenix-routes`, `ecto-schema` and
    `mix-dependencies`. Routes come first because conventions matter most there
-   (house route helpers and scopes).
+   (house route helpers and scopes). Under the extractor SDKs proposal, the
+   route and schema built-ins later move out as Ruby and Elixir extractors, one
+   at a time; the dependency built-ins stay bundled, in Rust.
 5. **Large renderers.** `graph` (architecture and dependency layouts), `api`,
    `database`, `dependency-injection` and `github-actions` move their models and
    stages into SDK exports.
@@ -369,7 +382,10 @@ core instead of each inventing one. The waves are the plan; progress is the
    `rust-public-api`, `workspace-dependencies`, `cargo-dependencies` and the
    rest. Each gets its parser and model published as a library crate with a
    default composition. Do the ones teams extend most often first: OpenAPI, JPA,
-   Spring and Terraform.
+   Spring and Terraform. Where the extractor SDKs proposal moves a built-in out
+   to an extractor in its ecosystem (JPA, Spring, Django and the public APIs,
+   among these), its Rust crate is interim: the release that ships the extractor
+   removes it.
 7. **Small and development-only built-ins.** `code-statistics`,
    `repository-map`, `command-output`, `renderer-scenarios` and `gallery` come
    last because they have little to extend.

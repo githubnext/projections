@@ -10,7 +10,7 @@ so a team can encode its own conventions on top of it rather than fork it. The
 built-in is this crate's default composition:
 
 ```rust
-projections_extractor_node_workspace::extract(cx, projections_extractor_node_workspace::defaults())
+projections_extractor_node_workspace::extract(cx, projections_extractor_node_workspace::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_node_workspace::main(defaults().after(STAGE_GRAPH, [layers()]))
+    projections_extractor_node_workspace::main(|options| defaults(options).after(STAGE_GRAPH, [layers()]))
 }
 ```
 
@@ -53,13 +53,21 @@ sources and the model. What a stage works with is public:
 
 ## Stages
 
-`defaults()` runs these stages over `Dependencies`, in order:
+`defaults(options)` runs these stages over `Dependencies`, in order:
 
 | Stage                                                  | What it does                                                                                                                                                                                                                             |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `workspace-dependencies/workspace` (`STAGE_WORKSPACE`) | Reads `inputs.root` and the root `package.json`, finds the package manager and the lockfile it reads, and reads the workspace's packages as it selects them. A revision without the root manifest is absent, and later stages do nothing |
 | `workspace-dependencies/lockfile` (`STAGE_LOCKFILE`)   | Parses the lockfile, with the registries the repository's configuration names                                                                                                                                                            |
 | `workspace-dependencies/graph` (`STAGE_GRAPH`)         | Draws each workspace package, what each declares as the lockfile resolves it, and what the lockfile installs for them, transitively                                                                                                      |
+
+Each stage has a factory that makes it: `workspace(root, package_manager)`,
+`lockfile()` and `graph()`. `defaults(options)` builds the pipeline from them,
+giving the workspace stage its part of `Options`, the workspace's directory
+(`root`) and the package manager it names (`package_manager`), which
+`options(definition)` reads once from the definition's inputs; no stage reads
+the inputs while it runs. The workspace stage checks and normalizes the
+directory as `inputs.root`'s is.
 
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or
@@ -94,7 +102,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_node_workspace::main(defaults().after(STAGE_GRAPH, [layers]))
+    projections_extractor_node_workspace::main(|options| defaults(options).after(STAGE_GRAPH, [layers]))
 }
 ```
 

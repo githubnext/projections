@@ -1,9 +1,8 @@
 //! Running the user's Azure CLI for a template's what-if and compiled dependencies.
 
 use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{Context, input, path, read_json, run, strings};
+use projections_extractor_sdk::{Context, input, path, read_json, strings};
 use serde_json::Value;
-use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Runs the user's Azure CLI for `inputs.templateFile` (with trust): what-if, and `bicep build` for a Bicep template's
@@ -19,7 +18,6 @@ pub fn native(root: &Path, d: &Value, cx: &Context) -> Result<Option<(Value, Opt
     let template = path(root, relative, false, false)?;
     let scope = input(d, "scope", Some("group"))?;
     let mut argv = vec![
-        az.clone(),
         "deployment".into(),
         scope.into(),
         "what-if".into(),
@@ -32,22 +30,20 @@ pub fn native(root: &Path, d: &Value, cx: &Context) -> Result<Option<(Value, Opt
     ];
     scope_options(d, scope, &mut argv)?;
     parameters(root, d, &mut argv)?;
-    let result = run(cx, root, argv, None, BTreeMap::new())?;
+    let result = cx
+        .tool(&az)
+        .args(argv)
+        .dir(root)
+        .purpose("Previewing the deployment's changes")
+        .run_json()?;
     let compiled = if relative.ends_with(".bicep") {
-        run(
-            cx,
-            root,
-            vec![
-                az,
-                "bicep".into(),
-                "build".into(),
-                "--file".into(),
-                template.to_string_lossy().into_owned(),
-                "--stdout".into(),
-            ],
-            None,
-            BTreeMap::new(),
-        )?
+        cx.tool(az)
+            .args(["bicep", "build", "--file"])
+            .arg(template.to_string_lossy())
+            .arg("--stdout")
+            .dir(root)
+            .purpose("Compiling the Bicep template")
+            .run_json()?
     } else {
         read_json(root, relative)?
     };

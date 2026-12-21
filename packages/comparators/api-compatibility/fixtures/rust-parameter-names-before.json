@@ -1,0 +1,41 @@
+{
+  "protocolVersion": 0,
+  "schema": "api/v0",
+  "metadata": {
+    "ecosystem": "rust"
+  },
+  "entities": [
+    {
+      "id": "rust:throttle::wait",
+      "kind": "function",
+      "label": "wait",
+      "data": {
+        "signature": "pub fn wait(millis: u64)",
+        "contract": {
+          "declaration": "function",
+          "term": "function",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "millis",
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "u64"
+                  }
+                }
+              ],
+              "returns": {
+                "text": "()"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "relationships": []
+}

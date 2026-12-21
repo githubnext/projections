@@ -418,13 +418,13 @@ await main()
 
 An error you don't catch is still reported, but a pull request or CI artifact
 shows only the SDK's words (`Stage "turbo/tasks" failed with TypeError`) and
-where the whole error is, never its message, which can hold a tool's output or a
-secret. **To share why, call `fail` with a reason in your own words**, keeping
-tool output and secrets out of it:
-`fail('No turbo.json at the project root: add one or set inputs.config')`.
-`setSummaries('messages')`, before reading the request, designates your errors'
-messages for output instead: keeping tool output and secrets out of them is then
-yours.
+where the whole error is. **To share why, call `fail` with your own words**:
+`fail('No turbo.json at the project root: add one or set inputs.config')`. Run
+tools with `request.run(program, args, {purpose})`, never a shell: a failed
+run's summary names the tool and how it ended, led by your purpose.
+`setSummaries('messages')`, called before reading the request, shares your
+errors' messages too. Keeping tool output and secrets out of a reason, a purpose
+or a message is yours.
 
 ## 6. Run it as a custom extractor
 

@@ -3,10 +3,10 @@
 
 use crate::constants::{MANIFEST, VARIANT_EXTENSION, VARIANT_PREFIX};
 use anyhow::{Context as _, Result, anyhow, bail};
-use projections_extractor_sdk::{Context, Scratch, basename, input, parent, path, run};
+use projections_extractor_sdk::{Context, Scratch, basename, input, parent, path};
 use projections_extractor_swift_support::manifest::{Manifest, Source, dump, statics};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeSet, VecDeque};
 
 /// How the manifests are read, from `inputs.manifest` and `inputs.manifestJsonPath` ([`mode`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -159,17 +159,16 @@ pub fn dumped(cx: &Context, top: &str, dir: &str, swift: &str) -> Result<Manifes
     } else {
         swift
     };
-    let argv = [swift, "package", "--package-path"]
-        .map(str::to_owned)
-        .into_iter()
-        .chain([
-            package.to_string_lossy().into_owned(),
-            "--scratch-path".into(),
-            scratch.0.to_string_lossy().into_owned(),
-        ])
-        .chain(["dump-package".to_owned()])
-        .collect();
-    let document = run(cx, &package, argv, None, BTreeMap::new())?;
+    let document = cx
+        .tool(swift)
+        .args(["package", "--package-path"])
+        .arg(package.to_string_lossy())
+        .arg("--scratch-path")
+        .arg(scratch.0.to_string_lossy())
+        .arg("dump-package")
+        .dir(&package)
+        .purpose("Evaluating the Swift package's manifest")
+        .run_json()?;
     dump::read(&document).with_context(|| format!("`swift package dump-package` for {}", join(dir, MANIFEST)))
 }
 

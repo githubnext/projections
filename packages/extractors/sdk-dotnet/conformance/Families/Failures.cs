@@ -54,7 +54,7 @@ internal static class FailuresFamily
         throw raised!;
     }
 
-    /// <summary>The exception a failures case's tool ends with, run as an extractor runs one (<see cref="Request.Run(string, IEnumerable{string})"/>).</summary>
+    /// <summary>The exception a failures case's tool ends with, run as an extractor runs one (<see cref="Request.Run(ToolCommand, bool)"/>), for its purpose.</summary>
     private static ToolException ToolError(Request request, JsonNode tool)
     {
         List<string> command = tool["command"] is JsonArray argv
@@ -63,7 +63,11 @@ internal static class FailuresFamily
             : ["sh", "-c", tool["shell"]!.GetValue<string>()];
         try
         {
-            request.Run(command[0], command.Skip(1));
+            request.Run(new ToolCommand(command[0], command.Skip(1))
+            {
+                Purpose = tool["purpose"]?.GetValue<string>(),
+                MaxStdout = tool["maxStdout"]?.GetValue<int>(),
+            });
         }
         catch (ToolException failed)
         {
@@ -108,7 +112,7 @@ internal static class FailuresFamily
     }
 
     /// <summary>
-    /// <paramref name="error"/> as a <c>cause</c>, <c>repeat</c>, <c>quote</c> or <c>embed</c> wrap raises it; a quote is of
+    /// <paramref name="error"/> as a <c>cause</c>, <c>same</c>, <c>dashed</c>, <c>repeat</c>, <c>quote</c> or <c>embed</c> wrap raises it; a quote is of
     /// what the first tool, <paramref name="tool"/>, wrote, wherever its exception now is.
     /// </summary>
     private static InvalidOperationException Raised(JsonObject wrap, Exception error, ToolException tool)
@@ -116,6 +120,16 @@ internal static class FailuresFamily
         if (wrap["cause"] is JsonValue cause)
         {
             return new InvalidOperationException(cause.GetValue<string>(), error);
+        }
+
+        if (wrap["dashed"] is JsonValue dashed)
+        {
+            return new InvalidOperationException($"{dashed.GetValue<string>()} - {error.Message}", error);
+        }
+
+        if (wrap["same"] is not null)
+        {
+            return new InvalidOperationException(error.Message, error);
         }
 
         if (wrap["repeat"] is JsonValue repeat)

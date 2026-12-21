@@ -2,7 +2,7 @@
 //! built-in's default composition, through the public library alone, without changing the built-in. Its stage is the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_github_actions::{Pipeline, STAGE_JOBS, Stage, defaults, extract};
+use projections_extractor_github_actions::{Options, Pipeline, STAGE_JOBS, Stage, defaults, extract};
 use projections_extractor_sdk::testing;
 use serde_json::{Value, json};
 use std::fs;
@@ -50,18 +50,18 @@ fn deploys() -> Stage {
 }
 
 /// The convention on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().after(STAGE_JOBS, [deploys()])
+fn compose(options: &Options) -> Pipeline {
+    defaults(options).after(STAGE_JOBS, [deploys()])
 }
 
-fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
+fn collect(compose: impl FnOnce(&Options) -> Pipeline) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join(".github/workflows/release.yml");
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, WORKFLOW).unwrap();
     let root = root.path().canonicalize().unwrap();
     let definition = json!({"id": "jobs", "extractor": "github-actions-jobs", "inputs": {"workflowPath": ".github/workflows/release.yml"}});
-    testing::extract(&testing::context(&root, definition), |cx| extract(cx, pipeline))
+    testing::extract(&testing::context(&root, definition), |cx| extract(cx, compose))
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
@@ -74,8 +74,8 @@ fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
 
 #[test]
 fn a_teams_convention_composes_on_the_built_in() {
-    let built_in = collect(defaults()).unwrap();
-    let extended = collect(compose()).unwrap();
+    let built_in = collect(defaults).unwrap();
+    let extended = collect(compose).unwrap();
     for (id, environment) in [("job:staging", "staging"), ("job:production", "production")] {
         let before = entity(&built_in, id);
         assert_eq!(before["label"], id.trim_start_matches("job:"));
@@ -95,7 +95,7 @@ fn a_teams_convention_composes_on_the_built_in() {
 
 #[test]
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
-    let error = collect(defaults().before("steps", [deploys()])).unwrap_err();
+    let error = collect(|options| defaults(options).before("steps", [deploys()])).unwrap_err();
     assert!(
         format!("{error:#}").contains("a stage before `steps`, which it doesn't have; its stages are github-actions-jobs/workflow, github-actions-jobs/jobs, github-actions-jobs/graph"),
         "{error:#}"
@@ -104,14 +104,14 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 
 #[test]
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
-    let error = collect(
-        defaults()
+    let error = collect(|options| {
+        defaults(options)
             .before(
                 "github-actions-jobs/workflow",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .before("steps", [deploys()]),
-    )
+            .before("steps", [deploys()])
+    })
     .unwrap_err();
     assert!(
         format!("{error:#}").contains("a stage before `steps`, which it doesn't have"),
@@ -121,14 +121,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
-    let composition = || {
-        defaults()
+    let composition = |options: &Options| {
+        defaults(options)
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
-    let checked = format!("{:#}", composition().check().unwrap_err());
-    let error = format!("{:#}", collect(composition()).unwrap_err());
+    let checked = format!("{:#}", composition(&Options::default()).check().unwrap_err());
+    let error = format!("{:#}", collect(composition).unwrap_err());
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");

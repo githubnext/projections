@@ -3,3 +3,26 @@
  * write it), Go's `Code generated … DO NOT EDIT.` and `auto-generated`.
  */
 export const GENERATED_MARKERS: readonly RegExp[] = [/@generated\b/u, /\bDO NOT EDIT\b/u, /\bauto-?generated\b/iu]
+
+/** The contract fact the `printed` stage records each declaration's text in (decision 0043). */
+export const PRINTED_FACT = 'printed'
+
+/** What a hop to one of the package's own modules is written as: moving a declaration between them isn't an API change. */
+export const ELIDED_MODULE = '<module>'
+
+/**
+ * The options the `printed` stage's declaration-emitting twin of a program takes over the project's own: declarations
+ * only, nothing written beside them, and `@internal` declarations kept, since the stages decide what is public.
+ */
+export const DECLARATION_EMIT_OPTIONS = {
+  declaration: true,
+  emitDeclarationOnly: true,
+  noEmit: false,
+  noEmitOnError: false,
+  declarationMap: false,
+  sourceMap: false,
+  inlineSourceMap: false,
+  composite: false,
+  incremental: false,
+  stripInternal: false,
+} as const

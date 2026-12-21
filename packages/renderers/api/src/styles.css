@@ -62,9 +62,10 @@
 /*
  * A compact row is centred on its capitals in its stripe: its name is set at its signature's size, so the two share a
  * baseline with their capitals centred alike (a larger name's would sit above the signature's), and its status is
- * centred down the row, as the kit's `DataTable` centres its cells.
+ * centred down the row, as the kit's `DataTable` centres its cells. A name in words, or in words and code, is set at
+ * that size too.
  */
-.api-declarations[data-density='compact'] > .api-declaration .api-declaration-head [data-projections-identifier] {
+.api-declarations[data-density='compact'] > .api-declaration .api-declaration-head :is([data-projections-identifier], .api-compact-name) {
   font-size: var(--projections-font-size-xs);
 }
 .api-declarations[data-density='compact'][data-status-column] > .api-declaration > .api-declaration-footer {
@@ -131,15 +132,15 @@
 }
 /*
  * Cut at its start, so its end, where names differ, stays in view: the button runs right to left, so what overflows
- * it, and its ellipsis, are at its left edge, and its text (`BreakableText`'s own element, so it has the elements it
- * has wrapped) runs left to right inside, isolated, so it reads as written. Laid out whole, it sizes the name column as
- * the whole name would.
+ * it, and its ellipsis, are at its left edge, and its text (`BreakableText`'s own element, or `LabelText`'s for a name
+ * in words, so it has the elements it has wrapped) runs left to right inside, isolated, so it reads as written. Laid
+ * out whole, it sizes the name column as the whole name would.
  */
 .api-declaration-head .api-compact-name[data-projections-cut='density'] {
   direction: rtl;
   text-align: left;
 }
-.api-declaration-head .api-compact-name[data-projections-cut='density'] > .pk-breakable {
+.api-declaration-head .api-compact-name[data-projections-cut='density'] > :is(.pk-breakable, .pk-label-text) {
   direction: ltr;
   unicode-bidi: isolate;
 }

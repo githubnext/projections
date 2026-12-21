@@ -10,7 +10,7 @@ so a team can encode its own package conventions on top of it rather than fork
 it. The built-in is this crate's default composition:
 
 ```rust
-projections_extractor_composer::extract(cx, projections_extractor_composer::defaults())
+projections_extractor_composer::extract(cx, projections_extractor_composer::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_composer::main(defaults().after(STAGE_GRAPH, [layering()]))
+    projections_extractor_composer::main(|options| defaults(options).after(STAGE_GRAPH, [layering()]))
 }
 ```
 
@@ -64,13 +64,20 @@ directory), the `skipped` manifests, the `locks`, the `project_ids` and
 `packages` drawn, and the `entities`, `relationships` and `metadata`.
 `database.project(id)` is the `Manifest` a project's entity is drawn from, and
 `database.locked(id)` the `Lock` and `Locked` package a package's entity is.
-`defaults()` is, in order:
+`defaults(options)` is, in order:
 
 | Stage                             | What it does                                                                                                |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `composer-dependencies/projects`  | Finds every `composer.json` under `inputs.root` that isn't excluded or installed, and reads it.             |
 | `composer-dependencies/lockfiles` | Reads the `composer.lock` beside each project.                                                              |
 | `composer-dependencies/graph`     | Resolves each requirement and draws the projects, the packages and what depends on what, with the metadata. |
+
+Each stage has a factory that makes it: `projects(root, exclude)`, `lockfiles()`
+and `graph_stage()`. `defaults(options)` builds the pipeline from them, giving
+the projects stage its part of `Options`, the directory (`root`) and the globs
+it leaves out (`exclude`), which `options(definition)` reads once from the
+definition's inputs; no stage reads the inputs while it runs. The projects stage
+checks and normalizes its directory and globs as the inputs' are.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -131,7 +138,7 @@ fn layering() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_composer::main(defaults().after(STAGE_GRAPH, [layering()]))
+    projections_extractor_composer::main(|options| defaults(options).after(STAGE_GRAPH, [layering()]))
 }
 ```
 

@@ -56,6 +56,7 @@ export function layoutGraph(
     options.columnPitch,
     options.junctions,
     options.hints && [...options.hints],
+    options.hintSizes && [...options.hintSizes],
     options.layerGap,
     options.alignment,
   ])

@@ -10,7 +10,7 @@ can encode its own conventions on top of it rather than fork it. The built-in is
 this crate's default composition:
 
 ```rust
-projections_extractor_python_api::extract(cx, projections_extractor_python_api::defaults())
+projections_extractor_python_api::extract(cx, projections_extractor_python_api::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_python_api::main(defaults().after(STAGE_PARSE, [internal()]))
+    projections_extractor_python_api::main(|options| defaults(options).after(STAGE_PARSE, [internal()]))
 }
 ```
 
@@ -72,13 +72,19 @@ files hold on Python 3.9 and 3.14 alike).
 
 ## Stages
 
-`defaults()` runs these stages over an `Api`, in order:
+`defaults(options)` runs these stages over an `Api`, in order:
 
 | Stage                                           | What it does                                                                                                                                                                                                                      |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `python-public-api/packages` (`STAGE_PACKAGES`) | Reads `inputs.root`, `inputs.packages` and `pyproject.toml`, and finds the packages (`layout::locate`). A revision without the manifest, or without every package `inputs.packages` names, is absent, and later stages do nothing |
 | `python-public-api/modules` (`STAGE_MODULES`)   | Lists each package's modules (`modules::modules`) and reads their sources into `Api::modules`                                                                                                                                     |
 | `python-public-api/parse` (`STAGE_PARSE`)       | Has the helper parse the modules into the public declarations (`Api::entities`) and the `contains` relationships between them (`Api::relationships`); a module it can't parse fails, naming its line                              |
+
+Each stage has a factory that makes it: `packages(root, names)`, `modules()` and
+`parse(python)`. `defaults(options)` builds the pipeline from them, giving a
+stage its part of `Options`, the project's directory, its packages and the
+interpreter (`root`, `packages`, `python`), which `options(definition)` reads
+once from the definition's inputs; no stage reads the inputs while it runs.
 
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or
@@ -114,11 +120,11 @@ fn main() -> std::process::ExitCode {
         });
         Ok(())
     });
-    projections_extractor_python_api::main(
-        defaults()
+    projections_extractor_python_api::main(|options| {
+        defaults(options)
             .after(STAGE_MODULES, [experimental])
-            .after(STAGE_PARSE, [internal]),
-    )
+            .after(STAGE_PARSE, [internal])
+    })
 }
 ```
 

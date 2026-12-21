@@ -122,7 +122,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_mix::main(defaults().after(STAGE_GRAPH, [internal]))
+    projections_extractor_mix::main(|options| defaults(options).after(STAGE_GRAPH, [internal]))
 }
 ```
 

@@ -2,7 +2,7 @@
 //! the built-in's default composition, through the public library alone, without changing the built-in. Its macros
 //! are the example the README's "Extending" section shows.
 
-use projections_extractor_ecto::{Arg, Macro, Pipeline, STAGE_SCHEMAS, Stage, defaults, extract};
+use projections_extractor_ecto::{Arg, Macro, Options, Pipeline, STAGE_SCHEMAS, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -52,7 +52,7 @@ fn macros() -> Stage {
 
 /// The conventions on top of the built-in.
 fn compose() -> Pipeline {
-    defaults().before(STAGE_SCHEMAS, [macros()])
+    defaults(&Options::default()).before(STAGE_SCHEMAS, [macros()])
 }
 
 /// The entities `pipeline` draw of an application whose schema is `SCHEMA`, by ID.
@@ -67,7 +67,7 @@ fn entities_of(source: &str, pipeline: Pipeline) -> Map<String, Value> {
     fs::write(root.path().join("lib/shop/accounts/user.ex"), source).unwrap();
     let definition = json!({"id": "database", "extractor": "ecto-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    let extraction = testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap();
+    let extraction = testing::extract(&cx, |cx| extract(cx, |_| pipeline)).unwrap();
     extraction["entities"]
         .as_array()
         .unwrap()
@@ -86,7 +86,7 @@ fn column(entities: &Map<String, Value>, name: &str) -> Option<Value> {
 
 #[test]
 fn a_teams_schema_macros_compose_on_the_default() {
-    let built_in = entities(defaults());
+    let built_in = entities(defaults(&Options::default()));
     let extended = entities(compose());
 
     // The built-in can't know the macros: it lists them in the table's unread statements.
@@ -135,8 +135,8 @@ fn an_ecto_macro_under_a_house_name_means_the_same() {
         database.dsl.define("references", belongs_to);
         Ok(())
     });
-    let original = entities_of(&schema.replace("references", "belongs_to"), defaults());
-    let aliased = entities_of(&schema, defaults().before(STAGE_SCHEMAS, [alias]));
+    let original = entities_of(&schema.replace("references", "belongs_to"), defaults(&Options::default()));
+    let aliased = entities_of(&schema, defaults(&Options::default()).before(STAGE_SCHEMAS, [alias]));
 
     let owner_id = column(&aliased, "owner_id").unwrap_or_else(|| panic!("no owner_id in {:?}", aliased.keys()));
     assert_eq!(owner_id["data"], column(&original, "owner_id").unwrap()["data"]);
@@ -149,7 +149,9 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "database", "extractor": "ecto-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, defaults().after("tables", [macros()])).unwrap_err().to_string();
+    let error = extract(&cx, |_| defaults(&Options::default()).after("tables", [macros()]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage after `tables`")
             && error.contains("ecto-schema/files, ecto-schema/schemas, ecto-schema/migrations, ecto-schema/entities"),
@@ -162,15 +164,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "database", "extractor": "ecto-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(
-        &cx,
-        defaults()
+    let error = extract(&cx, |_| {
+        defaults(&Options::default())
             .before(
                 "ecto-schema/files",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("tables", [macros()]),
-    )
+            .after("tables", [macros()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage after `tables`, which it doesn't have"), "{error}");
@@ -179,7 +180,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
@@ -188,7 +189,7 @@ fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "database", "extractor": "ecto-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, composition()).unwrap_err().to_string();
+    let error = extract(&cx, |_| composition()).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");

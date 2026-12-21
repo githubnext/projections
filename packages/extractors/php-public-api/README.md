@@ -59,7 +59,7 @@ fn main() -> std::process::ExitCode {
         });
         Ok(())
     });
-    projections_extractor_php_api::main(defaults().after(STAGE_PARSE, [stable_only]))
+    projections_extractor_php_api::main(|options| defaults(options).after(STAGE_PARSE, [stable_only]))
 }
 ```
 

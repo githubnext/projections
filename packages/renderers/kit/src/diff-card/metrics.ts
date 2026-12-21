@@ -1,4 +1,5 @@
-import type {Entity} from '@githubnext/projections-schemas'
+import type {Entity, LabelFormat} from '@githubnext/projections-schemas'
+import type {LabelRun} from '../label-runs.js'
 import {cardTextMetrics} from '../card-text.js'
 import type {CardMetrics} from '../card-metrics.js'
 import {changedValueLines, diffCardSpacing} from '../constants.js'
@@ -92,6 +93,11 @@ export interface DiffCardSpan {
   font?: 'code'
   /** A note that describes the view around the card rather than the card (see `KindLineText.context`). */
   context?: boolean
+  /**
+   * The format of the label run the span is part of, on a label line that mixes code and text (see
+   * `DiffCardInput.labelRuns`): the span sets that run's font. Absent, the span is in its line's font.
+   */
+  format?: LabelFormat
   /** A note that names what changed in a value (a summary's changed paths, `FieldLine.details`): a changed value. */
   changed?: boolean
 }
@@ -110,16 +116,20 @@ export interface DiffCardInput {
   detail?: ((entity: Entity) => string | undefined) | undefined
   /** Header metrics, measured including their value transitions (see `GraphCanvasProps.metrics`). */
   metrics?: CardMetrics | undefined
-  /** The label is human language, drawn in sans. */
+  /** The label is human language, drawn in sans; read only without `labelRuns`. */
   prose?: boolean
   /** The request method an entity's label leads with, drawn as a pill (see `GraphCanvasProps.method`). */
   method?: ((entity: Entity) => string | undefined) | undefined
   /**
+   * Each revision's label as runs (see `GraphCanvasProps.labelRuns`), each drawn in its own font, as a card in the
+   * other comparison modes draws it. Absent, a label is one run: text when `prose`, else code.
+   */
+  labelRuns?: ((entity: Entity) => readonly LabelRun[]) | undefined
+  /**
    * Most lines the label's width is measured on (see `GraphCanvasProps.labelLines`, `titleLines` by default), by the
-   * card label width rule
-   * (`cardLabelWidth`): a label longer than the widest card holds on one line needs only the widest line of the block
-   * it wraps onto, so long dotted names don't widen the card to the widest. It still wraps whole, however many lines
-   * it takes.
+   * card label width rule (`cardLabelWidth`): a label longer than the widest card holds on one line needs only the
+   * widest line of the block it wraps onto, so long dotted names don't widen the card to the widest. It still wraps
+   * whole, however many lines it takes.
    */
   labelLines?: number | undefined
   /** Field changes drawn under the label (see `GraphCanvasProps.changedFields`), at most `fieldLineLimit` of each item's. */
@@ -166,4 +176,6 @@ export const diffCardMetrics = {
   valueLineLimit: diffCardSpacing.valueLineLimit,
   /** The most lines a changed field value's old and new sides take together (see `changedValueLines`). */
   changedValueLines,
+  /** A label is laid out whole, on as many lines as it needs (see `DiffCardText`). */
+  labelLines: Number.POSITIVE_INFINITY,
 } as const

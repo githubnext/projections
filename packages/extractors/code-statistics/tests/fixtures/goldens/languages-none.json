@@ -30,7 +30,8 @@
       ],
       "id": "language:Bitbake",
       "kind": "language",
-      "label": "Bitbake"
+      "label": "Bitbake",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -58,7 +59,8 @@
       ],
       "id": "language:C Header",
       "kind": "language",
-      "label": "C Header"
+      "label": "C Header",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -86,7 +88,8 @@
       ],
       "id": "language:C++ Header",
       "kind": "language",
-      "label": "C++ Header"
+      "label": "C++ Header",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -114,7 +117,8 @@
       ],
       "id": "language:Makefile",
       "kind": "language",
-      "label": "Makefile"
+      "label": "Makefile",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -146,7 +150,8 @@
       ],
       "id": "language:TypeScript",
       "kind": "language",
-      "label": "TypeScript"
+      "label": "TypeScript",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

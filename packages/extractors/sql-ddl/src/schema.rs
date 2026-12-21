@@ -85,8 +85,21 @@ pub struct Constraint {
     pub columns: Vec<String>,
     pub origin: Origin,
     /// `expression`, `where`, `using`, `include`, `notValid`, `deferrable`, `nullsNotDistinct`, `indexType`, and
-    /// `order`, `opclass` and `length`, each by column.
+    /// `order`, `collation`, `opclass` and `length`, each by column.
     pub data: Map<String, Value>,
+}
+
+impl Constraint {
+    /// Renames its column `from` to `to`, in its columns and its options by column ([`BY_COLUMN`]).
+    pub fn rename_column(&mut self, from: &str, to: &str, case_insensitive: bool) {
+        let renamed = |name: String| if same(&name, from, case_insensitive) { to.to_owned() } else { name };
+        self.columns = std::mem::take(&mut self.columns).into_iter().map(renamed).collect();
+        for key in BY_COLUMN {
+            if let Some(options) = self.data.get_mut(key).and_then(Value::as_object_mut) {
+                *options = std::mem::take(options).into_iter().map(|(name, v)| (renamed(name), v)).collect();
+            }
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -110,6 +123,18 @@ pub struct Table {
 /// Whether two names are the same, in any case when `case_insensitive`.
 pub fn same(a: &str, b: &str, case_insensitive: bool) -> bool {
     a == b || case_insensitive && a.eq_ignore_ascii_case(b)
+}
+
+/// The options of a key's or index's data that are by column, each keyed by its column's name.
+pub const BY_COLUMN: [&str; 4] = ["order", "collation", "opclass", "length"];
+
+/// `names`, columns of `table`, each as the table declares it.
+fn declared(table: &Table, names: &mut [String]) {
+    for name in names {
+        if let Some(column) = table.column(name) {
+            name.clone_from(&column.name);
+        }
+    }
 }
 
 impl Table {
@@ -231,14 +256,47 @@ impl Schema {
         }
     }
 
-    /// Fills in each foreign key that names no columns with its referenced table's primary key, once every statement
-    /// is applied: a key may reference a table declared after it.
+    /// Once every statement is applied (a key may reference a table declared after it): fills in each foreign key that
+    /// names no columns with its referenced table's primary key, and names each table and column a key, index or
+    /// foreign key refers to as it was declared, as a database that matches names in any case finds them: `users(id)`
+    /// is `Users(Id)` when that's how they were created.
     pub fn finish(&mut self) {
         let (tables, case_insensitive) = (&self.tables, self.case_insensitive);
-        for key in self.foreign_keys.iter_mut().filter(|key| key.references.is_empty()) {
-            let target = tables.iter().find(|t| same(&t.name, &key.to, case_insensitive));
-            if let Some(primary) = target.and_then(Table::primary_key) {
+        let table = |name: &str| tables.iter().find(|t| same(&t.name, name, case_insensitive));
+        for key in &mut self.foreign_keys {
+            if let Some(from) = table(&key.from) {
+                key.from.clone_from(&from.name);
+                declared(from, &mut key.columns);
+            }
+            let Some(target) = table(&key.to) else { continue };
+            key.to.clone_from(&target.name);
+            if key.references.is_empty()
+                && let Some(primary) = target.primary_key()
+            {
                 key.references = primary.columns.clone();
+            }
+            declared(target, &mut key.references);
+        }
+        for table in &mut self.tables {
+            let Table {
+                columns,
+                constraints,
+                case_insensitive,
+                ..
+            } = table;
+            let spelled = |name: &str| {
+                let column = columns.iter().find(|c| same(&c.name, name, *case_insensitive));
+                column.map_or_else(|| name.to_owned(), |c| c.name.clone())
+            };
+            for constraint in constraints {
+                for name in &mut constraint.columns {
+                    *name = spelled(name);
+                }
+                for key in BY_COLUMN {
+                    if let Some(options) = constraint.data.get_mut(key).and_then(Value::as_object_mut) {
+                        *options = std::mem::take(options).into_iter().map(|(name, v)| (spelled(&name), v)).collect();
+                    }
+                }
             }
         }
     }

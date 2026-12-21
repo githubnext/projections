@@ -26,6 +26,15 @@ const Authoritative Confidence = "authoritative"
 
 Authoritative is read from the source of truth, such as a compiler or a lockfile.
 
+### `Code`
+
+```go
+const Code LabelFormat = "code"
+```
+
+Code is an identifier, a path, a route or a package ID, set in the code font. A label that declares no format
+is code.
+
 ### `DefaultSchema`
 
 ```go
@@ -85,10 +94,10 @@ MaxErrorBytes is the most of an extractor's error its entry point writes to stde
 ### `MaxRequestBytes`
 
 ```go
-const MaxRequestBytes = 2097152
+const MaxRequestBytes = 268435456
 ```
 
-MaxRequestBytes is the largest request an extractor reads, apart from its upstream extractions.
+MaxRequestBytes is the largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.
 
 ### `MaxStderr`
 
@@ -105,14 +114,6 @@ const MaxStdout = 134217728
 ```
 
 MaxStdout is the most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow.
-
-### `MaxUpstreamBytes`
-
-```go
-const MaxUpstreamBytes = 268435456
-```
-
-MaxUpstreamBytes is room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
 
 ### `MaxWarnings`
 
@@ -156,6 +157,46 @@ const SummariesSDK Summaries = 0
 
 SummariesSDK, the default, shares only the SDK's words: how a program that failed ended, else the error's type.
 Report a reason you want shared with `Fail`.
+
+### `Text`
+
+```go
+const Text LabelFormat = "text"
+```
+
+Text is words people wrote, such as a display name, a task name or a schedule, set in the UI font.
+
+### `ToolExited`
+
+```go
+const ToolExited ToolFailure = 2
+```
+
+ToolExited is a tool that ran and exited with a status other than 0, or that a signal stopped.
+
+### `ToolNotStarted`
+
+```go
+const ToolNotStarted ToolFailure = 1
+```
+
+ToolNotStarted is a tool that didn't start: it doesn't exist, isn't executable, or its directory is missing.
+
+### `ToolOutputNotUTF8`
+
+```go
+const ToolOutputNotUTF8 ToolFailure = 4
+```
+
+ToolOutputNotUTF8 is a tool whose stdout isn't UTF-8.
+
+### `ToolOutputTooLarge`
+
+```go
+const ToolOutputTooLarge ToolFailure = 3
+```
+
+ToolOutputTooLarge is a tool that wrote more to stdout than the extraction may read.
 
 ## Functions
 
@@ -283,6 +324,15 @@ Engine's order (UTF-16 code units). It checks each item's basic shape (an ID, un
 relationships; an entity's kind; a relationship's kind, from and to) and that Schema names a domain schema; the
 runner checks the rest. It doesn't change e.
 
+### `Parts`
+
+```go
+func Parts(runs ...LabelPart) (label string, format LabelFormat, parts []LabelPart)
+```
+
+Parts joins runs of code and text into a label and its parts: empty runs are dropped and neighbours in one format
+joined. A label of one format comes back as that format with no parts, and an empty one as neither.
+
 ### `ReadRequest`
 
 ```go
@@ -316,6 +366,16 @@ func TokenEstimators() []string
 ```
 
 TokenEstimators lists the token estimator versions this SDK ships, oldest first.
+
+### `ToolEnvironment`
+
+```go
+func ToolEnvironment(names []string) map[string]string
+```
+
+ToolEnvironment is the environment a tool runs with: the base one (a UTF-8 locale, UTC, and PATH, SystemRoot, the
+temporary directory and toolchain caches the runner gives the extractor, and on Windows its machine locations and
+user folder stand-ins) plus each of names this process has, all with this process's values.
 
 ### `Verbatim`
 
@@ -410,6 +470,8 @@ Entity is one thing an extraction describes.
 | `ID` | `ID string` | ID identifies the item across revisions; entities and relationships share one set of IDs. |
 | `Kind` | `Kind string` | Kind is what the entity is, such as `package`, `service` or `flag`; renderers and comparators key on it. |
 | `Label` | `Label string` | Label is the entity's name as people read it. |
+| `LabelFormat` | `LabelFormat LabelFormat` | LabelFormat is what the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`. |
+| `LabelParts` | `LabelParts []LabelPart` | LabelParts is the label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. |
 | `PreviousIDs` | `PreviousIDs []string` | PreviousIDs is iDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 
 ### `Evidence`
@@ -445,7 +507,7 @@ write it with `Result` or `Write`, which check it and sort its items in the Engi
 | `Presence` | `Presence Presence` | Presence is whether the projection's subject exists at the revision; empty is unknown. `Request.Finish` fills it in from the subject checks. |
 | `Relationships` | `Relationships []Relationship` | Relationships are the extraction's relationships, in any order. |
 | `Schema` | `Schema string` | Schema is the domain schema, such as graph/v0 or architecture/v0; empty means DefaultSchema. |
-| `UnmarshalJSON` | `func (*Extraction) UnmarshalJSON(text []byte) error` | UnmarshalJSON reads an extraction, such as an upstream one in a request, ignoring its protocolVersion. Numbers in its data and metadata are json.Number, so an integer beyond float64's precision is kept as written. |
+| `UnmarshalJSON` | `func (*Extraction) UnmarshalJSON(text []byte) error` | UnmarshalJSON reads an extraction, ignoring its protocolVersion. Numbers in its data and metadata are json.Number, so an integer beyond float64's precision is kept as written. |
 | `Vocabularies` | `Vocabularies []string` | Vocabularies are typed conventions the extraction follows over its schema, such as dependency-injection/v0. |
 | `Volatile` | `Volatile []Volatile` | Volatile declares data that may vary between runs at the same revision, and how much. |
 | `Warnings` | `Warnings []Diagnostic` | Warnings are what the extractor reported about the revision without failing (`Request.Warn`), written beside the extraction; the runner takes them off before it reads it. `Request.Finish` fills them in. |
@@ -534,6 +596,27 @@ GitObjects is in `git-objects` mode: the Git directory and the examined tree.
 | `Directory` | `Directory string` | Directory is the Git directory. |
 | `Tree` | `Tree string` | Tree is the examined tree's object ID. |
 
+### `LabelFormat`
+
+```go
+type LabelFormat string
+```
+
+LabelFormat is what a label, or a run of one, is.
+
+### `LabelPart`
+
+```go
+type LabelPart struct
+```
+
+LabelPart is one run of a label, in one format.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Format` | `Format LabelFormat` | Format is what the run is. |
+| `Text` | `Text string` | Text is the run's text; never empty. |
+
 ### `Location`
 
 ```go
@@ -586,6 +669,8 @@ Relationship is a directed link between two entities, by their IDs.
 | `ID` | `ID string` | ID identifies the item across revisions; entities and relationships share one set of IDs. |
 | `Kind` | `Kind string` | Kind is what the link is, such as `depends-on` or `contains`. |
 | `Label` | `Label string` | Label is the link's name as people read it, if it has one. |
+| `LabelFormat` | `LabelFormat LabelFormat` | LabelFormat is what the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`. |
+| `LabelParts` | `LabelParts []LabelPart` | LabelParts is the label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`. |
 | `PreviousIDs` | `PreviousIDs []string` | PreviousIDs is iDs the item had at earlier revisions, so a rename is not a removal and an addition. |
 | `To` | `To string` | To is the ID of the entity the link ends at. |
 
@@ -630,18 +715,21 @@ Request is the document an extractor receives on stdin.
 | `Files` | `func (*Request) Files() ([]string, error)` | Files is the project's files in the examined revision: project-relative, /-separated and in byte order, only those in Repository.Scope when it declares one. They are the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the definition declares (Repository.BuildOutputs), even where Git ignores it. The runner lists them before any prepare step runs (Repository.Files), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Without the runner's list, a checkout is listed as Git lists it and a copy (materialized, which has no .git) whole. List the revision's files with this rather than walking the root or running git ls-files yourself, which fails in a copy. |
 | `Finish` | `func (*Request) Finish(e Extraction) (Extraction, error)` | Finish is e with what the extractor found of its subject through `Request.SubjectExists` and `Request.SubjectMatches`: the anchors it lacks added to MissingInputs and, when it checked any and e doesn't report its Presence itself, Presence: `Absent` when none exists, else `Present`. It fails when none exists but e has items, as an absent subject has none. `Main` calls it, as the Rust SDK's serve calls Context::finish; call it yourself before `Result` when you don't use Main. |
 | `Generations` | `Generations *GenerationSnapshot` | Generations is earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates. |
+| `GrantedVariables` | `func (*Request) GrantedVariables() ([]string, error)` | GrantedVariables is the names of the environment variables the definition grants its tools (execution.environment). |
 | `ID` | `func (*Request) ID() string` | ID is the projection's ID. |
 | `Inputs` | `func (*Request) Inputs() map[string]any` | Inputs is the definition's inputs, never nil. Their numbers are json.Number, as written; `Request.DecodeInputs` decodes them into your own types. |
+| `MaxToolOutput` | `func (*Request) MaxToolOutput() int` | MaxToolOutput is the most a tool may write to stdout: what the extractor itself may write, the definition's execution.maxOutputBytes (`DefaultStdout` unless it says otherwise, never more than `MaxStdout`). |
 | `Project` | `func (*Request) Project() string` | Project is the definition's project, relative to the repository's root and /-separated; "" for the root. |
 | `Projection` | `Projection Projection` | Projection is the projection's ID and definition. |
 | `ProtocolVersion` | `ProtocolVersion int` | ProtocolVersion is the extractor protocol's version. |
 | `Repository` | `Repository Repository` | Repository is where the examined revision is and what it is. |
 | `RepositoryRoot` | `func (*Request) RepositoryRoot() (string, error)` | RepositoryRoot is the examined revision's root directory, Repository.Root. A request in git-objects mode has none, which is an error. |
+| `RequireTrust` | `func (*Request) RequireTrust() error` | RequireTrust fails unless the run is trusted (--trust): call it immediately before running ecosystem tools or repository code. `Request.Run` calls it unless told the tool runs no repository code. |
 | `Root` | `func (*Request) Root() (string, error)` | Root is the project's directory in the examined revision: read its files here, and give evidence relative to it. |
+| `Run` | `func (*Request) Run(command ToolCommand) (ToolOutput, error)` | Run runs command's tool with its arguments, each passed as it is, never through a shell, and waits for it: after checking trust (unless SkipTrustCheck), in the project's directory unless Dir names another, with `ToolEnvironment` of the definition's grants and its own Env over them, and stdout bounded by `Request.MaxToolOutput`. When it fails the error is a `*ToolError`, which a failure's summary says only in the SDK's words, led by its Purpose. |
 | `SubjectExists` | `func (*Request) SubjectExists(path string) (bool, error)` | SubjectExists is whether path, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `Request.Files` or a folder holding some. One that isn't is recorded as a missing input, and `Request.Finish` reports the subject's presence: `Absent` when no anchor checked exists (the extraction must then have no items), else `Present`. Don't check inputs whose absence leaves the subject in place this way. |
 | `SubjectMatches` | `func (*Request) SubjectMatches(pattern string) (bool, error)` | SubjectMatches is `Request.SubjectExists` for a glob anchor: whether pattern (* within a folder, ** across folders, ? one character) matches one of the project's `Request.Files`. One that matches none is recorded as a missing input. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `Trusted` | `func (*Request) Trusted() bool` | Trusted is whether the run is trusted (--trust): call it before running repository code or ecosystem tools. |
-| `Upstream` | `Upstream map[string]Extraction` | Upstream is the normalized extractions of the definition's `extractor.upstream` built-ins, keyed by the names the definition gives them. Present only when it declares some. |
 | `Warn` | `func (*Request) Warn(warning Diagnostic) error` | Warn reports warning about the examined revision without failing: `Request.Finish` puts it beside the extraction, among its warnings, which the runner records with the saved extraction's limitations, and it is written to stderr. At most `MaxWarnings` are kept. |
 
 ### `Revision`
@@ -713,6 +801,71 @@ both sides are beyond.
 | `Factor` | `Factor *float64` | Factor scales the spread bound; defaults to 1. Requires `spread`. |
 | `Relative` | `Relative *float64` | Relative is within when `\|after − before\| ≤ relative × max(\|before\|, \|after\|)`. |
 | `Spread` | `Spread string` | Spread is a pointer under `/data/` into the same item naming the spread the extractor recorded, such as a standard deviation. Within when `\|after − before\| ≤ factor × √(spread_before² + spread_after²)`; a spread missing or not a finite nonnegative number on either side can't hold. Its `*` segments take the keys the path's `*` segments matched, in order. |
+
+### `ToolCommand`
+
+```go
+type ToolCommand struct
+```
+
+ToolCommand is a tool to run with `Request.Run`, without a shell.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Args` | `Args []string` | Args are its arguments, each passed as it is. |
+| `Dir` | `Dir string` | Dir is the directory it runs in: the project's directory (`Request.Root`) when empty. |
+| `Env` | `Env map[string]string` | Env is its own environment variables, set over the base environment and the definition's grants. |
+| `MaxStdout` | `MaxStdout int` | MaxStdout is the most it may write to stdout, in bytes: `Request.MaxToolOutput` when 0, and never more. |
+| `Purpose` | `Purpose string` | Purpose is what the extractor is doing by running it, in your words: when it fails, the failure's summary leads with it, whichever `Summaries` the extractor chose ("Building the application" gives "Building the application failed: npm exited with exit code 1"). The summary is shared beyond the run's log: you are responsible for it holding no tool output and no secret. It is said on one line, its whitespace runs made single spaces; a blank one is none. |
+| `SkipTrustCheck` | `SkipTrustCheck bool` | SkipTrustCheck runs it in an untrusted run too: only for a tool that runs no repository code. |
+| `Stdin` | `Stdin []byte` | Stdin is what it reads on stdin; nothing when nil. |
+| `Tool` | `Tool string` | Tool is the program: a path, or a name found on PATH. |
+
+### `ToolError`
+
+```go
+type ToolError struct
+```
+
+ToolError is a tool `Request.Run` ran that couldn't run to a usable result. A failure's summary says only which tool
+and how (`ToolError.Summary`), led by its Purpose; its message, for the run's log, ends with what the tool said.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Err` | `Err error` | Err is os/exec's error, when it has one. |
+| `Error` | `func (*ToolError) Error() string` | Error is its `ToolError.Summary` then, for a tool that exited, what it said: the end of its stderr or, when that is blank, of its stdout. |
+| `ExitCode` | `ExitCode int` | ExitCode is its exit code, -1 when a signal stopped it (with `ToolExited`). |
+| `ExtractionLimit` | `ExtractionLimit int` | ExtractionLimit is the extraction's limit when the command's own, lower `ToolCommand.MaxStdout` was Limit; 0 when Limit is the extraction's. |
+| `Failure` | `Failure ToolFailure` | Failure is how it failed. |
+| `Limit` | `Limit int` | Limit is the most it could write to stdout (with `ToolOutputTooLarge`). |
+| `Purpose` | `Purpose string` | Purpose is what the extractor was doing when it failed, as the command's Purpose said it, on one line. |
+| `Stderr` | `Stderr string` | Stderr is the end of what it wrote to stderr, as `ToolOutput.Stderr` keeps it. |
+| `Stdout` | `Stdout []byte` | Stdout is what it wrote to stdout, up to the limit it was held to. |
+| `Summary` | `func (*ToolError) Summary() string` | Summary is what a failure's summary says of it, in the SDK's words: which tool and how, never what it was given or wrote. |
+| `Tool` | `Tool string` | Tool is the program, as the command named it. |
+| `Unwrap` | `func (*ToolError) Unwrap() error` | Unwrap is os/exec's error, when it has one. |
+| `Written` | `Written int` | Written is how much it wrote to stdout, -1 when that was more than `MaxStdout` (with `ToolOutputTooLarge`). |
+
+### `ToolFailure`
+
+```go
+type ToolFailure int
+```
+
+ToolFailure is how a tool the SDK's runner ran failed.
+
+### `ToolOutput`
+
+```go
+type ToolOutput struct
+```
+
+ToolOutput is what a tool wrote, when it ran to a usable result.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Stderr` | `Stderr string` | Stderr is the end of its stderr: its last `MaxStderr` bytes, from the start of a line, after a note when it wrote more. |
+| `Stdout` | `Stdout string` | Stdout is its stdout, as UTF-8. |
 
 ### `Volatile`
 

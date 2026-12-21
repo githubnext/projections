@@ -139,7 +139,7 @@ fn main() -> std::process::ExitCode {
         );
         Ok(())
     });
-    projections_extractor_laravel_routing::main(defaults().before(STAGE_READ, [macros]))
+    projections_extractor_laravel_routing::main(|options| defaults(options).before(STAGE_READ, [macros]))
 }
 ```
 

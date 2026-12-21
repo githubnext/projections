@@ -148,7 +148,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   changedValues: args => changedValues(Array.isArray(args) ? args.filter((id): id is string => typeof id === 'string') : []),
   labelLines: () => labelLines(),
   textCuts: () => textCuts(),
-  motionStart: () => motionStart(),
+  motionStart: args => motionStart({routes: typeof args === 'object' && args !== null && 'routes' in args && args.routes === true}),
   motionRead: () => motionRead(),
   motionFrames: () => motionFrames(),
   motionStill: () => motionStill(),

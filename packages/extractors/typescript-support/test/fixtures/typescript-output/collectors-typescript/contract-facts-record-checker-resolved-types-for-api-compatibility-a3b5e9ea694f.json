@@ -18,7 +18,13 @@
               "contract": {
                 "declaration": "interface",
                 "term": "interface",
-                "visibility": "public"
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
               }
             },
             "evidence": [
@@ -281,6 +287,12 @@
                 "declaration": "class",
                 "term": "class",
                 "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ],
                 "native": {
                   "nominalBrand": true
                 }

@@ -24,7 +24,6 @@ import {
   maxRendererOptions,
   maxScopeEntries,
   maxSources,
-  maxUpstreamExtractions,
   maxVersionAttributes,
   minDurationMs,
   type BuiltinComparatorId as BuiltinId,
@@ -82,34 +81,15 @@ function builtinConventions(extractor: string, conventions: TSchema) {
   }
 }
 
-/** The built-ins that read conventions, each with its own sections: for a definition and each upstream entry alike. */
+/** The built-ins that read conventions, each with its own sections. */
 const builtinConventionChecks = [
   builtinConventions('prisma-schema', PrismaSchemaConventionsSchema),
   builtinConventions('go-orm-schema', GoOrmSchemaConventionsSchema),
 ]
 
 /**
- * The JSON Schema of one of a command extractor's `upstream` entries, the definition schema's `$defs/upstream`: a
- * built-in extractor ID and its `inputs`.
- */
-export const UpstreamExtractorSchema = define(
-  document,
-  'upstream',
-  Closed(
-    {
-      extractor: Identifier,
-      inputs: Type.Optional(Data),
-    },
-    {
-      description: 'A built-in extractor, with its inputs, whose extraction of the same revision the command receives.',
-      allOf: builtinConventionChecks,
-    },
-  ),
-)
-
-/**
  * The JSON Schema of a `CommandExtractor`: a `command` of 1 to 256 arguments without NUL, the first nonempty; what it
- * `access`es; up to 256 `sources`; and 1 to 8 `upstream` extractions.
+ * `access`es; and up to 256 `sources`.
  */
 export const CommandExtractorSchema = Closed({
   command: Type.Array(Type.String({pattern: '^[^\\u0000]*$'}), {
@@ -124,15 +104,6 @@ export const CommandExtractorSchema = Closed({
     }),
   ),
   sources: Type.Optional(Sources),
-  upstream: Type.Optional(
-    Dictionary(UpstreamExtractorSchema, {
-      description:
-        "Built-in extractions the command builds on, by name. The runner extracts each from the examined revision first, with the definition's scope and timeout, and passes them in the request's `upstream`, keyed by the same names.",
-      minProperties: 1,
-      maxProperties: maxUpstreamExtractions,
-      propertyNames: {pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$'},
-    }),
-  ),
 })
 /** The JSON Schema of a `DefaultComparator`, `{options?}`. */
 export const DefaultComparatorSchema = Closed(

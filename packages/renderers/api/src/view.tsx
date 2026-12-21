@@ -40,6 +40,7 @@ import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './
 import type {Side} from './signature.js'
 import {CompatibilityFooter, CompatibilityNotices} from './compatibility-view.js'
 import {Attributes} from './attributes-view.js'
+import {PreviousLabel} from './label-view.js'
 import {DiffSignature, RevisionSignature} from './signature-view.js'
 import {DataChanges} from './data-changes-view.js'
 import type {accepts} from './accepts.js'
@@ -104,6 +105,7 @@ function emphasisStyle(emphasis: number): Style {
  * `ChangeFooter`) spanning the row: every row reserves it, and it states the
  * change (`+ Added`, `→ Renamed ~ Modified`) while `emphasis` is above 0.
  */
+
 function Declaration({
   row,
   entity,
@@ -157,7 +159,7 @@ function Declaration({
   const classified = compatibility?.changes.get(row.id)
   const relabelled = showsPreviousLabel(previous, entity, pill)
   const shown = previous ? [previous, entity] : [entity]
-  const {ids, qualified, short} = rowNames({entity, previous, side, names, compactNames, compact, routePrefix})
+  const {ids, qualified, short, shortRuns} = rowNames({entity, previous, side, names, compactNames, compact, routePrefix})
   return (
     <section
       className={`api-declaration${selected ? ' selected' : ''}`}
@@ -171,15 +173,14 @@ function Declaration({
           {relabelled && (
             <span className="api-previous-label">
               <span className="sr-only">Previously </span>
-              <Identifier truncate title={previous.label}>
-                <del>{previous.label}</del>
-              </Identifier>
+              <PreviousLabel previous={previous} />
               <span aria-hidden="true"> →</span>
             </span>
           )}
           <DeclarationName
-            label={entity.label}
+            entity={entity}
             qualified={qualified}
+            runs={shortRuns}
             shown={short}
             method={routes ? routeMethod(short ?? qualified ?? entity.label) : undefined}
             change={pill.change}

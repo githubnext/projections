@@ -34,12 +34,11 @@ export function ChangeSign({
   const name = signIcons[change]
   if (!name) return null
   const sign = <span className={`pk-icon ${className}`} data-icon={name} data-icon-variant="bare" aria-hidden="true" {...attributes} />
-  return joined ? (
+  if (!joined) return sign
+  return (
     <>
       {sign}
       {wordJoiner}
     </>
-  ) : (
-    sign
   )
 }

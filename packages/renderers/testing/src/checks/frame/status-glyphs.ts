@@ -62,6 +62,7 @@ export const statusGlyphChecks: Pick<Checks, 'status-glyphs'> = {
       }
     }
     const lines = [...found.values()].map(({line, count}) => (count > 1 ? `${line} (${count} like it)` : line))
-    return lines.length > limit ? [...lines.slice(0, limit), `… and ${lines.length - limit} more.`] : lines
+    if (lines.length <= limit) return lines
+    return [...lines.slice(0, limit), `… and ${lines.length - limit} more.`]
   },
 }

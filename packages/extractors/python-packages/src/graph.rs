@@ -3,8 +3,9 @@
 //! identities that leave versions out, and the relationships between them.
 
 use crate::model::{DEV, Declaration, Dependency, Locked, Lockfile, OPTIONAL};
-use anyhow::{Result, bail};
+use anyhow::Result;
 use projections_extractor_sdk::redaction::without_credentials;
+use projections_extractor_sdk::{Diagnostic, fail};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -378,11 +379,15 @@ fn project_identities(projects: &[Project]) -> Result<(Vec<String>, Vec<String>)
         let owner = match (&project.name, project.directory.as_str()) {
             (Some(name), _) => {
                 if let Some(other) = seen.insert(name, project) {
-                    bail!(
-                        "Two Python projects are named {name}: {} and {}. Projects are identified by name, so each needs its own",
-                        other.manifest.as_deref().unwrap_or("."),
-                        project.manifest.as_deref().unwrap_or(".")
-                    );
+                    let first = Diagnostic::new(format!("{} names its project {name} too", other.manifest.as_deref().unwrap_or(".")));
+                    let first = match &project.manifest {
+                        Some(manifest) => first.at(manifest, None),
+                        None => first,
+                    };
+                    return Err(fail(
+                        "Two Python projects have one name, which identifies each: rename one",
+                        Some(first),
+                    ));
                 }
                 name.clone()
             }

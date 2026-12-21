@@ -12,6 +12,15 @@ from projections_django_facts import Facts, model_facts, record_declared_meta, r
 sys.dont_write_bytecode = _write_bytecode
 
 
+class Failure(RuntimeError):
+    """A failure the helper reports itself: its summary, in the helper's own words, says what went wrong and what to do,
+    and its message is the first error. Any other error fails with the extractor's words for a failed tool."""
+
+    def __init__(self, summary, message):
+        super().__init__(message)
+        self.summary = summary
+
+
 def collect(request):
     if type(request.get("protocolVersion")) is not int or request["protocolVersion"] != 0:
         raise ValueError("ExtractorRequest protocolVersion must be 0")
@@ -28,11 +37,17 @@ def collect(request):
     root = os.path.join(request["repository"]["root"], request["repository"].get("project") or "")
     sys.path.insert(0, os.path.abspath(os.path.join(root, import_root(inputs))))
     kept = app_labels(inputs)
-    import django
+    try:
+        import django
+    except ImportError as error:
+        raise Failure("Django isn't installed in the Python that loads the models: set inputs.python to the one with the "
+                      "project's dependencies, such as ./.venv/bin/python", str(error)) from error
     from django.db.backends.base.base import BaseDatabaseWrapper
 
     def no_database(*args, **kwargs):
-        raise RuntimeError("Schema collection forbids database access, including during Django initialization")
+        raise Failure("The project's code uses the database while Django loads its models: keep database access out of "
+                      "module imports and AppConfig.ready()",
+                      "Schema collection forbids database access, including during Django initialization")
 
     # Fail closed if application initialization or a custom field requests an ORM connection.
     BaseDatabaseWrapper.ensure_connection = no_database
@@ -51,8 +66,9 @@ def collect(request):
         installed = sorted(config.label for config in apps.get_app_configs())
         unknown = sorted(set(kept) - set(installed))
         if unknown:
-            raise ValueError("inputs.apps names " + ", ".join(unknown) + ", which no installed app is labelled (installed: "
-                             + ", ".join(installed) + ")")
+            raise Failure("inputs.apps names an app that isn't installed: set it to labels of the project's INSTALLED_APPS",
+                          "inputs.apps names " + ", ".join(unknown) + ", which no installed app is labelled (installed: "
+                          + ", ".join(installed) + ")")
         models = [model for model in registry if model._meta.app_label in kept]
     facts = Facts()
     found = [model_facts(facts, model, connection) for model in models]
@@ -99,4 +115,9 @@ if __name__ == "__main__":
         main()
     except Exception as error:
         print(type(error).__name__ + ": " + str(error), file=sys.stderr)
+        if isinstance(error, Failure):
+            # The failure report the extractor's tool runner reads: its summary is shared, its first error isn't.
+            failure = {"summary": error.summary, "first": {"message": str(error)}}
+            json.dump({"protocolVersion": 0, "failure": failure}, sys.stdout, ensure_ascii=False)
+            sys.stdout.write("\n")
         sys.exit(1)

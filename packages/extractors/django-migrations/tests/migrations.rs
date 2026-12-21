@@ -5,7 +5,7 @@
 //! field class, and a test app left out.
 
 use projections_extractor_django_migrations::{ID, collect};
-use projections_extractor_sdk::{normalize_extraction, testing};
+use projections_extractor_sdk::{Failed, Summaries, normalize_extraction, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -311,8 +311,17 @@ fn two_apps_with_one_label_and_malformed_migrations_fail_naming_them() {
         "blog/core/migrations/0002_broken.py",
         "class Migration:\n    operations = [migrations.AddField('post', 'x', models.CharField(max_length=3)\n",
     );
-    let error = format!("{:#}", extract_at(&root, json!({"apps": "blog/*"})).unwrap_err());
-    assert!(error.contains("blog/core/migrations/0002_broken.py:"), "{error}");
+    let error = extract_at(&root, json!({"apps": "blog/*"})).unwrap_err();
+    assert!(format!("{error:#}").contains("blog/core/migrations/0002_broken.py:"), "{error:#}");
+    // Its summary is the built-in's own words; what doesn't parse is the first error, at the migration's line.
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "A migration doesn't parse as the Python this extractor reads: fix it, or leave its app out with inputs.exclude"
+    );
+    let first = failed.first.unwrap();
+    assert_eq!(first.path.as_deref(), Some("blog/core/migrations/0002_broken.py"), "{first:?}");
+    assert!(first.line.is_some() && !first.message.starts_with("blog/"), "{first:?}");
 }
 
 const INITIAL: &str = "from django.db import migrations, models\n\nclass Migration(migrations.Migration):\n    initial = True\n    operations = [\n        migrations.CreateModel(name='Region', fields=[('id', models.AutoField(primary_key=True)), ('lft', models.IntegerField()), ('rght', models.IntegerField())]),\n        migrations.CreateModel(name='Site', fields=[('id', models.AutoField(primary_key=True)), ('lft', models.IntegerField()), ('rght', models.IntegerField())]),\n        migrations.CreateModel(name='Rack', fields=[('id', models.AutoField(primary_key=True)), ('lft', models.IntegerField()), ('rght', models.IntegerField())]),\n    ]\n";

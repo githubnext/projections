@@ -65,3 +65,38 @@ fn class_attributes_are_named_by_their_nearest_declaration_without_their_values(
         .expect("Python 3 is required to check the Django helper");
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 }
+
+#[test]
+fn a_failure_the_helper_reports_is_summarized_in_its_words() {
+    use projections_extractor_django_models::{Options, read};
+    use projections_extractor_sdk::{Failed, Summaries, spawn_bounded, testing};
+    use serde_json::json;
+
+    // The project's root is imported first, so its `django` stands in for one that isn't installed.
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(root.path().join("django")).unwrap();
+    std::fs::write(
+        root.path().join("django/__init__.py"),
+        "raise ImportError(\"No module named 'django'\")\n",
+    )
+    .unwrap();
+    std::fs::write(root.path().join("settings.py"), "").unwrap();
+    let definition = json!({"id": "schema", "extractor": "django-schema", "inputs": {"settings": "settings"}});
+    let cx = testing::trusted(root.path(), definition)
+        .with_files(vec!["django/__init__.py".to_owned(), "settings.py".to_owned()])
+        .with_environment(testing::tool_environment())
+        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout));
+    let options = Options {
+        settings: Some("settings".into()),
+        ..Options::default()
+    };
+    let error = read(&cx, &options).err().expect("the helper fails");
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "Loading the project's Django models failed: Django isn't installed in the Python that loads the models: set \
+         inputs.python to the one with the project's dependencies, such as ./.venv/bin/python",
+        "{error:#}"
+    );
+    assert_eq!(failed.first.map(|first| first.message).as_deref(), Some("No module named 'django'"));
+}

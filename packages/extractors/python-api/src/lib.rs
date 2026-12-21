@@ -9,6 +9,7 @@
 //! stages before or after them ([`Pipeline`]).
 
 pub mod constants;
+mod failure;
 pub mod interpreter;
 pub mod layout;
 pub mod modules;
@@ -20,7 +21,7 @@ pub use layout::Package;
 pub use options::{Options, options};
 pub use pipeline::{Apis, Pipeline, STAGE_MODULES, STAGE_PACKAGES, STAGE_PARSE, Stage, defaults, modules, packages, parse};
 
-use anyhow::{Context as _, Result, bail, ensure};
+use anyhow::{Context as _, Result, ensure};
 use constants::*;
 use projections_extractor_sdk::{Context, Diagnostic, extraction, fail, parse_json};
 use serde_json::{Map, Value, json};
@@ -103,7 +104,9 @@ impl<'c> Api<'c> {
         };
         if manifest_exists {
             let text = cx.read_source(&manifest_path)?;
-            self.manifest = Some(layout::manifest(&text).with_context(|| format!("Cannot read {manifest_path}"))?);
+            let manifest = layout::manifest(&text)
+                .map_err(|error| failure::toml("A pyproject.toml doesn't parse as TOML: fix it", &manifest_path, &text, error))?;
+            self.manifest = Some(manifest);
         }
         if self.names.is_empty() && self.manifest.is_none() {
             self.absent = true;
@@ -111,11 +114,15 @@ impl<'c> Api<'c> {
         }
         self.packages = layout::locate(self.manifest.as_ref(), &self.names, &self.root, files);
         if self.names.is_empty() {
-            ensure!(
-                !self.packages.is_empty(),
-                "{manifest_path} publishes no package this extractor finds (none named after the project in src/ or beside it, \
-                 and no build backend lists one); name the import packages in inputs.packages"
-            );
+            if self.packages.is_empty() {
+                return Err(fail(
+                    "The project publishes no package this extractor finds: name the import packages in inputs.packages",
+                    Some(
+                        Diagnostic::new("No package is named after the project in src/ or beside it, and no build backend lists one")
+                            .at(manifest_path, None),
+                    ),
+                ));
+            }
         } else {
             for name in &self.names {
                 let found = self.packages.iter().find(|package| &package.name == name);
@@ -176,14 +183,21 @@ impl<'c> Api<'c> {
         let model = run_helper(cx, &request, python)?;
         if let Some(error) = model.get("error") {
             let message = error["message"].as_str().unwrap_or("The Python helper failed");
-            let diagnostic = error["path"]
-                .as_str()
-                .map(|path| Diagnostic::new(message).at(path, error["line"].as_u64()));
-            let headline = match self.too_old(error) {
-                Some(unmet) => format!("{EXTRACTOR} can't read the package's source: {unmet}."),
-                None => format!("{EXTRACTOR} can't read the package's source."),
+            let (summary, message) = match self.too_old(error) {
+                Some(unmet) => (
+                    "The Python that parses the sources is older than the project requires: set inputs.python to a newer one",
+                    format!("{message}. {unmet}"),
+                ),
+                None => (
+                    "A module doesn't parse as Python: fix its syntax, or set inputs.python to the Python the project targets",
+                    message.to_owned(),
+                ),
             };
-            return Err(fail(headline, diagnostic));
+            let mut first = Diagnostic::new(message);
+            if let Some(path) = error["path"].as_str() {
+                first = first.at(path, error["line"].as_u64());
+            }
+            return Err(fail(summary, Some(first)));
         }
         for warning in model["warnings"].as_array().into_iter().flatten() {
             let mut diagnostic = Diagnostic::new(warning["message"].as_str().unwrap_or_default());
@@ -296,7 +310,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// Runs the helper on `request` from the helper's own directory, never the repository's: isolated and without `site`
@@ -307,17 +321,32 @@ fn run_helper(cx: &Context, request: &Value, python: Option<&str>) -> Result<Val
         INSTALLED_HELPER,
         Path::new(env!("CARGO_MANIFEST_DIR")).join(HELPER_DIRECTORY).join(HELPER_FILE),
     )?;
-    ensure!(
-        helper.is_file(),
-        "{EXTRACTOR} requires the Python helper shipped with Projections ({}); this distribution is incomplete",
-        helper.display()
-    );
+    if !helper.is_file() {
+        return Err(fail(
+            "The Python helper that ships with Projections is missing: reinstall Projections",
+            Some(Diagnostic::new(format!(
+                "{EXTRACTOR} requires the Python helper shipped with Projections ({}); this distribution is incomplete",
+                helper.display()
+            ))),
+        ));
+    }
     let stdin = serde_json::to_string(request)?;
     let directory = helper.parent().map(Path::to_path_buf).unwrap_or_default();
     let path = cx.environment(&cx.granted()?).get("PATH").cloned();
     let repositories = repositories(cx);
     let run = |launcher: &[&str], purpose: Option<&str>| -> Result<String> {
-        let interpreter = interpreter::resolve(launcher[0], path.as_deref(), &repositories)?;
+        let interpreter = interpreter::resolve(launcher[0], path.as_deref(), &repositories);
+        // A launcher of the defaults that can't run is one reason in the failure below.
+        let interpreter = match purpose {
+            Some(_) => interpreter.map_err(|error| {
+                failure::failing(
+                    "The Python inputs.python names can't run here: name one on PATH or by its absolute path, outside the repository",
+                    None,
+                    error,
+                )
+            })?,
+            None => interpreter?,
+        };
         let output = cx
             .tool(interpreter.to_string_lossy())
             .args(launcher[1..].iter().copied())
@@ -348,11 +377,16 @@ fn run_helper(cx: &Context, request: &Value, python: Option<&str>) -> Result<Val
             }
             match output {
                 Some(output) => output,
-                None => bail!(
-                    "{EXTRACTOR} parses the sources with Python 3.9 or newer, but none of {} ran it ({}); install Python 3 or name it in inputs.python",
-                    DEFAULT_LAUNCHERS.map(|launcher| launcher.join(" ")).join(", "),
-                    failures.join("; ")
-                ),
+                None => {
+                    return Err(fail(
+                        "No Python 3.9 or newer ran the parser: install Python 3, or set inputs.python to one",
+                        Some(Diagnostic::new(format!(
+                            "{EXTRACTOR} parses the sources with Python 3.9 or newer, but none of {} ran it ({}); install Python 3 or name it in inputs.python",
+                            DEFAULT_LAUNCHERS.map(|launcher| launcher.join(" ")).join(", "),
+                            failures.join("; ")
+                        ))),
+                    ));
+                }
             }
         }
     };

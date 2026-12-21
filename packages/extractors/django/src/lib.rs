@@ -37,6 +37,7 @@
 //! ```
 
 mod build;
+mod failure;
 mod fields;
 mod lists;
 pub mod migrations;
@@ -51,8 +52,8 @@ pub use pipeline::{Databases, Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_MIGRA
 pub use python::{Call, Expr};
 pub use state::{Field, Item, Model, Op, Opaque, Operation, Operations, Origin, State};
 
-use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{Context, database_extraction, glob, object, strings, text};
+use anyhow::{Context as _, Result, ensure};
+use projections_extractor_sdk::{Context, Diagnostic, database_extraction, fail, glob, object, strings, text};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
@@ -193,7 +194,12 @@ impl Options {
     /// The options `inputs` give.
     pub fn read(inputs: &Value) -> Result<Self> {
         let backend = match inputs.get("backend") {
-            Some(value) => Backend::parse(text(value, "inputs.backend")?)?,
+            Some(value) => text(value, "inputs.backend").and_then(Backend::parse).map_err(|error| {
+                invalid(
+                    "inputs.backend isn't a backend this extractor knows: set it to postgresql, mysql or sqlite",
+                    &error,
+                )
+            })?,
             None => Backend::Postgresql,
         };
         let model = |value: &Value, label: &str| -> Result<String> {
@@ -207,21 +213,43 @@ impl Options {
             Ok(model.to_owned())
         };
         let user_model = match inputs.get("userModel") {
-            Some(value) => model(value, "inputs.userModel")?,
+            Some(value) => model(value, "inputs.userModel").map_err(|error| {
+                invalid(
+                    "inputs.userModel doesn't name a model: set it to app_label.ModelName, such as accounts.User",
+                    &error,
+                )
+            })?,
             None => DEFAULT_USER_MODEL.to_owned(),
         };
         let mut swappable = BTreeMap::new();
         if let Some(value) = inputs.get("swappable") {
-            for (setting, value) in object(value, "inputs.swappable")? {
-                swappable.insert(setting.clone(), model(value, &format!("inputs.swappable.{setting}"))?);
+            let invalid_swappable = |error: anyhow::Error| {
+                invalid(
+                    "inputs.swappable doesn't map settings to models: set each setting to app_label.ModelName",
+                    &error,
+                )
+            };
+            for (setting, value) in object(value, "inputs.swappable").map_err(invalid_swappable)? {
+                let model = model(value, &format!("inputs.swappable.{setting}")).map_err(invalid_swappable)?;
+                swappable.insert(setting.clone(), model);
             }
         }
         let mut fields = BTreeMap::new();
         if let Some(value) = inputs.get("fields") {
-            for (class, value) in object(value, "inputs.fields")? {
-                let django = text(value, &format!("inputs.fields.{class}"))?;
-                let known = fields::known(django)
-                    .with_context(|| format!("inputs.fields.{class} must be a Django field class, such as ForeignKey, not {django}"))?;
+            let invalid_fields = |error: anyhow::Error| {
+                invalid(
+                    "inputs.fields doesn't map field classes to Django's: set each to a Django field class, such as DecimalField",
+                    &error,
+                )
+            };
+            for (class, value) in object(value, "inputs.fields").map_err(invalid_fields)? {
+                let known = text(value, &format!("inputs.fields.{class}"))
+                    .and_then(|django| {
+                        fields::known(django).with_context(|| {
+                            format!("inputs.fields.{class} must be a Django field class, such as ForeignKey, not {django}")
+                        })
+                    })
+                    .map_err(invalid_fields)?;
                 fields.insert(class.clone(), known);
             }
         }
@@ -240,6 +268,23 @@ impl Options {
             _ => self.swappable.get(setting).cloned(),
         }
     }
+}
+
+/// The failure of an input `error` says is invalid, for `summary`.
+fn invalid(summary: &str, error: &anyhow::Error) -> anyhow::Error {
+    fail(summary, Some(Diagnostic::new(format!("{error:#}"))))
+}
+
+/// The globs `inputs.<name>` (`apps` or `exclude`) gives, failing as an invalid input does.
+fn app_globs(value: &Value, name: &str) -> Result<Globs> {
+    patterns(value, &format!("inputs.{name}"))
+        .and_then(|patterns| Globs::new(&patterns))
+        .map_err(|error| {
+            invalid(
+                &format!("inputs.{name} isn't a list of app directory globs: set it to a glob, or an array of them"),
+                &error,
+            )
+        })
 }
 
 /// One app to read: its label and directory, and its migration modules as
@@ -318,11 +363,11 @@ impl<'c> Database<'c> {
         let inputs = &cx.definition()["inputs"];
         self.options = Options::read(inputs)?;
         let include = match inputs.get("apps") {
-            Some(value) => Some(Globs::new(&patterns(value, "inputs.apps")?)?),
+            Some(value) => Some(app_globs(value, "apps")?),
             None => None,
         };
         let exclude = match inputs.get("exclude") {
-            Some(value) => Globs::new(&patterns(value, "inputs.exclude")?)?,
+            Some(value) => app_globs(value, "exclude")?,
             None => Globs::new(&DEFAULT_EXCLUDE.map(str::to_owned))?,
         };
         let files = cx.files()?;
@@ -339,7 +384,13 @@ impl<'c> Database<'c> {
                 Ok(_) => Some(cx.read_source(&apps_py)?),
                 Err(_) => None,
             };
-            let label = label(&directory, source.as_deref().map(|s| (apps_py.as_str(), s)))?;
+            let label = label(&directory, source.as_deref().map(|s| (apps_py.as_str(), s))).map_err(|error| {
+                failure::in_file(
+                    "An app's apps.py doesn't parse: fix its syntax, or leave the app out with inputs.exclude",
+                    &apps_py,
+                    error,
+                )
+            })?;
             let migrations = modules
                 .into_iter()
                 .map(|path| Ok((path.clone(), cx.read_source(&path)?)))
@@ -361,11 +412,13 @@ impl<'c> Database<'c> {
         let mut labels: BTreeMap<&str, &str> = BTreeMap::new();
         for app in &self.apps {
             if let Some(other) = labels.insert(&app.label, &app.directory) {
-                bail!(
-                    "The apps in {other} and {} are both labelled {}; select one with inputs.apps or inputs.exclude",
-                    app.directory,
-                    app.label
-                );
+                return Err(fail(
+                    "Two apps have one label: select one with inputs.apps or inputs.exclude",
+                    Some(Diagnostic::new(format!(
+                        "The apps in {other} and {} are both labelled {}",
+                        app.directory, app.label
+                    ))),
+                ));
             }
         }
         let mut read: Vec<Migration> = Vec::new();
@@ -376,13 +429,26 @@ impl<'c> Database<'c> {
             };
             for (path, source) in &app.migrations {
                 let name = path.rsplit('/').next().unwrap_or(path).trim_end_matches(".py");
-                match migrations::read(&label, name, path, source, &swappable, &mut self.notes)? {
+                let migration = migrations::read(&label, name, path, source, &swappable, &mut self.notes).map_err(|error| {
+                    failure::in_file(
+                        "A migration doesn't parse as the Python this extractor reads: fix it, or leave its app out with inputs.exclude",
+                        path,
+                        error,
+                    )
+                })?;
+                match migration {
                     Some(migration) => read.push(migration),
                     None => self.notes.push(format!("{path} has no Migration class")),
                 }
             }
         }
-        self.migrations = migrations::order(read, &mut self.notes)?;
+        self.migrations = migrations::order(read, &mut self.notes).map_err(|error| {
+            failure::failing(
+                "The migrations' dependencies form a cycle: fix the dependencies of the migrations the first error names",
+                None,
+                error,
+            )
+        })?;
         Ok(())
     }
 
@@ -492,9 +558,7 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
 pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 #[cfg(test)]

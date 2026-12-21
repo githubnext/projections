@@ -9,6 +9,14 @@ pub mod uv;
 use anyhow::{Context as _, Result};
 use serde_json::Value;
 
+/// The failure of `manager`'s lockfile at `path` of a version this extractor doesn't read, for `problem`.
+pub(crate) fn unsupported(manager: &str, path: &str, problem: String) -> anyhow::Error {
+    projections_extractor_sdk::fail(
+        format!("This extractor doesn't read this version of {manager}'s lockfile: the first error says which it reads"),
+        Some(projections_extractor_sdk::Diagnostic::new(problem).at(path, None)),
+    )
+}
+
 /// A TOML document as JSON values.
 pub fn toml(text: &str, file: &str) -> Result<Value> {
     toml::from_str::<Value>(text).with_context(|| format!("{file} is not valid TOML"))

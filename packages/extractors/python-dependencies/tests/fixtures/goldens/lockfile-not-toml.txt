@@ -1,6 +1,1 @@
-lock/uv.lock is not valid TOML: TOML parse error at line 2, column 11
-  |
-2 | [[package]
-  |           ^
-unclosed array table, expected `]`
-
+The lockfile isn't one uv writes: fix it, or lock again with uv to rewrite it. First: lock/uv.lock:2:11: unclosed array table, expected `]`

@@ -1,1 +1,1 @@
-inputs.packages names Python import names such as `acme` or `acme.client`, not "my-tool"
+inputs.packages isn't a list of Python import names: set it to the packages to read, such as acme or acme.client. First: inputs.packages names Python import names such as `acme` or `acme.client`, not "my-tool"

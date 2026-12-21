@@ -39,6 +39,7 @@
 //! }
 //! ```
 
+mod failure;
 mod graph;
 mod lockfile;
 mod model;
@@ -61,8 +62,8 @@ pub use pyproject::{Manifest, poetry_dependency};
 pub use requirement::{Requirement, marker_extra, normalize, parse as parse_requirement};
 pub use version::{compare_versions, compatible_line};
 
-use anyhow::{Result, bail};
-use projections_extractor_sdk::{Context, extraction, glob, repository_path};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, extraction, fail, glob, repository_path};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
@@ -169,7 +170,7 @@ impl<'c> Database<'c> {
         self.present = true;
         let manifest = match self.read(&manifest_path)? {
             Some(text) => Some(Manifest {
-                document: lockfile::toml(&text, &manifest_path)?,
+                document: lockfile::toml(&text, &manifest_path).map_err(|error| failure::toml(NOT_TOML, &manifest_path, &text, error))?,
                 path: manifest_path,
             }),
             None => None,
@@ -189,11 +190,20 @@ impl<'c> Database<'c> {
                 let name = manager.lockfile().unwrap_or_default();
                 let path = format!("{}{name}", self.base);
                 match self.read(&path)? {
-                    Some(text) => Some(match manager {
-                        Manager::Uv => lockfile::uv::parse(&path, &text)?,
-                        Manager::Poetry => lockfile::poetry::parse(&path, &text)?,
-                        _ => lockfile::pdm::parse(&path, &text)?,
-                    }),
+                    Some(text) => Some(
+                        match manager {
+                            Manager::Uv => lockfile::uv::parse(&path, &text),
+                            Manager::Poetry => lockfile::poetry::parse(&path, &text),
+                            _ => lockfile::pdm::parse(&path, &text),
+                        }
+                        .map_err(|error| {
+                            let summary = format!(
+                                "The lockfile isn't one {0} writes: fix it, or lock again with {0} to rewrite it",
+                                manager.name()
+                            );
+                            failure::toml(&summary, &path, &text, error)
+                        })?,
+                    ),
                     None => None,
                 }
             }
@@ -295,7 +305,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// The package manager whose files are read.
@@ -353,10 +363,10 @@ pub fn manager(requested: Option<Manager>, manifest: Option<&Manifest>, lockfile
             if let [one] = hinted.as_slice() {
                 return Ok(Some(*one));
             }
-            bail!(
-                "Several lockfiles ({}): set inputs.manager to the one to read",
-                lockfiles.join(", ")
-            );
+            return Err(fail(
+                "Lockfiles of several package managers are present: set inputs.manager to the one to read",
+                Some(Diagnostic::new(format!("Several lockfiles ({})", lockfiles.join(", ")))),
+            ));
         }
     }
     if requirements {
@@ -372,7 +382,9 @@ pub fn requirement_files(requested: Option<&[String]>, files: &[String], base: &
         options::check_requirements(requested)?;
         let mut selected = vec![];
         for name in requested {
-            let pattern = glob(&format!("{base}{}", repository_path(name)?))?;
+            let pattern = repository_path(name)
+                .and_then(|name| glob(&format!("{base}{name}")))
+                .map_err(|error| options::invalid_requirements(&error))?;
             selected.extend(files.iter().filter(|file| pattern.is_match(file)).cloned());
         }
         selected.dedup();
@@ -402,8 +414,20 @@ pub fn projects(cx: &Context, files: &[String], base: &str, manifest: Option<&Ma
     };
     let mut projects = vec![project(manifest, "")?];
     if let Some((members, exclude)) = manifest.workspace() {
-        let members = members.iter().map(|g| glob(g.trim_end_matches('/'))).collect::<Result<Vec<_>>>()?;
-        let exclude = exclude.iter().map(|g| glob(g.trim_end_matches('/'))).collect::<Result<Vec<_>>>()?;
+        let globs = |patterns: &[String]| {
+            patterns
+                .iter()
+                .map(|g| glob(g.trim_end_matches('/')))
+                .collect::<Result<Vec<_>>>()
+                .map_err(|error| {
+                    failure::failing(
+                        "A uv workspace's members aren't globs this extractor reads: fix the pattern the first error names",
+                        Some(&manifest.path),
+                        error,
+                    )
+                })
+        };
+        let (members, exclude) = (globs(&members)?, globs(&exclude)?);
         let mut directories: Vec<&str> = files
             .iter()
             .filter_map(|file| file.strip_prefix(base)?.strip_suffix("/pyproject.toml"))
@@ -412,8 +436,9 @@ pub fn projects(cx: &Context, files: &[String], base: &str, manifest: Option<&Ma
         directories.sort();
         for directory in directories {
             let path = format!("{base}{directory}/pyproject.toml");
+            let text = cx.read_source(&path)?;
             let member = Manifest {
-                document: lockfile::toml(&cx.read_source(&path)?, &path)?,
+                document: lockfile::toml(&text, &path).map_err(|error| failure::toml(NOT_TOML, &path, &text, error))?,
                 path,
             };
             projects.push(project(&member, directory)?);
@@ -426,8 +451,22 @@ pub fn projects(cx: &Context, files: &[String], base: &str, manifest: Option<&Ma
     Ok(projects)
 }
 
-/// A project read from its manifest, in `directory` (empty for the root).
+/// A project read from its manifest, in `directory` (empty for the root). A manifest whose entries aren't as the
+/// packaging standards define them fails, naming the entry.
 pub fn project(manifest: &Manifest, directory: &str) -> Result<Project> {
+    read_project(manifest, directory).map_err(|error| {
+        failure::in_file(
+            "A pyproject.toml has an entry this extractor can't read: fix the one the first error names",
+            &manifest.path,
+            error,
+        )
+    })
+}
+
+/// The summary of a `pyproject.toml` that isn't TOML.
+const NOT_TOML: &str = "A pyproject.toml doesn't parse as TOML: fix it";
+
+fn read_project(manifest: &Manifest, directory: &str) -> Result<Project> {
     Ok(Project {
         name: manifest.name().map(requirement::normalize),
         label: manifest.name().map(str::to_owned),

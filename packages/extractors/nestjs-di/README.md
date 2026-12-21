@@ -113,11 +113,17 @@ nestjs-di is built from its public, typed library,
 `@githubnext/projections-sdk/extractors/nestjs-di`, which composes named stages
 with the SDK's
 [stage primitives](../../sdk/README.md#composing-extractor-libraries). The
-built-in is `defaults()` run over `analyze()`: its entry,
+built-in is `defaults(options)` run over `analyze()`: its entry,
 [`src/nestjs.ts`](src/nestjs.ts), which the TypeScript helper runs, imports only
 that library. A team composes its own convention on top in a custom extractor,
 without forking or patching the built-in.
 
+- **Options.** `options(definition)` reads the definition's inputs once into
+  `Options` (`entry`, `module`, `tsconfig`, `include`); `main` and `extract`
+  give them to `compose`. `withAnalysis` and `analyze` check options they're
+  given as the inputs are (`checkOptions`), after the trust loading needs and
+  before anything is read, and load the application through a request with them
+  in place of the definition's (`withOptions`).
 - **Facts.** `analyze(context)` loads the application and composes its container
   once, as described above: every module (`analysis.modules`), each provider and
   controller (`analysis.registrations`, with each one's service and registration
@@ -130,9 +136,10 @@ without forking or patching the built-in.
   stderr.
 - **Stages.** `defaults(options)` is `nestjs-di/modules` (`NESTJS_DI.MODULES`),
   then `nestjs-di/registrations` (`NESTJS_DI.REGISTRATIONS`), then
-  `dependencies` (`NESTJS_DI.DEPENDENCIES`). Put a stage of your own before or
-  after one of them, or replace or remove one, with `before`, `after`, `replace`
-  and `without`.
+  `dependencies` (`NESTJS_DI.DEPENDENCIES`), each made by its factory:
+  `modules()`, `registrations()` and `dependencies()`. Put a stage of your own
+  before or after one of them, or replace or remove one, with `before`, `after`,
+  `replace` and `without`.
 - **Helpers.** `drawModule(context, module)`, `register(context, registration)`
   and `depend(context, link)` draw what the built-in draws for one module,
   registration or injection; `moduleId`, `implementationOf` and `dependencyOf`

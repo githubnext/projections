@@ -43,6 +43,7 @@ export function exportTransport(data: ExportData): InspectorTransport {
           renderers: [],
           ...(data.custom === undefined ? {} : {customRendererBase: '/custom-renderers/'}),
           ...(data.withheld === undefined ? {} : {customRendererWithheld: data.withheld}),
+          ...(data.origin === undefined ? {} : {customRendererOrigin: data.origin}),
         })
       }
       return Promise.reject(new InspectorRequestError(`${route} is not part of an exported page`, httpNotFound))

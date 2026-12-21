@@ -19,11 +19,16 @@ effect-di is built from its public, typed library,
 `@githubnext/projections-sdk/extractors/effect-di`, which composes named stages
 with the SDK's
 [stage primitives](../../sdk/README.md#composing-extractor-libraries). The
-built-in is `defaults()` run over `analyze()`: its entry,
+built-in is `defaults(options)` run over `analyze()`: its entry,
 [`src/effect.ts`](src/effect.ts), which the TypeScript helper runs, imports only
 that library. A team composes its own convention on top in a custom extractor,
 without forking or patching the built-in.
 
+- **Options.** `options(definition)` reads the definition's inputs once into
+  `Options` (`tsconfig`); `main` and `extract` give them to `compose`.
+  `analyze(context, options)` checks options it's given as the inputs are
+  (`checkOptions`) before it reads anything, and reads the project through a
+  request with them in place of the definition's (`withOptions`).
 - **Facts.** `analyze(context)` reads the project once with its own compiler
   (`analysis.compiler`): the tags it declares (`analysis.tags`), each
   `Effect.provide` (`analysis.provisions`) and each named Layer nothing else
@@ -31,9 +36,10 @@ without forking or patching the built-in.
   runs.
 - **Stages.** `defaults(options)` is `effect-di/services`
   (`EFFECT_DI.SERVICES`), then `effect-di/provisions` (`EFFECT_DI.PROVISIONS`),
-  then `effect-di/layers` (`EFFECT_DI.LAYERS`). Put a stage of your own before
-  or after one of them, or replace or remove one, with `before`, `after`,
-  `replace` and `without`.
+  then `effect-di/layers` (`EFFECT_DI.LAYERS`), each made by its factory:
+  `services()`, `provisions()` and `layers()`. Put a stage of your own before or
+  after one of them, or replace or remove one, with `before`, `after`, `replace`
+  and `without`.
 - **Helpers.** `declare(context, tag)` and
   `service(context, checker, type, site)` return a service's ID, drawing it the
   first time; `register(context, root)` draws what a root builds.

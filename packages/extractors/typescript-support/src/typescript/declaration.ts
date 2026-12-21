@@ -152,14 +152,20 @@ export function describeExport(
   const structured = structuredType || mergedFunctionNamespace
   const abstract = genericDeclaration && declares(genericDeclaration, ts.SyntaxKind.AbstractKeyword)
   const form = exportForm(structuredType, isClass, isInterface || isAlias, calls.length)
-  const structuredSignature = () =>
-    `${abstract ? 'abstract ' : ''}${isClass ? 'class' : 'interface'} ${name}${generics}${heritage ? ` ${heritage}` : ''}`
+  const structuredSignature = () => {
+    const kindWord = isClass ? 'class' : 'interface'
+    const prefix = typeOnlyValue && isClass ? 'type ' : ''
+    const abstractWord = abstract ? 'abstract ' : ''
+    return `${prefix}${abstractWord}${kindWord} ${name}${generics}${heritage ? ` ${heritage}` : ''}`
+  }
+  const valuePrefix = typeOnlyValue ? 'type ' : ''
   const signatures: Record<ExportForm, () => string> = {
     class: structuredSignature,
     interface: structuredSignature,
     alias: () => `type ${name}${generics} = ${render.type(declared, new Set(), symbol)}`,
-    function: () => calls.map(call => `${name}${render.signature(call)}`).join('; '),
-    value: () => (enumOnly(symbol) ? enumDeclaration(checker, symbol, name) : `${name}: ${render.type(declared, new Set(), symbol)}`),
+    function: () => `${valuePrefix}${calls.map(call => `${name}${render.signature(call)}`).join('; ')}`,
+    value: () =>
+      `${valuePrefix}${enumOnly(symbol) ? enumDeclaration(checker, symbol, name) : `${name}: ${render.type(declared, new Set(), symbol)}`}`,
   }
   const signature = signatures[form]()
   // Private members make a class nominal: only its instances are assignable to it.
@@ -177,14 +183,30 @@ export function describeExport(
   // A variable whose type is a literal is a constant with that value.
   const value = symbol.flags & ts.SymbolFlags.Variable ? literalValue(declared) : undefined
   const constantValue: {value?: string} = value === undefined ? {} : {value}
+  const termFor = (base: string): string => (typeOnlyValue ? `type-only ${base}` : base)
   // What compatibility compares, by what the export is: a class's or interface's shape, an alias's type, a function's
   // signatures, or else a value's (an enum's, a namespace's or a variable's) type and constant value.
   const contracts: Record<ExportForm, () => Json> = {
-    class: () => facts({...apiKind('class'), abstract: Boolean(abstract), supertypes: supers, typeParameters, native: facts(branding)}),
+    class: () =>
+      facts({
+        ...apiKind('class'),
+        term: termFor('class'),
+        abstract: Boolean(abstract),
+        supertypes: supers,
+        typeParameters,
+        native: facts(branding),
+      }),
     interface: () => facts({...apiKind('interface'), supertypes: supers, typeParameters}),
     alias: () => facts({...apiKind('alias'), type: render.fact(declared, symbol), typeParameters}),
-    function: () => ({...apiKind('function'), signatures: calls.map(call => render.signatureFact(call))}),
-    value: () => ({...apiKind(valueKindOf(symbol)), type: render.fact(declared, symbol), ...constantValue}),
+    function: () => ({
+      ...apiKind('function'),
+      term: termFor('function'),
+      signatures: calls.map(call => render.signatureFact(call)),
+    }),
+    value: () => {
+      const kind = valueKindOf(symbol)
+      return {...apiKind(kind), term: termFor(kind), type: render.fact(declared, symbol), ...constantValue}
+    },
   }
   const contract = contracts[form]()
   const valueSide = !typeOnly && (isClass || (isInterface && hasValue))

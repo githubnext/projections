@@ -36,6 +36,7 @@ export function useComparison({
   renderers,
   rendererFailure,
   customRendererBase,
+  customRendererWithheld,
   rows,
   definitionRevision,
   overrides,
@@ -53,6 +54,7 @@ export function useComparison({
   renderers: readonly RendererEntry[] | undefined
   rendererFailure: string | undefined
   customRendererBase: string | undefined
+  customRendererWithheld?: string | undefined
   rows: Rows
   definitionRevision: string
   overrides: Record<string, PartOverrides>
@@ -115,7 +117,10 @@ export function useComparison({
   )
   const custom = useCallback(
     (document: ExtractionDocument): RendererEntry | WithheldRenderer | undefined => {
-      if (!customRendererBase || typeof document.projection.renderer === 'string') return undefined
+      if (typeof document.projection.renderer === 'string') return undefined
+      // The host decided its custom renderer isn't served here, and says why.
+      if (customRendererWithheld) return {withheld: customRendererWithheld}
+      if (!customRendererBase) return undefined
       const ref = definitionOf(document)
       const chosen = overrides[document.projection.id]?.renderer
       const source = chosen?.startsWith('custom:') ? chosen.slice('custom:'.length) : document.projection.id
@@ -150,7 +155,7 @@ export function useComparison({
           `${customRendererBase}${encodeURIComponent(revision)}/${encodeURIComponent(source)}/index.html${version ? `?v=${version}` : ''}`,
       )
     },
-    [customRendererBase, definitionOf, lists, authorized, trusted, rendererVersions, overrides],
+    [customRendererBase, customRendererWithheld, definitionOf, lists, authorized, trusted, rendererVersions, overrides],
   )
   const builtins = useMemo(() => renderers ?? [], [renderers])
   const onComparison = useCallback((result: InspectorComparison | undefined) => setComputed(result), [])

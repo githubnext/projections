@@ -47,7 +47,7 @@ export class MemberNodes {
     this.sink = sink
   }
 
-  /** Adds every public member of `symbol`'s declared type (and any merged value or constructor side). */
+  /** Adds every public member of `symbol`'s declared type (and, unless it is exported type-only, any merged value or constructor side). */
   add(exportId: string, symbol: ts.Symbol, declaration: ts.Declaration, declared: ts.Type, typeOnly = false): void {
     const isClass = Boolean(symbol.flags & ts.SymbolFlags.Class)
     const isInterface = Boolean(symbol.flags & ts.SymbolFlags.Interface)

@@ -84,6 +84,7 @@ pub(super) fn extractions(directory: &Path, manifest: &Value, origin: &Origin) -
     })?;
     let limit = CONTRACT.import().document_bytes("extraction");
     let comparators = super::comparators::read(directory, manifest, version)?;
+    super::renderers::verify(directory, manifest, version)?;
     let mut held = Vec::new();
     let mut unproduced = Vec::new();
     // The commit a run projected; an earlier version's comparison names two, and records no failure by commit.

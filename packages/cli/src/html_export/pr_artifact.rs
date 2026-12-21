@@ -16,7 +16,7 @@ pub const STILL_SCALE: f64 = 2.0;
 pub const STILL_WIDTH: u32 = 1066;
 /// The preview frame's height, CSS px, and what the view takes above its stage there: the toolbar, and a one-line
 /// notice band. Routine provenance (which files were compared) is never a band, so the one band it can count on is a
-/// custom renderer's, which a pull request artifact leaves out and says so.
+/// custom renderer's when the page leaves it out (too large with it, or withheld), which it says.
 const FRAME_HEIGHT: u32 = 817;
 const TOOLBAR_HEIGHT: u32 = 41;
 const NOTICE_BAND_HEIGHT: u32 = 39;
@@ -24,8 +24,8 @@ const NOTICE_BAND_HEIGHT: u32 = 39;
 /// The stills' height, CSS px: the stage of the page's view in the preview frame, so they are drawn as the view will
 /// draw them there, at the same fit. A notice that wraps, or one the page can't foresee, leaves the stage shorter,
 /// and the still is shown smaller to fit it.
-pub fn still_height(document: &Value) -> u32 {
-    let bands = if crate::document_renderer::bundle(document).is_some() {
+pub fn still_height(document: &Value, carried: bool) -> u32 {
+    let bands = if crate::document_renderer::bundle(document).is_some() && !carried {
         NOTICE_BAND_HEIGHT
     } else {
         0
@@ -376,12 +376,14 @@ mod tests {
     }
 
     #[test]
-    fn a_still_is_the_stage_under_the_toolbar_and_a_custom_renderers_notice() {
+    fn a_still_is_the_stage_under_the_toolbar_and_a_left_out_custom_renderers_notice() {
         let built_in = json!({"format": "projections.extraction", "provenance": {"definition": {"renderer": "graph"}}});
-        assert_eq!(still_height(&built_in), 776);
+        assert_eq!(still_height(&built_in, false), 776);
         let custom =
             json!({"format": "projections.comparison", "after": {"provenance": {"definition": {"renderer": {"bundle": "r/dist"}}}}});
-        assert_eq!(still_height(&custom), 737);
+        assert_eq!(still_height(&custom, false), 737);
+        // A page that carries its custom renderer has no notice.
+        assert_eq!(still_height(&custom, true), 776);
         assert_eq!(png_size(b"not a png at all, though long enough"), None);
     }
 }

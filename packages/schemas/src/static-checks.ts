@@ -19,7 +19,10 @@ export type StaticChecks = [
   Check<
     Same<
       T.ArtifactManifest,
-      Static<typeof S.ArtifactManifestSchema> | Static<typeof S.ArtifactManifestV1Schema> | Static<typeof S.ArtifactManifestV0Schema>
+      | Static<typeof S.ArtifactManifestSchema>
+      | Static<typeof S.ArtifactManifestV2Schema>
+      | Static<typeof S.ArtifactManifestV1Schema>
+      | Static<typeof S.ArtifactManifestV0Schema>
     >
   >,
   // An extracted entry's paths are strings, not unknown: the projection schemas keep their path schemas' types.

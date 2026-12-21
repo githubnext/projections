@@ -1,6 +1,6 @@
 import {rmSync} from 'node:fs'
 import {dirname} from 'node:path'
-import {devices, expect, test, type Page} from '@playwright/test'
+import {devices, expect, test, type Page, type TestInfo} from '@playwright/test'
 import {selectedChecks} from '@githubnext/projections-renderer-testing'
 import {
   checkScenario,
@@ -12,6 +12,7 @@ import {
 import {cli, inspectorArguments} from '../scripts/inspector.mjs'
 import {calibrate, factorRange, typicalReferenceMs, type Calibration} from './calibration.js'
 import {largeScenarios} from './large.js'
+import {scaffoldScenarios} from './scaffold.js'
 import {scopeJumpDetail} from './scope-jumps.js'
 
 /**
@@ -20,7 +21,7 @@ import {scopeJumpDetail} from './scope-jumps.js'
  * once spent most of its time on work it repeated (every presentation rendered and read again for each check that
  * asked for it, a selection pulse waited out for every item selected) and on renderer layout that grew with the square
  * of the document, so a large schema outran `projections check`'s 120 s. A run that slows back down past its budget
- * fails here.
+ * fails here. So does a slower run on the small projection `init` scaffolds (`scaffoldBudgets`).
  *
  * On a workstation the runs take about 68 s (schema), 38 s (architecture) and 41 s (dependencies), where they took
  * 122 s, 67 s and 70 s; the budgets sit between. A CI runner, alone, takes about 216 s, 66 s and 76 s: the database
@@ -57,6 +58,23 @@ const budgets = [
   {renderer: 'database', name: 'schema', budgetMs: 95_000, ciMs: 290_000},
   {renderer: 'graph', name: 'architecture', budgetMs: 58_000, ciMs: 112_000},
   {renderer: 'graph', name: 'dependencies', budgetMs: 60_000, ciMs: 118_000},
+]
+
+/**
+ * Each scenario of the projection `projections init` scaffolds (scaffold.ts): six directories in the built-in graph
+ * renderer, the working tree alone and HEAD → the working tree. `projections check` runs both for a new projection, so
+ * a check that slows down on a small document slows every new projection's first check (#881); each is timed on its own.
+ *
+ * On a workstation the checks take about 8.5 s and 24 s (an Apple-silicon Mac); the budgets sit about a third above. On
+ * CI, over five runs in December 2026, they took 13.5-13.6 s and 38.2-38.7 s on runners calibrated at 1.08-1.13, and
+ * 11.0-11.7 s and 30.6-32.7 s on runners at 0.74-0.79. Much of their time is the checks' fixed waits (a scope switch is
+ * watched 1.6 s), so they follow the runner's speed far less than the calibration does: scaled down by it, the fastest
+ * runner's budget would leave a fifth to spare. So a runner's calibration stretches these budgets when it is slow but
+ * never shrinks them when it is fast, and CI's sit about a third above the slowest run.
+ */
+const scaffoldBudgets = [
+  {key: 'scaffold/now', name: 'working tree', budgetMs: 12_000, ciMs: 18_000},
+  {key: 'scaffold/compared', name: 'HEAD → working tree', budgetMs: 32_000, ciMs: 52_000},
 ]
 
 /**
@@ -145,7 +163,8 @@ test.beforeAll(async ({browser}) => {
     )
   }
   scenarios = largeScenarios()
-  inspector = await startInspector({cli, fixtures: [scenarios], renderers: inspectorArguments().bundles})
+  const scaffold = scaffoldScenarios(dirname(scenarios))
+  inspector = await startInspector({cli, fixtures: [scenarios, scaffold], renderers: inspectorArguments().bundles})
 })
 test.afterAll(async () => {
   await inspector?.close()
@@ -154,7 +173,7 @@ test.afterAll(async () => {
 
 /** Every check on the scenarios `keys`, with how long they took together. */
 async function timedChecks(page: Page, keys: readonly string[]): Promise<{elapsed: number; results: [string, CheckResult[]][]}> {
-  if (!inspector) throw new Error('The large scenarios are not served')
+  if (!inspector) throw new Error('The timed scenarios are not served')
   const started = Date.now()
   const results: [string, CheckResult[]][] = []
   for (const key of keys) results.push([key, await checkScenario(page, inspector, key)])
@@ -163,32 +182,62 @@ async function timedChecks(page: Page, keys: readonly string[]): Promise<{elapse
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
 
+/**
+ * Times every check on the scenarios `keys` against `nominal` (CI's budget at a typical runner's speed, scaled by this
+ * runner's calibration, or only stretched by it when `stretchOnly`; a workstation's as it is), and fails, saying how
+ * long they took, on any result but the known ones or a run past its budget.
+ */
+async function expectWithinBudget(
+  page: Page,
+  info: TestInfo,
+  label: string,
+  keys: readonly string[],
+  nominal: number,
+  {stretchOnly = false}: {stretchOnly?: boolean} = {},
+): Promise<void> {
+  const runner = calibrated()
+  const factor = runner && stretchOnly ? Math.max(1, runner.factor) : runner?.factor
+  const limit = factor === undefined ? nominal : nominal * factor
+  test.setTimeout(2 * limit)
+  let frames = 0
+  page.on('frameattached', () => frames++)
+  const timed = await timedChecks(page, keys)
+  const slowest = timed.results
+    .flatMap(([, found]) => found)
+    .toSorted((a, b) => b.durationMs - a.durationMs)
+    .slice(0, 5)
+    .map(result => `${result.id} ${seconds(result.durationMs)}`)
+    .join(', ')
+  const scaling = (applied: number) => {
+    if (runner && applied !== runner.factor) {
+      return `, × ${applied.toFixed(2)}: this runner's calibration of ${runner.factor.toFixed(2)} doesn't shrink it`
+    }
+    return `, × ${applied.toFixed(2)} for this runner's`
+  }
+  const budgetText =
+    factor === undefined
+      ? `${process.env.CI ? 'CI' : 'a workstation'}'s budget`
+      : `CI's budget of ${seconds(nominal)} at a typical runner's speed${scaling(factor)}`
+  const timing = `${label}: ${seconds(timed.elapsed)} of ${seconds(limit)} (${budgetText}); ${frames} renderer frames; slowest: ${slowest}`
+  info.annotations.push({type: 'timing', description: timing})
+  // In the output of every run, before anything is asserted, so CI's logs record how long each took, passing or not.
+  console.log(timing)
+  for (const [key, found] of timed.results) expectKnownFindings(key, found)
+  expect(timed.elapsed, `The checks took longer than their budget: ${timing}`).toBeLessThan(limit)
+}
+
 for (const budget of budgets) {
   const {renderer, name} = budget
   const nominal = process.env.CI ? budget.ciMs : budget.budgetMs
   test(`${renderer}: a large ${name}: the checks finish within ${nominal / 1000} s`, async ({page}, info) => {
-    // CI's budget, at this runner's speed; a workstation's as it is.
-    const runner = calibrated()
-    const limit = runner ? nominal * runner.factor : nominal
-    test.setTimeout(2 * limit)
-    let frames = 0
-    page.on('frameattached', () => frames++)
-    const large = await timedChecks(page, [`large/${name}`, `large/${name}-now`])
-    const slowest = large.results
-      .flatMap(([, found]) => found)
-      .toSorted((a, b) => b.durationMs - a.durationMs)
-      .slice(0, 5)
-      .map(result => `${result.id} ${seconds(result.durationMs)}`)
-      .join(', ')
-    const budgetText = runner
-      ? `CI's budget of ${seconds(nominal)} at a typical runner's speed, × ${runner.factor.toFixed(2)} for this runner's`
-      : `${process.env.CI ? 'CI' : 'a workstation'}'s budget`
-    const timing = `large ${name}: ${seconds(large.elapsed)} of ${seconds(limit)} (${budgetText}); ${frames} renderer frames; slowest: ${slowest}`
-    info.annotations.push({type: 'timing', description: timing})
-    // In the output of every run, before anything is asserted, so CI's logs record how long each took, passing or not.
-    console.log(timing)
-    for (const [key, found] of large.results) expectKnownFindings(key, found)
-    expect(large.elapsed, `The checks took ${timing}`).toBeLessThan(limit)
+    await expectWithinBudget(page, info, `large ${name}`, [`large/${name}`, `large/${name}-now`], nominal)
+  })
+}
+
+for (const budget of scaffoldBudgets) {
+  const nominal = process.env.CI ? budget.ciMs : budget.budgetMs
+  test(`graph: the init scaffold, ${budget.name}: the checks finish within ${nominal / 1000} s`, async ({page}, info) => {
+    await expectWithinBudget(page, info, `init scaffold, ${budget.name}`, [budget.key], nominal, {stretchOnly: true})
   })
 }
 

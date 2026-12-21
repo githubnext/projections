@@ -29,6 +29,7 @@
 //! ```
 
 mod build;
+mod failure;
 pub mod folders;
 pub mod journal;
 pub mod locate;
@@ -44,12 +45,16 @@ pub use model::{
 pub use options::{Options, options};
 pub use pipeline::{Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_ROWS, STAGE_SCHEMA, Stage, defaults, entities, files, rows, schema};
 
-use anyhow::{Context as _, Result, bail};
-use projections_extractor_sdk::{Context, Diagnostic, KeyLines, basename, database_extraction, parse_json, without_bom};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, KeyLines, basename, database_extraction, fail, parse_json, without_bom};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
 pub const EXTRACTOR: &str = "drizzle-schema";
+
+/// The summary of a snapshot for a dialect this extractor doesn't read.
+const UNSUPPORTED_DIALECT: &str =
+    "A drizzle-kit snapshot is for a database this extractor doesn't read: it reads PostgreSQL, MySQL and SQLite";
 
 /// Included in `metadata.limitations` for every extraction.
 pub const LIMITATIONS: [&str; 5] = [
@@ -112,11 +117,11 @@ impl<'c> Database<'c> {
                 cx.subject_found(config, false);
                 return Ok(vec![]);
             }
-            return Ok(vec![locate::config_folder(config, &cx.read_source(config)?)?]);
+            return Ok(vec![locate::config_folder(config, &read_config(cx, config)?)?]);
         }
         let mut found = vec![];
         for config in files.iter().filter(|file| locate::is_config(file)) {
-            found.push(locate::config_folder(config, &cx.read_source(config)?)?);
+            found.push(locate::config_folder(config, &read_config(cx, config)?)?);
         }
         found.extend(locate::discovered(files));
         found.sort();
@@ -144,10 +149,15 @@ impl<'c> Database<'c> {
                 return Ok(());
             }
             [folder] => (*folder).clone(),
-            several => bail!(
-                "Drizzle migrations are in several folders ({}); choose one with inputs.out or inputs.config",
-                several.iter().map(|folder| folder.path.as_str()).collect::<Vec<_>>().join(", ")
-            ),
+            several => {
+                return Err(fail(
+                    "Drizzle migrations are in several folders: choose one with inputs.out or inputs.config",
+                    Some(Diagnostic::new(format!(
+                        "The folders holding migrations are {}",
+                        several.iter().map(|folder| folder.path.as_str()).collect::<Vec<_>>().join(", ")
+                    ))),
+                ));
+            }
         };
         if folder.stale_journal {
             cx.warn(Diagnostic::new(format!(
@@ -160,13 +170,26 @@ impl<'c> Database<'c> {
             Some(Format::Journal) => {
                 let path = folder.join(journal::JOURNAL);
                 cx.subject_found(&path, true);
-                let journal = cx.read_json(&path)?;
-                let latest = journal::latest(&journal).with_context(|| format!("Cannot read {path}"))?;
+                let unreadable = |error| {
+                    failure::failing(
+                        "The drizzle-kit journal can't be read: restore it, or generate the migrations again with drizzle-kit",
+                        Some(&path),
+                        error,
+                    )
+                };
+                let journal = cx.read_json(&path).map_err(unreadable)?;
+                let latest = journal::latest(&journal).map_err(unreadable)?;
                 self.read.push(path);
                 if let Some(tag) = latest {
                     let snapshot = folder.join(&journal::snapshot_of(tag));
                     if !cx.exists(&snapshot)? {
-                        bail!("{} lists the migration {tag}, but its snapshot {snapshot} is missing", self.read[0]);
+                        return Err(fail(
+                            "The drizzle-kit journal lists a migration whose snapshot is missing: restore the snapshot, or generate the migrations again",
+                            Some(
+                                Diagnostic::new(format!("It lists the migration {tag}, but its snapshot {snapshot} is missing"))
+                                    .at(&self.read[0], None),
+                            ),
+                        ));
                     }
                     self.snapshots.push(read_snapshot(cx, &snapshot, tag)?);
                 }
@@ -190,7 +213,13 @@ impl<'c> Database<'c> {
         match folder.format {
             Some(Format::Journal) => {
                 let Some(snapshot) = self.snapshots.last() else { return Ok(()) };
-                let dialect = journal::dialect(&snapshot.json, &snapshot.path)?;
+                let dialect = journal::dialect(&snapshot.json, &snapshot.path).map_err(|error| {
+                    failure::failing(
+                        "A drizzle-kit snapshot isn't one drizzle-kit wrote: restore it, or generate the migrations again",
+                        None,
+                        error,
+                    )
+                })?;
                 self.rows = journal::rows(&snapshot.json, self.snapshots.len() - 1, &snapshot.lines, dialect);
                 self.dialect = Some(dialect);
             }
@@ -207,7 +236,13 @@ impl<'c> Database<'c> {
                         lines: &snapshot.lines,
                     })
                     .collect();
-                let (dialect, rows) = folders::read(&migrations, |message| self.cx.warn(Diagnostic::new(message)))?;
+                let (dialect, rows) = folders::read(&migrations, |message| self.cx.warn(Diagnostic::new(message))).map_err(|error| {
+                    failure::failing(
+                        "The drizzle-kit migration history can't be rebuilt: fix the snapshot the first error names, or generate the migrations again",
+                        None,
+                        error,
+                    )
+                })?;
                 self.rows = rows;
                 self.dialect = Some(dialect);
             }
@@ -260,9 +295,27 @@ impl<'c> Database<'c> {
     }
 }
 
+/// The drizzle-kit config file `config`'s text.
+fn read_config(cx: &Context, config: &str) -> Result<String> {
+    cx.read_source(config).map_err(|error| {
+        failure::failing(
+            "The drizzle-kit config file can't be read as text: save it as UTF-8, or set inputs.out to the migrations folder",
+            Some(config),
+            error,
+        )
+    })
+}
+
 fn read_snapshot(cx: &Context, path: &str, migration: &str) -> Result<Snapshot> {
-    let source = cx.read_source(path)?;
-    let json = parse_json(without_bom(&source)).with_context(|| format!("Cannot read the drizzle-kit snapshot {path}"))?;
+    let read = |error| {
+        failure::failing(
+            "A drizzle-kit snapshot isn't JSON: restore it, or generate the migrations again with drizzle-kit",
+            Some(path),
+            error,
+        )
+    };
+    let source = cx.read_source(path).map_err(read)?;
+    let json = parse_json(without_bom(&source)).map_err(read)?;
     Ok(Snapshot {
         path: path.to_owned(),
         migration: migration.to_owned(),
@@ -285,5 +338,5 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 
 /// Run a custom Drizzle extractor, `compose(options)`, over stdin and stdout. The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

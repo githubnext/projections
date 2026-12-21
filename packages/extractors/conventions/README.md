@@ -24,8 +24,10 @@ section means the same in every built-in:
 Every reader reports `Problems`, each at its JSON pointer into the definition,
 so a built-in checks its conventions when the definition loads
 (`projections-extractor-catalog`'s `check_inputs`) and again when it extracts.
-Hooks run on the rules interpreter through the Rust extractor SDK's `hooks`
-feature.
+A built-in fails with `Problems::invalid`, or `Problems::failed_on` for a hook
+that fails while it's drawn: a summary in the built-in's own words, the
+problems the first error's message, which stays in the run's log. Hooks run on
+the rules interpreter through the Rust extractor SDK's `hooks` feature.
 
 `prisma-schema` reads `fields`, through the `prisma` library's `conventions`
 module, and `go-orm-schema` reads `naming.tables`, through the `go-orm`

@@ -1,1 +1,1 @@
-inputs.sources must name at least one file, folder or glob
+inputs.sources names nothing: name at least one file, folder or glob, or leave it out to find the controllers. First: inputs.sources must name at least one file, folder or glob

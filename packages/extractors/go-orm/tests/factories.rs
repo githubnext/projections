@@ -5,7 +5,7 @@ use projections_extractor_go_orm::conventions::{Rule, read};
 use projections_extractor_go_orm::{
     Options, Pipeline, STAGE_CONVENTIONS, conventions, defaults, entities, extract, files, models_stage, options,
 };
-use projections_extractor_sdk::{repository_files, testing};
+use projections_extractor_sdk::{Failed, Summaries, repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
@@ -85,8 +85,21 @@ fn the_conventions_stage_rejects_a_rule_the_definition_s_naming_rejects() {
         case: None,
     };
     let by_hand = defaults(&Options::default()).replace(STAGE_CONVENTIONS, conventions(Some(Arc::new(rule))));
-    let failure = format!("{:#}", run(root.path(), json!({}), |_| by_hand).unwrap_err());
-    assert_eq!(failure, input);
+    let failure = run(root.path(), json!({}), |_| by_hand).unwrap_err();
+    assert_eq!(format!("{failure:#}"), input);
+    // Its summary is the built-in's own words; the problems are its first error.
+    let failed = Failed::summarized(&failure, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "inputs.conventions isn't valid: fix the convention the first error names"
+    );
+    assert!(
+        failed
+            .first
+            .unwrap()
+            .message
+            .starts_with("/inputs/conventions/naming/tables/prefix: ")
+    );
     let mut by_hand = defaults(&Options::default());
     by_hand
         .0

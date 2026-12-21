@@ -34,6 +34,7 @@
 
 mod build;
 pub mod conventions;
+mod failure;
 mod lex;
 mod model;
 mod naming;
@@ -161,8 +162,11 @@ impl<'c> Database<'c> {
                 && selected.as_ref().is_none_or(|paths| paths.iter().any(|path| under(file, path)))
                 && !excluded.iter().any(|path| under(file, path))
         };
+        let unreadable =
+            |path: &str, error| failure::failing("A Go source file can't be read as text: save it as UTF-8", Some(path), error);
         for path in files.iter().filter(|file| chosen(file)) {
-            self.sources.push(read::read(path, &cx.read_source(path)?));
+            let source = cx.read_source(path).map_err(|error| unreadable(path, error))?;
+            self.sources.push(read::read(path, &source));
         }
         let declares = read::declares(&self.sources);
         self.registering = self
@@ -178,12 +182,18 @@ impl<'c> Database<'c> {
             }
             Some(paths) => {
                 for path in *paths {
-                    cx.subject_exists(path)?;
+                    cx.subject_exists(path).map_err(|error| {
+                        failure::failing(
+                            "A path inputs.paths names can't be read: name a directory or file within the project",
+                            None,
+                            error,
+                        )
+                    })?;
                 }
             }
         }
         for path in files.iter().filter(|file| *file == GO_MOD || file.ends_with(&format!("/{GO_MOD}"))) {
-            if let Some(module) = module_path(&cx.read_source(path)?) {
+            if let Some(module) = module_path(&cx.read_source(path).map_err(|error| unreadable(path, error))?) {
                 let directory = path.strip_suffix(GO_MOD).unwrap_or_default().trim_end_matches('/').to_owned();
                 self.modules.push(Module { directory, path: module });
             }
@@ -263,7 +273,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// Whether Go `source` registers a model with xorm or GORM, as this extractor reads registrations: explore proposes it

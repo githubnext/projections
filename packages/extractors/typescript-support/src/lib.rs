@@ -4,13 +4,14 @@
 //! don't run it ([`manifest`]).
 
 use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, Failure, parse_json};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, fail, parse_json};
 use serde_json::Value;
 use std::path::Path;
 
 /// The most bytes the helper reads as its request on stdin (`MAX_REQUEST_BYTES` in its `constants.ts`).
 const HELPER_REQUEST_BYTES: usize = 2 * 1024 * 1024;
 
+pub mod failure;
 pub mod grouped;
 pub mod manifest;
 
@@ -41,18 +42,26 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
     let id = cx.extractor().to_owned();
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist").join("extractor.mjs");
     let helper = cx.helper("helpers/node/extractor.mjs", source)?;
-    ensure!(
-        helper.is_file(),
-        "{id} requires the Node extractor helper shipped with Projections ({}); this distribution is incomplete. \
-         In a source checkout, build it with `npm run build --workspace @githubnext/projections-typescript-support`",
-        helper.display()
-    );
+    if !helper.is_file() {
+        return Err(fail(
+            "This installation of Projections is missing its Node extractor helper: reinstall it, or build the helper in a source checkout",
+            Some(Diagnostic::new(format!(
+                "{id} requires the Node extractor helper shipped with Projections ({}); this distribution is incomplete. \
+                 In a source checkout, build it with `npm run build --workspace @githubnext/projections-typescript-support`",
+                helper.display()
+            ))),
+        ));
+    }
     let path = cx.environment(&[]).get("PATH").cloned().unwrap_or_default();
-    ensure!(
-        std::env::split_paths(&path).any(|directory| ["node", "node.exe"].iter().any(|name| directory.join(name).is_file())),
-        "{id} examines a Node project with the repository's own Node.js 20 or newer, \
-         which was not found on PATH. Install Node.js as the project's own build does"
-    );
+    if !std::env::split_paths(&path).any(|directory| ["node", "node.exe"].iter().any(|name| directory.join(name).is_file())) {
+        return Err(fail(
+            "Node.js isn't on PATH: install Node.js 20 or newer, as the project's own build does",
+            Some(Diagnostic::new(format!(
+                "{id} examines a Node project with the repository's own Node.js 20 or newer, \
+                 which was not found on PATH. Install Node.js as the project's own build does"
+            ))),
+        ));
+    }
     let checkout = cx.checkout()?;
     let request = serde_json::to_string(request)?;
     ensure!(request.len() <= HELPER_REQUEST_BYTES, "Extractor request exceeds 2 MiB");
@@ -167,10 +176,14 @@ fn cgroup_limit_mib(read: impl Fn(&str) -> Option<String>) -> Option<u64> {
 #[derive(Debug)]
 pub struct OutOfMemory;
 
+/// The summary of a helper that ran out of heap, whose [`OutOfMemory`] says what to do in full.
+pub const OUT_OF_MEMORY: &str =
+    "The TypeScript program ran out of memory: select a smaller tsconfig or name its entry points, or give Node more memory";
+
 impl std::fmt::Display for OutOfMemory {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(
-            "The TypeScript program ran out of memory: Node.js reached its heap limit loading and checking it. \
+            "Node.js reached its heap limit loading and checking it. \
              Select a tsconfig that includes only this package's sources (inputs.tsconfig), or name its entry points \
              (inputs.entrypoints) so the program holds only what they import. Or give Node more memory: set NODE_OPTIONS \
              to --max-old-space-size=<MiB> and list NODE_OPTIONS in the definition's execution.environment",
@@ -195,7 +208,11 @@ fn out_of_memory(error: anyhow::Error) -> anyhow::Error {
     if !heap {
         return error;
     }
-    anyhow::Error::new(OutOfMemory)
+    // Reported as a failure, its summary the built-in's words, and still found as one that ran out of heap.
+    anyhow::Error::new(OutOfMemory).context(Failed {
+        summary: OUT_OF_MEMORY.to_owned(),
+        first: None,
+    })
 }
 
 /// The request with only the declared `tsconfig`, `tsconfigs` and `entrypoints`
@@ -203,8 +220,20 @@ fn out_of_memory(error: anyhow::Error) -> anyhow::Error {
 /// predates them). They are the anchors of its subject ([`Context::subject_exists`],
 /// and [`Context::subject_found`] for an entry point pattern); each one it lacks is
 /// recorded as a missing input: a path it doesn't have, or an entry point pattern
-/// (`src/*.ts`) that matches none of its files.
+/// (`src/*.ts`) that matches none of its files. A path it can't examine (outside the project or the definition's scope)
+/// fails, saying which input to fix.
 pub fn present_inputs(cx: &Context) -> Result<Option<Value>> {
+    present(cx).map_err(|error| {
+        failure::failing(
+            "A tsconfig or entry point the definition names can't be read: name paths within the project and the definition's scope",
+            None,
+            error,
+        )
+    })
+}
+
+/// [`present_inputs`], failing with the error that stopped it.
+fn present(cx: &Context) -> Result<Option<Value>> {
     let mut request = cx.request().clone();
     // A definition without inputs (one `explore` proposes) has none to leave out; indexing would add `inputs: null`.
     let Some(inputs) = request["projection"]["definition"]
@@ -413,6 +442,9 @@ mod tests {
         assert!(is_out_of_memory(&out_of_memory(failure(trace))));
         let message = format!("{:#}", out_of_memory(failure(trace)));
         assert!(message.starts_with("The TypeScript program ran out of memory"), "{message}");
+        // Its summary is the built-in's own words, which say what to do.
+        let failed = Failed::summarized(&out_of_memory(failure(trace)), projections_extractor_sdk::Summaries::Sdk);
+        assert_eq!(failed.summary, OUT_OF_MEMORY);
         assert!(
             message.contains("--max-old-space-size") && !message.contains("Mark-Compact"),
             "{message}"

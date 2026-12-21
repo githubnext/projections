@@ -1,1 +1,1 @@
-Invalid Prisma schema at schema.prisma:1: model A needs a unique criterion: @id, @@id, @unique or @@unique
+The Prisma schema isn't valid: fix the declaration the first error names. First: schema.prisma:1: model A needs a unique criterion: @id, @@id, @unique or @@unique

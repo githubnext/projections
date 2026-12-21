@@ -7,7 +7,7 @@
 //! default composition, runs the definition's.
 
 use crate::{Database, Stage};
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use projections_extractor_conventions::constants::{COLUMNS, NAMING, TABLES};
 pub use projections_extractor_conventions::naming::Rule;
 use projections_extractor_conventions::naming::{self, Targets};
@@ -87,16 +87,11 @@ pub(crate) fn run(rule: Option<&Rule>, database: &mut Database) -> Result<()> {
 /// Applies `rule`, checked first as the definition's is ([`Rule::check`]).
 fn apply(rule: &Rule, database: &mut Database) -> Result<()> {
     rule.check(&pointer(&pointer(&root(), NAMING), TABLES))
-        .map_err(|problems| anyhow!("{problems}"))?;
+        .map_err(|problems| anyhow::Error::from(problems.invalid()))?;
     let meter = database.budget.clone();
     for model in database.models.iter_mut().filter(|model| !model.named) {
         model.table = rule.apply(&model.key.1, &model.table, &meter).map_err(|problems| {
-            anyhow!(
-                "{problems} (on the table of `{}`, {}:{})",
-                model.go_type(),
-                model.source,
-                model.line
-            )
+            anyhow::Error::from(problems.failed_on(&format!("the table of `{}`", model.go_type()), &model.source, model.line))
         })?;
     }
     Ok(())

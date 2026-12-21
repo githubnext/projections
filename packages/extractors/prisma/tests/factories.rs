@@ -5,7 +5,7 @@ use projections_extractor_prisma::conventions::Field;
 use projections_extractor_prisma::{
     Options, Pipeline, conventions, defaults, entities, extract, files, options, parse_stage, resolve_stage, schema_files,
 };
-use projections_extractor_sdk::{repository_files, testing};
+use projections_extractor_sdk::{Failed, Summaries, repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
@@ -78,10 +78,17 @@ fn the_conventions_stage_rejects_fields_the_definition_s_conventions_reject() {
             json!({"fields": {"2owner": {"on": ["table"], "tag": "owner"}}}),
         ),
     ] {
-        let input = format!("{:#}", options(&json!({"inputs": {"conventions": inputs}})).unwrap_err());
-        let problem = input.split_once(": ").map_or(input.as_str(), |(_, problem)| problem).to_owned();
+        let input = Failed::summarized(&options(&json!({"inputs": {"conventions": inputs}})).unwrap_err(), Summaries::Sdk);
+        let message = input.first.expect("the problems").message;
+        let problem = message.split_once(": ").map_or(message.as_str(), |(_, problem)| problem).to_owned();
         let by_hand = defaults(&Options::default()).replace("prisma-schema/conventions", conventions(vec![field].into()));
-        let failure = format!("{:#}", run(root.path(), |_| by_hand).unwrap_err());
+        let failure = Failed::summarized(&run(root.path(), |_| by_hand).unwrap_err(), Summaries::Sdk);
+        assert_eq!(failure.summary, input.summary);
+        assert_eq!(
+            failure.summary,
+            "inputs.conventions isn't valid: fix the convention the first error names"
+        );
+        let failure = failure.first.expect("the problems").message;
         assert!(failure.contains(&problem), "{failure} doesn't say {problem}");
     }
     // A convention's own stage is checked so too.

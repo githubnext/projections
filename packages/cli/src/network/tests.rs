@@ -53,6 +53,9 @@ fn gh_and_git_commands_that_reach_a_remote_need_a_permit() {
         argv(&["git", "-C", "status", "ls-remote", "origin"]),
         argv(&["/usr/bin/git", "pull"]),
         argv(&["git", "push", "origin"]),
+        argv(&["git", "--config-env", "http.proxy=HTTP_PROXY", "ls-remote", "origin"]),
+        argv(&["git", "--attr-source", "HEAD", "fetch"]),
+        argv(&["git", "--config-env=http.proxy=HTTP_PROXY", "fetch"]),
     ] {
         assert!(refused(&gated, None).is_some(), "{gated:?}");
     }

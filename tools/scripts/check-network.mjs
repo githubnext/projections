@@ -24,18 +24,72 @@ export function read(path) {
   return !/(?:^|\/)(?:tests|test_support)\.rs$/u.test(path) && !/\/tests\//u.test(path)
 }
 
+/**
+ * `text`'s characters with Rust's strings, character literals and comments each replaced by spaces (newlines kept), so
+ * braces in them don't count as code's.
+ */
+export function codeOnly(text) {
+  const out = [...text]
+  const blank = (from, to) => {
+    for (let index = from; index < to; index++) if (out[index] !== '\n') out[index] = ' '
+  }
+  let index = 0
+  while (index < text.length) {
+    const rest = text.slice(index)
+    const raw = /^b?r(#*)"/u.exec(rest)
+    if (rest.startsWith('//')) {
+      const end = text.indexOf('\n', index)
+      blank(index, end === -1 ? text.length : end)
+      index = end === -1 ? text.length : end
+    } else if (rest.startsWith('/*')) {
+      let depth = 0
+      let end = index
+      while (end < text.length) {
+        if (text.startsWith('/*', end)) {
+          depth++
+          end += 2
+        } else if (text.startsWith('*/', end)) {
+          depth--
+          end += 2
+          if (depth === 0) break
+        } else end++
+      }
+      blank(index, end)
+      index = end
+    } else if (raw && !/\w/u.test(text[index - 1] ?? '')) {
+      const close = `"${raw[1]}`
+      const end = text.indexOf(close, index + raw[0].length)
+      const stop = end === -1 ? text.length : end + close.length
+      blank(index + raw[0].length, stop - close.length)
+      index = stop
+    } else if (text[index] === '"') {
+      let end = index + 1
+      while (end < text.length && text[end] !== '"') end += text[end] === '\\' ? 2 : 1
+      blank(index + 1, end)
+      index = end + 1
+    } else if (text[index] === "'") {
+      // A character literal ('{', '\n', '\u{7b}'); otherwise a lifetime ('a), which is code.
+      const literal = /^'(?:\\(?:u\{[0-9a-fA-F]{1,6}\}|x[0-9a-fA-F]{2}|.)|[^\\'\n])'/u.exec(rest)
+      if (literal) blank(index + 1, index + literal[0].length - 1)
+      index += literal ? literal[0].length : 1
+    } else index++
+  }
+  return out.join('')
+}
+
 /** `text` with its `#[cfg(test)]` modules blanked, line for line, so findings keep their line numbers. */
 export function withoutTests(text) {
   const lines = text.split('\n')
+  const code = codeOnly(text).split('\n')
   for (let index = 0; index < lines.length; index++) {
-    if (lines[index].trim() !== '#[cfg(test)]') continue
+    if (code[index].trim() !== '#[cfg(test)]') continue
     let start = index + 1
-    while (start < lines.length && lines[start].trim().startsWith('#[')) start++
-    if (!/^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{/u.test(lines[start] ?? '')) continue
+    while (start < lines.length && code[start].trim().startsWith('#[')) start++
+    if (!/^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{/u.test(code[start] ?? '')) continue
     let depth = 0
     let end = start
     for (; end < lines.length; end++) {
-      for (const character of lines[end]) {
+      for (const character of code[end]) {
         if (character === '{') depth++
         else if (character === '}') depth--
       }

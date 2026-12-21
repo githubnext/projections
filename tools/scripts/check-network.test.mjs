@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {findings, read, withoutTests} from './check-network.mjs'
+import {codeOnly, findings, read, withoutTests} from './check-network.mjs'
 
 test('the literals only the gate may write are found', () => {
   assert.deepEqual(findings('let argv = ["gh", "api", path];'), [1])
@@ -24,6 +24,21 @@ test('a test module is left out, and the lines after it keep their numbers', () 
   assert.equal(withoutTests(text).split('\n').length, 7)
   // `#[cfg(test)] mod tests;` holds no code here.
   assert.deepEqual(findings('#[cfg(test)]\nmod tests;\nconst GH: &str = "gh";'), [3])
+})
+
+test("braces in strings, characters and comments don't end a test module early or late", () => {
+  const text = [
+    '#[cfg(test)]',
+    'mod tests {',
+    '    fn a() { let _ = "{"; let _ = \'{\'; let _ = r#"}"#; }',
+    '    // }',
+    '    /* { */',
+    "    fn b<'a>(x: &'a str) -> &'a str { x }",
+    '}',
+    'fn c() { let _ = "gh"; }',
+  ].join('\n')
+  assert.deepEqual(findings(text), [8])
+  assert.equal(codeOnly('let x = "a{b"; // }').trim(), 'let x = "   ";')
 })
 
 test('the gate, test files and code outside the CLI are not read', () => {

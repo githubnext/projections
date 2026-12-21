@@ -30,7 +30,17 @@ pub const GH_OVERRIDE: &str = "PROJECTIONS_GH";
 const REMOTE_SUBCOMMANDS: [&str; 5] = ["fetch", "clone", "pull", "push", "ls-remote"];
 
 /// Git's global options that take a separate value, which come before its subcommand.
-const GIT_VALUE_OPTIONS: [&str; 6] = ["-c", "-C", "--git-dir", "--work-tree", "--namespace", "--exec-path"];
+const GIT_VALUE_OPTIONS: [&str; 9] = [
+    "-c",
+    "-C",
+    "--config-env",
+    "--git-dir",
+    "--work-tree",
+    "--namespace",
+    "--exec-path",
+    "--super-prefix",
+    "--attr-source",
+];
 
 /// What the person allowed: set by the command line, the user configuration and hosts' settings.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

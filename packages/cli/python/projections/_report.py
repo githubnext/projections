@@ -14,6 +14,7 @@ from ._contract import MAX_WARNINGS, PROTOCOL_VERSION
 from ._failed_tools import _next, _stored, _tool_failure, _tool_purpose
 from ._messages import _described, _quoted, _say
 from ._own_words import _WHITE_SPACE, _own_words, _without_tool
+from ._pipeline import _stage_words
 from ._tools import ToolError
 
 _warnings = []
@@ -151,13 +152,16 @@ def _type_of(error):
 
 
 def _failure_summary(error):
-    """A failure's summary, in the SDK's words alone (.decisions/0034-failure-summaries-are-the-sdks-words.md): how a
-    failed subprocess the exception holds ended (`_tool_failure`), through its causes (`raise … from …`) and the
-    exceptions it was raised while handling, else the exception's class (`_type_of`). Never a message: one could repeat
-    what a subprocess was given or wrote, or a secret, and the summary is shared beyond the run's log, which keeps the
-    whole error and which the runner's summary points to. Report a reason you want shared with `fail()`."""
+    """A failure's summary, in the SDK's words alone (.decisions/0034-failure-summaries-are-the-sdks-words.md): which of
+    a pipeline's stages failed (`_stage_words`), outermost first, then how a failed subprocess the exception holds ended
+    (`_tool_failure`), through its causes (`raise … from …`) and the exceptions it was raised while handling, else the
+    class of the first exception that isn't a stage's failure (`_type_of`). Never a message: one could repeat what a
+    subprocess was given or wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole
+    error and which the runner's summary points to. Report a reason you want shared with `fail()`."""
     visited = set()
     messages = []
+    stages = []
+    kind = None
     at = error
     for _ in range(_MAX_CAUSES):
         if at is None or id(at) in visited:
@@ -167,15 +171,21 @@ def _failure_summary(error):
         if said:
             # The purpose a tool's run was given leads either way.
             if _SUMMARIES[0] != "messages":
-                return _led(_tool_purpose(at), said)
+                return _led(_tool_purpose(at), ": ".join([*stages, said]))
             # With messages shared, a failed subprocess follows the words around it, its own message never: nor does a
             # message holding the whole message of a tool the SDK's runner ran, which ends with what the tool wrote.
             whole = _message_of(at) if issubclass(type(at), ToolError) else ""
             own = [_without_tool(message, whole) for message in _own_words(messages, _message_of(at))]
             own = [message for message in own if message]
             return _led(_tool_purpose(at), ": ".join([*own, said]))
-        # An exception's text is asked for only when it may be shared: a `__str__` can write or wait.
-        message = _message_of(at) if _SUMMARIES[0] == "messages" else ""
+        stage = _stage_words(at)
+        if stage is None:
+            kind = kind or _type_of(at)
+        elif stage not in stages:
+            stages.append(stage)
+        # An exception's text is asked for only when it may be shared: a `__str__` can write or wait. A stage's failure
+        # says the pipeline's words, whatever its message says since.
+        message = stage or (_message_of(at) if _SUMMARIES[0] == "messages" else "")
         if message and message not in messages:
             messages.append(message)
         try:
@@ -185,9 +195,8 @@ def _failure_summary(error):
     if _SUMMARIES[0] == "messages":
         own = _own_words(messages)
         return _bounded(": ".join(own)) if own else _say("extractor_failed")
-    kind = _type_of(error)
-    failed = _say("extractor_failed")
-    return f"{failed} with {kind}" if kind else failed
+    failed = stages.pop() if stages else _say("extractor_failed")
+    return _bounded(": ".join([*stages, f"{failed} with {kind}" if kind else failed]))
 
 
 def _led(purpose, summary):

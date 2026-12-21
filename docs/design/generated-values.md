@@ -313,7 +313,9 @@ The Rust extractor SDK ships the matching helpers (`Basis`, `basis_digest`,
 implementation. (Today's built-in Rust extractors don't generate values.) The
 [Go extractor SDK](../../packages/extractors/sdk-go/README.md) has them too
 (`NewBasis`, `BasisDigest`, `LoadGenerations` and `Generate`), with the same
-digests.
+digests, and so does the
+[Python extractor SDK](../../packages/cli/python/README.md) (`basis`,
+`basis_digest`, `generations` and `Generations.generate`).
 
 ### What belongs in a basis
 

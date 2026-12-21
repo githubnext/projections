@@ -87,7 +87,7 @@ export function briefAt(parts: readonly Stretch[], index: number): Brief | undef
  * `routeShapeLimits.unseenJog` across the way it runs into them (as the piece before arrives, or at the route's start
  * as the first leaves, square to the page), reaching no further along than two standard turns, and back onto
  * that way (or to the route's end). Path data rounded to hundredths draws a brief S that small as short straight
- * pieces, so their angles say nothing about its shape.
+ * pieces, so their angles say nothing about its shape, or as one straight piece a little off square.
  */
 export function unseenJogAt(parts: readonly Stretch[], index: number): number | undefined {
   const before = parts[index - 1],
@@ -115,9 +115,12 @@ export function unseenJogAt(parts: readonly Stretch[], index: number): number | 
     }
     const points = piece.kind === 'turn' ? piece.cubic : [piece.from, piece.to]
     if (reach > 2 * standardRadius + leeway || across >= unseenJog || !points.every(inside)) return undefined
-    if (next && !along(axis, leavingOf(next))) continue
-    // A jog: some piece in it doesn't run on along the page.
-    const jogs = parts.slice(index, last + 1).some(part => part.kind === 'turn' || !along(axis, leavingOf(part)))
+    // On through the next piece while it is off the way, or a little off square (a bend rounded into a straight piece).
+    if (next && (!along(axis, leavingOf(next)) || (next.kind === 'straight' && !squareToPage(next.from, next.to)))) continue
+    // A jog: some piece in it doesn't run on along the page, or runs off square (its bends, rounded, merged into it).
+    const jogs = parts
+      .slice(index, last + 1)
+      .some(part => part.kind === 'turn' || !along(axis, leavingOf(part)) || !squareToPage(part.from, part.to))
     return reach > 0 && jogs ? last : undefined
   }
   return undefined

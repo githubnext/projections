@@ -2353,6 +2353,14 @@ test('brief S shapes the kit draws pass link-shape, however their path data roun
   const unseenJog =
     'M0,0 C0,10 0,20 0,30 C0,30.53 0.02,31.06 0.06,31.58 C0.1,32.11 0.15,32.63 0.19,33.15 C0.23,33.67 0.25,34.2 0.25,34.73 C0.25,48.07 0.25,61.4 0.25,74.73'
   assert.equal(routeShapeOf('unseen-jog', unseenJog), undefined)
+  // A tenth of a unit across, as two crossings meet mid-move: rounded, its bends merge into one straight piece off square.
+  const mergedJog =
+    'M436.58,254.88 C436.22,254.88 435.85,254.88 435.49,254.88 C435.26,254.88 435.03,254.87 434.8,254.85 C434.57,254.83 434.34,254.81 434.11,254.79 C433.88,254.78 433.65,254.77 433.42,254.77 C433.03,254.77 432.64,254.77 432.25,254.77 C428.47,254.77 424.7,254.77 420.93,254.77'
+  assert.equal(routeShapeOf('merged-jog', mergedJog), undefined)
+  // Its last bend rounded into a piece of its own, a little off square: still the one jog.
+  const lastPiece =
+    'M378.19,585.82 C376.48,585.82 374.78,585.82 373.07,585.82 C372.39,585.82 371.72,585.78 371.05,585.72 C370.39,585.65 369.73,585.58 369.07,585.51 C368.4,585.45 367.72,585.41 367.05,585.41 C366.48,585.41 365.91,585.41 365.35,585.41 C356.13,585.41 346.92,585.41 337.71,585.41'
+  assert.equal(routeShapeOf('last-piece', lastPiece), undefined)
   // A jog of a pixel and a half drawn as straight pieces is seen: diagonal, with a kink at each end.
   const seen = routeShapeOf('seen-jog', 'M0,0 L0,30 L0.75,31 L1.5,32 L1.5,100')
   assert.deepEqual([seen?.diagonal, seen?.kinks], [[2.5], 2])

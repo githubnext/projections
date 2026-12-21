@@ -1,0 +1,980 @@
+{
+  "test": "shadowed generic type parameters preserve outer versus inner binding identity in inferred return types",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer",
+            "kind": "export",
+            "label": "Outer",
+            "data": {
+              "signature": "class Outer<T>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (): Outer<T>",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Outer<T>",
+                      "union": [
+                        {
+                          "text": "Outer<T>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:nested",
+            "kind": "member",
+            "label": "nested",
+            "data": {
+              "signature": "nested<T>(inner: T): <T>(deep: T) => { deep: T; inner: T#1; outer: T#2 }",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "inner",
+                        "type": {
+                          "text": "T",
+                          "union": [
+                            {
+                              "text": "T"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "<T>(deep: T) => { deep: T; inner: T#1; outer: T#2 }",
+                      "union": [
+                        {
+                          "text": "<T>(deep: T) => { deep: T; inner: T#1; outer: T#2 }"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "T",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:outerVal",
+            "kind": "member",
+            "label": "outerVal",
+            "data": {
+              "signature": "outerVal: T",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "T",
+                  "union": [
+                    {
+                      "text": "T"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:shadow",
+            "kind": "member",
+            "label": "shadow",
+            "data": {
+              "signature": "shadow<T>(inner: T): { inner: T; outer: T#1 }",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "inner",
+                        "type": {
+                          "text": "T",
+                          "union": [
+                            {
+                              "text": "T"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "{ inner: T; outer: T#1 }",
+                      "union": [
+                        {
+                          "text": "{ inner: T; outer: T#1 }"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "T",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:unshadowed",
+            "kind": "member",
+            "label": "unshadowed",
+            "data": {
+              "signature": "unshadowed<U>(inner: U): { inner: U; outer: T }",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "inner",
+                        "type": {
+                          "text": "U",
+                          "union": [
+                            {
+                              "text": "U"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "{ inner: U; outer: T }",
+                      "union": [
+                        {
+                          "text": "{ inner: U; outer: T }"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "U",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:nested",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:nested"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:outerVal",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:outerVal"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:shadow",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:shadow"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:unshadowed",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:unshadowed"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer",
+            "kind": "export",
+            "label": "Outer",
+            "data": {
+              "signature": "class Outer<T>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (): Outer<T>",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Outer<T>",
+                      "union": [
+                        {
+                          "text": "Outer<T>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:nested",
+            "kind": "member",
+            "label": "nested",
+            "data": {
+              "signature": "nested<T>(inner: T): <T>(deep: T) => { deep: T; inner: T#1; outer: T#2 }",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "inner",
+                        "type": {
+                          "text": "T",
+                          "union": [
+                            {
+                              "text": "T"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "<T>(deep: T) => { deep: T; inner: T#1; outer: T#2 }",
+                      "union": [
+                        {
+                          "text": "<T>(deep: T) => { deep: T; inner: T#1; outer: T#2 }"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "T",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:outerVal",
+            "kind": "member",
+            "label": "outerVal",
+            "data": {
+              "signature": "outerVal: T",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "T",
+                  "union": [
+                    {
+                      "text": "T"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:shadow",
+            "kind": "member",
+            "label": "shadow",
+            "data": {
+              "signature": "shadow<T>(inner: T): { inner: T; outer: T#1 }",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "inner",
+                        "type": {
+                          "text": "T",
+                          "union": [
+                            {
+                              "text": "T"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "{ inner: T; outer: T#1 }",
+                      "union": [
+                        {
+                          "text": "{ inner: T; outer: T#1 }"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "T",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:unshadowed",
+            "kind": "member",
+            "label": "unshadowed",
+            "data": {
+              "signature": "unshadowed<U>(inner: U): { inner: U; outer: T }",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "inner",
+                        "type": {
+                          "text": "U",
+                          "union": [
+                            {
+                              "text": "U"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "{ inner: U; outer: T }",
+                      "union": [
+                        {
+                          "text": "{ inner: U; outer: T }"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "U",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:nested",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:nested"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:outerVal",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:outerVal"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:shadow",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:shadow"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:unshadowed",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:unshadowed"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer",
+            "kind": "export",
+            "label": "Outer",
+            "data": {
+              "signature": "class Outer<T>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (): Outer<T>",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Outer<T>",
+                      "union": [
+                        {
+                          "text": "Outer<T>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:nested",
+            "kind": "member",
+            "label": "nested",
+            "data": {
+              "signature": "nested<T>(inner: T): <T>(deep: T) => { deep: T; inner: T#1; outer: T#2 }",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "inner",
+                        "type": {
+                          "text": "T",
+                          "union": [
+                            {
+                              "text": "T"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "<T>(deep: T) => { deep: T; inner: T#1; outer: T#2 }",
+                      "union": [
+                        {
+                          "text": "<T>(deep: T) => { deep: T; inner: T#1; outer: T#2 }"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "T",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:outerVal",
+            "kind": "member",
+            "label": "outerVal",
+            "data": {
+              "signature": "outerVal: T",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "T",
+                  "union": [
+                    {
+                      "text": "T"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:shadow",
+            "kind": "member",
+            "label": "shadow",
+            "data": {
+              "signature": "shadow<T>(inner: T): { inner: T; outer: T }",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "inner",
+                        "type": {
+                          "text": "T",
+                          "union": [
+                            {
+                              "text": "T"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "{ inner: T; outer: T }",
+                      "union": [
+                        {
+                          "text": "{ inner: T; outer: T }"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "T",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:unshadowed",
+            "kind": "member",
+            "label": "unshadowed",
+            "data": {
+              "signature": "unshadowed<U>(inner: U): { inner: U; outer: T }",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "inner",
+                        "type": {
+                          "text": "U",
+                          "union": [
+                            {
+                              "text": "U"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "{ inner: U; outer: T }",
+                      "union": [
+                        {
+                          "text": "{ inner: U; outer: T }"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "U",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:nested",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:nested"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:outerVal",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:outerVal"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:shadow",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:shadow"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:unshadowed",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:unshadowed"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

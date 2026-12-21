@@ -72,6 +72,14 @@ fn every_fixture_and_input_writes_its_golden_output() {
     check("library-v2", &fixtures.join("library/v2"), json!({}));
     check("warehouse", &fixtures.join("warehouse"), json!({}));
     check("renames", &fixtures.join("renames"), json!({}));
+    // A Reylo Migrate project: its schema.sql; then its migrations, in the order its lock lists them.
+    check("journal-v1", &fixtures.join("journal/v1"), json!({}));
+    check("journal-v2", &fixtures.join("journal/v2"), json!({}));
+    check(
+        "journal-v2-migrations",
+        &fixtures.join("journal/v2"),
+        json!({"migrations": "reylo/migrations"}),
+    );
     // A misspelt ADD COLUMN and type, reported as columns of unknown types; then those the database has named.
     check("orders", &fixtures.join("orders"), json!({}));
     check(

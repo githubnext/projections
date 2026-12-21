@@ -311,6 +311,7 @@ fn a_change_to_all_the_extractor_doesnt_read_makes_it_unknown() {
         ("__all__.sort()", 11),
         ("_removed = __all__.pop()", 11),
         ("_popped = [__all__.pop() for _ in range(1)]", 11),
+        ("_assigned = [None for __all__[:] in [['a', 'b']]]", 11),
         ("del __all__[1]", 11),
         ("del __all__[1:]", 11),
         ("del __all__", 11),
@@ -340,6 +341,7 @@ fn a_change_to_all_the_extractor_doesnt_read_makes_it_unknown() {
         "_later = lambda: __all__.clear()",
         "_lazy = (__all__.pop() for _ in range(1))",
         "_own = [__all__ for __all__ in (1, 2)]",
+        "_value: __all__.pop() = 0",
     ];
     for change in unchanged {
         let (names, warnings) = read(change);

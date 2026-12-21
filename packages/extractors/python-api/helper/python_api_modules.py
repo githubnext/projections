@@ -232,18 +232,29 @@ def is_all(node):
 def evaluated(node):
     """The nodes of `node` that run, in the module's scope, when the module runs it: not a lambda's body or a
     generator's (they run later, if ever), nor a comprehension's own names (`[__all__ for __all__ in x]` binds its
-    own `__all__`)."""
+    own `__all__`), nor an annotation (`from __future__ import annotations` and Python 3.14 defer them)."""
     if isinstance(node, ast.Lambda):
         yield from evaluated(node.args)
+        return
+    if isinstance(node, ast.AnnAssign):
+        yield node
+        yield from evaluated(node.target)
+        if node.value is not None:
+            yield from evaluated(node.value)
         return
     if isinstance(node, (ast.GeneratorExp, ast.ListComp, ast.SetComp, ast.DictComp)):
         first, *rest = node.generators
         yield from evaluated(first.iter)
         if isinstance(node, ast.GeneratorExp):
             return
-        if any(is_all(name) for generator in node.generators for name in ast.walk(generator.target)):
+        if any(
+            is_all(name) and isinstance(name.ctx, ast.Store)
+            for generator in node.generators
+            for name in ast.walk(generator.target)
+        ):
             return
         for generator in node.generators:
+            yield from evaluated(generator.target)
             if generator in rest:
                 yield from evaluated(generator.iter)
             for condition in generator.ifs:

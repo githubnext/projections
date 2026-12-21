@@ -41,6 +41,7 @@ modules, which has no root configuration to plan, see
 The extractor reads plan JSON (from `terraform show -json`) in one of three
 ways:
 
+<!-- prettier-ignore -->
 | Inputs         | What runs                                                                                  | Trust                                          |
 | -------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------- |
 | `planJsonPath` | Nothing: it reads a plan JSON (or a state's) that CI or you exported                       | None                                           |
@@ -95,14 +96,14 @@ omitted from the post-apply graph and listed in `metadata.destroyed`.
 ## Options
 
 <!-- generated: inputs -->
-
-| Input           | Meaning                                                                                                                                                                                                                  |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `directory`     | Terraform working directory to plan when neither file is given, which asks the providers' cloud APIs and the state backend, a live service (requires --trust and execution.network: true; default: the repository root). |
-| `planArguments` | Extra `terraform plan` arguments, for example ["-var-file=prod.tfvars"].                                                                                                                                                 |
-| `planJsonPath`  | Pre-exported `terraform show -json` of a saved plan (or of the state); read without running Terraform.                                                                                                                   |
-| `planPath`      | Saved binary plan, read with `terraform show -json` (requires --trust).                                                                                                                                                  |
-| `terraformPath` | Terraform (or OpenTofu) executable; default `terraform`.                                                                                                                                                                 |
+<!-- prettier-ignore -->
+| Input | Meaning |
+|---|---|
+| `directory` | Terraform working directory to plan when neither file is given, which asks the providers' cloud APIs and the state backend, a live service (requires --trust and execution.network: true; default: the repository root). |
+| `planArguments` | Extra `terraform plan` arguments, for example ["-var-file=prod.tfvars"]. |
+| `planJsonPath` | Pre-exported `terraform show -json` of a saved plan (or of the state); read without running Terraform. |
+| `planPath` | Saved binary plan, read with `terraform show -json` (requires --trust). |
+| `terraformPath` | Terraform (or OpenTofu) executable; default `terraform`. |
 
 <!-- end generated: inputs -->
 

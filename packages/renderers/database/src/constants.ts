@@ -128,6 +128,11 @@ export const jumpFadeSpan = 0.25
 /** Half a CSS pixel: a height within this of a measure is that measure, apart from layout's rounding (as the kit's). */
 export const pixelTolerance = 0.5
 
+// switch-routes.ts
+
+/** How near two waypoints' coordinates are to lie on one horizontal or vertical run (the kit's `positionTolerance`). */
+export const alignedTolerance = 0.01
+
 // diff-links.ts
 
 /** A link's last bend before its end: its second-to-last point. */
@@ -159,6 +164,10 @@ export const selfLoopClearance = 4
  * kit's `sTurn` draws no S in under 2), and its bend grows with its room beyond it.
  */
 export const growingBendRoom = 4
+/** The stub an S keeps straight at its start before it bends, CSS px: the kit's `routeTail`. */
+export const growingStub = 8
+/** An S shorter than four stubs keeps a quarter of its length as its stub instead: the kit's `tailSpanParts`. */
+export const growingStubParts = 4
 
 // measure.tsx
 

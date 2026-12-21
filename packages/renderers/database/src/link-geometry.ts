@@ -4,7 +4,10 @@ import {
   joinSplines,
   lineSpline,
   orthogonalSpline,
+  briefMiddle,
   sBend,
+  sTurn,
+  type RouteOptions,
   splinePath,
   type Point,
   type Spline,
@@ -47,13 +50,24 @@ export function linkRoute(link: Pick<FrameLink, 'points' | 'sides' | 'shape' | '
     const from = points[index]!,
       to = points[index + 1]!
     const last = index + 2 === points.length
+    const options = {lead: last, joined: index > 0}
+    const bend = sBend(from, to, axis, {...options, track: keptTrack(from, to, axis, options, link.tracks[index / 2] ?? 0)})
+    // A gap too short along the axis for an S's turns, as while cards close it: the whole link drawn square at once.
+    if (!bend) return squareRoute(points)
     if (index > 0) route = joinSplines(route, lineSpline(route.at(-1)!, from))
-    route = joinSplines(
-      route,
-      sBend(from, to, axis, {lead: last, track: link.tracks[index / 2] ?? 0, joined: index > 0}) ?? squareStep(from, to, last),
-    )
+    route = joinSplines(route, bend)
   }
   return route
+}
+
+/**
+ * The track an S between ranks is drawn on: `track`, or nearer its gap's middle where a brief S (`briefMiddle`) on it
+ * would tighten its bends, as while moving cards close the gap. A layout sizes its gaps for the track it asked for.
+ */
+function keptTrack(from: Point, to: Point, axis: Point, options: RouteOptions, track: number): number {
+  const turn = track ? sTurn(from, to, axis, {...options, track}) : undefined
+  if (!turn?.brief) return track
+  return track + briefMiddle(turn.across, turn.band[0], turn.band[1], turn.middle) - turn.middle
 }
 
 /** A link's shaft: its route, cut at the middle of its arrowhead's base, after the straight lead-in. */
@@ -65,10 +79,17 @@ export function linkPath(link: FrameLink, outset = 0): string {
 }
 
 /**
- * A gap too short along the axis for an S's turns (see `sTurn`): its jog halfway across the gap, its turns as round as
- * the gap allows (a brief S for a small jog), never a diagonal line.
+ * A link between ranks drawn when a gap is too short along the axis for an S's turns (see `sTurn`): its jog in each gap
+ * halfway across it, every turn the kit's one radius wherever the runs either side hold it, since a turn may take room
+ * from the straight run through the rank before it (only a short jog is a brief S), and never a diagonal line.
  */
-function squareStep(from: Point, to: Point, lead: boolean): Spline {
-  const middle = (from.x + to.x) / 2
-  return orthogonalSpline([from, {x: middle, y: from.y}, {x: middle, y: to.y}, to], {lead: lead ? arrowHeadReach : 0})
+function squareRoute(points: readonly Point[]): Spline {
+  const polyline: Point[] = points.slice(0, 1)
+  for (let index = 0; index + 1 < points.length; index += 2) {
+    const [from, to] = [points[index], points[index + 1]]
+    if (!from || !to) continue
+    const middle = (from.x + to.x) / 2
+    polyline.push({x: middle, y: from.y}, {x: middle, y: to.y}, to)
+  }
+  return orthogonalSpline(polyline, {lead: arrowHeadReach})
 }

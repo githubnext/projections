@@ -390,3 +390,6 @@ impl Runner {
 /// What [`Runner::verify_scope`] found: the scope, how the scoped run differed, and the lent packages linked to
 /// source outside it.
 pub type ScopeVerification = (Vec<String>, crate::determinism::Variation, Vec<String>);
+
+#[cfg(test)]
+mod tests;

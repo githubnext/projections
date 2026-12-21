@@ -5,8 +5,8 @@
 //! reports the module names asserted here. Regenerate the golden extraction
 //! with `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-xcode-modules`.
 
-use projections_extractor_sdk::repository_files;
 use projections_extractor_sdk::testing::{self, golden};
+use projections_extractor_sdk::{Failed, Summaries, repository_files};
 use projections_extractor_xcode_modules::collect;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -186,6 +186,11 @@ fn a_package_reference_without_isa_leaves_its_product_unresolved() {
 
 /// The fixture with its project file edited: `edit` rewrites project.pbxproj.
 fn edited(edit: impl Fn(String) -> String) -> Value {
+    collect_edited(edit).unwrap()
+}
+
+/// The extraction, or failure, of the fixture with its project file edited by `edit`.
+fn collect_edited(edit: impl Fn(String) -> String) -> anyhow::Result<Value> {
     // One directory per call: tests run in parallel.
     static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let call = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -198,9 +203,22 @@ fn edited(edit: impl Fn(String) -> String) -> Value {
     std::fs::write(&project, edit(std::fs::read_to_string(&project).unwrap())).unwrap();
     let files = repository_files(&root).unwrap();
     let definition = json!({"id": "xcode", "extractor": "xcode-modules", "inputs": {}});
-    let extraction = collect(&testing::context(&root, definition).with_files(files)).unwrap();
+    let extraction = collect(&testing::context(&root, definition).with_files(files));
     std::fs::remove_dir_all(&root).unwrap();
     extraction
+}
+
+#[test]
+fn a_project_file_that_does_not_parse_says_what_to_do_at_it() {
+    let error = collect_edited(|text| text[..text.len() / 2].to_owned()).unwrap_err();
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "A project.pbxproj isn't an Xcode project file: fix it, or open the project in Xcode to rewrite it"
+    );
+    let first = failed.first.unwrap();
+    assert_eq!(first.path.as_deref(), Some("Harbor.xcodeproj/project.pbxproj"));
+    assert!(first.message.starts_with("Not a property list: "), "{}", first.message);
 }
 
 fn copy(source: &Path, destination: &Path) {

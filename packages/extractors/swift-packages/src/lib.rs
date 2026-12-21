@@ -122,7 +122,7 @@ impl<'c> Dependencies<'c> {
     pub fn read_pins(&mut self, root: &str) -> Result<()> {
         let resolved = join(&options::package_root(root)?, RESOLVED);
         if self.present && self.cx.exists(&resolved)? {
-            self.pins = projections_extractor_swift_support::resolved::read(&self.cx.read_json(&resolved)?)?;
+            self.pins = projections_extractor_swift_support::resolved::read_file(self.cx, &resolved)?;
             self.resolved = Some(resolved);
         }
         Ok(())
@@ -203,7 +203,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

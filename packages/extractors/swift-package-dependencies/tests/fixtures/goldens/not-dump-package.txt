@@ -1,1 +1,1 @@
-harbor/Package.resolved isn't dump-package output: products must be an array
+The imported manifest isn't swift package dump-package output: export it again, or fix inputs.manifestJsonPath. First: harbor/Package.resolved: Not `swift package dump-package` output: products must be an array

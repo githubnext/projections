@@ -2,8 +2,9 @@
 //! are read.
 
 use crate::constants::{MANIFEST, VARIANT_EXTENSION, VARIANT_PREFIX};
-use anyhow::{Context as _, Result, anyhow};
-use projections_extractor_sdk::{Context, Scratch, basename, parent, path};
+use anyhow::{Context as _, Result};
+use projections_extractor_sdk::{Context, Diagnostic, Scratch, basename, fail, parent, path};
+use projections_extractor_swift_support::failure::failing;
 use projections_extractor_swift_support::manifest::{Manifest, Source, dump, statics};
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, VecDeque};
@@ -86,10 +87,7 @@ pub fn read(cx: &Context, root: &str, mode: &Mode) -> Result<Vec<Package>> {
             continue;
         }
         let (manifest, how) = match mode {
-            Mode::Imported(file) if dir == root => (
-                dump::read(&cx.read_json(file)?).with_context(|| format!("{file} isn't dump-package output"))?,
-                Read::Imported,
-            ),
+            Mode::Imported(file) if dir == root => (imported(cx, file)?, Read::Imported),
             Mode::DumpPackage { swift } => (dumped(cx, root, &dir, swift)?, Read::DumpPackage),
             _ => (statically(cx, &dir)?, Read::Static),
         };
@@ -107,14 +105,31 @@ pub fn read(cx: &Context, root: &str, mode: &Mode) -> Result<Vec<Package>> {
     Ok(packages)
 }
 
+/// The root package's manifest from the dump-package output in the project-relative `file`.
+fn imported(cx: &Context, file: &str) -> Result<Manifest> {
+    let read = cx.read_source(file)?;
+    projections_extractor_sdk::parse_json(projections_extractor_sdk::without_bom(&read))
+        .context("Cannot read JSON input")
+        .and_then(|document| dump::read(&document).context("Not `swift package dump-package` output"))
+        .map_err(|error| {
+            failing(
+                "The imported manifest isn't swift package dump-package output: export it again, or fix inputs.manifestJsonPath",
+                Some(file),
+                error,
+            )
+        })
+}
+
 /// The manifest in `dir`, read without running it.
 pub fn statically(cx: &Context, dir: &str) -> Result<Manifest> {
     let file = join(dir, MANIFEST);
     let source = cx.read_source(&file)?;
     statics::read(&source).map_err(|error| {
-        anyhow!(
-            "{file} {error}. Reading the manifest without running it can't follow that: set `inputs.manifest` to \"dump-package\" \
-             to have SwiftPM evaluate it (requires --trust), or import `swift package dump-package` output with `inputs.manifestJsonPath`"
+        let line = error.line.map(|line| line as u64);
+        fail(
+            "A Package.swift can't be read without running it: set inputs.manifest to dump-package to have SwiftPM evaluate it \
+             (requires --trust), or import swift package dump-package output with inputs.manifestJsonPath",
+            Some(Diagnostic::new(error.message).at(file, line)),
         )
     })
 }
@@ -122,7 +137,13 @@ pub fn statically(cx: &Context, dir: &str) -> Result<Manifest> {
 /// SwiftPM's own evaluation of the manifest in `dir`, which compiles and runs it. A relative `swift` (`./bin/swift`)
 /// is from the root package's directory `top`, wherever a local package's manifest is dumped.
 pub fn dumped(cx: &Context, top: &str, dir: &str, swift: &str) -> Result<Manifest> {
-    cx.require_trust()?;
+    cx.require_trust().map_err(|error| {
+        failing(
+            "Evaluating the manifest with swift package dump-package runs the project's code, so it needs trust: review the projection, then pass --trust",
+            None,
+            error,
+        )
+    })?;
     let root = cx.root();
     let package = path(root, if dir.is_empty() { "." } else { dir }, false, false)?;
     let scratch = Scratch::temporary("swiftpm")?;
@@ -148,7 +169,10 @@ pub fn dumped(cx: &Context, top: &str, dir: &str, swift: &str) -> Result<Manifes
         .dir(&package)
         .purpose("Evaluating the Swift package's manifest")
         .run_json()?;
-    dump::read(&document).with_context(|| format!("`swift package dump-package` for {}", join(dir, MANIFEST)))
+    let manifest = join(dir, MANIFEST);
+    dump::read(&document)
+        .context("Not the `swift package dump-package` output this extractor reads")
+        .map_err(|error| failing(projections_extractor_swift_support::failure::UNREAD_DUMP, Some(&manifest), error))
 }
 
 /// The project-relative directory a local dependency's `path` names from the package in `dir`, when it's inside the

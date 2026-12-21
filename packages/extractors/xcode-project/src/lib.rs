@@ -48,8 +48,8 @@ pub use settings::{Settings, configuration, expand, settings as build_settings};
 pub use sources::swift_files;
 pub use targets::{Options, Target, id as target_id, targets as read_targets};
 
-use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{Context, extraction, input, strings};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, extraction, fail, input, strings};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 use std::process::ExitCode;
@@ -114,12 +114,23 @@ impl<'c> Xcode<'c> {
         let inputs = &definition["inputs"];
         let imports = match inputs.get("imports") {
             None => true,
-            Some(value) => value.as_bool().context("`inputs.imports` must be a boolean")?,
+            Some(value) => value.as_bool().ok_or_else(|| {
+                fail(
+                    "inputs.imports isn't true or false: set it to true or false",
+                    Some(Diagnostic::new("`inputs.imports` must be a boolean")),
+                )
+            })?,
         };
         let configuration = inputs
             .get("configuration")
             .map(|_| input(definition, "configuration", None).map(str::to_owned))
-            .transpose()?;
+            .transpose()
+            .map_err(|error| {
+                fail(
+                    "inputs.configuration isn't a build configuration's name: set it to one, such as Debug, or leave it out",
+                    Some(Diagnostic::new(format!("{error:#}"))),
+                )
+            })?;
         self.options = Options { configuration, imports };
         self.projects.clear();
         for path in project_paths(cx, inputs)? {
@@ -253,17 +264,19 @@ fn missing_sources_limitation(count: usize) -> String {
 fn project_paths(cx: &Context, inputs: &Value) -> Result<Vec<String>> {
     if let Some(declared) = inputs.get("projects") {
         let mut found = Vec::new();
-        let declared = strings(declared, "inputs.projects")?;
-        ensure!(
-            !declared.is_empty(),
-            "`inputs.projects` must name at least one .xcodeproj directory"
-        );
+        let declared = strings(declared, "inputs.projects").map_err(|error| invalid_projects(format!("{error:#}")))?;
+        if declared.is_empty() {
+            return Err(invalid_projects(
+                "`inputs.projects` must name at least one .xcodeproj directory".to_owned(),
+            ));
+        }
         for path in declared {
             let path = path.trim_end_matches('/').to_owned();
-            ensure!(
-                path.ends_with(".xcodeproj"),
-                "`inputs.projects` names .xcodeproj directories, not {path}"
-            );
+            if !path.ends_with(".xcodeproj") {
+                return Err(invalid_projects(format!(
+                    "`inputs.projects` names .xcodeproj directories, not {path}"
+                )));
+            }
             if cx.subject_exists(&join(&path, "project.pbxproj"))? {
                 found.push(path);
             }
@@ -281,6 +294,14 @@ fn project_paths(cx: &Context, inputs: &Value) -> Result<Vec<String>> {
         .collect())
 }
 
+/// The failure of an `inputs.projects` that isn't a list of `.xcodeproj` directories, for `detail`.
+fn invalid_projects(detail: String) -> anyhow::Error {
+    fail(
+        "inputs.projects isn't a list of .xcodeproj directories: set it to the projects' paths, or leave it out to read every one",
+        Some(Diagnostic::new(detail)),
+    )
+}
+
 /// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
 pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     pipeline.check()?;
@@ -294,9 +315,7 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
 pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 /// `name` in the directory `dir` (empty for the project's root).

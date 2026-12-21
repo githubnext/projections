@@ -188,14 +188,9 @@ fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&s
         }
     }
     // A node_modules generated output beside it may load first, where the revision tracks nothing.
-    let current = |relative: &str, path: &Path| {
-        let real = fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir() && !metadata.is_symlink());
-        installs
-            .iter()
-            .find(|install| real && install.directory == relative && matches(&install.lockfile, &install.blob))
-            .map(|install| install.lockfile.clone())
-    };
-    let (generated, preserved) = ignored(root, &seen, current)?;
+    let (generated, preserved) = ignored(root, &seen, |relative, path| {
+        current_install(root, installs, &matches, relative, path)
+    })?;
     stale.extend(generated);
     kept.extend(preserved);
     // What is inside a kept node_modules is that install's, its packages' own node_modules included (where npm nests
@@ -379,8 +374,8 @@ fn unremovable(path: &Path) -> String {
 
 mod discovery;
 
-use discovery::ignored;
 pub(super) use discovery::only_tracked;
+use discovery::{current_install, ignored};
 
 #[cfg(test)]
 mod tests {

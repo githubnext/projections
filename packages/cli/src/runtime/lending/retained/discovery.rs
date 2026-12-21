@@ -9,7 +9,7 @@ use std::{
 
 use anyhow::{Context, Result};
 
-use super::{Stale, Tracked, cleanup, untracked};
+use super::{Install, Stale, Tracked, cleanup, untracked};
 
 /// Whether the `node_modules` at `directory` in the copy at `root`, `relative` to it as the working tree has it, is one
 /// the revision (`listed`) tracks files in that holds nothing else: no install's packages, nor anything an earlier run
@@ -94,4 +94,23 @@ fn modules(directory: &Path, name: &std::ffi::OsStr, path: &Path) -> bool {
     let other_case =
         || cleanup::identity(&directory.join("node_modules")).is_some_and(|identity| cleanup::identity(path) == Some(identity));
     name == "node_modules" || (name.to_str().is_some_and(|name| name.eq_ignore_ascii_case("node_modules")) && other_case())
+}
+
+/// The lockfile of the install recorded in `installs` that `matches` and made the `node_modules` at `path` in the
+/// directory `relative` of the workspace at `root`, if one did: its directory told by identity as well as spelling, as
+/// a case-insensitive file system may spell it another way.
+pub(super) fn current_install(
+    root: &Path,
+    installs: &[Install],
+    matches: &impl Fn(&str, &str) -> bool,
+    relative: &str,
+    path: &Path,
+) -> Option<String> {
+    let real = fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir() && !metadata.is_symlink());
+    let at = cleanup::identity(&root.join(relative));
+    let same = |directory: &str| directory == relative || (at.is_some() && cleanup::identity(&root.join(directory)) == at);
+    installs
+        .iter()
+        .find(|install| real && same(&install.directory) && matches(&install.lockfile, &install.blob))
+        .map(|install| install.lockfile.clone())
 }

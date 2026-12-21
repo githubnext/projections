@@ -1,6 +1,6 @@
 //! Telling another file system mounted in the workspace apart from its own directories, so removal never goes past
 //! one: by device, and on Linux, where a bind mount of the same file system keeps its device, by the mount points the
-//! system lists.
+//! system lists. Nor does it go past another repository checked out inside what it removes.
 
 use std::{
     fs, io,
@@ -24,6 +24,25 @@ pub(super) fn mounted(path: &Path, device: Option<u64>) -> io::Result<Option<Pat
     let mut pending = vec![path.to_path_buf()];
     while let Some(directory) = pending.pop() {
         if self::device(&directory) != Some(device) {
+            return Ok(Some(directory));
+        }
+        for entry in fs::read_dir(&directory)? {
+            let entry = entry?;
+            if entry.file_type()?.is_dir() {
+                pending.push(entry.path());
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// The first directory in or at `path` (a real directory) holding a `.git`, file or directory: another repository
+/// checked out there (a package cloned into place, a nested checkout), whose work isn't the workspace's to remove.
+/// Found without following links.
+pub(super) fn repository_in(path: &Path) -> io::Result<Option<PathBuf>> {
+    let mut pending = vec![path.to_path_buf()];
+    while let Some(directory) = pending.pop() {
+        if fs::symlink_metadata(directory.join(".git")).is_ok() {
             return Ok(Some(directory));
         }
         for entry in fs::read_dir(&directory)? {

@@ -12,7 +12,7 @@ use std::{
 
 use anyhow::{Context, Result, bail};
 
-use super::mounts::{mounted, mounted_on_the_way};
+use super::mounts::{mounted, mounted_on_the_way, repository_in};
 use serde_json::{Value, json};
 
 /// Which file system object something is, not following a link: its device and inode on Unix, its volume serial number
@@ -243,6 +243,12 @@ pub(super) fn remove_entry(path: &Path, device: Option<u64>) -> io::Result<()> {
         return Err(io::Error::other(format!(
             "{} is another file system mounted in the workspace, which isn't removed",
             mounted.display()
+        )));
+    }
+    if let Some(repository) = repository_in(path)? {
+        return Err(io::Error::other(format!(
+            "{} is another repository's checkout, which isn't removed",
+            repository.display()
         )));
     }
     fs::remove_dir_all(path)

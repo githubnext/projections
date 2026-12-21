@@ -582,7 +582,13 @@ fn a_node_modules_under_an_ignored_directory_is_stale() {
     fs::create_dir_all(copy.path().join(".git/node_modules/keep")).unwrap();
     fs::create_dir_all(copy.path().join("apps/other/node_modules/dep")).unwrap();
     let install = retained::Install {
-        directory: "apps/other".to_owned(),
+        // Recorded as the file system may spell it another way.
+        directory: if copy.path().join("Apps").exists() {
+            "Apps/Other"
+        } else {
+            "apps/other"
+        }
+        .to_owned(),
         lockfile: "apps/other/package-lock.json".to_owned(),
         blob: "same".to_owned(),
     };
@@ -706,4 +712,21 @@ fn a_workspace_package_that_could_not_be_linked_still_counts_as_linked_source() 
     fs::set_permissions(&scope, fs::Permissions::from_mode(0o700)).unwrap();
     assert!(fs::symlink_metadata(scope.join("model")).is_err());
     assert_eq!(lent.linked_source(|_| false), ["@scope/model → packages/model"]);
+}
+
+/// A stale `node_modules` holding another repository's checkout (a package cloned into place) isn't removed, its work
+/// with it: settling fails, as Node would still load it.
+#[test]
+fn a_checkout_inside_a_stale_node_modules_stops_its_removal() {
+    let copy = tempfile::tempdir().unwrap();
+    let slot = tempfile::tempdir().unwrap();
+    let records = crate::environment::Records::new(slot.path().to_path_buf());
+    let package = copy.path().join("dist/node_modules/dep");
+    fs::create_dir_all(package.join(".git")).unwrap();
+    fs::write(package.join("work.js"), "").unwrap();
+    let error = retained::settle(copy.path(), &["index.js".to_owned()], &records, |_, _| false)
+        .err()
+        .expect("removed a checkout");
+    assert!(format!("{error:#}").contains("another repository's checkout"), "{error:#}");
+    assert!(package.join("work.js").is_file());
 }

@@ -208,15 +208,24 @@ async function probe(page: Page, fixtures: Fixtures, label: string, readyFirst: 
   )
 }
 
-for (let i = 0; i < 12; i++) {
-  test(`probe A sidebar-first ${i}`, async ({page, fixtures, browserName}, info) => {
-    test.skip(browserName !== 'webkit' || !info.project.name.includes('mobile'))
-    test.setTimeout(180_000)
-    await probe(page, fixtures, `A${i}`, false)
-  })
-  test(`probe B ready-first ${i}`, async ({page, fixtures, browserName}, info) => {
-    test.skip(browserName !== 'webkit' || !info.project.name.includes('mobile'))
-    test.setTimeout(180_000)
-    await probe(page, fixtures, `B${i}`, true)
-  })
+import {spawn as spawnHog, type ChildProcess} from 'node:child_process'
+function hogs(count: number): ChildProcess[] {
+  return Array.from({length: count}, () => spawnHog(process.execPath, ['-e', 'for(;;){}'], {stdio: 'ignore'}))
+}
+for (let i = 0; i < 16; i++) {
+  for (const [variant, readyFirst] of [
+    ['A', false],
+    ['B', true],
+  ] as const) {
+    test(`probe ${variant} loaded ${i}`, async ({page, fixtures, browserName}, info) => {
+      test.skip(browserName !== 'webkit' || !info.project.name.includes('mobile'))
+      test.setTimeout(240_000)
+      const running = hogs(2)
+      try {
+        await probe(page, fixtures, `${variant}${i}`, readyFirst)
+      } finally {
+        for (const hog of running) hog.kill()
+      }
+    })
+  }
 }

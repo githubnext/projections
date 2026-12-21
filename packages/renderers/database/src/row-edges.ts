@@ -1,10 +1,11 @@
 import {isChanged} from '@githubnext/projections-renderer-kit'
 import type {FrameColumn} from './frame.js'
 import {pixelTolerance} from './constants.js'
+import {presentsChange} from './drawn.js'
 
 /**
  * Where a row sits in its card: first (under the header), last (on the card's bottom edge), and whether the row over it
- * is changed and meets it (`under`).
+ * is drawn changed (its own change, or a key role or marker it presents) and meets it (`under`).
  */
 export interface RowPlace {
   first: boolean
@@ -18,7 +19,8 @@ export function rowPlaces(columns: readonly FrameColumn[]): Map<string, RowPlace
   return new Map(
     sorted.map((row, index) => {
       const above = sorted[index - 1]
-      const under = !!above && isChanged(above.change) && Math.abs(row.top - (above.top + above.height)) < pixelTolerance
+      const changed = !!above && (isChanged(above.change) || presentsChange(above))
+      const under = changed && Math.abs(row.top - (above.top + above.height)) < pixelTolerance
       return [row.change.id, {first: index === 0, last: index === sorted.length - 1, under}]
     }),
   )

@@ -85,11 +85,12 @@ function shiftTurns(
   const firsts = shifts
     .map(shift => first + shift)
     .filter(value => value - along(start) >= routeRadius + firstJogRoom - positionTolerance && value <= firstLimit + positionTolerance)
+  // A turn into the port keeps the room its lead-in has at `last`, or a full turn's; whether it clears the cards above
+  // it, the corridor's own walls, is the attempt's to say (it drops a route that doesn't), not the whole layer's.
+  const lastRoom = Math.min(routeRadius, finish - last)
   const lasts = shifts
     .map(shift => last + shift)
-    .filter(
-      value => finish - value >= routeRadius - positionTolerance && value - previousLayer(segment.to) >= routeRadius - positionTolerance,
-    )
+    .filter(value => finish - value >= lastRoom - positionTolerance && value - previousLayer(segment.to) >= 0)
   const value = best.value
   // Least crowded first (counted without building a route); the first clear of crossings and runs is taken.
   const pairs = firsts

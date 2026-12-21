@@ -1,1 +1,1 @@
-The Prisma schema isn't valid: fix the declaration the first error names. First: schema.prisma:7: index path t.a into a composite type is not supported; supply inputs.snapshot
+The Prisma schema uses something this extractor doesn't read yet: set inputs.snapshot to a pre-exported schema. First: schema.prisma:7: index path t.a into a composite type is not supported; supply inputs.snapshot

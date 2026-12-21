@@ -20,6 +20,15 @@ impl Context<'_> {
         ))
     }
 
+    /// The failure of a schema that uses what this extractor doesn't read yet, `message` its first error at `span`: a
+    /// snapshot of the schema reads instead.
+    pub(super) fn unsupported<T>(&self, span: Span, message: impl std::fmt::Display) -> Result<T> {
+        Err(fail(
+            "The Prisma schema uses something this extractor doesn't read yet: set inputs.snapshot to a pre-exported schema",
+            Some(self.at(span, message)),
+        ))
+    }
+
     /// `message` as the first error, at `span`.
     pub(super) fn at(&self, span: Span, message: impl std::fmt::Display) -> Diagnostic {
         Diagnostic::new(message.to_string()).at(self.paths[span.file], Some(span.line as u64))

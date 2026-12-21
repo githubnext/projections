@@ -188,7 +188,7 @@ impl<'c> Database<'c> {
         // Schemas come from the selected files; the `__using__` macros that configure them may be anywhere in `lib`.
         let candidates: Vec<&String> = files.iter().filter(|f| chosen(f) || (in_lib(f) && !ignored(f))).collect();
         for path in candidates {
-            let text = cx.read_source(path)?;
+            let text = read(cx, path)?;
             let (schema, configuring) = (chosen(path) && declares_schema(&text), configures_schemas(&text));
             if !schema && !configuring {
                 continue;
@@ -255,7 +255,7 @@ impl<'c> Database<'c> {
         // Migrations run in their timestamps' order, which their names start with.
         migration_files.sort_by(|a, b| a.rsplit('/').next().cmp(&b.rsplit('/').next()).then(a.cmp(b)));
         for path in &migration_files {
-            let text = cx.read_source(path)?;
+            let text = read(cx, path)?;
             match parse(&text, path) {
                 Ok(statements) => self.migrations.apply(path, &statements),
                 Err(error) => self.skipped.push(((*path).clone(), 0, format!("{error:#}"))),
@@ -347,6 +347,16 @@ fn ignored_outside_priv(path: &str) -> bool {
         .rev()
         .skip(1)
         .any(|segment| segment != "priv" && IGNORED.contains(&segment))
+}
+
+/// The source at `path`, failing with what to do when it can't be read as one.
+fn read(cx: &Context, path: &str) -> Result<String> {
+    cx.read_source(path).map_err(|error| {
+        projections_extractor_sdk::fail(
+            "An Elixir source can't be read: save it as UTF-8, at most 32 MiB, or leave it out with inputs.paths or inputs.migrations",
+            Some(projections_extractor_sdk::Diagnostic::new(format!("{error:#}")).at(path, None)),
+        )
+    })
 }
 
 #[cfg(test)]

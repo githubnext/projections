@@ -114,7 +114,13 @@ impl<'c> Xcode<'c> {
         self.projects.clear();
         for path in project_paths(cx, paths)? {
             let file = join(&path, "project.pbxproj");
-            self.projects.push(Project::read(&path, &cx.read_source(&file)?)?);
+            let text = cx.read_source(&file).map_err(|error| {
+                projections_extractor_sdk::fail(
+                    "A project.pbxproj can't be read: save it as UTF-8, at most 32 MiB, or open the project in Xcode to rewrite it",
+                    Some(projections_extractor_sdk::Diagnostic::new(format!("{error:#}")).at(&file, None)),
+                )
+            })?;
+            self.projects.push(Project::read(&path, &text)?);
         }
         Ok(())
     }

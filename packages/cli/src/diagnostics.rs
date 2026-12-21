@@ -104,6 +104,8 @@ pub fn report(error: &anyhow::Error) -> Value {
             Some(reported) => format!("{}: {reported}", failure.message()),
             None => crate::runtime::with_circumstances(error, failure.message().to_owned()),
         };
+        // Outside CI, the file the CLI wrote its whole error to.
+        let message = crate::runtime::with_log_file(message, failure);
         let mut report = json!({
             "code": "EXTRACTOR_FAILED",
             "message": message,

@@ -64,7 +64,8 @@ Each stage has a factory that makes it: `workflow(path)`, `jobs()` and
 `graph()`. `defaults(options)` builds the pipeline from them, giving a stage its
 part of `Options`, the workflow's path (`workflow_path`), which
 `options(definition)` reads once from the definition's inputs; no stage reads
-the inputs while it runs.
+the inputs while it runs. The workflow stage checks the path as
+`inputs.workflowPath` is checked.
 
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or

@@ -2,8 +2,8 @@
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
 use anyhow::{Result, ensure};
-use projections_extractor_sdk::strings;
-use serde_json::Value;
+use projections_extractor_sdk::{strings, text};
+use serde_json::{Value, json};
 
 /// The built-in's inputs. The default reads every application's router.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -21,13 +21,17 @@ pub fn options(definition: &Value) -> Result<Options> {
         None => None,
     };
     if let Some(router) = &router {
-        some_router(router)?;
+        check_router(router)?;
     }
     Ok(Options { router })
 }
 
-/// That `router` names at least one router file, as `inputs.router` must, and the files stage checks too.
-pub(crate) fn some_router(router: &[String]) -> Result<()> {
+/// That `router` names at least one router file, each a nonempty string without NULs, as `inputs.router` must (a
+/// single file as a list of one); the files stage checks it so too.
+pub(crate) fn check_router(router: &[String]) -> Result<()> {
+    for path in router {
+        text(&json!(path), "inputs.router")?;
+    }
     ensure!(!router.is_empty(), "inputs.router must name at least one router file");
     Ok(())
 }

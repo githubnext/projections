@@ -3,6 +3,8 @@
 
 #![cfg(unix)]
 
+mod support;
+
 use projections_cli::{environment, runtime::Runner, workspaces::Strategy};
 use serde_json::{Value, json};
 use std::{
@@ -92,7 +94,7 @@ impl Repository {
     }
 
     fn runner(&self, trust: bool) -> Runner {
-        Runner::new(self.path().into(), trust)
+        crate::support::runner(self.path().into(), trust)
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_cache_base(self.cache.path())
             .with_variables(BTreeMap::from([(
@@ -215,7 +217,7 @@ fn without_trust_a_workspace_extracts_without_its_prepare_steps_and_says_so() {
     fs::write(path.join("README.md"), "later").unwrap();
     commit(path);
     let runner = |trust: bool| {
-        Runner::new(path.into(), trust)
+        crate::support::runner(path.into(), trust)
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_cache_base(cache.path())
             .with_workspace(Some(Strategy::Worktree))
@@ -303,7 +305,7 @@ fn cargo_proposal() -> Value {
 /// Sweeps `projections` over the last commits of the repository at `root` (its two changes), with the cargo proposal
 /// as a trial, in worktree workspaces cached in `cache`: the rows and the cells.
 fn sweep_proposal(root: &Path, cache: &Path, trust: bool, projections: &[&str]) -> (Vec<Value>, Vec<Value>) {
-    let runner = Runner::new(root.into(), trust)
+    let runner = crate::support::runner(root.into(), trust)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_base(cache)
         .with_workspace(Some(Strategy::Worktree))
@@ -425,7 +427,7 @@ fn a_clean_head_whose_working_tree_is_prepared_is_read_in_place() {
         path,
         &["worktree", "add", "--quiet", "--detach", &worktree.to_string_lossy(), "HEAD"],
     );
-    let document = Runner::new(worktree.clone(), true)
+    let document = crate::support::runner(worktree.clone(), true)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_base(repository.cache.path())
         .with_workspace(Some(Strategy::Worktree))
@@ -475,7 +477,7 @@ fn a_proposal_runs_the_working_trees_prepare_steps_on_commits_that_predate_them(
     let records = tempfile::tempdir().unwrap();
     let ran = records.path().join("ran");
     let [first, second, _] = proposal_repository(root.path(), &ran, &records.path().join("probed"));
-    let runner = Runner::new(root.path().into(), true)
+    let runner = crate::support::runner(root.path().into(), true)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_cache_base(cache.path())
         .with_workspace(Some(Strategy::Worktree))
@@ -969,7 +971,7 @@ printf '%s' '{EXTRACTION}'"#
     fs::write(repository.path().join("src.txt"), "second").unwrap();
     commit(repository.path());
     let run = || {
-        Command::new(env!("CARGO_BIN_EXE_projections"))
+        crate::support::projections()
             .args(["show", &first, "-p", "orphan", "--trust", "--json", "--workspace", "worktree"])
             .current_dir(repository.path())
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -1537,7 +1539,7 @@ fn yarn_repository(yarn: Option<&str>) -> (tempfile::TempDir, tempfile::TempDir)
 
 /// Runs the CLI in `root` with only `bin` on `PATH`: its stdout and stderr.
 fn run_with(root: &Path, bin: &Path, cache: &Path, args: &[&str]) -> (String, String) {
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args(args)
         .current_dir(root)
         .env("PATH", bin)

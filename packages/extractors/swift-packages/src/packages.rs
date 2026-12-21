@@ -2,13 +2,13 @@
 //! are read.
 
 use crate::constants::{MANIFEST, VARIANT_EXTENSION, VARIANT_PREFIX};
-use anyhow::{Context as _, Result, anyhow, bail};
-use projections_extractor_sdk::{Context, Scratch, basename, input, parent, path};
+use anyhow::{Context as _, Result, anyhow};
+use projections_extractor_sdk::{Context, Scratch, basename, parent, path};
 use projections_extractor_swift_support::manifest::{Manifest, Source, dump, statics};
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, VecDeque};
 
-/// How the manifests are read, from `inputs.manifest` and `inputs.manifestJsonPath` ([`mode`]).
+/// How the manifests are read, from `inputs.manifest` and `inputs.manifestJsonPath` ([`crate::mode`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Mode {
     /// Read `Package.swift` without running it.
@@ -63,27 +63,6 @@ impl Package {
     /// Its entry in `metadata.packages`: its path, name, tools version and how its manifest was read.
     pub fn describe(&self) -> Value {
         json!({"path": if self.dir.is_empty() { "." } else { &self.dir }, "name": self.manifest.name, "toolsVersion": self.manifest.tools_version, "manifest": self.how.name()})
-    }
-}
-
-/// How the definition's inputs read the manifests: `inputs.manifest` (`static`, the default, or `dump-package`), or
-/// `inputs.manifestJsonPath` to import dump-package output, which `dump-package` can't be combined with.
-pub fn mode(definition: &Value) -> Result<Mode> {
-    let inputs = &definition["inputs"];
-    let imported = inputs
-        .get("manifestJsonPath")
-        .map(|_| input(definition, "manifestJsonPath", None))
-        .transpose()?;
-    match (input(definition, "manifest", Some("static"))?, imported) {
-        ("static", None) => Ok(Mode::Static),
-        ("static", Some(path)) => Ok(Mode::Imported(path.to_owned())),
-        ("dump-package", None) => Ok(Mode::DumpPackage {
-            swift: input(definition, "swiftPath", Some("swift"))?.to_owned(),
-        }),
-        ("dump-package", Some(_)) => {
-            bail!("`inputs.manifestJsonPath` imports dump-package output; it can't be combined with `inputs.manifest: \"dump-package\"`")
-        }
-        (other, _) => bail!("`inputs.manifest` must be \"static\" or \"dump-package\", not {other:?}"),
     }
 }
 

@@ -2,9 +2,11 @@
 //! Without one these tests are skipped with a message, except in CI (`CI` set),
 //! where GitHub-hosted runners have Chrome and a missing browser is a failure.
 
+mod support;
+
 use projections_cli::{
     browser::{self, Transport},
-    runtime::{DefinitionSource, Runner},
+    runtime::DefinitionSource,
     snapshot,
 };
 use serde_json::json;
@@ -120,7 +122,7 @@ fn cli(repo: &Path, browser: &Path, args: &[&str]) -> Output {
 /// [`cli`] with more environment variables.
 fn cli_with(repo: &Path, browser: &Path, args: &[&str], environment: &[(&str, &Path)]) -> Output {
     let temporary = tempfile::tempdir().unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .envs(environment.iter().copied())
         .arg("-C")
         .arg(repo)
@@ -719,7 +721,7 @@ fn a_saved_document_renders_without_running_extractors_and_failures_are_reported
     };
     let (repo, _, head) = repository();
     let output = tempfile::tempdir().unwrap();
-    let document = Runner::new(repo.path().to_owned(), false)
+    let document = crate::support::runner(repo.path().to_owned(), false)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .show("files", &head, None)
         .unwrap();
@@ -2505,7 +2507,7 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
         return;
     };
     let (repo, base, head) = repository();
-    let runner = Runner::new(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
     let document = runner.compare_with("files", &base, &head, DefinitionSource::Base).unwrap().document;
     let request = |transport| snapshot::Request {
         document: document.clone(),
@@ -2549,7 +2551,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         return;
     };
     let (repo, base, head) = repository();
-    let runner = Runner::new(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
     let document = runner.compare_with("files", &base, &head, DefinitionSource::Base).unwrap().document;
     let request = |theme| snapshot::Request {
         document: document.clone(),
@@ -2594,11 +2596,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
 fn arguments_are_checked_before_any_work() {
     let repo = tempfile::tempdir().unwrap();
     let run = |args: &[&str]| {
-        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
-            .args(args)
-            .current_dir(repo.path())
-            .output()
-            .unwrap();
+        let output = crate::support::projections().args(args).current_dir(repo.path()).output().unwrap();
         assert!(!output.status.success());
         String::from_utf8_lossy(&output.stderr).into_owned()
     };
@@ -2718,7 +2716,7 @@ fn a_failed_image_leaves_one_json_document_on_stdout() {
     let range = format!("{base}..{head}");
     for command in [["compare", range.as_str(), "-p", "files"], ["show", head.as_str(), "-p", "files"]] {
         let image = directory.path().join(format!("{}.png", command[0]));
-        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        let output = crate::support::projections()
             .arg("-C")
             .arg(repo.path())
             .args(command)
@@ -2764,7 +2762,7 @@ fn the_browser_sandbox_is_off_only_when_asked() {
     let assets = placeholder_assets();
     let run = |flag: bool, variable: Option<&str>| {
         let _ = fs::remove_file(&switches);
-        let mut command = Command::new(env!("CARGO_BIN_EXE_projections"));
+        let mut command = crate::support::projections();
         command
             .arg("-C")
             .arg(repo.path())
@@ -2842,7 +2840,7 @@ fn a_dependency_graph_is_judged_by_the_changes_it_draws() {
     };
     let (repo, base, head) = dependency_repository();
     // Its extractor is a command, which runs repository code.
-    let comparison = Runner::new(repo.path().to_owned(), true)
+    let comparison = crate::support::runner(repo.path().to_owned(), true)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .compare("deps", &base, &head)
         .unwrap();

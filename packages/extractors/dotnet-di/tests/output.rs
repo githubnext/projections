@@ -236,9 +236,14 @@ impl Run {
             if line.starts_with(FRAME) || line.starts_with(TRACE_SEPARATOR) || line.starts_with(&format!("   {TRACE_SEPARATOR}")) {
                 continue;
             }
-            match line.strip_prefix('[').and_then(|rest| rest.split_once(" more ")) {
-                Some((count, rest)) if count.parse::<usize>().is_ok() && rest.ends_with("of output omitted]") => {
-                    out.push_str("[lines of output omitted]");
+            match line
+                .strip_prefix('[')
+                .and_then(|rest| rest.split_once(" more "))
+                .and_then(|(count, rest)| Some((count, rest.split_once("of output omitted")?.1)))
+            {
+                // The count, without where the rest is said to be.
+                Some((count, rest)) if count.parse::<usize>().is_ok() && rest.ends_with(']') => {
+                    out.push_str(&format!("[lines of output omitted{rest}"));
                 }
                 _ => out.push_str(line),
             }

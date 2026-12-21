@@ -29,7 +29,7 @@ as a projection definition—see the
 | Field | Meaning |
 |---|---|
 | `prepare[].id` | Names the step in logs, records, and failures |
-| `prepare[].run` | Command argv, executed directly without a shell |
+| `prepare[].run` | Command argv, executed directly without a shell. A relative program with a directory in it (`.venv/bin/python`) is found from the step's `directory` |
 | `prepare[].key` | Globs (`*` within a segment, `**` across segments) matching the files whose contents decide whether the step needs to re-run, typically lockfiles |
 | `prepare[].directory` | Working directory relative to the checkout (defaults to `.`) |
 | `prepare[].environment` | Extra environment variables to pass through. Every step also receives `PATH`, home, cache, temp-directory, and proxy variables so package managers can reach their global stores |
@@ -225,9 +225,6 @@ revision in a workspace, which only an extractor that reads a checkout does:
   [Node packages](#node-packages-a-commit-installs-itself) when it reads them;
   `extractor.access: "files"`, or selecting steps that install them, avoids that
   install.
-- A built-in a custom extractor builds on (`extractor.upstream`) that reads a
-  checkout runs the steps the definition's `execution.prepare` names, all of
-  them by default, even when the command itself declares `access: files`.
 
 `projections explore` writes `execution.prepare` for a built-in proposal when it
 can tell which steps are its own ecosystem's, by the program each step runs

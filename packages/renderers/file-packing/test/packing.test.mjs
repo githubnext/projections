@@ -396,3 +396,70 @@ test('folders with an emphasized change inside them, at any depth, hold changes:
   // A change not emphasized yet leaves its folders plain.
   assert.deepEqual(holding([drawn('src', undefined, true), drawn('src/a.ts', 'src', true, 0)]), [])
 })
+
+test('a scope switch moves and resizes each circle both packings draw, and fades in what only the new one draws', async () => {
+  const {morphPacking} = await import('../node_modules/.cache/test/scope-morph.js')
+  const circle = (id, x, y, r) => ({id, x, y, r, opacity: 1, depth: 1, filled: true, value: r, local: 1})
+  // A 500 px stage: the old view takes in 500 units of the plane, the new one 1,000, drawn half as large.
+  const view = (width, scale) => ({x: 0, y: 0, width, height: width, scale})
+  const from = {circles: [circle('src', 100, 100, 50)], view: view(500, 1)}
+  const to = {circles: [circle('src', 200, 300, 100), circle('docs', 400, 400, 20)], view: view(1000, 0.5)}
+  const half = morphPacking(from, to, 0.5)
+  const src = half.circles.find(item => item.id === 'src')
+  assert.deepEqual([src.x, src.y, src.r], [150, 200, 75])
+  assert.ok(half.circles.find(item => item.id === 'docs').opacity < 1)
+  // 750 units in view, drawn 500 px wide.
+  assert.ok(Math.abs(half.view.scale - 2 / 3) < 1e-9, `scale ${half.view.scale}`)
+  assert.equal(morphPacking(from, to, 1).circles.find(item => item.id === 'docs').opacity, 1)
+})
+
+test('across a scope switch, every circle stays inside its folder and moves on smoothly', async () => {
+  const {morphPacking} = await import('../node_modules/.cache/test/scope-morph.js')
+  const circle = (id, x, y, r, parent) => ({
+    id,
+    x,
+    y,
+    r,
+    opacity: 1,
+    depth: parent ? 2 : 1,
+    filled: !parent,
+    value: r,
+    local: 1,
+    ...(parent ? {parent} : {}),
+  })
+  const view = {x: 0, y: 0, width: 500, height: 500, scale: 1}
+  // A folder moves and grows from radius 50 to 100; a file in it moves across it, and a new one arrives 80 from its
+  // centre, where at 0.8 of the way it would stand outside the folder if drawn where it goes.
+  const from = {circles: [circle('src', 200, 200, 50), circle('a', 170, 200, 20, 'src')], view}
+  const to = {circles: [circle('src', 260, 200, 100), circle('a', 300, 200, 20, 'src'), circle('c', 340, 200, 20, 'src')], view}
+  let last
+  for (let step = 0; step <= 20; step++) {
+    const {circles} = morphPacking(from, to, step / 20)
+    const byId = new Map(circles.map(item => [item.id, item]))
+    const folder = byId.get('src')
+    for (const item of circles.filter(each => each.parent === 'src')) {
+      const out = Math.hypot(item.x - folder.x, item.y - folder.y) + item.r - folder.r
+      assert.ok(out <= 1e-9, `${item.id} is inside its folder at ${step / 20}: ${out} out`)
+    }
+    // No circle moves more than a twentieth of its way, and a little, from one step to the next.
+    if (last) {
+      for (const item of circles) {
+        assert.ok(Math.hypot(item.x - last.get(item.id).x, item.y - last.get(item.id).y) <= 10, `${item.id} jumps at ${step / 20}`)
+      }
+    }
+    last = byId
+  }
+  assert.deepEqual(
+    ['x', 'y', 'r'].map(key => morphPacking(from, to, 1).circles.find(item => item.id === 'c')[key]),
+    [340, 200, 20],
+  )
+})
+
+test("a scope switch's travel is how far a circle moves on screen, its view's origin and scale counted", async () => {
+  const {packingTravel} = await import('../node_modules/.cache/test/scope-morph.js')
+  const circle = {id: 'src', x: 100, y: 100, r: 50, opacity: 1, depth: 1, filled: true, value: 50, local: 1}
+  // Placed alike in both packings, but the view moves 200 units across: it travels 200 px on screen.
+  const from = {circles: [circle], view: {x: 0, y: 0, width: 500, height: 500, scale: 1}}
+  const to = {circles: [circle], view: {x: 200, y: 0, width: 500, height: 500, scale: 1}}
+  assert.equal(packingTravel(from, to), 200)
+})

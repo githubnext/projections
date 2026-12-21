@@ -1,0 +1,9 @@
+Model construction logs belong on stderr.
+Projections.Dotnet trace:
+System.InvalidOperationException: Factory must return IServiceCollection
+Projections.Dotnet failure:
+System.InvalidOperationException: Factory must return IServiceCollection
+<dotnet> exited with exit code 1: System.InvalidOperationException: Factory must return IServiceCollection
+System.InvalidOperationException: Factory must return IServiceCollection
+[lines of output omitted; the whole error is in the run's log]
+error: GitHubNext.Projections.Extractor.ExtractorFailedException: The .NET helper failed with System.InvalidOperationException. First: System.InvalidOperationException: Factory must return IServiceCollection

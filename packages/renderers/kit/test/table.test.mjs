@@ -105,7 +105,7 @@ test('the table is a labelled table whose sorted heading says its direction', ()
   assert.equal(markup.match(/aria-sort="descending"/gu)?.length, 1)
   assert.match(
     markup,
-    /role="columnheader"[^>]*aria-sort="descending"[^>]*><button type="button" class="pk-table-sort"><span class="pk-table-text pk-label">Lines/u,
+    /role="columnheader"[^>]*aria-sort="descending"[^>]*><button type="button" class="pk-table-sort"[^>]*><span class="pk-table-text pk-label">Lines/u,
   )
   assert.equal(markup.match(/role="rowheader"/gu)?.length, rows.length)
 })

@@ -207,11 +207,12 @@ export const gates: Gate[] = [
     name: 'built-ins',
     fast: true,
     description:
-      'Each built-in is a thin composition of public, typed utilities, or still pending in .built-ins.yaml, which only shrinks (npm run check:built-ins)',
+      'Each built-in is a thin composition of public, typed utilities, or still pending in .built-ins.yaml, which only shrinks; extractor libraries follow the stage rules or are pending in .built-ins/stages-pending.json (npm run check:built-ins)',
     // The base revision is what pending may only shrink from.
     plan: context => ({
       commands: [
-        {argv: ['node', '--test', 'tools/scripts/check-built-ins.test.mjs']},
+        // Every check-built-ins*.test.mjs: node --test expands the pattern itself.
+        {argv: ['node', '--test', 'tools/scripts/check-built-ins*.test.mjs']},
         {argv: ['node', 'tools/scripts/check-built-ins.mjs', ...(context.base ? ['--base', context.base] : [])]},
       ],
     }),

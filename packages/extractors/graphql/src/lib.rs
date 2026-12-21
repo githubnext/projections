@@ -9,8 +9,10 @@
 //! contract facts are what the `api-compatibility` comparator's GraphQL rules classify changes by, so a removed field
 //! or a new required argument shows as breaking.
 //!
-//! The built-in is [`defaults`], a composition of named stages over an [`Api`]: [`STAGE_SCHEMA`], [`STAGE_TYPES`] and
-//! [`STAGE_DIRECTIVES`]. A team's conventions are stages of its own: each [`Declaration`] keeps the directives applied
+//! The built-in is [`defaults`], a composition of named stages over an [`Api`], each made by its factory: [`schema`]
+//! ([`STAGE_SCHEMA`]), [`types`] ([`STAGE_TYPES`]) and [`directives`] ([`STAGE_DIRECTIVES`]). The definition's inputs
+//! are read once, into [`Options`], which select the files; none of the stages takes a setting. A team's conventions
+//! are stages of its own: each [`Declaration`] keeps the directives applied
 //! to it and its description, so a stage reads what the convention keeps there (an `@internal` directive, an owner),
 //! and adds an attribute ([`Declaration::attribute`]) or removes the declaration ([`Api::remove`]). [`main`] runs a
 //! composition as an extractor.
@@ -32,7 +34,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_graphql::main(|| defaults().after(STAGE_DIRECTIVES, [internal]))
+//!     projections_extractor_graphql::main(|options| defaults(options).after(STAGE_DIRECTIVES, [internal]))
 //! }
 //! ```
 
@@ -40,19 +42,21 @@ mod api;
 mod constants;
 mod declarations;
 mod lexer;
+mod options;
 mod parser;
 mod print;
 mod schema;
 mod syntax;
 mod values;
 
-pub use api::{Api, Declaration, Pipeline, STAGE_DIRECTIVES, STAGE_SCHEMA, STAGE_TYPES, Stage, defaults};
+pub use api::{Api, Declaration, Pipeline, STAGE_DIRECTIVES, STAGE_SCHEMA, STAGE_TYPES, Stage, defaults, directives, schema, types};
 pub use constants::MAX_NESTING;
 pub use declarations::{
     DEFAULT_DEPRECATION, SCHEMA_ID, deprecation, directive_attributes, directive_id, directive_signature, enum_value, evidence, field,
     input_field, member_id, type_id, type_signature,
 };
 pub use lexer::{Lexed, Token, lex};
+pub use options::{Options, options};
 pub use parser::parse;
 pub use print::{argument_list_text, arguments_text, directive_text, input_value_text, type_text, value_text};
 pub use schema::{DEFAULT_ROOTS, OPERATIONS, Schema};
@@ -61,8 +65,8 @@ pub use syntax::{
     TypeDefinition, TypeKind, TypeRef,
 };
 
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, extraction, globs, strings, without_bom};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, extraction, globs, without_bom};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -141,42 +145,21 @@ pub fn extract(sources: &[Source], pipeline: Pipeline) -> Result<(Value, Vec<Str
     ))
 }
 
-/// The built-in's inputs: the globs selecting the files to read (`inputs.paths`) and those to skip (`inputs.exclude`).
-pub struct Options {
-    pub paths: Vec<String>,
-    pub exclude: Vec<String>,
-}
-
-/// The built-in's inputs, read from the definition, failing as the built-in does on an invalid one.
-pub fn options(definition: &Value) -> Result<Options> {
-    let inputs = &definition["inputs"];
-    let given = |name: &str| inputs.get(name).filter(|value| !value.is_null());
-    let paths = match given("paths") {
-        Some(paths) => {
-            let paths = strings(paths, "inputs.paths")?;
-            ensure!(!paths.is_empty(), "inputs.paths must name at least one glob");
-            paths
-        }
-        None => DEFAULT_PATHS.iter().map(|path| (*path).to_owned()).collect(),
-    };
-    let exclude = given("exclude")
-        .map(|exclude| strings(exclude, "inputs.exclude"))
-        .transpose()?
-        .unwrap_or_default();
-    Ok(Options { paths, exclude })
-}
-
-/// The files the definition's inputs select at the revision `cx` examines, read.
+/// The files `options` select at the revision `cx` examines, read.
 fn sources(cx: &Context, options: &Options) -> Result<Vec<Source>> {
     let files = cx.files()?;
-    if cx.definition()["inputs"].get("paths").is_some_and(|paths| !paths.is_null()) {
-        for pattern in &options.paths {
-            cx.subject_matches(pattern, files)?;
+    let include = match &options.paths {
+        Some(paths) => {
+            for pattern in paths {
+                cx.subject_matches(pattern, files)?;
+            }
+            globs(Some(&json!(paths)), "inputs.paths")?
         }
-    } else {
-        cx.subject_matches_any(&DEFAULT_PATHS, files)?;
-    }
-    let include = globs(Some(&json!(options.paths)), "inputs.paths")?;
+        None => {
+            cx.subject_matches_any(&DEFAULT_PATHS, files)?;
+            globs(Some(&json!(DEFAULT_PATHS)), "inputs.paths")?
+        }
+    };
     let exclude = globs(Some(&json!(options.exclude)), "inputs.exclude")?;
     let mut sources = vec![];
     for file in files {
@@ -190,13 +173,13 @@ fn sources(cx: &Context, options: &Options) -> Result<Vec<Source>> {
     Ok(sources)
 }
 
-/// The extraction `compose()` makes of the schema the files the definition selects define, at the revision `cx`
-/// examines: absent, without declarations, when the revision has none of them. What reading them left out is reported
-/// as diagnostics.
-pub fn collect(cx: &Context, compose: impl FnOnce() -> Pipeline) -> Result<Value> {
-    let pipeline = compose();
-    pipeline.check()?;
+/// The extraction `compose(options)` makes of the schema the files the definition selects define, at the revision
+/// `cx` examines: absent, without declarations, when the revision has none of them. What reading them left out is
+/// reported as diagnostics.
+pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
     let options = options(cx.definition())?;
+    let pipeline = compose(&options);
+    pipeline.check()?;
     let (extraction, notes) = extract(&sources(cx, &options)?, pipeline)?;
     for note in notes {
         cx.diagnose(&note);
@@ -204,10 +187,10 @@ pub fn collect(cx: &Context, compose: impl FnOnce() -> Pipeline) -> Result<Value
     Ok(extraction)
 }
 
-/// Runs `compose()` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce() -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| collect(cx, compose))
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| collect(cx, compose))
 }
 
 #[cfg(test)]

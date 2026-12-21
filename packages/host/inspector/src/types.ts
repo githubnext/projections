@@ -167,6 +167,11 @@ export interface InspectorRendererList {
   renderers: string[]
   /** Absolute same-origin URL prefix of custom renderer bundles: `<prefix><commit|working-tree>/<projection>/index.html`. */
   customRendererBase?: string
+  /**
+   * Why the document's custom renderer isn't served, when the host decided it isn't (a pull request artifact page too
+   * large with it): the built-in renderer for its schema draws, with this notice.
+   */
+  customRendererWithheld?: string
 }
 
 /** A scenarios file the Inspector's fixtures mode loaded. */

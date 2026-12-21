@@ -1,7 +1,7 @@
 //! Stages: the steps that turn a revision's what-if result into the extraction. [`defaults`] is the `azure-what-if`
 //! built-in; an extension is the defaults with stages of its own put before or after a named one, or one replaced.
 
-use crate::Database;
+use crate::{Database, Options, WhatIf};
 use projections_extractor_sdk::pipeline;
 
 /// Reads the what-if result and the compiled template (`inputs.whatIfJsonPath`, or `az` with trust).
@@ -28,13 +28,39 @@ pub type Stage = pipeline::Stage<Databases>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<Databases>;
 
-/// The `azure-what-if` built-in: its stages, in order.
-pub fn defaults() -> Pipeline {
+/// The what-if stage ([`STAGE_WHAT_IF`]): the what-if result and compiled template `what_if` names, or `az` writes
+/// ([`Options`]).
+pub fn what_if(what_if: WhatIf) -> Stage {
+    Stage::new(STAGE_WHAT_IF, move |database| database.read_what_if(&what_if))
+}
+
+/// The resources stage ([`STAGE_RESOURCES`]): each resource the changes leave, and those they delete.
+pub fn resources() -> Stage {
+    Stage::new(STAGE_RESOURCES, |database| database.list_resources())
+}
+
+/// The containment stage ([`STAGE_CONTAINMENT`]): each resource inside its container.
+pub fn containment() -> Stage {
+    Stage::new(STAGE_CONTAINMENT, |database| database.contain())
+}
+
+/// The references stage ([`STAGE_REFERENCES`]): the resources joined by the resource IDs in their payloads.
+pub fn references_stage() -> Stage {
+    Stage::new(STAGE_REFERENCES, |database| database.find_references())
+}
+
+/// The dependencies stage ([`STAGE_DEPENDENCIES`]): the template's `dependsOn`.
+pub fn dependencies() -> Stage {
+    Stage::new(STAGE_DEPENDENCIES, |database| database.add_dependencies())
+}
+
+/// The `azure-what-if` built-in: its stages, in order, the what-if stage given [`Options`].
+pub fn defaults(options: &Options) -> Pipeline {
     Pipeline::from(vec![
-        Stage::new(STAGE_WHAT_IF, |database| database.read_what_if()),
-        Stage::new(STAGE_RESOURCES, |database| database.list_resources()),
-        Stage::new(STAGE_CONTAINMENT, |database| database.contain()),
-        Stage::new(STAGE_REFERENCES, |database| database.find_references()),
-        Stage::new(STAGE_DEPENDENCIES, |database| database.add_dependencies()),
+        what_if(options.what_if.clone()),
+        resources(),
+        containment(),
+        references_stage(),
+        dependencies(),
     ])
 }

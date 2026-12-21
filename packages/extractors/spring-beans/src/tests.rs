@@ -420,7 +420,7 @@ fn failed_build(build: &'static str, stdout: &'static str, stderr: &'static str)
     let definition = json!({"id":"beans","extractor":EXTRACTOR,"inputs":{"build":build,"mainClass":"com.example.App"}});
     let cx = testing::trusted(&root, definition).with_tools(move |call| {
         Err(projections_extractor_sdk::Failure {
-            message: format!("{} exited with exit status: 1", call.argv[0]),
+            message: format!("{} exited with exit code 1", call.argv[0]),
             stdout: stdout.into(),
             stderr: stderr.into(),
         }
@@ -465,7 +465,7 @@ fn failed_helper(helper: &str) -> String {
         }
         if tool == "java" {
             return Err(projections_extractor_sdk::Failure {
-                message: format!("{} exited with exit status: 1", argv[0]),
+                message: format!("{} exited with exit code 1", argv[0]),
                 stdout: Vec::new(),
                 stderr: helper.clone().into_bytes(),
             }

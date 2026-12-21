@@ -17,6 +17,8 @@ const bundled = [
   ...libraries.flatMap(id => [path.join(root, `../${id}/src`) + path.sep, path.join(sdk, `extractors/${id}`) + path.sep]),
   path.join(sdk, 'extractors/turns.ts'),
   path.join(sdk, 'extractor/pipeline.ts'),
+  // The record of the failures the pipeline raises for its stages, which a failure's summary reads.
+  path.join(sdk, 'extractor/stage-failure.ts'),
   path.join(sdk, 'extractor/json.ts'),
   path.join(sdk, 'extractor/names.ts'),
   // The shared messages the pipeline primitives say, and the contract they come from.

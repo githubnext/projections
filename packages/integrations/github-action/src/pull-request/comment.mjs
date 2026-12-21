@@ -103,6 +103,7 @@ function countsLine(counts) {
 /** What one projection's heading says happened to it. */
 const resultLines = {
   changed: projection => countsLine(projection.counts),
+  unchanged: () => 'Its extraction is unchanged.',
   added: () => 'New in this pull request.',
   removed: () => 'This pull request removes it.',
   redefined: () => "This pull request changes the projection's definition, so its two extractions don't compare; this is the head alone.",

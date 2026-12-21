@@ -19,25 +19,36 @@ use std::path::Path;
 mod root;
 
 pub(super) const EXTRACTOR: &str = "nestjs-di";
+/// `nestjs-routes` reads controllers' source without running anything, so it is proposed wherever its detected
+/// controllers are a NestJS project's, with no preparation.
+pub(super) const ROUTES: &str = "nestjs-routes";
 
 /// Proposed only for a project that depends on Nest, with what it needs.
-pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR)
-    .applies(|scan, matched| !excluded(scan.id, scan.root, scan.listing.files, matched))
-    .prepare(|definition, scan, matched, adopted| prepare(definition, scan.id, scan.root, scan.listing, matched, scan.committed, adopted))
-    .toolchain(Toolchain::Node)];
+pub(super) const POLICIES: &[Policy] = &[
+    Policy::template(EXTRACTOR)
+        .applies(|scan, matched| !excluded(scan.id, scan.root, scan.listing.files, matched))
+        .prepare(|definition, scan, matched, adopted| {
+            prepare(definition, scan.id, scan.root, scan.listing, matched, scan.committed, adopted)
+        })
+        .toolchain(Toolchain::Node),
+    Policy::template(ROUTES).applies(|scan, matched| !excluded(scan.id, scan.root, scan.listing.files, matched)),
+];
 
 /// The oldest `@nestjs/core` with the preview mode and serialized graph the extractor reads.
 const MINIMUM_NEST: [u32; 2] = [9, 3];
 /// Source files read for a `NestFactory` call at most.
 const MOST_READ: usize = 2_000;
 
-/// Whether the project in the repository at `root`, whose `files` hold the detected modules `matched` (pattern, file),
-/// lacks NestJS: no `package.json` depends on `@nestjs/core` and no file beside its modules calls `NestFactory`. An
-/// Angular application's `@NgModule` classes are `*.module.ts` files too.
+/// Whether the project in the repository at `root`, whose `files` hold the detected modules or controllers `matched`
+/// (pattern, file), lacks NestJS: no `package.json` depends on `@nestjs/core` (or, for `nestjs-routes`, which reads
+/// only the decorators, `@nestjs/common`) and no file beside them calls `NestFactory`. An Angular application's
+/// `@NgModule` classes are `*.module.ts` files too, and an AngularJS application's controllers `*.controller.ts` files.
 pub(super) fn excluded(extractor: &str, root: &Path, files: &[String], matched: &[(&str, &String)]) -> bool {
-    if extractor != EXTRACTOR {
-        return false;
-    }
+    let packages: &[&str] = match extractor {
+        EXTRACTOR => &["@nestjs/core"],
+        ROUTES => &["@nestjs/core", "@nestjs/common"],
+        _ => return false,
+    };
     let project = crate::project::directory(root);
     let depends = files
         .iter()
@@ -51,7 +62,7 @@ pub(super) fn excluded(extractor: &str, root: &Path, files: &[String], matched: 
             };
             ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]
                 .iter()
-                .any(|section| parsed[section].get("@nestjs/core").is_some())
+                .any(|section| packages.iter().any(|package| parsed[section].get(package).is_some()))
         });
     !depends && bootstraps(&project, files, matched).is_empty()
 }

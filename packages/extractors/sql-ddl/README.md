@@ -53,21 +53,46 @@ Each part is public and typed, and usable without the others:
   syntax only one writes, and says when that's an assumption; `Dialect::of_dump`
   by what pg_dump, mysqldump and sqlite3 write.
 - **Order**: a `Layout` (`Flyway`, `GolangMigrate`, `Dbmate`, `Goose`,
-  `Liquibase`, `Atlas`, `DbUp`, `Numbered`) orders a directory's files as its
-  tool runs them (`order(files)`), keeping only the SQL that runs with its line
-  numbers; `Layout::detect(files)` chooses one.
+  `Liquibase`, `Atlas`, `DbUp`, `Reylo`, `Numbered`) orders a directory's files
+  as its tool runs them (`order(files)`, which fails only on a Reylo lock it
+  can't read), keeping only the SQL that runs with its line numbers;
+  `Layout::detect(files)` chooses one. Reylo's order comes from `reylo.lock`
+  beside the directory (passed in `files` with it); `detect` picks Reylo from
+  that lock only when every SQL file is named as a Reylo migration.
 - **Apply**: `apply(schema, statement, source, dialect, rules)` makes one
   statement's change to a `Schema`: its `tables` (each `Table` with its
   `columns`, `constraints`, `data`, `settings` and `comments`), `foreign_keys`,
   `enums` and `extensions`, with each item's `Origin`. It returns whether it
-  read the statement; the caller lists one it didn't (`Schema::skip`). `Rules`
-  say which tables are left out (`excluded`), and which statements and
-  `ALTER TABLE` operations are applied. `ignorable(words)` names what sessions
-  and tools write around a schema (`SET`, `BEGIN`, `GRANT`, sequences);
+  read the statement; one it didn't changes nothing, and the caller lists it
+  (`Schema::skip`). `Rules` say which tables are left out (`excluded`), and
+  which statements and `ALTER TABLE` operations are applied (a statement with
+  one that isn't is not read). `ignorable(words)` names what sessions and tools
+  write around a schema (`SET`, `BEGIN`, `GRANT`, sequences);
   `bookkeeping(table)` the migration tools' own tables.
   `read(files, dialect, rules)` applies files in order without a revision.
   `Schema::finish` resolves foreign keys that name no columns to their target's
-  primary key.
+  primary key, and names every table and column a key, index or foreign key
+  refers to as it was declared.
+- **Names**: `names::name(dialect, name)` names a table, view or index as the
+  dialect does: without the dialect's own default schema (PostgreSQL's `public`,
+  and SQL Server's `dbo` and SQLite's `main` in any case), and with a quoted
+  identifier that holds a dot (`"main.users"`, `[dbo.x]`) kept as one name,
+  written quoted. `names::split(name)` gives a name's schema and the rest.
+- **Types**: `types::unknown(schema, dialect, declared)` lists the columns whose
+  type PostgreSQL or MySQL doesn't have and nothing declares, most often a typo
+  that still parses (`ADD COLUM oops` adds a column `colum` of type `oops`).
+  `types::declarations(sources)` names the types, tables and extensions the
+  files' text creates (`CREATE TYPE`, `CREATE DOMAIN`, `CREATE TABLE`,
+  `CREATE VIEW` and `CREATE EXTENSION`, in a `DO` block too), past comments and
+  without taking a string literal's text for an extension. A column changed to a
+  new type is reported where its type was last set (`Column::type_origin`).
+  Enums, tables and views count as declared, and so do the column types of
+  widely used extensions (`citext`, `hstore`, PostGIS, pgvector and others:
+  `types::POSTGRES_EXTENSION_TYPES`), whether or not the files create them. A
+  schema-qualified or quoted type is taken as declared elsewhere. The check
+  stays off when the dialect is assumed rather than chosen or shown by the
+  files' syntax, for SQLite (which takes any name as a type), SQL Server and
+  Oracle, and when a file creates an extension whose types it doesn't know.
 - **Model**: `model::draw(schema, evidence, emitter)` draws the schema with the
   SDK's [`Emitter`](../sdk/README.md); `table_id`, `enum_id`, `shown_type`,
   `column_data`, `table_data`, `constraint` and `foreign_key_data` are each
@@ -79,14 +104,15 @@ A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the SQL `files` in order (each a `SqlFile`: its `path`, the
 `sql` that runs, its `version` and `kind`), the `layout`, `ignored` files, the
 `dialect` and its `detection`, the `rules` and `handlers` statements are applied
-with, the `schema` applied, the `emitter` and more `metadata`. `defaults()` is,
-in order:
+with, the `schema` applied, the more type names the database has (`types`), the
+`emitter` and more `metadata`. `defaults()` is, in order:
 
 | Stage                | What it does                                                                                                  |
 | -------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `sql-schema/files`   | Finds the schema files and migration directories (inputs, sqlc's configuration or discovery) and orders them. |
 | `sql-schema/dialect` | Chooses the dialect: `inputs.dialect`, one already set (sqlc's `engine`, or a stage's), else detected.        |
 | `sql-schema/apply`   | Applies each file's statements with `handlers`, then `apply` by `rules`; lists those it doesn't read.         |
+| `sql-schema/types`   | Reports each column whose type the dialect doesn't have and nothing declares (`types::unknown`).              |
 | `sql-schema/tables`  | Draws the enums, tables, views, columns, keys, indexes, checks and foreign keys.                              |
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A

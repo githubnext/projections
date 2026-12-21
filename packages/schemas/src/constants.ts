@@ -33,6 +33,16 @@ export const vocabularyNames = [
 /** A vocabulary name, such as `dependency-injection/v0`, from `vocabularyNames`. */
 export type Vocabulary = (typeof vocabularyNames)[number]
 /**
+ * What a label, or a part of one, is: `code` (an identifier, a path, a route, a package ID), which renderers set in the
+ * code font, or `text` (words people wrote: a display name, a task name, a schedule), set in the UI font. An item
+ * declares it with `labelFormat` or `labelParts`; a vocabulary can declare it for a kind; undeclared is `code`.
+ */
+export const labelFormats = ['code', 'text'] as const
+/** What a label or a label part is, `code` or `text`; see `labelFormats`. */
+export type LabelFormat = (typeof labelFormats)[number]
+/** The format of a label nothing declares one for: the item's own fields, nor its kind in a declared vocabulary. */
+export const undeclaredLabelFormat: LabelFormat = 'code'
+/**
  * A JSON value as the protocol carries it, such as `data` values and `parseJson` results. The engine rejects
  * nonfinite numbers and integers outside the safe range rather than rounding them.
  */
@@ -177,8 +187,6 @@ export const maxRendererSourcePathLength = 512
 export const maxSources = 256
 /** The most arguments a command extractor's `command` has, the program included. */
 export const maxCommandArguments = 256
-/** The most built-in extractions a command extractor builds on (`upstream`). */
-export const maxUpstreamExtractions = 8
 /** The longest noun a kind's presentation gives it for the summary bar, in characters. */
 export const maxKindNounLength = 64
 /** The most kinds a definition's `presentation.kinds` presents. */
@@ -270,6 +278,8 @@ export const maxDiagnostics = 20
 export const maxDiagnosticCodeLength = 100
 /** The longest diagnostic path (a JSON Pointer) in a CI artifact, in characters. */
 export const maxDiagnosticPathLength = 1024
+/** The CI artifact manifest version that first carries the run's built custom renderers (`renderers`). */
+export const rendererArtifactVersion = 3 as const
 /** The longest CLI version a CI artifact names as its producer, in characters. */
 export const maxProducerLength = 100
 /** The longest GitHub owner or repository name, in characters: GitHub allows repository names of up to 100. */
@@ -284,10 +294,36 @@ const mebibyte = 1024 * 1024
  * across jobs' artifacts) rather than one consumer reading an unbounded manifest.
  */
 export const maxArtifactProjections = 60
-/** An extraction, verification and (possibly shared) comparator. */
-export const artifactDocumentsPerProjection = 3
+/**
+ * The files one projection may add: its extraction and verification, and its (possibly shared) comparator and custom
+ * renderer, whose output is one self-contained document, or a module and a stylesheet, with its notices.
+ */
+export const artifactDocumentsPerProjection = 6
 /** The comparator contract's per-file ceiling. */
 export const maxArtifactComparatorBytes = mebibyte
+/**
+ * The most shared runtimes an artifact carries (`runtimes`): `sdk`, and `react` on top of it, each once whatever the
+ * number of renderers built against them.
+ */
+export const maxArtifactRuntimes = 2
+/**
+ * The largest self-contained renderer document (`index.html`, its scripts, styles and assets inline) in an artifact,
+ * in bytes: room for a bundle with its own framework and assets. The largest real custom bundle measured was 0.84 MB,
+ * and the largest built-in renderer 2.66 MB (docs/design/renderers-from-source.md, "Limits").
+ */
+export const maxArtifactRendererDocumentBytes = 8 * mebibyte
+/**
+ * The largest renderer build against shared runtimes, its module and stylesheet together, in bytes: five times the
+ * largest real custom bundle and one and a half times the largest built-in renderer, runtime included.
+ */
+export const maxArtifactRendererBuildBytes = 4 * mebibyte
+/**
+ * The largest shared runtime, in bytes. A whole SDK-only renderer is 0.27 MB and a React kit renderer 0.84 MB; it's
+ * Projections' own code, so the limit guards against a broken release.
+ */
+export const maxArtifactRuntimeBytes = 2 * mebibyte
+/** The largest license notices beside a renderer's output (`THIRD_PARTY_NOTICES.txt`), in bytes. */
+export const maxArtifactNoticesBytes = 2 * mebibyte
 /** The largest manifest the CLI imports, in bytes: room for every projection's bounded diagnostics and notices. */
 export const maxArtifactManifestBytes = mebibyte
 /**
@@ -316,10 +352,8 @@ export const sdkMaxWarnings = 20
 export const sdkMaxBasisParts = 16
 /** The longest basis part, in UTF-8 bytes; the Engine's `MAX_BASIS_PART_BYTES`. */
 export const sdkMaxBasisPartBytes = 256
-/** The largest request an SDK reads, upstream extractions aside. */
-export const sdkMaxRequestBytes = 2 * mebibyte
-/** Room for upstream extractions: twice the Engine's 128 MiB extraction ceiling. */
-export const sdkMaxUpstreamBytes = 256 * mebibyte
+/** The largest request an SDK reads: an expanded `repository.scope` alone can run to many mebibytes. */
+export const sdkMaxRequestBytes = 256 * mebibyte
 /** What a tool may write to stdout by default. */
 export const sdkDefaultStdout = 64 * mebibyte
 /** The most a tool may write to stdout: the Engine's extraction ceiling. */

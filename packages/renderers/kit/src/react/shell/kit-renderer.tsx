@@ -49,6 +49,7 @@ import {showsNoChanges} from '../../scope.js'
 import type {ComparisonModel} from '../../model.js'
 import {partOwners} from '../../scope-filter.js'
 import {ScopeKeptContext, useScopeContextReport, useScopeView} from './scope.js'
+import {ScopeLandingContext, ScopeSwitchContext, useScopeGlide} from './scope-glide.js'
 import {useFocusProbe, useHostFilter} from './focus.js'
 import {useOpeningReveal} from './opening-reveal.js'
 import {useSelection} from './selection.js'
@@ -171,6 +172,8 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const filter = useHostFilter(renderer.filter)
   const {scope, document} = useScopeView(resolved, filter, model, options.scope, init?.projection.renderer, nouns)
   const reportKept = useScopeContextReport(client, resolved, options.scope, init?.projection.renderer)
+  // A switch between Changes and All moves the page from the old scope's view to the new one's.
+  const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scope, renderer.environment ?? init)
   const {comparing, diff, position, schedule, highlighting, emphasis, sign} = useTimeline(
     init,
     document,
@@ -334,7 +337,11 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                 <HeldPane value={held}>
                   <DiffEmphasis value={diff || held ? highlighting : undefined}>
                     <DrawnContext value={reportDrawn}>
-                      <ScopeKeptContext value={reportKept}>{content()}</ScopeKeptContext>
+                      <ScopeKeptContext value={reportKept}>
+                        <ScopeLandingContext value={reportLanding}>
+                          <ScopeSwitchContext value={subscribeSwitch}>{content()}</ScopeSwitchContext>
+                        </ScopeLandingContext>
+                      </ScopeKeptContext>
                     </DrawnContext>
                   </DiffEmphasis>
                 </HeldPane>

@@ -11,7 +11,9 @@ import {
   extraction,
   ExtractorFailure,
   foundPackage,
+  hasRuntimeSurface,
   id,
+  isTypeOnlyExport,
   MemberNodes,
   native,
   resolve,
@@ -19,6 +21,7 @@ import {
   slash,
   sort,
   toleratedErrors,
+  toleratedErrorsText,
   toleratedWarning,
   apiEntries,
   wildcardReporters,
@@ -47,6 +50,11 @@ export const TYPESCRIPT_PUBLIC_API = stageNames('typescript-public-api', {
   DECLARATIONS: 'declarations',
   /** Draws the public members of each drawn class and interface. */
   MEMBERS: 'members',
+  /**
+   * Records each drawn entity's declaration as TypeScript's declaration emit prints it (`contract.printed`), so a change
+   * the other facts miss still shows. Not in `defaults()` yet: `printed()` composes it.
+   */
+  PRINTED: 'printed',
 })
 
 /** The extraction's schema. */
@@ -100,10 +108,12 @@ export function exportsOf(api: Api): Export[] {
   api.qualified = qualified
   const found = api.entries.flatMap(entry => {
     const {checker} = entrySource(project, entry)
-    const aliases = checker.getExportsOfModule(entryModule(project, entry))
+    const module = entryModule(project, entry)
+    const aliases = checker.getExportsOfModule(module)
     if (aliases.length) api.listed.add(entry)
     return aliases.map((alias): Omit<Export, 'reported'> => {
       const symbol = resolve(checker, alias)
+      const typeOnly = hasRuntimeSurface(symbol) && isTypeOnlyExport(checker, module, alias.name)
       return {
         entry,
         name: alias.name,
@@ -111,6 +121,7 @@ export function exportsOf(api: Api): Export[] {
         checker,
         symbol,
         declaration: symbol?.valueDeclaration ?? symbol?.declarations?.[0],
+        ...(typeOnly ? {typeOnly: true} : {}),
       }
     })
   })
@@ -123,7 +134,10 @@ export function exportsOf(api: Api): Export[] {
  */
 function reporting(found: readonly Omit<Export, 'reported'>[]): Export[] {
   const reports = wildcardReporters(found)
-  return found.map(item => ({...item, reported: item.declaration === undefined || reports(item.entry, item.name, item.declaration)}))
+  return found.map(item => ({
+    ...item,
+    reported: item.declaration === undefined || reports(item.entry, item.name, item.declaration, item.typeOnly),
+  }))
 }
 
 const declarations = own(TYPESCRIPT_PUBLIC_API.DECLARATIONS, context => {
@@ -147,7 +161,9 @@ export function declare(api: Api, item: Export, surfaces: Map<string, string>): 
   }
   const render = api.renderer(entry)
   // An unresolved type met while rendering an export is looked for in its declaration.
-  const described = render.within(declaration, () => describeExport(item.checker, render, symbol, item.name, declaration))
+  const described = render.within(declaration, () =>
+    describeExport(item.checker, render, symbol, item.name, declaration, Boolean(item.typeOnly)),
+  )
   const surface = surfaces.get(item.id)
   if (surface !== undefined && surface !== described.surface) {
     throw new Error(
@@ -180,7 +196,9 @@ export function drawMembers(api: Api, parent: string): void {
   const {exported, description} = drawn
   const render = api.renderer(exported.entry)
   const nodes = new MemberNodes(api.analysis.project, exported.checker, render, (from, member, symbol) => api.member(from, member, symbol))
-  render.within(exported.declaration, () => nodes.add(parent, exported.symbol, exported.declaration, description.declared))
+  render.within(exported.declaration, () =>
+    nodes.add(parent, exported.symbol, exported.declaration, description.declared, Boolean(exported.typeOnly)),
+  )
 }
 
 /** typescript-public-api's default composition. No input changes its stages; `options` keeps the shape a composition takes. */
@@ -261,16 +279,18 @@ function judged(api: Api, context: ApiContext): Warned<Extraction> {
   }
   const warnings: Diagnostic[] = []
   if (project.errors.length) {
-    const limitation = toleratedErrors(project.root, project.errors)
-    process.stderr.write(`Warning: ${limitation}\n`)
-    limitations.push(limitation)
+    // The run's log has TypeScript's messages; what may be shared names only where each error is and its code.
+    process.stderr.write(`Warning: ${toleratedErrorsText(project.root, project.errors)}\n`)
+    limitations.push(toleratedErrors(project.root, project.errors))
     warnings.push(toleratedWarning(project.root, project.errors))
   }
+  // A stage's own limitations are added to the built-in's, never in place of them.
+  const added = context.metadata.limitations
   const metadata: Record<string, Json> = {
     ecosystem: ECOSYSTEM,
     analysis: 'TypeScript checker public exports; implementation bodies and private members excluded',
-    limitations,
     ...context.metadata,
+    limitations: [...limitations, ...[added ?? []].flat()],
   }
   const result = extraction(SCHEMA, entities, relationships, metadata)
   return warnings.length ? {...result, warnings} : result

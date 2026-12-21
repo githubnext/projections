@@ -36,12 +36,7 @@
     },
     {
       "name": "maxRequestBytes",
-      "description": "The largest request an extractor reads, apart from its upstream extractions.",
-      "value": {"bytes":2097152}
-    },
-    {
-      "name": "maxUpstreamBytes",
-      "description": "Room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.",
+      "description": "The largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.",
       "value": {"bytes":268435456}
     },
     {
@@ -183,8 +178,12 @@
     {
       "name": "duplicateId",
       "when": "two items share an ID",
-      "template": "Two items have the id {id}; entities and relationships share one set of IDs",
-      "placeholders": {"id":"the value, quoted as JSON"}
+      "template": "Two items have the id {id}: {first} and {second}; entities and relationships share one set of IDs",
+      "placeholders": {
+        "id": "the value, quoted as JSON",
+        "first": "the first, an item: its label quoted as JSON (a relationship without one, its `from` and `to` quoted and joined by ` → `), then ` (source:line)` for its first evidence (` (source)` without a location), the way the Engine names it",
+        "second": "the second, an item: its label quoted as JSON (a relationship without one, its `from` and `to` quoted and joined by ` → `), then ` (source:line)` for its first evidence (` (source)` without a location), the way the Engine names it"
+      }
     },
     {
       "name": "schemaNotDomain",
@@ -268,6 +267,12 @@
       "when": "a failure's summary is not a nonempty string",
       "template": "{function} needs a summary, a nonempty string, not {summary}",
       "placeholders": {"function":"the SDK's name for reporting a failure","summary":"the value, quoted as JSON"}
+    },
+    {
+      "name": "extractorFailed",
+      "when": "an extractor ends with an error that says nothing, which its failure report names",
+      "template": "The extractor failed",
+      "placeholders": {}
     },
     {
       "name": "stageMissing",
@@ -442,13 +447,13 @@
       }
     },
     {
-      "concept": "Upstream extractions",
+      "concept": "Run a tool, with a purpose",
       "cells": {
-        "typescript": ["Request.upstream"],
-        "python": ["Request.upstream"],
-        "rust": ["Context::upstream"],
-        "go": ["Request.Upstream"],
-        "dotnet": ["Request.UpstreamExtractions"]
+        "typescript": ["Request.run()"],
+        "python": ["Request.run()"],
+        "rust": ["Context::tool","ToolCommand"],
+        "go": ["Request.Run"],
+        "dotnet": ["Request.Run()"]
       }
     },
     {
@@ -706,6 +711,12 @@
       "tier": "core",
       "cases": "sdk/round-trip.json",
       "description": "A request or an extraction using every property, decoded into the SDK's types and encoded again, unchanged."
+    },
+    {
+      "name": "failures",
+      "tier": "core",
+      "cases": "sdk/failures.json",
+      "description": "An extractor that ends with an error, raised as its language raises one; the failure report it writes and its exit status."
     },
     {
       "name": "contract",

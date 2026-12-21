@@ -14,6 +14,13 @@ use crate::{
     snapshot,
 };
 
+/// Whether a pull request artifact's page carries its custom renderer, so its stills draw with it, and the bundle that
+/// supplies it when it isn't the repository's (`--renderer-bundle`).
+pub(super) struct Carried {
+    pub(super) custom: bool,
+    pub(super) bundle: Option<std::path::PathBuf>,
+}
+
 /// The stills a pull request artifact's page shows while its view loads, and wherever its scripts can't run: the
 /// document drawn light and dark in GitHub's look, the renderer's content alone, as the page's view will draw it.
 /// Without a browser to draw them, or when they aren't finished drawings (the renderer ran out of time), the page has
@@ -24,6 +31,7 @@ pub(super) async fn pr_artifact_pictures(
     runner: &Runner,
     source: DefinitionSource,
     definition_revision: Option<String>,
+    carried: Carried,
     cancel: Arc<AtomicBool>,
 ) -> Vec<(&'static str, Vec<u8>)> {
     let drawn = async {
@@ -31,9 +39,13 @@ pub(super) async fn pr_artifact_pictures(
         let request = snapshot::Request {
             document: document.clone(),
             definition_revision,
-            renderer_bundle: None,
-            // The page leaves custom renderers out, so its stills do too.
-            custom_renderer: snapshot::CustomRenderer::LeftOut,
+            renderer_bundle: carried.bundle.filter(|_| carried.custom),
+            // As the page draws: with its custom renderer when it carries one, else the built-in for the schema.
+            custom_renderer: if carried.custom {
+                snapshot::CustomRenderer::Defined
+            } else {
+                snapshot::CustomRenderer::LeftOut
+            },
             repo: runner.repo.clone(),
             trust: runner.trust,
             definition: source,
@@ -47,7 +59,7 @@ pub(super) async fn pr_artifact_pictures(
             fitted: false,
             frame: snapshot::Frame::None,
             matte: None,
-            size: snapshot::Size::exact(html_export::STILL_WIDTH, html_export::still_height(document)),
+            size: snapshot::Size::exact(html_export::STILL_WIDTH, html_export::still_height(document, carried.custom)),
             scale: html_export::STILL_SCALE,
             browser: browser::find(png.browser.as_deref())?,
             transport: browser::Transport::default(),

@@ -2,7 +2,7 @@
 //! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_command_results::{Pipeline, STAGE_RUN, Stage, defaults, extract};
+use projections_extractor_command_results::{Options, Pipeline, STAGE_RUN, Stage, defaults, extract};
 use projections_extractor_sdk::{Output, testing};
 use serde_json::{Map, Value, json};
 
@@ -42,17 +42,17 @@ fn line_count() -> Stage {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().after(STAGE_RUN, [without_build_stamp(), line_count()])
+fn compose(options: &Options) -> Pipeline {
+    defaults(options).after(STAGE_RUN, [without_build_stamp(), line_count()])
 }
 
 /// The extraction `pipeline` make of the team's commands, run by a stand-in for its CLI.
-fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
-    collect_with(pipeline, true)
+fn collect(compose: impl FnOnce(&Options) -> Pipeline) -> anyhow::Result<Value> {
+    collect_with(compose, true)
 }
 
 /// The extraction `pipeline` make of the team's commands, by a stand-in for its CLI, or with the CLI missing.
-fn collect_with(pipeline: Pipeline, installed: bool) -> anyhow::Result<Value> {
+fn collect_with(compose: impl FnOnce(&Options) -> Pipeline, installed: bool) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     let commands = json!([
         {"id": "version", "label": "shop --version", "command": ["shop", "--version"]},
@@ -67,7 +67,7 @@ fn collect_with(pipeline: Pipeline, installed: bool) -> anyhow::Result<Value> {
             stderr: String::new(),
         })
     });
-    testing::extract(&cx, |cx| extract(cx, pipeline))
+    testing::extract(&cx, |cx| extract(cx, compose))
 }
 
 fn by_id(extraction: &Value) -> Map<String, Value> {
@@ -81,8 +81,8 @@ fn by_id(extraction: &Value) -> Map<String, Value> {
 
 #[test]
 fn a_teams_conventions_compose_on_the_built_in() {
-    let built_in = collect(defaults()).unwrap();
-    let extended = collect(compose()).unwrap();
+    let built_in = collect(defaults).unwrap();
+    let extended = collect(compose).unwrap();
     let (before, after) = (by_id(&built_in), by_id(&extended));
 
     // The version's output is without its build stamp, and each output shows its lines.
@@ -114,7 +114,7 @@ fn a_teams_conventions_compose_on_the_built_in() {
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     // Before any stage runs: with the CLI missing, running the commands would fail first.
     for installed in [true, false] {
-        let error = collect_with(defaults().after("stamps", [line_count()]), installed)
+        let error = collect_with(|options| defaults(options).after("stamps", [line_count()]), installed)
             .unwrap_err()
             .to_string();
         assert!(
@@ -124,20 +124,20 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
         );
     }
     // Without a missing stage, the missing CLI is the failure.
-    let error = collect_with(defaults(), false).unwrap_err().to_string();
+    let error = collect_with(defaults, false).unwrap_err().to_string();
     assert!(!error.contains("a stage after"), "{error}");
 }
 
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
-    let composition = || {
-        defaults()
+    let composition = |options: &Options| {
+        defaults(options)
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
-    let checked = format!("{:#}", composition().check().unwrap_err());
-    let error = format!("{:#}", collect_with(composition(), false).unwrap_err());
+    let checked = format!("{:#}", composition(&Options::default()).check().unwrap_err());
+    let error = format!("{:#}", collect_with(composition, false).unwrap_err());
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");

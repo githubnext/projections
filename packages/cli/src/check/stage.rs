@@ -41,6 +41,8 @@ pub(super) struct ScenarioChecks {
     /// The finished checks' results, as the stage reports them.
     pub checks: Value,
     pub ran_out: Option<RanOut>,
+    /// Its pages' renderer process crashed, so its checks ran again in fresh pages ([`run_stage`]).
+    pub retried: bool,
 }
 
 /// Runs the host's renderer checks on `scenarios` in a headless browser.
@@ -107,24 +109,25 @@ pub(super) async fn renderer_checks(
         // Opening the stage has its own budget, from after any wait for a launch slot; each scenario then gets its own
         // time ([`Budget`]).
         let deadline = Instant::now() + timeout;
-        let page = browser.open_page(deadline)?;
-        let mut more = Vec::new();
-        let results = served.attach(&mut browser, &page.session, handle.clone(), deadline).and_then(|()| {
-            for _ in 1..pages {
-                let opened = browser.open_page(deadline)?;
-                let session = opened.session.clone();
-                more.push(opened);
-                served.attach(&mut browser, &session, handle.clone(), deadline)?;
-            }
-            let sessions: Vec<&str> = std::iter::once(page.session.as_str())
-                .chain(more.iter().map(|opened| opened.session.as_str()))
-                .collect();
-            run_stage(&mut browser, &sessions, &url, (keys, &options), budget, deadline)
-        });
-        for opened in more {
-            let _ = browser.close_page(opened);
+        let mut stages = Stages {
+            host: &served,
+            handle,
+            url: &url,
+            pages: Vec::new(),
+        };
+        let results = stages
+            .fill(&mut browser, pages, deadline)
+            .and_then(|()| run_stage(&mut browser, &mut stages, (keys, &options), budget));
+        // The browser goes back to the pool with one of its pages, which closes it; a browser left with none is closed.
+        let mut opened = stages.pages.into_iter();
+        let first = opened.next();
+        for page in opened {
+            let _ = browser.close_page(page);
         }
-        browsers.give(browser, page)?;
+        match first {
+            Some(page) => browsers.give(browser, page)?,
+            None => browser.close()?,
+        }
         results
     })
     .await;
@@ -144,41 +147,87 @@ fn check_pages(checks: usize) -> usize {
     if checks == 0 { wanted } else { wanted.min(checks) }
 }
 
-/// Opens the stage at `url` on every page of `sessions` and runs the checks of every scenario in `keys` across them,
-/// each held to its `budget`. A scenario whose budget runs out keeps the checks that finished, and the stages are
-/// opened again for the next one. A scenario that can't run, or a stage that can't be opened again, stops the rest,
-/// keeping the results so far.
+/// The pages a check run's stages are open in, each in a browser context, and so a renderer process, of its own.
+struct Stages<'a> {
+    host: &'a Host,
+    handle: tokio::runtime::Handle,
+    url: &'a str,
+    pages: Vec<browser::Page>,
+}
+
+impl Stages<'_> {
+    /// Opens pages until there are `count`, each with the stage open.
+    fn fill(&mut self, browser: &mut browser::Browser, count: usize, deadline: Instant) -> Result<()> {
+        while self.pages.len() < count {
+            let page = browser.open_page(deadline)?;
+            let session = page.session.clone();
+            self.pages.push(page);
+            self.host.attach(browser, &session, self.handle.clone(), deadline)?;
+            open_stage(browser, &session, self.url, deadline)?;
+        }
+        Ok(())
+    }
+
+    /// Closes every page and opens as many again: new browser contexts, so new renderer processes, which keep nothing
+    /// of the scenarios before (a renderer process that checked large documents can run out of memory laying out
+    /// another, githubnext/projections#1474).
+    fn renew(&mut self, browser: &mut browser::Browser, deadline: Instant) -> Result<()> {
+        let count = self.pages.len();
+        for page in self.pages.drain(..) {
+            let _ = browser.close_page(page);
+        }
+        self.fill(browser, count, deadline)
+    }
+
+    fn sessions(&self) -> Vec<&str> {
+        self.pages.iter().map(|page| page.session.as_str()).collect()
+    }
+
+    /// Whether a page's renderer process crashed ([`Host::crashed`]).
+    fn crashed(&self) -> bool {
+        self.pages.iter().any(|page| self.host.crashed(&page.session))
+    }
+}
+
+/// Runs the checks of every scenario in `keys` across the open `stages`, each held to its `budget`, in fresh stages
+/// ([`Stages::renew`]): a scenario keeps none of the memory the ones before it used, which costs a few percent of a
+/// run. A scenario whose pages' renderer process crashed runs once more in fresh pages, as the crash says nothing about
+/// the renderer. A scenario whose budget runs out keeps the checks that finished. A scenario that can't run, or stages
+/// that can't be opened again, stop the rest, keeping the results so far.
 fn run_stage(
     browser: &mut browser::Browser,
-    sessions: &[&str],
-    url: &str,
+    stages: &mut Stages<'_>,
     (keys, options): (Vec<String>, &Value),
     budget: Budget,
-    deadline: Instant,
 ) -> Result<Checked> {
-    for session in sessions {
-        open_stage(browser, session, url, deadline)?;
-    }
     let mut scenarios = Vec::new();
     let count = keys.len();
+    let stop = |scenarios: Vec<ScenarioChecks>, error: anyhow::Error| -> Result<Checked> {
+        if scenarios.is_empty() {
+            return Err(error);
+        }
+        Ok(Checked {
+            scenarios,
+            stopped: Some(error),
+        })
+    };
     for (index, key) in keys.into_iter().enumerate() {
-        let checked = match run_scenario(browser, sessions, &key, options, budget) {
-            Ok(checked) => checked,
-            Err(error) if scenarios.is_empty() => return Err(error),
-            Err(error) => {
-                return Ok(Checked {
-                    scenarios,
-                    stopped: Some(error),
-                });
+        let mut run = run_scenario(browser, stages, &key, options, budget);
+        let retried = stages.crashed();
+        if retried {
+            if let Err(error) = stages.renew(browser, Instant::now() + CHECKS_TIMEOUT) {
+                return stop(scenarios, error);
             }
+            run = run_scenario(browser, stages, &key, options, budget);
+        }
+        let mut checked = match run {
+            Ok(checked) => checked,
+            Err(error) => return stop(scenarios, error),
         };
-        let reopen = checked.ran_out.is_some() && index + 1 < count;
+        checked.retried = retried;
         scenarios.push(checked);
-        // Its last checks still run in the pages: fresh stages for the next scenario.
-        if reopen
-            && let Err(error) = sessions
-                .iter()
-                .try_for_each(|session| open_stage(browser, session, url, Instant::now() + CHECKS_TIMEOUT))
+        if index + 1 < count
+            && let Err(error) = stages.renew(browser, Instant::now() + CHECKS_TIMEOUT)
         {
             return Ok(Checked {
                 scenarios,
@@ -188,6 +237,11 @@ fn run_stage(
     }
     Ok(Checked { scenarios, stopped: None })
 }
+
+/// Test builds only: crash the first check page's renderer process once the next scenario's checks have started, as
+/// a renderer process that runs out of memory does. The shipped binary has no way to.
+#[cfg(test)]
+static CRASH_NEXT_RUN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Opens (or opens again) the stage at `url` on `session`, and waits until it is ready.
 fn open_stage(browser: &mut browser::Browser, session: &str, url: &str, deadline: Instant) -> Result<()> {
@@ -202,8 +256,9 @@ fn open_stage(browser: &mut browser::Browser, session: &str, url: &str, deadline
 /// `part`), reading their progress (`window.projectionsStage.checkProgress()`) until they all finish or the `budget`,
 /// measured from their first renders once they have finished, runs out. The parts' results, taken in turn, are the
 /// checks' in order ([`merged`]).
-fn run_scenario(browser: &mut browser::Browser, sessions: &[&str], key: &str, options: &Value, budget: Budget) -> Result<ScenarioChecks> {
+fn run_scenario(browser: &mut browser::Browser, stages: &Stages<'_>, key: &str, options: &Value, budget: Budget) -> Result<ScenarioChecks> {
     let started = Instant::now();
+    let sessions = stages.sessions();
     let count = sessions.len();
     let mut part_started = Vec::with_capacity(count);
     for (index, session) in sessions.iter().enumerate() {
@@ -219,13 +274,28 @@ fn run_scenario(browser: &mut browser::Browser, sessions: &[&str], key: &str, op
             &format!("window.projectionsStage.startChecks({}, {})", serde_json::to_string(key)?, part),
         )?;
     }
-    let mut read = |index: usize, by: Instant| match evaluate(
+    #[cfg(test)]
+    if CRASH_NEXT_RUN.swap(false, std::sync::atomic::Ordering::SeqCst) {
+        // `Page.crash` never answers: the page is gone.
+        let _ = browser.call("Page.crash", json!({}), Some(sessions[0]), Instant::now() + Duration::from_secs(1));
+    }
+    // A page whose renderer process crashed never answers again: a read of it stops as soon as the crash is known, and
+    // its scenario with it, rather than waiting out the read or the budget.
+    let crashed = |session: &str| {
+        stages
+            .host
+            .crashed(session)
+            .then(|| "A check page's renderer process crashed".to_owned())
+    };
+    let mut read = |index: usize, by: Instant| match evaluate_until(
         browser,
         sessions[index],
         by,
         "JSON.stringify(window.projectionsStage.checkProgress())",
+        &|| crashed(sessions[index]),
     ) {
         Ok(read) => Ok(Some(serde_json::from_str(read.as_str().unwrap_or("{}"))?)),
+        Err(error) if crashed(sessions[index]).is_some() => Err(error),
         // A page too busy to answer in time is still running its checks. Anything else (a cancellation, a browser that
         // went away) ends the run.
         Err(_) if Instant::now() >= by => Ok(None),
@@ -242,6 +312,7 @@ fn run_scenario(browser: &mut browser::Browser, sessions: &[&str], key: &str, op
         key: key.to_owned(),
         checks: Value::Array(checks),
         ran_out,
+        retried: false,
     })
 }
 
@@ -384,11 +455,23 @@ fn measured(parts: &[Value]) -> Option<Measured> {
 }
 
 fn evaluate(browser: &mut browser::Browser, session: &str, deadline: Instant, expression: &str) -> Result<Value> {
-    let result = browser.call(
+    evaluate_until(browser, session, deadline, expression, &|| None)
+}
+
+/// [`evaluate`], which stops waiting with the reason `stop` gives, once it gives one ([`browser::Browser::call_until`]).
+fn evaluate_until(
+    browser: &mut browser::Browser,
+    session: &str,
+    deadline: Instant,
+    expression: &str,
+    stop: &dyn Fn() -> Option<String>,
+) -> Result<Value> {
+    let result = browser.call_until(
         "Runtime.evaluate",
         json!({"expression": expression, "awaitPromise": true, "returnByValue": true}),
         Some(session),
         deadline,
+        stop,
     )?;
     if let Some(exception) = result.get("exceptionDetails") {
         bail!(
@@ -427,139 +510,4 @@ fn wait_for_stage(browser: &mut browser::Browser, session: &str, deadline: Insta
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn part(finished: &[&str], done: bool) -> Value {
-        json!({"finished": finished.iter().map(|id| json!({"id": id})).collect::<Vec<_>>(), "done": done})
-    }
-
-    fn ids(checks: &[Value]) -> Vec<&str> {
-        checks.iter().filter_map(|check| check["id"].as_str()).collect()
-    }
-
-    #[test]
-    fn parts_merge_into_the_order_one_page_runs_the_checks() {
-        // Five checks over three pages: a, d on the first; b, e on the second; c on the third.
-        let parts = [part(&["a", "d"], true), part(&["b", "e"], true), part(&["c"], true)];
-        let (checks, _) = merged(&parts);
-        assert_eq!(ids(&checks), ["a", "b", "c", "d", "e"]);
-    }
-
-    #[test]
-    fn a_run_cut_short_keeps_the_checks_before_the_first_unfinished_one() {
-        // The second page is still on its second check (e): f, after it on the third page, finished but isn't kept.
-        let parts = [part(&["a", "d"], false), part(&["b"], false), part(&["c", "f"], false)];
-        let (checks, first) = merged(&parts);
-        assert_eq!(ids(&checks), ["a", "b", "c", "d"]);
-        assert_eq!(first, (1, 1));
-    }
-
-    /// A part's progress: its finished checks, each with when it started and ended (seconds from the part's start), and
-    /// the one running since when.
-    fn progress(finished: &[(&str, f64, f64)], running: Option<(&str, f64)>, done: bool) -> Value {
-        let ms = |seconds: f64| (seconds * 1000.0).round() as u64;
-        json!({
-            "checks": 2,
-            "firstRenderMs": 100,
-            "finished": finished.iter().map(|(id, ..)| json!({"id": id, "title": id})).collect::<Vec<_>>(),
-            "times": finished.iter().map(|(_, start, end)| json!({"startMs": ms(*start), "endMs": ms(*end)})).collect::<Vec<_>>(),
-            "running": running.map(|(id, since)| json!({"id": id, "title": id, "elapsedMs": 0, "startMs": ms(since)})),
-            "done": done,
-        })
-    }
-
-    /// A page's answer to a progress read at a time on a clock it may move, by its part: its progress, or none.
-    type FakePage<'a> = dyn FnMut(&std::cell::Cell<Instant>, usize, Instant) -> Option<Value> + 'a;
-
-    /// Polls `parts` parts against a 10 s budget on a clock that each `wait` moves on a poll, with `read` given the clock.
-    fn poll(parts: usize, read: &mut FakePage<'_>) -> (Vec<Value>, Option<RanOut>) {
-        use std::cell::Cell;
-        let started = Instant::now();
-        let now = Cell::new(started);
-        let part_started = vec![started; parts];
-        let mut wait = || now.set(now.get() + PROGRESS_POLL);
-        let mut read = |index: usize, by: Instant| Ok(if now.get() >= by { None } else { read(&now, index, by) });
-        poll_parts(
-            Budget::Given(Duration::from_secs(10)),
-            (started, &part_started),
-            &|| now.get(),
-            &mut wait,
-            &mut read,
-        )
-        .unwrap()
-    }
-
-    fn elapsed(now: &std::cell::Cell<Instant>, started: Instant) -> f64 {
-        now.get().duration_since(started).as_secs_f64()
-    }
-
-    #[test]
-    fn a_page_that_stops_answering_doesnt_keep_the_others_finished_checks_from_counting() {
-        let started = Instant::now();
-        // Three pages, a d on the first, b e on the second, c on the third. The first finishes a and, from 2 s, stops
-        // answering, so each read of it takes all the time it is given; the second finishes b at 5 s and e at 6 s.
-        let (checks, ran_out) = poll(3, &mut |now, index, by| {
-            let at = elapsed(now, started);
-            match index {
-                0 if at >= 2.0 => {
-                    now.set(by);
-                    None
-                }
-                0 => Some(progress(&[("a", 0.1, 1.0)], Some(("d", 1.0)), false)),
-                1 if at >= 6.0 => Some(progress(&[("b", 0.1, 5.0), ("e", 5.0, 6.0)], Some(("f", 6.0)), false)),
-                1 if at >= 5.0 => Some(progress(&[("b", 0.1, 5.0)], Some(("e", 5.0)), false)),
-                1 => Some(progress(&[], Some(("b", 0.1)), false)),
-                _ => Some(progress(&[("c", 0.1, 1.0)], None, true)),
-            }
-        });
-        // Without a last read of the second page, its progress from before 2 s stands: b still running, and failed.
-        assert_eq!(ids(&checks), ["a", "b", "c"]);
-        assert_eq!(ran_out.unwrap().running.map(|(id, ..)| id).as_deref(), Some("d"));
-    }
-
-    #[test]
-    fn a_check_that_ends_after_the_budget_was_running_when_it_ran_out() {
-        let started = Instant::now();
-        // Two pages, a c on the first, b on the second. The first stops answering at 2 s with a running, and answers
-        // again at 10.5 s, a having ended at 10.3 s, after the 10 s budget.
-        let (checks, ran_out) = poll(2, &mut |now, index, by| {
-            let at = elapsed(now, started);
-            match index {
-                0 if at >= 2.0 && by > started + Duration::from_secs_f64(10.5) => {
-                    now.set(started + Duration::from_secs_f64(10.5));
-                    Some(progress(&[("a", 0.1, 10.3)], Some(("c", 10.3)), false))
-                }
-                0 if at >= 2.0 => {
-                    now.set(by);
-                    None
-                }
-                0 => Some(progress(&[], Some(("a", 0.1)), false)),
-                _ => Some(progress(&[("b", 0.1, 1.0)], None, true)),
-            }
-        });
-        assert_eq!(ids(&checks), Vec::<&str>::new());
-        let (id, _, ran) = ran_out.unwrap().running.unwrap();
-        assert_eq!((id.as_str(), ran), ("a", Duration::from_millis(9_900)));
-    }
-
-    #[test]
-    fn parts_measure_their_checks_together_and_the_slowest_first_render() {
-        let parts = [
-            json!({"checks": 19, "firstRenderMs": 400}),
-            json!({"checks": 19, "firstRenderMs": 650}),
-            json!({"checks": 18, "firstRenderMs": 500}),
-        ];
-        assert_eq!(
-            measured(&parts),
-            Some(Measured {
-                checks: 56,
-                first_render: Duration::from_millis(650)
-            })
-        );
-        assert_eq!(
-            measured(&parts[..2].iter().cloned().chain([json!({"checks": 18})]).collect::<Vec<_>>()),
-            None
-        );
-    }
-}
+mod tests;

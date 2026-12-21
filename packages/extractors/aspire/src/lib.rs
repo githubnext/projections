@@ -7,9 +7,11 @@
 //! `.WithReference(x)` and `.WaitFor(x)` a relationship, and each AppHost a boundary around its resources. See `model`
 //! for how far the source is evaluated.
 //!
-//! The built-in is [`defaults`], a composition of named stages over an [`AppModel`]: [`STAGE_HOSTS`] finds the
-//! AppHosts and what they read, [`STAGE_EVALUATE`] evaluates their source with [`AppModel::kinds`], and [`STAGE_GRAPH`]
-//! draws them. A team's conventions are stages of its own: the methods of its own integration packages are kinds it
+//! The built-in is [`defaults`], a composition of named stages over an [`AppModel`], each made by its factory:
+//! [`hosts`] ([`STAGE_HOSTS`]) finds the AppHosts among the files [`Options`] select and what they read, [`evaluate`]
+//! ([`STAGE_EVALUATE`]) evaluates their source with [`AppModel::kinds`], and [`graph`] ([`STAGE_GRAPH`]) draws them.
+//! The definition's inputs are read once, into [`Options`], and a stage gets its part when it's made. A team's
+//! conventions are stages of its own: the methods of its own integration packages are kinds it
 //! defines before [`STAGE_EVALUATE`], and a stage after it changes the resources read. [`main`] runs a composition as an
 //! extractor.
 
@@ -19,16 +21,18 @@ mod kinds;
 mod lexer;
 mod model;
 mod msbuild;
+mod options;
 mod parse;
 mod pipeline;
 mod scope;
 
 pub use kinds::Kinds;
 pub use model::{AppHost, Edge, Resource, Unresolved};
-pub use pipeline::{AppModels, Pipeline, STAGE_EVALUATE, STAGE_GRAPH, STAGE_HOSTS, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{AppModels, Pipeline, STAGE_EVALUATE, STAGE_GRAPH, STAGE_HOSTS, Stage, defaults, evaluate, graph, hosts};
 pub use scope::scope;
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use constants::Constants;
 use projections_extractor_sdk::{Context, basename, globs, parent};
 use serde_json::{Value, json};
@@ -79,19 +83,14 @@ impl<'c> AppModel<'c> {
         }
     }
 
-    /// [`STAGE_HOSTS`]: reads `inputs.include`, `inputs.exclude` and `inputs.includeTests`, finds the AppHosts among the
-    /// C# files they select (skipping test projects unless `includeTests`), and reads each one's project, the
-    /// constants its names may be, and its helper files.
-    pub fn find_hosts(&mut self) -> Result<()> {
+    /// [`STAGE_HOSTS`]: finds the AppHosts among the C# files `include` selects but `exclude` doesn't (skipping test
+    /// projects unless `tests`), as [`Options`] give them, and reads each one's project, the constants its names may
+    /// be, and its helper files.
+    pub fn find_hosts(&mut self, include: &[String], exclude: &[String], tests: bool) -> Result<()> {
         let cx = self.cx;
-        let inputs = &cx.definition()["inputs"];
-        let include = globs(inputs.get("include").filter(|value| !value.is_null()), "inputs.include")?;
-        let mut exclude = globs(inputs.get("exclude").filter(|value| !value.is_null()), "inputs.exclude")?;
+        let include = globs(Some(&json!(include)), "inputs.include")?;
+        let mut exclude = globs(Some(&json!(exclude)), "inputs.exclude")?;
         exclude.extend(globs(Some(&json!(DEFAULT_EXCLUDES)), "default excludes")?);
-        let tests = match inputs.get("includeTests") {
-            None | Some(Value::Null) => false,
-            Some(value) => value.as_bool().context("inputs.includeTests must be a boolean")?,
-        };
         let files = cx.files()?;
         let excluded = |file: &str| exclude.iter().any(|glob| glob.is_match(file));
         let sources: Vec<&str> = files
@@ -197,8 +196,10 @@ impl<'c> AppModel<'c> {
     }
 }
 
-/// The extraction `pipeline` build from the revision `cx` examines.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` builds from the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first.
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut model = AppModel::new(cx);
     for stage in &pipeline.0 {
@@ -207,10 +208,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(model.extraction)
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// The other C# files of an AppHost's project (none for a file-based AppHost, which is one file), whose helper methods

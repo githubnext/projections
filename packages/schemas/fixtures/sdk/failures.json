@@ -1,0 +1,853 @@
+{
+  "version": 0,
+  "description": "The failures family of the extractor SDK conformance suite: an extractor, reading a request the runner writes, that reports its `warnings` and then ends: with an error raised as its language raises one (`raise`: its message, then the message of the error it wraps or was caused by, and so on), or with the failure it says (`fail`: a summary and a first error, as the protocol family's). Every error is a failure report on stdout, never a line of stderr the runner must pick, and the extractor exits with status 1 having written the whole error to stderr, the run's log a shared summary points to. Its summary is only words the SDK or the author chose (.decisions/0034-failure-summaries-are-the-sdks-words.md): `fail`'s summary; a tool's failure in the SDK's own words; else the shared `extractorFailed`, which `summaryOfType` holds, followed by no more than ` with ` and the error's type, never a message, which `secrets` lists; a raised error's messages are all on stderr. A case with `summaries` `messages` opts into the SDK's public option that shares the error's messages instead (Rust's `Summaries::Messages`, and its equivalent in each SDK): its summary is the messages, outermost first and joined with `: `, but a failed tool still says only the SDK's words. A driver answers with that report, the exit status and what the extractor wrote to stderr (`{exit, report, stderr}`). The expected value is that report and status, its summary aside where the case says how it starts. A case's `maxOutputBytes` is its definition's `execution.maxOutputBytes`, which an SDK's tool runner bounds a tool's stdout by. A case that runs `tools` holds every SDK to the contract's rule that a shared summary never repeats what a failed tool was given or wrote (docs/contracts/extractors.md#failures-and-warnings), and to never parsing a command line (.decisions/0033-no-shell-string-parsing.md). Each tool is a program the runner writes, `{tool}` in its `command` (an argument list) or `shell` (a command line `sh` runs, or with `list`, the one element of an argument list a shell runs, where the language has that form), that writes `prints` to stdout, when it has it, and `writes` to stderr and exits with `exit`, or sends itself `signal` (a POSIX signal's name without `SIG`, as every tool case runs only where there's a POSIX shell); with `runner`, the SDK's own tool runner runs it, where it has one, given its `purpose` when it has one (what the extractor was doing, in its author's words, which the summary leads with, as `{purpose} failed: `, in either mode, said on one line with its whitespace runs made single spaces, and none when it is blank). Its error, as the SDK's language raises a failed program's, goes through each of `wrap` in turn: `cause` (an error with these words, caused by it), `repeat` (an error whose message is these words, `: ` and its message, caused by it), `same` (an error whose message is exactly its message, caused by it), `dashed` (an error whose message is these words, ` - ` and its message, caused by it), `embed` (these words with its message in parentheses, caused by it), `quote` (these words, `: ` and the first 60 characters of what it wrote to stderr as the language holds that, caused by it), `stage` (a stage of the SDK's pipeline with this name, which raises it) and `aggregate` (the language's error holding several, whose message holds each one's: `padding` errors that say nothing, then each tool's error, which the first wrap takes together). The report must be a failure with exit status 1 holding none of `secrets`, whatever words the SDK chose instead; with `named` its summary names the first tool's program (its file name), which only an SDK's own tool runner knows, and with `unnamed` it never does, since a command line is never parsed for one; with `ended` the summary says how the first tool ended in these words, every SDK's (`exited with exit code 3`, `was stopped by SIGKILL`, the signal as the platform names it); with `endsWithTool` the summary ends with the SDK's words for the first tool, starting where it names the tool's program; each tool leaves a file beside it when it runs, and a case whose tools didn't all run fails.",
+  "cases": [
+    {
+      "id": "an-error",
+      "raise": [
+        "The schema has no tables"
+      ],
+      "expected": {
+        "exit": 1,
+        "report": {
+          "protocolVersion": 0,
+          "failure": {}
+        }
+      },
+      "secrets": [
+        "The schema has no tables"
+      ],
+      "summaryOfType": "The extractor failed"
+    },
+    {
+      "id": "an-error-and-its-cause",
+      "raise": [
+        "Cannot read the schema",
+        "the file is empty"
+      ],
+      "expected": {
+        "exit": 1,
+        "report": {
+          "protocolVersion": 0,
+          "failure": {}
+        }
+      },
+      "secrets": [
+        "Cannot read the schema",
+        "the file is empty"
+      ],
+      "summaryOfType": "The extractor failed"
+    },
+    {
+      "id": "an-error-in-three-layers",
+      "raise": [
+        "The extraction failed",
+        "Cannot read the schema",
+        "the file is empty"
+      ],
+      "expected": {
+        "exit": 1,
+        "report": {
+          "protocolVersion": 0,
+          "failure": {}
+        }
+      },
+      "secrets": [
+        "The extraction failed",
+        "Cannot read the schema",
+        "the file is empty"
+      ],
+      "summaryOfType": "The extractor failed"
+    },
+    {
+      "id": "an-error-that-says-nothing",
+      "raise": [
+        ""
+      ],
+      "expected": {
+        "exit": 1,
+        "report": {
+          "protocolVersion": 0,
+          "failure": {}
+        }
+      },
+      "summaryOfType": "The extractor failed"
+    },
+    {
+      "id": "the-warnings-before-an-error",
+      "warnings": [
+        "Slow to read"
+      ],
+      "raise": [
+        "Broken"
+      ],
+      "expected": {
+        "exit": 1,
+        "report": {
+          "protocolVersion": 0,
+          "failure": {},
+          "warnings": [
+            {
+              "message": "Slow to read"
+            }
+          ]
+        }
+      },
+      "secrets": [
+        "Broken"
+      ],
+      "summaryOfType": "The extractor failed"
+    },
+    {
+      "id": "an-error-and-its-cause-with-messages-shared",
+      "summaries": "messages",
+      "raise": [
+        "Cannot read the schema",
+        "the file is empty"
+      ],
+      "expected": {
+        "exit": 1,
+        "report": {
+          "protocolVersion": 0,
+          "failure": {
+            "summary": "Cannot read the schema: the file is empty"
+          }
+        }
+      }
+    },
+    {
+      "id": "a-failed-tool-with-messages-shared",
+      "summaries": "messages",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-shared-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-shared-written",
+          "exit": 3
+        }
+      ],
+      "wrap": [
+        {
+          "cause": "Cannot fetch the packages"
+        }
+      ],
+      "secrets": [
+        "s3cr3t-shared-argument",
+        "s3cr3t-shared-written"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "summaryStartsWith": "Cannot fetch the packages: ",
+      "ended": "exited with exit code 3"
+    },
+    {
+      "id": "a-message-that-repeats-a-failed-tool-whole-with-messages-shared",
+      "summaries": "messages",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-whole-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-whole-written",
+          "exit": 3,
+          "runner": true
+        }
+      ],
+      "wrap": [
+        {
+          "same": true
+        },
+        {
+          "cause": "Building failed"
+        }
+      ],
+      "named": true,
+      "endsWithTool": true,
+      "summaryStartsWith": "Building failed: ",
+      "secrets": [
+        "s3cr3t-whole-argument",
+        "s3cr3t-whole-written"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "ended": "exited with exit code 3"
+    },
+    {
+      "id": "a-message-that-repeats-a-failed-tool-after-its-own-words-with-messages-shared",
+      "summaries": "messages",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-dashed-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-dashed-written",
+          "exit": 3,
+          "runner": true
+        }
+      ],
+      "wrap": [
+        {
+          "dashed": "Building failed"
+        }
+      ],
+      "named": true,
+      "endsWithTool": true,
+      "ended": "exited with exit code 3",
+      "summaryStartsWith": "Building failed: ",
+      "secrets": [
+        "s3cr3t-dashed-argument",
+        "s3cr3t-dashed-written"
+      ],
+      "expected": {
+        "exit": 1
+      }
+    },
+    {
+      "id": "a-message-that-embeds-a-failed-tool-the-sdk-ran-with-messages-shared",
+      "summaries": "messages",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-embedded-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-embedded-written",
+          "exit": 3,
+          "runner": true
+        }
+      ],
+      "wrap": [
+        {
+          "embed": "Building failed"
+        }
+      ],
+      "named": true,
+      "endsWithTool": true,
+      "ended": "exited with exit code 3",
+      "summaryStartsWith": "Building failed: ",
+      "secrets": [
+        "s3cr3t-embedded-argument",
+        "s3cr3t-embedded-written"
+      ],
+      "expected": {
+        "exit": 1
+      }
+    },
+    {
+      "id": "a-failure-the-extractor-said",
+      "fail": [
+        "Nothing to read"
+      ],
+      "expected": {
+        "exit": 1,
+        "report": {
+          "protocolVersion": 0,
+          "failure": {
+            "summary": "Nothing to read"
+          }
+        }
+      }
+    },
+    {
+      "id": "a-failure-the-extractor-said-after-warnings",
+      "warnings": [
+        "Slow to read"
+      ],
+      "fail": [
+        "The build failed with 2 errors",
+        {
+          "message": "The name 'Strings' does not exist",
+          "path": "src/App.cs",
+          "line": 12,
+          "code": "CS0103"
+        }
+      ],
+      "expected": {
+        "exit": 1,
+        "report": {
+          "protocolVersion": 0,
+          "failure": {
+            "summary": "The build failed with 2 errors",
+            "first": {
+              "message": "The name 'Strings' does not exist",
+              "path": "src/App.cs",
+              "line": 12,
+              "code": "CS0103"
+            }
+          },
+          "warnings": [
+            {
+              "message": "Slow to read"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a-failed-tool",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-written",
+          "exit": 3
+        }
+      ],
+      "secrets": [
+        "s3cr3t-argument",
+        "s3cr3t-written"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "ended": "exited with exit code 3"
+    },
+    {
+      "id": "a-failed-tool-the-sdk-ran-is-named",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-runner-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-runner-written",
+          "exit": 3,
+          "runner": true
+        }
+      ],
+      "named": true,
+      "secrets": [
+        "s3cr3t-runner-argument",
+        "s3cr3t-runner-written"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "ended": "exited with exit code 3"
+    },
+    {
+      "id": "a-failed-tool-the-sdk-ran-leads-with-its-purpose",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-purpose-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-purpose-written",
+          "exit": 3,
+          "runner": true,
+          "purpose": "Reading\n  the   widgets"
+        }
+      ],
+      "named": true,
+      "summaryStartsWith": "Reading the widgets failed: ",
+      "secrets": [
+        "s3cr3t-purpose-argument",
+        "s3cr3t-purpose-written"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "ended": "exited with exit code 3"
+    },
+    {
+      "id": "a-failed-tool-with-a-purpose-and-messages-shared",
+      "summaries": "messages",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-purposed-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-purposed-written",
+          "exit": 3,
+          "runner": true,
+          "purpose": "Fetching the packages"
+        }
+      ],
+      "wrap": [
+        {
+          "cause": "Cannot fetch the packages"
+        }
+      ],
+      "summaryStartsWith": "Fetching the packages failed: Cannot fetch the packages: ",
+      "secrets": [
+        "s3cr3t-purposed-argument",
+        "s3cr3t-purposed-written"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "ended": "exited with exit code 3"
+    },
+    {
+      "id": "a-blank-purpose-is-none",
+      "summaries": "messages",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-blank-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-blank-written",
+          "exit": 3,
+          "runner": true,
+          "purpose": " \n\t "
+        }
+      ],
+      "wrap": [
+        {
+          "cause": "Cannot fetch the packages"
+        }
+      ],
+      "summaryStartsWith": "Cannot fetch the packages: ",
+      "secrets": [
+        "s3cr3t-blank-argument",
+        "s3cr3t-blank-written"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "ended": "exited with exit code 3"
+    },
+    {
+      "id": "a-tool-the-sdk-ran-that-wrote-too-much",
+      "maxOutputBytes": 1,
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-over-argument"
+          ],
+          "prints": "ab",
+          "writes": "Authorization: Bearer s3cr3t-over-written",
+          "exit": 3,
+          "runner": true
+        }
+      ],
+      "wrap": [
+        {
+          "cause": "Token s3cr3t-over-wrapper failed"
+        }
+      ],
+      "secrets": [
+        "s3cr3t-over-argument",
+        "s3cr3t-over-written",
+        "s3cr3t-over-wrapper"
+      ],
+      "expected": {
+        "exit": 1
+      }
+    },
+    {
+      "id": "a-tool-over-its-run-s-own-stdout-cap",
+      "maxOutputBytes": 1000,
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-cap-argument"
+          ],
+          "prints": "ab",
+          "writes": "Authorization: Bearer s3cr3t-cap-written",
+          "exit": 0,
+          "runner": true,
+          "maxStdout": 1
+        }
+      ],
+      "secrets": [
+        "s3cr3t-cap-argument",
+        "s3cr3t-cap-written"
+      ],
+      "summaryIncludes": [
+        "wrote 2 bytes (2 bytes) to stdout, more than the command's limit of 1 bytes (1 bytes), which its ",
+        "to at least 2 (it may be up to the extraction's limit of 1000 bytes"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "summaryExcludes": [
+        "execution.maxOutputBytes"
+      ]
+    },
+    {
+      "id": "a-tool-over-its-run-s-own-stdout-cap-and-the-extraction-s",
+      "maxOutputBytes": 2,
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-both-argument"
+          ],
+          "prints": "abc",
+          "writes": "Authorization: Bearer s3cr3t-both-written",
+          "exit": 0,
+          "runner": true,
+          "maxStdout": 1
+        }
+      ],
+      "secrets": [
+        "s3cr3t-both-argument",
+        "s3cr3t-both-written"
+      ],
+      "summaryIncludes": [
+        "wrote 3 bytes (3 bytes) to stdout, more than the command's limit of 1 bytes (1 bytes), which its ",
+        "and execution.maxOutputBytes to at least 3 (execution.maxOutputBytes may be up to 134217728, 128 MiB)"
+      ],
+      "expected": {
+        "exit": 1
+      }
+    },
+    {
+      "id": "a-tool-the-sdk-ran-that-a-signal-stopped",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-killed-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-killed-written",
+          "signal": "KILL",
+          "runner": true
+        }
+      ],
+      "named": true,
+      "secrets": [
+        "s3cr3t-killed-argument",
+        "s3cr3t-killed-written"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "ended": "was stopped by SIGKILL"
+    },
+    {
+      "id": "a-failed-tool-as-a-cause",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-written",
+          "exit": 3
+        }
+      ],
+      "wrap": [
+        {
+          "cause": "Cannot fetch"
+        }
+      ],
+      "secrets": [
+        "s3cr3t-argument",
+        "s3cr3t-written"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "ended": "exited with exit code 3"
+    },
+    {
+      "id": "a-message-that-repeats-a-failed-tool",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-written",
+          "exit": 3
+        }
+      ],
+      "wrap": [
+        {
+          "repeat": "Cannot fetch"
+        }
+      ],
+      "secrets": [
+        "s3cr3t-argument",
+        "s3cr3t-written"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "ended": "exited with exit code 3"
+    },
+    {
+      "id": "a-message-that-embeds-a-failed-tool",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-written",
+          "exit": 3
+        }
+      ],
+      "wrap": [
+        {
+          "embed": "Cannot fetch"
+        }
+      ],
+      "secrets": [
+        "s3cr3t-argument",
+        "s3cr3t-written"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "ended": "exited with exit code 3"
+    },
+    {
+      "id": "a-message-that-quotes-part-of-what-a-failed-tool-wrote",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-argument"
+          ],
+          "writes": "Authorization:\tBearer s3cr3t-quoted-part xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "exit": 3
+        }
+      ],
+      "wrap": [
+        {
+          "quote": "Cannot fetch"
+        }
+      ],
+      "secrets": [
+        "s3cr3t-argument",
+        "s3cr3t-quoted-part"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "ended": "exited with exit code 3"
+    },
+    {
+      "id": "a-failed-tool-in-a-stage",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-written",
+          "exit": 3
+        }
+      ],
+      "wrap": [
+        {
+          "stage": "fetch"
+        },
+        {
+          "repeat": "Cannot extract"
+        }
+      ],
+      "secrets": [
+        "s3cr3t-argument",
+        "s3cr3t-written"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "ended": "exited with exit code 3"
+    },
+    {
+      "id": "failed-tools-held-together",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-written",
+          "exit": 3
+        },
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-second"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-second-written",
+          "exit": 4
+        }
+      ],
+      "wrap": [
+        {
+          "aggregate": {
+            "padding": 0
+          }
+        },
+        {
+          "repeat": "Cannot fetch"
+        }
+      ],
+      "secrets": [
+        "s3cr3t-argument",
+        "s3cr3t-written",
+        "s3cr3t-second",
+        "s3cr3t-second-written"
+      ],
+      "expected": {
+        "exit": 1
+      }
+    },
+    {
+      "id": "failed-tools-whose-output-overlaps",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-argument"
+          ],
+          "writes": "error",
+          "exit": 3
+        },
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-argument"
+          ],
+          "writes": "error: Authorization: Bearer s3cr3t-overlap",
+          "exit": 4
+        }
+      ],
+      "wrap": [
+        {
+          "aggregate": {
+            "padding": 0
+          }
+        },
+        {
+          "repeat": "Cannot fetch"
+        }
+      ],
+      "secrets": [
+        "s3cr3t-argument",
+        "s3cr3t-overlap"
+      ],
+      "expected": {
+        "exit": 1
+      }
+    },
+    {
+      "id": "a-failed-tool-past-many-errors",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-written",
+          "exit": 3
+        }
+      ],
+      "wrap": [
+        {
+          "aggregate": {
+            "padding": 300
+          }
+        },
+        {
+          "repeat": "Cannot fetch"
+        }
+      ],
+      "secrets": [
+        "s3cr3t-argument",
+        "s3cr3t-written"
+      ],
+      "expected": {
+        "exit": 1
+      }
+    },
+    {
+      "id": "a-quote-of-a-failed-tool-past-many-errors",
+      "tools": [
+        {
+          "command": [
+            "{tool}",
+            "--token=s3cr3t-argument"
+          ],
+          "writes": "Authorization: Bearer s3cr3t-written",
+          "exit": 3
+        }
+      ],
+      "wrap": [
+        {
+          "aggregate": {
+            "padding": 300
+          }
+        },
+        {
+          "quote": "Cannot fetch"
+        }
+      ],
+      "secrets": [
+        "s3cr3t-written"
+      ],
+      "expected": {
+        "exit": 1
+      }
+    },
+    {
+      "id": "a-command-line-is-never-parsed",
+      "tools": [
+        {
+          "shell": "TOKEN=s3cr3t-line {tool} --token=s3cr3t-line-argument",
+          "writes": "Authorization: Bearer s3cr3t-line-written",
+          "exit": 3
+        }
+      ],
+      "wrap": [
+        {
+          "repeat": "Cannot fetch"
+        }
+      ],
+      "unnamed": true,
+      "secrets": [
+        "s3cr3t-line",
+        "s3cr3t-line-argument",
+        "s3cr3t-line-written"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "ended": "exited with exit code 3"
+    },
+    {
+      "id": "a-command-line-given-as-a-list-is-never-parsed",
+      "tools": [
+        {
+          "shell": "{tool} s3cr3t-listed-argument",
+          "list": true,
+          "writes": "Authorization: Bearer s3cr3t-listed-written",
+          "exit": 3
+        }
+      ],
+      "wrap": [
+        {
+          "repeat": "Cannot fetch"
+        }
+      ],
+      "unnamed": true,
+      "secrets": [
+        "s3cr3t-listed-argument",
+        "s3cr3t-listed-written"
+      ],
+      "expected": {
+        "exit": 1
+      },
+      "ended": "exited with exit code 3"
+    }
+  ]
+}

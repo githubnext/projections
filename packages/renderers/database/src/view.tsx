@@ -15,6 +15,7 @@ import {
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
+import {ownViewChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {accepts} from './accepts.js'
 import {createDatabaseTransition} from './transition.js'
 import {createDatabaseDiff} from './diff.js'
@@ -198,6 +199,8 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
     <div
       className="database-view pk-stage"
       ref={view}
+      // The schema moves its own tables across a view change (`useFrameMorph`), not the page's glide.
+      {...ownViewChange}
       data-projections-scroll="database"
       data-layout={frame.mode}
       data-zoom={zoom}

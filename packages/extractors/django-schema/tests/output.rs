@@ -7,7 +7,7 @@
 //! test says so and checks nothing. The Django and Python versions in the metadata are written as `<django>` and
 //! `<python>`, and the scratch project and the interpreter as `<root>` and `<python-path>`.
 
-use projections_extractor_django_models::{Read, read};
+use projections_extractor_django_models::{Read, options, read};
 use projections_extractor_django_schema::collect;
 use projections_extractor_sdk::{Context, repository_files, testing};
 use serde_json::{Value, json};
@@ -243,7 +243,8 @@ impl Suite {
     fn facts(&self, root: &Path, mut inputs: Value) {
         inputs["python"] = json!(self.python);
         let root = root.canonicalize().unwrap();
-        let Read::Facts(mut facts) = read(&self.context(&root, inputs, true)).unwrap() else {
+        let cx = self.context(&root, inputs, true);
+        let Read::Facts(mut facts) = read(&cx, &options(cx.definition()).unwrap()).unwrap() else {
             panic!("{} has no facts", root.display());
         };
         facts["django"] = json!("<django>");

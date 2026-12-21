@@ -44,10 +44,6 @@ public sealed partial class Request
     [JsonIgnore]
     public bool Trusted => Capabilities.Trusted;
 
-    /// <summary>The upstream built-in extractions the definition names, by name; empty when it names none.</summary>
-    [JsonIgnore]
-    public IReadOnlyDictionary<string, Extraction> UpstreamExtractions => Upstream ?? [];
-
     /// <summary>
     /// <paramref name="project"/>'s directory under <paramref name="directory"/>, joined as the other SDKs join it: with
     /// the platform's separator, unless <paramref name="directory"/> ends with one.

@@ -3,8 +3,11 @@
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {AsyncLocalStorage} from 'node:async_hooks'
-import {lstatSync, readFileSync, readdirSync, writeSync} from 'node:fs'
-import {execFileSync} from 'node:child_process'
+import {inspect} from 'node:util'
+import {isNativeError} from 'node:util/types'
+import {constants, tmpdir} from 'node:os'
+import {closeSync, fstatSync, lstatSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, writeSync} from 'node:fs'
+import {execFileSync, spawnSync} from 'node:child_process'
 import {join, sep} from 'node:path'
 import {isatty} from 'node:tty'
 // src/extractor/constants/contract.generated.ts
@@ -18,8 +21,14 @@ const MAX_WARNINGS = 20
 const MAX_BASIS_PARTS = 16
 /** The longest value of one basis part, in UTF-8 bytes. */
 const MAX_BASIS_PART_BYTES = 256
+/** What a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write. */
+const DEFAULT_STDOUT = 67108864
+/** The most a tool may write to stdout: the Engine's extraction limit, the most `execution.maxOutputBytes` may allow. */
+const MAX_STDOUT = 134217728
+/** How much of a tool's stderr is kept: its end, as a build's warnings can run far longer. */
+const MAX_STDERR = 65536
 /** The shared protocol messages, by name, each with `{placeholder}`s that `fill()` fills. */
-const messages = {
+const messages$1 = {
   /** Said when stdin is a terminal, so no runner sent a request. */
   noRequest:
     'No extractor request on stdin. Projections sends one when it runs this extractor (projections show -p <id> --trust); to run it by hand, pipe a request in',
@@ -52,7 +61,7 @@ const messages = {
   /** Said when an item lacks a field its kind of item needs, or has one that is not a string. */
   itemNeedsField: 'The {item} {id} needs {field}, a string',
   /** Said when two items share an ID. */
-  duplicateId: 'Two items have the id {id}; entities and relationships share one set of IDs',
+  duplicateId: 'Two items have the id {id}: {first} and {second}; entities and relationships share one set of IDs',
   /** Said when the extraction names something other than a domain schema. */
   schemaNotDomain: 'schema must name a domain schema, such as {defaultSchema}, not {schema}',
   /** Said when the extraction has a field the protocol does not define. */
@@ -78,6 +87,8 @@ const messages = {
   diagnosticFieldNotPositive: "{label}'s {field} must be a whole number from 1, not {value}",
   /** Said when a failure's summary is not a nonempty string. */
   failNeedsSummary: '{function} needs a summary, a nonempty string, not {summary}',
+  /** Said when an extractor ends with an error that says nothing, which its failure report names. */
+  extractorFailed: 'The extractor failed',
   /** Said when a pipeline puts a stage before, after or in place of one it doesn't have, or removes one it doesn't have. */
   stageMissing: "the pipeline was to run a stage {place} `{name}`, which it doesn't have; its stages are {stages}",
   /** Said when a pipeline has two stages with one name. */
@@ -110,7 +121,7 @@ const isObject = value => typeof value === 'object' && value !== null && !Array.
 const article = noun => `${/^[aeiou]/iu.test(noun) ? 'an' : 'a'} ${noun}`
 /** The shared message `name`, each of its `{placeholder}`s filled from `values`. */
 function say(name, values = {}) {
-  return messages[name].replaceAll(/\{([a-zA-Z]+)\}/gu, (whole, key) => (key in values ? String(values[key]) : whole))
+  return messages$1[name].replaceAll(/\{([a-zA-Z]+)\}/gu, (whole, key) => (key in values ? String(values[key]) : whole))
 }
 /** What `value` is, in JSON's terms: `null`, `a string`, `an array`, `an object`, … */
 function described(value) {
@@ -271,12 +282,36 @@ function parse(glob) {
 // src/extractor/constants.ts
 /** Token estimates' costs are thousandths of a token, and their ranges per mille of the estimate. */
 const MILLI_PER_TOKEN = 1e3
+/**
+ * A UTF-16 surrogate that isn't half of a pair: in a `u` pattern a pair is one character outside this range. JSON writes
+ * one as an escape the runner's reader refuses.
+ */
+const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
+/** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
+const A_COMMAND = 'A command'
+/** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
+const MAX_SUMMARY_CHARS = 1e3
+/**
+ * Unicode's White_Space characters, where a summary may be cut: what ends a URL in running text for the runner's
+ * credential redaction (Rust's `char::is_whitespace`). JavaScript's `\s` also takes U+FEFF, which can be inside a URL's
+ * password.
+ */
+const WHITE_SPACE = /\p{White_Space}/u
+/** A kibibyte, for sizes said to people. */
+const KIBIBYTE = 1024
+/** A mebibyte, for sizes said to people. */
+const MEBIBYTE = KIBIBYTE * KIBIBYTE
+/**
+ * How much of a failed tool's output its message keeps, in bytes: with the extractor's context around it, it stays
+ * inside the 4,096 characters of an extractor's stderr that the runner shows.
+ */
+const SHOWN_TOOL_BYTES = 3 * KIBIBYTE
 // src/extractor/scope-glob-nfa.ts
 /** The byte `/`. */
-const SEPARATOR = '/'.charCodeAt(0)
+const SEPARATOR$1 = '/'.charCodeAt(0)
 const ACCEPT = 0
-const isSeparator = byte => byte === SEPARATOR
-const notSeparator = byte => byte !== SEPARATOR
+const isSeparator = byte => byte === SEPARATOR$1
+const notSeparator = byte => byte !== SEPARATOR$1
 const anyByte = () => true
 /**
  * The bytes a class holds, as globset writes it in a byte regular expression: each member's UTF-8 bytes, and a range
@@ -512,6 +547,498 @@ function withSubject(document) {
   }
   return document
 }
+// src/extractor/log.ts
+/**
+ * A thrown value as the log shows it, or nothing when showing it throws: whole, every cause however deep and every
+ * string however long, so a URL isn't cut before the `@host` the runner's redaction needs to find its password.
+ */
+function shown(thrown) {
+  try {
+    const text = inspect(thrown, {
+      customInspect: false,
+      depth: Infinity,
+      maxArrayLength: Infinity,
+      maxStringLength: Infinity,
+    })
+    if (text) return messages(thrown).every(message => text.includes(message)) ? text : `${text}\n${said(thrown)}`
+  } catch {}
+  return said(thrown)
+}
+/** What `thrown` and its causes say, each read guarded: its stack, else its message, else its text. */
+function said(thrown) {
+  return chain(thrown).map(textOf).filter(Boolean).join('\n[cause] ')
+}
+/** The readable messages of `thrown` and its causes, each read guarded. */
+function messages(thrown) {
+  return chain(thrown)
+    .map(value => property$1(value, 'message'))
+    .filter(message => typeof message === 'string' && message !== '')
+}
+/** `thrown` and its causes, as deep as the log follows them, each once. */
+function chain(thrown) {
+  const values = []
+  let at = thrown
+  while (at !== void 0 && at !== null && values.length < 16 && !values.includes(at)) {
+    values.push(at)
+    at = property$1(at, 'cause')
+  }
+  return values
+}
+/** `value`'s property `key`, or nothing when reading it throws. */
+function property$1(value, key) {
+  try {
+    return typeof value === 'object' && value !== null ? Reflect.get(value, key) : void 0
+  } catch {
+    return
+  }
+}
+/** What one thrown value says for the log: its stack, else its message, else its text. */
+function textOf(value) {
+  const stack = property$1(value, 'stack')
+  const message = property$1(value, 'message')
+  const read = typeof message === 'string' ? message : ''
+  if (typeof stack === 'string' && stack) return stack.includes(read) ? stack : `${read}\n${stack}`
+  if (read) return read
+  try {
+    return String(value)
+  } catch {
+    return ''
+  }
+}
+// src/extractor/errors.ts
+/** Whether `thrown` is an error, made in this realm or another, such as a `node:vm` context's. */
+const isError = thrown => isNativeError(thrown) || thrown instanceof Error
+/** An error's message, when it's a string: one built by hand can hold anything, or a getter that throws. */
+function errorMessage(error) {
+  try {
+    const message = error.message
+    return typeof message === 'string' ? message : ''
+  } catch {
+    return ''
+  }
+}
+// src/extractor/tool-error.ts
+/** The registry's key on `globalThis`. */
+const REGISTRY$1 = Symbol.for('githubnext.projections.extractor.toolFailures')
+/** Whether `value` is a registry, as another copy of this module made it. */
+const isRegistry$1 = value =>
+  typeof value === 'object' &&
+  value !== null &&
+  'get' in value &&
+  typeof value.get === 'function' &&
+  'set' in value &&
+  typeof value.set === 'function'
+/** The process's registry: another copy of this module's, or a new one. */
+function registry$1() {
+  const found = Reflect.get(globalThis, REGISTRY$1)
+  if (isRegistry$1(found)) return found
+  const raised = /* @__PURE__ */ new WeakMap()
+  const made = Object.freeze({
+    get: failure => raised.get(failure),
+    set: (failure, words) => void raised.set(failure, words),
+  })
+  Object.defineProperty(globalThis, REGISTRY$1, {
+    value: made,
+    enumerable: false,
+    writable: false,
+    configurable: false,
+  })
+  return made
+}
+const raised$1 = registry$1()
+/** What a summary says of `thrown` when the SDK's runner raised it; undefined for anything else. */
+function toolWords(thrown) {
+  return typeof thrown === 'object' && thrown !== null ? raised$1.get(thrown) : void 0
+}
+/** `purpose` on one line, its whitespace runs made single spaces; undefined when nothing is left. */
+function oneLine(purpose) {
+  const words = (purpose ?? '').split(/\s+/u).filter(Boolean)
+  return words.length > 0 ? words.join(' ') : void 0
+}
+/** `bytes` for people: `64 MiB`, `1.5 MiB`, `812 KiB`, `96 bytes`. */
+function sizeText(bytes) {
+  if (bytes >= 1048576 && bytes % 1048576 === 0) return `${bytes / MEBIBYTE} MiB`
+  if (bytes >= 1048576) return `${(bytes / MEBIBYTE).toFixed(1)} MiB`
+  if (bytes >= 1024) return `${Math.floor(bytes / KIBIBYTE)} KiB`
+  return `${bytes} bytes`
+}
+/**
+ * A tool that couldn't run to a usable result: it didn't start ({@link ToolNotStartedError}), failed
+ * ({@link ToolFailedError}), wrote more than the extraction may read ({@link ToolOutputTooLargeError}), or wrote stdout
+ * that isn't UTF-8. A failure's summary says only which tool and how, led by its {@link ToolError.purpose}.
+ */
+var ToolError = class extends Error {
+  /** The tool, as the command named it. */
+  tool
+  /** What the extractor was doing when it failed, as the run's `purpose` said it, on one line; undefined without one. */
+  purpose
+  /** The tool `tool`, which couldn't run, saying so in `message`; a summary says `words` of it. */
+  constructor(message, tool, words, options = {}) {
+    super(message, options.cause === void 0 ? void 0 : {cause: options.cause})
+    this.name = new.target.name
+    this.tool = tool
+    this.purpose = oneLine(options.purpose)
+    raised$1.set(this, {
+      words,
+      purpose: this.purpose,
+    })
+  }
+}
+/** A tool that didn't start: it doesn't exist, isn't executable, or its working directory is missing. */
+var ToolNotStartedError = class extends ToolError {
+  /** The tool `tool`, which didn't start because of `options.cause`. */
+  constructor(tool, options = {}) {
+    super(`Could not start ${tool}`, tool, `Could not start ${tool}`, options)
+  }
+}
+/**
+ * What stopped a process, said after `was stopped by`: `signal`'s name when Node knows it (`SIGKILL`), else `a signal`,
+ * as for one Node can't name (SIGEMT on macOS, a real-time signal on Linux), which it gives as `''`, with no number.
+ */
+const stoppedBy = signal => (typeof signal === 'string' && Object.hasOwn(constants.signals, signal) ? signal : 'a signal')
+/** How `ending` ended, in the SDK's words, after `tool`. */
+const endedWords = (tool, ending) =>
+  ending.exitCode === null ? `${tool} was stopped by ${stoppedBy(ending.signal)}` : `${tool} exited with exit code ${ending.exitCode}`
+/** A tool that ran and failed (exited with a status other than 0, or a signal stopped it); its message ends with what it said. */
+var ToolFailedError = class extends ToolError {
+  /** Its exit code, or null when a signal stopped it. */
+  exitCode
+  /** The signal that stopped it, or null. */
+  signal
+  /** What it wrote to stdout, up to the limit it was held to, as UTF-8 (invalid bytes replaced). */
+  stdout
+  /** The end of what it wrote to stderr. */
+  stderr
+  /** What it said about its failure: the end of its stderr or, when that's blank, of its stdout. */
+  said
+  /** The tool `tool`, which ended as `ending` says. */
+  constructor(tool, ending, options = {}) {
+    const words = endedWords(tool, ending)
+    super(ending.said ? `${words}: ${ending.said}` : words, tool, words, options)
+    this.exitCode = ending.exitCode
+    this.signal = ending.signal
+    this.stdout = ending.stdout
+    this.stderr = ending.stderr
+    this.said = ending.said
+  }
+}
+/**
+ * What `tool` writing `written` bytes (undefined: more than `MAX_STDOUT`) past `limit` says: the run's own `maxStdout`
+ * when that was `limit`, below the extraction's (`extractionLimit`), else the definition's `execution.maxOutputBytes`.
+ */
+function overWords(tool, limit, written, extractionLimit) {
+  const max = sizeText(MAX_STDOUT)
+  if (written !== void 0 && extractionLimit !== void 0) {
+    const over = `${tool} wrote ${written} bytes (${sizeText(written)}) to stdout, more than the command's limit of ${limit} bytes (${sizeText(limit)}), which its maxStdout sets`
+    if (written <= extractionLimit)
+      return `${over}: set maxStdout to at least ${written} (it may be up to the extraction's limit of ${extractionLimit} bytes, ${sizeText(extractionLimit)})`
+    return `${over}: set maxStdout and execution.maxOutputBytes to at least ${written} (execution.maxOutputBytes may be up to ${MAX_STDOUT}, ${max})`
+  }
+  if (written === void 0)
+    return `${tool} wrote more than ${MAX_STDOUT} bytes (${max}) to stdout, the most execution.maxOutputBytes may allow: narrow what the projection extracts (its inputs or execution.scope) or split it into several`
+  return `${tool} wrote ${written} bytes (${sizeText(written)}) to stdout, more than the extraction's limit of ${limit} bytes (${sizeText(limit)}), which execution.maxOutputBytes sets: set execution.maxOutputBytes to at least ${written} (it may be up to ${MAX_STDOUT}, ${max})`
+}
+/**
+ * A tool that wrote more to stdout than the extraction may read, or than its run allowed (`maxStdout`): not a missing
+ * or broken tool, so its message says which setting (the run's `maxStdout` or the definition's
+ * `execution.maxOutputBytes`) raises the limit, or that none can.
+ */
+var ToolOutputTooLargeError = class extends ToolError {
+  /** The limit it was held to, in bytes. */
+  limit
+  /** How much it wrote, in bytes, or undefined when that was more than `MAX_STDOUT`. */
+  written
+  /** The extraction's limit when the run's own, lower `maxStdout` was `limit`; undefined when `limit` is the extraction's. */
+  extractionLimit
+  /** The tool `tool`, which wrote `written` bytes (undefined: more than `MAX_STDOUT`) past `limit`. */
+  constructor(tool, limit, written, options = {}) {
+    const words = overWords(tool, limit, written, options.extractionLimit)
+    super(words, tool, words, options)
+    this.limit = limit
+    this.written = written
+    this.extractionLimit = options.extractionLimit
+  }
+}
+// src/extractor/child-process.ts
+/** What reading a property gives when its getter throws. */
+const UNREADABLE = Symbol('unreadable')
+/** `value`'s property `key`, or `UNREADABLE` when reading it throws. */
+function property(value, key) {
+  try {
+    return Reflect.get(value, key)
+  } catch {
+    return UNREADABLE
+  }
+}
+/** Whether `value` is an array, or `UNREADABLE` when that can't be asked, as of a revoked proxy. */
+function list(value) {
+  try {
+    return Array.isArray(value)
+  } catch {
+    return UNREADABLE
+  }
+}
+/** Whether `value` is an error, or `UNREADABLE` when that can't be asked, as of a revoked proxy. */
+function errorLike(value) {
+  try {
+    return isError(value)
+  } catch {
+    return UNREADABLE
+  }
+}
+/**
+ * What a tool the SDK's runner ran says when it failed (`ToolError`): which tool and how, in the SDK's words. What a
+ * child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: how it ended,
+ * in the SDK's own words, never its program, its command line or what it wrote. Its program isn't named: Node's error
+ * doesn't say whether a shell ran the command, so its command line can't be told from an argument list, and Projections
+ * never parses one (.decisions/0033-no-shell-string-parsing.md). Undefined for any other value, which a summary gives by
+ * its type alone.
+ */
+function toolFailure(thrown) {
+  const ran = toolWords(thrown)?.words
+  if (ran !== void 0) return ran
+  if (errorLike(thrown) !== true || !isError(thrown)) return void 0
+  const [output, pid, status, cmd, spawnargs, code, signal] = ['output', 'pid', 'status', 'cmd', 'spawnargs', 'code', 'signal'].map(key =>
+    property(thrown, key),
+  )
+  const [outputs, argv] = [output, spawnargs].map(list)
+  if (!(outputs === true && pid !== void 0 && status !== void 0) && typeof cmd !== 'string' && argv !== true) return void 0
+  const ended = typeof status === 'number' ? status : code
+  if (typeof ended === 'number' && Number.isSafeInteger(ended)) return `${A_COMMAND} exited with exit code ${ended}`
+  if (typeof signal === 'string') return `${A_COMMAND} was stopped by ${stoppedBy(signal)}`
+  return `${A_COMMAND} failed`
+}
+// src/extractor/shared.ts
+/** Where every copy of the SDK finds the process's shared state. */
+const SHARED = Symbol.for('githubnext.projections.extractor.shared')
+/** Whether `value` is the shared state, as another copy of the SDK made it. */
+const isShared = value =>
+  typeof value === 'object' &&
+  value !== null &&
+  'stdout' in value &&
+  'summaries' in value &&
+  (value.summaries === 'sdk' || value.summaries === 'messages')
+/** The process's shared state: another copy's, or a new one. */
+function sharedState() {
+  const found = Reflect.get(globalThis, SHARED)
+  if (isShared(found)) return found
+  const made = {
+    stdout: void 0,
+    summaries: 'sdk',
+  }
+  Object.defineProperty(globalThis, SHARED, {
+    value: made,
+    enumerable: false,
+    writable: false,
+    configurable: false,
+  })
+  return made
+}
+const shared = sharedState()
+// src/extractor/stage-failure.ts
+/** The registry's key on `globalThis`. */
+const REGISTRY = Symbol.for('githubnext.projections.extractor.stageFailures')
+/** Whether `value` is a registry, as another copy of this module made it. */
+const isRegistry = value =>
+  typeof value === 'object' &&
+  value !== null &&
+  'get' in value &&
+  typeof value.get === 'function' &&
+  'set' in value &&
+  typeof value.set === 'function'
+/** The process's registry: another copy of this module's, or a new one. */
+function registry() {
+  const found = Reflect.get(globalThis, REGISTRY)
+  if (isRegistry(found)) return found
+  const raised = /* @__PURE__ */ new WeakMap()
+  const made = Object.freeze({
+    get: failure => raised.get(failure),
+    set: (failure, words) => void raised.set(failure, words),
+  })
+  Object.defineProperty(globalThis, REGISTRY, {
+    value: made,
+    enumerable: false,
+    writable: false,
+    configurable: false,
+  })
+  return made
+}
+const raised = registry()
+/** The error a pipeline raises when the stage `name` fails with `cause`. */
+function stageFailure(name, cause) {
+  const words = `Stage ${JSON.stringify(name)} failed`
+  const failure = new Error(words, {cause})
+  raised.set(failure, words)
+  return failure
+}
+/**
+ * The words a pipeline raised `value` with, for a stage that failed, whatever its `message` says since: undefined for
+ * any other value.
+ */
+function stageWords(value) {
+  if (typeof value !== 'object' || value === null) return void 0
+  const words = raised.get(value)
+  return typeof words === 'string' ? words : void 0
+}
+// src/extractor/own-words.ts
+/** An error's cause, or none when it can't be read: the chain ends there. */
+function causeOf(thrown) {
+  try {
+    return isError(thrown) ? thrown.cause : void 0
+  } catch {
+    return
+  }
+}
+/**
+ * What a thrown value says, for `'messages'` summaries: an error's message, a string itself, a number or the like as
+ * written, anything else as JSON; nothing for a value that can't be read.
+ */
+function messageOf(thrown) {
+  try {
+    if (isError(thrown)) return errorMessage(thrown)
+    if (typeof thrown === 'string') return thrown
+    if (typeof thrown === 'number' || typeof thrown === 'boolean' || typeof thrown === 'bigint') return `${thrown}`
+    if (typeof thrown === 'symbol' || typeof thrown === 'function') return String(thrown)
+    const text = JSON.stringify(thrown)
+    return typeof text === 'string' ? text : ''
+  } catch {
+    return ''
+  }
+}
+/** What may separate a message's own words from its cause's message it repeats: white space and these marks. */
+const SEPARATOR = /[\s:;,-]/u
+/** The separators, and an opening parenthesis, that end a message's own words before a tool's whole message. */
+const TRAILING_BEFORE_TOOL = /[\s:;,(-]+$/u
+/** The separators that end a message's own words. */
+const TRAILING_SEPARATORS = /[\s:;,-]+$/u
+/**
+ * `message` without its cause's message when it ends with it whole, after nothing or a separator (white space, `:`,
+ * `;`, `,` or `-`): the chain says it next. What's left loses its trailing separators, and says nothing when none of it
+ * remains. Words that only end as the cause's message does are the author's own.
+ */
+function ownWords(message, cause) {
+  const said = cause === void 0 || cause === null ? '' : messageOf(cause).trim()
+  if (!said || !message.endsWith(said)) return message
+  const before = message.slice(0, -said.length)
+  return before === '' || SEPARATOR.test(before.at(-1) ?? '') ? before.replace(TRAILING_SEPARATORS, '') : message
+}
+/** The whole message of the first tool the SDK's runner ran in `error`'s chain of causes, which ends with what it wrote. */
+function toolMessageIn(error) {
+  const visited = /* @__PURE__ */ new Set()
+  for (let at = error, depth = 0; at !== void 0 && at !== null && depth < 16 && !visited.has(at); depth++) {
+    visited.add(at)
+    if (toolWords(at) !== void 0) return messageOf(at).trim()
+    at = causeOf(at)
+  }
+  return ''
+}
+/**
+ * `message` without `whole`, a failed tool's whole message: cut back to where it starts, at the message's start or after
+ * `: ` or `(`, wherever it does, then without trailing separators. A message that quotes only part of what the tool
+ * wrote is the author's own text.
+ */
+function withoutTool(message, whole) {
+  for (let at = whole ? message.indexOf(whole) : -1; at >= 0; at = message.indexOf(whole, at + 1)) {
+    const before = message.slice(0, at)
+    if (before === '' || before.endsWith(': ') || before.endsWith('(')) return before.replace(TRAILING_BEFORE_TOOL, '')
+  }
+  return message
+}
+// src/extractor/failure.ts
+/**
+ * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
+ * the Rust SDK cuts a summary, so a failure report stays well inside the runner's bound. A cut inside a word keeps none
+ * of that word: a URL cut before its `@host` would keep credentials no redaction can recognise. A word ends where the
+ * runner's redaction ends a URL ({@link WHITE_SPACE}).
+ */
+function bounded(text) {
+  const characters = Array.from(text)
+  if (characters.length <= 1e3) return text
+  let end = MAX_SUMMARY_CHARS
+  while (end > 0 && !WHITE_SPACE.test(characters[end] ?? ' ')) end--
+  return `${characters.slice(0, end).join('').trimEnd()}…`
+}
+/** `summary` led by `purpose`, the author's words for what the extractor was doing, when there is one; bounded. */
+function led(purpose, summary) {
+  return bounded(purpose === void 0 ? summary : `${purpose} failed: ${summary}`)
+}
+/** The error types JavaScript itself defines, which a failure's summary may name. */
+const BUILT_IN_ERRORS = [TypeError, RangeError, SyntaxError, ReferenceError, EvalError, URIError, AggregateError]
+/**
+ * The type an error is (`TypeError`), as a failure's summary may say it: the nearest of JavaScript's own error types it
+ * inherits from, by identity, else `Error`, never its `name`, which can be anything; nothing for anything else thrown.
+ */
+function typeOf(thrown) {
+  let error
+  try {
+    error = isError(thrown)
+  } catch {
+    return
+  }
+  if (!error) return void 0
+  try {
+    return BUILT_IN_ERRORS.find(type => thrown instanceof type)?.name ?? 'Error'
+  } catch {
+    return 'Error'
+  }
+}
+/** Makes a failure report's summary share what `chosen` says ({@link Summaries}): call it before reading the request. */
+function setSummaries(chosen) {
+  if (!['sdk', 'messages'].includes(chosen)) throw new TypeError(`Summaries are 'sdk' or 'messages', not ${JSON.stringify(chosen)}`)
+  shared.summaries = chosen
+}
+/**
+ * A failure's summary, in the SDK's words alone: which stages failed (`stageWords`), outermost first, then how a failed
+ * child process ended (`toolFailure`), else the error's type. Never a message: one could repeat what a tool was given or
+ * wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole error and which the runner's
+ * summary points to. Report a reason you want shared with `fail`.
+ */
+function failureSummary(error, chosen = shared.summaries) {
+  const whole = chosen === 'messages' ? toolMessageIn(error) : ''
+  const stages = []
+  const said = []
+  let type
+  let at = error
+  const visited = /* @__PURE__ */ new Set()
+  for (let depth = 0; at !== void 0 && at !== null && depth < 16 && !visited.has(at); depth++) {
+    visited.add(at)
+    const tool = toolFailure(at)
+    if (tool !== void 0) return led(toolWords(at)?.purpose, [...(chosen === 'messages' ? said : stages), tool].join(': '))
+    const stage = stageWords(at)
+    const cause = causeOf(at)
+    if (stage === void 0) type ??= typeOf(at)
+    else if (!stages.includes(stage)) stages.push(stage)
+    const words = stage ?? withoutTool(ownWords(messageOf(at).trim(), visited.has(cause) ? void 0 : cause), whole)
+    if (words && !said.includes(words)) said.push(words)
+    at = cause
+  }
+  if (chosen === 'messages') return said.length ? bounded(said.join(': ')) : say('extractorFailed')
+  const failed = stages.pop() ?? say('extractorFailed')
+  return bounded([...stages, type === void 0 ? failed : `${failed} with ${type}`].join(': '))
+}
+// src/extractor/stdout.ts
+/** Whether `error` says the pipe is full for now and the write should be tried again. */
+const busy = error => error instanceof Error && 'code' in error && error.code === 'EAGAIN'
+/** What a write to a full pipe waits on, which nothing wakes: `Atomics.wait` sleeps without spinning. */
+const pause = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT))
+/**
+ * Writes all of `text` to the file descriptor `fd` before it returns, waiting out a pipe that is full for now: a
+ * little longer each time it is still full, up to a bound, rather than spinning while its reader catches up.
+ */
+function writeAll(fd, text) {
+  const bytes = Buffer.from(text, 'utf8')
+  let offset = 0
+  let wait = 1
+  while (offset < bytes.length)
+    try {
+      offset += writeSync(fd, bytes, offset)
+      wait = 1
+    } catch (error) {
+      if (!busy(error)) throw error
+      Atomics.wait(pause, 0, 0, wait)
+      wait = Math.min(wait * 2, 64)
+    }
+}
 // src/extractor/report.ts
 const reported = []
 /** A diagnostic's optional text field, `name`, checked. */
@@ -590,6 +1117,8 @@ function warn(warning) {
 }
 /** The warnings reported so far, for `result()`. */
 const warnings = () => reported
+/** Whether the run is exiting: an error now is an exit listener's, which mustn't keep the process alive. */
+let exiting = false
 /**
  * Ends the extractor because it failed for `summary`, the first error it found being `first` (a string is one without
  * a location): writes the failure report to stdout, with the warnings reported so far, and the failure to stderr, and
@@ -612,10 +1141,88 @@ function fail(summary, first) {
     },
     ...(reported.length ? {warnings: reported} : {}),
   }
-  writeSync(1, JSON.stringify(report))
+  if (shared.stdout === void 0) {
+    writeAll(1, reportJson(report))
+    shared.stdout = 'failure'
+  }
   const stop = /[.!?:]$/u.test(summary) ? '' : '.'
-  writeSync(2, `error: ${located ? `${summary}${stop} First: ${diagnosticText(located)}` : summary}\n`)
+  writeAll(2, `error: ${located ? `${summary}${stop} First: ${diagnosticText(located)}` : summary}\n`)
+  exiting = true
   process.exit(1)
+}
+/**
+ * `report` as JSON with every string in it well-formed, a lone surrogate (`'\ud800'`) U+FFFD: JSON writes one as an
+ * escape the runner can't read, so the report would be lost.
+ */
+function reportJson(report) {
+  return JSON.stringify(report, (_key, value) => (typeof value === 'string' ? value.replace(LONE_SURROGATE, '�') : value))
+}
+/** Whether stdout holds its one document: the extraction, or a failure report. */
+const stdoutTaken = () => shared.stdout !== void 0
+/** Whether stdout holds the extraction, which any copy of the SDK wrote. */
+const extractionWritten = () => shared.stdout === 'extraction'
+/** Records that `result()` wrote the extraction. */
+function wroteExtraction() {
+  shared.stdout = 'extraction'
+}
+let reporting = false
+/** Whether an uncaught error is ending the run: the first one's report stands. */
+let ending = false
+/** Exits with status 1 at once, without the exit listeners: one of them threw, or the exit they belong to has. */
+function exitNow() {
+  process.removeAllListeners('exit')
+  process.exit(1)
+}
+/** Reports an uncaught error: a failure report on stdout, unless it holds its one document, and the whole error on stderr. */
+function reportUncaught(error) {
+  const summary = failureSummary(error)
+  if (shared.stdout === void 0) {
+    writeAll(
+      1,
+      reportJson({
+        protocolVersion: 0,
+        failure: {summary},
+        ...(reported.length ? {warnings: reported} : {}),
+      }),
+    )
+    shared.stdout = 'failure'
+  }
+  writeAll(2, `error: ${summary}\n${shown(error)}\n`)
+}
+/**
+ * Makes every error the extractor doesn't catch a failure report, as `fail()` writes one: its summary is only the SDK's
+ * words (`failureSummary`: never a message, so report a reason you want shared with `fail()`), with the warnings reported
+ * so far, on stdout, and the error, its stack and causes on stderr, the run's log, where the runner's summary points; then the extractor exits with status 1. Reading the request from stdin calls it, so the runner never has
+ * to pick a line of stderr.
+ */
+function reportFailures() {
+  if (reporting) return
+  reporting = true
+  const end = error => {
+    if (ending && !exiting) return
+    process.exitCode = 1
+    const first = !ending
+    ending = true
+    if (first) reportUncaught(error)
+    else writeAll(2, `${shown(error)}\n`)
+    if (exiting) exitNow()
+    let ticked = false
+    process.nextTick(() => {
+      ticked = true
+    })
+    setImmediate(() => {
+      if (!ticked) exitNow()
+    })
+    process.stdout.write('', () => {
+      exiting = true
+      process.exit(1)
+    })
+  }
+  process.prependListener('exit', () => {
+    exiting = true
+  })
+  process.on('uncaughtException', end)
+  process.on('unhandledRejection', end)
 }
 // src/extractor/result.ts
 const optionalFields = /* @__PURE__ */ new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile'])
@@ -712,12 +1319,31 @@ function sortedItems(entities, relationships) {
     entities: listed$1(entities, 'entities'),
     relationships: listed$1(relationships, 'relationships'),
   }
-  const seen = /* @__PURE__ */ new Set()
+  const seen = /* @__PURE__ */ new Map()
   for (const item of [...sorted.entities, ...sorted.relationships]) {
-    if (seen.has(item.id)) throw new RangeError(say('duplicateId', {id: quoted(item.id)}))
-    seen.add(item.id)
+    const first = seen.get(item.id)
+    if (first !== void 0)
+      throw new RangeError(
+        say('duplicateId', {
+          id: quoted(item.id),
+          first: itemNamed(first),
+          second: itemNamed(item),
+        }),
+      )
+    seen.set(item.id, item)
   }
   return sorted
+}
+/**
+ * An item as a duplicate ID's message names it, as the Engine does: its label (a relationship without one, its
+ * endpoints), and where its first evidence is.
+ */
+function itemNamed(item) {
+  const name = item.label === void 0 && 'from' in item ? `${quoted(item.from)} \u2192 ${quoted(item.to)}` : quoted(item.label)
+  const evidence = Array.isArray(item.evidence) ? item.evidence[0] : void 0
+  if (!isObject(evidence) || typeof evidence.source !== 'string') return name
+  const line = isObject(evidence.location) ? evidence.location.line : void 0
+  return `${name} (${evidence.source}${typeof line === 'number' ? `:${line}` : ''})`
 }
 /**
  * The extraction `result()` writes, without writing it: `protocolVersion` and `schema` (default `graph/v0`) filled
@@ -768,7 +1394,7 @@ let written = false
  * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
  */
 function result(fields = {}) {
-  if (written) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
+  if (written || extractionWritten()) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
   const document = extraction(fields)
   const lists = /* @__PURE__ */ new Set([document.entities, document.relationships])
   const warned = warnings()
@@ -788,8 +1414,10 @@ function result(fields = {}) {
       )
     return value
   })
-  process.stdout.write(text)
+  if (stdoutTaken()) return document
+  writeAll(1, text)
   written = true
+  wroteExtraction()
   return document
 }
 // src/extractor/token-classes.ts
@@ -2071,6 +2699,198 @@ function estimateTokens(text, settings) {
     family: column.name,
   }
 }
+// src/extractor/tool-environment.ts
+/**
+ * The variables every tool's base environment copies from the extractor's environment when it has them: the search
+ * path, the Windows directory, the temporary directory the runner gives the extractor, the toolchain caches the runner
+ * gives every extractor (Go's build and module caches, Cargo's target directory, and the list of those it set), and on
+ * Windows the machine's locations and settings the runner gives every extractor and the empty stand-ins for the user's
+ * data folders it gives one unless the definition grants the real ones.
+ */
+const BASE_VARIABLES = [
+  'PATH',
+  'SystemRoot',
+  'TMPDIR',
+  'TMP',
+  'TEMP',
+  'GOCACHE',
+  'GOMODCACHE',
+  'CARGO_TARGET_DIR',
+  'PROJECTIONS_TOOLCHAIN_CACHES',
+  'SystemDrive',
+  'windir',
+  'ProgramFiles',
+  'ProgramFiles(x86)',
+  'ProgramW6432',
+  'CommonProgramFiles',
+  'CommonProgramFiles(x86)',
+  'CommonProgramW6432',
+  'ProgramData',
+  'ALLUSERSPROFILE',
+  'PROCESSOR_ARCHITECTURE',
+  'PROCESSOR_ARCHITEW6432',
+  'PATHEXT',
+  'ComSpec',
+  'NUMBER_OF_PROCESSORS',
+  'OS',
+  'APPDATA',
+  'LOCALAPPDATA',
+]
+/** The definition's `execution` setting `key`, when it has it. */
+function setting(definition, key) {
+  const settings = typeof definition === 'object' && definition !== null ? Reflect.get(definition, 'execution') : void 0
+  return typeof settings === 'object' && settings !== null ? Reflect.get(settings, key) : void 0
+}
+/**
+ * The most a tool may write to stdout: what the extractor itself may write, the definition's `execution.maxOutputBytes`
+ * (`DEFAULT_STDOUT` unless it says otherwise, never more than `MAX_STDOUT`).
+ */
+function maxToolOutput(definition) {
+  const bytes = setting(definition, 'maxOutputBytes')
+  if (typeof bytes !== 'number' || !Number.isInteger(bytes)) return DEFAULT_STDOUT
+  return Math.min(Math.max(bytes, 1), MAX_STDOUT)
+}
+/** The names of the environment variables the definition grants its tools (`execution.environment`). */
+function grantedVariables(definition) {
+  const granted = setting(definition, 'environment')
+  if (granted === void 0) return []
+  if (!Array.isArray(granted) || !granted.every(name => typeof name === 'string'))
+    throw new TypeError("The definition's execution.environment must be an array of variable names")
+  return [...granted]
+}
+/**
+ * The environment a tool runs with: the base one (a UTF-8 locale, UTC, and {@link BASE_VARIABLES}) plus each of
+ * `names` the extractor's environment `from` has, all with its values.
+ */
+function toolEnvironment(names, from = process.env) {
+  const environment = {
+    LANG: 'C.UTF-8',
+    LC_ALL: 'C.UTF-8',
+    TZ: 'UTC',
+  }
+  for (const name of [...BASE_VARIABLES, ...names]) {
+    const value = from[name]
+    if (value !== void 0) environment[name] = value
+  }
+  return environment
+}
+// src/extractor/tool-runner.ts
+/** What precedes the kept end of a longer output. */
+const OMITTED = '[earlier output omitted]\n'
+/**
+ * The last `maximum` bytes of `bytes`, from the start of a line, after {@link OMITTED} when anything was left out: a line
+ * the cut falls inside is left out whole, since its end alone can hold what its start would have marked, such as a URL's
+ * password without its `://`.
+ */
+function tail(bytes, maximum) {
+  if (bytes.length <= maximum) return Buffer.from(bytes).toString('utf8')
+  let kept = bytes.subarray(bytes.length - maximum)
+  if (bytes[bytes.length - maximum - 1] !== '\n'.charCodeAt(0)) {
+    const newline = kept.indexOf('\n'.charCodeAt(0))
+    kept = newline < 0 ? kept.subarray(kept.length) : kept.subarray(newline + 1)
+  }
+  return OMITTED + Buffer.from(kept).toString('utf8')
+}
+/** What a failed tool said: the end of its stderr or, for a tool that reports errors on stdout, of its stdout. */
+function saidBy(stdout, stderr) {
+  const said =
+    (stderr.startsWith(OMITTED) ? stderr.slice(25) : stderr).trim() === '' && Buffer.from(stdout).toString('utf8').trim() !== ''
+      ? Buffer.from(stdout).toString('utf8')
+      : stderr
+  return tail(Buffer.from(said.replace(/^[\r\n]+/u, ''), 'utf8'), SHOWN_TOOL_BYTES)
+}
+/**
+ * The end of what `run` writes to stderr, its last `MAX_STDERR` bytes and one more to tell whether the cut falls between
+ * lines, and what it returns: stderr goes to a file in a private temporary directory, never to a buffer `maxBuffer`
+ * bounds, so a tool may write any amount of it.
+ */
+function withStderrFile(run) {
+  const directory = mkdtempSync(join(tmpdir(), 'projections-tool-'))
+  try {
+    const descriptor = openSync(join(directory, 'stderr'), 'w+')
+    try {
+      const result = run(descriptor)
+      const size = fstatSync(descriptor).size
+      const kept = Buffer.alloc(Math.min(size, 65537))
+      readSync(descriptor, kept, 0, kept.length, size - kept.length)
+      return [result, kept]
+    } finally {
+      closeSync(descriptor)
+    }
+  } finally {
+    rmSync(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+}
+/** Fails unless `argv` is a nonempty argument list without NULs. */
+function checkArguments(tool, args) {
+  if (!tool || [tool, ...args].some(part => typeof part !== 'string' || part.includes('\0')))
+    throw new TypeError('Extractor command must be a nonempty argv without NULs')
+}
+/** The UTF-8 text of `stdout`, failing for bytes that aren't UTF-8. */
+function decoded(tool, stdout, purpose) {
+  try {
+    return new TextDecoder('utf-8', {fatal: true}).decode(stdout)
+  } catch (error) {
+    throw new ToolError('Extractor tool stdout is not UTF-8', tool, 'Extractor tool stdout is not UTF-8', {
+      purpose,
+      cause: error,
+    })
+  }
+}
+/**
+ * Runs `tool` with `args` as `run` says, without a shell, and waits for it to exit. Stdout is bounded to `run.limit`
+ * bytes (at most `MAX_STDOUT`): a tool that writes more fails, saying how much it wrote, counted up to `MAX_STDOUT`. Only
+ * the end of stderr is kept ({@link tail}).
+ */
+function runTool(tool, args, run) {
+  checkArguments(tool, args)
+  const purpose = oneLine(run.purpose)
+  const limit = Math.min(Math.max(run.limit, 0), MAX_STDOUT)
+  const [ran, ending] = withStderrFile(descriptor =>
+    spawnSync(tool, args, {
+      cwd: run.cwd,
+      env: run.environment,
+      input: run.stdin ?? '',
+      maxBuffer: MAX_STDOUT,
+      stdio: ['pipe', 'pipe', descriptor],
+      shell: false,
+      windowsHide: true,
+    }),
+  )
+  if (ran.error && !ran.pid)
+    throw new ToolNotStartedError(tool, {
+      purpose,
+      cause: ran.error,
+    })
+  const overflowed = ran.error?.code === 'ENOBUFS' && ran.stdout.length > 134217728
+  if (overflowed || ran.stdout.length > limit)
+    throw new ToolOutputTooLargeError(tool, limit, overflowed ? void 0 : ran.stdout.length, {
+      purpose,
+      extractionLimit: run.extractionLimit,
+    })
+  const stderr = tail(ending, MAX_STDERR)
+  if (ran.status !== 0) {
+    const stdout = Buffer.from(ran.stdout).toString('utf8')
+    throw new ToolFailedError(
+      tool,
+      {
+        exitCode: ran.status,
+        signal: ran.signal,
+        stdout,
+        stderr,
+        said: saidBy(ran.stdout, stderr),
+      },
+      {purpose},
+    )
+  }
+  return {
+    stdout: decoded(tool, ran.stdout, purpose),
+    stderr,
+  }
+}
 // src/extractor/request.ts
 /** The project's directory under `directory`, as Python's `os.path.join` makes it, so both helpers agree. */
 function within(directory, project) {
@@ -2251,14 +3071,61 @@ var Request = class {
   get inputs() {
     return this.definition.inputs ?? {}
   }
-  /** The upstream built-in extractions the definition names, by name, or `{}`. */
-  get upstream() {
-    return this.toJSON().upstream ?? {}
-  }
   /** Whether the run is trusted (`--trust`). */
   get trusted() {
     const capabilities = this.toJSON().capabilities
     return typeof capabilities === 'object' && capabilities !== null && 'trusted' in capabilities && capabilities.trusted === true
+  }
+  /** Fails unless the run is trusted (`--trust`): call it immediately before running ecosystem tools or repository code. */
+  requireTrust() {
+    if (!this.trusted)
+      throw new Error(`${this.definition.id || 'Extractor'} executes ecosystem tools or repository code; review it and pass --trust.`)
+  }
+  /**
+   * The most a tool may write to stdout: what the extractor itself may write, the definition's `execution.maxOutputBytes`
+   * (`DEFAULT_STDOUT` unless it says otherwise, never more than `MAX_STDOUT`).
+   */
+  get maxToolOutput() {
+    return maxToolOutput(this.definition)
+  }
+  /** The names of the environment variables the definition grants its tools (`execution.environment`). */
+  get grantedVariables() {
+    return grantedVariables(this.definition)
+  }
+  /**
+   * The environment a tool runs with: the base one (a UTF-8 locale, UTC, and `PATH`, `SystemRoot`, the temporary
+   * directory and toolchain caches the runner gives the extractor, and on Windows its machine locations and user folder
+   * stand-ins) plus each of `names` (by default the definition's grants) this process has, all with this process's values.
+   */
+  toolEnvironment(names = this.grantedVariables) {
+    return toolEnvironment(names)
+  }
+  /**
+   * Runs `tool` (a path, or a name found on `PATH`) with `args`, each passed as it is, never through a shell, and waits
+   * for it: after checking trust (unless `requireTrust` is `false`), in the project's directory unless `cwd` names
+   * another, with {@link Request.toolEnvironment} of the definition's grants and `environment` over them, and stdout
+   * bounded by {@link Request.maxToolOutput}. When it fails it throws a `ToolError` (`ToolNotStartedError`,
+   * `ToolFailedError`, `ToolOutputTooLargeError`), which a failure's summary says only in the SDK's words, led by your
+   * `purpose`: `request.run('npm', ['ls', '--json'], {purpose: 'Reading the packages'})`.
+   */
+  run(tool, args = [], options = {}) {
+    if (options.requireTrust ?? true) this.requireTrust()
+    const extraction = this.maxToolOutput
+    const capped = options.maxStdout !== void 0 && options.maxStdout < extraction
+    const limit = capped ? options.maxStdout : extraction
+    const extractionLimit = capped ? extraction : void 0
+    const environment = {
+      ...this.toolEnvironment(),
+      ...options.environment,
+    }
+    return runTool(tool, args, {
+      cwd: options.cwd ?? this.root,
+      stdin: options.stdin,
+      environment,
+      limit,
+      extractionLimit,
+      purpose: options.purpose,
+    })
   }
   /**
    * Estimates how many tokens a language model counts in `text`, with the estimator version and family the
@@ -2279,6 +3146,7 @@ var Request = class {
  * with a clear message when there is none, it isn't JSON or it speaks another protocol version.
  */
 function readRequest(fd = 0) {
+  if (fd === 0) reportFailures()
   if (isatty(fd)) throw new Error(say('noRequest'))
   let value
   try {
@@ -2610,7 +3478,7 @@ var Pipeline = class Pipeline {
       try {
         await stage.run(context)
       } catch (error) {
-        throw new Error(`Stage ${JSON.stringify(stage.name)} failed`, {cause: error})
+        throw stageFailure(stage.name, error)
       }
     context.finish()
   }
@@ -2715,6 +3583,10 @@ export {
   Pipeline,
   Request,
   TOKEN_ESTIMATORS,
+  ToolError,
+  ToolFailedError,
+  ToolNotStartedError,
+  ToolOutputTooLargeError,
   basis,
   basisDigest,
   canonicalJson,
@@ -2726,6 +3598,7 @@ export {
   relationshipId,
   request,
   result,
+  setSummaries,
   sha256,
   stageNames,
   warn,

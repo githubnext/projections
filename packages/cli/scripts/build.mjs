@@ -12,7 +12,7 @@ import {chmod, copyFile, mkdir, rm} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
-import {publishHelper} from '../../extractors/dotnet-support/scripts/publish.mjs'
+import {publishHelper, publishPrograms} from '../../extractors/dotnet-support/scripts/publish.mjs'
 import {cargoTargetDirectory} from '../../../tools/scripts/cargo-target-directory.mjs'
 
 const {values} = parseArgs({options: {target: {type: 'string'}}})
@@ -26,8 +26,10 @@ function run(command, args, env) {
 // The slim .NET helper is published here (never restored at extraction time) and
 // contains no third-party code. Without a .NET 8+ SDK it is omitted with a warning
 // unless PROJECTIONS_REQUIRE_HELPERS=1. Releases build with dist instead, embedding
-// the helper published once for every platform (see dist-workspace.toml).
+// the helper published once for every platform (see dist-workspace.toml). The .NET built-ins' programs beside it need
+// the .NET SDK packages/extractors/sdk-dotnet/global.json pins, and are omitted the same way without it.
 publishHelper()
+publishPrograms()
 const target = values.target
 run('cargo', ['build', '--locked', '--release', '-p', 'projections-cli', ...(target ? ['--target', target] : [])], {
   ...process.env,

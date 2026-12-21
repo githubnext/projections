@@ -1,0 +1,1289 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "table:authors",
+      "kind": "table",
+      "label": "authors"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "identity": true,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:authors",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aauthors/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:authors",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aauthors/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:authors",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aauthors/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:authors",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Aauthors/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "email"
+        ],
+        "databaseName": null,
+        "table": "table:authors",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Aauthors/unique/%5B%22email%22%5D",
+      "kind": "constraint",
+      "label": "unique (email)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "table:publications",
+      "kind": "table",
+      "label": "publications"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "identity": true,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:publications",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "column:table%3Apublications/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:publications",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "column:table%3Apublications/title",
+      "kind": "column",
+      "label": "title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:publications",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "column:table%3Apublications/slug",
+      "kind": "column",
+      "label": "slug"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:publications",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Apublications/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "slug"
+        ],
+        "databaseName": "publications_slug_key",
+        "table": "table:publications",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Apublications/unique/publications_slug_key",
+      "kind": "constraint",
+      "label": "publications_slug_key"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "table:entries",
+      "kind": "table",
+      "label": "entries"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "default": null,
+        "hasDefault": false,
+        "identity": true,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:entries",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aentries/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:entries",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aentries/author_id",
+      "kind": "column",
+      "label": "author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:entries",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aentries/title",
+      "kind": "column",
+      "label": "title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:entries",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aentries/body",
+      "kind": "column",
+      "label": "body"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": "now()",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:entries",
+        "type": "timestamptz"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aentries/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:entries",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "column:table%3Aentries/publication_id",
+      "kind": "column",
+      "label": "publication_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:entries",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Aentries/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "table:tags",
+      "kind": "table",
+      "label": "tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:tags",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "column:table%3Atags/entry_id",
+      "kind": "column",
+      "label": "entry_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:tags",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "column:table%3Atags/tag",
+      "kind": "column",
+      "label": "tag"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "entry_id",
+          "tag"
+        ],
+        "databaseName": null,
+        "table": "table:tags",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Atags/primary-key/%5B%22entry_id%22%2C%22tag%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (entry_id, tag)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "author_id"
+        ],
+        "databaseName": null,
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:entries",
+        "target": "table:authors",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Aentries/foreign-key/%5B%22author_id%22%5D%2Ftable%3Aauthors",
+      "kind": "constraint",
+      "label": "foreign-key (author_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "publication_id"
+        ],
+        "databaseName": null,
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:entries",
+        "target": "table:publications",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Aentries/foreign-key/%5B%22publication_id%22%5D%2Ftable%3Apublications",
+      "kind": "constraint",
+      "label": "foreign-key (publication_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "entry_id"
+        ],
+        "databaseName": null,
+        "onDelete": "cascade",
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:tags",
+        "target": "table:entries",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "id": "constraint:table%3Atags/foreign-key/%5B%22entry_id%22%5D%2Ftable%3Aentries",
+      "kind": "constraint",
+      "label": "foreign-key (entry_id)"
+    }
+  ],
+  "metadata": {
+    "authority": "SQL DDL, read by Projections with sqlparser",
+    "dialect": {
+      "detected": true,
+      "name": "postgresql",
+      "signals": [
+        "TIMESTAMPTZ"
+      ]
+    },
+    "extensions": [],
+    "ignored": [],
+    "layout": null,
+    "limitations": [
+      "The schema the SQL files declare, applied in order without a database: not a live database's, and nothing is executed.",
+      "Functions, procedures, packages, triggers, policies, grants and statements that change rows are listed in metadata.skipped, not interpreted; so are statements the dialect's parser doesn't read. Sequences are listed in metadata.sequences.",
+      "Column types and defaults are shown as the SQL writes them, types lower-cased; a type a domain or another statement defines isn't resolved.",
+      "A migration tool's own bookkeeping tables (flyway_schema_history, schema_migrations, goose_db_version and the like) are left out."
+    ],
+    "migrations": [],
+    "notes": [],
+    "sequences": [],
+    "skipped": [],
+    "skippedCount": 0,
+    "sources": [
+      "reylo/schema.sql"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/column%3Atable%253Aauthors%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/column%3Atable%253Aauthors%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3Aauthors/email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/column%3Atable%253Aauthors%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3Aauthors/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/constraint%3Atable%253Aauthors%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aauthors/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aauthors/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aauthors%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aauthors%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:authors",
+      "id": "contains:table%3Aauthors/constraint%3Atable%253Aauthors%2Funique%2F%255B%2522email%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aauthors/unique/%5B%22email%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aauthors/unique/%5B%22email%22%5D",
+      "id": "constrains:constraint%3Atable%253Aauthors%2Funique%2F%255B%2522email%2522%255D/column%3Atable%253Aauthors%2Femail/",
+      "kind": "constrains",
+      "to": "column:table%3Aauthors/email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:publications",
+      "id": "contains:table%3Apublications/column%3Atable%253Apublications%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Apublications/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:publications",
+      "id": "contains:table%3Apublications/column%3Atable%253Apublications%2Ftitle/",
+      "kind": "contains",
+      "to": "column:table%3Apublications/title"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:publications",
+      "id": "contains:table%3Apublications/column%3Atable%253Apublications%2Fslug/",
+      "kind": "contains",
+      "to": "column:table%3Apublications/slug"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:publications",
+      "id": "contains:table%3Apublications/constraint%3Atable%253Apublications%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Apublications/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Apublications/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Apublications%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Apublications%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Apublications/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:publications",
+      "id": "contains:table%3Apublications/constraint%3Atable%253Apublications%2Funique%2Fpublications_slug_key/",
+      "kind": "contains",
+      "to": "constraint:table%3Apublications/unique/publications_slug_key"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Apublications/unique/publications_slug_key",
+      "id": "constrains:constraint%3Atable%253Apublications%2Funique%2Fpublications_slug_key/column%3Atable%253Apublications%2Fslug/",
+      "kind": "constrains",
+      "to": "column:table%3Apublications/slug"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:entries",
+      "id": "contains:table%3Aentries/column%3Atable%253Aentries%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Aentries/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:entries",
+      "id": "contains:table%3Aentries/column%3Atable%253Aentries%2Fauthor_id/",
+      "kind": "contains",
+      "to": "column:table%3Aentries/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:entries",
+      "id": "contains:table%3Aentries/column%3Atable%253Aentries%2Ftitle/",
+      "kind": "contains",
+      "to": "column:table%3Aentries/title"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:entries",
+      "id": "contains:table%3Aentries/column%3Atable%253Aentries%2Fbody/",
+      "kind": "contains",
+      "to": "column:table%3Aentries/body"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:entries",
+      "id": "contains:table%3Aentries/column%3Atable%253Aentries%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3Aentries/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:entries",
+      "id": "contains:table%3Aentries/column%3Atable%253Aentries%2Fpublication_id/",
+      "kind": "contains",
+      "to": "column:table%3Aentries/publication_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:entries",
+      "id": "contains:table%3Aentries/constraint%3Atable%253Aentries%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Aentries/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aentries/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Aentries%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Aentries%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Aentries/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:tags",
+      "id": "contains:table%3Atags/column%3Atable%253Atags%2Fentry_id/",
+      "kind": "contains",
+      "to": "column:table%3Atags/entry_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:tags",
+      "id": "contains:table%3Atags/column%3Atable%253Atags%2Ftag/",
+      "kind": "contains",
+      "to": "column:table%3Atags/tag"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:tags",
+      "id": "contains:table%3Atags/constraint%3Atable%253Atags%2Fprimary-key%2F%255B%2522entry_id%2522%252C%2522tag%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Atags/primary-key/%5B%22entry_id%22%2C%22tag%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Atags/primary-key/%5B%22entry_id%22%2C%22tag%22%5D",
+      "id": "constrains:constraint%3Atable%253Atags%2Fprimary-key%2F%255B%2522entry_id%2522%252C%2522tag%2522%255D/column%3Atable%253Atags%2Fentry_id/",
+      "kind": "constrains",
+      "to": "column:table%3Atags/entry_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Atags/primary-key/%5B%22entry_id%22%2C%22tag%22%5D",
+      "id": "constrains:constraint%3Atable%253Atags%2Fprimary-key%2F%255B%2522entry_id%2522%252C%2522tag%2522%255D/column%3Atable%253Atags%2Ftag/",
+      "kind": "constrains",
+      "to": "column:table%3Atags/tag"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:entries",
+      "id": "contains:table%3Aentries/constraint%3Atable%253Aentries%2Fforeign-key%2F%255B%2522author_id%2522%255D%252Ftable%253Aauthors/",
+      "kind": "contains",
+      "to": "constraint:table%3Aentries/foreign-key/%5B%22author_id%22%5D%2Ftable%3Aauthors"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aentries/foreign-key/%5B%22author_id%22%5D%2Ftable%3Aauthors",
+      "id": "constrains:constraint%3Atable%253Aentries%2Fforeign-key%2F%255B%2522author_id%2522%255D%252Ftable%253Aauthors/column%3Atable%253Aentries%2Fauthor_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aentries/author_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aentries/foreign-key/%5B%22author_id%22%5D%2Ftable%3Aauthors",
+      "id": "references:constraint%3Atable%253Aentries%2Fforeign-key%2F%255B%2522author_id%2522%255D%252Ftable%253Aauthors/table%3Aauthors/",
+      "kind": "references",
+      "to": "table:authors"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "column:table%3Aentries/author_id",
+      "id": "foreign-key:column%3Atable%253Aentries%2Fauthor_id/column%3Atable%253Aauthors%2Fid/constraint%3Atable%253Aentries%2Fforeign-key%2F%255B%2522author_id%2522%255D%252Ftable%253Aauthors",
+      "kind": "foreign-key",
+      "to": "column:table%3Aauthors/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:entries",
+      "id": "contains:table%3Aentries/constraint%3Atable%253Aentries%2Fforeign-key%2F%255B%2522publication_id%2522%255D%252Ftable%253Apublications/",
+      "kind": "contains",
+      "to": "constraint:table%3Aentries/foreign-key/%5B%22publication_id%22%5D%2Ftable%3Apublications"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aentries/foreign-key/%5B%22publication_id%22%5D%2Ftable%3Apublications",
+      "id": "constrains:constraint%3Atable%253Aentries%2Fforeign-key%2F%255B%2522publication_id%2522%255D%252Ftable%253Apublications/column%3Atable%253Aentries%2Fpublication_id/",
+      "kind": "constrains",
+      "to": "column:table%3Aentries/publication_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Aentries/foreign-key/%5B%22publication_id%22%5D%2Ftable%3Apublications",
+      "id": "references:constraint%3Atable%253Aentries%2Fforeign-key%2F%255B%2522publication_id%2522%255D%252Ftable%253Apublications/table%3Apublications/",
+      "kind": "references",
+      "to": "table:publications"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "column:table%3Aentries/publication_id",
+      "id": "foreign-key:column%3Atable%253Aentries%2Fpublication_id/column%3Atable%253Apublications%2Fid/constraint%3Atable%253Aentries%2Fforeign-key%2F%255B%2522publication_id%2522%255D%252Ftable%253Apublications",
+      "kind": "foreign-key",
+      "to": "column:table%3Apublications/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "table:tags",
+      "id": "contains:table%3Atags/constraint%3Atable%253Atags%2Fforeign-key%2F%255B%2522entry_id%2522%255D%252Ftable%253Aentries/",
+      "kind": "contains",
+      "to": "constraint:table%3Atags/foreign-key/%5B%22entry_id%22%5D%2Ftable%3Aentries"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Atags/foreign-key/%5B%22entry_id%22%5D%2Ftable%3Aentries",
+      "id": "constrains:constraint%3Atable%253Atags%2Fforeign-key%2F%255B%2522entry_id%2522%255D%252Ftable%253Aentries/column%3Atable%253Atags%2Fentry_id/",
+      "kind": "constrains",
+      "to": "column:table%3Atags/entry_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "constraint:table%3Atags/foreign-key/%5B%22entry_id%22%5D%2Ftable%3Aentries",
+      "id": "references:constraint%3Atable%253Atags%2Fforeign-key%2F%255B%2522entry_id%2522%255D%252Ftable%253Aentries/table%3Aentries/",
+      "kind": "references",
+      "to": "table:entries"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "sql-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "reylo/schema.sql"
+        }
+      ],
+      "from": "column:table%3Atags/entry_id",
+      "id": "foreign-key:column%3Atable%253Atags%2Fentry_id/column%3Atable%253Aentries%2Fid/constraint%3Atable%253Atags%2Fforeign-key%2F%255B%2522entry_id%2522%255D%252Ftable%253Aentries",
+      "kind": "foreign-key",
+      "to": "column:table%3Aentries/id"
+    }
+  ],
+  "schema": "database/v0"
+}

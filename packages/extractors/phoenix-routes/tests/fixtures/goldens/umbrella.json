@@ -55,7 +55,17 @@
       ],
       "id": "route:apps/market_web:/api/stalls GET",
       "kind": "route",
-      "label": "GET /api/stalls"
+      "label": "GET /api/stalls",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/api/stalls"
+        }
+      ]
     },
     {
       "confidence": "authoritative",
@@ -89,7 +99,17 @@
       ],
       "id": "route:apps/market_web:/api/stalls/:id GET",
       "kind": "route",
-      "label": "GET /api/stalls/:id"
+      "label": "GET /api/stalls/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/api/stalls/:id"
+        }
+      ]
     }
   ],
   "metadata": {

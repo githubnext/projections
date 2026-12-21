@@ -105,6 +105,66 @@ pub fn stable(value: &Value) -> String {
     }
 }
 
+/// What a label, or a run of one, is: code (an identifier, a path, a route),
+/// which renderers set in the code font, or text (words people wrote: a
+/// display name, a task name, a schedule), set in the UI font. A label that
+/// declares neither is code.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LabelFormat {
+    Code,
+    Text,
+}
+
+impl LabelFormat {
+    /// The format as an extraction writes it.
+    pub fn name(self) -> &'static str {
+        match self {
+            LabelFormat::Code => "code",
+            LabelFormat::Text => "text",
+        }
+    }
+}
+
+/// Declares what an item's whole label is (`labelFormat`), and returns it.
+/// Any runs it declared (`labelParts`, which take precedence) go, so the
+/// whole label is that format.
+pub fn label_format(mut item: Value, format: LabelFormat) -> Value {
+    if let Some(object) = item.as_object_mut() {
+        object.remove("labelParts");
+    }
+    item["labelFormat"] = json!(format.name());
+    item
+}
+
+/// Sets an item's label from runs of code and text (`labelParts`), and
+/// returns it: the label is the runs joined. Empty runs are dropped and
+/// neighbours in one format joined; a label of one format is declared whole
+/// (`labelFormat`) instead, and an empty one not at all.
+pub fn label_parts(mut item: Value, parts: &[(LabelFormat, &str)]) -> Value {
+    let mut runs: Vec<(LabelFormat, String)> = Vec::new();
+    for &(format, text) in parts.iter().filter(|(_, text)| !text.is_empty()) {
+        match runs.last_mut() {
+            Some((last, joined)) if *last == format => joined.push_str(text),
+            _ => runs.push((format, text.to_owned())),
+        }
+    }
+    item["label"] = json!(runs.iter().map(|(_, text)| text.as_str()).collect::<String>());
+    let object = item.as_object_mut().expect("an item is an object");
+    object.remove("labelFormat");
+    object.remove("labelParts");
+    match runs.as_slice() {
+        [] => item,
+        [(format, _)] => label_format(item, *format),
+        _ => {
+            item["labelParts"] = runs
+                .iter()
+                .map(|(format, text)| json!({"text": text, "format": format.name()}))
+                .collect();
+            item
+        }
+    }
+}
+
 pub fn relationship(kind: &str, from: &str, to: &str) -> Value {
     json!({"id":key(&[kind,from,to]),"kind":kind,"from":from,"to":to,"confidence":"authoritative"})
 }
@@ -165,7 +225,14 @@ pub fn database_extraction(value: Value) -> Result<Value> {
 /// the snapshot is recorded as a missing input that makes the subject absent
 /// ([`crate::Context::subject_exists`]).
 pub fn pre_exported_schema(cx: &crate::Context, definition: &Value) -> Result<Value> {
-    let filename = input(definition, "snapshot", None)?;
+    pre_exported_snapshot(cx, input(definition, "snapshot", None)?)
+}
+
+/// Reads the snapshot `filename` names as a pre-exported `database/v0` extraction, as [`pre_exported_schema`] reads
+/// `inputs.snapshot`: for a library whose typed options name the snapshot. `filename` must be a nonempty string
+/// without NULs, as `inputs.snapshot` must.
+pub fn pre_exported_snapshot(cx: &crate::Context, filename: &str) -> Result<Value> {
+    text(&json!(filename), "inputs.snapshot")?;
     let mut value = if cx.subject_exists(filename)? {
         database_extraction(cx.read_json(filename)?)?
     } else {

@@ -22,6 +22,7 @@ import {httpNotFound} from '../constants.js'
 import {holdStill} from './still.js'
 import {holdLoad} from './load-hold.js'
 import {exportEmbedding, type ExportEmbedding} from './embedding.js'
+import {withBundledFonts} from './fonts.js'
 
 /** The origin the page's transport names. It is never fetched: `.invalid` never resolves, and nothing here fetches. */
 const origin = 'https://projections.invalid'
@@ -38,7 +39,11 @@ export function exportTransport(data: ExportData): InspectorTransport {
       const route = path.split('?')[0]
       if (route === '/api/document') return Promise.resolve({document: data.document})
       if (route === '/api/renderers') {
-        return Promise.resolve({renderers: [], ...(data.custom === undefined ? {} : {customRendererBase: '/custom-renderers/'})})
+        return Promise.resolve({
+          renderers: [],
+          ...(data.custom === undefined ? {} : {customRendererBase: '/custom-renderers/'}),
+          ...(data.withheld === undefined ? {} : {customRendererWithheld: data.withheld}),
+        })
       }
       return Promise.reject(new InspectorRequestError(`${route} is not part of an exported page`, httpNotFound))
     },
@@ -104,14 +109,24 @@ export function exportAssets(data: ExportData, nonce: string): InspectorAssets {
   }
 }
 
-/** Renderer frames open their documents as `srcdoc` from the start, by the URL each was given (`srcdocRenderer`). */
+/** `data` with the bundled fonts its built-in renderer documents name by placeholder put back (`withBundledFonts`). */
+function withRendererFonts(data: ExportData): ExportData {
+  const documents = Object.fromEntries(Object.entries(data.renderers.documents).map(([name, source]) => [name, withBundledFonts(source)]))
+  return {...data, renderers: {...data.renderers, documents}}
+}
+
+/**
+ * Renderer frames open their documents as `srcdoc` from the start, by the URL each was given (`srcdocRenderer`, or
+ * the custom renderer's under `customRenderers`), for a page that admits no `blob:` frames: a pull request artifact.
+ */
 function srcdocFrames(data: ExportData, nonce: string): void {
   const documents = new Map(
     Object.entries(data.renderers.documents).map(([name, source]) => [srcdocRenderer(name), rendererDocumentHtml(source, nonce)]),
   )
+  const custom = data.custom === undefined ? undefined : rendererDocumentHtml(data.custom, nonce)
   setRendererDocuments(
     url => {
-      const html = documents.get(`${url.origin}${url.pathname}`)
+      const html = url.href.startsWith(customRenderers) ? custom : documents.get(`${url.origin}${url.pathname}`)
       return html === undefined
         ? Promise.reject(new Error(`${url.pathname} is not part of the exported page`))
         : Promise.resolve({srcdoc: html})
@@ -124,8 +139,9 @@ function srcdocFrames(data: ExportData, nonce: string): void {
  * Mounts the exported view into `element`, from the data the CLI wrote into the page, with the embedding bridge's
  * annotations and theme when a page frames it (`embedding`).
  */
-export function mountExport(element: HTMLElement, data: ExportData, nonce: string, embedding?: ExportEmbedding): MountedInspector {
-  if (data.custom !== undefined) {
+export function mountExport(element: HTMLElement, held: ExportData, nonce: string, embedding?: ExportEmbedding): MountedInspector {
+  const data = withRendererFonts(held)
+  if (data.custom !== undefined && data.frames !== 'srcdoc') {
     const url = URL.createObjectURL(new Blob([rendererDocumentHtml(data.custom, nonce)], {type: 'text/html'}))
     relayRendererFrames(customRenderers, () => Promise.resolve(url))
   }

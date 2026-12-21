@@ -13,6 +13,17 @@ public sealed class DotnetOutputTests
             DotnetOutput.SummaryFirst($"{DotnetOutput.FailureMarker}\nSystem.InvalidOperationException: it said {DotnetOutput.FailureMarker} inline\n"),
             StringComparison.Ordinal);
 
+    [Fact]
+    public void WhatIsCutFromAHelpersOutputSaysWhereTheWholeErrorIs()
+    {
+        var shown = DotnetOutput.SummaryFirst(
+            $"app log\n{DotnetOutput.TraceMarker}\nat Main\n{DotnetOutput.FailureMarker}\nSystem.InvalidOperationException: it failed\n");
+
+        Assert.Equal(
+            "System.InvalidOperationException: it failed\nat Main\n[1 more line of output omitted; the whole error is in the run's log]\n",
+            shown);
+    }
+
     [Theory]
     [InlineData("https://feed.example?owner=a@b.example")]
     [InlineData("https://feed.example#a@b")]

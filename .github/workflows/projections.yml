@@ -28,10 +28,11 @@ jobs:
           node-version-file: .node-version
           cache: npm
           cache-dependency-path: package-lock.json
-      # The .NET helper the dotnet extractors embed.
+      # The .NET helper the dotnet extractors embed, and the .NET built-ins' programs, on the SDK sdk-dotnet pins.
       - uses: actions/setup-dotnet@v6.0.0
         with:
           dotnet-version: 8.0.x
+          global-json-file: packages/extractors/sdk-dotnet/global.json
       # kit-routing draws the renderers' scenarios in this revision's Inspector: the CLI (with the renderer bundles it
       # embeds), the stage helpers and Playwright's Chromium.
       - run: |

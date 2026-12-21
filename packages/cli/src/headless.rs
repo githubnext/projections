@@ -8,7 +8,12 @@
 //! security policies. Nothing listens on a port, and nothing outside the page
 //! can reach the service.
 
-use std::{path::Path, sync::Arc, time::Instant};
+use std::{
+    collections::HashSet,
+    path::Path,
+    sync::{Arc, Mutex},
+    time::Instant,
+};
 
 use anyhow::Result;
 use axum::{
@@ -33,21 +38,31 @@ const MAX_RESPONSE_BYTES: usize = crate::artifact::MAX_RESPONSE_BYTES;
 /// The Inspector service a headless page reads.
 pub struct Host {
     service: Arc<Service>,
+    /// The sessions whose page's renderer process crashed (`Inspector.targetCrashed`).
+    crashed: Arc<Mutex<HashSet<String>>>,
 }
 
 impl Host {
     pub async fn new(options: InspectorOptions) -> Result<Self> {
         Ok(Self {
             service: Arc::new(Service::new(options).await?),
+            crashed: Arc::default(),
         })
     }
 
-    /// Answers every request of `session`'s page under [`ORIGIN`]. Call it
+    /// Answers every request of `session`'s page under [`ORIGIN`], and notes
+    /// whether its renderer process crashes ([`Host::crashed`]). Call it
     /// before navigating; `handle` runs the answers.
     pub fn attach(&self, browser: &mut Browser, session: &str, handle: tokio::runtime::Handle, deadline: Instant) -> Result<()> {
         let commands = browser.commands();
-        let service = self.service.clone();
+        let (service, crashed) = (self.service.clone(), self.crashed.clone());
         browser.on_events(move |event| {
+            if event["method"] == "Inspector.targetCrashed" {
+                if let Some(session) = event["sessionId"].as_str() {
+                    crashed.lock().unwrap_or_else(|error| error.into_inner()).insert(session.to_owned());
+                }
+                return;
+            }
             if event["method"] != "Fetch.requestPaused" {
                 return;
             }
@@ -61,7 +76,15 @@ impl Host {
             Some(session),
             deadline,
         )?;
+        // A crashed page answers nothing more; the Inspector domain says it crashed.
+        browser.call("Inspector.enable", json!({}), Some(session), deadline)?;
         Ok(())
+    }
+
+    /// Whether `session`'s page's renderer process crashed since it was attached: a crashed page never answers again,
+    /// and only a page in a new browser context gets a new process.
+    pub fn crashed(&self, session: &str) -> bool {
+        self.crashed.lock().unwrap_or_else(|error| error.into_inner()).contains(session)
     }
 
     /// Stops the service's jobs and watchers.

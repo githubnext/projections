@@ -5,7 +5,8 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import {statusParts} from '../../emphasis.js'
 import {createGraphTransition} from '../../graph-transition/create.js'
 import type {GraphTransition} from '../../graph-transition.js'
-import {cardWidthRange, entityKindLine, graphCardWidth} from '../../card-text.js'
+import {cardWidthRange, entityKindLine} from '../../card-text.js'
+import {graphCardWidth} from '../../card-width.js'
 import {hasIcon} from '../../card-icons.js'
 import {usePaintGate} from '../shell/frame.js'
 import {diffCardText} from '../../diff-card/text.js'
@@ -13,6 +14,7 @@ import type {DiffCardText} from '../../diff-card/metrics.js'
 import type {FieldLine} from '../../diff/lines.js'
 import {relationshipFieldLines} from '../../graph-canvas/relationship-fields.js'
 import {graphEntityLimit, type GraphCanvasProps} from './props.js'
+import {useStillActions} from './still-actions.js'
 import {bandMetrics, cssPrecision, defaultTextSize, focusedEntityLimit, expanderGap} from '../../constants.js'
 import {graphCap, type GraphCap} from '../../graph-canvas/cap.js'
 import {LaidOutGraph} from './laid-out-graph.js'
@@ -35,6 +37,8 @@ import {compactCards} from './compact-cards.js'
 import {useNeighbourGroups} from './neighbour-groups.js'
 import {useIdenticalGroups} from './identical-groups.js'
 import {isMassFold} from '../../mass-fold.js'
+import {cardLabelRuns} from '../../label-runs.js'
+import {useLabelRuns} from './declared-labels.js'
 import {isIdenticalGroup} from '../../change-groups/model.js'
 import {DefinedFieldPhrases, useKindLabel} from '../kind-nouns.js'
 import {statusNode, useSettledCallbacks} from './settled-callbacks.js'
@@ -67,6 +71,8 @@ function useCardTextScale(): number {
 interface Laid {
   inputs: readonly unknown[]
   source: unknown
+  /** The cap the layout was laid out for: what it includes, and what its notice says is left out. */
+  cap: GraphCap
   transition?: GraphTransition
   error?: Error
 }
@@ -86,7 +92,9 @@ interface Laid {
 export function GraphCanvas(props: GraphCanvasProps) {
   // A card's kind line says the definition's word for its kind first, then the renderer's (`useKindLabel`).
   const kindLabel = useKindLabel(props.kindLabel)
-  const latest = useIdenticalGroups(useMassFolds(useNeighbourGroups({...props, kindLabel})))
+  const labelRuns = useLabelRuns(props)
+  const grouped = useIdenticalGroups(useMassFolds(useNeighbourGroups({...props, kindLabel, labelRuns})))
+  const latest = useStillActions(grouped)
   return <Canvas props={useSettledCallbacks(latest)} latest={latest} />
 }
 
@@ -161,6 +169,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     props.detail,
     props.metrics,
     props.prose,
+    props.labelRuns,
     props.method,
     props.describeStatus,
     props.statusFit,
@@ -179,7 +188,8 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   const sized = useMemo(() => model.entities.filter(row => !compact.has(row.id)), [model, compact])
   const cards = useMemo(() => {
     if (!diff) return undefined
-    const {kindLine, kindLabel, detail, prose, method, describeStatus} = text.props
+    const {kindLine, kindLabel, detail, method, describeStatus} = text.props
+    const runsOf = cardLabelRuns(text.props)
     const card = (row: EntityChange<Entity>, width?: number) => {
       const entity = (row.after ?? row.before)!
       return diffCardText({
@@ -189,7 +199,8 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
         icon: hasIcon(row, icon),
         detail,
         metrics: text.props.metrics,
-        prose: prose?.(entity) ?? false,
+        // Each revision's label run by run, in the fonts the other comparison modes draw it in.
+        labelRuns: runsOf,
         method,
         labelLines: text.props.labelLines,
         fields: fields?.get(row.id),
@@ -211,7 +222,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   const widths = useMemo(() => {
     const own = [...compact].map(([id, card]) => [id, card.width] as const)
     if (cards) return new Map([...fanInWidths(model, new Map([...cards].map(([id, card]) => [id, card.width])), orientation), ...own])
-    const {kindLine, kindLabel, detail, prose, method, describeStatus} = text.props
+    const {kindLine, kindLabel, detail, prose, labelRuns, method, describeStatus} = text.props
     const status = describeStatus && ((row: EntityChange<Entity>) => describeStatus(statusNode(row)))
     const statusFit = text.props.statusFit
     const rowText = {
@@ -220,6 +231,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
       detail,
       metrics: text.props.metrics,
       prose,
+      labelRuns,
       method,
       icon,
       status,
@@ -293,10 +305,10 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
       ...(relationshipColor ? {drawn: relationshipColor} : {}),
     }).then(
       transition => {
-        if (current) setLaid({inputs, source, transition})
+        if (current) setLaid({inputs, source, cap, transition})
       },
       (error: unknown) => {
-        if (current) setLaid({inputs, source, error: error instanceof Error ? error : new Error(String(error))})
+        if (current) setLaid({inputs, source, cap, error: error instanceof Error ? error : new Error(String(error))})
       },
     )
     return () => {
@@ -305,6 +317,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   }, [
     inputs,
     source,
+    cap,
     model,
     schedule,
     orientation,
@@ -326,7 +339,8 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   // While a new step order, or a new view of the same document, is laid out, the current layout stays rather than
   // flashing empty, so cards keep their focus.
   const same = laid && (laid.inputs[0] === model || (source !== undefined && laid.source === source))
-  const transition = same ? laid.transition : undefined
+  const drawable = same ? laid : undefined
+  const transition = drawable?.transition
   // While another document is laid out, the graph drawn last stays as it was (its rendered acknowledgement waits for
   // the new one), so presenting another document is one change, not empty and then drawn. Another document is drawn
   // afresh (framed and zoomed as it opens); a new layout or view of the same one keeps the view.
@@ -343,7 +357,9 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
           props: latest,
           transition,
           orientation,
-          cap,
+          // The layout's own cap, not the props': while a new scope is laid out, the notice above the drawing still says
+          // what the drawing leaves out, so the stage doesn't refit the old layout around a notice for the new one.
+          cap: drawable.cap,
           fields,
           cards,
           textScale,

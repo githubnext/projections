@@ -250,6 +250,13 @@ function lists<T>(before: unknown, after: unknown, read: (value: unknown) => T[]
   return a && b ? [a, b] : undefined
 }
 
+/** A printed declaration's lines, each without its indentation; blank lines say nothing. */
+const printedLines = (text: string) =>
+  text
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line !== '')
+
 /** How each structured contract field's changes are told, from its two values; nothing when they aren't what api/v0 says. */
 const fieldChanges: Record<string, (before: unknown, after: unknown) => DataChange[] | undefined> = {
   signatures: (before, after) => {
@@ -265,6 +272,9 @@ const fieldChanges: Record<string, (before: unknown, after: unknown) => DataChan
     const both = lists(before, after, supertypesOf)
     return both && itemChanges('supertype', ...both)
   },
+  // The declaration as its toolchain prints it: the lines it lost and gained, never the whole text twice.
+  printed: (before, after) =>
+    typeof before === 'string' && typeof after === 'string' ? itemChanges('printed', printedLines(before), printedLines(after)) : undefined,
 }
 
 /**

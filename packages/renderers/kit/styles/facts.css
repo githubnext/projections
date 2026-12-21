@@ -154,6 +154,14 @@
   color: var(--muted);
 }
 /*
+ * A passage diff's count of unchanged sentences (`PassageDiff`), a muted marker in the paragraph's flow ("… 3 sentences
+ * unchanged …"): it wraps as a whole, so the marker never splits across two lines.
+ */
+.pk .pk-passage-unchanged {
+  color: var(--muted);
+  white-space: nowrap;
+}
+/*
  * A sign that grows on the progress clock (`ValueItem.sign`, `stepSigns`, as a `Chip`'s): the item is the growing mark
  * (`data-projections-grows`, its growth in `--projections-grow`, which the stable-layout check sets to 1). Its sign takes
  * a box a monospace glyph wide at its widest, scaling in from its inline start, and the item keeps the room its sign

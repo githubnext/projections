@@ -3,7 +3,7 @@ import {changedValue, identifier} from '@githubnext/projections-renderer-sdk/pre
 import {svgMethodMetrics as m} from '../../constants.js'
 import {capMiddle} from '../../constants/react.js'
 import {chipEdge} from '../../constants/chips.js'
-import {leadsWithMethod, svgMethodWidth} from '../../card-text.js'
+import {leadsWithMethod, svgMethodWidth} from '../../card-method.js'
 import {changeArrowGlyph, changeArrowPaths} from '../../change-arrow.js'
 import type {DiffCardLine} from '../../diff-card/metrics.js'
 import {useHeldPane} from '../shell/frame.js'

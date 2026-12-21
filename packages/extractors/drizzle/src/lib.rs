@@ -1,7 +1,11 @@
 //! Read PostgreSQL, MySQL and SQLite schemas from drizzle-kit migration snapshots.
 //!
-//! To customize [`defaults`], add a stage after [`STAGE_SCHEMA`] to change the model
-//! or after [`STAGE_ENTITIES`] to annotate the output.
+//! The built-in is [`defaults`], its stages each made by its factory: [`files`] ([`STAGE_FILES`]) finds the
+//! migrations folder ([`Options::out`], [`Options::config`], or discovered) and reads its snapshots, [`rows`]
+//! ([`STAGE_ROWS`]) rebuilds the latest DDL rows, [`schema`] ([`STAGE_SCHEMA`]) builds the model and [`entities`]
+//! ([`STAGE_ENTITIES`]) draws it. The definition's inputs are read once, into [`Options`], and a stage gets its part
+//! when it's made. To customize it, add a stage after [`STAGE_SCHEMA`] to change the model or after
+//! [`STAGE_ENTITIES`] to annotate the output.
 //!
 //! ```no_run
 //! use projections_extractor_drizzle::{STAGE_ENTITIES, Stage, defaults, table_id};
@@ -20,7 +24,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_drizzle::main(defaults().after(STAGE_ENTITIES, [soft_delete]))
+//!     projections_extractor_drizzle::main(|options| defaults(options).after(STAGE_ENTITIES, [soft_delete]))
 //! }
 //! ```
 
@@ -29,6 +33,7 @@ pub mod folders;
 pub mod journal;
 pub mod locate;
 pub mod model;
+mod options;
 mod pipeline;
 
 pub use build::{EVIDENCE, column_id, enum_id, extraction, table_id, view_id};
@@ -36,7 +41,8 @@ pub use locate::{Folder, Format};
 pub use model::{
     At, Check, Column, Dialect, Enum, ForeignKey, Index, IndexColumn, PrimaryKey, Row, Schema, Table, Unique, View, schema_of,
 };
-pub use pipeline::{Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_ROWS, STAGE_SCHEMA, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_ROWS, STAGE_SCHEMA, Stage, defaults, entities, files, rows, schema};
 
 use anyhow::{Context as _, Result, bail};
 use projections_extractor_sdk::{Context, Diagnostic, KeyLines, basename, database_extraction, parse_json, without_bom};
@@ -96,18 +102,12 @@ impl<'c> Database<'c> {
         }
     }
 
-    fn candidates(&self) -> Result<Vec<String>> {
-        let (cx, files, inputs) = (self.cx, self.cx.files()?, &self.cx.definition()["inputs"]);
-        if let Some(out) = inputs.get("out") {
-            let Some(out) = out.as_str() else {
-                bail!("inputs.out must name the migrations folder")
-            };
+    fn candidates(&self, out: Option<&str>, config: Option<&str>) -> Result<Vec<String>> {
+        let (cx, files) = (self.cx, self.cx.files()?);
+        if let Some(out) = out {
             return Ok(vec![locate::named(out)?]);
         }
-        if let Some(config) = inputs.get("config") {
-            let Some(config) = config.as_str() else {
-                bail!("inputs.config must name a drizzle-kit config file")
-            };
+        if let Some(config) = config {
             if !cx.exists(config)? {
                 cx.subject_found(config, false);
                 return Ok(vec![]);
@@ -124,15 +124,17 @@ impl<'c> Database<'c> {
         Ok(found)
     }
 
-    /// If several folders contain migrations, select one with `inputs.out` or `inputs.config`.
-    pub fn read_files(&mut self) -> Result<()> {
+    /// The migrations folder `out` names, else the one the config file `config` names, else the one discovered
+    /// ([`Options`]), and its snapshots. If several folders contain migrations, select one with `inputs.out` or
+    /// `inputs.config`.
+    pub fn read_files(&mut self, out: Option<&str>, config: Option<&str>) -> Result<()> {
         let (cx, files) = (self.cx, self.cx.files()?);
-        let candidates = self.candidates()?;
+        let candidates = self.candidates(out, config)?;
         let folders: Vec<Folder> = candidates.iter().map(|path| locate::folder(path, files)).collect();
         let holding: Vec<&Folder> = folders.iter().filter(|folder| folder.format.is_some()).collect();
         let folder = match holding.as_slice() {
             [] => {
-                if folders.is_empty() && cx.definition()["inputs"].get("config").is_none() {
+                if folders.is_empty() && config.is_none() {
                     cx.subject_found(&format!("**/{}", journal::JOURNAL), false);
                     cx.subject_found("**/snapshot.json", false);
                 }
@@ -269,8 +271,10 @@ fn read_snapshot(cx: &Context, path: &str, migration: &str) -> Result<Snapshot> 
     })
 }
 
-/// Run the supplied stages in order. The built-in uses [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// Run the stages `compose(options)` gives, in order, the definition's inputs read into [`Options`] first. The built-in
+/// uses [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -279,7 +283,7 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     database.extraction()
 }
 
-/// Run a custom Drizzle extractor over stdin and stdout.
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+/// Run a custom Drizzle extractor, `compose(options)`, over stdin and stdout. The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }

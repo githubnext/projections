@@ -1,16 +1,14 @@
-//! `CREATE TABLE`, `ALTER TABLE` and the renames: tables, their columns and the changes made to them.
+//! `CREATE TABLE`, the renames and `DROP TABLE`: tables and their columns.
 
 use super::columns::Declared;
+use super::constraints::declare;
 use super::{Applier, constraint_item};
 use crate::dialect::Dialect;
+use crate::names::{qualify, split};
 use crate::schema::{Constraint, Origin, Table, same};
 use crate::script::Comment;
-use crate::values::object;
 use serde_json::{Map, Value, json};
-use sqlparser::ast::{
-    AlterTable, AlterTableOperation, CommentDef, CreateTable, CreateTableOptions, Expr, RenameTableNameKind, SqlOption, SqliteTableOption,
-    Value as Literal,
-};
+use sqlparser::ast::{CommentDef, CreateTable, CreateTableOptions, Expr, SqlOption, SqliteTableOption, Value as Literal};
 use sqlparser::tokenizer::Location;
 
 /// The options of `CREATE TABLE`: `temporary`, `unlogged`, SQLite's `withoutRowid` and `strict`, and MySQL's charset,
@@ -100,7 +98,9 @@ pub(super) fn sqlite_keys(table: &mut Table, dialect: Dialect) {
         _ => false,
     };
     if table.data.contains_key("withoutRowid") || rowid {
-        for column in table.columns.iter_mut().filter(|c| keys.contains(&c.name)) {
+        let case_insensitive = table.case_insensitive;
+        let keyed = |name: &str| keys.iter().any(|key| same(key, name, case_insensitive));
+        for column in table.columns.iter_mut().filter(|c| keyed(&c.name)) {
             column.nullable = false;
         }
     }
@@ -142,8 +142,10 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         found
     }
 
+    /// `CREATE TABLE`: the table, its keys, indexes and checks, and its foreign keys, all of them or, when one of them
+    /// isn't read, none.
     pub(super) fn create_table(&mut self, create: &CreateTable) -> bool {
-        let name = object(&create.name);
+        let name = self.name(&create.name);
         if self.excluded(&name) {
             return true;
         }
@@ -152,15 +154,9 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         }
         let tokens = self.tokens();
         let line = tokens.line();
-        if self.schema.find(&name).is_some() {
-            if create.if_not_exists {
-                return true;
-            }
-            self.note(
-                line,
-                format!("creates table {name}, which already exists; the new definition replaces it"),
-            );
-            self.drop_table(&name);
+        let exists = self.schema.find(&name).is_some();
+        if exists && create.if_not_exists {
+            return true;
         }
         // The list's items as written, to give back each expression's own text.
         let list = tokens.open(0, tokens.len()).and_then(|open| Some((open, tokens.closing(open)?)));
@@ -197,7 +193,8 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             table.columns.push(column);
         }
         let primary_name = declared.primary_name.take();
-        table.constraints = declared.add_keys(self, &name);
+        let (constraints, mut foreign_keys) = declared.keys(self, &name);
+        table.constraints = constraints;
         // A key declared on its column: `id ... PRIMARY KEY`, with the name its `CONSTRAINT` gives it.
         let keys: Vec<String> = table.columns.iter().filter(|c| c.primary_key).map(|c| c.name.clone()).collect();
         if !keys.is_empty() {
@@ -205,105 +202,27 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             key.name = primary_name;
             table.constraints.insert(0, key);
         }
-        self.schema.tables.push(table);
-        let mut read = true;
         for (at, constraint) in create.constraints.iter().enumerate() {
             let item = constraint_items.get(at).copied().filter(|_| aligned);
             let line = item.map_or(line, |(start, _)| {
                 usize::try_from(tokens.tokens[start].span.start.line).unwrap_or(line)
             });
-            read &= self.constraint(&name, constraint, item, false, line);
-        }
-        if let Some(table) = self.schema.table_mut(&name) {
-            sqlite_keys(table, dialect);
-        }
-        read
-    }
-
-    pub(super) fn alter_table(&mut self, alter: &AlterTable) -> bool {
-        let named = object(&alter.name);
-        if self.excluded(&named) {
-            return true;
-        }
-        // The table by the name it was created with, which a case-insensitive database matches in any case.
-        let Some(mut table) = self.schema.table(&named).map(|t| t.name.clone()) else {
-            return false;
-        };
-        let tokens = self.tokens();
-        let (line, items) = (tokens.line(), tokens.items(0, tokens.len()));
-        let aligned = items.len() == alter.operations.len();
-        let mut read = true;
-        for (at, operation) in alter.operations.iter().enumerate() {
-            let item = items.get(at).copied().filter(|_| aligned);
-            if !(self.rules.operations)(operation) {
-                read = false;
-                continue;
-            }
-            read &= match operation {
-                AlterTableOperation::AddConstraint { constraint, not_valid } => self.constraint(&table, constraint, item, *not_valid, line),
-                AlterTableOperation::AlterColumn { column_name, op } => self.alter_column(&table, column_name, op, item),
-                AlterTableOperation::AddColumn {
-                    if_not_exists,
-                    column_def,
-                    column_position,
-                    ..
-                } => self.add_column(&table, column_def, *if_not_exists, column_position.as_ref(), item),
-                AlterTableOperation::DropColumn {
-                    column_names, if_exists, ..
-                } => column_names
-                    .iter()
-                    .all(|name| self.drop_column(&table, &name.value, *if_exists, line)),
-                AlterTableOperation::RenameColumn {
-                    old_column_name,
-                    new_column_name,
-                } => self.rename_column(&table, &old_column_name.value, &new_column_name.value),
-                AlterTableOperation::RenameTable { table_name } => {
-                    let (RenameTableNameKind::As(to) | RenameTableNameKind::To(to)) = table_name;
-                    let to = self.renamed(&table, &object(to));
-                    let renamed = self.rename_table(&table, &to);
-                    table = to;
-                    renamed
-                }
-                AlterTableOperation::ChangeColumn {
-                    old_name,
-                    new_name,
-                    data_type,
-                    options,
-                    column_position,
-                } => self.redefine_column(
-                    &table,
-                    (&old_name.value, &new_name.value),
-                    data_type,
-                    options,
-                    column_position.as_ref(),
-                    item,
-                ),
-                AlterTableOperation::ModifyColumn {
-                    col_name,
-                    data_type,
-                    options,
-                    column_position,
-                } => self.redefine_column(
-                    &table,
-                    (&col_name.value, &col_name.value),
-                    data_type,
-                    options,
-                    column_position.as_ref(),
-                    item,
-                ),
-                AlterTableOperation::DropConstraint { name, if_exists, .. } => self.drop_constraint(&table, &name.value, *if_exists, line),
-                AlterTableOperation::DropForeignKey { name, .. } | AlterTableOperation::DropIndex { name } => {
-                    self.drop_constraint(&table, &name.value, false, line)
-                }
-                AlterTableOperation::DropPrimaryKey { .. } => self.drop_primary_key(&table),
-                AlterTableOperation::RenameConstraint { old_name, new_name } => {
-                    self.rename_constraint(&table, &old_name.value, &new_name.value)
-                }
-                AlterTableOperation::OwnerTo { .. } => true,
-                _ => false,
+            let Some(declaration) = self.constraint(&name, constraint, item, false, line) else {
+                return false;
             };
+            declare(&mut table, &mut foreign_keys, declaration, dialect);
         }
-        read
+        sqlite_keys(&mut table, dialect);
+        if exists {
+            self.note(
+                line,
+                format!("creates table {name}, which already exists; the new definition replaces it"),
+            );
+            self.drop_table(&name);
+        }
+        self.schema.tables.push(table);
+        self.schema.foreign_keys.extend(foreign_keys);
+        true
     }
 
     /// Renames a table, and the keys that reference it, which the database keeps pointing at it.
@@ -330,8 +249,8 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
     /// The name `ALTER TABLE <from> RENAME TO <to>` gives a table: an unqualified `to` stays in `from`'s schema, except
     /// in MySQL, where it moves to the current database.
     pub(super) fn renamed(&self, from: &str, to: &str) -> String {
-        match (from.rsplit_once('.'), to.contains('.'), self.dialect) {
-            (Some((schema, _)), false, dialect) if dialect != Dialect::Mysql => format!("{schema}.{to}"),
+        match (split(from).0, split(to).0, self.dialect) {
+            (Some(schema), None, dialect) if dialect != Dialect::Mysql => qualify(Some(schema), to),
             _ => to.to_owned(),
         }
     }

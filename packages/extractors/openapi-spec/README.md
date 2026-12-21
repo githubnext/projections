@@ -193,6 +193,12 @@ nothing. Neither are servers, callbacks, links and parameter serialization
 [`api-compatibility`](../../comparators/api-compatibility/README.md) comparator
 doesn't classify their changes.
 
+It reads what the document says, not what the code serves. A NestJS
+application's routes, as its controllers declare them, are
+[`nestjs-routes`](../nestjs-routes/README.md)'; the two can disagree (a handler
+added without updating the document, or a document `@nestjs/swagger` generates
+at run time that isn't committed), and keeping both projections shows the drift.
+
 ## Extending
 
 `inputs.extensions` keeps an `x-` extension as it is written. A convention says
@@ -221,7 +227,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_openapi::main(|options| defaults(&options.extensions).after(STAGE_SECURITY, [internal]))
+    projections_extractor_openapi::main(|options| defaults(options).after(STAGE_SECURITY, [internal]))
 }
 ```
 

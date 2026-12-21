@@ -6,6 +6,7 @@ import {
   vocabularies,
   type DataRule,
   type FieldRule,
+  type KindLabelFormats,
   type PrimitiveType,
   type Shape,
   type VocabularyDefinition,
@@ -95,9 +96,20 @@ function dataSchema(rule: DataRule) {
   return rule.kinds ? {if: {type: 'object', required: ['kind'], properties: {kind: {enum: [...rule.kinds]}}}, then: item} : item
 }
 
-function itemsSchema(rules: DataRule[]) {
-  const [only, ...others] = rules
-  return {type: 'array', items: only && !others.length ? dataSchema(only) : {type: 'object', allOf: rules.map(dataSchema)}}
+/**
+ * The label format a vocabulary declares for some kinds, as a `default` annotation on `labelFormat`: what an item of
+ * those kinds without its own `labelFormat` or `labelParts` is. One per format, its kinds in declaration order.
+ */
+function labelFormatDefaults(formats: Readonly<Record<string, string>> | undefined): object[] {
+  const kindsOf = new Map<string, string[]>()
+  for (const [kind, format] of Object.entries(formats ?? {})) kindsOf.set(format, [...(kindsOf.get(format) ?? []), kind])
+  return [...kindsOf].map(([format, kinds]) => ({
+    if: {type: 'object', required: ['kind'], properties: {kind: {enum: kinds}}},
+    then: {
+      type: 'object',
+      properties: {labelFormat: {default: format, description: `The vocabulary declares these kinds' labels \`${format}\`.`}},
+    },
+  }))
 }
 
 /** Whether `found` has a value for each of `keys`. */
@@ -112,11 +124,19 @@ function byKey<K extends string, V>(keys: readonly K[], value: (key: K) => V): R
   return found
 }
 
-function refinementOf(rules: DataRule[], schema: object, description: string) {
+function itemsSchema(rules: DataRule[], defaults: object[]) {
+  const parts = [...rules.map(dataSchema), ...defaults]
+  const [only, ...others] = parts
+  return {type: 'array', items: only && !others.length ? only : {type: 'object', allOf: parts}}
+}
+
+function refinementOf(rules: DataRule[], schema: object, description: string, labelFormats?: KindLabelFormats) {
   const of = (collection: DataRule['collection']) => rules.filter(rule => rule.collection === collection)
   const properties: Record<string, object> = {schema}
-  if (of('entities').length) properties.entities = itemsSchema(of('entities'))
-  if (of('relationships').length) properties.relationships = itemsSchema(of('relationships'))
+  for (const collection of ['entities', 'relationships'] as const) {
+    const defaults = labelFormatDefaults(labelFormats?.[collection])
+    if (of(collection).length || defaults.length) properties[collection] = itemsSchema(of(collection), defaults)
+  }
   return Type.Unsafe({description, type: 'object', properties})
 }
 
@@ -135,6 +155,12 @@ export const domainRefinements: Record<DomainSchema, TSchema> = byKey(domainSche
   ),
 )
 
+/** The label formats a vocabulary declares for its kinds (`VocabularyDefinition.labelFormats`). */
+function vocabularyLabelFormats(vocabulary: Vocabulary): KindLabelFormats | undefined {
+  const definition: VocabularyDefinition = vocabularies[vocabulary]
+  return definition.labelFormats
+}
+
 /** What each vocabulary adds to an extraction that declares it, including the schemas it applies to. */
 export const vocabularyRefinements: Record<Vocabulary, TSchema> = byKey(vocabularyNames, vocabulary =>
   define(
@@ -144,6 +170,7 @@ export const vocabularyRefinements: Record<Vocabulary, TSchema> = byKey(vocabula
       rules.filter(rule => rule.vocabulary === vocabulary),
       {enum: [...vocabularies[vocabulary].schemas]},
       `What \`${vocabulary}\` adds to an extraction that declares it.`,
+      vocabularyLabelFormats(vocabulary),
     ),
   ),
 )

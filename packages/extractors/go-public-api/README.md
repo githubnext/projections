@@ -12,7 +12,7 @@ the method sets and selectable fields of its types, and the contract facts
 inspect. The built-in
 [`api-compatibility` comparator](../../comparators/api-compatibility), which
 explore proposes it with, classifies changes from them; see
-[API compatibility](../../../docs/models/api-compatibility.md#go-apidiffs-rules).
+[API compatibility](../../../docs/models/api-compatibility/go.md).
 
 ```json
 {

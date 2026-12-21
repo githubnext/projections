@@ -18,7 +18,13 @@
               "contract": {
                 "declaration": "class",
                 "term": "class",
-                "visibility": "public"
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
               }
             },
             "evidence": [
@@ -87,7 +93,8 @@
                       "text": "Array<T>",
                       "union": [
                         {
-                          "text": "Array<T>"
+                          "text": "Array<T>",
+                          "array": "mutable"
                         }
                       ]
                     }
@@ -118,7 +125,13 @@
               "contract": {
                 "declaration": "interface",
                 "term": "interface",
-                "visibility": "public"
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
               }
             },
             "evidence": [
@@ -147,7 +160,8 @@
                   "text": "Array<T>",
                   "union": [
                     {
-                      "text": "Array<T>"
+                      "text": "Array<T>",
+                      "array": "mutable"
                     }
                   ]
                 }
@@ -251,7 +265,8 @@
                       "text": "Array<string>",
                       "union": [
                         {
-                          "text": "Array<string>"
+                          "text": "Array<string>",
+                          "array": "mutable"
                         }
                       ]
                     }
@@ -859,7 +874,13 @@
               "contract": {
                 "declaration": "class",
                 "term": "class",
-                "visibility": "public"
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
               }
             },
             "evidence": [
@@ -928,7 +949,8 @@
                       "text": "Array<T>",
                       "union": [
                         {
-                          "text": "Array<T>"
+                          "text": "Array<T>",
+                          "array": "mutable"
                         }
                       ]
                     }
@@ -959,7 +981,13 @@
               "contract": {
                 "declaration": "interface",
                 "term": "interface",
-                "visibility": "public"
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
               }
             },
             "evidence": [
@@ -988,7 +1016,8 @@
                   "text": "Array<T>",
                   "union": [
                     {
-                      "text": "Array<T>"
+                      "text": "Array<T>",
+                      "array": "mutable"
                     }
                   ]
                 }
@@ -1092,7 +1121,8 @@
                       "text": "Array<string>",
                       "union": [
                         {
-                          "text": "Array<string>"
+                          "text": "Array<string>",
+                          "array": "mutable"
                         }
                       ]
                     }

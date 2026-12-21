@@ -1,0 +1,12 @@
+# On a conflict, keep main's and run reylo migrate dev
+version: 1
+schema: 9b37e0f4
+migrations:
+  - name: init.sql
+    checksum: 8f2a61c0
+  - name: 20240305090000_entry_tags.sql
+    checksum: 1d94b7ae
+  - name: 20240312150000_publications.sql
+    checksum: c2e85a19
+  - name: 20240310120000_publication_slugs.sql
+    checksum: 47fd0b63

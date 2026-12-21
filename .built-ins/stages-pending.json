@@ -1,0 +1,46 @@
+{
+  "description": [
+    "Extractor libraries that don't follow the stage rules of decision 0019 yet",
+    "(.decisions/0019-extractors-are-stage-pipelines.md), checked by npm run check:built-ins",
+    "(tools/scripts/check-built-ins/stages.mjs). factories: a stage name without an exported factory that",
+    "builds it. options: the definition's inputs read outside the library's options module. Converting a",
+    "library removes it here: the lists only shrink, so a new or changed library follows the rules.",
+    "Tracked in https://github.com/githubnext/projections/issues/1494."
+  ],
+  "factories": [
+    "@githubnext/projections-sdk/extractors/effect-di",
+    "@githubnext/projections-sdk/extractors/nestjs-di",
+    "@githubnext/projections-sdk/extractors/typescript-public-api",
+    "packages/extractors/code-counts",
+    "packages/extractors/django",
+    "packages/extractors/jpa",
+    "packages/extractors/laravel-database",
+    "packages/extractors/nuget",
+    "packages/extractors/openrewrite",
+    "packages/extractors/rails-routing",
+    "packages/extractors/repository-layout",
+    "packages/extractors/rust-api",
+    "packages/extractors/scenario-catalog",
+    "packages/extractors/sql-ddl",
+    "packages/extractors/spring-beans",
+    "packages/extractors/xcode-project"
+  ],
+  "options": [
+    "@githubnext/projections-sdk/extractors/effect-di",
+    "@githubnext/projections-sdk/extractors/nestjs-di",
+    "@githubnext/projections-sdk/extractors/typescript-public-api",
+    "packages/extractors/code-counts",
+    "packages/extractors/django",
+    "packages/extractors/jpa",
+    "packages/extractors/laravel-database",
+    "packages/extractors/nuget",
+    "packages/extractors/openrewrite",
+    "packages/extractors/rails-routing",
+    "packages/extractors/repository-layout",
+    "packages/extractors/rust-api",
+    "packages/extractors/scenario-catalog",
+    "packages/extractors/sql-ddl",
+    "packages/extractors/spring-beans",
+    "packages/extractors/xcode-project"
+  ]
+}

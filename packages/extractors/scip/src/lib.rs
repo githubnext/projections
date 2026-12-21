@@ -6,10 +6,11 @@
 //! [`run_indexer`] runs the project's indexer, [`symbol_key`] is a symbol's identity without its package version, and
 //! [`document_root`] finds the directory a committed index's paths are relative to.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_INDEX`] reads or produces
-//! the index, [`STAGE_DOCUMENTS`] keeps the documents the revision has, [`STAGE_DEFINITIONS`] finds where each symbol is
-//! defined, [`STAGE_REFERENCES`] connects each file to the files whose definitions it refers to, and [`STAGE_GRAPH`]
-//! draws the files and their connections. A team's conventions are stages of its own: one after [`STAGE_DOCUMENTS`] can
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory: [`index`]
+//! ([`STAGE_INDEX`]) reads or produces the index ([`Options`]), [`documents`] ([`STAGE_DOCUMENTS`]) keeps the documents
+//! the revision has, [`definitions`] ([`STAGE_DEFINITIONS`]) finds where each symbol is defined, [`references`]
+//! ([`STAGE_REFERENCES`]) connects each file to the files whose definitions it refers to, and [`graph`]
+//! ([`STAGE_GRAPH`]) draws the files and their connections. A team's conventions are stages of its own: one after [`STAGE_DOCUMENTS`] can
 //! leave out its generated files; one after [`STAGE_GRAPH`] can group the files into its components. [`main`] runs a
 //! composition as an extractor.
 //!
@@ -22,19 +23,24 @@
 //!         database.documents.retain(|file, _| !file.contains("/__generated__/"));
 //!         Ok(())
 //!     });
-//!     projections_extractor_scip::main(defaults().after(STAGE_DOCUMENTS, [generated]))
+//!     projections_extractor_scip::main(|options| defaults(options).after(STAGE_DOCUMENTS, [generated]))
 //! }
 //! ```
 
 mod constants;
+mod options;
 mod pipeline;
 
 pub use constants::{DOCUMENT_SAMPLE, MAX_EVIDENCE, MAX_INDEX_BYTES, MAX_SYMBOLS};
-pub use pipeline::{Databases, Pipeline, STAGE_DEFINITIONS, STAGE_DOCUMENTS, STAGE_GRAPH, STAGE_INDEX, STAGE_REFERENCES, Stage, defaults};
+pub use options::{Options, Source, options};
+pub use pipeline::{
+    Databases, Pipeline, STAGE_DEFINITIONS, STAGE_DOCUMENTS, STAGE_GRAPH, STAGE_INDEX, STAGE_REFERENCES, Stage, defaults, definitions,
+    documents, graph, index, references,
+};
 pub use scip::types::{Document, Index, Occurrence, SymbolRole};
 
 use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{Context, Scratch, execute, extraction, input, path, percent, read_file, repository_path, strings};
+use projections_extractor_sdk::{Context, Scratch, extraction, path, percent, read_file, repository_path};
 use protobuf::Message;
 use scip::symbol::{SymbolFormatOptions, format_symbol_with, is_local_symbol, parse_symbol};
 use serde_json::{Map, Value, json};
@@ -89,11 +95,12 @@ pub fn document_root<'a>(bytes: &[u8], candidates: &[&'a str], files: &BTreeSet<
     })
 }
 
-/// Runs the configured indexer (`inputs.indexer`) in the revision, in the repository-relative directory `prefix`, with
-/// the checkout's installed packages linked in, and returns the index it wrote. It needs trust.
-pub fn run_indexer(root: &Path, files: &[String], prefix: &str, definition: &Value, cx: &Context) -> Result<Vec<u8>> {
-    let argv = strings(&definition["inputs"]["indexer"], "inputs.indexer")?;
-    ensure!(!argv.is_empty(), "inputs.indexer must be a nonempty argv");
+/// Runs the indexer `argv` ([`Source::Indexer`], checked as `inputs.indexer` is) in the revision, in the
+/// repository-relative directory `prefix`, with the checkout's installed packages linked in, and returns the index it
+/// wrote. It needs trust.
+pub fn run_indexer(root: &Path, files: &[String], prefix: &str, argv: &[String], cx: &Context) -> Result<Vec<u8>> {
+    options::check_indexer(argv)?;
+    let argv = argv.to_vec();
     let directory = if prefix.is_empty() {
         root.to_path_buf()
     } else {
@@ -116,7 +123,13 @@ pub fn run_indexer(root: &Path, files: &[String], prefix: &str, definition: &Val
     };
     cx.require_trust()?;
     let links = Links::new(root, &cx.checkout()?, files)?;
-    let ran = execute(cx, &directory, argv, None, BTreeMap::new(), true);
+    let (indexer, args) = argv.split_first().context("inputs.indexer must be a nonempty argv")?;
+    let ran = cx
+        .tool(indexer)
+        .args(args.iter().cloned())
+        .dir(&directory)
+        .purpose("Running the SCIP indexer")
+        .run();
     drop(links);
     ran?;
     let bytes =
@@ -234,7 +247,8 @@ pub fn reference_id(from: &str, to: &str) -> String {
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// `inputs.root`, repository-relative (empty for the root): where the indexer runs and the documents' paths start.
+    /// The root ([`Options::root`]), repository-relative (empty for the repository's root), by [`STAGE_INDEX`] and
+    /// [`STAGE_DOCUMENTS`]: where the indexer runs and the documents' paths start.
     pub prefix: String,
     /// The index, by [`STAGE_INDEX`]; [`STAGE_DOCUMENTS`] takes its documents.
     pub index: Index,
@@ -263,12 +277,11 @@ pub struct Database<'c> {
 }
 
 impl<'c> Database<'c> {
-    /// What stages start from for the revision `cx` examines. An `inputs.root` outside the repository fails.
-    pub fn new(cx: &'c Context) -> Result<Self> {
-        let prefix = repository_path(input(cx.definition(), "root", Some("."))?)?;
-        Ok(Database {
+    /// What stages start from for the revision `cx` examines.
+    pub fn new(cx: &'c Context) -> Self {
+        Database {
             cx,
-            prefix,
+            prefix: String::new(),
             index: Index::default(),
             source: String::new(),
             generated: false,
@@ -281,22 +294,18 @@ impl<'c> Database<'c> {
             entities: vec![],
             relationships: vec![],
             metadata: Map::new(),
-        })
+        }
     }
 
-    /// The index stage: the index `inputs.index` names, or the one `inputs.indexer` writes (with trust). Exactly one of
-    /// them must be set.
-    pub fn read_index(&mut self) -> Result<()> {
-        let (cx, root, files, definition) = (self.cx, self.cx.root(), self.cx.files()?, self.cx.definition());
-        let inputs = &definition["inputs"];
-        let has = |name: &str| inputs.get(name).is_some_and(|v| !v.is_null());
-        let bytes = match (has("indexer"), has("index")) {
-            (true, true) => bail!("Set inputs.indexer or inputs.index, not both"),
-            (false, false) => bail!(
-                "Set inputs.indexer to the project's SCIP indexer (for example [\"scip-typescript\",\"index\",\"--output\",\"{{output}}\"]) or inputs.index to an existing index"
-            ),
-            (false, true) => {
-                let index = input(definition, "index", None)?;
+    /// The index stage: the index `source` names, or the one its indexer writes (with trust) in `root` ([`Options`],
+    /// each checked and normalized as its input is). No source fails, as a definition that names none does.
+    pub fn read_index(&mut self, root: &str, source: Option<&Source>) -> Result<()> {
+        self.prefix = options::index_root(root)?;
+        let Some(source) = source else { bail!(options::NO_SOURCE) };
+        options::check_source(source)?;
+        let (cx, root, files) = (self.cx, self.cx.root(), self.cx.files()?);
+        let bytes = match source {
+            Source::Index(index) => {
                 self.source = index.to_owned();
                 // A revision without the declared index (before it was added) references nothing.
                 if !cx.subject_exists(index)? {
@@ -305,22 +314,24 @@ impl<'c> Database<'c> {
                 }
                 read_file(&path(root, index, false, false)?, MAX_INDEX_BYTES)?
             }
-            (true, false) => {
+            Source::Indexer(argv) => {
                 (self.source, self.generated) = ("indexer".into(), true);
                 if !self.prefix.is_empty() && !cx.subject_exists(&self.prefix)? {
                     self.present = false;
                     return Ok(());
                 }
-                run_indexer(root, files, &self.prefix, definition, cx)?
+                run_indexer(root, files, &self.prefix, argv, cx)?
             }
         };
         self.index = Index::parse_from_bytes(&bytes).context("Invalid SCIP index")?;
         Ok(())
     }
 
-    /// The documents stage: each document's occurrences, by the file it is of. A committed index naming a file the
-    /// revision doesn't have is stale and fails; an indexer's is left out.
-    pub fn read_documents(&mut self) -> Result<()> {
+    /// The documents stage: each document's occurrences, by the file it is of, its path relative to `root`
+    /// ([`Options::root`], checked and normalized as `inputs.root` is). A committed index naming a file the revision
+    /// doesn't have is stale and fails; an indexer's is left out.
+    pub fn read_documents(&mut self, root: &str) -> Result<()> {
+        self.prefix = options::index_root(root)?;
         let files: BTreeSet<_> = self.cx.files()?.iter().map(String::as_str).collect();
         for document in std::mem::take(&mut self.index.documents) {
             let relative =
@@ -439,18 +450,20 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
-    let mut database = Database::new(cx)?;
+    let mut database = Database::new(cx);
     for stage in &pipeline.0 {
         stage.run(&mut database)?;
     }
     Ok(database.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }

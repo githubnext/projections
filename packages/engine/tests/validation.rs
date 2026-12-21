@@ -280,10 +280,29 @@ fn relationships_require_endpoints_and_may_omit_or_set_a_label() {
 
 #[test]
 fn ids_are_unique_across_both_collections() {
-    rejects(
+    // The failure names both items, so a reader can find the two declarations: by label, or a relationship's
+    // endpoints, and where their first evidence is.
+    let message = rejects(
         &graph(json!([node("a")]), json!([edge("a", "a", "a")])),
         "duplicate-id",
         "/x/relationships/0/id",
+    );
+    assert_eq!(
+        message,
+        "Two items have the id \"a\": \"a\" and \"a\" \u{2192} \"a\"; entities and relationships share one set of IDs"
+    );
+    let overload = |line: u64| {
+        json!({"id": "M:Cases.Array([])", "kind": "method", "label": "Array",
+            "evidence": [{"kind": "roslyn", "source": "Cases.cs", "location": {"line": line}}]})
+    };
+    let message = rejects(
+        &graph(json!([overload(4), overload(5)]), json!([])),
+        "duplicate-id",
+        "/x/entities/1/id",
+    );
+    assert_eq!(
+        message,
+        "Two items have the id \"M:Cases.Array([])\": \"Array\" (Cases.cs:4) and \"Array\" (Cases.cs:5); entities and relationships share one set of IDs"
     );
 }
 
@@ -399,6 +418,65 @@ fn confidence_is_one_of_three_levels() {
     for invalid in [json!("certain"), json!(1), Value::Null] {
         rejects(&with("confidence", invalid), "invalid-confidence", "/x/entities/0/confidence");
     }
+}
+
+#[test]
+fn a_label_format_is_code_or_text() {
+    for format in ["code", "text"] {
+        assert_eq!(accepts(&with("labelFormat", json!(format)))["entities"][0]["labelFormat"], format);
+    }
+    for invalid in [json!("prose"), json!(1), Value::Null] {
+        rejects(&with("labelFormat", invalid), "invalid-label-format", "/x/entities/0/labelFormat");
+    }
+}
+
+#[test]
+fn label_parts_join_to_the_label() {
+    let route = |parts: Value| {
+        let mut entity = json!({"id": "a", "kind": "route", "label": "GET /users"});
+        entity["labelParts"] = parts;
+        graph(json!([entity]), json!([]))
+    };
+    let parts = json!([{"text": "GET ", "format": "text"}, {"text": "/users", "format": "code"}]);
+    assert_eq!(accepts(&route(parts.clone()))["entities"][0]["labelParts"], parts);
+    let message = rejects(
+        &route(json!([{"text": "GET", "format": "text"}, {"text": "/users", "format": "code"}])),
+        "invalid-label-parts",
+        "/x/entities/0/labelParts",
+    );
+    assert_eq!(
+        message,
+        r#"The runs' texts join to "GET/users", not the label "GET /users": labelParts must join exactly to label"#
+    );
+    rejects(&route(json!([])), "invalid-label-parts", "/x/entities/0/labelParts");
+    rejects(
+        &route(json!([{"text": "", "format": "text"}, {"text": "GET /users", "format": "code"}])),
+        "invalid-label-parts",
+        "/x/entities/0/labelParts/0/text",
+    );
+    rejects(
+        &route(json!([{"text": "GET /users", "format": "words"}])),
+        "invalid-label-format",
+        "/x/entities/0/labelParts/0/format",
+    );
+    rejects(
+        &route(json!([{"text": "GET /users", "format": "code", "font": "mono"}])),
+        "unknown-field",
+        "/x/entities/0/labelParts/0/font",
+    );
+}
+
+#[test]
+fn relationship_label_parts_need_a_label() {
+    let mut relationship = edge("r", "a", "b");
+    relationship["labelParts"] = json!([{"text": "calls", "format": "text"}]);
+    rejects(
+        &graph(json!([node("a"), node("b")]), json!([relationship.clone()])),
+        "invalid-label-parts",
+        "/x/relationships/0/labelParts",
+    );
+    relationship["label"] = json!("calls");
+    accepts(&graph(json!([node("a"), node("b")]), json!([relationship])));
 }
 
 /// `data` nested `levels` objects deep under one entity. The entity's data

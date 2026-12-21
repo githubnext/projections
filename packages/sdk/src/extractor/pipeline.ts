@@ -4,6 +4,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import {checkedJson, compareText, type Data} from './json.ts'
 import {say} from './messages.ts'
 import {Namespace, type StageName} from './names.ts'
+import {stageFailure} from './stage-failure.ts'
 
 export {Namespace, stageNames} from './names.ts'
 export type {StageName, StageNames} from './names.ts'
@@ -305,7 +306,7 @@ export class Pipeline<Analysis, Step = never> {
       try {
         await stage.run(context)
       } catch (error) {
-        throw new Error(`Stage ${JSON.stringify(stage.name)} failed`, {cause: error})
+        throw stageFailure(stage.name, error)
       }
     }
     context.finish()

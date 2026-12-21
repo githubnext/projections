@@ -166,8 +166,9 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    let pipeline = defaults().after(STAGE_DOCUMENTS, [generated]).after(STAGE_GRAPH, [components]);
-    projections_extractor_scip::main(pipeline)
+    projections_extractor_scip::main(|options| {
+        defaults(options).after(STAGE_DOCUMENTS, [generated]).after(STAGE_GRAPH, [components])
+    })
 }
 ```
 

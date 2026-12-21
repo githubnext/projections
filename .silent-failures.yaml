@@ -56,6 +56,15 @@ allow:
   - path: packages/renderers/testing/playwright/index.ts
     count: 1
     reason: Asks Playwright for the running test to annotate a retry; outside a test, test.info() throws and there is none.
+  - path: packages/sdk/src/extractor/log.ts
+    count: 1
+    reason: Reads an uncaught error's stack, message and cause for the log when inspecting it failed; a property whose getter throws is left out and the rest is still written.
+  - path: packages/sdk/src/extractor/failure.ts
+    count: 1
+    reason: Reads a thrown error's name for a failure summary; a name whose getter throws leaves the type unsaid, and the whole error still goes to the log.
+  - path: packages/sdk/src/extractor/own-words.ts
+    count: 1
+    reason: Reads a thrown error's cause for a failure summary; a cause whose getter throws ends the chain there, and the whole error still goes to the log.
   - path: tools/cli/src/commands/link.ts
     count: 1
     reason: Checks whether the link path exists before writing it.

@@ -10,7 +10,7 @@ encode its own conventions on top of it rather than fork it. The built-in is
 this crate's default composition:
 
 ```rust
-projections_extractor_command_results::extract(cx, projections_extractor_command_results::defaults())
+projections_extractor_command_results::extract(cx, projections_extractor_command_results::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_command_results::main(defaults().after(STAGE_RUN, [without_build_stamp()]))
+    projections_extractor_command_results::main(|options| defaults(options).after(STAGE_RUN, [without_build_stamp()]))
 }
 ```
 
@@ -54,13 +54,21 @@ serde_json = "1"
 A `Stage` is a named step over the `Results` stages share: the extractor's
 context (`cx`), the `commands` to run, what each printed in `captured` (each a
 `Captured`: its `command`, its `text` and more `data` for its entity), and the
-`entities`, `limitations` and more `metadata` drawn. `defaults()` is, in order:
+`entities`, `limitations` and more `metadata` drawn. `defaults(options)` is, in
+order:
 
 | Stage                     | What it does                                                                                                   |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `command-output/commands` | Reads the commands the definition names.                                                                       |
 | `command-output/run`      | Fails unless trusted, then runs each command in order and checks what it prints; the first failure stops them. |
 | `command-output/entities` | Draws an entity for each output, `output:<id>`, with its text, presentation and data.                          |
+
+Each stage has a factory that makes it: `commands(commands)`, `run_stage()` and
+`entities()`. `defaults(options)` builds the pipeline from them, giving the
+commands stage its part of `Options`, the commands (`commands`), which
+`options(definition)` reads once from the definition's inputs; no stage reads
+the inputs while it runs. The commands stage checks the commands it's given as
+`read_commands` checks `inputs.commands`.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -101,7 +109,7 @@ fn line_count() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_command_results::main(defaults().after(STAGE_RUN, [without_build_stamp(), line_count()]))
+    projections_extractor_command_results::main(|options| defaults(options).after(STAGE_RUN, [without_build_stamp(), line_count()]))
 }
 ```
 

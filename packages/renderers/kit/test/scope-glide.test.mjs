@@ -1,0 +1,70 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {arrivalPresence, glideFrames, planGlide} from '../dist/scope-glide.js'
+import {viewChangeDuration} from '../dist/graph-canvas/view-change.js'
+import {glideKeyframes} from '../dist/constants.js'
+
+// A page's view change: a list whose second item the new view shows above its third, and what each block does.
+
+const box = (y, height = 40) => ({x: 0, y, width: 300, height})
+
+test('a block moves from where it was relative to the block it sits in; what it holds moves with it', () => {
+  const {steps, travel, duration} = planGlide([
+    {key: 'list', was: box(0, 80), now: box(0, 120)},
+    {key: 'first', parent: 'list', was: box(0), now: box(0)},
+    {key: 'shown', parent: 'list', now: box(40)},
+    {key: 'third', parent: 'list', was: box(40), now: box(80)},
+    {key: 'third-label', parent: 'third', was: box(50, 20), now: box(90, 20)},
+  ])
+  assert.deepEqual(
+    steps.map(({key, offset, arrives}) => ({key, offset, arrives})),
+    [
+      {key: 'shown', offset: {x: 0, y: 0}, arrives: true},
+      {key: 'third', offset: {x: 0, y: -40}, arrives: false},
+    ],
+  )
+  assert.equal(travel, 40)
+  assert.equal(duration, viewChangeDuration(40))
+})
+
+test('a block shown inside one that arrives arrives with it; one the fold presented opens out of it', () => {
+  const {steps} = planGlide([
+    {key: 'section', now: box(200, 100)},
+    {key: 'row', parent: 'section', now: box(220)},
+    {key: 'opened', now: box(400), from: box(100)},
+  ])
+  assert.deepEqual(
+    steps.map(({key, offset, opens}) => ({key, offset, opens})),
+    [
+      {key: 'section', offset: {x: 0, y: 0}, opens: false},
+      {key: 'opened', offset: {x: 0, y: -300}, opens: true},
+    ],
+  )
+})
+
+test("a glide's frames start where the block was, ease to where it is and fade an arrival in late", () => {
+  const moving = {key: 'row', offset: {x: 0, y: -40}, arrives: false, opens: false}
+  const frames = glideFrames(moving, 500)
+  assert.equal(frames.length, glideKeyframes + 1)
+  assert.ok(Math.abs(frames[0].y + 40) < 1e-3, 'starts at its old place')
+  assert.deepEqual(frames.at(-1), {offset: 1, x: 0, y: 0, opacity: 1})
+  for (let index = 1; index < frames.length; index += 1) assert.ok(frames[index].y >= frames[index - 1].y, 'never turns back')
+  // It leaves at once and slows to a stop: the first steps cover more than the last.
+  assert.ok(frames[1].y - frames[0].y > frames.at(-1).y - frames.at(-2).y)
+  const arriving = glideFrames({key: 'new', offset: {x: 0, y: 0}, arrives: true, opens: false}, 500, 0.8)
+  assert.equal(arriving[0].opacity, 0)
+  assert.equal(arriving.at(-1).opacity, 0.8)
+  assert.equal(arrivalPresence(0.3, false), 0, 'an arrival without a fold waits until the rest has moved')
+  assert.ok(arrivalPresence(0.3, true) > 0, 'one opening out of a fold fades in as it leaves it')
+})
+
+test('a block that moves itself is carried by the block it sits in, and no further', () => {
+  const {steps} = planGlide([
+    {key: 'page', was: box(0, 400), now: box(40, 400)},
+    {key: 'canvas', parent: 'page', was: box(0, 300), now: box(200, 300), own: true},
+  ])
+  assert.deepEqual(
+    steps.map(({key, offset}) => ({key, offset})),
+    [{key: 'page', offset: {x: 0, y: -40}}],
+  )
+})

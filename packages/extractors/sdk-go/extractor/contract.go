@@ -17,11 +17,8 @@ const MaxBasisParts = 16
 // MaxBasisPartBytes is the longest value of one basis part, in UTF-8 bytes.
 const MaxBasisPartBytes = 256
 
-// MaxRequestBytes is the largest request an extractor reads, apart from its upstream extractions.
-const MaxRequestBytes = 2 * 1024 * 1024
-
-// MaxUpstreamBytes is room for upstream extractions: up to eight, together twice the 128 MiB the largest extractor output may be.
-const MaxUpstreamBytes = 256 * 1024 * 1024
+// MaxRequestBytes is the largest request an extractor reads. Most are a few kibibytes, but a scope whose globs match many files lists every one of them in `repository.scope`.
+const MaxRequestBytes = 256 * 1024 * 1024
 
 // DefaultStdout is what a tool may write to stdout unless the definition's `execution.maxOutputBytes` raises it: what the extractor itself may write.
 const DefaultStdout = 64 * 1024 * 1024
@@ -78,7 +75,7 @@ const messageItemIdNotString = "{item}'s id must be a nonempty string, not {id}"
 const messageItemNeedsField = "The {item} {id} needs {field}, a string"
 
 // messageDuplicateId is said when two items share an ID.
-const messageDuplicateId = "Two items have the id {id}; entities and relationships share one set of IDs"
+const messageDuplicateId = "Two items have the id {id}: {first} and {second}; entities and relationships share one set of IDs"
 
 // messageSchemaNotDomain is said when the extraction names something other than a domain schema.
 const messageSchemaNotDomain = "schema must name a domain schema, such as {defaultSchema}, not {schema}"
@@ -115,6 +112,9 @@ const messageDiagnosticFieldNotPositive = "{label}'s {field} must be a whole num
 
 // messageFailNeedsSummary is said when a failure's summary is not a nonempty string.
 const messageFailNeedsSummary = "{function} needs a summary, a nonempty string, not {summary}"
+
+// messageExtractorFailed is said when an extractor ends with an error that says nothing, which its failure report names.
+const messageExtractorFailed = "The extractor failed"
 
 // messageNumberNotFinite is said when a value to write as JSON holds a number JSON cannot hold.
 const messageNumberNotFinite = "JSON numbers are finite, not {value}"

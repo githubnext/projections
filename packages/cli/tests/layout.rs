@@ -3,6 +3,8 @@
 //! `projections list` finds with and without definitions, and what an earlier
 //! CLI says of a repository that uses a newer layout or format.
 
+mod support;
+
 use serde_json::Value;
 use std::{
     fs,
@@ -48,7 +50,7 @@ fn definition(id: &str) -> String {
 }
 
 fn cli(cwd: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_projections"))
+    crate::support::projections()
         .args(args)
         .current_dir(cwd)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")

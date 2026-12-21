@@ -1,17 +1,19 @@
 //! Model: the schema so far as `database/v0` entities and relationships, through the SDK's
 //! [`Emitter`](projections_extractor_sdk::database::Emitter), as the `database` renderer draws them.
 //!
-//! IDs: `table:<name>`, `view:<name>` and `enum:<name>`, each name as the schema writes it without PostgreSQL's
-//! default `public.` schema (`billing.invoices` keeps its own); `column:<table ID>/<name>`; and
+//! IDs: `table:<name>`, `view:<name>` and `enum:<name>`, each name as the schema declares it without the dialect's
+//! default schema (PostgreSQL's `public.`; `billing.invoices` keeps its own, see [`crate::names`]);
+//! `column:<table ID>/<name>`, by the name the column was declared with; and
 //! `constraint:<table ID>/<kind>/<name, else expression, else columns>`, with a foreign key's
 //! `constraint:<table ID>/foreign-key/<columns>/<target ID>`. Items an extension adds use prefixes of their own.
 
-use crate::schema::{Column, Constraint, ForeignKey, Identity, Schema, Table};
+use crate::schema::{BY_COLUMN, Column, Constraint, ForeignKey, Identity, Schema, Table, same};
 use crate::values::object;
 use projections_extractor_sdk::database::{self as db, Emitter, Origin, item_id};
 use projections_extractor_sdk::stable;
 use serde_json::{Map, Value, json};
 use sqlparser::ast::{ArrayElemTypeDef, DataType};
+use std::borrow::Cow;
 
 /// The ID of a table, or a view's: `table:<name>`, `view:<name>`.
 pub fn table_id(table: &Table) -> String {
@@ -137,7 +139,7 @@ pub fn constraint(item: &Constraint) -> db::Constraint<'_> {
         ("primary-key", None) => db::Constraint::primary_key(&item.columns),
         (kind, Some(name)) => db::Constraint::new(kind, name.clone(), name.clone(), &item.columns),
         (kind, None) => {
-            let discriminator = expression.map_or_else(|| stable(&json!(item.columns)), str::to_owned);
+            let discriminator = expression.map_or_else(|| columns_discriminator(item), str::to_owned);
             let label = match expression {
                 Some(expression) if item.columns.is_empty() => format!("{kind} ({expression})"),
                 _ => format!("{kind} ({})", item.columns.join(", ")),
@@ -150,6 +152,38 @@ pub fn constraint(item: &Constraint) -> db::Constraint<'_> {
     data.extend(item.data.clone());
     drawn.data = data;
     drawn
+}
+
+/// What tells an unnamed key or index on columns apart: its columns, and, when they have collations, each column's
+/// options ([`BY_COLUMN`]): `a COLLATE "C"`, `a COLLATE "POSIX"` and `a COLLATE "C" DESC` are three indexes.
+fn columns_discriminator(item: &Constraint) -> String {
+    if !item.data.contains_key("collation") {
+        return stable(&json!(item.columns));
+    }
+    let options: Map<String, Value> = BY_COLUMN
+        .iter()
+        .filter_map(|key| item.data.get(*key).map(|value| ((*key).to_owned(), value.clone())))
+        .collect();
+    stable(&json!([item.columns, options]))
+}
+
+/// A primary key with each of its columns once: one listed twice (SQLite's `PRIMARY KEY (a COLLATE NOCASE, a)`) is
+/// a key on that column.
+fn drawn_once(item: &Constraint, case_insensitive: bool) -> Cow<'_, Constraint> {
+    let repeated = |at: usize| {
+        item.columns[..at]
+            .iter()
+            .any(|other| same(other, &item.columns[at], case_insensitive))
+    };
+    if item.kind != "primary-key" || !(0..item.columns.len()).any(repeated) {
+        return Cow::Borrowed(item);
+    }
+    let mut once = item.clone();
+    once.columns = (0..item.columns.len())
+        .filter(|at| !repeated(*at))
+        .map(|at| item.columns[at].clone())
+        .collect();
+    Cow::Owned(once)
 }
 
 /// A foreign key's data, beside its `table`, `type`, `columns`, `target` and `references`: `databaseName`,
@@ -173,8 +207,10 @@ impl db::Table for Drawn<'_> {
         &self.id
     }
 
+    /// Whether it has the column `name`, as declared: a column's ID is by that name, so a link by another spelling
+    /// would point at nothing ([`Schema::finish`] names every column so).
     fn has_column(&self, name: &str) -> bool {
-        self.table.column(name).is_some()
+        self.table.columns.iter().any(|column| column.name == name)
     }
 }
 
@@ -226,14 +262,15 @@ pub fn draw(schema: &Schema, evidence: &str, emitter: &mut Emitter) {
             }
         }
         for item in &table.constraints {
-            emitter.constraint(card, constraint(item), origin(evidence, &item.origin));
+            let item = drawn_once(item, table.case_insensitive);
+            emitter.constraint(card, constraint(&item), origin(evidence, &item.origin));
         }
     }
     for key in &schema.foreign_keys {
-        let Some(from) = drawn.iter().find(|card| card.table.name == key.from) else {
+        let Some(from) = drawn.iter().find(|card| schema.same(&card.table.name, &key.from)) else {
             continue;
         };
-        let target = drawn.iter().find(|card| card.table.name == key.to && !card.table.view);
+        let target = drawn.iter().find(|card| schema.same(&card.table.name, &key.to) && !card.table.view);
         let named = target.map_or_else(|| item_id("table", &[&key.to]), |card| card.id.clone());
         let target: Option<&dyn db::Table> = target.map(|card| card as &dyn db::Table);
         let mut drawn = db::ForeignKey::new(&key.columns, &key.references, target, &named).with_data(foreign_key_data(key));

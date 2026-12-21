@@ -2,10 +2,11 @@
 
 use serde_json::Value;
 
-use super::{html_text, license_comment, title};
+use super::{asset, html_text, license_comment, packed, title};
 use crate::{artifact, render};
 
 mod constants;
+mod palette;
 
 use constants::MARK;
 
@@ -15,7 +16,7 @@ pub const STILL_SCALE: f64 = 2.0;
 pub const STILL_WIDTH: u32 = 1066;
 /// The preview frame's height, CSS px, and what the view takes above its stage there: the toolbar, and a one-line
 /// notice band. Routine provenance (which files were compared) is never a band, so the one band it can count on is a
-/// custom renderer's, which a pull request artifact leaves out and says so.
+/// custom renderer's when the page leaves it out (too large with it, or withheld), which it says.
 const FRAME_HEIGHT: u32 = 817;
 const TOOLBAR_HEIGHT: u32 = 41;
 const NOTICE_BAND_HEIGHT: u32 = 39;
@@ -23,8 +24,8 @@ const NOTICE_BAND_HEIGHT: u32 = 39;
 /// The stills' height, CSS px: the stage of the page's view in the preview frame, so they are drawn as the view will
 /// draw them there, at the same fit. A notice that wraps, or one the page can't foresee, leaves the stage shorter,
 /// and the still is shown smaller to fit it.
-pub fn still_height(document: &Value) -> u32 {
-    let bands = if crate::document_renderer::bundle(document).is_some() {
+pub fn still_height(document: &Value, carried: bool) -> u32 {
+    let bands = if crate::document_renderer::bundle(document).is_some() && !carried {
         NOTICE_BAND_HEIGHT
     } else {
         0
@@ -69,12 +70,14 @@ pub struct PrArtifact {
 impl PrArtifact {
     /// The page for `document` with its still images: the comparison (or extraction) in words, as the CLI prints it,
     /// its opening comment starting with the Projections mark when `mark` is set.
+    /// The stills become palette PNGs ([`palette::compact`]), a third of the browser's capture.
     pub fn of(document: &Value, pictures: Vec<(&'static str, Vec<u8>)>, mark: bool) -> Self {
         let summary = if document["format"] == "projections.comparison" {
             render::comparison(document, &[])
         } else {
             render::extraction(document)
         };
+        let pictures = pictures.into_iter().map(|(theme, png)| (theme, palette::compact(&png))).collect();
         Self { pictures, summary, mark }
     }
 }
@@ -82,8 +85,23 @@ impl PrArtifact {
 /// GitHub's preview policy for `embedded_html` artifacts, so the page behaves the same opened from a file.
 const PR_ARTIFACT_POLICY: &str = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; worker-src 'none'; frame-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
 
+/// What the opening comment tells a reader of GitHub's Code view, which shows a pull request artifact's source.
+const PREVIEW: &str = "To explore it in the viewer, switch this artifact from Code to Preview.";
+
 /// Where a pull request artifact's reader learns more about Projections.
 const HOMEPAGE: &str = "https://github.com/githubnext/projections";
+
+/// Inflates the page script and the viewer's stylesheet, gzipped in base64 in `#projections-page` and
+/// `#projections-style`, adds the stylesheet and runs the script as an inline module, which GitHub's policy allows
+/// (`script-src 'unsafe-inline'`). A classic script, so it runs where the loader copies it as well as where the page
+/// opens from a file.
+const PR_ARTIFACT_BOOT: &str = concat!(
+    "(()=>{const t=i=>new Response(new Blob([Uint8Array.from(atob(document.getElementById(i).textContent),",
+    "c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text();",
+    "Promise.all([t('projections-page'),t('projections-style')]).then(([p,c])=>{const s=document.createElement('style');",
+    "s.textContent=c;document.head.append(s);const m=document.createElement('script');m.type='module';m.textContent=p;",
+    "document.body.append(m)})})()",
+);
 
 /// Starts the page's scripts where GitHub's preview inserted them as `innerHTML`, where they never run: an image's
 /// `onload` handler does, and replaces each `data-projections-boot` script with a copy, which runs. Where the scripts
@@ -104,8 +122,9 @@ fn revision(extraction: &Value) -> Option<String> {
     })
 }
 
-/// The first thing GitHub's Code view shows of a pull request artifact: the Projections mark, when `mark` is set, then
-/// what the file is, for someone deciding whether to trust it.
+/// The first thing GitHub's Code view shows of a pull request artifact, where a reader lands first: the Projections
+/// mark, when `mark` is set, then what the file is, for someone deciding whether to trust it, the comparison in brief
+/// ([`render::brief`]), and how to see the viewer.
 fn comment(document: &Value, mark: bool) -> String {
     let comparison = document["format"] == "projections.comparison";
     let projection = if comparison {
@@ -124,23 +143,53 @@ fn comment(document: &Value, mark: bool) -> String {
         revision(document).map(|revision| format!(", at {revision}")).unwrap_or_default()
     };
     let mark = if mark { format!("{}\n\n", MARK.join("\n")) } else { String::new() };
+    let brief = render::brief(document).join("\n");
     // `html_text` escapes `>`, so no text from the document can end the comment, and the mark has no `--`.
     format!(
-        "<!--\n{mark}A Projections viewer, published as a pull request artifact: {name} (projection {id}){what}.\nMade with Projections {version}. It makes no network requests: everything it shows is in this file.\nMore: {HOMEPAGE}\n-->",
+        "<!--\n{mark}A Projections viewer, published as a pull request artifact: {name} (projection {id}){what}.\n\n{brief}\n\n{PREVIEW}\nMade with Projections {version}. It makes no network requests: everything it shows is in this file.\nMore: {HOMEPAGE}\n-->",
         name = html_text(name),
         id = html_text(id),
         what = html_text(&what),
+        brief = html_text(&brief),
         version = html_text(crate::VERSION),
     )
 }
 
+/// What the page carries for its viewer, each as its element holds it: the export data (JSON), and the notices, the
+/// page script and the viewer's stylesheet, each gzipped in base64.
+struct Parts<'a> {
+    data: &'a str,
+    notices: &'a str,
+    script: &'a str,
+    style: &'a str,
+}
+
+/// The page for a pull request's Artifacts tab, with its export `data` and `notices`. The page script and the viewer's
+/// stylesheet are gzipped too, which the page's boot script inflates and runs: a third of their size, which GitHub
+/// must download whole before it shows the page.
+pub(super) fn html(document: &Value, artifact: &PrArtifact, data: &str, notices: &str) -> anyhow::Result<String> {
+    let parts = Parts {
+        data,
+        notices,
+        script: &packed(&asset("export/page.js")?)?,
+        style: &packed(&asset("mount.css")?)?,
+    };
+    Ok(page(document, artifact, &parts))
+}
+
 /// The page for a pull request's Artifacts tab: the comparison in words and still images first, which is all that
 /// shows where its scripts never run, then the viewer.
-pub(super) fn html(document: &Value, artifact: &PrArtifact, data: &str, notices: &str, script: &str, style: &str) -> String {
+fn page(document: &Value, artifact: &PrArtifact, parts: &Parts) -> String {
+    let Parts {
+        data,
+        notices,
+        script,
+        style,
+    } = parts;
     let picture = picture(&artifact.pictures);
     format!(
-        r#"<!doctype html>
-{comment}
+        r#"{comment}
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -171,11 +220,12 @@ body:has(> .projections-placeholder) .ph-loading {{ animation: projections-revea
 </head>
 <body>
 <div id="root"><figure class="projections-still"><pre>{summary}</pre>{picture}</figure></div>
-<style>{style}</style>
 {license}
 <script type="application/json" id="projections-export">{data}</script>
 <script type="application/gzip" id="projections-notices">{notices}</script>
-<script type="module" data-projections-boot>{script}</script>
+<script type="application/gzip" id="projections-style">{style}</script>
+<script type="application/gzip" id="projections-page">{script}</script>
+<script data-projections-boot>{PR_ARTIFACT_BOOT}</script>
 <script>window.projectionsExport = true</script>
 {PR_ARTIFACT_LOADER}
 </body>
@@ -247,13 +297,54 @@ mod tests {
         assert!(comment.contains("no network requests") && comment.ends_with("More: https://github.com/githubnext/projections\n-->"));
         // A title can't end the comment early.
         assert_eq!(comment.matches("-->").count(), 1, "{comment}");
-        let html = html(&document, &artifact, "{}", "", "run()", ".viewer{}");
-        assert!(html.starts_with(&format!("<!doctype html>\n{comment}\n")));
+        let parts = Parts {
+            data: "{}",
+            notices: "",
+            script: "c2NyaXB0",
+            style: "c3R5bGU=",
+        };
+        let html = page(&document, &artifact, &parts);
+        // The comment comes first, before the doctype, which a comment may precede without changing how the page parses.
+        assert!(html.starts_with(&format!("{comment}\n<!doctype html>\n")));
         // The summary comes before the long lines: the images, the viewer's style and every script.
         let summary = html.find("Added &lt;x&gt;").unwrap();
-        for after in ["<picture>", ".viewer{}", "<script"] {
+        for after in ["<picture>", "c3R5bGU=", "c2NyaXB0", "<script"] {
             assert!(summary < html.find(after).unwrap(), "{after}");
         }
+    }
+
+    #[test]
+    fn the_opening_comment_says_what_changed_and_how_to_see_the_viewer() {
+        // 11 packages added, after a relationship the comparator put first; one package's label is markup.
+        let package = |n: usize| {
+            let label = if n == 0 { "<b>".to_owned() } else { format!("pkg-{n}") };
+            json!({"id": format!("p{n}"), "kind": "package", "label": label})
+        };
+        let entities: Vec<Value> = (0..11).map(package).collect();
+        let extraction = |entities: Vec<Value>, relationships: Value| json!({"schema": "graph/v0", "entities": entities, "relationships": relationships});
+        let side = |extraction: Value| json!({"projection": {"id": "deps"}, "extraction": extraction});
+        let relationship = json!([{"id": "r", "from": "p1", "to": "p2", "kind": "uses"}]);
+        let mut changes = vec![json!({"id": "c-r", "collection": "relationships", "status": "added", "after": ["r"]})];
+        changes.extend(
+            (0..11).map(|n| json!({"id": format!("c{n}"), "collection": "entities", "status": "added", "after": [format!("p{n}")]})),
+        );
+        let order: Vec<Value> = changes.iter().map(|change| change["id"].clone()).collect();
+        let document = json!({
+            "format": "projections.comparison",
+            "before": side(extraction(vec![package(1), package(2)], json!([]))),
+            "after": side(extraction(entities, relationship)),
+            "comparison": {"changes": changes, "steps": [{"kind": "add", "changes": order}]},
+        });
+        let comment = comment(&document, false);
+        let lines: Vec<&str> = comment.lines().collect();
+        let counts = lines.iter().position(|line| *line == "12 changes: 12 added.").expect(&comment);
+        // The first few by name and kind, the items before the relationship the comparator put first, then how many
+        // more; the label is escaped.
+        assert_eq!(lines[counts + 1], "  + &lt;b&gt; (package)");
+        assert_eq!(lines[counts + 4], "  + pkg-3 (package)");
+        assert_eq!(lines[counts + 5], "    …and 8 more added.");
+        assert!(lines.contains(&PREVIEW), "{comment}");
+        assert_eq!(comment.matches("-->").count(), 1, "{comment}");
     }
 
     #[test]
@@ -285,12 +376,14 @@ mod tests {
     }
 
     #[test]
-    fn a_still_is_the_stage_under_the_toolbar_and_a_custom_renderers_notice() {
+    fn a_still_is_the_stage_under_the_toolbar_and_a_left_out_custom_renderers_notice() {
         let built_in = json!({"format": "projections.extraction", "provenance": {"definition": {"renderer": "graph"}}});
-        assert_eq!(still_height(&built_in), 776);
+        assert_eq!(still_height(&built_in, false), 776);
         let custom =
             json!({"format": "projections.comparison", "after": {"provenance": {"definition": {"renderer": {"bundle": "r/dist"}}}}});
-        assert_eq!(still_height(&custom), 737);
+        assert_eq!(still_height(&custom, false), 737);
+        // A page that carries its custom renderer has no notice.
+        assert_eq!(still_height(&custom, true), 776);
         assert_eq!(png_size(b"not a png at all, though long enough"), None);
     }
 }

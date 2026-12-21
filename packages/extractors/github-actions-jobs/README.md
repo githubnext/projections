@@ -73,9 +73,9 @@ The extractor is the default composition of the
 [`github-actions`](../github-actions/README.md) library's stages
 (`github-actions-jobs/workflow`, `github-actions-jobs/jobs` and
 `github-actions-jobs/graph`); `src/lib.rs` is its descriptor and
-`extract(cx, defaults())`. `tests/output.rs` pins its extraction, or its
-failure, for every fixture and for workflows that fail or use forms the fixtures
-don't, byte for byte, in `tests/fixtures/goldens`.
+`extract(cx, defaults)`. `tests/output.rs` pins its extraction, or its failure,
+for every fixture and for workflows that fail or use forms the fixtures don't,
+byte for byte, in `tests/fixtures/goldens`.
 
 ## Extending
 
@@ -104,7 +104,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_github_actions::main(defaults().after(STAGE_JOBS, [deploys]))
+    projections_extractor_github_actions::main(|options| defaults(options).after(STAGE_JOBS, [deploys]))
 }
 ```
 

@@ -31,7 +31,12 @@
           "description": "Whether every extraction of the working tree as proposed fails until it is met, though the definition can still be adopted to configure. Older revisions may still extract, so a sweep and `projections adopt` still try it.",
           "type": "boolean"
         },
-        "prepare": {"$ref": "https://schemas.projections.githubnext.com/environment/v0.json#/$defs/step"}
+        "prepare": {"$ref": "https://schemas.projections.githubnext.com/environment/v0.json#/$defs/step"},
+        "steps": {
+          "description": "The prepare steps that meet it, in order, to add to the environment file's `prepare`; `prepare` holds the step when one is enough.",
+          "type": "array",
+          "items": {"$ref": "https://schemas.projections.githubnext.com/environment/v0.json#/$defs/step"}
+        }
       }
     },
     "candidate": {

@@ -226,7 +226,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_python_packages::main(defaults().after(STAGE_GRAPH, [internal]))
+    projections_extractor_python_packages::main(|options| defaults(options).after(STAGE_GRAPH, [internal]))
 }
 ```
 

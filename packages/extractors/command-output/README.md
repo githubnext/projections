@@ -98,7 +98,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_command_results::main(defaults().after(STAGE_RUN, [without_build_stamp]))
+    projections_extractor_command_results::main(|options| defaults(options).after(STAGE_RUN, [without_build_stamp]))
 }
 ```
 

@@ -196,6 +196,20 @@
         }
       }
     },
+    "labelFormat": {
+      "description": "`code`: an identifier, a path, a route, a package ID, set in the code font. `text`: words people wrote (a display name, a task name, a schedule), set in the UI font.",
+      "enum": ["code", "text"]
+    },
+    "labelPart": {
+      "description": "One run of a label, in one format.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "format"],
+      "properties": {
+        "text": {"description": "The run's text; never empty.", "type": "string", "minLength": 1},
+        "format": {"$ref": "#/$defs/labelFormat", "description": "What the run is."}
+      }
+    },
     "entity": {
       "description": "One thing an extraction describes.",
       "type": "object",
@@ -211,6 +225,16 @@
           "description": "What the entity is, such as `package`, `service` or `flag`; renderers and comparators key on it."
         },
         "label": {"description": "The entity's name as people read it.", "type": "string"},
+        "labelFormat": {
+          "$ref": "#/$defs/labelFormat",
+          "description": "What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`."
+        },
+        "labelParts": {
+          "description": "The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/labelPart"},
+          "minItems": 1
+        },
         "data": {"$ref": "#/$defs/data", "description": "What the renderer shows, as JSON."},
         "previousIds": {
           "$ref": "#/$defs/previousIds",
@@ -241,6 +265,16 @@
         "from": {"$ref": "#/$defs/text", "description": "The ID of the entity the link starts at."},
         "to": {"$ref": "#/$defs/text", "description": "The ID of the entity the link ends at."},
         "label": {"description": "The link's name as people read it, if it has one.", "type": "string"},
+        "labelFormat": {
+          "$ref": "#/$defs/labelFormat",
+          "description": "What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`."
+        },
+        "labelParts": {
+          "description": "The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/labelPart"},
+          "minItems": 1
+        },
         "data": {"$ref": "#/$defs/data", "description": "What the renderer shows, as JSON."},
         "previousIds": {
           "$ref": "#/$defs/previousIds",
@@ -252,7 +286,8 @@
           "items": {"$ref": "#/$defs/evidence"}
         },
         "confidence": {"$ref": "#/$defs/confidence", "description": "How the item is known."}
-      }
+      },
+      "dependentRequired": {"labelParts": ["label"]}
     },
     "tolerance": {
       "description": "How much a numeric value may vary. Within when any declared bound holds; values that are not numbers on both sides are beyond.",

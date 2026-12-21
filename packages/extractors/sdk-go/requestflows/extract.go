@@ -185,7 +185,7 @@ func Extract(request *extractor.Request, compose func(Options) Pipeline, visitor
 // (see extractor.Main). The go-request-flows built-in is Main(Default); an extension passes Default with stages of its
 // own, and visitors for syntax facts of its own.
 func Main(compose func(Options) Pipeline, visitors ...goprogram.Visitor) {
-	extractor.Main(func(request *extractor.Request) (extractor.Extraction, error) {
+	extractor.MainWith(extractor.SummariesMessages, func(request *extractor.Request) (extractor.Extraction, error) {
 		return Extract(request, compose, visitors...)
 	})
 }

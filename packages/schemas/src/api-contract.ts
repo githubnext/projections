@@ -58,6 +58,12 @@ const apiType = {
             type: 'string',
             description: 'The primitive it is, or a literal of it widens to, such as `string` or `undefined`; absent for other types.',
           },
+          array: {
+            type: 'enum',
+            values: ['mutable', 'readonly'],
+            description:
+              "The language's own array it is, as the compiler recognizes it, when its text writes it as one with its elements: `mutable` (TypeScript's `T[]`, written `Array<T>`) or `readonly` (`readonly T[]`, written `ReadonlyArray<T>`); absent for other types, including an array written by an alias's name and a type of the project's that has an array's name.",
+          },
         },
       },
       description: 'Each constituent of the type, a single one when it is no union; absent when the extractor resolves no unions.',
@@ -214,6 +220,11 @@ export const apiContract = {
         'What it derives from or implements, as its ecosystem lists them: .NET base types and every implemented interface, TypeScript heritage clauses, Rust supertraits and the trait an implementation implements, the Go interfaces of the package a type implements.',
     },
     constraints: {type: 'strings', description: 'What an associated type must satisfy, each as the language writes it.'},
+    printed: {
+      type: 'string',
+      description:
+        "The declaration as its language's own toolchain prints it (TypeScript's declaration emit), normalized: a container's text leaves out the members drawn as declarations of their own. A change only this fact shows is still a change, classified `unknown`; a `printed` present on only one side of a comparison is ignored.",
+    },
     native: {
       type: 'object',
       description:

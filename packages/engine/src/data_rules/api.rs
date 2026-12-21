@@ -5,7 +5,11 @@ const VISIBILITY: FieldType = Enum(&["public", "protected"]);
 
 const CONSTITUENT: Record = Record {
     name: "constituent",
-    fields: &[field("text", String, true), field("primitive", String, false)],
+    fields: &[
+        field("text", String, true),
+        field("primitive", String, false),
+        field("array", Enum(&["mutable", "readonly"]), false),
+    ],
 };
 
 const TYPE_REF: Record = Record {
@@ -116,6 +120,7 @@ pub const CONTRACT: Record = Record {
         field("typeParameters", Array(&Record(&TYPE_PARAMETER)), false),
         field("supertypes", Array(&Record(&SUPERTYPE)), false),
         field("constraints", Strings, false),
+        field("printed", String, false),
         field("native", Object, false),
     ],
 };

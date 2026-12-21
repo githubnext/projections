@@ -48,10 +48,12 @@ internal static partial class Composition
                     : CreateContext(application, assemblyPath, options, args, owned);
             }
             owned.Add(value);
-            return extractor == "dotnet-di"
-                ? Services(Implements(value, Di + "IServiceCollection")
-                    ? (IEnumerable)value : throw new InvalidOperationException("Factory must return IServiceCollection"))
-                : Schema(value);
+            // The helper only gathers: the built-in's library (GitHubNext.Projections.Extractors.EfCore or
+            // .DotnetServices) draws the extraction from the facts.
+            if (extractor != "dotnet-di") return Facts.FactsWriter.Document(GatherSchema(value));
+            var services = Implements(value, Di + "IServiceCollection")
+                ? (IEnumerable)value : throw new InvalidOperationException("Factory must return IServiceCollection");
+            return Facts.FactsWriter.Document(GatherServices(services));
         }
         finally
         {

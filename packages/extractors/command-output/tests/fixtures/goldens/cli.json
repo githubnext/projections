@@ -8,7 +8,8 @@
       },
       "id": "output:plain",
       "kind": "output",
-      "label": "Plain"
+      "label": "Plain",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -18,7 +19,8 @@
       },
       "id": "output:ansi",
       "kind": "output",
-      "label": "Environment"
+      "label": "Environment",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

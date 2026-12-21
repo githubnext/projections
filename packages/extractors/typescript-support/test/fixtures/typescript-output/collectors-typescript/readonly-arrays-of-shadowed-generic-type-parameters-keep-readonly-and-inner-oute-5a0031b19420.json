@@ -1,0 +1,533 @@
+{
+  "test": "readonly arrays of shadowed generic type parameters keep readonly and inner/outer identity",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer",
+            "kind": "export",
+            "label": "Outer",
+            "data": {
+              "signature": "class Outer<T>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (): Outer<T>",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Outer<T>",
+                      "union": [
+                        {
+                          "text": "Outer<T>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:outerArray",
+            "kind": "member",
+            "label": "outerArray",
+            "data": {
+              "signature": "outerArray<T>(_inner: T): ReadonlyArray<T#1>",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "_inner",
+                        "type": {
+                          "text": "T",
+                          "union": [
+                            {
+                              "text": "T"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "ReadonlyArray<T#1>",
+                      "union": [
+                        {
+                          "text": "ReadonlyArray<T#1>",
+                          "array": "readonly"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "T",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:outerItems",
+            "kind": "member",
+            "label": "outerItems",
+            "data": {
+              "signature": "outerItems: ReadonlyArray<T>",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "ReadonlyArray<T>",
+                  "union": [
+                    {
+                      "text": "ReadonlyArray<T>",
+                      "array": "readonly"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:shadowArrays",
+            "kind": "member",
+            "label": "shadowArrays",
+            "data": {
+              "signature": "shadowArrays<T>(inner: ReadonlyArray<T>): { inner: ReadonlyArray<T>; outer: ReadonlyArray<T#1> }",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "inner",
+                        "type": {
+                          "text": "ReadonlyArray<T>",
+                          "union": [
+                            {
+                              "text": "ReadonlyArray<T>",
+                              "array": "readonly"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "{ inner: ReadonlyArray<T>; outer: ReadonlyArray<T#1> }",
+                      "union": [
+                        {
+                          "text": "{ inner: ReadonlyArray<T>; outer: ReadonlyArray<T#1> }"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "T",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:outerArray",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:outerArray"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:outerItems",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:outerItems"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:shadowArrays",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:shadowArrays"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer",
+            "kind": "export",
+            "label": "Outer",
+            "data": {
+              "signature": "class Outer<T>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "class",
+                "term": "class",
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:constructor",
+            "kind": "member",
+            "label": "constructor",
+            "data": {
+              "signature": "new (): Outer<T>",
+              "contract": {
+                "declaration": "constructor",
+                "term": "constructor",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "Outer<T>",
+                      "union": [
+                        {
+                          "text": "Outer<T>"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:outerArray",
+            "kind": "member",
+            "label": "outerArray",
+            "data": {
+              "signature": "outerArray<T>(_inner: T): Array<T#1>",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "_inner",
+                        "type": {
+                          "text": "T",
+                          "union": [
+                            {
+                              "text": "T"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "Array<T#1>",
+                      "union": [
+                        {
+                          "text": "Array<T#1>",
+                          "array": "mutable"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "T",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:outerItems",
+            "kind": "member",
+            "label": "outerItems",
+            "data": {
+              "signature": "outerItems: Array<T>",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "Array<T>",
+                  "union": [
+                    {
+                      "text": "Array<T>",
+                      "array": "mutable"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Outer:instance:shadowArrays",
+            "kind": "member",
+            "label": "shadowArrays",
+            "data": {
+              "signature": "shadowArrays<T>(inner: Array<T>): { inner: Array<T>; outer: Array<T#1> }",
+              "contract": {
+                "declaration": "method",
+                "term": "method",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [
+                      {
+                        "name": "inner",
+                        "type": {
+                          "text": "Array<T>",
+                          "union": [
+                            {
+                              "text": "Array<T>",
+                              "array": "mutable"
+                            }
+                          ]
+                        },
+                        "optional": false,
+                        "variadic": false,
+                        "passing": "value"
+                      }
+                    ],
+                    "returns": {
+                      "text": "{ inner: Array<T>; outer: Array<T#1> }",
+                      "union": [
+                        {
+                          "text": "{ inner: Array<T>; outer: Array<T#1> }"
+                        }
+                      ]
+                    },
+                    "typeParameters": [
+                      {
+                        "name": "T",
+                        "constraints": []
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:constructor",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:constructor"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:outerArray",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:outerArray"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:outerItems",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:outerItems"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Outer:ts-api:%40example%2Fapp:.:Outer:instance:shadowArrays",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Outer",
+            "to": "ts-api:%40example%2Fapp:.:Outer:instance:shadowArrays"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

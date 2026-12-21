@@ -119,12 +119,12 @@ from the data, not the presentation name.)
 
 ### `architecture`
 
-Groups components by module or package. When a `module` or `package` (or an
-`app-host`, the Aspire AppHost
+Groups components by their container, of any kind: a `module`, `package`,
+`app-host` (the Aspire AppHost
 [`aspire-app-model`](../extractors/aspire-app-model.md) draws around its
-resources) has only `contains` relationships to children that have no other
-parent, it renders as a dashed boundary labeled along its top edge instead of a
-separate card with arrows. All other relationships remain arrows crossing those
+resources) or a custom `service` holding its endpoints. A container that only
+`contains` children with no other parent is a dashed boundary labeled along its
+top edge, otherwise a card. Other relationships remain arrows crossing those
 boundaries. Boundary containment edges are left out of the summary bar, as are
 modules, packages or AppHosts when every one of them renders as a boundary. A
 boundary's label, and the kind line of a module, package or AppHost card or of
@@ -345,10 +345,12 @@ the canvas:
 - **Tags** renders values last as a quiet monospace line without pill borders
   (for example, where a component runs).
 
-In **Diff**, cards list only changes not shown inline. Nested objects get a
-summary (`2 more fields changed`); the details panel shows the rest. Lists with
-one or two edits show paths (`payload[5].type: string → number`). Long values
-keep the changed part and replace the rest with `…`.
+In **Diff**, cards list only changes not shown inline. A list or object with one
+or two edits shows each by path with old and new values
+(`payload.Payment.API: → int OrderId`); more, or a generated value's basis, is
+named (`capabilityModules changed`), and past two such fields counted. Fields
+are named by their key as written, in code (`testTokens`). Long values keep the
+changed part and replace the rest with `…`.
 
 The target card shows relationship changes by source
 (`← webfrontend (waits for) conditional`). Only multiple kinds between the same
@@ -479,9 +481,9 @@ inside the `invoicing` module along with its new dependencies.
 - At most 500 entities are drawn: changes first, then the most connected. For
   larger graphs, filter at the extractor (using its include/exclude inputs where
   available) or inspect everything in the host's table.
-- Layout is automatic—you can't pin cards or assign custom layers, and grouping
-  is limited to containment-only `module`s in `architecture` and the boundary
-  kinds in `infrastructure`.
+- Layout is [automatic](../../../.decisions/0046-layout-from-meaning.md)—you
+  can't pin cards or assign layers, and grouping is limited to containment-only
+  `module`s in `architecture` and the boundary kinds in `infrastructure`.
 - Outside Diff mode, a label longer than three lines on the widest card is cut
   in its middle, keeping its end; check the tooltip or the host's details panel
   for the full text.

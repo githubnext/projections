@@ -300,6 +300,17 @@ but missing tools or broken native tests fail explicitly when enabled.
   over a literal list, conditions, the middleware groups, aliases and settings
   configured, an unregistered route file, plus unresolved package routes and an
   absent subject.
+- `nestjs-routes`: Static reading of a synthetic NestJS orders service's
+  controllers at two revisions (the second adds a `@Get(':id')` handler) and a
+  two-application monorepo with a shared library, its routes checked against
+  NestJS's own path building: a global prefix with its exclusions, URI and
+  header versioning with `@Version`, `defaultVersion` and `VERSION_NEUTRAL`,
+  `RouterModule.register` paths and children, array paths, hosts, guards,
+  interceptors, `@HttpCode`, `@Redirect`, `@Header`, `@Render`, `@Sse`, `@All`
+  and `@Search`, named and namespace imports, plus unresolved computed paths,
+  versions, prefixes and router modules, and decorators in comments, strings,
+  template literals and regular expressions, another framework's controller and
+  a decorated class that isn't one.
 - `laravel-schema`: Static migration replay of a synthetic Laravel 11 helpdesk
   at two revisions and of an application squashed into a MySQL schema dump:
   Blueprint columns with Laravel's default arguments, modifiers, `change()`,
@@ -322,10 +333,14 @@ but missing tools or broken native tests fail explicitly when enabled.
   `sp_addextendedproperty` descriptions, a procedure's batch skipped whole);
   Liquibase formatted SQL of an Oracle library at two revisions (identity,
   `VARCHAR2`, `NUMBER`, `CLOB`, a sequence, a PL/SQL trigger to its `/`); an
-  SSDT project; constraint and index renames that share a name; plus Liquibase,
-  Atlas and DbUp directories, renames and drops that keys follow, bounded
-  diagnostics for unread statements, an untokenizable file, dialect assumptions,
-  several candidates and an absent subject.
+  SSDT project; constraint and index renames that share a name; a Reylo Migrate
+  project at two revisions (its `schema.sql`, and its migrations in the order
+  its `reylo.lock` lists them), a lock beside Flyway migrations, a chosen layout
+  over a Reylo project, and record files that aren't UTF-8; plus Liquibase,
+  Atlas and DbUp directories, a numbered directory with an unnumbered file,
+  renames and drops that keys follow, bounded diagnostics for unread statements,
+  an untokenizable file, dialect assumptions, several candidates and an absent
+  subject.
 - `ecto-schema`: Static reading of a Phoenix storefront's Ecto schemas and
   migrations at two revisions: `__using__` defaults, binary IDs, composite and
   absent primary keys, `source:` columns, `Ecto.Enum`, `belongs_to` with

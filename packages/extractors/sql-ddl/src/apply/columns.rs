@@ -4,7 +4,7 @@
 use super::Applier;
 use super::tables::primary;
 use crate::dialect::Dialect;
-use crate::schema::{Column, Constraint, Default, Generated, Identity, Table};
+use crate::schema::{Column, Constraint, Default, ForeignKey, Generated, Identity, Table};
 use crate::values::{is_null, is_sequence, line_of, mentions};
 use serde_json::{Map, Value, json};
 use sqlparser::ast::{
@@ -72,11 +72,14 @@ pub(super) struct Declared {
 }
 
 impl Declared {
-    pub(super) fn add_keys(self, applier: &mut Applier, table: &str) -> Vec<Constraint> {
-        for (column, line, key) in self.foreign_keys {
-            applier.foreign_key(table, &key, vec![column], line, false);
-        }
-        self.constraints
+    /// Its keys, indexes and checks, and its foreign keys from `table`.
+    pub(super) fn keys(self, applier: &Applier, table: &str) -> (Vec<Constraint>, Vec<ForeignKey>) {
+        let foreign_keys = self
+            .foreign_keys
+            .into_iter()
+            .map(|(column, line, key)| applier.foreign_key(table, &key, vec![column], line, false))
+            .collect();
+        (self.constraints, foreign_keys)
     }
 }
 
@@ -89,6 +92,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             name: definition.name.value.clone(),
             origin: self.origin(line),
             data_type: definition.data_type.clone(),
+            retyped: None,
             nullable: true,
             primary_key: false,
             default: None,
@@ -170,9 +174,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                     column.options.insert("comment".into(), json!(comment));
                 }
                 ColumnOption::Collation(name) => {
-                    column
-                        .options
-                        .insert("collation".into(), json!(name.to_string().trim_matches('"')));
+                    column.options.insert("collation".into(), json!(crate::values::joined(name)));
                 }
                 ColumnOption::DialectSpecific(words)
                     if words.iter().any(|token| {
@@ -207,6 +209,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             let at = tokens.find_keyword(start, end, Keyword::DEFAULT)?;
             Some(tokens.text(at + 1, end - 1))
         });
+        let at = self.origin(line_of(name, tokens.line()));
         let Some(column) = self.schema.table_mut(table).and_then(|t| t.column_mut(&name.value)) else {
             return false;
         };
@@ -215,7 +218,10 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             AlterColumnOperation::DropDefault => drop_default(column),
             AlterColumnOperation::SetNotNull => column.nullable = false,
             AlterColumnOperation::DropNotNull => column.nullable = true,
-            AlterColumnOperation::SetDataType { data_type, .. } => column.data_type = data_type.clone(),
+            AlterColumnOperation::SetDataType { data_type, .. } => {
+                column.data_type = data_type.clone();
+                column.retyped = Some(at);
+            }
             AlterColumnOperation::AddGenerated { .. } => column.identity = Some(Identity::Identity),
             _ => return false,
         }
@@ -241,7 +247,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         let column = self.column(definition, item, &mut declared);
         let (name, key, origin) = (column.name.clone(), column.primary_key, column.origin.clone());
         let primary_name = declared.primary_name.take();
-        let constraints = declared.add_keys(self, table);
+        let (constraints, foreign_keys) = declared.keys(self, table);
         let Some(target) = self.schema.table_mut(table) else { return false };
         place(target, column, position);
         if key {
@@ -252,6 +258,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             super::tables::sqlite_keys(target, self.dialect);
         }
         target.constraints.extend(constraints);
+        self.schema.foreign_keys.extend(foreign_keys);
         true
     }
 
@@ -259,24 +266,28 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
     pub(super) fn redefine_column(
         &mut self,
         table: &str,
-        (from, to): (&str, &str),
+        (name, to): (&Ident, &str),
         data_type: &DataType,
         options: &[ColumnOption],
         position: Option<&MySQLColumnPosition>,
         item: Option<(usize, usize)>,
     ) -> bool {
+        let from = name.value.as_str();
         let Some(existing) = self.schema.table(table).and_then(|t| t.column(from)) else {
             return false;
         };
+        let retyped = Some(self.origin(line_of(name, self.tokens().line())));
         // MySQL's `MODIFY` and `CHANGE` define the column again; Oracle's `MODIFY` changes only what it names.
         let mut column = match self.dialect {
             Dialect::Oracle => Column {
                 data_type: data_type.clone(),
+                retyped,
                 ..existing.clone()
             },
             _ => Column {
                 name: to.to_owned(),
                 data_type: data_type.clone(),
+                retyped,
                 nullable: true,
                 default: None,
                 identity: None,
@@ -295,7 +306,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         if from != to {
             self.rename_column(table, from, to);
         }
-        let constraints = declared.add_keys(self, table);
+        let (constraints, foreign_keys) = declared.keys(self, table);
         let Some(target) = self.schema.table_mut(table) else { return false };
         match position {
             Some(_) => {
@@ -310,6 +321,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             }
         }
         target.constraints.extend(constraints);
+        self.schema.foreign_keys.extend(foreign_keys);
         true
     }
 
@@ -349,20 +361,21 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
     }
 
     pub(super) fn rename_column(&mut self, table: &str, from: &str, to: &str) -> bool {
-        self.schema.resolve_references(table);
-        let Some(target) = self.schema.table_mut(table) else { return false };
-        let case_insensitive = target.case_insensitive;
-        let Some(column) = target.column_mut(from) else {
+        let Some(column) = self.schema.table_mut(table).and_then(|t| t.column_mut(from)) else {
             return false;
         };
         column.name = to.to_owned();
+        // Before its key is renamed with it: a foreign key that names no columns references the key as it is.
+        self.schema.resolve_references(table);
+        let Some(target) = self.schema.table_mut(table) else { return false };
+        let case_insensitive = target.case_insensitive;
         let rename = |columns: &mut Vec<String>| {
             for column in columns.iter_mut().filter(|c| crate::schema::same(c, from, case_insensitive)) {
                 *column = to.to_owned();
             }
         };
         for constraint in &mut target.constraints {
-            rename(&mut constraint.columns);
+            constraint.rename_column(from, to, case_insensitive);
         }
         let ci_tables = self.schema.case_insensitive;
         for key in &mut self.schema.foreign_keys {

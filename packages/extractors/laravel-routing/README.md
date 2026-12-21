@@ -10,7 +10,7 @@ encode its own routing conventions on top of it rather than fork it. The
 built-in is this crate's default composition:
 
 ```rust
-projections_extractor_laravel_routing::extract(cx, projections_extractor_laravel_routing::defaults())
+projections_extractor_laravel_routing::extract(cx, projections_extractor_laravel_routing::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_laravel_routing::main(defaults().before(STAGE_READ, [macros()]))
+    projections_extractor_laravel_routing::main(|options| defaults(options).before(STAGE_READ, [macros()]))
 }
 ```
 
@@ -64,14 +64,21 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 
 A `Stage` is a named step over the `Routing` stages share: the extractor's
 context (`cx`), the team's `macros`, each application's directory (`roots`), the
-`applications` read, the `entities` and more `metadata`. `defaults()` is, in
-order:
+`applications` read, the `entities` and more `metadata`. `defaults(options)` is,
+in order:
 
 | Stage                         | What it does                                                                                                 |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `laravel-routes/applications` | Finds the applications with route files (`inputs.application`, else each one requiring `laravel/framework`). |
 | `laravel-routes/read`         | Reads each application's registration and route files with `Routing::macros`.                                |
 | `laravel-routes/entities`     | Draws each application's routes, middleware and unresolved declarations.                                     |
+
+Each stage has a factory that makes it: `applications(application)`, `read()`
+and `entities_stage()`. `defaults(options)` builds the pipeline from them,
+giving the applications stage its part of `Options`, the application's directory
+(`application`), which `options(definition)` reads once from the definition's
+inputs; no stage reads the inputs while it runs. The applications stage checks
+and normalizes the directory as `inputs.application`'s is.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -121,8 +128,9 @@ fn without_debug() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    let pipeline = defaults().before(STAGE_READ, [macros()]).after(STAGE_READ, [without_debug()]);
-    projections_extractor_laravel_routing::main(pipeline)
+    projections_extractor_laravel_routing::main(|options| {
+        defaults(options).before(STAGE_READ, [macros()]).after(STAGE_READ, [without_debug()])
+    })
 }
 ```
 

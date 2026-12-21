@@ -284,18 +284,20 @@ limitation). It removes any other `node_modules` where the extractor's imports
 would resolve (another commit's, a workspace package's, one no install explains,
 or one in a directory the commit tracks nothing in, such as generated output in
 `dist/node_modules` that a generated module beside it would load first) before
-lending yours, without following links or going past another file system mounted
-in it, so the extractor loads the packages its provenance names. From a
-`node_modules` the commit tracks files in, it removes only what earlier runs
-left beside them, then lends yours beside the commit's files. Everything
-prepared in that workspace is then due again: the next commit that needs its own
-packages installs them. Installs use the package manager's own cache in your
-home directory, and also receive the registry, cache and certificate settings
-`NPM_CONFIG_REGISTRY`, `NPM_CONFIG_USERCONFIG`, `NPM_CONFIG_CACHE` (and their
-lowercase forms), `YARN_REGISTRY`, `YARN_NPM_REGISTRY_SERVER`,
-`YARN_CACHE_FOLDER`, `PNPM_HOME`, `BUN_INSTALL`, `BUN_INSTALL_CACHE_DIR`,
-`COREPACK_HOME` and `NODE_EXTRA_CA_CERTS`, so repeated installs are cheap. They
-time out after fifteen minutes. The package manager must be on `PATH`.
+lending yours, without following links, so the extractor loads the packages its
+provenance names. When another file system is mounted in one, or another
+repository is checked out inside it, it removes nothing there and the run fails
+instead. From a `node_modules` the commit tracks files in, it removes only what
+earlier runs left beside them, then lends yours beside the commit's files.
+Everything prepared in that workspace is then due again: the next commit that
+needs its own packages installs them. Installs use the package manager's own
+cache in your home directory, and also receive the registry, cache and
+certificate settings `NPM_CONFIG_REGISTRY`, `NPM_CONFIG_USERCONFIG`,
+`NPM_CONFIG_CACHE` (and their lowercase forms), `YARN_REGISTRY`,
+`YARN_NPM_REGISTRY_SERVER`, `YARN_CACHE_FOLDER`, `PNPM_HOME`, `BUN_INSTALL`,
+`BUN_INSTALL_CACHE_DIR`, `COREPACK_HOME` and `NODE_EXTRA_CA_CERTS`, so repeated
+installs are cheap. They time out after fifteen minutes. The package manager
+must be on `PATH`.
 
 If an install fails (the package manager is missing, the registry is
 unreachable, the lockfile is out of date), the extraction still runs: it borrows

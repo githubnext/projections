@@ -684,3 +684,18 @@ end
     assert_eq!(namespace("enum:billing.invoice_state"), Some(json!("billing")));
     assert_eq!(namespace("table:/customers"), None);
 }
+
+#[test]
+fn a_structure_sql_enum_is_in_the_schema_its_identifiers_name() {
+    let extraction = extract(
+        &[(
+            "db/structure.sql".to_owned(),
+            "CREATE SCHEMA billing;\nCREATE TYPE billing.\"invoice.state\" AS ENUM ('open');\n".to_owned(),
+        )],
+        &Inflections::default(),
+    )
+    .unwrap();
+    let entities = entities(&extraction);
+    let item = entities.values().find(|entity| entity["kind"] == "enum").unwrap();
+    assert_eq!(item["data"]["namespace"], json!("billing"));
+}

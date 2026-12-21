@@ -7,7 +7,8 @@
 //! `constraint:<table ID>/<kind>/<name, else expression, else columns>`, with a foreign key's
 //! `constraint:<table ID>/foreign-key/<columns>/<target ID>`. Items an extension adds use prefixes of their own.
 //!
-//! A table, view or enum in a schema other than the dialect's default names it in `data.namespace` (`billing`).
+//! A table, view or enum in a schema other than the dialect's default names it in `data.namespace` (`billing`): a
+//! table's or view's from its name, an enum's as its definition named it.
 
 use crate::names;
 use crate::schema::{BY_COLUMN, Column, Constraint, ForeignKey, Identity, Schema, Table, same};
@@ -125,7 +126,7 @@ pub fn column_data(column: &Column, enums: &[&str]) -> Map<String, Value> {
     data
 }
 
-/// The namespace (schema) a table's, view's or enum's `name` is in, when it names one: `billing.invoices` is in
+/// The namespace (schema) a table's or view's `name` is in, when it names one: `billing.invoices` is in
 /// `billing`, `"my.schema".invoices` in `my.schema`, and a catalog's `sales.billing.invoices` in `sales.billing`.
 pub fn namespace(name: &str) -> Option<String> {
     let (schema, _) = names::split(name);
@@ -249,7 +250,7 @@ pub fn draw(schema: &Schema, evidence: &str, emitter: &mut Emitter) {
             "enum",
             enum_id(&item.name),
             &item.name,
-            Value::Object(with_namespace(item.data.clone(), &item.name)),
+            Value::Object(item.data.clone()),
             origin(evidence, &item.origin),
         );
     }

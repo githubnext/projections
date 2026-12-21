@@ -890,3 +890,48 @@ CREATE TABLE c (x INTEGER, y INTEGER, FOREIGN KEY (x, y) REFERENCES p);\n",
         (&json!("a COLLATE NOCASE, A COLLATE BINARY"), &json!([]))
     );
 }
+
+#[test]
+fn an_item_s_namespace_is_the_schema_its_identifiers_name() {
+    let (extraction, _) = extract(
+        &[(
+            "db/schema.sql",
+            r#"CREATE SCHEMA billing;
+CREATE TYPE billing."invoice.state" AS ENUM ('open');
+CREATE TYPE "status.values" AS ENUM ('a');
+CREATE TYPE public.mood AS ENUM ('ok');
+CREATE TABLE billing."line.items" (id integer PRIMARY KEY);
+CREATE TABLE public.customers (id integer PRIMARY KEY);
+"#,
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    let entities = entities(&extraction);
+    let namespace = |kind: &str| {
+        entities
+            .values()
+            .filter(|entity| entity["kind"] == kind)
+            .map(|entity| {
+                (
+                    entity["label"].as_str().unwrap().to_owned(),
+                    entity["data"].get("namespace").cloned(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        namespace("enum"),
+        vec![
+            ("billing.invoice.state".to_owned(), Some(json!("billing"))),
+            ("mood".to_owned(), None),
+            ("status.values".to_owned(), None),
+        ]
+    );
+    assert_eq!(
+        namespace("table"),
+        vec![
+            ("billing.\"line.items\"".to_owned(), Some(json!("billing"))),
+            ("customers".to_owned(), None),
+        ]
+    );
+}

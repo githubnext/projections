@@ -203,8 +203,12 @@ fn foreign_key(builder: &mut Builder, source: &Source, key: &ForeignKey) -> Resu
 }
 
 /// Adds the schema an enum's, table's or view's `name` is in, when it names one, as `namespace`: with several
-/// PostgreSQL schemas, Rails writes `create_table "billing.invoices"`.
+/// PostgreSQL schemas, Rails writes `create_table "billing.invoices"`. An enum a `structure.sql` declares already has
+/// it, from its identifiers as written.
 fn insert_namespace(data: &mut Map<String, Value>, name: &str) {
+    if data.contains_key("namespace") {
+        return;
+    }
     if let Some(namespace) = namespace(name) {
         data.insert("namespace".into(), json!(namespace));
     }

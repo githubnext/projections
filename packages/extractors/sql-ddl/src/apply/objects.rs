@@ -116,8 +116,8 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         });
     }
 
-    pub(super) fn create_enum(&mut self, name: &ObjectName, values: &[&str]) {
-        let (name, line) = (object(name), self.tokens().line());
+    pub(super) fn create_enum(&mut self, written: &ObjectName, values: &[&str]) {
+        let (name, line) = (object(written), self.tokens().line());
         if let Some(at) = self.schema.enums.iter().position(|e| e.name == name) {
             self.note(
                 line,
@@ -126,11 +126,13 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             self.schema.enums.remove(at);
         }
         let origin = self.origin(line);
-        self.schema.enums.push(Named {
-            name,
-            origin,
-            data: Map::from_iter([("values".to_owned(), json!(values))]),
-        });
+        let mut data = Map::from_iter([("values".to_owned(), json!(values))]);
+        // From the identifiers as written: the flattened name loses their quotes, so `billing."invoice.state"` is in
+        // `billing`. A rename keeps the type in its schema, and so its namespace.
+        if let Some(namespace) = enum_namespace(written) {
+            data.insert("namespace".into(), json!(namespace));
+        }
+        self.schema.enums.push(Named { name, origin, data });
     }
 
     /// `ALTER TYPE`: an enum's value added or renamed, or the enum renamed with the columns of its type.
@@ -239,5 +241,25 @@ fn retype(data_type: &mut DataType, from: &str, to: &str) {
             }
         }
         _ => {}
+    }
+}
+
+/// The namespace (schema) an enum type's name puts it in, from its identifiers: none for an unqualified name, or one in
+/// PostgreSQL's `public` or SQL Server's `dbo`, which type names leave out ([`crate::values::unqualified`]).
+fn enum_namespace(name: &ObjectName) -> Option<String> {
+    let parts: Vec<String> = name
+        .0
+        .iter()
+        .map(|part| match part {
+            ObjectNamePart::Identifier(ident) => ident.value.clone(),
+            other => other.to_string(),
+        })
+        .collect();
+    let (_, schema) = parts.split_last()?;
+    match schema {
+        [] => None,
+        [only] if only == "public" || only == "dbo" => None,
+        [only] => Some(only.clone()),
+        _ => Some(schema.iter().map(|part| crate::names::quoted(part)).collect::<Vec<_>>().join(".")),
     }
 }

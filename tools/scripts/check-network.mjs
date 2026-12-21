@@ -147,7 +147,8 @@ if (import.meta.main) {
     }
     for (const line of findings(text)) problems.push(`${path}:${line}: ${rule}: ${advice}`)
   }
-  const rust = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', 'packages'], {
+  // Every crate's, the examples' among them: the offline job runs the whole workspace.
+  const rust = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '*.rs'], {
     cwd: root,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,

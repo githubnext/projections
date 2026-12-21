@@ -1,6 +1,7 @@
 //! Running a composition: the bean model of the application a definition selects, drawn by stages into the extraction.
 
 use crate::container::Container;
+use crate::failure::failing;
 use crate::helper::analyze;
 use crate::model::Model;
 use crate::options::Options;
@@ -44,11 +45,25 @@ fn extraction(cx: &Context, pipeline: &Pipeline) -> Result<Value> {
     let (root, d) = (cx.root(), cx.definition());
     let absent = || Ok(projections_extractor_sdk::extraction(SCHEMA, vec![], vec![], None));
     if d["inputs"].get("snapshot").is_some() {
-        let snapshot = input(d, "snapshot", None)?;
+        let snapshot = input(d, "snapshot", None).map_err(|error| {
+            failing(
+                "inputs.snapshot isn't a file: set it to the bean snapshot's path, relative to the project",
+                None,
+                error,
+            )
+        })?;
         if !cx.subject_exists(snapshot)? {
             return absent();
         }
-        return exported(read_json(root, snapshot)?, SCHEMA);
+        return read_json(root, snapshot)
+            .and_then(|value| exported(value, SCHEMA))
+            .map_err(|error| {
+                failing(
+                    "The bean snapshot can't be read: fix the file inputs.snapshot names, or export it again",
+                    Some(snapshot),
+                    error,
+                )
+            });
     }
     // The main method, the build and every bean's construction are repository code.
     cx.require_trust()?;
@@ -62,7 +77,5 @@ fn extraction(cx: &Context, pipeline: &Pipeline) -> Result<Value> {
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]). An extension's `main` is `main(defaults()` with stages of its own`)`.
 pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }

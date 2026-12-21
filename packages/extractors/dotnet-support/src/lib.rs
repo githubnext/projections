@@ -9,8 +9,9 @@
 //! repository's own `dotnet` and never restores or builds it.
 
 use anyhow::{Context as _, Result, anyhow, ensure};
+use failure::{failing, invalid_input};
 use projections_extractor_sdk::{
-    Context, Failure, Scratch, exported, extraction, input, parse_json, path, read_json, relative_path, take_warnings,
+    Context, Diagnostic, Failure, Scratch, exported, extraction, fail, input, parse_json, path, read_json, relative_path, take_warnings,
 };
 use serde_json::{Value, json};
 use std::fs;
@@ -21,7 +22,16 @@ mod output;
 mod toolchain;
 pub use failure::reported_errors;
 pub use output::{abridged, said_in_full, without_credentials};
-pub use toolchain::{Dotnet, FIRST_RUN};
+pub use toolchain::{Dotnet, FIRST_RUN, reported};
+
+/// The summary of a snapshot that can't be read.
+const SNAPSHOT: &str = "The snapshot can't be read: fix the file inputs.snapshot names, or export it again";
+
+/// The summary of an `inputs.project` that isn't a project of the repository.
+const PROJECT: &str = "inputs.project isn't a file in the repository: set it to the .NET project to build";
+
+/// The summary of an `inputs.assembly` that isn't an assembly of the repository.
+const ASSEMBLY: &str = "inputs.assembly isn't a path in the repository: set it to the application's assembly";
 
 /// The prebuilt helper's entry assembly, run as `dotnet Projections.Dotnet.dll`.
 const HELPER: &str = "Projections.Dotnet.dll";
@@ -127,7 +137,7 @@ pub enum Read {
 const EXTRACTOR_VARIABLE: &str = "PROJECTIONS_DOTNET_EXTRACTOR";
 
 pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
-    match run(cx, contract, false)? {
+    match run(cx, contract, false).map_err(reported)? {
         Read::Extraction(value) | Read::Facts(value) => Ok(value),
     }
 }
@@ -135,7 +145,7 @@ pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
 /// [`collect`] for an extractor whose stages draw its extraction: the facts the helper writes, unchecked, or an
 /// extraction that needs no drawing.
 pub fn read(cx: &Context, contract: &Contract) -> Result<Read> {
-    run(cx, contract, true)
+    run(cx, contract, true).map_err(reported)
 }
 
 /// Whether the revision lacks what the inputs name for `contract`: its project, or, for a composition read from an
@@ -144,9 +154,14 @@ pub fn read(cx: &Context, contract: &Contract) -> Result<Read> {
 fn absent_subject(cx: &Context, contract: &Contract) -> Result<bool> {
     let d = cx.definition();
     if d["inputs"].get("project").is_some() {
-        return Ok(!cx.subject_exists(input(d, "project", None)?)?);
+        let project = input(d, "project", None).map_err(|error| invalid_input("project", error))?;
+        return Ok(!cx.subject_exists(project).map_err(|error| failing(PROJECT, None, error))?);
     }
-    Ok(contract.composition && d["inputs"].get("assembly").is_some() && !cx.subject_exists(input(d, "assembly", None)?)?)
+    if contract.composition && d["inputs"].get("assembly").is_some() {
+        let assembly = input(d, "assembly", None).map_err(|error| invalid_input("assembly", error))?;
+        return Ok(!cx.subject_exists(assembly).map_err(|error| failing(ASSEMBLY, None, error))?);
+    }
+    Ok(false)
 }
 
 /// What [`preflight`] checked: the build configuration and the project, when the inputs name one.
@@ -162,40 +177,52 @@ fn preflight<'a>(cx: &'a Context, contract: &Contract) -> Result<Option<Checked<
     cx.require_trust()?;
     // Validates inputs.dotnet before anything else runs.
     Dotnet::executable(cx)?;
-    let configuration = input(d, "configuration", Some("Release"))?;
+    let configuration = input(d, "configuration", Some("Release")).map_err(|error| invalid_input("configuration", error))?;
     if absent_subject(cx, contract)? {
         return Ok(None);
     }
     let project = d["inputs"]
         .get("project")
         .map(|_| path(root, input(d, "project", None)?, false, false))
-        .transpose()?;
-    ensure!(contract.composition || project.is_some(), "{} requires inputs.project", contract.id);
+        .transpose()
+        .map_err(|error| failing(PROJECT, None, error))?;
+    if !contract.composition && project.is_none() {
+        return Err(fail(
+            format!("{} requires inputs.project: set it to the .NET project to build", contract.id),
+            None,
+        ));
+    }
     if contract.composition {
         // With a project, the assembly defaults to the build's $(TargetPath).
         if project.is_none() || d["inputs"].get("assembly").is_some() {
-            let assembly = input(d, "assembly", None)?;
-            if project.is_some() {
-                relative_path(assembly)?;
+            let assembly = input(d, "assembly", None).map_err(|error| invalid_input("assembly", error))?;
+            let checked = if project.is_some() {
+                relative_path(assembly).map(drop)
             } else {
-                path(root, assembly, false, false)?;
-            }
+                path(root, assembly, false, false).map(drop)
+            };
+            checked.map_err(|error| failing(ASSEMBLY, None, error))?;
         }
         // Without an explicit factory, the helper uses the application's own host
         // (and, for EF Core, design-time factories), as `dotnet ef` does.
         let factory = ["factoryType", "factoryMethod"].map(|name| d["inputs"].get(name).is_some());
-        ensure!(
-            factory[0] == factory[1],
-            "{} requires inputs.factoryType and inputs.factoryMethod together, or neither to use the application's host",
-            contract.id
-        );
+        if factory[0] != factory[1] {
+            return Err(fail(
+                "inputs.factoryType and inputs.factoryMethod go together: set both, or neither to use the application's host",
+                Some(Diagnostic::new(format!(
+                    "{} requires inputs.factoryType and inputs.factoryMethod together, or neither to use the application's host",
+                    contract.id
+                ))),
+            ));
+        }
         if factory[0] {
-            input(d, "factoryType", None)?;
-            input(d, "factoryMethod", None)?;
+            for name in ["factoryType", "factoryMethod"] {
+                input(d, name, None).map_err(|error| invalid_input(name, error))?;
+            }
         }
         for name in ["context", "environment"] {
             if d["inputs"].get(name).is_some() {
-                input(d, name, None)?;
+                input(d, name, None).map_err(|error| invalid_input(name, error))?;
             }
         }
     }
@@ -213,11 +240,13 @@ fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
     // added) describes nothing.
     let absent = || parse(extraction(contract.schema, vec![], vec![], None));
     if d["inputs"].get("snapshot").is_some() {
-        let snapshot = input(d, "snapshot", None)?;
-        if !cx.subject_exists(snapshot)? {
+        let snapshot = input(d, "snapshot", None).map_err(|error| invalid_input("snapshot", error))?;
+        if !cx.subject_exists(snapshot).map_err(|error| failing(SNAPSHOT, None, error))? {
             return absent();
         }
-        return parse(read_json(root, snapshot)?);
+        return read_json(root, snapshot)
+            .and_then(parse)
+            .map_err(|error| failing(SNAPSHOT, Some(snapshot), error));
     }
     let Some(Checked { configuration, project }) = preflight(cx, contract)? else {
         return absent();
@@ -253,7 +282,8 @@ fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
         ];
         argv.extend(flags.iter().map(|s| s.to_string()));
         if d["inputs"].get("framework").is_some() {
-            argv.extend(["--framework".into(), input(d, "framework", None)?.into()]);
+            let framework = input(d, "framework", None).map_err(|error| invalid_input("framework", error))?;
+            argv.extend(["--framework".into(), framework.into()]);
         }
         // The successful build reports what the helper needs as JSON: for the public
         // API, its exact csc arguments and compiler location, which the helper replays
@@ -314,7 +344,14 @@ fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
     // own .NET installation; it is never restored or built here.
     let output = dotnet
         .run(cx, root, vec![helper.to_string_lossy().into_owned()], Some(&request))
-        .map_err(|error| output::helper_summary_first(cx, error))?;
+        .map_err(|error| {
+            let error = output::helper_summary_first(cx, toolchain::reported(error));
+            failing(
+                "The .NET helper failed before it could say why: the run's log says how",
+                None,
+                error,
+            )
+        })?;
     let value = parse_json(&output)?;
     if facts { Ok(Read::Facts(value)) } else { parse(value) }
 }
@@ -344,6 +381,11 @@ const PROGRAM_ERROR: &str = "error: ";
 /// Interim (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`): the bridge from a Rust built-in to its C#
 /// extractor, deleted when the .NET extractors publish to NuGet and move out of the CLI.
 pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Value> {
+    run_program(cx, contract, assembly).map_err(reported)
+}
+
+/// [`program`], its failures not yet reported as the requirements they say.
+fn run_program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Value> {
     if cx.definition()["inputs"].get("snapshot").is_some() {
         return collect(cx, contract);
     }
@@ -401,17 +443,23 @@ fn program_failure(cx: &Context, id: &str, executable: &str, error: anyhow::Erro
     };
     let stderr = String::from_utf8_lossy(&failure.stderr).into_owned();
     // A program that wrote its own error ran, on .NET 10: what it quotes of the helper's own start is no runtime of its.
+    let program_failed = format!("The {id} program failed: the run's log says why");
     if let Some(at) = stderr.rfind(PROGRAM_ERROR).filter(|&at| at == 0 || stderr[..at].ends_with('\n')) {
         cx.diagnose(&stderr[..at]);
-        return anyhow!("{}", stderr[at + PROGRAM_ERROR.len()..].trim_end());
+        return failing(&program_failed, None, anyhow!("{}", stderr[at + PROGRAM_ERROR.len()..].trim_end()));
     }
     if stderr.contains("You must install or update .NET") || stderr.contains("The framework 'Microsoft.NETCore.App'") {
         cx.diagnose(&stderr);
-        return anyhow!(
-            "`{id}` needs the .NET {PROGRAM_RUNTIME} runtime, which `{executable}` doesn't have: install the .NET {PROGRAM_RUNTIME} runtime alongside your app's SDK where extraction runs (for example with actions/setup-dotnet, dotnet-version {PROGRAM_RUNTIME}.0.x), or set inputs.dotnet to a dotnet that has it"
+        return fail(
+            format!(
+                "{id} needs the .NET {PROGRAM_RUNTIME} runtime, which the dotnet it runs doesn't have: install it alongside the app's SDK where extraction runs, or set inputs.dotnet to a dotnet that has it"
+            ),
+            Some(Diagnostic::new(format!(
+                "`{id}` needs the .NET {PROGRAM_RUNTIME} runtime, which `{executable}` doesn't have: install the .NET {PROGRAM_RUNTIME} runtime alongside your app's SDK where extraction runs (for example with actions/setup-dotnet, dotnet-version {PROGRAM_RUNTIME}.0.x), or set inputs.dotnet to a dotnet that has it"
+            ))),
         );
     }
-    error
+    failing(&program_failed, None, error)
 }
 
 /// The assembly of `id`'s prebuilt program, `assembly`, in the directory of the .NET built-ins' programs:
@@ -424,10 +472,13 @@ fn program_path(cx: &Context, id: &str, assembly: &str) -> Result<PathBuf> {
         Path::new(env!("CARGO_MANIFEST_DIR")).join(SOURCE_PROGRAMS),
     )?;
     let program = directory.join(assembly);
-    ensure!(
-        program.is_file(),
-        "{}",
-        if installed {
+    if !program.is_file() {
+        let summary = if installed {
+            "This Projections distribution was built without the prebuilt .NET built-ins' programs: install a complete distribution"
+        } else {
+            "The prebuilt .NET built-ins' programs are missing from this source checkout: publish them with node packages/extractors/dotnet-support/scripts/publish.mjs"
+        };
+        let message = if installed {
             format!(
                 "This Projections distribution was built without the prebuilt .NET built-ins' programs ({} is missing), which `{id}` runs. Install a complete distribution, or rebuild Projections with the .NET {PROGRAM_RUNTIME} SDK available; extraction never builds or restores them",
                 program.display()
@@ -437,8 +488,9 @@ fn program_path(cx: &Context, id: &str, assembly: &str) -> Result<PathBuf> {
                 "The prebuilt .NET built-ins' programs are missing from this source checkout ({}), which `{id}` runs. Publish them explicitly with `node packages/extractors/dotnet-support/scripts/publish.mjs` (requires the .NET {PROGRAM_RUNTIME} SDK and NuGet access once); extraction never builds or restores them",
                 program.display()
             )
-        }
-    );
+        };
+        return Err(fail(summary, Some(Diagnostic::new(message))));
+    }
     Ok(program)
 }
 
@@ -448,20 +500,26 @@ fn helper(cx: &Context) -> Result<PathBuf> {
     let installed = cx.helper_directory()?.is_some();
     let directory = cx.helper("helpers/dotnet", Path::new(env!("CARGO_MANIFEST_DIR")).join(SOURCE_PUBLISH))?;
     let helper = directory.join(HELPER);
-    if installed {
-        ensure!(
-            helper.is_file(),
-            "This Projections distribution was built without the prebuilt .NET helper ({} is missing). Install a complete distribution, or rebuild Projections with the .NET 8 SDK available; extraction never builds or restores the helper",
-            helper.display()
-        );
-    } else {
-        ensure!(
-            helper.is_file(),
-            "The prebuilt .NET helper is missing from this source checkout ({}). Publish it explicitly with `node packages/extractors/dotnet-support/scripts/publish.mjs` (requires the .NET 8 SDK and NuGet access once); extraction never builds or restores the helper",
-            helper.display()
-        );
+    if helper.is_file() {
+        return Ok(helper);
     }
-    Ok(helper)
+    Err(if installed {
+        fail(
+            "This Projections distribution was built without the prebuilt .NET helper: install a complete distribution",
+            Some(Diagnostic::new(format!(
+                "This Projections distribution was built without the prebuilt .NET helper ({} is missing). Install a complete distribution, or rebuild Projections with the .NET 8 SDK available; extraction never builds or restores the helper",
+                helper.display()
+            ))),
+        )
+    } else {
+        fail(
+            "The prebuilt .NET helper is missing from this source checkout: publish it with node packages/extractors/dotnet-support/scripts/publish.mjs",
+            Some(Diagnostic::new(format!(
+                "The prebuilt .NET helper is missing from this source checkout ({}). Publish it explicitly with `node packages/extractors/dotnet-support/scripts/publish.mjs` (requires the .NET 8 SDK and NuGet access once); extraction never builds or restores the helper",
+                helper.display()
+            ))),
+        )
+    })
 }
 
 #[cfg(test)]

@@ -28,6 +28,7 @@
 
 mod assets;
 mod constants;
+mod failure;
 mod graph;
 mod paths;
 mod pipeline;
@@ -91,7 +92,7 @@ impl<'c> Dependencies<'c> {
     pub fn read_assets(&mut self) -> Result<()> {
         self.restored = requires_trust(&self.cx.definition()["inputs"]);
         if self.restored {
-            let Restored { projects, skipped } = restore(self.cx)?;
+            let Restored { projects, skipped } = restore(self.cx).map_err(projections_extractor_dotnet_support::reported)?;
             (self.projects, self.skipped) = (projects, skipped);
         } else {
             self.projects = import(self.cx)?;
@@ -146,7 +147,5 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]). The built-in is `main(defaults())`.
 pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }

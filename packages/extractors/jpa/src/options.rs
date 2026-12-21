@@ -2,8 +2,8 @@
 //! from: the only module that reads `inputs`, so no stage reads them while it runs.
 
 use crate::Naming;
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::{globs, input, strings, text};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail, globs, input, strings, text};
 use serde_json::{Value, json};
 use std::fmt;
 
@@ -57,19 +57,28 @@ pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     if inputs.get("snapshot").is_some() {
         return Ok(Options {
-            snapshot: Some(input(definition, "snapshot", None)?.to_owned()),
+            snapshot: Some(
+                input(definition, "snapshot", None)
+                    .map_err(|error| {
+                        invalid(
+                            "inputs.snapshot isn't a file: set it to the schema snapshot's path, relative to the project",
+                            &error,
+                        )
+                    })?
+                    .to_owned(),
+            ),
             ..Options::default()
         });
     }
     let naming = Naming::from_input(inputs.get("naming"))?;
     let exclude = match inputs.get("exclude") {
-        Some(value) => strings(value, EXCLUDE)?,
+        Some(value) => strings(value, EXCLUDE).map_err(|error| invalid(INVALID_EXCLUDE, &error))?,
         None => Vec::new(),
     };
     let _globs = check_exclude(&exclude)?;
     let sources = match inputs.get("sources") {
         Some(Value::String(selection)) => Some(vec![selection.clone()]),
-        Some(value) => Some(strings(value, SOURCES)?),
+        Some(value) => Some(strings(value, SOURCES).map_err(|error| invalid(INVALID_SOURCES, &error))?),
         None => None,
     };
     if let Some(sources) = &sources {
@@ -86,7 +95,7 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// That `exclude` are what `inputs.exclude` must be, each a nonempty string without NULs that is a glob: whether a
 /// source is one they leave out. [`crate::select`] and the files stage check them so too.
 pub(crate) fn check_exclude(exclude: &[String]) -> Result<impl Fn(&str) -> bool + use<>> {
-    let patterns = globs(Some(&json!(exclude)), EXCLUDE)?;
+    let patterns = globs(Some(&json!(exclude)), EXCLUDE).map_err(|error| invalid(INVALID_EXCLUDE, &error))?;
     Ok(move |file: &str| patterns.iter().any(|pattern| pattern.is_match(file)))
 }
 
@@ -94,8 +103,24 @@ pub(crate) fn check_exclude(exclude: &[String]) -> Result<impl Fn(&str) -> bool 
 /// [`crate::select`] and the files stage check them so too.
 pub(crate) fn check_sources(sources: &[String]) -> Result<()> {
     for selection in sources {
-        text(&json!(selection), SOURCES)?;
+        text(&json!(selection), SOURCES).map_err(|error| invalid(INVALID_SOURCES, &error))?;
     }
-    ensure!(!sources.is_empty(), "inputs.sources must name at least one file, folder or glob");
+    if sources.is_empty() {
+        return Err(fail(
+            INVALID_SOURCES,
+            Some(Diagnostic::new("inputs.sources must name at least one file, folder or glob")),
+        ));
+    }
     Ok(())
+}
+
+/// The summary of an `inputs.sources` that isn't a list of selections.
+pub(crate) const INVALID_SOURCES: &str = "inputs.sources isn't a list of sources: set it to Java or Kotlin files, folders or globs";
+
+/// The summary of an `inputs.exclude` that isn't a list of globs.
+const INVALID_EXCLUDE: &str = "inputs.exclude isn't a list of globs: set it to globs of the sources to leave out";
+
+/// The failure of an input that isn't what it must be, for `summary`, `error` its first error.
+pub(crate) fn invalid(summary: &str, error: &anyhow::Error) -> anyhow::Error {
+    fail(summary, Some(Diagnostic::new(format!("{error:#}"))))
 }

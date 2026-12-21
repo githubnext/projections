@@ -4,12 +4,12 @@
 //! other library) is bundled.
 
 use crate::constants::{QUIET_JAVAC, RELEASE, WITHOUT_SERVICES};
-use crate::failure;
+use crate::failure::{self, failing};
 use crate::model::Model;
 use crate::options::Options;
-use crate::toolchain::{Build, argument_file, gradle, jdk_tool, maven, unavailable};
-use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{Context, Scratch, parse_json};
+use crate::toolchain::{Build, argument_file, gradle, jdk_tool, maven, missing, unavailable};
+use anyhow::{Context as _, Result};
+use projections_extractor_sdk::{Context, Diagnostic, Scratch, fail, parse_json};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -36,6 +36,10 @@ pub(crate) const SOURCES: [&str; 18] = [
     "projections/spring/Json.java",
 ];
 
+/// The summary of a JDK that can't be run.
+const JDK_MISSING: &str =
+    "The repository's JDK can't be run: set JAVA_HOME, or put java and javac (17 or newer) on PATH, as the project's own build does";
+
 const JDK: &str = "spring-di requires the repository's JDK (17 or newer, with javac): set JAVA_HOME or put java and javac on PATH, as the project's own build does";
 
 /// The bean model of the application `options` selects: its build reports its runtime classpath, and the helper,
@@ -55,18 +59,27 @@ pub fn analyze(cx: &Context, options: &Options) -> Result<Model> {
 
     let helper = cx.helper("helpers/spring", Path::new(env!("CARGO_MANIFEST_DIR")).join("helper"))?;
     for source in SOURCES {
-        ensure!(
-            helper.join(source).is_file(),
-            "This Projections distribution is missing the Spring helper source {}",
-            helper.join(source).display()
-        );
+        if !helper.join(source).is_file() {
+            return Err(fail(
+                "This Projections distribution is missing the Spring helper's sources: install a complete distribution",
+                Some(Diagnostic::new(format!(
+                    "This Projections distribution is missing the Spring helper source {}",
+                    helper.join(source).display()
+                ))),
+            ));
+        }
     }
     let scratch = Scratch::temporary("spring")?;
     let (classpath, classes) = match options.build {
         Build::Gradle => gradle(root, project, cx, &scratch.0, &env)?,
         Build::Maven => maven(root, project, cx, &scratch.0, &env)?,
     };
-    ensure!(!classpath.is_empty(), "The build reported an empty runtime classpath");
+    if classpath.is_empty() {
+        return Err(fail(
+            "The build reported an empty runtime classpath: set inputs.project to the Spring Boot application's project",
+            Some(Diagnostic::new("The build reported an empty runtime classpath")),
+        ));
+    }
     let joined = |paths: &[PathBuf]| -> Result<String> {
         Ok(std::env::join_paths(paths)
             .context("A classpath entry contains the path separator")?
@@ -97,12 +110,21 @@ pub fn analyze(cx: &Context, options: &Options) -> Result<Model> {
         .dir(project)
         .envs(env.clone())
         .run()
-        .map_err(|error| unavailable(error, &javac, JDK))
         .map_err(|error| {
+            let missing = missing(&error);
+            let error = unavailable(error, &javac, JDK);
             if format!("{error:#}").contains("SpringApplicationHook") {
-                error.context("spring-di requires Spring Boot 3.0 or newer on the application's runtime classpath")
+                failing(
+                    "spring-di requires Spring Boot 3.0 or newer, which the application's runtime classpath doesn't have: upgrade the application to Spring Boot 3",
+                    None,
+                    error.context("spring-di requires Spring Boot 3.0 or newer on the application's runtime classpath"),
+                )
             } else {
-                error.context("Cannot compile the Spring helper against the application's runtime classpath")
+                failing(
+                    if missing { JDK_MISSING } else { "The Spring helper doesn't compile against the application's runtime classpath: use a JDK 17 or newer, as the project's own build does" },
+                    None,
+                    error.context("Cannot compile the Spring helper against the application's runtime classpath"),
+                )
             }
         })?;
 
@@ -143,8 +165,16 @@ pub fn analyze(cx: &Context, options: &Options) -> Result<Model> {
         .purpose("Starting the application's Spring context")
         .run()
         .map(|output| output.stdout)
-        .map_err(|error| unavailable(error, &java, JDK))
-        .map_err(failure::diagnosed)?;
+        .map_err(|error| {
+            let missing = missing(&error);
+            let error = failure::diagnosed(unavailable(error, &java, JDK));
+            let summary = if missing {
+                JDK_MISSING
+            } else {
+                "The Spring helper failed before it could diagnose the application: the run's log says how"
+            };
+            failing(summary, None, error)
+        })?;
     let model = parse_json(&state).context("The Spring helper did not produce valid JSON")?;
     serde_json::from_value(model).context("The Spring helper's bean model doesn't match this library's")
 }

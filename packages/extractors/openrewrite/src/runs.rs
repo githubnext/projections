@@ -12,7 +12,7 @@ use crate::{
     graph::{Options, module_of, project_source},
     tables,
 };
-use anyhow::{Result, bail};
+use anyhow::Result;
 use projections_extractor_sdk::Context;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -102,14 +102,18 @@ pub fn one_run_per_build(cx: &Context, found: &[&String], newest: &str, options:
         return Ok(());
     }
     let runs = parent(newest);
-    bail!(
-        "The OpenRewrite runs in {} cover different build modules: the newest, {}, has no tables for {}, \
+    Err(crate::failure::failing(
+        "The OpenRewrite runs cover different build modules, and only one run can be read: run the recipe once for the whole build, without runPerSubmodule",
+        None,
+        anyhow::anyhow!(
+            "The OpenRewrite runs in {} cover different build modules: the newest, {}, has no tables for {}, \
          which older runs there cover. rewrite-maven-plugin's runPerSubmodule writes one run per module there, \
          and only one run can be read, so run the recipe once for the whole build instead (without \
          runPerSubmodule, its default). If they are separate runs of the whole build, delete the older ones \
          (or clean the build directory) and run the recipe again",
-        if runs.is_empty() { "." } else { runs },
-        basename(newest),
-        elsewhere.into_iter().collect::<Vec<_>>().join(", ")
-    );
+            if runs.is_empty() { "." } else { runs },
+            basename(newest),
+            elsewhere.into_iter().collect::<Vec<_>>().join(", ")
+        ),
+    ))
 }

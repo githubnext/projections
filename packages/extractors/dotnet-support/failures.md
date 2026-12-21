@@ -12,6 +12,16 @@ the CLI's failure names. The helper writes the summary last, after the stack
 trace, so it survives however long the trace is: only the end of a long stderr
 is kept.
 
+What a failure says where others read it (a pull request comment, a job
+summary) is the extractor's own words
+([decision 0034](../../../.decisions/0034-failure-summaries-are-the-sdks-words.md)):
+a failed helper by its exception's type
+(`The .NET helper failed with System.InvalidOperationException`), the
+exception's message being the first error, which only the run's log shows; a
+`dotnet` that can't be run, or that lacks the SDK the repository's
+`global.json` selects, as that requirement and what to do about it; an input
+that isn't valid as the input and what to set it to.
+
 A failed `dotnet build`, `restore` or `publish` is reported by its errors first:
 its distinct error lines (`error CS0103: …`, `error NETSDK1147: …`,
 `error NU1301: …`, MSBuild's `error : …`), then how many errors, warnings and
@@ -32,6 +42,9 @@ repository may generate it before it builds: resource classes or a type catalog
 that a build script writes. A workspace runs that script only as a
 [prepare step](../../../docs/runner/environments.md). What MSBuild said, errors
 first, stays on stderr and in the run's log.
+
+A build that fails without an error line MSBuild locates is reported at the
+project, as a build that failed, with what `dotnet` said as its first error.
 
 ## A Windows-only project
 

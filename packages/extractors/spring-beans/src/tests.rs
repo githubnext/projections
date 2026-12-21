@@ -1,7 +1,7 @@
 use super::*;
 use crate::constants::{FAILURE_MARKER, HELPER_FAILED, RELEASE};
 use crate::helper::SOURCES;
-use projections_extractor_sdk::{Output, testing};
+use projections_extractor_sdk::{Failed, Output, Summaries, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -411,7 +411,7 @@ fn a_parameter_inserted_before_the_others_shifts_no_dependencys_identity() {
 }
 
 /// The error a build that fails the way `stdout` and `stderr` say gives.
-fn failed_build(build: &'static str, stdout: &'static str, stderr: &'static str) -> String {
+fn failed_build(build: &'static str, stdout: &'static str, stderr: &'static str) -> (String, String) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../target/spring-beans-unit-tests")
         .join(format!("{}-failed-{build}", std::process::id()));
@@ -426,24 +426,34 @@ fn failed_build(build: &'static str, stdout: &'static str, stderr: &'static str)
         }
         .into())
     });
-    let error = format!("{:#}", collect(&cx).unwrap_err());
+    let error = collect(&cx).unwrap_err();
     let _ = fs::remove_dir_all(&root);
-    error
+    (format!("{error:#}"), Failed::summarized(&error, Summaries::Sdk).summary)
 }
 
 #[test]
 fn a_failed_build_says_what_the_build_tool_said() {
     // Maven reports its errors on stdout.
-    let error = failed_build("maven", "[ERROR] No compiler is provided in this environment\n", "");
+    let (error, summary) = failed_build("maven", "[ERROR] No compiler is provided in this environment\n", "");
     assert!(error.contains("[ERROR] No compiler is provided in this environment"), "{error}");
+    // What the build said is the first error's, never the shared summary's.
+    assert_eq!(
+        summary,
+        "The project's build failed: make it build where extraction runs, with the JDK and anything else it needs"
+    );
     // Only a missing task means the project isn't the application's.
-    let error = failed_build("gradle", "", "Cannot find a Java installation matching languageVersion=17\n");
+    let (error, summary) = failed_build("gradle", "", "Cannot find a Java installation matching languageVersion=17\n");
     assert!(error.contains("Cannot find a Java installation"), "{error}");
     assert!(!error.contains("inputs.project"), "{error}");
-    let error = failed_build("gradle", "", "Task 'projectionsClasspath' not found in root project 'app'.\n");
+    assert!(!summary.contains("Java installation"), "{summary}");
+    let (error, summary) = failed_build("gradle", "", "Task 'projectionsClasspath' not found in root project 'app'.\n");
     assert!(
         error.contains("inputs.project must be the Spring Boot application's project"),
         "{error}"
+    );
+    assert_eq!(
+        summary,
+        "inputs.project isn't a Java project: set it to the Spring Boot application's project, which applies the java plugin"
     );
 }
 

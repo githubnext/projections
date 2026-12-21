@@ -1,1 +1,1 @@
-inputs.projects must be an object
+inputs.projects isn't a map of build projects to directories: fix the entry the first error names. First: inputs.projects must be an object

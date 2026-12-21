@@ -3,10 +3,11 @@
 
 use crate::assets::Project;
 use crate::constants::{MISSING_WORKLOAD, PROJECT_EXTENSIONS, REFUSED, UNREACHABLE_FEED, WINDOWS_ONLY, WINDOWS_TARGETING};
+use crate::failure::failing;
 use crate::paths::{located, normalized, unrooted};
-use anyhow::{Result, bail, ensure};
+use anyhow::{Result, anyhow};
 use projections_extractor_dotnet_support::Dotnet;
-use projections_extractor_sdk::{Context, Scratch, path, read_json, strings};
+use projections_extractor_sdk::{Context, Diagnostic, Scratch, fail, path, read_json, strings};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -23,18 +24,31 @@ pub struct Restored {
 /// restored; else, or when several assets files are that project's, its own path.
 pub fn import(cx: &Context) -> Result<Vec<Project>> {
     let d = cx.definition();
-    let declared = strings(&d["inputs"]["assetsPaths"], "inputs.assetsPaths")?;
-    ensure!(!declared.is_empty(), "inputs.assetsPaths must name at least one assets file");
+    const ASSETS_PATHS: &str = "inputs.assetsPaths isn't a list of assets files: set it to the project.assets.json files to read";
+    let declared = strings(&d["inputs"]["assetsPaths"], "inputs.assetsPaths").map_err(|error| failing(ASSETS_PATHS, None, error))?;
+    if declared.is_empty() {
+        return Err(failing(
+            ASSETS_PATHS,
+            None,
+            anyhow!("inputs.assetsPaths must name at least one assets file"),
+        ));
+    }
     let mut read: Vec<(String, Value, Option<String>)> = vec![];
     let mut files: Option<BTreeSet<&str>> = None;
     for filename in declared {
-        let filename = normalized(cx, &filename)?;
+        let filename = normalized(cx, &filename).map_err(|error| failing(ASSETS_PATHS, None, error))?;
         if read.iter().any(|(other, ..)| *other == filename) {
             continue;
         }
         // A revision without a declared assets file (before its project was added) has no packages there.
         if cx.subject_exists(&filename)? {
-            let model = cx.read_json(&filename)?;
+            let model = cx.read_json(&filename).map_err(|error| {
+                failing(
+                    "An assets file in inputs.assetsPaths can't be read as JSON: restore its project again to write it",
+                    Some(&filename),
+                    error,
+                )
+            })?;
             let restore = &model["project"]["restore"];
             let recorded = restore["projectPath"].as_str().or_else(|| restore["projectUniqueName"].as_str());
             let path = match recorded {
@@ -49,9 +63,10 @@ pub fn import(cx: &Context) -> Result<Vec<Project>> {
             };
             read.push((filename, model, path));
         } else if ignored(cx, &filename) {
-            bail!(
-                "{filename} is ignored by Git, so it isn't part of the revision. Omit inputs.assetsPaths to restore each revision with the repository's dotnet (requires --trust), or commit the assets"
-            );
+            return Err(fail(
+                "An assets file in inputs.assetsPaths is ignored by Git, so it isn't part of the revision: commit it, or omit inputs.assetsPaths to restore each revision with the repository's dotnet (requires --trust)",
+                Some(Diagnostic::new("Ignored by Git").at(&filename, None)),
+            ));
         }
     }
     // Whichever order they are listed in, assets files of one project are each told apart by where they are.
@@ -97,11 +112,18 @@ pub fn restore(cx: &Context) -> Result<Restored> {
     let projects = match d["inputs"].get("projects") {
         Some(value) => {
             let mut present = vec![];
-            let declared = strings(value, "inputs.projects")?;
-            ensure!(!declared.is_empty(), "inputs.projects must name at least one project file");
+            const PROJECTS: &str = "inputs.projects isn't a list of project files: set it to the .NET projects to restore";
+            let declared = strings(value, "inputs.projects").map_err(|error| failing(PROJECTS, None, error))?;
+            if declared.is_empty() {
+                return Err(failing(
+                    PROJECTS,
+                    None,
+                    anyhow!("inputs.projects must name at least one project file"),
+                ));
+            }
             for project in declared {
                 // The project's identity, however it is spelled (`./src/App/App.csproj`).
-                let project = normalized(cx, &project)?;
+                let project = normalized(cx, &project).map_err(|error| failing(PROJECTS, None, error))?;
                 if !present.contains(&project) && cx.subject_exists(&project)? {
                     present.push(project);
                 }
@@ -195,11 +217,16 @@ pub fn restore(cx: &Context) -> Result<Restored> {
     }
     // What MSBuild and NuGet said names the checkout's files by their absolute paths.
     let skipped: Vec<String> = skipped.iter().map(|reason| unrooted(cx, reason)).collect();
-    ensure!(
-        !assets.is_empty() || skipped.is_empty(),
-        "No project could be restored. {} Install the workloads they need (dotnet workload restore), extract Windows-only projects on Windows, grant the restore access to the feeds, grant the environment variables that set the properties their build passes, or list the projects to restore in inputs.projects",
-        skipped.join(" ")
-    );
+    if assets.is_empty() && !skipped.is_empty() {
+        return Err(failing(
+            "No project could be restored: install the workloads the projects need, grant their restores access to their feeds and the variables their builds need, or list the projects to restore in inputs.projects",
+            None,
+            anyhow!(
+                "No project could be restored. {} Install the workloads they need (dotnet workload restore), extract Windows-only projects on Windows, grant the restore access to the feeds, grant the environment variables that set the properties their build passes, or list the projects to restore in inputs.projects",
+                skipped.join(" ")
+            ),
+        ));
+    }
     Ok(Restored { projects: assets, skipped })
 }
 

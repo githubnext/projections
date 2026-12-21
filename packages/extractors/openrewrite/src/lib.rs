@@ -34,6 +34,7 @@
 //! ```
 
 mod csv;
+mod failure;
 mod graph;
 mod pipeline;
 mod runs;
@@ -50,8 +51,9 @@ pub use tables::{Read, Table, identify, read};
 
 pub(crate) use projections_extractor_sdk::basename;
 
-use anyhow::{Result, bail, ensure};
-use projections_extractor_sdk::{Context, extraction, object, strings, text};
+use anyhow::{Result, anyhow};
+use failure::failing;
+use projections_extractor_sdk::{Context, Diagnostic, extraction, fail, object, strings, text};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
@@ -88,35 +90,51 @@ pub fn table_paths(cx: &Context, inputs: &Value, options: &Options) -> Result<Op
             // Each recipe run adds a timestamped directory, and they pile up
             // until the build directory is cleaned: the newest is the latest run's.
             let Some(newest) = runs::newest_run(&directories) else {
-                bail!(
-                    "OpenRewrite data tables are in more than one directory ({}), and they aren't timestamped runs in the same directory: set inputs.tables to the one to read",
-                    directories
-                        .iter()
-                        .map(|dir| if dir.is_empty() { "." } else { dir })
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                );
+                return Err(fail(
+                    "OpenRewrite data tables are in more than one directory, and they aren't timestamped runs in the same directory: set inputs.tables to the one to read",
+                    Some(Diagnostic::new(format!(
+                        "OpenRewrite data tables are in more than one directory ({})",
+                        directories
+                            .iter()
+                            .map(|dir| if dir.is_empty() { "." } else { dir })
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ))),
+                ));
             };
             runs::one_run_per_build(cx, &found, newest, options)?;
             found.retain(|file| runs::parent(file) == newest);
         }
         if found.is_empty() {
-            bail!(
-                "No OpenRewrite data tables were found. Declare where your build writes them in execution.buildOutputs (such as target/rewrite/datatables/**/*.csv), or commit the CSV files your OpenRewrite run exported ({}) and set inputs.tables to their directory",
-                Table::ALL
-                    .iter()
-                    .map(|table| format!("{}.csv", table.name()))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            );
+            return Err(fail(
+                "No OpenRewrite data tables were found: declare where the build writes them in execution.buildOutputs, or commit them and set inputs.tables to their directory",
+                Some(Diagnostic::new(format!(
+                    "No OpenRewrite data tables were found. Declare where your build writes them in execution.buildOutputs (such as target/rewrite/datatables/**/*.csv), or commit the CSV files your OpenRewrite run exported ({}) and set inputs.tables to their directory",
+                    Table::ALL
+                        .iter()
+                        .map(|table| format!("{}.csv", table.name()))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ))),
+            ));
         }
         return Ok(Some(found.into_iter().cloned().collect()));
     };
     let declared = match declared {
-        Value::String(_) => vec![text(declared, "inputs.tables")?.to_owned()],
-        _ => strings(declared, "inputs.tables")?,
-    };
-    ensure!(!declared.is_empty(), "inputs.tables must name at least one directory or .csv file");
+        Value::String(_) => text(declared, "inputs.tables").map(|table| vec![table.to_owned()]),
+        _ => strings(declared, "inputs.tables"),
+    }
+    .and_then(|declared| match declared.is_empty() {
+        true => Err(anyhow!("inputs.tables must name at least one directory or .csv file")),
+        false => Ok(declared),
+    })
+    .map_err(|error| {
+        failing(
+            "inputs.tables isn't a list of tables: set it to the directories or .csv files of OpenRewrite's data tables",
+            None,
+            error,
+        )
+    })?;
     let mut paths = BTreeSet::new();
     let mut any = false;
     for path in declared {
@@ -155,23 +173,42 @@ pub fn table_paths(cx: &Context, inputs: &Value, options: &Options) -> Result<Op
 
 /// The drawing options `inputs` declare (`detail`, `packages` and `projects`), for the repository's root.
 pub fn options(inputs: &Value) -> Result<Options> {
-    let detail = match inputs.get("detail").map(|value| text(value, "inputs.detail")).transpose()? {
-        None | Some("package") => Detail::Package,
-        Some("type") => Detail::Type,
-        Some(other) => bail!("inputs.detail must be package or type, not {other}"),
+    const DETAIL: &str = "inputs.detail isn't a level of detail: set it to package or type";
+    let detail = match inputs.get("detail").map(|value| text(value, "inputs.detail")).transpose() {
+        Ok(None | Some("package")) => Detail::Package,
+        Ok(Some("type")) => Detail::Type,
+        Ok(Some(other)) => return Err(failing(DETAIL, None, anyhow!("inputs.detail must be package or type, not {other}"))),
+        Err(error) => return Err(failing(DETAIL, None, error)),
     };
     let packages = match inputs.get("packages") {
         None => Vec::new(),
-        Some(value) => strings(value, "inputs.packages")?
+        Some(value) => strings(value, "inputs.packages")
+            .map_err(|error| {
+                failing(
+                    "inputs.packages isn't a list of packages: set it to the package prefixes to draw",
+                    None,
+                    error,
+                )
+            })?
             .into_iter()
             .map(|prefix| prefix.trim_end_matches(".*").trim_end_matches('.').to_owned())
             .collect(),
     };
     let mut projects = BTreeMap::new();
     if let Some(value) = inputs.get("projects") {
-        for (name, directory) in object(value, "inputs.projects")? {
-            projects.insert(name.clone(), text(directory, &format!("inputs.projects.{name}"))?.to_owned());
-        }
+        let read = |projects: &mut BTreeMap<String, String>| -> Result<()> {
+            for (name, directory) in object(value, "inputs.projects")? {
+                projects.insert(name.clone(), text(directory, &format!("inputs.projects.{name}"))?.to_owned());
+            }
+            Ok(())
+        };
+        read(&mut projects).map_err(|error| {
+            failing(
+                "inputs.projects isn't a map of build projects to directories: fix the entry the first error names",
+                None,
+                error,
+            )
+        })?;
     }
     Ok(Options {
         detail,
@@ -192,8 +229,18 @@ pub fn source_root(cx: &Context, inputs: &Value) -> Result<String> {
     let Some(root) = inputs.get("root") else {
         return Ok(String::new());
     };
-    cx.repository_path(text(root, "inputs.root")?)
-        .map_err(|error| anyhow::anyhow!("inputs.root must stay within the repository: {error}"))
+    text(root, "inputs.root")
+        .and_then(|root| {
+            cx.repository_path(root)
+                .map_err(|error| anyhow!("inputs.root must stay within the repository: {error}"))
+        })
+        .map_err(|error| {
+            failing(
+                "inputs.root isn't a directory in the repository: set it to where the tables' source paths start, relative to the project",
+                None,
+                error,
+            )
+        })
 }
 
 /// The CSV files in the directories of `paths` (the tables' files, project-relative) but the tables `read`, sorted
@@ -272,22 +319,33 @@ impl<'c> Database<'c> {
             return Ok(());
         };
         for path in &paths {
-            match read(path, &cx.read_source(path)?)? {
+            let text = cx.read_source(path).map_err(|error| {
+                failing(
+                    "A data table can't be read: fix it, or leave it out of inputs.tables",
+                    Some(path),
+                    error,
+                )
+            })?;
+            match read(path, &text)? {
                 Some(table) => self.tables.push(table),
                 None => self.ignored.push(path.clone()),
             }
         }
         self.beside = beside(cx, &paths, &self.tables)?;
         if self.tables.is_empty() {
-            bail!(
-                "None of {} is an OpenRewrite data table this extractor reads. It reads {}, identified by the `# @name` line OpenRewrite writes above the header, else by the file name",
-                if paths.is_empty() {
-                    "the declared paths' files".to_owned()
-                } else {
-                    paths.join(", ")
-                },
-                Table::ALL.iter().map(|table| table.name()).collect::<Vec<_>>().join(", ")
-            );
+            return Err(failing(
+                "None of the files is an OpenRewrite data table this extractor reads: set inputs.tables to the tables it reads, as OpenRewrite exports them",
+                None,
+                anyhow!(
+                    "None of {} is an OpenRewrite data table this extractor reads. It reads {}, identified by the `# @name` line OpenRewrite writes above the header, else by the file name",
+                    if paths.is_empty() {
+                        "the declared paths' files".to_owned()
+                    } else {
+                        paths.join(", ")
+                    },
+                    Table::ALL.iter().map(|table| table.name()).collect::<Vec<_>>().join(", ")
+                ),
+            ));
         }
         Ok(())
     }
@@ -347,9 +405,7 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
 pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }
 
 #[cfg(test)]

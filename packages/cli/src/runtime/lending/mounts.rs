@@ -17,9 +17,8 @@ pub(super) fn mounted(path: &Path, device: Option<u64>) -> io::Result<Option<Pat
     let Some(device) = device else {
         return Ok(Some(path.to_path_buf()));
     };
-    if let Ok(canonical) = fs::canonicalize(path)
-        && let Some(point) = mount_points().into_iter().find(|point| point.starts_with(&canonical))
-    {
+    let canonical = fs::canonicalize(path)?;
+    if let Some(point) = mount_points()?.into_iter().find(|point| point.starts_with(&canonical)) {
         return Ok(Some(point));
     }
     let mut pending = vec![path.to_path_buf()];
@@ -51,8 +50,12 @@ pub(super) fn mounted_on_the_way(root: &Path, path: &Path) -> Option<PathBuf> {
             return Some(at);
         }
     }
-    let (root, path) = (fs::canonicalize(root).ok()?, fs::canonicalize(path.parent()?).ok()?);
-    mount_points()
+    // What can't be resolved, or a system whose mount points can't be read, counts as mounted: nothing is removed.
+    let (Ok(root), Ok(parent), Ok(points)) = (fs::canonicalize(root), fs::canonicalize(path.parent()?), mount_points()) else {
+        return Some(path.to_path_buf());
+    };
+    let path = parent;
+    points
         .into_iter()
         .find(|point| point != &root && point.starts_with(&root) && path.starts_with(point))
 }
@@ -60,28 +63,27 @@ pub(super) fn mounted_on_the_way(root: &Path, path: &Path) -> Option<PathBuf> {
 /// Where file systems are mounted, as the system lists them: on Linux, `/proc/self/mountinfo`'s mount points. A bind
 /// mount there keeps the device of the file system it shows, so its device alone doesn't tell it apart. Elsewhere
 /// none are listed, and the device does.
+/// When they can't be read, this fails, and nothing is removed: a bind mount can't be told apart without them.
 #[cfg(target_os = "linux")]
-pub(super) fn mount_points() -> Vec<PathBuf> {
-    let Ok(listed) = fs::read_to_string("/proc/self/mountinfo") else {
-        return Vec::new();
-    };
-    listed
-        .lines()
-        .filter_map(|line| line.split(' ').nth(4))
-        .map(|point| PathBuf::from(unescaped(point)))
-        .collect()
+pub(super) fn mount_points() -> io::Result<Vec<PathBuf>> {
+    use std::{ffi::OsString, os::unix::ffi::OsStringExt};
+    let listed = fs::read("/proc/self/mountinfo")?;
+    Ok(listed
+        .split(|byte| *byte == b'\n')
+        .filter_map(|line| line.split(|byte| *byte == b' ').nth(4))
+        .map(|point| PathBuf::from(OsString::from_vec(unescaped(point))))
+        .collect())
 }
 
 #[cfg(not(target_os = "linux"))]
-pub(super) fn mount_points() -> Vec<PathBuf> {
-    Vec::new()
+pub(super) fn mount_points() -> io::Result<Vec<PathBuf>> {
+    Ok(Vec::new())
 }
 
 /// A mount point as `/proc/self/mountinfo` writes it, its spaces, tabs, newlines and backslashes as octal escapes
-/// (`\040`), read back.
+/// (`\040`), read back as the bytes of its path.
 #[cfg(any(target_os = "linux", all(test, unix)))]
-pub(super) fn unescaped(written: &str) -> String {
-    let bytes = written.as_bytes();
+pub(super) fn unescaped(bytes: &[u8]) -> Vec<u8> {
     let mut read = Vec::with_capacity(bytes.len());
     let mut index = 0;
     while index < bytes.len() {
@@ -103,7 +105,7 @@ pub(super) fn unescaped(written: &str) -> String {
             }
         }
     }
-    String::from_utf8_lossy(&read).into_owned()
+    read
 }
 
 /// On Windows another volume is mounted at a reparse point, which is never a real directory.

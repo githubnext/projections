@@ -587,9 +587,18 @@ fn a_node_modules_under_an_ignored_directory_is_stale() {
         blob: "same".to_owned(),
     };
     retained::installed(Some(&records), &[install]).unwrap();
+    // Another spelling of node_modules, which a case-insensitive file system holds as the one Node reads.
+    fs::create_dir_all(copy.path().join("out/Node_Modules/dep")).unwrap();
+    let insensitive = copy.path().join("out/node_modules/dep").exists();
     let files = ["index.js".to_owned(), "src/index.js".to_owned()];
-    retained::settle(copy.path(), &files, &records, |_, blob| blob == "same").unwrap();
+    let settled = retained::settle(copy.path(), &files, &records, |_, blob| blob == "same").unwrap();
     assert!(copy.path().join("apps/other/node_modules/dep").is_dir());
+    // It is the workspace's own, and the run says so.
+    assert_eq!(
+        settled.kept,
+        [("apps/other/node_modules".to_owned(), "apps/other/package-lock.json".to_owned())]
+    );
+    assert_eq!(copy.path().join("out/Node_Modules/dep").is_dir(), !insensitive);
     for gone in ["dist/node_modules", "src/build/out/node_modules", "cache/node_modules"] {
         assert!(fs::symlink_metadata(copy.path().join(gone)).is_err(), "{gone}");
     }
@@ -619,9 +628,11 @@ fn removal_stops_at_another_file_system() {
 /// A mount point `/proc/self/mountinfo` lists with its spaces escaped reads back as the directory it is.
 #[test]
 fn a_listed_mount_point_reads_back_unescaped() {
-    assert_eq!(mounts::unescaped(r"/work/my\040repo/node_modules"), "/work/my repo/node_modules");
-    assert_eq!(mounts::unescaped(r"/a\134b"), r"/a\b");
-    assert_eq!(mounts::unescaped(r"/plain\0x"), r"/plain\0x");
+    assert_eq!(mounts::unescaped(br"/work/my\040repo/node_modules"), b"/work/my repo/node_modules");
+    assert_eq!(mounts::unescaped(br"/a\134b"), br"/a\b");
+    assert_eq!(mounts::unescaped(br"/plain\0x"), br"/plain\0x");
+    // Not UTF-8: read back as the bytes it is.
+    assert_eq!(mounts::unescaped(br"/caf\351"), b"/caf\xe9");
 }
 
 /// Discovery never walks into another repository (a submodule or nested checkout, with a `.git` file or directory),
@@ -649,4 +660,21 @@ fn discovery_leaves_nested_repositories_and_tracked_directories_spelled_another_
     assert!(copy.path().join("vendor/sub/node_modules/dep").is_dir());
     assert!(copy.path().join("tools/checkout/node_modules/dep").is_dir());
     assert_eq!(copy.path().join("App/node_modules/vendor.js").is_file(), insensitive);
+}
+
+/// A workspace package the commit's own entry stands in for still counts as linked source: an installed package the
+/// working tree's `node_modules` holds may import it from there.
+#[test]
+fn a_workspace_package_the_commit_vendors_still_counts_as_linked_source() {
+    let (repository, modules, copy, mut files) = partly_tracked();
+    let root = fs::canonicalize(repository.path()).unwrap();
+    fs::create_dir_all(root.join("packages/model")).unwrap();
+    symlink("../packages/model", modules.join("model")).unwrap();
+    fs::create_dir_all(copy.path().join("node_modules/model")).unwrap();
+    fs::write(copy.path().join("node_modules/model/index.js"), "tracked").unwrap();
+    files.push("node_modules/model/index.js".to_owned());
+    let lent = lend(repository.path(), copy.path(), &files, None).unwrap();
+    assert!(!fs::symlink_metadata(copy.path().join("node_modules/model")).unwrap().is_symlink());
+    // No lockfile says whether an installed package imports it, so one may.
+    assert_eq!(lent.linked_source(|_| false), ["model → packages/model"]);
 }

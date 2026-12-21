@@ -50,7 +50,10 @@ impl Lent {
         }
         self.beside.push(relative.to_owned());
         self.shadowed.extend(beside.shadowed);
-        self.linked(linked)
+        // Not linked, but the working tree's installed packages may import them as the working tree has them.
+        let (mut remapped, bin) = self.linked(linked);
+        remapped.extend(beside.shadowed_workspaces);
+        (remapped, bin)
     }
 }
 
@@ -101,6 +104,9 @@ pub(super) struct Beside {
     scopes: BTreeMap<String, Made>,
     links: Vec<(Entry, Option<Linked>)>,
     shadowed: Vec<String>,
+    /// The workspace packages among the entries the commit's own stand in for, `(name, path)`: an installed package in
+    /// the working tree's `node_modules` may still import the working tree's.
+    shadowed_workspaces: Vec<(String, String)>,
 }
 
 impl Beside {
@@ -112,11 +118,12 @@ impl Beside {
             scopes: BTreeMap::new(),
             links: Vec::new(),
             shadowed: Vec::new(),
+            shadowed_workspaces: Vec::new(),
         };
         for entry in entries {
             let at = directory.join(&entry.name);
             if fs::symlink_metadata(&at).is_ok() {
-                beside.shadowed.push(format!("{relative}/{}", entry.name));
+                beside.shadow(relative, entry);
                 continue;
             }
             let Some((scope, _)) = entry.name.split_once('/') else {
@@ -137,11 +144,19 @@ impl Beside {
                     beside.links.push((entry, Some(link)));
                 }
                 // The commit tracks something else by that scope's name.
-                _ => beside.shadowed.push(format!("{relative}/{}", entry.name)),
+                _ => beside.shadow(relative, entry),
             }
         }
         beside.shadowed.sort();
         beside
+    }
+
+    /// Notes that the commit's own `entry`, `relative` to the repository, stands in for the working tree's.
+    fn shadow(&mut self, relative: &str, entry: Entry) {
+        self.shadowed.push(format!("{relative}/{}", entry.name));
+        if let Some(Workspace::Held(path) | Workspace::Unheld(path)) = entry.workspace {
+            self.shadowed_workspaces.push((entry.name, path));
+        }
     }
 
     /// What it records, before anything is made.

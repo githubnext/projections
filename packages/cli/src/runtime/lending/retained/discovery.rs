@@ -30,16 +30,26 @@ pub(in crate::runtime::lending) fn only_tracked(root: &Path, directory: &Path, r
 /// of what was generated there first: with the directory holding it. Found walking the workspace's own directories,
 /// never through a link, into another file system, into another repository (a submodule, a nested checkout: whatever
 /// holds a `.git`), or into a `node_modules` or `.git`. A directory the revision tracks files in is told by identity as
-/// well as spelling, as a case-insensitive file system may spell it another way. One `kept` keeps (an install the run
-/// could use, left in a directory a sparse checkout no longer holds) is left alone.
-pub(super) fn ignored(root: &Path, seen: &BTreeSet<PathBuf>, kept: impl Fn(&str, &Path) -> bool) -> Result<Stale> {
+/// well as spelling, as a case-insensitive file system may spell it another way, and so is a `node_modules` (one spelled
+/// `Node_Modules` there is the one Node reads). One `kept` keeps, giving the lockfile it was installed from (an install
+/// the run could use, left in a directory a sparse checkout no longer holds), is left alone, and returned with it.
+pub(super) fn ignored(
+    root: &Path,
+    seen: &BTreeSet<PathBuf>,
+    kept: impl Fn(&str, &Path) -> Option<String>,
+) -> Result<(Stale, Vec<(String, String)>)> {
     let device = cleanup::device(root);
-    let mounts: BTreeSet<PathBuf> = super::super::mounts::mount_points().into_iter().collect();
+    let mounts: BTreeSet<PathBuf> = super::super::mounts::mount_points()
+        .context(
+            "Cannot read where file systems are mounted, so packages an earlier run left can't be told apart from another file system's",
+        )?
+        .into_iter()
+        .collect();
     let tracked: BTreeSet<_> = seen
         .iter()
         .filter_map(|directory| cleanup::identity(&root.join(directory)))
         .collect();
-    let mut found = Vec::new();
+    let (mut found, mut keeping) = (Vec::new(), Vec::new());
     let mut pending = vec![PathBuf::new()];
     while let Some(relative) = pending.pop() {
         let directory = root.join(&relative);
@@ -48,10 +58,13 @@ pub(super) fn ignored(root: &Path, seen: &BTreeSet<PathBuf>, kept: impl Fn(&str,
         for entry in fs::read_dir(&directory).with_context(unreadable)? {
             let entry = entry.with_context(unreadable)?;
             let name = entry.file_name();
-            if name == "node_modules" {
-                let slashed = super::super::slashed(&relative);
-                if !holds_tracked && !kept(&slashed, &entry.path()) {
-                    found.push((entry.path(), slashed));
+            if modules(&directory, &name, &entry.path()) {
+                if !holds_tracked {
+                    let slashed = super::super::slashed(&relative);
+                    match kept(&slashed, &entry.path()) {
+                        Some(lockfile) => keeping.push((super::super::slashed(&relative.join(&name)), lockfile)),
+                        None => found.push((entry.path(), slashed)),
+                    }
                 }
                 continue;
             }
@@ -67,5 +80,14 @@ pub(super) fn ignored(root: &Path, seen: &BTreeSet<PathBuf>, kept: impl Fn(&str,
         }
     }
     found.sort();
-    Ok(found)
+    keeping.sort();
+    Ok((found, keeping))
+}
+
+/// Whether the entry `name` at `path` in `directory` is the `node_modules` Node reads there: so named, or another
+/// spelling of it that a case-insensitive file system holds as that one.
+fn modules(directory: &Path, name: &std::ffi::OsStr, path: &Path) -> bool {
+    let other_case =
+        || cleanup::identity(&directory.join("node_modules")).is_some_and(|identity| cleanup::identity(path) == Some(identity));
+    name == "node_modules" || (name.to_str().is_some_and(|name| name.eq_ignore_ascii_case("node_modules")) && other_case())
 }

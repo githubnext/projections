@@ -190,11 +190,14 @@ fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&s
     // A node_modules generated output beside it may load first, where the revision tracks nothing.
     let current = |relative: &str, path: &Path| {
         let real = fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir() && !metadata.is_symlink());
-        real && installs
+        installs
             .iter()
-            .any(|install| install.directory == relative && matches(&install.lockfile, &install.blob))
+            .find(|install| real && install.directory == relative && matches(&install.lockfile, &install.blob))
+            .map(|install| install.lockfile.clone())
     };
-    stale.extend(ignored(root, &seen, current)?);
+    let (generated, preserved) = ignored(root, &seen, current)?;
+    stale.extend(generated);
+    kept.extend(preserved);
     // What is inside a kept node_modules is that install's, its packages' own node_modules included (where npm nests
     // their dependencies), not what earlier runs left: told by identity, as a case-insensitive file system may spell
     // the same directory two ways.

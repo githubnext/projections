@@ -13,14 +13,9 @@
     "@githubnext/projections-sdk/extractors/typescript-public-api",
     "packages/extractors/code-counts",
     "packages/extractors/django",
-    "packages/extractors/nuget",
     "packages/extractors/openrewrite",
-    "packages/extractors/rails-routing",
     "packages/extractors/repository-layout",
-    "packages/extractors/rust-api",
-    "packages/extractors/scenario-catalog",
-    "packages/extractors/spring-beans",
-    "packages/extractors/xcode-project"
+    "packages/extractors/scenario-catalog"
   ],
   "options": [
     "@githubnext/projections-sdk/extractors/effect-di",
@@ -28,13 +23,8 @@
     "@githubnext/projections-sdk/extractors/typescript-public-api",
     "packages/extractors/code-counts",
     "packages/extractors/django",
-    "packages/extractors/nuget",
     "packages/extractors/openrewrite",
-    "packages/extractors/rails-routing",
     "packages/extractors/repository-layout",
-    "packages/extractors/rust-api",
-    "packages/extractors/scenario-catalog",
-    "packages/extractors/spring-beans",
-    "packages/extractors/xcode-project"
+    "packages/extractors/scenario-catalog"
   ]
 }

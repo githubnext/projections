@@ -2500,6 +2500,7 @@ dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2574,6 +2575,7 @@ dependencies = [
  "projections-extractor-sdk",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2784,6 +2786,7 @@ dependencies = [
  "projections-extractor-sdk",
  "projections-extractor-swift-support",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

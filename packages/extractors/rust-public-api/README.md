@@ -73,7 +73,7 @@ fn main() -> std::process::ExitCode {
         });
         Ok(())
     });
-    projections_extractor_rust_api::main(defaults().after(STAGE_DECLARATIONS, [stable_only]))
+    projections_extractor_rust_api::main(|options| defaults(options).after(STAGE_DECLARATIONS, [stable_only]))
 }
 ```
 

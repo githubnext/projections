@@ -308,6 +308,29 @@ test('native, Wasm and JavaScript hosts run the same default comparator module',
   assert.deepEqual(await engines.native.defaultComparator(), await engines.js.defaultComparator())
 })
 
+// wasm2js copied the whole heap into a new buffer on every grow (js-engine.mjs's `withGrowthCapacity`).
+const pageBytes = 65536
+for (const name of ['engine', 'default-comparator']) {
+  test(`the JavaScript ${name} grows its memory with spare capacity, reporting exactly the pages it was asked for`, async () => {
+    const {memory} = (await factory(name))({setTempRet0: noop})
+    const pages = memory.grow(0)
+    const before = memory.buffer
+    new Uint8Array(before)[1024] = 7
+    assert.equal(memory.grow(1), pages)
+    assert.equal(memory.grow(0), pages + 1)
+    const grown = memory.buffer
+    assert.ok(grown.byteLength > (pages + 1) * pageBytes, 'the grown buffer has spare capacity')
+    assert.equal(new Uint8Array(grown)[1024], 7)
+    // The next pages fit in the spare capacity: the same buffer, nothing copied, and still zero.
+    for (let page = 2; page * pageBytes <= grown.byteLength - pages * pageBytes; page++) {
+      assert.equal(memory.grow(1), pages + page - 1)
+      assert.equal(memory.buffer, grown)
+    }
+    assert.equal(memory.grow(0) * pageBytes, grown.byteLength)
+    assert.ok(new Uint8Array(grown, (pages + 1) * pageBytes).every(byte => byte === 0))
+  })
+}
+
 test('limit-sized comparisons stay within the comparator module memory bound', async () => {
   const {graph} = await import('../scripts/harness.mjs')
   const before = graph(10000, 50000)

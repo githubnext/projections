@@ -26,3 +26,22 @@ pub(crate) fn not_started(error: &anyhow::Error) -> bool {
             .is_some_and(|error| matches!(error.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied))
     })
 }
+
+/// The failure of the SCIP indexer's run, `error`: one that couldn't start, or one that failed.
+pub(crate) fn indexer(error: anyhow::Error) -> anyhow::Error {
+    let summary = if not_started(&error) {
+        "The SCIP indexer couldn't start: install it, or set inputs.indexer's first argument to its executable"
+    } else {
+        "The SCIP indexer failed: fix what the first error says, or inputs.indexer"
+    };
+    failing(summary, None, error)
+}
+
+/// The repository path of `name` in the repository-relative directory `prefix` (`""` for the repository's root).
+pub(crate) fn within(prefix: &str, name: &str) -> String {
+    if prefix.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{prefix}/{name}")
+    }
+}

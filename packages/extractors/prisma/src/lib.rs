@@ -180,11 +180,7 @@ impl<'c> Database<'c> {
             .into_iter()
             .map(|file| {
                 let source = cx.read_source(&file).map_err(|error| {
-                    failure::failing(
-                        "A Prisma schema file can't be read as text: save it as UTF-8",
-                        Some(&file),
-                        error,
-                    )
+                    failure::failing("A Prisma schema file can't be read as text: save it as UTF-8", Some(&file), error)
                 })?;
                 Ok((file, source))
             })

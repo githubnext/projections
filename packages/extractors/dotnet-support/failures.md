@@ -12,15 +12,15 @@ the CLI's failure names. The helper writes the summary last, after the stack
 trace, so it survives however long the trace is: only the end of a long stderr
 is kept.
 
-What a failure says where others read it (a pull request comment, a job
-summary) is the extractor's own words
+What a failure says where others read it (a pull request comment, a job summary)
+is the extractor's own words
 ([decision 0034](../../../.decisions/0034-failure-summaries-are-the-sdks-words.md)):
 a failed helper by its exception's type
 (`The .NET helper failed with System.InvalidOperationException`), the
 exception's message being the first error, which only the run's log shows; a
-`dotnet` that can't be run, or that lacks the SDK the repository's
-`global.json` selects, as that requirement and what to do about it; an input
-that isn't valid as the input and what to set it to.
+`dotnet` that can't be run, or that lacks the SDK the repository's `global.json`
+selects, as that requirement and what to do about it; an input that isn't valid
+as the input and what to set it to.
 
 A failed `dotnet build`, `restore` or `publish` is reported by its errors first:
 its distinct error lines (`error CS0103: …`, `error NETSDK1147: …`,

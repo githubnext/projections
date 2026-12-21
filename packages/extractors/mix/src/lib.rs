@@ -42,6 +42,7 @@ mod options;
 mod pipeline;
 mod read;
 mod term;
+mod unreadable;
 
 pub use entities::local;
 pub use graph::{Graph, graph};

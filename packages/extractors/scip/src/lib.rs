@@ -128,7 +128,7 @@ pub fn run_indexer(root: &Path, files: &[String], prefix: &str, argv: &[String],
                 ),
                 Some(
                     Diagnostic::new(format!("The revision already contains {DEFAULT_INDEX} where the indexer writes"))
-                        .at(within(prefix, DEFAULT_INDEX), None),
+                        .at(failure::within(prefix, DEFAULT_INDEX), None),
                 ),
             ));
         }
@@ -150,14 +150,7 @@ pub fn run_indexer(root: &Path, files: &[String], prefix: &str, argv: &[String],
         .purpose("Running the SCIP indexer")
         .run();
     drop(links);
-    ran.map_err(|error| {
-        let summary = if failure::not_started(&error) {
-            "The SCIP indexer couldn't start: install it, or set inputs.indexer's first argument to its executable"
-        } else {
-            "The SCIP indexer failed: fix what the first error says, or inputs.indexer"
-        };
-        failure::failing(summary, None, error)
-    })?;
+    ran.map_err(failure::indexer)?;
     let bytes = read_file(&output, MAX_INDEX_BYTES)
         .with_context(|| format!("The SCIP indexer did not write an index to {}", output.display()))
         .map_err(|error| {
@@ -171,15 +164,6 @@ pub fn run_indexer(root: &Path, files: &[String], prefix: &str, argv: &[String],
         let _ = fs::remove_file(&output);
     }
     bytes
-}
-
-/// The repository path of `name` in the repository-relative directory `prefix` (`""` for the repository's root).
-fn within(prefix: &str, name: &str) -> String {
-    if prefix.is_empty() {
-        name.to_owned()
-    } else {
-        format!("{prefix}/{name}")
-    }
 }
 
 /// The checkout's installed `node_modules` directories, linked into a

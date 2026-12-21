@@ -229,6 +229,16 @@ Left out:
   outcome instead (absent vs. failed with a reason) and report the error.
   Intentional probes, where a failure means absence, are allowlisted in
   `.silent-failures.yaml` with per-file counts and reasons.
+- `network/gated` (`npm run check:network`, `tools/scripts/check-network.mjs`, a
+  `tools check --fast` gate): the CLI starts the GitHub CLI and Git fetches only
+  through its network gate (`packages/cli/src/network.rs`), so every network
+  access it starts is named, said as it happens and refused under `--offline`
+  ([no surprise network use](../../.decisions/0040-no-surprise-network-use.md)).
+  It flags the string literals `"gh"` and `"fetch"` in the CLI's Rust sources
+  outside the gate and its tests. The process runner also refuses `gh`, and a
+  Git command that reaches a remote, without the gate's permit, so a call site
+  that slips past the check fails when it runs. Rust isn't something ESLint
+  reads, which is why it is a script of its own.
 - `clippy.toml` in `packages/cli` disallows `Result::unwrap_or_default` for the
   same reason. Call sites where an error genuinely means the default must use
   `#[expect(clippy::disallowed_methods, reason = "…")]`.

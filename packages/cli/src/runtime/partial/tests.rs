@@ -64,7 +64,16 @@ fn clone(origin: &Path, options: &[&str]) -> (tempfile::TempDir, std::path::Path
     let mut args = vec!["clone", "--quiet", "--no-local"];
     args.extend(options);
     args.extend([origin.to_str().unwrap(), "clone"]);
-    git(parent.path(), &args);
+    // Setting the clone up is the test's own Git, not the runner's: a clone reaches a remote, which only the network
+    // gate may start.
+    let cloned = std::process::Command::new("git")
+        .args(&args)
+        .current_dir(parent.path())
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .output()
+        .unwrap();
+    assert!(cloned.status.success(), "{}", String::from_utf8_lossy(&cloned.stderr));
     let root = parent.path().join("clone");
     (parent, root)
 }

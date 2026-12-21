@@ -156,6 +156,12 @@ export const gates: Gate[] = [
     plan: () => ({commands: [npm('run', '--silent', 'check:silent-failures')]}),
   },
   {
+    name: 'network',
+    fast: true,
+    description: 'The CLI starts gh and Git fetches only through its network gate (npm run check:network)',
+    plan: () => ({commands: [npm('run', '--silent', 'check:network')]}),
+  },
+  {
     name: 'styles',
     fast: true,
     description:

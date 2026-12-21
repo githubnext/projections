@@ -200,13 +200,22 @@ impl Runner {
             return;
         }
         let input: String = missing.iter().map(|object| format!("{object}\n")).collect();
-        // Best effort: a fetch that fails leaves each file to be fetched as it's read, as before.
-        let _ = self.git_within(
+        let what = format!(
+            "fetching {} {} of {} from {remote}: this is a partial clone",
+            missing.len(),
+            if missing.len() == 1 { "file" } else { "files" },
+            super::short(tree)
+        );
+        // Best effort: a fetch that fails, or that the gate refuses, leaves each file to be fetched as it's read.
+        let Ok(permit) = crate::network::allow(self, crate::network::Basis::PartialClone, what) else {
+            return;
+        };
+        let _ = crate::network::fetch_into(
+            self,
+            &permit,
             &root,
+            &["-c", "fetch.negotiationAlgorithm=noop"],
             &[
-                "-c",
-                "fetch.negotiationAlgorithm=noop",
-                "fetch",
                 "--quiet",
                 "--no-tags",
                 "--no-write-fetch-head",
@@ -216,7 +225,6 @@ impl Runner {
                 &remote,
             ],
             Some(input.as_bytes()),
-            1024 * 1024,
             PREFETCH_TIMEOUT_MS,
         );
     }

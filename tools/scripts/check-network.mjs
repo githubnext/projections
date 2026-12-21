@@ -1,0 +1,79 @@
+// Rule `network/gated`: every network access the CLI starts goes through its network gate
+// (packages/cli/src/network.rs; docs/design/proposals/network.md, .decisions/0040-no-surprise-network-use.md). The gate's
+// helpers are the only code that may name the GitHub CLI or Git's fetch, so this flags the string literals "gh" and
+// "fetch" anywhere else in the CLI's Rust sources, tests aside. The process runner refuses such a command without the
+// gate's permit when it runs; this fails review before it does. A Rust source isn't something ESLint reads, which is why
+// this is a script of its own rather than an ESLint rule.
+import {execFileSync} from 'node:child_process'
+import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+
+export const rule = 'network/gated'
+
+export const advice =
+  'Start gh or a Git fetch only through the network gate (packages/cli/src/network.rs: network::allow, then network::gh, network::git_fetch or network::fetch_into), so the access is named, said and refused under --offline'
+
+/** The literals only the gate may write. */
+const gated = /"(?:gh|fetch)"/gu
+
+/** Whether `path` (relative to the root, '/'-separated) is CLI source the rule reads: the gate and tests aside. */
+export function read(path) {
+  if (!path.startsWith('packages/cli/src/') || !path.endsWith('.rs')) return false
+  if (path === 'packages/cli/src/network.rs' || path.startsWith('packages/cli/src/network/')) return false
+  return !/(?:^|\/)(?:tests|test_support)\.rs$/u.test(path) && !/\/tests\//u.test(path)
+}
+
+/** `text` with its `#[cfg(test)]` modules blanked, line for line, so findings keep their line numbers. */
+export function withoutTests(text) {
+  const lines = text.split('\n')
+  for (let index = 0; index < lines.length; index++) {
+    if (lines[index].trim() !== '#[cfg(test)]') continue
+    let start = index + 1
+    while (start < lines.length && lines[start].trim().startsWith('#[')) start++
+    if (!/^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{/u.test(lines[start] ?? '')) continue
+    let depth = 0
+    let end = start
+    for (; end < lines.length; end++) {
+      for (const character of lines[end]) {
+        if (character === '{') depth++
+        else if (character === '}') depth--
+      }
+      if (depth === 0) break
+    }
+    for (let blank = index; blank <= Math.min(end, lines.length - 1); blank++) lines[blank] = ''
+    index = end
+  }
+  return lines.join('\n')
+}
+
+/** The 1-based lines in `text` that write a literal only the gate may. */
+export function findings(text) {
+  const kept = withoutTests(text)
+  return [...kept.matchAll(gated)].map(match => kept.slice(0, match.index).split('\n').length)
+}
+
+if (import.meta.main) {
+  const root = fileURLToPath(new URL('../../', import.meta.url))
+  const paths = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', 'packages/cli/src'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  })
+    .split('\0')
+    .filter(path => path && read(path))
+  const problems = []
+  for (const path of paths) {
+    let text
+    try {
+      text = readFileSync(join(root, path), 'utf8')
+    } catch (error) {
+      // A tracked file deleted in the working tree.
+      if (error.code !== 'ENOENT') throw error
+      continue
+    }
+    for (const line of findings(text)) problems.push(`${path}:${line}: ${rule}: ${advice}`)
+  }
+  if (problems.length) throw new Error(`Network access outside the gate:\n${problems.join('\n')}`)
+  console.log(`Network: no access outside the gate in ${paths.length} CLI sources`)
+}

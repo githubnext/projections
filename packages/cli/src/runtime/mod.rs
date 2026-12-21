@@ -225,6 +225,8 @@ pub struct Runner {
     install_failures: Arc<Mutex<Vec<InstallFailure>>>,
     /// What kind of clone the repository is, found once ([`Runner::clone_shape`]).
     clone_shape: Arc<std::sync::OnceLock<CloneShape>>,
+    /// What network use the person allowed ([`crate::network`]).
+    network: crate::network::Policy,
 }
 
 /// How a runner chooses where extractions come from, set by command-line flags
@@ -293,7 +295,19 @@ impl Runner {
             regenerate: false,
             install_failures: Arc::new(Mutex::new(Vec::new())),
             clone_shape: Arc::new(std::sync::OnceLock::new()),
+            network: crate::network::Policy::default(),
         }
+    }
+
+    /// What network use the person allowed ([`crate::network`]).
+    pub fn network(&self) -> crate::network::Policy {
+        self.network
+    }
+
+    /// Allows the network use `policy` allows.
+    pub fn with_network(mut self, policy: crate::network::Policy) -> Self {
+        self.network = policy;
+        self
     }
 
     /// The commits whose own Node packages couldn't be installed since this was last called, each once, so the
@@ -438,6 +452,8 @@ impl Runner {
     /// that use the Projections Action on the default branch.
     pub fn with_ci_artifacts(mut self, directories: Vec<PathBuf>, download: bool, workflows: Vec<String>) -> Self {
         self.artifacts = Arc::new(crate::ci_artifacts::Artifacts::new(directories, download, workflows));
+        // Downloading them is what remote use turns on.
+        self.network.remote |= download;
         self
     }
 

@@ -17,6 +17,8 @@ use anyhow::{Context, Result, anyhow, ensure};
 use super::{ProcessOutput, Runner};
 use crate::supervision::Group;
 use program::found_from;
+
+mod permitted;
 pub(super) use program::has_directory;
 
 /// How long one Git command may run.
@@ -64,6 +66,7 @@ impl Runner {
         timeout_ms: u64,
         environment: &BTreeMap<String, String>,
     ) -> Result<ProcessOutput> {
+        crate::network::ensure_permitted(argv, None, environment)?;
         self.run_bounded(argv, cwd, input, timeout_ms, environment, &Bounds::stdout(8 * 1024 * 1024))
     }
 
@@ -325,14 +328,10 @@ impl Runner {
 
     /// [`Runner::git`] with extra environment variables, such as `GIT_INDEX_FILE`.
     pub fn git_with(&self, root: &Path, args: &[&str], input: Option<&[u8]>, maximum: usize, extra: &[(&str, &str)]) -> Result<Vec<u8>> {
-        self.git_supervised(root, args, input, maximum, extra, GIT_TIMEOUT_MS)
+        self.git_supervised(root, args, input, maximum, extra, GIT_TIMEOUT_MS, None)
     }
 
-    /// [`Runner::git`] that may run for `timeout_ms` rather than [`GIT_TIMEOUT_MS`], such as a fetch.
-    pub(super) fn git_within(&self, root: &Path, args: &[&str], input: Option<&[u8]>, maximum: usize, timeout_ms: u64) -> Result<Vec<u8>> {
-        self.git_supervised(root, args, input, maximum, &[], timeout_ms)
-    }
-
+    #[expect(clippy::too_many_arguments, reason = "one private runner for every Git command, permitted or not")]
     fn git_supervised(
         &self,
         root: &Path,
@@ -341,6 +340,7 @@ impl Runner {
         maximum: usize,
         extra: &[(&str, &str)],
         timeout_ms: u64,
+        permit: Option<&crate::network::Permit>,
     ) -> Result<Vec<u8>> {
         let mut environment = self.environment(&[])?;
         Self::add_git_installation(&mut environment);
@@ -366,6 +366,7 @@ impl Runner {
             "core.hooksPath=/dev/null".into(),
         ];
         argv.extend(args.iter().map(|part| (*part).to_owned()));
+        crate::network::ensure_permitted(&argv, permit, &environment)?;
         self.run_bytes(&argv, root, input, timeout_ms, &environment, maximum)
             .map(|(output, _)| output)
             .map_err(|mut error| {

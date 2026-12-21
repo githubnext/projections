@@ -26,7 +26,7 @@
 mod comparators;
 mod constants;
 mod contract;
-mod github;
+pub(crate) mod github;
 mod index;
 mod renderers;
 
@@ -163,14 +163,18 @@ impl Artifacts {
             && self.download
             && self.attempted.lock().expect("attempts").insert(commit.to_owned())
         {
-            let downloaded =
-                github::GitHub::new(runner, &self.workflows).and_then(|github| match github.download(commit, &downloads(runner)?)? {
-                    github::Download::Found(directory) => load(&directory, recorded(&directory, &self.workflows, Some(github.origin()))),
-                    github::Download::Absent(reason) => {
-                        self.absent.lock().expect("absent").insert(commit.to_owned(), reason);
-                        Ok(Index::default())
-                    }
-                });
+            let downloaded = github::GitHub::new(
+                runner,
+                &self.workflows,
+                &format!("looking up CI's extraction of {}", crate::runtime::short(commit)),
+            )
+            .and_then(|github| match github.download(commit, &downloads(runner)?)? {
+                github::Download::Found(directory) => load(&directory, recorded(&directory, &self.workflows, Some(github.origin()))),
+                github::Download::Absent(reason) => {
+                    self.absent.lock().expect("absent").insert(commit.to_owned(), reason);
+                    Ok(Index::default())
+                }
+            });
             match downloaded {
                 Ok(loaded) => index.as_mut().expect("index").extend(loaded),
                 // Downloading only tried to authenticate a usable import.
@@ -288,7 +292,8 @@ impl Artifacts {
     /// The extractions of the named directories (authenticated by their
     /// attestations when downloading is enabled) and of earlier downloads.
     fn load_all(&self, runner: &Runner) -> Result<Index> {
-        let github = (self.download && !self.directories.is_empty()).then(|| github::GitHub::new(runner, &self.workflows));
+        let github = (self.download && !self.directories.is_empty())
+            .then(|| github::GitHub::new(runner, &self.workflows, "verifying the attestations of the --artifact directories"));
         let mut held = Index::default();
         for directory in &self.directories {
             let manifest_path = directory.join(&CONTRACT.manifest);

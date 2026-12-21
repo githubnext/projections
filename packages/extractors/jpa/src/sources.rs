@@ -2,9 +2,9 @@
 //! selects (files, folders or globs), or every `.java` and `.kt` file outside
 //! test source sets, less any `inputs.exclude` matches.
 
+use crate::options::{check_exclude, check_sources};
 use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, globs, strings};
-use serde_json::Value;
+use projections_extractor_sdk::Context;
 
 /// The sources scanned without `inputs.sources`.
 pub(crate) const DISCOVERED: [&str; 2] = ["**/*.java", "**/*.kt"];
@@ -53,26 +53,24 @@ fn selected(cx: &Context, files: &[String], selection: &str) -> Result<Vec<Strin
     Ok(vec![trimmed.to_owned()])
 }
 
-/// The repository-relative source files to scan, sorted.
-pub fn select(cx: &Context, files: &[String], inputs: &Value) -> Result<Vec<String>> {
-    let exclude = globs(inputs.get("exclude"), "JPA exclude")?;
-    let mut chosen = match inputs.get("sources") {
+/// The repository-relative source files to scan among `files`, sorted: those the selections `sources`
+/// ([`crate::Options::sources`]) name, or discovery finds without them, less those the globs `exclude` match. Both are
+/// checked first, as `inputs.sources` and `inputs.exclude` are.
+pub fn select(cx: &Context, files: &[String], sources: Option<&[String]>, exclude: &[String]) -> Result<Vec<String>> {
+    let excluded = check_exclude(exclude)?;
+    let mut chosen = match sources {
         // The subject is then the sources that declare an entity, which the extraction anchors once they are mapped.
         None => files.iter().filter(|f| discovered(f)).cloned().collect(),
-        Some(value) => {
-            let selections = match value {
-                Value::String(selection) => vec![selection.clone()],
-                other => strings(other, "JPA sources")?,
-            };
-            ensure!(!selections.is_empty(), "inputs.sources must name at least one file, folder or glob");
+        Some(selections) => {
+            check_sources(selections)?;
             let mut chosen = Vec::new();
-            for selection in &selections {
+            for selection in selections {
                 chosen.extend(selected(cx, files, selection)?);
             }
             chosen
         }
     };
-    chosen.retain(|file| !exclude.iter().any(|pattern| pattern.is_match(file)));
+    chosen.retain(|file| !excluded(file));
     chosen.sort();
     chosen.dedup();
     Ok(chosen)

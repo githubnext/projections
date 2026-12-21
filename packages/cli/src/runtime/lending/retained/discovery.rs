@@ -60,7 +60,9 @@ pub(super) fn ignored(
             let name = entry.file_name();
             if modules(&directory, &name, &entry.path()) {
                 // Another repository checked out there (whatever holds a `.git`) isn't packages a run left.
-                let nested = fs::symlink_metadata(entry.path().join(".git")).is_ok();
+                // Only a real directory: a link there is removed itself, never its target.
+                let real = entry.file_type().is_ok_and(|kind| kind.is_dir());
+                let nested = real && fs::symlink_metadata(entry.path().join(".git")).is_ok();
                 if !holds_tracked && !nested {
                     let slashed = super::super::slashed(&relative);
                     match kept(&slashed, &entry.path()) {

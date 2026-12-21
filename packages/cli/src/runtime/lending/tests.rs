@@ -650,6 +650,12 @@ fn discovery_leaves_nested_repositories_and_tracked_directories_spelled_another_
     // A checkout that is itself an ignored directory's node_modules, with work of its own.
     fs::create_dir_all(copy.path().join("dist/node_modules/.git")).unwrap();
     fs::write(copy.path().join("dist/node_modules/work.js"), "").unwrap();
+    // A link to a checkout is a link: it goes, and the checkout stays.
+    let checkout = tempfile::tempdir().unwrap();
+    fs::create_dir_all(checkout.path().join(".git")).unwrap();
+    fs::write(checkout.path().join("work.js"), "").unwrap();
+    fs::create_dir_all(copy.path().join("gen")).unwrap();
+    symlink(checkout.path(), copy.path().join("gen/node_modules")).unwrap();
     fs::create_dir_all(copy.path().join("tools/checkout/.git")).unwrap();
     // The revision tracks app/node_modules/vendor.js; the file system spells its directory App.
     fs::create_dir_all(copy.path().join("App/node_modules")).unwrap();
@@ -663,6 +669,8 @@ fn discovery_leaves_nested_repositories_and_tracked_directories_spelled_another_
     assert!(copy.path().join("vendor/sub/node_modules/dep").is_dir());
     assert!(copy.path().join("tools/checkout/node_modules/dep").is_dir());
     assert!(copy.path().join("dist/node_modules/work.js").is_file());
+    assert!(fs::symlink_metadata(copy.path().join("gen/node_modules")).is_err());
+    assert!(checkout.path().join("work.js").is_file());
     assert_eq!(copy.path().join("App/node_modules/vendor.js").is_file(), insensitive);
 }
 

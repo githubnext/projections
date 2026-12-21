@@ -411,7 +411,14 @@ impl Runner {
             &output.stderr,
         );
         let bytes = output.stdout.len() as u64;
-        let (extraction, warnings) = super::limits::decode(definition, &output.stdout)?;
+        let (extraction, mut warnings) = super::limits::decode(definition, &output.stdout)?;
+        // The bundled SDK says on stderr that it ran in place of one the project installed.
+        if node.is_some()
+            && let Some(warning) = crate::node::fallback_warning(&output.stderr)
+            && !warnings.contains(&warning)
+        {
+            warnings.push(warning);
+        }
         let entities = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
         super::sizes::record(self, definition, bytes, entities);
         Ok((extraction, warnings))

@@ -118,23 +118,36 @@ fn the_sdk_the_project_pins_runs_rather_than_the_bundled_one() {
     );
 }
 
+/// The same probe writing the extraction `extraction()` builds itself, rather than with `result()`.
+const WRITTEN_BY_HAND: &str = r#"import {extraction} from '@githubnext/projections-sdk/extractor'
+const written = extraction({entities: {'probe:sdk': {kind: 'component', label: 'written by hand'}}})
+process.stdout.write(JSON.stringify(written))
+"#;
+
 #[test]
 fn with_no_sdk_installed_the_bundled_one_runs_and_the_extraction_says_so() {
     if !node_on_path() {
         return;
     }
-    let repo = repository(&[
-        (".github/projections/sdk-probe/projection.json", DEFINITION),
-        ("extract.mjs", PROBE),
-    ]);
-    let saved = show(repo.path());
-    assert_eq!(labels(&saved), ["the CLI-bundled SDK"]);
-    assert!(
-        limitations(&saved).contains(
-            &"The extractor warned: No @githubnext/projections-sdk is installed for this extractor, so it ran with the copy \
-              bundled with the Projections CLI. Install the SDK in its project to pin the version it runs with."
-        ),
-        "{}",
-        json!(limitations(&saved))
-    );
+    for (probe, label) in [(PROBE, "the CLI-bundled SDK"), (WRITTEN_BY_HAND, "written by hand")] {
+        let repo = repository(&[
+            (".github/projections/sdk-probe/projection.json", DEFINITION),
+            ("extract.mjs", probe),
+        ]);
+        let saved = show(repo.path());
+        assert_eq!(labels(&saved), [label]);
+        let about_the_sdk: Vec<&str> = limitations(&saved)
+            .into_iter()
+            .filter(|limitation| limitation.contains("@githubnext/projections-sdk"))
+            .collect();
+        assert_eq!(
+            about_the_sdk,
+            [
+                "The extractor warned: No @githubnext/projections-sdk is installed for this extractor, so it ran with the \
+                 copy bundled with the Projections CLI. Install the SDK in its project to pin the version it runs with."
+            ],
+            "{label}: {}",
+            json!(limitations(&saved))
+        );
+    }
 }

@@ -6,7 +6,8 @@
 //! specifier to the module when nothing installed resolves it: `import {request, result} from
 //! '@githubnext/projections-sdk/extractor'` then works with nothing installed, from `.mjs`, `.js` and `.ts` alike. The
 //! SDK the extractor's project installed, the version its lockfile pins, always comes first; the bundled one, loaded
-//! through `fallback.mjs`, warns that it ran, so the extraction's limitations say so.
+//! through `fallback.mjs`, says on stderr that it ran ([`FALLBACK`]), and the runner records that among the
+//! extraction's limitations ([`fallback_warning`]).
 
 use std::path::{Path, PathBuf};
 
@@ -17,6 +18,19 @@ pub const CONTAINER_DIRECTORY: &str = "/projections/node";
 
 /// The file `node --require` preloads, in the module's directory.
 pub const PRELOAD: &str = "register.cjs";
+
+/// What `fallback.mjs` writes to stderr, as a line of its own, as an extractor that ran with the bundled module exits.
+pub const FALLBACK: &str = "warning: No @githubnext/projections-sdk is installed for this extractor, so it ran with the copy \
+                            bundled with the Projections CLI. Install the SDK in its project to pin the version it runs with.";
+
+/// The warning an extractor's run records when its `stderr` (the end the runner keeps) says it ran with the bundled
+/// module, whether it wrote its extraction with `result()` or by itself.
+pub fn fallback_warning(stderr: &str) -> Option<projections_extractor_sdk::Diagnostic> {
+    stderr
+        .lines()
+        .any(|line| line.trim_end() == FALLBACK)
+        .then(|| projections_extractor_sdk::Diagnostic::new(&FALLBACK["warning: ".len()..]))
+}
 
 const FILES: &[crate::cache::Entry] = &[
     ("extractor.mjs", include_bytes!("../node/extractor.mjs")),
@@ -151,19 +165,102 @@ mod tests {
                 .unwrap();
             let output = child.wait_with_output().unwrap();
             assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-            // With nothing installed, the bundled module ran, and its warning travels beside the extraction.
-            let written: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
             assert_eq!(
-                written["entities"],
-                serde_json::json!([{"id": "project:a", "kind": "project", "label": "x"}])
+                String::from_utf8(output.stdout).unwrap(),
+                r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"project:a","kind":"project","label":"x"}],"relationships":[]}"#
             );
-            let warning = written["warnings"][0]["message"].as_str().unwrap_or_default();
-            assert!(warning.contains("ran with the copy bundled with the Projections CLI"), "{written}");
+            // With nothing installed, the bundled module ran, and said so last on stderr.
+            let stderr = String::from_utf8(output.stderr).unwrap();
+            assert_eq!(stderr.lines().last(), Some(FALLBACK), "{stderr}");
+            assert!(fallback_warning(&stderr).is_some());
             assert_eq!(
                 std::fs::read_dir(&directory).unwrap().count(),
                 FILES.len(),
                 "running the module leaves its cache directory as it was unpacked"
             );
         }
+    }
+
+    /// Runs `extract.mjs` in `project` with `node`, given `register` before it, and returns its stdout and stderr, or
+    /// its stderr when it failed.
+    fn run_node(node: &Path, register: &[String], project: &Path) -> Result<(String, String), String> {
+        let output = Command::new(node)
+            .args(register)
+            .arg("extract.mjs")
+            .current_dir(project)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        if output.status.success() {
+            Ok((String::from_utf8(output.stdout).unwrap(), stderr))
+        } else {
+            Err(stderr)
+        }
+    }
+
+    #[test]
+    fn an_installed_sdk_comes_first_and_the_bundled_one_only_when_there_is_none() {
+        let Some(node) = crate::runtime::which_in("node", &std::env::var_os("PATH").unwrap_or_default()) else {
+            return;
+        };
+        let base = tempfile::tempdir().unwrap();
+        let directory = directory_in(base.path()).unwrap();
+        let url = |name: &str| {
+            let path = directory.join(name).to_string_lossy().replace('\\', "/");
+            format!("file://{}{path}", if path.starts_with('/') { "" } else { "/" })
+        };
+        // The preload, which registers in-thread hooks on this Node, and hooks.mjs, run as Node before 22.15 runs it.
+        let off_thread = format!(
+            "data:text/javascript,import {{register}} from 'node:module'; register({hooks:?}, \
+             {{data: {{specifiers: ['@githubnext/projections-sdk/extractor'], url: {fallback:?}, \
+             missing: ['ERR_MODULE_NOT_FOUND', 'MODULE_NOT_FOUND']}}}})",
+            hooks = url("hooks.mjs"),
+            fallback = url("fallback.mjs"),
+        );
+        let registrations = [
+            argv(&["--require", directory.join(PRELOAD).to_str().unwrap()]),
+            argv(&["--no-warnings", "--import", &off_thread]),
+        ];
+        for register in &registrations {
+            let project = tempfile::tempdir().unwrap();
+            std::fs::write(
+                project.path().join("extract.mjs"),
+                "import * as sdk from '@githubnext/projections-sdk/extractor'\n\
+                 process.stdout.write(sdk.pinned ?? typeof sdk.result)\n",
+            )
+            .unwrap();
+            let (stdout, stderr) = run_node(&node, register, project.path()).unwrap();
+            assert_eq!(stdout, "function", "with nothing installed, the bundled module: {register:?}");
+            assert!(fallback_warning(&stderr).is_some(), "{register:?}: {stderr}");
+
+            // A stand-in for an older SDK than the one bundled, as the project's lockfile might pin.
+            let sdk = project.path().join("node_modules/@githubnext/projections-sdk");
+            std::fs::create_dir_all(&sdk).unwrap();
+            std::fs::write(
+                sdk.join("package.json"),
+                r#"{"name":"@githubnext/projections-sdk","version":"0.1.0","type":"module","exports":{"./extractor":"./extractor.mjs"}}"#,
+            )
+            .unwrap();
+            std::fs::write(sdk.join("extractor.mjs"), "export const pinned = 'installed'\n").unwrap();
+            let (stdout, stderr) = run_node(&node, register, project.path()).unwrap();
+            assert_eq!(stdout, "installed", "{register:?}");
+            assert!(fallback_warning(&stderr).is_none(), "{register:?}: {stderr}");
+
+            // An installed SDK that doesn't resolve, such as an unbuilt one, fails as it would without the runner.
+            std::fs::remove_file(sdk.join("extractor.mjs")).unwrap();
+            let stderr = run_node(&node, register, project.path()).unwrap_err();
+            assert!(stderr.contains("ERR_MODULE_NOT_FOUND"), "{register:?}: {stderr}");
+            assert!(fallback_warning(&stderr).is_none(), "{register:?}: {stderr}");
+        }
+    }
+
+    #[test]
+    fn the_runner_finds_the_line_the_fallback_writes() {
+        let module = String::from_utf8_lossy(FILES.iter().find(|(name, _)| *name == "fallback.mjs").unwrap().1);
+        assert!(module.contains(&format!("'{FALLBACK}\\n'")), "{module}");
+        let warning = fallback_warning(&format!("noise\r\n{FALLBACK}\r\n")).unwrap();
+        assert_eq!(warning.message, &FALLBACK["warning: ".len()..]);
+        assert!(fallback_warning("warning: something else\n").is_none());
     }
 }

@@ -93,6 +93,38 @@ const unsettledScopeJumps: Record<string, string> = {
 const movingShapeOnly = (result: {id: string; details: readonly string[]}) =>
   result.id === 'link-shape' && result.details.every(detail => detail.startsWith('Switching '))
 
+/**
+ * That a document's run ran every check and found exactly its known issues (`knownIssues`), its machine-dependent
+ * findings waived. With `conclusive`, no check may be inconclusive either: a check whose frame never answered did less
+ * than it should have.
+ */
+function expectKnownFindings(key: string, found: readonly CheckResult[], {conclusive = false} = {}): void {
+  expect(
+    found.map(result => result.id),
+    `${key}: every check ran`,
+  ).toEqual(selectedChecks({}))
+  const known = knownIssues[key] ?? {}
+  expect(
+    found
+      .filter(result => result.status === 'fail' && !known[result.id])
+      // Waived when read, never required, and only for its jumps: a switch that never lands still fails.
+      .filter(result => !(result.id === 'scope-switch' && key in unsettledScopeJumps && result.details.every(scopeJumpDetail)))
+      .filter(result => !movingShapeOnly(result))
+      .map(result => `${result.title}: ${result.details[0] ?? ''}`),
+    `${key}: the checks find only the known issues`,
+  ).toEqual([])
+  expect(
+    Object.keys(known).filter(id => !found.some(result => result.id === id && result.status === 'fail')),
+    `${key}: known issues that no longer fail; remove them`,
+  ).toEqual([])
+  if (conclusive) {
+    expect(
+      found.filter(result => result.status === 'inconclusive').map(result => `${result.title}: ${result.details[0] ?? ''}`),
+      `${key}: every check concluded`,
+    ).toEqual([])
+  }
+}
+
 let inspector: FixturesInspector | undefined
 let scenarios: string | undefined
 /** On CI, this runner's speed against a typical one, which scales CI's budgets. */
@@ -155,26 +187,7 @@ for (const budget of budgets) {
     info.annotations.push({type: 'timing', description: timing})
     // In the output of every run, before anything is asserted, so CI's logs record how long each took, passing or not.
     console.log(timing)
-    for (const [key, found] of large.results) {
-      expect(
-        found.map(result => result.id),
-        `${key}: every check ran`,
-      ).toEqual(selectedChecks({}))
-      const known = knownIssues[key] ?? {}
-      expect(
-        found
-          .filter(result => result.status === 'fail' && !known[result.id])
-          // Waived when read, never required, and only for its jumps: a switch that never lands still fails.
-          .filter(result => !(result.id === 'scope-switch' && key in unsettledScopeJumps && result.details.every(scopeJumpDetail)))
-          .filter(result => !movingShapeOnly(result))
-          .map(result => `${result.title}: ${result.details[0] ?? ''}`),
-        `${key}: the checks find only the known issues`,
-      ).toEqual([])
-      expect(
-        Object.keys(known).filter(id => !found.some(result => result.id === id && result.status === 'fail')),
-        `${key}: known issues that no longer fail; remove them`,
-      ).toEqual([])
-    }
+    for (const [key, found] of large.results) expectKnownFindings(key, found)
     expect(large.elapsed, `The checks took ${timing}`).toBeLessThan(limit)
   })
 }
@@ -219,11 +232,9 @@ test(`graph: several large graphs checked in one page keep under ${retainedLimit
     ]
     const kept: [string, number][] = []
     for (const {key, shareLayouts} of documents) {
-      const results = await checkScenario(page, inspector, key, shareLayouts === false ? {shareLayouts} : {})
-      expect(
-        results.map(result => result.id),
-        `${key}: every check ran`,
-      ).toEqual(selectedChecks({}))
+      // A check that failed to load or measure did less than it should have, and would keep less: only the known
+      // issues may fail, and every check must conclude.
+      expectKnownFindings(key, await checkScenario(page, inspector, key, shareLayouts === false ? {shareLayouts} : {}), {conclusive: true})
       kept.push([key, await retainedMb()])
     }
     const description = kept.map(([key, mb]) => `${key} ${mb.toFixed(0)} MB`).join(', ')

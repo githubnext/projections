@@ -1,11 +1,12 @@
 //! The workspace's member packages, selected the way the manager selects them,
 //! and their stable identities.
 
+use crate::failure::failing;
 use crate::manager::Manager;
 use crate::{installed, lockfile, patterns};
 use anyhow::Context as _;
-use anyhow::{Result, bail};
-use projections_extractor_sdk::{Context, KeyLines, json_pointer, object, parse_json, strings, text, without_bom};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, KeyLines, fail, json_pointer, object, parse_json, strings, text, without_bom};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -24,8 +25,19 @@ impl Package {
     pub(crate) fn read(cx: &Context, directory: String, manifest_path: String) -> Result<Self> {
         let source = cx.read_source(&manifest_path)?;
         let source = without_bom(&source);
-        let manifest = parse_json(source).with_context(|| format!("Cannot read JSON input {manifest_path}"))?;
-        object(&manifest, &manifest_path)?;
+        let manifest = parse_json(source)
+            .with_context(|| format!("Cannot read JSON input {manifest_path}"))
+            .and_then(|manifest| {
+                object(&manifest, &manifest_path)?;
+                Ok(manifest)
+            })
+            .map_err(|error| {
+                failing(
+                    "A package.json isn't a JSON object, as npm reads one: fix it",
+                    Some(&manifest_path),
+                    error,
+                )
+            })?;
         Ok(Self {
             directory,
             manifest_path,
@@ -234,11 +246,16 @@ fn identities(packages: &[Package], shared: bool) -> Result<Identities> {
     let (duplicates, unique): (BTreeMap<String, Vec<usize>>, BTreeMap<String, Vec<usize>>) =
         members.into_iter().partition(|(_, indexes)| indexes.len() > 1);
     if let Some((name, indexes)) = duplicates.iter().next().filter(|_| !shared) {
-        bail!(
-            "Duplicate workspace package name \"{name}\": {} and {} both use it. This package manager refuses two workspace packages with one name; rename one",
-            packages[indexes[0]].manifest_path,
-            packages[indexes[1]].manifest_path
-        );
+        return Err(fail(
+            "Two workspace packages have one name, which this package manager refuses: rename one",
+            Some(
+                Diagnostic::new(format!(
+                    "Duplicate workspace package name \"{name}\": {} and {} both use it",
+                    packages[indexes[0]].manifest_path, packages[indexes[1]].manifest_path
+                ))
+                .at(&packages[indexes[1]].manifest_path, None),
+            ),
+        ));
     }
     let mut ids: BTreeMap<String, usize> = unique.into_iter().map(|(name, indexes)| (name, indexes[0])).collect();
     // The root's name refers to it unless a member uses it too.

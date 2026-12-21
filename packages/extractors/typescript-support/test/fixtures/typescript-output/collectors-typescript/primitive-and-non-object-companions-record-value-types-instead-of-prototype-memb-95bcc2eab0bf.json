@@ -177,7 +177,8 @@
                   "text": "Array<number>",
                   "union": [
                     {
-                      "text": "Array<number>"
+                      "text": "Array<number>",
+                      "array": "mutable"
                     }
                   ]
                 }
@@ -516,7 +517,8 @@
                   "text": "Array<number>",
                   "union": [
                     {
-                      "text": "Array<number>"
+                      "text": "Array<number>",
+                      "array": "mutable"
                     }
                   ]
                 }

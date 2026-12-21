@@ -18,7 +18,13 @@
               "contract": {
                 "declaration": "interface",
                 "term": "interface",
-                "visibility": "public"
+                "visibility": "public",
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
               }
             },
             "evidence": [

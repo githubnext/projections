@@ -4,18 +4,25 @@ import type {Entity, Extraction} from '@githubnext/projections-schemas'
 
 /**
  * The projection `projections init` scaffolds (its starter extractor, extract.mjs, and the built-in graph renderer), as
- * it reads a small repository: six top-level directories and the files each holds. In the working tree one directory
- * has a file more than at HEAD, so `projections check` runs both its scenarios, the working tree alone and HEAD → the
- * working tree, as it does for a new projection.
+ * it reads a small repository: six top-level directories and the file extensions each holds. In the working tree `src`
+ * holds a kind of file it didn't at HEAD, so `projections check` runs both its scenarios, the working tree alone and
+ * HEAD → the working tree, as it does for a new projection.
  */
-const directories = {api: 4, docs: 3, lib: 6, scripts: 2, src: 9, test: 5}
+const directories: Record<string, readonly string[]> = {
+  api: ['.js', '.json'],
+  docs: ['.md'],
+  lib: ['.js'],
+  scripts: ['.sh'],
+  src: ['.js', '.json'],
+  test: ['.js'],
+}
 
 export function scaffoldExtraction(revision: 'head' | 'working-tree'): Extraction {
-  const entities: Entity[] = Object.entries(directories).map(([name, files]) => ({
+  const entities: Entity[] = Object.entries(directories).map(([name, extensions]) => ({
     id: `directory:${name}`,
     kind: 'directory',
     label: name,
-    data: {files: revision === 'working-tree' && name === 'src' ? files + 1 : files},
+    data: {extensions: (revision === 'working-tree' && name === 'src' ? [...extensions, '.ts'] : [...extensions]).toSorted()},
     evidence: [{kind: 'file', source: name}],
   }))
   return {protocolVersion: 0, schema: 'graph/v0', entities, relationships: []}

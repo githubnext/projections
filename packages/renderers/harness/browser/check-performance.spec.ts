@@ -185,7 +185,8 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
 /**
  * Times every check on the scenarios `keys` against `nominal` (CI's budget at a typical runner's speed, scaled by this
  * runner's calibration, or only stretched by it when `stretchOnly`; a workstation's as it is), and fails, saying how
- * long they took, on any result but the known ones or a run past its budget.
+ * long they took, on any result but the known ones (or, when `conclusive`, any check that didn't conclude) or a run
+ * past its budget.
  */
 async function expectWithinBudget(
   page: Page,
@@ -193,7 +194,7 @@ async function expectWithinBudget(
   label: string,
   keys: readonly string[],
   nominal: number,
-  {stretchOnly = false}: {stretchOnly?: boolean} = {},
+  {stretchOnly = false, conclusive = false}: {stretchOnly?: boolean; conclusive?: boolean} = {},
 ): Promise<void> {
   const runner = calibrated()
   const factor = runner && stretchOnly ? Math.max(1, runner.factor) : runner?.factor
@@ -222,7 +223,7 @@ async function expectWithinBudget(
   info.annotations.push({type: 'timing', description: timing})
   // In the output of every run, before anything is asserted, so CI's logs record how long each took, passing or not.
   console.log(timing)
-  for (const [key, found] of timed.results) expectKnownFindings(key, found)
+  for (const [key, found] of timed.results) expectKnownFindings(key, found, {conclusive})
   expect(timed.elapsed, `The checks took longer than their budget: ${timing}`).toBeLessThan(limit)
 }
 
@@ -237,7 +238,11 @@ for (const budget of budgets) {
 for (const budget of scaffoldBudgets) {
   const nominal = process.env.CI ? budget.ciMs : budget.budgetMs
   test(`graph: the init scaffold, ${budget.name}: the checks finish within ${nominal / 1000} s`, async ({page}, info) => {
-    await expectWithinBudget(page, info, `init scaffold, ${budget.name}`, [budget.key], nominal, {stretchOnly: true})
+    await expectWithinBudget(page, info, `init scaffold, ${budget.name}`, [budget.key], nominal, {
+      stretchOnly: true,
+      // A check that timed out did less than it should have, in less time: on a document this small, every one concludes.
+      conclusive: true,
+    })
   })
 }
 

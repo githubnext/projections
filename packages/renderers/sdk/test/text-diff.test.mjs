@@ -315,6 +315,22 @@ test('nlcstSplitter and segmenterSplitter throw a TypeError for anything else, r
   // A parse method that doesn't return nlcst, or sentences without their positions, isn't read by a guess.
   const notNlcst = nlcstSplitter({parse: text => ({type: 'Program', body: [text]})})
   assert.throws(() => sentenceTokens('One. Two.', notNlcst), {name: 'TypeError', message: /must return an nlcst tree/u})
+  // A node nlcst doesn't put where it is isn't skipped, so a tree of another shape never reads as one sentence.
+  const tree = children => ({type: 'RootNode', children})
+  const sentence = offset => ({type: 'SentenceNode', children: [], position: {end: {offset}}})
+  for (const strange of [tree([{type: 'Program'}]), tree([{type: 'ParagraphNode', children: [{type: 'WordNode'}]}]), tree([null])]) {
+    assert.throws(() => sentenceTokens('One. Two.', nlcstSplitter({parse: () => strange})), {
+      name: 'TypeError',
+      message: /which nlcst doesn't put there$/u,
+    })
+  }
+  // Sentences directly in the root are read, and what else nlcst puts in a root or a paragraph is passed over.
+  const loose = tree([
+    sentence(5),
+    {type: 'WhiteSpaceNode', value: ' '},
+    {type: 'ParagraphNode', children: [{type: 'SourceNode', value: ''}, sentence(9)]},
+  ])
+  assert.deepEqual(sentenceTokens('One. Two.', nlcstSplitter({parse: () => loose})), ['One. ', 'Two.'])
   const unpositioned = nlcstSplitter({
     parse: () => ({type: 'RootNode', children: [{type: 'ParagraphNode', children: [{type: 'SentenceNode', children: []}]}]}),
   })

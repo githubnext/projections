@@ -32,6 +32,17 @@ const rootType = 'RootNode'
 const paragraphType = 'ParagraphNode'
 const sentenceType = 'SentenceNode'
 const sentenceGranularity = 'sentence'
+/** What else nlcst puts in a root, beside paragraphs and sentences: none of it ends a sentence. */
+const otherRootTypes: ReadonlySet<unknown> = new Set([
+  'PunctuationNode',
+  'SourceNode',
+  'SymbolNode',
+  'TextNode',
+  'WhiteSpaceNode',
+  'WordNode',
+])
+/** What else nlcst puts in a paragraph, beside sentences: none of it ends a sentence. */
+const otherParagraphTypes: ReadonlySet<unknown> = new Set(['SourceNode', 'WhiteSpaceNode'])
 
 /** Each nlcst parser, or parser class, already wrapped, so a class is constructed once and each gives one splitter. */
 const nlcstSplitters = new WeakMap<NlcstParser | NlcstParserClass, SentenceSplitter>()
@@ -39,6 +50,9 @@ const nlcstSplitters = new WeakMap<NlcstParser | NlcstParserClass, SentenceSplit
 const segmenterSplitters = new WeakMap<SentenceSegmenter, SentenceSplitter>()
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+
+/** What a value is, as an error names it. */
+const typeOf = (value: unknown): string => (value === null ? 'null' : typeof value)
 
 /** An nlcst parent node's children, or a `TypeError`: the parser returned something other than nlcst. */
 function childrenOf(node: unknown, type: string): unknown[] {
@@ -58,18 +72,34 @@ function endOffset(node: Record<string, unknown>): unknown {
   return isObject(end) ? end.offset : undefined
 }
 
-/** Where each sentence of an nlcst tree ends, in order; a `TypeError` for a tree of any other shape. */
+/** Where a sentence ends, or a `TypeError` for one without its position. */
+function sentenceEnd(sentence: Record<string, unknown>): number {
+  const end = endOffset(sentence)
+  if (typeof end !== 'number') {
+    throw new TypeError(`nlcstSplitter's parser must give each ${sentenceType} its position (position.end.offset)`)
+  }
+  return end
+}
+
+/** A `TypeError` for a node nlcst doesn't put where the parser put it. */
+function unexpected(node: unknown, parent: string): TypeError {
+  const type = isObject(node) ? String(node.type) : typeOf(node)
+  return new TypeError(`nlcstSplitter's parser must return an nlcst tree, but a ${parent} holds a ${type}, which nlcst doesn't put there`)
+}
+
+/**
+ * Where each sentence of an nlcst tree ends, in order: those in its paragraphs, and any directly in the root. A node nlcst
+ * doesn't put where it is throws a `TypeError`, so a tree of another shape is never read as one with no sentences.
+ */
 function* sentenceEnds(tree: unknown): Generator<number> {
-  for (const paragraph of childrenOf(tree, rootType)) {
-    if (!isObject(paragraph) || paragraph.type !== paragraphType) continue
-    for (const sentence of childrenOf(paragraph, paragraphType)) {
-      if (!isObject(sentence) || sentence.type !== sentenceType) continue
-      const end = endOffset(sentence)
-      if (typeof end !== 'number') {
-        throw new TypeError(`nlcstSplitter's parser must give each ${sentenceType} its position (position.end.offset)`)
+  for (const node of childrenOf(tree, rootType)) {
+    if (isObject(node) && node.type === sentenceType) yield sentenceEnd(node)
+    else if (isObject(node) && node.type === paragraphType) {
+      for (const child of childrenOf(node, paragraphType)) {
+        if (isObject(child) && child.type === sentenceType) yield sentenceEnd(child)
+        else if (!isObject(child) || !otherParagraphTypes.has(child.type)) throw unexpected(child, paragraphType)
       }
-      yield end
-    }
+    } else if (!isObject(node) || !otherRootTypes.has(node.type)) throw unexpected(node, rootType)
   }
 }
 
@@ -83,9 +113,6 @@ function parserOf(parser: NlcstParser | NlcstParserClass): NlcstParser {
     `nlcstSplitter takes an nlcst parser's class (such as ParseEnglish from parse-english) or a parser (new ParseEnglish()), not ${describe(parser)}`,
   )
 }
-
-/** What a value is, as an error names it. */
-const typeOf = (value: unknown): string => (value === null ? 'null' : typeof value)
 
 /** A value that isn't an nlcst parser, as an error names it. */
 function describe(value: unknown): string {

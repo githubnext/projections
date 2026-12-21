@@ -27,7 +27,7 @@ mod report;
 mod say;
 pub mod schema;
 mod source;
-#[cfg(feature = "testing")]
+#[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod tools;
 mod values;

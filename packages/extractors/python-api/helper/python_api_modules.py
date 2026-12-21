@@ -207,25 +207,53 @@ def changes_all(statement):
     (`.remove`, `.pop`, `.insert`), `del` of it or of its items, an item or slice assigned, an operator other than
     `+=`, or an assignment that unpacks into it."""
 
-    def is_all(node):
-        return isinstance(node, ast.Name) and node.id == "__all__"
-
     def written(node):
         return isinstance(getattr(node, "ctx", None), (ast.Store, ast.Del)) and (
             is_all(node) or (isinstance(node, ast.Subscript) and is_all(node.value))
         )
 
+    def called(node):
+        return (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and is_all(node.func.value)
+            and node.func.attr not in LIST_READERS
+        )
+
     if isinstance(statement, ast.AnnAssign) and statement.value is None:
         return False  # an annotation alone (`__all__: list[str]`) binds nothing
-    if any(written(node) for node in ast.walk(statement)):
-        return True
-    return any(
-        isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and is_all(node.func.value)
-        and node.func.attr not in LIST_READERS
-        for node in ast.walk(statement)
-    )
+    return any(written(node) or called(node) for node in evaluated(statement))
+
+
+def is_all(node):
+    return isinstance(node, ast.Name) and node.id == "__all__"
+
+
+def evaluated(node):
+    """The nodes of `node` that run, in the module's scope, when the module runs it: not a lambda's body or a
+    generator's (they run later, if ever), nor a comprehension's own names (`[__all__ for __all__ in x]` binds its
+    own `__all__`)."""
+    if isinstance(node, ast.Lambda):
+        yield from evaluated(node.args)
+        return
+    if isinstance(node, (ast.GeneratorExp, ast.ListComp, ast.SetComp, ast.DictComp)):
+        first, *rest = node.generators
+        yield from evaluated(first.iter)
+        if isinstance(node, ast.GeneratorExp):
+            return
+        if any(is_all(name) for generator in node.generators for name in ast.walk(generator.target)):
+            return
+        for generator in node.generators:
+            if generator in rest:
+                yield from evaluated(generator.iter)
+            for condition in generator.ifs:
+                yield from evaluated(condition)
+        for part in (node.key, node.value) if isinstance(node, ast.DictComp) else (node.elt,):
+            yield from evaluated(part)
+        return
+    yield node
+    for child in ast.iter_child_nodes(node):
+        yield from evaluated(child)
 
 
 # The package ------------------------------------------------------------------------------------------------------

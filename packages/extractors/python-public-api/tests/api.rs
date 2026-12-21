@@ -310,6 +310,7 @@ fn a_change_to_all_the_extractor_doesnt_read_makes_it_unknown() {
         ("__all__.insert(0, 'b')", 11),
         ("__all__.sort()", 11),
         ("_removed = __all__.pop()", 11),
+        ("_popped = [__all__.pop() for _ in range(1)]", 11),
         ("del __all__[1]", 11),
         ("del __all__[1:]", 11),
         ("del __all__", 11),
@@ -333,10 +334,18 @@ fn a_change_to_all_the_extractor_doesnt_read_makes_it_unknown() {
             "{change}"
         );
     }
-    // Reading `__all__` without changing it leaves it read.
-    let (names, warnings) = read("first = __all__.index('a')");
-    assert_eq!(names, ["python:mut", "python:mut._c", "python:mut.a", "python:mut.b"]);
-    assert!(warnings.is_empty(), "{warnings:?}");
+    // Reading `__all__`, or code that doesn't run now or binds its own `__all__`, leaves it read.
+    let unchanged = [
+        "_first = __all__.index('a')",
+        "_later = lambda: __all__.clear()",
+        "_lazy = (__all__.pop() for _ in range(1))",
+        "_own = [__all__ for __all__ in (1, 2)]",
+    ];
+    for change in unchanged {
+        let (names, warnings) = read(change);
+        assert_eq!(names, ["python:mut", "python:mut._c", "python:mut.a", "python:mut.b"], "{change}");
+        assert!(warnings.is_empty(), "{change}: {warnings:?}");
+    }
 }
 
 #[test]

@@ -128,6 +128,14 @@ test('a label that travels with its arrow moves; one that leaps along it in one 
   // Its cards moving at their pace while the label leaps: it hops.
   const alone = together.map((frame, index) => ({...frame, items: {card: [index * 15, 50, 100, 40]}}))
   assert.deepEqual(hoppingLabels(alone), [{label: 'pill', px: 68, ms: 64}])
+  // A long frame its cards cross at their pace, while the label crosses it four times as fast: it hops.
+  const times = [0, 16, 32, 48, 96, 112, 128]
+  const lagging = times.map((ms, index) => ({
+    ms,
+    items: {card: [ms, 50, 100, 40]},
+    labels: {pill: [index < 4 ? ms : ms + 144, 100, 60, 20]},
+  }))
+  assert.deepEqual(hoppingLabels(lagging), [{label: 'pill', px: 192, ms: 96}])
   // One at rest for longer, which then leaps: it hops.
   const leaping = labelled([0, 0, 0, 0, 0, 0, 0, 0, 0, 104, 104].map(x => ({pill: [x, 100]})))
   assert.deepEqual(hoppingLabels(leaping), [{label: 'pill', px: 104, ms: 144}])

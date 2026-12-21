@@ -92,24 +92,27 @@ function labelSteps(frames: readonly MotionFrame[], label: string): LabelStep[] 
   return steps
 }
 
-/** How far an item's top left corner moves into frame `index` of a recording, CSS px; 0 where either frame lacks it. */
-function itemStep(frames: readonly MotionFrame[], item: string, index: number): number {
-  const [a, b] = [frames[index - 1]?.items[item], frames[index]?.items[item]]
-  return a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0
+/** How fast an item's top left corner moves into frame `index` of a recording, px per ms; 0 where either frame lacks it. */
+function itemSpeed(frames: readonly MotionFrame[], item: string, index: number): number {
+  const [previous, frame] = [frames[index - 1], frames[index]]
+  const [a, b] = [previous?.items[item], frame?.items[item]]
+  if (!a || !b || !previous || !frame) return 0
+  return Math.hypot(b[0] - a[0], b[1] - a[1]) / Math.max(frame.ms - previous.ms, 1)
 }
 
 /**
- * How much farther than in the frames either side the picture moves into each frame of a recording, by frame: the
- * median, over the items moving then, of each one's step against the longer of its steps either side. About 1 where the
- * picture moves at an even pace; more where a busy machine drew two frames' travel in one, carrying every label and
+ * How much faster than in the frames either side the picture moves into each frame of a recording, by frame: the
+ * median, over the items moving then, of each one's speed against the faster of its speeds either side. About 1 where
+ * the picture moves at an even pace; more where a busy machine drew two frames' travel in one, carrying every label and
  * card alike, which is no label's hop.
  */
 function framePace(frames: readonly MotionFrame[]): number[] {
+  const least = motionStillPx / motionJumpMs
   return frames.map((frame, index) => {
     const ratios = Object.keys(frame.items).flatMap(item => {
-      const step = itemStep(frames, item, index)
-      const around = Math.max(itemStep(frames, item, index - 1), itemStep(frames, item, index + 1))
-      return step >= motionStillPx && around >= motionStillPx ? [step / around] : []
+      const speed = itemSpeed(frames, item, index)
+      const around = Math.max(itemSpeed(frames, item, index - 1), itemSpeed(frames, item, index + 1))
+      return speed >= least && around >= least ? [speed / around] : []
     })
     return ratios.length ? (ratios.toSorted((a, b) => a - b)[Math.floor(ratios.length / 2)] ?? 1) : 1
   })

@@ -10,7 +10,7 @@ public so a team can encode its own conventions on top of it rather than fork
 it. The built-in is this crate's default composition:
 
 ```rust
-projections_extractor_agentic_workflows::extract(cx, projections_extractor_agentic_workflows::defaults())
+projections_extractor_agentic_workflows::extract(cx, projections_extractor_agentic_workflows::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_agentic_workflows::main(defaults().after(STAGE_CAPABILITIES, [owners(), allowlist()]))
+    projections_extractor_agentic_workflows::main(|options| defaults(options).after(STAGE_CAPABILITIES, [owners(), allowlist()]))
 }
 ```
 
@@ -36,8 +36,8 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 Everything reads the revision as gh-aw v1.3.0 reads it; nothing runs, and
 `reader(cx)` is how workflows, imports and lock files are read.
 
-- `workflow_files(cx, inputs)` are the workflow files `inputs.paths` (default
-  `DEFAULT_PATHS`) and `inputs.exclude` select, `README.md` left out.
+- `workflow_files(cx, paths, exclude)` are the workflow files `paths` (default
+  `DEFAULT_PATHS`) and `exclude` select, `README.md` left out.
 - `split` splits a file into its front matter and body (a `Document`), and
   `classify` says whether it is a workflow (it has `on`), a shared component or
   one whose front matter can't be read (`Kind`). `migrate` moves the fields
@@ -72,7 +72,7 @@ Everything reads the revision as gh-aw v1.3.0 reads it; nothing runs, and
 A `Stage` is a named step over the `Workflows` stages share: the extractor's
 context (`cx`), the workflow `files`, the `classes`, each workflow
 (`workflows`), the `entities`, `relationships`, `limitations` and more
-`metadata`. `defaults()` is, in order:
+`metadata`. `defaults(options)` is, in order:
 
 | Stage                                   | What it does                                                                                                                              |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -82,6 +82,14 @@ context (`cx`), the workflow `files`, the `classes`, each workflow
 | `github-agentic-workflows/capabilities` | Derives what each workflow may do and how it runs, merged with what it imports, and what gh-aw would say about fields it doesn't know.    |
 | `github-agentic-workflows/groups`       | Puts each workflow in the group `inputs.groups` gives it.                                                                                 |
 | `github-agentic-workflows/graph`        | Draws each workflow and group, the workflows each one `dispatches` through its safe outputs, and what each group `contains`.              |
+
+Each stage has a factory that makes it: `files(paths, exclude)`,
+`workflows(classes)`, `locks()`, `capabilities_stage(classes)`,
+`groups_stage(groups)` and `graph()`. `defaults(options)` builds the pipeline
+from them, giving each stage its part of `Options` (the workflow globs and
+exclusions, the `Classes`, the `Groups`), which `options(definition)` reads once
+from the definition's inputs; no stage reads the inputs while it runs. The files
+stage checks its globs as the inputs' are.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -137,7 +145,7 @@ fn allowlist() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_agentic_workflows::main(defaults().after(STAGE_CAPABILITIES, [owners(), allowlist()]))
+    projections_extractor_agentic_workflows::main(|options| defaults(options).after(STAGE_CAPABILITIES, [owners(), allowlist()]))
 }
 ```
 

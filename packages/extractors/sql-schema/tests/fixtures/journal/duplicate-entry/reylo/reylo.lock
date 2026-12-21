@@ -1,0 +1,8 @@
+version: 1
+migrations:
+  - name: init.sql
+    checksum: 8f2a61c0
+  - name: 20240305090000_entry_tags.sql
+    checksum: 1d94b7ae
+  - name: init.sql
+    checksum: 8f2a61c0

@@ -6,7 +6,9 @@
 //! definition gives the same extraction as the hand-written stage it stands for, and as the stage the library exports
 //! for it.
 
-use projections_extractor_prisma::{Pipeline, STAGE_ENTITIES, Stage, column_id, conventions as convention, defaults, extract, table_id};
+use projections_extractor_prisma::{
+    Options, Pipeline, STAGE_ENTITIES, Stage, column_id, conventions as convention, defaults, extract, table_id,
+};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -63,22 +65,22 @@ fn conventions() -> Stage {
 
 /// The conventions on top of the built-in.
 fn compose() -> Pipeline {
-    defaults().after(STAGE_ENTITIES, [conventions()])
+    defaults(&Options::default()).after(STAGE_ENTITIES, [conventions()])
 }
 
 /// The entities `pipeline` draw of an application whose schema is `SCHEMA`, by ID.
 fn entities(pipeline: Pipeline) -> Map<String, Value> {
-    entities_with(pipeline, json!({}))
+    entities_with(|_| pipeline, json!({}))
 }
 
 /// The entities `pipeline` draw of `SCHEMA` for a definition with `inputs`, by ID.
-fn entities_with(pipeline: Pipeline, inputs: Value) -> Map<String, Value> {
+fn entities_with(compose: impl FnOnce(&Options) -> Pipeline, inputs: Value) -> Map<String, Value> {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir_all(root.path().join("prisma")).unwrap();
     fs::write(root.path().join("prisma/schema.prisma"), SCHEMA).unwrap();
     let definition = json!({"id": "database", "extractor": "prisma-schema", "inputs": inputs});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    let extraction = testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap();
+    let extraction = testing::extract(&cx, |cx| extract(cx, compose)).unwrap();
     extraction["entities"]
         .as_array()
         .unwrap()
@@ -89,7 +91,7 @@ fn entities_with(pipeline: Pipeline, inputs: Value) -> Map<String, Value> {
 
 #[test]
 fn a_teams_documented_conventions_compose_on_the_default() {
-    let built_in = entities(defaults());
+    let built_in = entities(defaults(&Options::default()));
     let extended = entities(compose());
 
     let marked: Vec<(&str, &str)> = extended
@@ -126,7 +128,9 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "database", "extractor": "prisma-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, defaults().after("tables", [conventions()])).unwrap_err().to_string();
+    let error = extract(&cx, |_| defaults(&Options::default()).after("tables", [conventions()]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage after `tables`")
             && error.contains("prisma-schema/files, prisma-schema/parse, prisma-schema/resolve, prisma-schema/entities"),
@@ -139,15 +143,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "database", "extractor": "prisma-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(
-        &cx,
-        defaults()
+    let error = extract(&cx, |_| {
+        defaults(&Options::default())
             .before(
                 "prisma-schema/files",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("tables", [conventions()]),
-    )
+            .after("tables", [conventions()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage after `tables`, which it doesn't have"), "{error}");
@@ -156,7 +159,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
@@ -165,7 +168,7 @@ fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "database", "extractor": "prisma-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, composition()).unwrap_err().to_string();
+    let error = extract(&cx, |_| composition()).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
@@ -179,9 +182,12 @@ fn a_missing_stage_fails_before_a_snapshot_is_read() {
     let definition = json!({"id": "schema", "extractor": "prisma-schema", "inputs": {"snapshot": "snapshot.json"}});
     let cx = || testing::context(root.path(), definition.clone()).with_files(repository_files(root.path()).unwrap());
     // The snapshot isn't JSON, so reading it fails, but the composition's failure comes first.
-    let read = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
+    let read = format!("{:#}", extract(&cx(), defaults).unwrap_err());
     assert!(!read.contains("which it doesn't have"), "{read}");
-    let error = format!("{:#}", extract(&cx(), defaults().after("tables", [conventions()])).unwrap_err());
+    let error = format!(
+        "{:#}",
+        extract(&cx(), |_| defaults(&Options::default()).after("tables", [conventions()])).unwrap_err()
+    );
     assert!(error.contains("a stage after `tables`, which it doesn't have"), "{error}");
 }
 
@@ -211,9 +217,9 @@ fn tag_conventions() -> Value {
 #[test]
 fn a_tag_convention_gives_the_extraction_of_the_stage_it_stands_for() {
     let hand_written = entities(compose());
-    assert_eq!(entities_with(defaults(), tag_conventions()), hand_written);
+    assert_eq!(entities_with(defaults, tag_conventions()), hand_written);
     // And of the stages the library exports for them, composed in code.
-    let exported = defaults().after(
+    let exported = defaults(&Options::default()).after(
         STAGE_ENTITIES,
         [
             convention::tag("pii", &["column"], "pii"),
@@ -234,9 +240,9 @@ fn a_tag_with_text_gives_its_text() {
         }
         values
     });
-    let hand_written = entities(defaults().after(STAGE_ENTITIES, [owner]));
+    let hand_written = entities(defaults(&Options::default()).after(STAGE_ENTITIES, [owner]));
     let convention = json!({"conventions": {"fields": {"owner": {"on": ["table", "view"], "tag": "owner"}}}});
-    let drawn = entities_with(defaults(), convention);
+    let drawn = entities_with(defaults, convention);
     assert_eq!(drawn, hand_written);
     assert_eq!(drawn["table:/Customer"]["data"]["owner"], json!("payments"));
 }
@@ -255,13 +261,13 @@ fn a_hook_convention_gives_the_extraction_of_the_stage_it_stands_for() {
         }
         values
     });
-    let hand_written = entities(defaults().after(STAGE_ENTITIES, [retention]));
+    let hand_written = entities(defaults(&Options::default()).after(STAGE_ENTITIES, [retention]));
     let hook = "has(field.tags.retention) ? int(field.tags.retention) : null";
     let convention = json!({"conventions": {"fields": {"retentionDays": {"on": ["column"], "value": hook}}}});
-    let drawn = entities_with(defaults(), convention);
+    let drawn = entities_with(defaults, convention);
     assert_eq!(drawn, hand_written);
     assert_eq!(drawn["column:table%3A%2FCustomer/phone_number"]["data"]["retentionDays"], json!(30));
-    let exported = defaults().after(STAGE_ENTITIES, [convention::hook("retentionDays", &["column"], hook).unwrap()]);
+    let exported = defaults(&Options::default()).after(STAGE_ENTITIES, [convention::hook("retentionDays", &["column"], hook).unwrap()]);
     assert_eq!(entities(exported), hand_written);
 }
 
@@ -269,7 +275,7 @@ fn a_hook_convention_gives_the_extraction_of_the_stage_it_stands_for() {
 fn a_hook_reads_the_entity_the_built_in_drew() {
     let hook = "entity.data.nullable ? 'optional' : null";
     let drawn = entities_with(
-        defaults(),
+        defaults,
         json!({"conventions": {"fields": {"presence": {"on": ["column"], "value": hook}}}}),
     );
     let optional: Vec<&str> = drawn
@@ -282,23 +288,23 @@ fn a_hook_reads_the_entity_the_built_in_drew() {
 
 #[test]
 fn without_conventions_the_extraction_is_the_built_ins() {
-    let built_in = entities(defaults().without(projections_extractor_prisma::STAGE_CONVENTIONS));
-    assert_eq!(entities(defaults()), built_in);
-    assert_eq!(entities_with(defaults(), json!({"conventions": {}})), built_in);
-    assert_eq!(entities_with(defaults(), json!({"conventions": {"fields": {}}})), built_in);
+    let built_in = entities(defaults(&Options::default()).without(projections_extractor_prisma::STAGE_CONVENTIONS));
+    assert_eq!(entities(defaults(&Options::default())), built_in);
+    assert_eq!(entities_with(defaults, json!({"conventions": {}})), built_in);
+    assert_eq!(entities_with(defaults, json!({"conventions": {"fields": {}}})), built_in);
 }
 
 #[test]
 fn a_hook_sees_the_entity_as_the_built_in_drew_it_whatever_other_conventions_add() {
     let hook = "size(entity.data)";
     let declared = entities_with(
-        defaults(),
+        defaults,
         json!({"conventions": {"fields": {"first": {"on": ["table"], "value": hook}, "second": {"on": ["table"], "value": hook}}}}),
     );
     let customer = &declared["table:/Customer"]["data"];
     assert_eq!(customer["first"], customer["second"]);
     // Composed as separate stages, too.
-    let composed = defaults().after(
+    let composed = defaults(&Options::default()).after(
         STAGE_ENTITIES,
         [
             convention::hook("first", &["table"], hook).unwrap(),
@@ -308,10 +314,10 @@ fn a_hook_sees_the_entity_as_the_built_in_drew_it_whatever_other_conventions_add
     assert_eq!(entities(composed)["table:/Customer"]["data"], *customer);
     // A tag composed before a hook changes nothing the hook sees, as when both are declared.
     let declared = entities_with(
-        defaults(),
+        defaults,
         json!({"conventions": {"fields": {"owner": {"on": ["table"], "tag": "owner"}, "size": {"on": ["table"], "value": hook}}}}),
     );
-    let composed = defaults().after(
+    let composed = defaults(&Options::default()).after(
         STAGE_ENTITIES,
         [
             convention::tag("owner", &["table"], "owner"),

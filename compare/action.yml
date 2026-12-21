@@ -54,6 +54,12 @@ inputs:
       With pr-artifacts, open each page's source, which GitHub's Code view shows, with the Projections mark drawn in
       text. 'false' leaves it out (--no-pr-artifact-art); the source still opens on a comment saying what the file is.
     default: 'true'
+  custom-renderers:
+    description: >-
+      Draw each projection with the repository's custom renderer, as the base branch's push run packaged it, when that
+      run had trust (trust: true): only renderer code a maintainer already merged draws, never the pull request's.
+      'false' always draws with the built-in renderer for each schema.
+    default: 'true'
   max-width:
     description: >-
       The most each image's width is, in CSS pixels; wider content is scaled down to fit. Empty hugs the content, up
@@ -115,6 +121,7 @@ runs:
         INPUT_RUN_ID: ${{ inputs.run-id }}
         INPUT_EXPECTED_BASE: ${{ inputs.expected-base }}
         INPUT_ARTIFACT_NAME: ${{ inputs.artifact-name }}
+        INPUT_CUSTOM_RENDERERS: ${{ inputs.custom-renderers }}
       run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/resolve.mjs"
     # No token: the CLI compares and draws in the browser's sandbox.
     - id: render

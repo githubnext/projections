@@ -10,7 +10,7 @@ encode its own controller conventions on top of it rather than fork it. The
 built-in is this crate's default composition:
 
 ```rust
-projections_extractor_nestjs_routing::extract(cx, projections_extractor_nestjs_routing::defaults())
+projections_extractor_nestjs_routing::extract(cx, projections_extractor_nestjs_routing::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_nestjs_routing::main(defaults().after(STAGE_CONTROLLERS, [api_controllers()]))
+    projections_extractor_nestjs_routing::main(|options| defaults(options).after(STAGE_CONTROLLERS, [api_controllers()]))
 }
 ```
 
@@ -66,8 +66,8 @@ A `Stage` is a named step over the `Routing` stages share: the extractor's
 context (`cx`), the `packages` whose exports are NestJS's decorators
 (`@nestjs/common`), each `SourceFile` (`files`, with its `scanned` facts), the
 `controllers` and `modules`, the `applications` and `module_paths`, the `routes`
-and `unresolved` declarations, the `entities` and more `metadata`. `defaults()`
-is, in order:
+and `unresolved` declarations, the `entities` and more `metadata`.
+`defaults(options)` is, in order:
 
 | Stage                        | What it does                                                                                                |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -77,6 +77,17 @@ is, in order:
 | `nestjs-routes/applications` | Finds each application, its global prefix and versioning, and the paths `RouterModule` gives modules.       |
 | `nestjs-routes/routes`       | Builds each controller's routes, or lists its handlers as unresolved.                                       |
 | `nestjs-routes/entities`     | Draws the routes and unresolved declarations.                                                               |
+
+Each stage has a factory that makes it: `files(sources)`, `scan_stage()`,
+`controllers_stage()`, `applications(global_prefix)`, `routes_stage()` and
+`entities_stage()`. `defaults(options)` builds the pipeline from them, giving
+the files stage the selections (`sources`) and the applications stage the global
+prefix (`global_prefix`, read as `global_prefix` says) of `Options`, which
+`options(definition)` reads once from the definition's inputs; no stage reads
+the inputs while it runs. The files stage and `sources::select` check the
+selections as `inputs.sources` is checked, and the files stage records whether
+it discovered the files (`Routing::discovered`), which decides presence as a
+definition without `inputs.sources` does.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -113,7 +124,7 @@ fn api_controllers() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_nestjs_routing::main(defaults().after(STAGE_CONTROLLERS, [api_controllers()]))
+    projections_extractor_nestjs_routing::main(|options| defaults(options).after(STAGE_CONTROLLERS, [api_controllers()]))
 }
 ```
 

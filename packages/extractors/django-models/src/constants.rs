@@ -18,6 +18,9 @@ pub const HELPER_DIRECTORY: &str = "helper";
 /// The helper's entry script.
 pub const HELPER_FILE: &str = "django_schema.py";
 
+/// What an invalid `inputs.apps` is, in the helper's words.
+pub const APPS_PROBLEM: &str = "inputs.apps must be a nonempty list of app labels";
+
 /// The interpreter a definition without `inputs.python` runs.
 pub const DEFAULT_PYTHON: &str = "python3";
 

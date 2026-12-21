@@ -31,10 +31,10 @@ export class MemberNodes {
     this.sink = sink
   }
 
-  /** Adds every public member of `symbol`'s declared type (and, for a class, its constructor side). */
-  add(exportId: string, symbol: ts.Symbol, declaration: ts.Declaration, declared: ts.Type): void {
+  /** Adds every public member of `symbol`'s declared type (and, for a value-exported class, its constructor side). */
+  add(exportId: string, symbol: ts.Symbol, declaration: ts.Declaration, declared: ts.Type, typeOnly = false): void {
     const members: Member[] = declared.getProperties().map(member => ({symbol: member, static: false}))
-    if (symbol.flags & ts.SymbolFlags.Class) {
+    if (symbol.flags & ts.SymbolFlags.Class && !typeOnly) {
       const constructor = this.checker.getTypeOfSymbolAtLocation(symbol, declaration)
       members.push(
         ...constructor

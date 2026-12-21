@@ -63,10 +63,10 @@ const cliVersion = existsSync(cli)
   : JSON.parse(readFileSync(path.join(root, 'packages/cli/package.json'), 'utf8')).version
 // The current manifest refers to earlier versions' shared definitions.
 const artifactSchemas = new Ajv2020({strict: true, strictTuples: false})
-for (const version of [0, 1, 2]) {
+for (const version of [0, 1, 2, 3]) {
   artifactSchemas.addSchema(JSON.parse(readFileSync(path.join(root, `packages/schemas/schemas/artifact/v${version}.json`), 'utf8')))
 }
-const validateManifest = artifactSchemas.getSchema('https://schemas.projections.githubnext.com/artifact/v2.json')
+const validateManifest = artifactSchemas.getSchema('https://schemas.projections.githubnext.com/artifact/v3.json')
 const validateVerification = new Ajv2020({strict: true, strictTuples: false}).compile(
   JSON.parse(readFileSync(path.join(root, 'packages/schemas/schemas/verification/v0.json'), 'utf8')),
 )
@@ -457,6 +457,51 @@ test('shared custom comparators are stored once and counted against both destina
   assert.equal(splitBatch(batch, splitOptions).manifest.version, 1)
 })
 
+test('a custom renderer is stored once by its files, and one the run has no output of says why', () => {
+  const batch = verifiedBatch(['one', 'two', 'three'])
+  const html = Buffer.from('<!doctype html><p>flags</p>')
+  const notices = Buffer.from('MIT')
+  const manifestOf = {format: 'projections.renderer', version: 0, name: 'flags', title: 'Flags', handles: []}
+  const built = {
+    path: 'renderers/flags',
+    status: 'built',
+    inputs: 'a'.repeat(64),
+    document: html.toString('base64'),
+    notices: notices.toString('base64'),
+    manifest: manifestOf,
+  }
+  batch.results[0].renderer = built
+  batch.results[1].renderer = built
+  batch.results[2].renderer = {
+    path: '.',
+    status: 'not-produced',
+    diagnostics: [{severity: 'error', code: 'RENDERER_OUTPUT_UNAVAILABLE', path: '', message: "Its output dist isn't there"}],
+  }
+  const {manifest, files} = splitBatch(batch, splitOptions)
+  assert.ok(validateManifest(manifest), JSON.stringify(validateManifest.errors))
+  assert.equal(manifest.version, 3)
+  assert.deepEqual(manifest.renderers, [
+    {
+      path: 'renderers/flags',
+      status: 'built',
+      inputs: 'a'.repeat(64),
+      document: {sha256: sha256(html), bytes: html.length},
+      notices: {sha256: sha256(notices), bytes: notices.length},
+      manifest: manifestOf,
+    },
+    {...batch.results[2].renderer},
+  ])
+  assert.deepEqual(
+    manifest.projections.map(entry => entry.renderer),
+    ['renderers/flags', 'renderers/flags', '.'],
+  )
+  assert.deepEqual(files.get(`renderers/${sha256(html)}.html`), html)
+  assert.deepEqual(files.get(`notices/${sha256(notices)}.txt`), notices)
+  // Two projections drawn by one renderer agree on it.
+  batch.results[1].renderer = {...built, inputs: 'b'.repeat(64)}
+  assert.throws(() => splitBatch(batch, splitOptions), /Conflicting copies of the renderer renderers\/flags/u)
+})
+
 test("every document has its role's own path, whatever the IDs, in either order, within the manifest grammar", () => {
   const long = ['x'.repeat(87), 'y'.repeat(88), 'z'.repeat(100)]
   for (const ids of [
@@ -465,7 +510,7 @@ test("every document has its role's own path, whatever the IDs, in either order,
   ]) {
     const {manifest, files} = splitBatch(verifiedBatch(ids), splitOptions)
     assert.equal(validateManifest(manifest), true, JSON.stringify(validateManifest.errors))
-    assert.equal(manifest.version, 2)
+    assert.equal(manifest.version, 3)
     // A manifest and two documents per projection, none replacing another.
     assert.equal(files.size, 1 + ids.length * 2)
     for (const entry of manifest.projections) {

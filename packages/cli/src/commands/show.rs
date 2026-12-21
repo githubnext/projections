@@ -55,6 +55,9 @@ pub struct Show {
     /// With --from and --png, --apng, --frames or --html, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json) [default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder]
     #[arg(long, value_name = "DIR", requires = "from")]
     pub projections: Option<PathBuf>,
+    /// With --from, draw the saved document with the custom renderer bundle in DIR (index.html, renderer.json and optional THIRD_PARTY_NOTICES.txt) when its definition names a custom renderer, whichever it names: as a pull request's comparison draws with the base branch's renderer from its push run's artifact. Only its files are served, into the sandboxed renderer frame
+    #[arg(long, value_name = "DIR", requires = "from", conflicts_with = "projections")]
+    pub renderer_bundle: Option<PathBuf>,
     #[command(flatten)]
     pub format: Format,
     #[command(flatten)]
@@ -155,6 +158,22 @@ fn with_candidate(runner: Runner, named: Option<&str>, references: &[&str]) -> R
     Ok((runner.with_trials(trials)?, Some(notice)))
 }
 
+/// The bundle `--renderer-bundle` supplies, when the saved document's definition names a custom renderer: a directory
+/// holding `index.html` and `renderer.json` as regular files. `None` for a built-in renderer, which draws as named.
+fn supplied_renderer(document: &Value, directory: &Path) -> Result<Option<PathBuf>> {
+    if crate::document_renderer::bundle(document).is_none() {
+        return Ok(None);
+    }
+    let canonical = directory
+        .canonicalize()
+        .with_context(|| format!("--renderer-bundle {} isn't a directory", directory.display()))?;
+    for name in crate::fixtures::RENDERER_FILES {
+        let regular = std::fs::symlink_metadata(canonical.join(name)).is_ok_and(|metadata| metadata.is_file());
+        anyhow::ensure!(regular, "--renderer-bundle {} has no {name}", directory.display());
+    }
+    Ok(Some(canonical))
+}
+
 /// The built bundle that draws a saved document's custom renderer, when it isn't the repository's: the one in
 /// `--projections`, else, when the repository has no such renderer at the document's revision or in its working tree,
 /// the one in the projections folder beside the document. `None` for a built-in renderer or the repository's own.
@@ -195,7 +214,10 @@ pub async fn show(directory: &Path, args: Show) -> Result<()> {
         install_cancellation_for(cancel.clone())?;
         return present_and_draw(document, &args.format, &args.png, text, &[], async |document| {
             let bundle = if args.png.draws() {
-                saved_renderer(&runner, &document, file, args.projections.as_deref())?
+                match &args.renderer_bundle {
+                    Some(directory) => supplied_renderer(&document, directory)?,
+                    None => saved_renderer(&runner, &document, file, args.projections.as_deref())?,
+                }
             } else {
                 None
             };

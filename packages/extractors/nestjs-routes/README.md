@@ -180,7 +180,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_nestjs_routing::main(defaults().after(STAGE_CONTROLLERS, [api_controllers]))
+    projections_extractor_nestjs_routing::main(|options| defaults(options).after(STAGE_CONTROLLERS, [api_controllers]))
 }
 ```
 

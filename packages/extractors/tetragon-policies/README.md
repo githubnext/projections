@@ -196,8 +196,9 @@ fn main() -> std::process::ExitCode {
         database.workload_kinds.push(WorkloadKind::new("Microservice", &["spec", "pod"]));
         Ok(())
     });
-    let pipeline = defaults().after(STAGE_POLICIES, [owners]).before(STAGE_WORKLOADS, [microservices]);
-    projections_extractor_tetragon::main(pipeline)
+    projections_extractor_tetragon::main(|options| {
+        defaults(options).after(STAGE_POLICIES, [owners]).before(STAGE_WORKLOADS, [microservices])
+    })
 }
 ```
 

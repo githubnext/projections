@@ -28,6 +28,7 @@ mod constants;
 mod contract;
 mod github;
 mod index;
+mod renderers;
 
 use crate::{artifact, runtime::Runner};
 use anyhow::{Context, Result, ensure};

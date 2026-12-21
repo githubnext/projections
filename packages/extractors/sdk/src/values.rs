@@ -225,7 +225,14 @@ pub fn database_extraction(value: Value) -> Result<Value> {
 /// the snapshot is recorded as a missing input that makes the subject absent
 /// ([`crate::Context::subject_exists`]).
 pub fn pre_exported_schema(cx: &crate::Context, definition: &Value) -> Result<Value> {
-    let filename = input(definition, "snapshot", None)?;
+    pre_exported_snapshot(cx, input(definition, "snapshot", None)?)
+}
+
+/// Reads the snapshot `filename` names as a pre-exported `database/v0` extraction, as [`pre_exported_schema`] reads
+/// `inputs.snapshot`: for a library whose typed options name the snapshot. `filename` must be a nonempty string
+/// without NULs, as `inputs.snapshot` must.
+pub fn pre_exported_snapshot(cx: &crate::Context, filename: &str) -> Result<Value> {
+    text(&json!(filename), "inputs.snapshot")?;
     let mut value = if cx.subject_exists(filename)? {
         database_extraction(cx.read_json(filename)?)?
     } else {

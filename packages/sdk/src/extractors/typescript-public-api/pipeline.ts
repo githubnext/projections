@@ -11,7 +11,9 @@ import {
   extraction,
   ExtractorFailure,
   foundPackage,
+  hasRuntimeSurface,
   id,
+  isTypeOnlyExport,
   MemberNodes,
   native,
   resolve,
@@ -106,10 +108,12 @@ export function exportsOf(api: Api): Export[] {
   api.qualified = qualified
   const found = api.entries.flatMap(entry => {
     const {checker} = entrySource(project, entry)
-    const aliases = checker.getExportsOfModule(entryModule(project, entry))
+    const module = entryModule(project, entry)
+    const aliases = checker.getExportsOfModule(module)
     if (aliases.length) api.listed.add(entry)
     return aliases.map((alias): Omit<Export, 'reported'> => {
       const symbol = resolve(checker, alias)
+      const typeOnly = hasRuntimeSurface(symbol) && isTypeOnlyExport(checker, module, alias.name)
       return {
         entry,
         name: alias.name,
@@ -117,6 +121,7 @@ export function exportsOf(api: Api): Export[] {
         checker,
         symbol,
         declaration: symbol?.valueDeclaration ?? symbol?.declarations?.[0],
+        ...(typeOnly ? {typeOnly: true} : {}),
       }
     })
   })
@@ -129,7 +134,10 @@ export function exportsOf(api: Api): Export[] {
  */
 function reporting(found: readonly Omit<Export, 'reported'>[]): Export[] {
   const reports = wildcardReporters(found)
-  return found.map(item => ({...item, reported: item.declaration === undefined || reports(item.entry, item.name, item.declaration)}))
+  return found.map(item => ({
+    ...item,
+    reported: item.declaration === undefined || reports(item.entry, item.name, item.declaration, item.typeOnly),
+  }))
 }
 
 const declarations = own(TYPESCRIPT_PUBLIC_API.DECLARATIONS, context => {
@@ -153,7 +161,9 @@ export function declare(api: Api, item: Export, surfaces: Map<string, string>): 
   }
   const render = api.renderer(entry)
   // An unresolved type met while rendering an export is looked for in its declaration.
-  const described = render.within(declaration, () => describeExport(item.checker, render, symbol, item.name, declaration))
+  const described = render.within(declaration, () =>
+    describeExport(item.checker, render, symbol, item.name, declaration, Boolean(item.typeOnly)),
+  )
   const surface = surfaces.get(item.id)
   if (surface !== undefined && surface !== described.surface) {
     throw new Error(
@@ -186,7 +196,9 @@ export function drawMembers(api: Api, parent: string): void {
   const {exported, description} = drawn
   const render = api.renderer(exported.entry)
   const nodes = new MemberNodes(api.analysis.project, exported.checker, render, (from, member, symbol) => api.member(from, member, symbol))
-  render.within(exported.declaration, () => nodes.add(parent, exported.symbol, exported.declaration, description.declared))
+  render.within(exported.declaration, () =>
+    nodes.add(parent, exported.symbol, exported.declaration, description.declared, Boolean(exported.typeOnly)),
+  )
 }
 
 /** typescript-public-api's default composition. No input changes its stages; `options` keeps the shape a composition takes. */

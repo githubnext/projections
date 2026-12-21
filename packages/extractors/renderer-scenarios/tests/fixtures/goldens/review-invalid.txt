@@ -1,1 +1,1 @@
-a/scenarios.json: scenario a: Invalid comparison: invalid-type at /comparison/changes/0/status: Expected added, removed, modified or unchanged
+a/scenarios.json: scenario a: A scenario's before and after can't be compared: fix the comparator or the extraction the first error names. First: a/scenarios.json: Invalid comparison: invalid-type at /comparison/changes/0/status: Expected added, removed, modified or unchanged

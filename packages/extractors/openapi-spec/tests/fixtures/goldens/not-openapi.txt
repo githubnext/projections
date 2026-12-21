@@ -1,1 +1,1 @@
-package.json isn't an OpenAPI or Swagger document: it has no top-level `openapi` or `swagger` version
+The document isn't an OpenAPI or Swagger document: set inputs.document to one. First: package.json: Not an OpenAPI or Swagger document: it has no top-level `openapi` or `swagger` version

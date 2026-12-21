@@ -6,7 +6,7 @@
 //! runs, so those cases run everywhere.
 
 use projections_extractor_command_output::collect;
-use projections_extractor_sdk::{spawn_bounded, testing};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, spawn_bounded, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -355,5 +355,30 @@ fn untrusted_writes_its_golden_failure() {
         root,
         definition(json!({"commands": [{"id": "a", "label": "L", "command": []}]})),
         false,
+    );
+}
+
+#[test]
+fn a_failure_is_summarized_in_the_built_ins_own_words() {
+    let root = tempfile::tempdir().unwrap();
+    let same = json!({"id": "same", "label": "Same", "command": ["tool"]});
+    let cx = testing::trusted(root.path(), definition(json!({"commands": [same, same]})));
+    let failed = Failed::summarized(&testing::extract(&cx, collect).unwrap_err(), Summaries::Sdk);
+    assert_eq!(failed.summary, "Two commands in inputs.commands have one id: give each its own");
+    assert_eq!(failed.first, Some(Diagnostic::new("Duplicate command-output command ID: same")));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_command_is_summarized_as_running_one() {
+    let root = tempfile::tempdir().unwrap();
+    let inputs = json!({"commands": [sh("broken", "printf 'secret\\n' >&2; exit 3")]});
+    let cx = testing::trusted(root.path(), definition(inputs))
+        .with_environment(BTreeMap::from([("PATH".to_owned(), std::env::var("PATH").unwrap_or_default())]))
+        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout));
+    let failed = Failed::summarized(&testing::extract(&cx, collect).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "Running a command in inputs.commands failed: /bin/sh exited with exit code 3"
     );
 }

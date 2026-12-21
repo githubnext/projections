@@ -2,7 +2,7 @@
 //! starts the server where they would.
 
 use projections_extractor_mcp::{Pipeline, Server, entities, extract, launch, list_stage, options, read_launch};
-use projections_extractor_sdk::testing;
+use projections_extractor_sdk::{Failed, Summaries, testing};
 use serde_json::{Value, json};
 use std::fs;
 
@@ -66,4 +66,14 @@ fn a_command_runs_in_its_directory_as_inputs_directory_says() {
     for directory in ["./servers/notes", "servers/notes/", "servers/./notes"] {
         assert_eq!(named(&command(&["node", "server.mjs"], Some(directory))), built_in, "{directory}");
     }
+}
+
+#[test]
+fn a_definition_naming_no_server_is_summarized_in_the_built_ins_own_words() {
+    let failed = Failed::summarized(&options(&json!({"inputs": {}})).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "No MCP server is named: set inputs.command to the server's program and arguments, or inputs.configuration to a server an MCP configuration lists"
+    );
+    assert!(failed.first.unwrap().message.contains("inputs.command (the server's argv)"));
 }

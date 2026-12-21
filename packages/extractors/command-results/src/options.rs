@@ -1,9 +1,10 @@
 //! The built-in's inputs, read once from the definition ([`options`]) into the typed [`Options`] a composition is built
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
-use crate::{Command, MAX_COMMANDS, is_stable_id};
-use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{array, text};
+use crate::failure::failing;
+use crate::{Command, MAX_COMMANDS, Presentation, is_stable_id};
+use anyhow::{Context as _, Result, anyhow, ensure};
+use projections_extractor_sdk::{Diagnostic, array, fail, object, text};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
@@ -24,7 +25,13 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// Reads `inputs.commands`: 1 to [`MAX_COMMANDS`] commands with distinct IDs, each read in order ([`Command::read`],
 /// with a duplicate ID the error before the rest of its command). The first that isn't valid is the error.
 pub fn read_commands(inputs: &Value) -> Result<Vec<Command>> {
-    let commands = array(&inputs["commands"], "inputs.commands")?;
+    let commands = array(&inputs["commands"], "inputs.commands").map_err(|error| {
+        failing(
+            "inputs.commands isn't a list of commands: set it to an array of them, each with an id, a label and a command",
+            None,
+            error,
+        )
+    })?;
     command_count(commands.len())?;
     let mut seen = BTreeSet::new();
     commands
@@ -32,7 +39,9 @@ pub fn read_commands(inputs: &Value) -> Result<Vec<Command>> {
         .enumerate()
         .map(|(index, value)| {
             let id = Command::read_id(value, index)?;
-            ensure!(seen.insert(id), "Duplicate command-output command ID: {id}");
+            if !seen.insert(id) {
+                return Err(duplicate(id));
+            }
             Command::read(value, index)
         })
         .collect()
@@ -45,40 +54,106 @@ pub(crate) fn check_commands(commands: &[Command]) -> Result<()> {
     let mut seen = BTreeSet::new();
     for (index, command) in commands.iter().enumerate() {
         command_id(&json!(command.id), index)?;
-        ensure!(
-            seen.insert(command.id.as_str()),
-            "Duplicate command-output command ID: {}",
-            command.id
-        );
-        command_label(&json!(command.label))?;
-        command_argv(&json!(command.argv))?;
+        if !seen.insert(command.id.as_str()) {
+            return Err(duplicate(&command.id));
+        }
+        command_label(&json!(command.label), index)?;
+        command_argv(&json!(command.argv), index)?;
     }
     Ok(())
 }
 
 /// That there are 1 to [`MAX_COMMANDS`] commands.
 fn command_count(count: usize) -> Result<()> {
-    ensure!(
-        (1..=MAX_COMMANDS).contains(&count),
-        "inputs.commands must contain 1–{MAX_COMMANDS} commands"
-    );
+    if !(1..=MAX_COMMANDS).contains(&count) {
+        return Err(fail(
+            format!("inputs.commands lists no commands, or more than {MAX_COMMANDS}: list 1 to {MAX_COMMANDS}"),
+            Some(Diagnostic::new(format!("inputs.commands must contain 1–{MAX_COMMANDS} commands"))),
+        ));
+    }
+    Ok(())
+}
+
+/// The failure of a second command with the ID `id`.
+fn duplicate(id: &str) -> anyhow::Error {
+    fail(
+        "Two commands in inputs.commands have one id: give each its own",
+        Some(Diagnostic::new(format!("Duplicate command-output command ID: {id}"))),
+    )
+}
+
+/// The command at `index`: an object.
+pub(crate) fn command_object(value: &Value, index: usize) -> Result<()> {
+    object(value, &format!("inputs.commands[{index}]")).map_err(|error| {
+        failing(
+            &format!("inputs.commands[{index}] isn't a command: set it to an object with an id, a label and a command"),
+            None,
+            error,
+        )
+    })?;
     Ok(())
 }
 
 /// The ID of the command at `index`: a nonempty string without NULs, and a stable name.
 pub(crate) fn command_id(id: &Value, index: usize) -> Result<&str> {
-    let id = text(id, "command.id")?;
-    ensure!(is_stable_id(id), "inputs.commands[{index}].id must be a stable name");
+    let invalid = |error| {
+        failing(
+            &format!(
+                "inputs.commands[{index}].id isn't a stable name: use up to 100 letters, digits, dots, underscores and dashes, starting with a letter or digit"
+            ),
+            None,
+            error,
+        )
+    };
+    let id = text(id, "command.id").map_err(invalid)?;
+    if !is_stable_id(id) {
+        return Err(invalid(anyhow!("inputs.commands[{index}].id must be a stable name")));
+    }
     Ok(id)
 }
 
-/// A command's label: a nonempty string without NULs.
-pub(crate) fn command_label(label: &Value) -> Result<&str> {
-    text(label, "command.label")
+/// The label of the command at `index`: a nonempty string without NULs.
+pub(crate) fn command_label(label: &Value, index: usize) -> Result<&str> {
+    text(label, "command.label").map_err(|error| {
+        failing(
+            &format!("inputs.commands[{index}].label isn't set: set it to the title its output is shown under"),
+            None,
+            error,
+        )
+    })
 }
 
-/// A command's argv: an array of nonempty strings without NULs, at least one.
-pub(crate) fn command_argv(argv: &Value) -> Result<Vec<String>> {
+/// The presentation the command at `index` names: prose or formatted.
+pub(crate) fn command_presentation(name: &Value, index: usize) -> Result<Presentation> {
+    name.as_str()
+        .context("command.presentation must be prose or formatted")
+        .and_then(|name| {
+            Presentation::parse(name).with_context(|| format!("inputs.commands[{index}].presentation must be prose or formatted"))
+        })
+        .map_err(|error| {
+            failing(
+                &format!("inputs.commands[{index}].presentation isn't prose or formatted: set it to one of them, or leave it out"),
+                None,
+                error,
+            )
+        })
+}
+
+/// The argv of the command at `index`: an array of nonempty strings without NULs, at least one.
+pub(crate) fn command_argv(argv: &Value, index: usize) -> Result<Vec<String>> {
+    argv_of(argv).map_err(|error| {
+        failing(
+            &format!(
+                "inputs.commands[{index}].command isn't a program and its arguments: set it to an array of them, such as [\"node\", \"--version\"]"
+            ),
+            None,
+            error,
+        )
+    })
+}
+
+/// `argv`, an array of nonempty strings without NULs, at least one.
+fn argv_of(argv: &Value) -> Result<Vec<String>> {
     let argv = array(argv, "command.command")?
         .iter()
         .map(|argument| {

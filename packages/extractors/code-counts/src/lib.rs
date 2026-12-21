@@ -23,6 +23,7 @@
 //! }
 //! ```
 
+mod failure;
 mod pipeline;
 
 pub use pipeline::{
@@ -30,8 +31,8 @@ pub use pipeline::{
 };
 pub use tokei::LanguageType;
 
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, LabelFormat, array, extraction, glob, globs, label_format, object, text};
+use anyhow::{Result, anyhow};
+use projections_extractor_sdk::{Context, Diagnostic, LabelFormat, array, extraction, fail, glob, globs, label_format, object, text};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::cmp::Ordering;
@@ -123,30 +124,42 @@ impl Options {
     pub fn read(inputs: &Value) -> Result<Self> {
         let mut languages = BTreeMap::new();
         if let Some(value) = inputs.get("languages") {
-            for (extension, name) in object(value, "inputs.languages")? {
-                let name = text(name, "inputs.languages value")?;
-                ensure!(
-                    extension.len() > 1 && extension.starts_with('.'),
-                    "inputs.languages keys must be file extensions beginning with \".\""
-                );
-                let language = language(name, &format!("inputs.languages.{extension}"))?;
+            for (extension, name) in object(value, "inputs.languages").map_err(invalid_languages)? {
+                let name = text(name, "inputs.languages value").map_err(invalid_languages)?;
+                if !(extension.len() > 1 && extension.starts_with('.')) {
+                    return Err(invalid_languages(anyhow!(
+                        "inputs.languages keys must be file extensions beginning with \".\""
+                    )));
+                }
+                let language = language(name, &format!("inputs.languages.{extension}")).map_err(|error| {
+                    failure::failing(
+                        "inputs.languages names a language tokei doesn't know: use one of tokei's language names, such as C++",
+                        None,
+                        error,
+                    )
+                })?;
                 languages.insert(extension[1..].to_lowercase(), language);
             }
         }
-        if let Some(defaults) = inputs.get("defaultExcludes") {
-            ensure!(defaults.is_boolean(), "inputs.defaultExcludes must be a boolean");
+        if let Some(defaults) = inputs.get("defaultExcludes")
+            && !defaults.is_boolean()
+        {
+            return Err(fail(
+                "inputs.defaultExcludes isn't a boolean: set it to true or false",
+                Some(Diagnostic::new("inputs.defaultExcludes must be a boolean")),
+            ));
         }
-        let mut exclude = globs(inputs.get("exclude"), "inputs.exclude")?;
+        let mut exclude = patterns(inputs.get("exclude"), "inputs.exclude")?;
         if inputs["defaultExcludes"] != false {
             for pattern in DEFAULT_EXCLUDES {
                 exclude.push(glob(pattern)?);
             }
         }
-        let include = globs(inputs.get("include"), "inputs.include")?;
+        let include = patterns(inputs.get("include"), "inputs.include")?;
         let tests = match inputs.get("tests") {
             Some(value) => {
-                array(value, "inputs.tests")?;
-                globs(Some(value), "inputs.tests")?
+                array(value, "inputs.tests").map_err(|error| invalid_patterns("inputs.tests", error))?;
+                patterns(Some(value), "inputs.tests")?
             }
             None => DEFAULT_TESTS.iter().map(|pattern| glob(pattern)).collect::<Result<_>>()?,
         };
@@ -178,6 +191,29 @@ impl Options {
     pub fn is_test(&self, path: &str) -> bool {
         self.tests.iter().any(|pattern| pattern.is_match(path))
     }
+}
+
+/// The failure of an `inputs.languages` that isn't a map of file extensions to language names, for `error`.
+fn invalid_languages(error: anyhow::Error) -> anyhow::Error {
+    failure::failing(
+        "inputs.languages isn't a map of file extensions to languages: key each language's name by its extension, such as .inc",
+        None,
+        error,
+    )
+}
+
+/// The patterns the input `label` (`inputs.include`) lists, failing as the built-in does when it doesn't.
+fn patterns(value: Option<&Value>, label: &str) -> Result<Vec<Regex>> {
+    globs(value, label).map_err(|error| invalid_patterns(label, error))
+}
+
+/// The failure of the input `label` that isn't a list of path patterns, for `error`.
+fn invalid_patterns(label: &str, error: anyhow::Error) -> anyhow::Error {
+    failure::failing(
+        &format!("{label} isn't a list of path patterns: set it to an array of globs, such as \"src/**\""),
+        None,
+        error,
+    )
 }
 
 /// The language tokei assigns a path by filename or extension.
@@ -524,7 +560,5 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
 pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }

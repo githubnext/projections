@@ -1,1 +1,1 @@
-a/scenarios.json: scenario a: renderer must be a renderer name: 1 to 100 letters, digits, `.`, `_` and `-`, starting with a letter or digit
+A scenarios document doesn't follow the projections.scenarios format: fix what the first error names. First: a/scenarios.json: scenario a: renderer must be a renderer name: 1 to 100 letters, digits, `.`, `_` and `-`, starting with a letter or digit

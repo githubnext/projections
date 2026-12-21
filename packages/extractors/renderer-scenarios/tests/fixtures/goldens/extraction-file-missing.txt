@@ -1,1 +1,1 @@
-a/scenarios.json: scenario a: Cannot access extractor input a/missing.json: NotFound
+a/scenarios.json: scenario a: A scenario's extraction file can't be read as JSON: fix the file, or the path to it. First: a/missing.json: Cannot access extractor input a/missing.json: NotFound

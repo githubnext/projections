@@ -1,1 +1,1 @@
-a/scenarios.json: unsupported scenarios version null
+A scenarios document's version isn't one this extractor reads: set it to 0. First: a/scenarios.json: Unsupported scenarios version null

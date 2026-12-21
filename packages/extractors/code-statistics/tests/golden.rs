@@ -3,6 +3,7 @@
 
 use projections_extractor_code_statistics::collect;
 use projections_extractor_sdk::testing::{self, golden};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
@@ -58,7 +59,16 @@ fn unknown_language_override_is_a_configuration_error() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/options/repo");
     let definition = json!({"inputs":{"languages":{".x":"Made Up"}}});
     let error = collect(&testing::context(&root, definition.clone()).with_files(vec![])).unwrap_err();
-    assert!(error.to_string().contains("tokei language"), "{error}");
+    // Its summary is the built-in's own words; the input's value is in its first error.
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "inputs.languages names a language tokei doesn't know: use one of tokei's language names, such as C++"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("inputs.languages..x must name a tokei language, not \"Made Up\""))
+    );
     let definition = json!({"inputs":{"tests":"**/test/**"}});
     assert!(collect(&testing::context(&root, definition.clone()).with_files(vec![])).is_err());
 }

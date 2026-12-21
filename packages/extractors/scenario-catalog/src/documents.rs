@@ -1,30 +1,46 @@
 //! Reading `projections.scenarios` documents: each one's fields, its scenarios and what they name, resolved relative
 //! to it, with their extractions normalized and their comparisons made by the runner's comparison service.
 
+use crate::failure::failing;
 use crate::{
     COMPARATOR_FIELDS, CUSTOM_RENDERER, Comparison, Content, DEFAULT_COMPARATOR, DOCUMENT_FIELDS, Document, FORMAT, MANIFEST,
     MAX_COMPARATOR_BYTES, MAX_DOCUMENT_BYTES, MAX_RENDERER_IDENTIFIER, MAX_RENDERER_NAME, MAX_SCENARIOS, Renderer, SAVED_EXTRACTION,
     SCENARIO_FIELDS, Scenario,
 };
 use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{ComparisonRequest, Context, normalize_extraction, object, review};
+use projections_extractor_sdk::{ComparisonRequest, Context, Diagnostic, Failed, fail, normalize_extraction, object, review};
 use serde_json::{Map, Value, json};
 
 /// The `projections.scenarios` document at `path`, parsed, at most [`MAX_DOCUMENT_BYTES`]; `None` for a file of
 /// another format, which is left out with a diagnostic. A document of another version fails.
 pub fn read_document(cx: &Context, path: &str) -> Result<Option<Value>> {
-    let bytes = cx.read_bytes(path, MAX_DOCUMENT_BYTES)?;
-    let text = std::str::from_utf8(&bytes).with_context(|| format!("{path} is not UTF-8"))?;
-    let document = projections_extractor_sdk::parse_json(text).with_context(|| format!("{path} is not valid JSON"))?;
+    let bytes = cx.read_bytes(path, MAX_DOCUMENT_BYTES).map_err(|error| {
+        failing(
+            "A scenarios document can't be read: make it a regular file of at most 32 MiB, or leave it out with inputs.exclude",
+            Some(path),
+            error,
+        )
+    })?;
+    let document = std::str::from_utf8(&bytes)
+        .context("The document is not UTF-8")
+        .and_then(|text| projections_extractor_sdk::parse_json(text).context("The document is not valid JSON"))
+        .map_err(|error| {
+            failing(
+                "A scenarios document doesn't parse as JSON: fix it, or leave it out with inputs.exclude",
+                Some(path),
+                error,
+            )
+        })?;
     if document.get("format").and_then(Value::as_str) != Some(FORMAT) {
         cx.diagnose(&format!("{path} is not a {FORMAT} document; left out"));
         return Ok(None);
     }
-    ensure!(
-        document["version"] == 0,
-        "{path}: unsupported scenarios version {}",
-        document["version"]
-    );
+    if document["version"] != 0 {
+        return Err(fail(
+            "A scenarios document's version isn't one this extractor reads: set it to 0",
+            Some(Diagnostic::new(format!("Unsupported scenarios version {}", document["version"])).at(path, None)),
+        ));
+    }
     Ok(Some(document))
 }
 
@@ -36,38 +52,53 @@ pub struct Source<'a> {
 }
 
 impl Source<'_> {
-    /// The document `document` (as [`read_document`] returns it) with each of its scenarios, in order. It fails,
-    /// naming the document and the scenario, on an unknown field, a scenario ID that is listed twice or isn't
-    /// filename-safe ([`is_scenario_id`]), or a scenario that isn't valid ([`Source::scenario`]).
+    /// The document `document` (as [`read_document`] returns it) with each of its scenarios, in order. It fails at the
+    /// document, naming the scenario, on an unknown field, a scenario ID that is listed twice or isn't filename-safe
+    /// ([`is_scenario_id`]), or a scenario that isn't valid ([`Source::scenario`]).
     pub fn document(&self, document: &Value) -> Result<Document> {
         let path = self.path;
-        let fields = object(document, path)?;
+        self.read(document).map_err(|error| {
+            failing(
+                "A scenarios document doesn't follow the projections.scenarios format: fix what the first error names",
+                Some(path),
+                error,
+            )
+        })
+    }
+
+    /// [`Source::document`], failing with what's wrong.
+    fn read(&self, document: &Value) -> Result<Document> {
+        let path = self.path;
+        let fields = object(document, "document")?;
         if let Some(unknown) = fields.keys().find(|name| !DOCUMENT_FIELDS.contains(&name.as_str())) {
-            bail!("{path}: unknown field {unknown}");
+            bail!("unknown field {unknown}");
         }
-        let title = optional_text(document, "title", path)?;
-        let listed = document["scenarios"]
-            .as_array()
-            .with_context(|| format!("{path}: scenarios must be an array"))?;
-        ensure!(listed.len() <= MAX_SCENARIOS, "{path} has more than {MAX_SCENARIOS} scenarios");
+        let title = optional_text(document, "title", "document")?;
+        let listed = document["scenarios"].as_array().context("scenarios must be an array")?;
+        if listed.len() > MAX_SCENARIOS {
+            return Err(fail(
+                format!("A scenarios document lists more than {MAX_SCENARIOS} scenarios: split them between documents"),
+                Some(Diagnostic::new(format!("The document lists {} scenarios", listed.len())).at(path, None)),
+            ));
+        }
         let renderer = match document.get("renderer") {
-            Some(renderer) => Some(self.renderer(renderer, &format!("{path}.renderer"))?),
+            Some(renderer) => Some(self.renderer(renderer, "renderer")?),
             None => None,
         };
         let repository_path = self.cx.repository_path(path)?;
         let mut scenarios = vec![];
         let mut seen = std::collections::BTreeSet::new();
         for (index, scenario) in listed.iter().enumerate() {
-            let label = format!("{path}: scenarios[{index}]");
+            let label = format!("scenarios[{index}]");
             let id = scenario["id"].as_str().with_context(|| format!("{label}.id must be a string"))?;
             ensure!(
                 is_scenario_id(id),
                 "{label}.id must be filename-safe: letters, digits, `.`, `_` and `-`"
             );
-            ensure!(seen.insert(id), "{path}: scenario {id} is listed twice");
+            ensure!(seen.insert(id), "scenario {id} is listed twice");
             let scenario = self
                 .scenario(id, scenario, title.unwrap_or(path), renderer.as_ref())
-                .with_context(|| format!("{path}: scenario {id}"))?;
+                .map_err(|error| in_scenario(path, id, error))?;
             scenarios.push(scenario);
         }
         Ok(Document {
@@ -114,7 +145,7 @@ impl Source<'_> {
                 let after = self.extraction(after, "after")?;
                 ensure!(before["schema"] == after["schema"], "before and after must share one domain schema");
                 let (comparator, comparison) = self.compare(scenario.get("comparator"), &before, &after)?;
-                let review = review(&comparison)?;
+                let review = review(&comparison).map_err(|error| failing(COMPARING, Some(self.path), error))?;
                 Content::Comparison(Comparison {
                     before,
                     after,
@@ -158,7 +189,13 @@ impl Source<'_> {
         let bundle = self.resolve(&value["bundle"], &format!("{label}.bundle"))?;
         let manifest = format!("{bundle}/{MANIFEST}");
         let name = if self.cx.exists(&manifest)? {
-            self.cx.read_json(&manifest)?["name"]
+            self.cx.read_json(&manifest).map_err(|error| {
+                failing(
+                    "A renderer bundle's manifest doesn't parse as JSON: fix it, or remove it",
+                    Some(&manifest),
+                    error,
+                )
+            })?["name"]
                 .as_str()
                 .filter(|name| is_renderer_name(name))
                 .map(str::to_owned)
@@ -174,20 +211,40 @@ impl Source<'_> {
     /// An inline extraction, or a path to a JSON file holding one or a saved `projections.extraction` document;
     /// normalized by the Engine.
     pub fn extraction(&self, value: &Value, label: &str) -> Result<Value> {
-        let raw = if value.is_object() {
-            value.clone()
+        let (raw, file) = if value.is_object() {
+            (value.clone(), None)
         } else {
             let path = self.resolve(value, label)?;
-            let bytes = self.cx.read_bytes(&path, MAX_DOCUMENT_BYTES)?;
-            let text = std::str::from_utf8(&bytes).with_context(|| format!("{label} {path} is not UTF-8"))?;
-            let document = projections_extractor_sdk::parse_json(text).with_context(|| format!("{label} {path} is not valid JSON"))?;
-            match document.get("format").and_then(Value::as_str) {
-                Some(SAVED_EXTRACTION) => document["extraction"].clone(),
-                Some(format) => bail!("{label} {path} is a {format} document, not an extraction"),
-                None => document,
-            }
+            let raw = self.extraction_file(&path, label).map_err(|error| {
+                failing(
+                    "A scenario's extraction file can't be read as JSON: fix the file, or the path to it",
+                    Some(&path),
+                    error,
+                )
+            })?;
+            (raw, Some(path))
         };
-        normalize_extraction(&raw).with_context(|| format!("{label} is not a valid extraction"))
+        normalize_extraction(&raw)
+            .with_context(|| format!("{label} is not a valid extraction"))
+            .map_err(|error| {
+                failing(
+                    "A scenario's extraction isn't a valid extraction: fix it, or extract it again",
+                    Some(file.as_deref().unwrap_or(self.path)),
+                    error,
+                )
+            })
+    }
+
+    /// The extraction the file at `path`, a scenario's `label`, holds: the file itself, or a saved extraction's.
+    fn extraction_file(&self, path: &str, label: &str) -> Result<Value> {
+        let bytes = self.cx.read_bytes(path, MAX_DOCUMENT_BYTES)?;
+        let text = std::str::from_utf8(&bytes).with_context(|| format!("{label} is not UTF-8"))?;
+        let document = projections_extractor_sdk::parse_json(text).with_context(|| format!("{label} is not valid JSON"))?;
+        Ok(match document.get("format").and_then(Value::as_str) {
+            Some(SAVED_EXTRACTION) => document["extraction"].clone(),
+            Some(format) => bail!("{label} is a {format} document, not an extraction"),
+            None => document,
+        })
     }
 
     /// The comparison of `before` and `after` by the scenario's comparator, and its name: `default`, or the
@@ -208,12 +265,15 @@ impl Source<'_> {
             }
         };
         let Some(file) = file else {
-            let comparison = self.cx.compare(&ComparisonRequest {
-                before,
-                after,
-                options,
-                file: None,
-            })?;
+            let comparison = self
+                .cx
+                .compare(&ComparisonRequest {
+                    before,
+                    after,
+                    options,
+                    file: None,
+                })
+                .map_err(|error| failing(COMPARING, Some(self.path), error))?;
             return Ok((DEFAULT_COMPARATOR.to_owned(), comparison));
         };
         let path = self.resolve(file, "comparator")?;
@@ -221,14 +281,23 @@ impl Source<'_> {
             is_comparator_file(&path),
             "comparator must name a comparator file: `comparator.yaml`, or a name ending in `.comparator.yaml` (or `.yml`)"
         );
-        let rules = self.cx.read_bytes(&path, MAX_COMPARATOR_BYTES)?;
-        let repository = self.cx.repository_path(&path)?;
-        let comparison = self.cx.compare(&ComparisonRequest {
-            before,
-            after,
-            options,
-            file: Some((&repository, &rules)),
+        let rules = self.cx.read_bytes(&path, MAX_COMPARATOR_BYTES).map_err(|error| {
+            failing(
+                "A scenario's comparator file can't be read: fix the file, or the path to it",
+                Some(&path),
+                error,
+            )
         })?;
+        let repository = self.cx.repository_path(&path)?;
+        let comparison = self
+            .cx
+            .compare(&ComparisonRequest {
+                before,
+                after,
+                options,
+                file: Some((&repository, &rules)),
+            })
+            .map_err(|error| failing(COMPARING, Some(&path), error))?;
         Ok((repository, comparison))
     }
 
@@ -253,6 +322,19 @@ impl Source<'_> {
         }
         ensure!(!parts.is_empty(), "{label} {written} names the project itself");
         Ok(parts.join("/"))
+    }
+}
+
+/// The summary of a scenario whose before and after can't be compared.
+const COMPARING: &str = "A scenario's before and after can't be compared: fix the comparator or the extraction the first error names";
+
+/// `error`, the scenario `id`'s of the document at `path`, naming it: and the document, when the error is reported
+/// somewhere else (a file the scenario names), not at it.
+fn in_scenario(path: &str, id: &str, error: anyhow::Error) -> anyhow::Error {
+    if error.downcast_ref::<Failed>().is_some() || error.chain().any(|cause| cause.is::<Failed>()) {
+        error.context(format!("{path}: scenario {id}"))
+    } else {
+        error.context(format!("scenario {id}"))
     }
 }
 

@@ -1,1 +1,1 @@
-inputs.commands must contain 1–16 commands
+inputs.commands lists no commands, or more than 16: list 1 to 16. First: inputs.commands must contain 1–16 commands

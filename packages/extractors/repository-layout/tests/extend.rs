@@ -3,7 +3,7 @@
 //! example the README's "Extending" section shows.
 
 use projections_extractor_repository_layout::{Pipeline, STAGE_FILES, STAGE_LINES, STAGE_TREE, Stage, defaults, extract};
-use projections_extractor_sdk::{repository_files, testing};
+use projections_extractor_sdk::{Failed, Summaries, repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 use std::fs;
@@ -187,12 +187,16 @@ fn a_stage_can_check_the_entity_limit_before_any_file_is_read() {
         let definition =
             json!({"id": "map", "extractor": "repository-map", "inputs": {"lines": true}, "execution": {"maxEntities": limit}});
         let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-        testing::extract(&cx, |cx| extract(cx, defaults().after(STAGE_FILES, [early()]))).map_err(|error| error.to_string())
+        testing::extract(&cx, |cx| extract(cx, defaults().after(STAGE_FILES, [early()])))
+            .map_err(|error| Failed::summarized(&error, Summaries::Sdk).summary)
     };
     // Three entities, the root and two files, are within a limit of three.
     assert!(collect(3).is_ok());
-    let error = collect(2).unwrap_err();
-    assert!(error.contains("more than 2 files and folders"), "{error}");
+    // Its summary is the built-in's own words.
+    assert_eq!(
+        collect(2).unwrap_err(),
+        "The repository has more than 2 files and folders, the projection's entity limit: narrow it with inputs.include or inputs.exclude globs, or raise execution.maxEntities (up to 250000)"
+    );
 }
 
 #[test]

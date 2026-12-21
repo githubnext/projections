@@ -27,6 +27,7 @@
 //! ```
 
 mod documents;
+mod failure;
 mod pipeline;
 
 pub use documents::{Source, is_comparator_file, is_renderer_identifier, is_renderer_name, is_scenario_id, optional_text, read_document};
@@ -113,6 +114,17 @@ pub const SCENARIO_FIELDS: &[&str] = &[
 /// The fields of a scenario's comparator, when it isn't only a file's path.
 pub const COMPARATOR_FIELDS: &[&str] = &["file", "options"];
 
+/// The patterns the input `label` (`inputs.include`) lists, failing as the built-in does when it doesn't.
+fn patterns(value: Option<&Value>, label: &str) -> Result<Vec<Regex>> {
+    globs(value, label).map_err(|error| {
+        failure::failing(
+            &format!("{label} isn't a list of path patterns: set it to an array of globs, such as \"src/**\""),
+            None,
+            error,
+        )
+    })
+}
+
 /// What the definition's inputs ask for: which documents to read.
 #[derive(Debug, Clone, Default)]
 pub struct Options {
@@ -125,11 +137,11 @@ pub struct Options {
 impl Options {
     /// Reads `inputs`, in order `include` and `exclude`; the first that isn't valid is the error.
     pub fn read(inputs: &Value) -> Result<Self> {
-        let mut include = globs(inputs.get("include"), "inputs.include")?;
+        let mut include = patterns(inputs.get("include"), "inputs.include")?;
         if include.is_empty() {
             include.push(glob(DEFAULT_INCLUDE)?);
         }
-        let exclude = globs(inputs.get("exclude"), "inputs.exclude")?;
+        let exclude = patterns(inputs.get("exclude"), "inputs.exclude")?;
         Ok(Options { include, exclude })
     }
 
@@ -393,7 +405,5 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
 pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
 }

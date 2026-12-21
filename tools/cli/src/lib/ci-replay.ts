@@ -10,57 +10,11 @@ import {pathToFileURL} from 'node:url'
 import type {Change, CiPlan, Execution} from './ci-plan.ts'
 import type {CiRules} from './ci-rules.ts'
 import {git} from './repo.ts'
-import {harnessShard, macosBuild, macosShard, workflowMacosBuild, type MacosBuild} from './ci-harness-price.ts'
-import {ciPrices, kindExamples, kindsListed, oneDecimalPlace, plannerArchiveBytes, shortCommitLength} from '../constants.ts'
+import {hunks} from './ci-change.ts'
+import {workflowMacosBuild, type MacosBuild} from './ci-harness-price.ts'
+import {price, type Priced} from './ci-price.ts'
+import {kindExamples, kindsListed, oneDecimalPlace, plannerArchiveBytes, shortCommitLength} from '../constants.ts'
 import {isRecord, isString, parseJson, shape, type Guard} from './guards.ts'
-
-/** Runner-minutes per check, from `constants.ts`. */
-export const PRICES = ciPrices
-
-export interface Priced {
-  runners: number
-  minutes: number
-  macos: number
-  checks: string[]
-  unpriced: string[]
-}
-
-/** JSON with object keys sorted, so two executions that differ only in key order compare equal. */
-function canonical(value: unknown): string {
-  return JSON.stringify(value, (_, item: unknown) =>
-    typeof item === 'object' && item !== null && !Array.isArray(item)
-      ? Object.fromEntries(Object.entries(item).toSorted(([a], [b]) => a.localeCompare(b)))
-      : item,
-  )
-}
-
-export function price(checks: readonly Execution[], build: MacosBuild = 'shared'): Priced {
-  const priced: Priced = {runners: 0, minutes: 0, macos: 0, checks: checks.map(canonical).toSorted(), unpriced: []}
-  for (const check of checks) {
-    let minutes: number | undefined
-    if (check.shard !== undefined && check.job in PRICES.shards) minutes = PRICES.shards[check.job]
-    else if (check.job === 'browser-macos') minutes = macosShard(check, build)
-    else if (check.check === 'browser (rest)') {
-      const suites = check.suites ?? []
-      for (const suite of suites) if (!(suite in PRICES.rest.suites)) priced.unpriced.push(`browser (rest): ${suite}`)
-      minutes = PRICES.rest.setup + suites.reduce((sum, suite) => sum + (PRICES.rest.suites[suite] ?? 0), 0)
-    } else if (check.job === 'browser') {
-      minutes = check.project
-        ? (harnessShard(check) ?? (check.grepInvert ? PRICES.narrowed : PRICES.browser)[check.project])
-        : PRICES.browser[check.suites?.[0] ?? '']
-    } else minutes = PRICES.checks[check.check]
-    if (minutes === undefined) priced.unpriced.push(check.check)
-    priced.runners += 1
-    priced.minutes += minutes ?? 0
-    if (check.job === 'browser-macos' || check.with?.os?.startsWith('macos')) priced.macos += minutes ?? 0
-  }
-  const shared = macosBuild(checks, build)
-  priced.runners += shared.checks.length
-  priced.minutes += shared.minutes
-  priced.macos += shared.minutes
-  priced.checks = [...priced.checks, ...shared.checks.map(canonical)].toSorted()
-  return priced
-}
 
 /** A planner: the rules and plan functions of one version of tools/cli/src/lib. */
 export interface Planner {
@@ -228,6 +182,7 @@ export function replay(
     const contents = {
       before: (path: string) => git(root, ['show', `${commit.sha}^:${path}`]),
       after: (path: string) => git(root, ['show', `${commit.sha}:${path}`]),
+      diff: (path: string) => hunks(git(root, ['diff', '-U3', '--no-color', `${commit.sha}^`, commit.sha, '--', path])),
     }
     const change = {paths: commit.paths, contents}
     const plan = before.plan(change)

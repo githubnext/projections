@@ -47,9 +47,9 @@ test('the miss detector runs on pushes to main after every other job, and never 
   const job = /^ {2}ci-miss:\n([\s\S]*?)\n {2}\S/mu.exec(workflow)?.[1] ?? ''
   assert.match(job, /if: always\(\) && github\.event_name == 'push'/u)
   assert.match(job, /continue-on-error: true/u)
-  const ok = /^ {2}ci-ok:\n[\s\S]*?needs:\n((?: {6}- [\w-]+\n)+)/mu.exec(workflow)?.[1] ?? ''
-  const needs = (block: string) => [...block.matchAll(/^ {6}- ([\w-]+)$/gmu)].map(match => match[1])
-  assert.deepEqual(needs(job), needs(ok))
+  // After ci-ok, which needs every other job and always runs.
+  assert.match(job, /^ {4}needs: ci-ok$/mu)
+  assert.match(workflow, /^ {2}ci-ok:\n {4}if: always\(\)$/mu)
 })
 
 test("the macOS shards' one build is gated, and ran whenever a shard did", () => {

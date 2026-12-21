@@ -1,0 +1,23 @@
+name: Projections quick checks
+description: A draft pull request's cheap checks, with no build - `tools check --fast` over what the checked-out merge commit changes, and the changelog check
+inputs:
+  workspace:
+    description: Workspace path relative to the repository checkout
+    default: '.'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6.5.0
+      with:
+        node-version-file: ${{ inputs.workspace }}/.node-version
+        cache: npm
+        cache-dependency-path: ${{ inputs.workspace }}/package-lock.json
+    # The merge commit's first parent is the base branch: the change is HEAD^1..HEAD. `check --fast` formats, lints,
+    # runs cargo check and typechecks the changed crates and workspaces (those whose dependencies need no build), and
+    # applies the repository rules; it builds and tests nothing.
+    - shell: bash
+      working-directory: ${{ inputs.workspace }}
+      run: |
+        npm ci --no-audit --no-fund
+        npm run --silent tools -- check --fast --since HEAD^1
+        npm run --silent check:changelog

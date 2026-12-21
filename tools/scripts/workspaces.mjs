@@ -18,6 +18,18 @@ const except = new Set(
     .filter(Boolean)
     .map(directory => resolve(root, directory)),
 )
+// PROJECTIONS_BROWSERS (comma-separated, such as `chromium`) limits test:browser to those browsers: a Playwright suite
+// runs the projects named for them (CI's pull requests run Chromium alone, CONTRIBUTING.md#what-ci-runs); a suite that
+// launches browsers itself reads the variable.
+const browsers = (process.env.PROJECTIONS_BROWSERS ?? '').split(',').filter(Boolean)
+// Whether a script's last command, which npm gives the arguments after `--`, is `playwright test`.
+const playwright = script =>
+  /^playwright test(?:\s|$)/u.test(
+    script
+      .trim()
+      .split(/\s*&&\s*/u)
+      .at(-1) ?? '',
+  )
 const npm = process.env.npm_execpath
 if (!npm) throw new Error('Run workspace tasks through npm run build, test or typecheck')
 // Workspace entries are literal directories or a single trailing `/*` level.
@@ -53,7 +65,11 @@ function run(name) {
   }
   if (manifest.scripts?.[task] && !except.has(manifest.directory)) {
     try {
-      execFileSync(process.execPath, [npm, 'run', task, '--workspace', name], {cwd: root, stdio: 'inherit'})
+      const projects =
+        task === 'test:browser' && browsers.length && playwright(manifest.scripts[task])
+          ? ['--', ...browsers.map(browser => `--project=${browser}*`)]
+          : []
+      execFileSync(process.execPath, [npm, 'run', task, '--workspace', name, ...projects], {cwd: root, stdio: 'inherit'})
     } catch (error) {
       if (!keepGoing) throw error
       failed.push(name)

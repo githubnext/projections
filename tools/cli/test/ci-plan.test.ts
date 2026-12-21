@@ -11,6 +11,7 @@ import {ruleProblems, sliceProblems} from '../src/lib/ci-rules-check.ts'
 import {FULL, loadCiRules, reach, type CiRules} from '../src/lib/ci-rules.ts'
 import {CiRules as Schema} from '../src/lib/ci-rules.schema.ts'
 import {CiPlanCases, type CiPlanCase} from '../src/lib/ci-plan-cases.schema.ts'
+import {readText} from '../src/lib/repo.ts'
 import {firstGroups, isRecord, parseJson, present, recordOf, shape} from '../src/lib/guards.ts'
 
 // The plan is checked against this repository's own graph and rules, which it exists to read.
@@ -21,10 +22,16 @@ const suites = facts.browserSuites.map(suite => suite.path)
 const names = (jobs: {name: string}[]) => jobs.map(job => job.name)
 
 const everything = ciPlan(facts, rules, {paths: [], event: 'schedule'})
+// The working tree's files, which `contains` reads; with no earlier version, a lockfile still runs everything.
+const contents = {before: () => undefined, after: (path: string) => readText(root, path)}
 
 function check(plan: CiPlan, expect: CiPlanCase['expect'], label: string) {
   if (expect.full !== undefined) assert.equal(plan.full.length > 0, expect.full, `${label}: full (${plan.full.join('; ')})`)
   if (expect.docsOnly !== undefined) assert.equal(plan.docsOnly, expect.docsOnly, `${label}: docsOnly`)
+  if (expect.mode !== undefined) assert.equal(plan.mode, expect.mode, `${label}: mode`)
+  if (expect.platforms !== undefined) {
+    assert.equal(plan.platforms.length > 0, expect.platforms, `${label}: platforms (${plan.platforms.join('; ')})`)
+  }
   for (const [job, value] of Object.entries(expect.jobs ?? {})) assert.deepEqual(plan.jobs[job], value, `${label}: ${job}`)
   const products = plan.jobs['public-product']
   for (const os of expect.productIncludes ?? []) assert.ok(Array.isArray(products) && products.includes(os), `${label}: ${os}`)
@@ -71,7 +78,8 @@ for (const item of cases) {
     for (const events of item.events ?? ['pull_request']) {
       for (const paths of changes) {
         const label = `${paths.join(', ') || 'no files'} (${events})`
-        check(ciPlan(facts, rules, {paths, event: events, labels: item.labels ?? []}), item.expect, label)
+        const draft = item.draft ?? false
+        check(ciPlan(facts, rules, {paths, event: events, labels: item.labels ?? [], draft, contents}), item.expect, label)
       }
     }
   })
@@ -112,7 +120,8 @@ test("a job's nextest slices are exactly 1/n to n/n of one n, so no slice's test
   const product = broken.jobs['public-product']
   assert.ok(product && 'matrix' in product)
   product.matrix = product.matrix.filter(entry => entry.with.partition !== 'slice:2/2')
-  assert.equal(ruleProblems(broken, suites).length, 1)
+  const slices = (problems: string[]) => problems.filter(problem => problem.includes('slices'))
+  assert.equal(slices(ruleProblems(broken, suites)).length, 1)
   // Slices chosen under different conditions aren't one set: a pull request could run one without the other.
   const split = structuredClone<CiRules>(rules)
   const splitProduct = split.jobs['public-product']
@@ -120,7 +129,7 @@ test("a job's nextest slices are exactly 1/n to n/n of one n, so no slice's test
   const second = splitProduct.matrix.find(entry => entry.with.partition === 'slice:2/2')
   assert.ok(second)
   second.when = 'never'
-  assert.equal(ruleProblems(split, suites).length, 2)
+  assert.equal(slices(ruleProblems(split, suites)).length, 2)
 })
 
 test('the workflow gates each job on the rules decision of the same name', () => {
@@ -129,15 +138,16 @@ test('the workflow gates each job on the rules decision of the same name', () =>
   const mapped = new Set(
     [...workflow.matchAll(/^ {6}([\w-]+): \$\{\{ steps\.plan\.outputs\.([\w-]+) \}\}$/gmu)].filter(m => m[1] === m[2]).map(m => m[1] ?? ''),
   )
-  const outputs = [...Object.keys(rules.jobs), 'browser', 'browser-macos']
+  // Besides the jobs' decisions, the plan's mode, which ci-ok reads.
+  const outputs = [...Object.keys(rules.jobs), 'browser', 'browser-macos', 'mode']
   assert.deepEqual([...gated].toSorted(), outputs.toSorted())
   assert.deepEqual([...mapped].toSorted(), outputs.toSorted())
   for (const job of Object.keys(rules.jobs)) assert.match(workflow, new RegExp(`^  ${job}:$`, 'm'), job)
 })
 
 test("public-product's output is the workflow's matrix.include: each chosen entry's name, runner and part", () => {
-  const include = (paths: string[], event = 'pull_request') =>
-    JSON.parse(present(planOutputs(ciPlan(facts, rules, {paths, event}))['public-product'], 'The public-product output')) as unknown
+  const include = (paths: string[], event = 'pull_request', labels: string[] = []) =>
+    JSON.parse(present(planOutputs(ciPlan(facts, rules, {paths, event, labels}))['public-product'], 'The public-product output')) as unknown
   const linux = [
     {name: 'ubuntu-latest, checks', os: 'ubuntu-latest', part: 'checks'},
     {name: 'ubuntu-latest, Node', os: 'ubuntu-latest', part: 'node'},
@@ -150,7 +160,8 @@ test("public-product's output is the workflow's matrix.include: each chosen entr
   ]
   assert.deepEqual(include(['README.md']), [])
   assert.deepEqual(include(['packages/renderers/database/src/styles.css']), linux)
-  assert.deepEqual(include(['packages/engine/src/lib.rs']), [...linux, ...macos])
+  assert.deepEqual(include(['packages/engine/src/lib.rs']), linux)
+  assert.deepEqual(include(['packages/engine/src/lib.rs'], 'pull_request', ['ci:platforms']), [...linux, ...macos])
   assert.deepEqual(include([], 'schedule'), [...linux, ...macos])
   // A job's decision is a string GitHub Actions compares with 'true'.
   assert.equal(planOutputs(ciPlan(facts, rules, {paths: ['README.md']})).docs, 'true')
@@ -202,7 +213,8 @@ test('a full run says why, and a run following the change gives each job its rea
   const labelled = ciPlan(facts, rules, {paths: ['README.md'], labels: ['ci:full']})
   assert.deepEqual(labelled.full, ['the ci:full label'])
   assert.deepEqual(labelled.why.verus, [FULL])
-  const plan = ciPlan(facts, rules, {paths: ['packages/engine/src/lib.rs']})
+  const plan = ciPlan(facts, rules, {paths: ['packages/engine/src/lib.rs'], labels: ['ci:platforms']})
+  assert.deepEqual(plan.platforms, ['the ci:platforms label'])
   assert.deepEqual(plan.why.windows, [rules.conditions.rust?.description])
   // A predicate on files or units, with no condition to name: the job's own description.
   assert.deepEqual(plan.why['mutants-diff'], [rules.jobs['mutants-diff']?.description])
@@ -286,4 +298,15 @@ test("a job the workflow shards is one check per shard, and a job limited to som
   )
   assert.equal(ciPlan(facts, rules, {paths: [], event: 'push'}).jobs['mutants-diff'], false)
   assert.equal(ciPlan(facts, rules, {paths: ['README.md'], labels: ['ci:full']}).jobs['mutants-diff'], true)
+})
+
+test('OS-conditional code runs the platforms only where the change touches it', () => {
+  const code = (middle: string) => ['#[cfg(windows)]', 'fn job_object() {}', ...Array.from({length: 20}, () => '// …'), middle].join('\n')
+  const plan = (before: string | undefined, after: string, diff?: string) =>
+    ciPlan(facts, rules, {paths: ['packages/cli/src/doctor.rs'], contents: {before: () => before, after: () => after, diff: () => diff}})
+  // An edit twenty lines from the cfg leaves it out; an edit beside it, a new file, or Git's hunk naming it don't.
+  assert.deepEqual(plan(code('fn a() {}'), code('fn b() {}')).platforms, [])
+  assert.ok(plan(code('fn a() {}').replace('job_object', 'job'), code('fn a() {}')).platforms.length > 0)
+  assert.ok(plan(undefined, code('fn a() {}')).platforms.length > 0)
+  assert.ok(plan(code('fn a() {}'), code('fn b() {}'), '@@ -1,3 +1,3 @@\n #[cfg(windows)]').platforms.length > 0)
 })

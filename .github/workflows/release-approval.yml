@@ -63,6 +63,31 @@ jobs:
             "$scratch/policies.json" > /dev/null \
             || fail "Only $TAGS tags may deploy to the $ENVIRONMENT environment, but its deployment policies are $(jq -c '[.branch_policies[]? | {name, type}]' "$scratch/policies.json")."
           echo "$ENVIRONMENT requires a reviewer, and only $TAGS tags may deploy to it."
+      # A release is tagged only from a commit whose own full CI run passed (decisions 0027 and 0050): the nightly run, a
+      # manual run, or the push of the release's version bump, which changes the root Cargo.toml. A push's smoke set or
+      # a pull request's plan doesn't count. The run's `ci-plan` artifact says whether it ran everything; its `ci-ok`,
+      # the required check, whether it passed.
+      - name: Require a full Projections run that passed on the release's commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&status=completed&per_page=100" \
+            --jq '.workflow_runs[] | select(.event != "pull_request") | .id')
+          for run in $runs; do
+            ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | select(.name == "ci-ok") | .conclusion')
+            [ "$ok" = success ] || continue
+            scratch=$(mktemp -d)
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name ci-plan --dir "$scratch" || continue
+            if jq -e '.plan.full | length > 0' "$scratch/ci-plan.json" > /dev/null; then
+              echo "Run $run ran everything on $SHA, and its ci-ok passed."
+              exit 0
+            fi
+          done
+          echo "::error title=No full CI run passed on the release's commit::$SHA has no Projections run that ran everything and passed. Run it on the release's tag (gh workflow run ci.yml --ref $GITHUB_REF_NAME), and once it passes re-run this job (docs/maintainers/releasing.md). Nothing was published."
+          exit 1
   # dist (0.34.0) marks each checksum line binary and leaves a blank line after the last, which `shasum --check` reports
   # as improperly formatted: each archive's .sha256, in its build's artifact, and sha256.sum, in the global one.
   local-checksums:

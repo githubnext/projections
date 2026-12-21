@@ -2,6 +2,7 @@
 // reached each workspace and crate, and each `when` traced to the predicates that held or didn't. `tools ci explain`
 // prints it; it reads the same plan and execution list CI's `changes` job does.
 import type {RepoFacts} from './ci-facts.ts'
+import {selects} from './ci-modes.ts'
 import {executions, type CiPlan, type Execution} from './ci-plan.ts'
 import {changes, holds, resolveGroups, type CiRules, type Context, type When} from './ci-rules.ts'
 import {changedPathsShown, fewItems} from '../constants.ts'
@@ -13,6 +14,9 @@ export interface Trace {
 }
 
 export interface Explanation {
+  mode: CiPlan['mode']
+  /** Why macOS, Windows and WebKit run; empty when they don't. */
+  platforms: string[]
   full: string[]
   files: {path: string; class: string; rule: string}[]
   touched: string[]
@@ -44,7 +48,7 @@ const changedFacts: Record<'coverage' | 'mutants', string> = {
   mutants: 'changes a file a cargo-mutants configuration examines',
 }
 
-export function planContext(plan: CiPlan, rules: CiRules, facts: RepoFacts): Context {
+export function planContext(plan: CiPlan, rules: CiRules, facts: RepoFacts, read: Context['read'] = () => undefined): Context {
   return {
     rules,
     groups: resolveGroups(rules, facts),
@@ -54,6 +58,8 @@ export function planContext(plan: CiPlan, rules: CiRules, facts: RepoFacts): Con
     coverageWatch: facts.coverageWatch,
     touched: new Set(plan.changed),
     reached: new Map([...plan.changed.map(unit => [unit, unit] as const), ...Object.entries(plan.dependants)]),
+    codePaths: plan.files.filter(file => file.class === 'code').map(file => file.path),
+    read,
   }
 }
 
@@ -77,6 +83,10 @@ export function trace(when: When, context: Context, plan: CiPlan): Trace {
     const hits = context.paths.filter(path => changes(when.changes, context, path))
     return leaf(hits.length ? `${what}: ${few(hits)}` : what)
   }
+  if ('contains' in when) {
+    const hits = context.codePaths.filter(path => holds({contains: when.contains}, {...context, codePaths: [path]}))
+    return leaf(hits.length ? `contains platform-conditional code: ${few(hits)}` : `a changed file contains ${few(when.contains, 2)}`)
+  }
   const name = 'touches' in when ? when.touches : when.reaches
   const members = [...(context.groups.get(name) ?? [])]
   if ('touches' in when) {
@@ -93,14 +103,28 @@ export function traceLines(item: Trace, depth = 0): string[] {
   return [`${'  '.repeat(depth)}${item.holds ? '✓' : '✗'} ${item.text}`, ...item.children.flatMap(child => traceLines(child, depth + 1))]
 }
 
-export function explain(plan: CiPlan, rules: CiRules, facts: RepoFacts): Explanation {
-  const context = planContext(plan, rules, facts)
+/** Why the plan's mode or the platforms decide a job or entry whatever its `when`; undefined when its `when` does. */
+function decided(plan: CiPlan, rules: CiRules, job: string, entry?: string): string[] | undefined {
+  const selected = (selection: Record<string, true | string[]>) => selects(selection, job, entry)
+  if (plan.mode === 'draft' && !rules.draft.jobs.includes(job)) return [`✗ a draft runs only ${rules.draft.jobs.join(', ')}`]
+  if (plan.mode !== 'draft' && rules.draft.only.includes(job)) return ['✗ drafts alone run it']
+  if (plan.mode === 'smoke') {
+    return selected(rules.smoke.jobs) ? [`✓ ${rules.smoke.description}`] : [`✗ the smoke set leaves it out`]
+  }
+  if (!plan.platforms.length && selected(rules.platforms.jobs)) {
+    return [`✗ macOS, Windows and WebKit don't run: ${rules.platforms.description}`]
+  }
+  return undefined
+}
+
+export function explain(plan: CiPlan, rules: CiRules, facts: RepoFacts, read?: Context['read']): Explanation {
+  const context = planContext(plan, rules, facts, read)
   const full = plan.full.length ? [`Everything runs: ${plan.full.join('; ')}`] : undefined
   // A job limited to other events never runs for this one, full run or not, whatever its `when`.
-  const traced = (job: string, when: When) => {
+  const traced = (job: string, when: When, entry?: string) => {
     const events = rules.jobs[job]?.events
     if (events && !events.includes(plan.event)) return [`✗ runs for ${events.join(', ')} only, not ${plan.event}`]
-    return full ?? traceLines(trace(when, context, plan))
+    return decided(plan, rules, job, entry) ?? full ?? traceLines(trace(when, context, plan))
   }
   const jobs = Object.entries(rules.jobs).flatMap(([job, definition]) =>
     'when' in definition
@@ -108,7 +132,7 @@ export function explain(plan: CiPlan, rules: CiRules, facts: RepoFacts): Explana
       : definition.matrix.map(entry => ({
           check: `${job} (${entry.name})`,
           runs: matrixRuns(plan.jobs[job], entry.name),
-          why: traced(job, entry.when),
+          why: traced(job, entry.when, entry.name),
         })),
   )
   const suites = facts.browserSuites.map(({path, uses}) => {
@@ -130,6 +154,8 @@ export function explain(plan: CiPlan, rules: CiRules, facts: RepoFacts): Explana
     return {suite: path, runs, why}
   })
   return {
+    mode: plan.mode,
+    platforms: plan.platforms,
     full: plan.full,
     files: plan.files.map(({path, class: fileClass, rule}) => ({path, class: fileClass, rule})),
     touched: plan.changed,

@@ -14,9 +14,13 @@ export interface ChangeSince {
   contents: Contents
 }
 
-/** A file's contents at `commit` (before) and in the working tree (after). */
+/** Git's diff output, or undefined when it failed or found no change. */
+export const hunks = (output: string | undefined) => (output === '' ? undefined : output)
+
+/** A file's contents at `commit` (before) and in the working tree (after), and its change as Git's hunks. */
 export function contentsSince(root: string, commit: string): Contents {
   return {
+    diff: path => hunks(git(root, ['diff', '-U3', '--no-color', commit, '--', path])),
     before: path => git(root, ['show', `${commit}:${path}`]),
     after: path => {
       try {

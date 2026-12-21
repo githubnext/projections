@@ -110,17 +110,18 @@ Rust, native tool and Docker suites); on macOS, `macos-latest, Rust 1/2` and
 `macos-latest, Node` (everything else). `windows` runs the Rust suites in two
 nextest slices too. `windows-integration` runs as two parallel jobs too:
 `browser` (the browser suites and the Action) and `VS Code`. This table
-describes what pushes to `main` and the nightly run cover; pull requests run
-only the jobs their changes reach
-([what CI runs](../../CONTRIBUTING.md#what-ci-runs)). Browser suites run in full
-and sharded on Linux. On Windows, we run the full CLI browser suite (which
-exercises the CLI server and process handling) plus one renderer suite as a
-smoke test — renderers behave identically across OSes, so running all of them on
-Windows would burn CI time without adding coverage. Any platform-specific skip
-or `ignore` states its reason; for instance, Rust tests that spawn `/bin/sh`
-extractors or mock `gh`/Git scripts are ignored on Windows, where
-`tests/windows.rs` covers Job Object supervision, output bounds, export, and
-validation instead.
+describes what the nightly run and every full run cover; pull requests run only
+the jobs their changes reach, on Linux and in Chromium unless the change is
+platform-dependent or has the `ci:platforms` label, and a push to `main` runs a
+Linux smoke set ([what CI runs](../../CONTRIBUTING.md#what-ci-runs)). Browser
+suites run in full and sharded on Linux. On Windows, we run the full CLI browser
+suite (which exercises the CLI server and process handling) plus one renderer
+suite as a smoke test — renderers behave identically across OSes, so running all
+of them on Windows would burn CI time without adding coverage. Any
+platform-specific skip or `ignore` states its reason; for instance, Rust tests
+that spawn `/bin/sh` extractors or mock `gh`/Git scripts are ignored on Windows,
+where `tests/windows.rs` covers Job Object supervision, output bounds, export,
+and validation instead.
 
 On Windows, extractors receive the machine-wide locations `dotnet` and NuGet
 read from the environment (`ProgramFiles`, `ProgramData` and the like) and empty

@@ -6,8 +6,9 @@
 //
 //   node tools/scripts/ci-plan.mjs                     what a pull request from this branch runs (since origin/main)
 //   node tools/scripts/ci-plan.mjs --base REF          files changed since the merge base with REF
-//   node tools/scripts/ci-plan.mjs --event push        a run for that GitHub Actions event (the rules' full.events)
-//   node tools/scripts/ci-plan.mjs --labels a,b        a pull request with those labels (the rules' full.labels)
+//   node tools/scripts/ci-plan.mjs --event push        a run for that GitHub Actions event (full.events, smoke.events)
+//   node tools/scripts/ci-plan.mjs --labels a,b        a pull request with those labels (full.labels, platforms.labels)
+//   node tools/scripts/ci-plan.mjs --draft             a draft pull request: its cheap jobs alone (the rules' draft)
 //   node tools/scripts/ci-plan.mjs --plan FILE         also write the plan and its checks as JSON
 //
 // `npm run tools -- ci explain` says why the plan runs or skips each job.
@@ -28,6 +29,7 @@ const {values} = parseArgs({
     base: {type: 'string', default: 'origin/main'},
     event: {type: 'string', default: 'pull_request'},
     labels: {type: 'string', default: ''},
+    draft: {type: 'boolean', default: false},
     plan: {type: 'string'},
   },
 })
@@ -36,12 +38,12 @@ const {values} = parseArgs({
 const {commit, paths, contents} = changeSince(root, values.base)
 const labels = values.labels.split(',').filter(Boolean)
 const rules = loadCiRules(root)
-const plan = ciPlan(repoFacts(root), rules, {paths, event: values.event, labels, contents})
+const plan = ciPlan(repoFacts(root), rules, {paths, event: values.event, labels, contents, draft: values.draft})
 // The plan, with the checks it runs, for the workflow's artifact: what a run decided and why, after the fact.
 if (values.plan) {
   writeFileSync(
     values.plan,
-    `${JSON.stringify({base: commit, event: values.event, labels, plan, checks: executions(plan, rules)}, null, 2)}\n`,
+    `${JSON.stringify({base: commit, event: values.event, labels, draft: values.draft, plan, checks: executions(plan, rules)}, null, 2)}\n`,
   )
 }
 
@@ -55,10 +57,20 @@ const files = plan.full.length
   : plan.files.length <= 40
     ? plan.files.map(file => `- \`${file.path}\`: ${file.class}. ${file.rule}`)
     : Object.entries(Object.groupBy(plan.files, file => file.class)).map(([name, items]) => `- ${items.length} ${name}`)
+const modes = {
+  draft: `A draft pull request: its cheap jobs alone (${list(rules.draft.jobs)}). Marking it ready for review runs its plan.`,
+  smoke: `The smoke set: ${rules.smoke.description}.`,
+  change: plan.full.length ? `Everything runs: ${plan.full.join('; ')}.` : `${plan.files.length} changed files, by .github/ci-rules.json.`,
+}
+const platforms = plan.platforms.length
+  ? `macOS, Windows and WebKit run: ${plan.platforms.join('; ')}.`
+  : "macOS, Windows and WebKit don't run (the nightly run does; the ci:platforms label runs them here), and the browser suites run in Chromium alone."
 const summary = [
   '## What CI runs',
   '',
-  plan.full.length ? `Everything runs: ${plan.full.join('; ')}.` : `${plan.files.length} changed files, by .github/ci-rules.json.`,
+  modes[plan.mode],
+  '',
+  platforms,
   '',
   ...files,
   '',

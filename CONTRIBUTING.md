@@ -185,6 +185,11 @@ outputs from a cache populated on pushes to `main`.
 - **macOS** runs the Rust suites in two nextest slices and everything else in a
   third job, and also runs the renderers in WebKit.
 
+Windows, macOS and WebKit run nightly and in every full run, and on a pull
+request only when its change is platform-dependent or it has the `ci:platforms`
+label ([what CI runs](#what-ci-runs)); other pull requests run on Linux, with
+the browser suites in Chromium.
+
 Tests that can't run on a given platform are skipped or ignored with an explicit
 reason, and the release workflow runs `npm run test:binary` on every platform.
 See [platform coverage](docs/maintainers/runner-coverage.md#platform-coverage)
@@ -198,80 +203,49 @@ intentional exception in `.portability.yaml` with its justification.
 
 #### What CI runs
 
+What runs where
+([decision 0050](.decisions/0050-ci-scope-linux-chromium-on-pull-requests.md)):
+
+| Run                                                                    | What runs                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Draft pull request                                                     | The cheap checks alone: `quick` (`tools check --fast` and the changelog check, no build), `docs` for documentation alone, `actions-lock` for a workflow change, and `dollarlint`, `release-fragments` and `dependency-review` |
+| Pull request, ready for review                                         | The jobs its change reaches, on Linux, with the browser suites in Chromium                                                                                                                                                    |
+| …with platform-dependent code or `ci:platforms`                        | Those jobs on macOS and Windows too, and the browser suites in WebKit too                                                                                                                                                     |
+| …with `ci:full`, or changing CI itself, a toolchain or a root manifest | Everything, on every platform                                                                                                                                                                                                 |
+| Push to `main`                                                         | The smoke set, on Linux: `public-product`'s Linux jobs, `advisories`, `actions-lock`, and the CLI's and minimal example's browser suites in Chromium; documentation alone runs `docs`                                         |
+| Push that changes the root `Cargo.toml` (a release's version bump)     | Everything, on every platform: the release commit's own full run                                                                                                                                                              |
+| Nightly and manual runs                                                | Everything, on every platform                                                                                                                                                                                                 |
+
+A break that shows only on macOS, Windows or WebKit is caught by the nightly
+run, and `main` may be red until it's fixed, as it may between releases
+([decision 0027](.decisions/0027-no-merge-queue.md)).
+
 Pull requests run only the jobs their changes reach, as
-[`.github/ci-rules.json`](.github/ci-rules.json) decides. Every rule carries a
-description, and its schema is generated from
-`tools/cli/src/lib/ci-rules.schema.ts` (`node tools/scripts/ci-schemas.mjs`).
-The first job, `changes`, applies the rules (`tools/scripts/ci-plan.mjs`) and
-summarises each file's class, the units it touches and reaches, and each job
-with the rules that ran it.
-
-The planner evaluates in this order:
-
-1. **Each changed file gets one class**, and nothing else happens to it. The
-   first rule in `files` whose paths match it gives the class. A `docs` file
-   that a crate reads by path, or a generator reads or writes, is `checks`
-   instead (the Linux checks run every crate's tests and generator's check). A
-   file no rule matches is `code` when a workspace or crate contains it or
-   anything reads it, and `full` otherwise. The classes:
-   - `full`: run everything.
-   - `docs`: documentation; a change of only docs files runs the `docs` job
-     alone.
-   - `checks`: the Linux checks alone.
-   - `code`: touches the workspace or crate containing the file and those that
-     read it by path (`include_str!`, `CARGO_MANIFEST_DIR`, a renderer's
-     `scenarios.json`); with neither, the Linux checks alone.
-   - `lockfile` (`package-lock.json`, `Cargo.lock`): `code` for the workspaces
-     and crates whose resolved dependencies changed compared with the merge
-     base, and `full` when the root's own tooling changed.
-2. **A full run runs every job** but those limited to other `events`: pushes to
-   `main`, nightly, manual runs, the `ci:full` label and any `full` file.
-3. **Touched and reached units.** The `code` files give the touched workspaces
-   and crates. Those, and everything depending on one that contains or builds in
-   a changed file, are reached. A crate whose tests alone read a file is touched
-   (its own suites run), but its dependants aren't reached through it.
-4. **Each job's `when`** is evaluated against the changed paths and the touched
-   and reached units. `{"changes": globs}` looks at paths whatever their class:
-   `action.yml` is `code` and also selects the jobs whose `changes` name it, and
-   `Cargo.lock` is a lockfile and also a Rust change.
-5. **Browser suites.** Each suite runs when the change reaches it or a workspace
-   its `test:browser` script builds, or when its own `when` holds. Suites with
-   `shards` run in their own jobs; the rest share `browser (rest)`. The renderer
-   harness's `narrow` leaves the other renderers' tests out when only some
-   renderers changed.
-
-A `when` is `"always"`, `"never"` (full runs only), `"docsOnly"`,
-`{"if": condition}`, `{"changes": globs}` (or
-`{"changes": {"facts": "mutants" | "coverage"}}`, files a mutants or coverage
-config in `.cargo` names), `{"touches": group}`, `{"reaches": group}`,
-`{"any": [...]}` or `{"not": ...}`. `groups` name sets of workspaces and crates
-by glob, `@group`, `{"kind": "crate"}` or a fact the repository states elsewhere
-(`{"facts": "coverage"}`, the crates `.cargo/coverage.json` measures).
-`conditions` name the predicates jobs share, such as `rust` and `platform`.
-
-The graph comes from code: `ci-facts.ts` reads the graph `tools affected` does,
-plus edges no manifest declares: files read by path, what a workspace's `build`
-script compiles, and renderers under the harness's `testDir`.
-
-`npm run tools -- ci explain [files]` explains a plan: each file's class and
-rule, how each unit was reached, and each job and suite with its `when` traced.
-The `changes` job uploads the plan as the `ci-plan` artifact, and
-[what CI runs for what](docs/maintainers/ci-plan.md) lists each case's plan. On
-`main`, `ci-miss` reports each failed job the merged pull request's plan skipped
-that passed on the parent commit: a likely gap in the rules. It only reports.
+[`.github/ci-rules.json`](.github/ci-rules.json) decides. The first job,
+`changes`, applies the rules (`tools/scripts/ci-plan.mjs`) and summarises each
+file's class, the units it touches and reaches, and each job with the rules that
+ran it. [How the CI planner decides](docs/maintainers/ci-rules.md) explains the
+rules, and [what CI runs for what](docs/maintainers/ci-plan.md) lists examples;
+`npm run tools -- ci explain [files]` explains any change.
 
 To change what runs, edit the rules, run `npm run tools -- ci replay` (how
 recent pull requests' plans change, in runner-minutes), and add a case to
 `tools/cli/test/ci-plan.cases.json`; `tools test tools/cli` checks the rules,
 the workflow's gating and every case. A rules change runs everything.
 
-To run everything on a pull request, add the `ci:full` label, then push or
+To run everything on a pull request, add the `ci:full` label; for macOS, Windows
+and WebKit on top of what the change reaches, `ci:platforms`. Then push or
 re-run the workflow so the plan sees it (**Run workflow** runs everything too).
+Marking a draft ready for review runs its plan.
 
 `ci-ok`, the single required check, passes when `changes` succeeds and every
 other job passes or is skipped by the plan; `dollarlint` and `release-fragments`
-run on every change. Pull requests merge into `main` directly, with no merge
-queue, once their checks pass, and `main` then runs everything.
+run on every change. A draft's `ci-ok` passes on its cheap checks, and fails if
+the pull request was marked ready while it ran, so it never stands for a ready
+pull request: the run that marking it ready starts decides. Pull requests merge
+into `main` directly, with no merge queue, once their checks pass, and `main`
+then runs the smoke set. A release is tagged only from a commit whose own full
+run passed ([releasing](docs/maintainers/releasing.md#cutting-a-release)).
 
 ### Schemas for data files
 

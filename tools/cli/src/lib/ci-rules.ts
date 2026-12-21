@@ -91,6 +91,13 @@ export interface Context {
   touched: ReadonlySet<string>
   /** Those, and everything depending on one that contains or builds in a changed file: each with its witness. */
   reached: ReadonlyMap<string, string>
+  /** The changed files whose class is code (a lockfile's included), which `contains` reads. */
+  codePaths: readonly string[]
+  /**
+   * The part of a changed file the change touched (ci-files.ts's changedPart): Git's hunks, or its first to last changed
+   * line; the whole file when it's new or deleted; undefined when neither version is known.
+   */
+  read: (path: string) => string | undefined
 }
 
 function group(context: Context, name: string): Set<string> {
@@ -119,6 +126,13 @@ export function holds(when: When, context: Context): boolean {
   }
   if ('changes' in when) {
     return context.paths.some(path => changes(when.changes, context, path))
+  }
+  if ('contains' in when) {
+    const patterns = when.contains.map(pattern => new RegExp(pattern, 'mu'))
+    return context.codePaths.some(path => {
+      const text = context.read(path)
+      return text !== undefined && patterns.some(pattern => pattern.test(text))
+    })
   }
   if ('touches' in when) return [...group(context, when.touches)].some(unit => context.touched.has(unit))
   return [...group(context, when.reaches)].some(unit => context.reached.has(unit))

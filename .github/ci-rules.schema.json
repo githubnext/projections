@@ -5,6 +5,9 @@
   "required": [
     "description",
     "full",
+    "smoke",
+    "platforms",
+    "draft",
     "files",
     "groups",
     "conditions",
@@ -51,6 +54,178 @@
         }
       },
       "additionalProperties": false
+    },
+    "smoke": {
+      "type": "object",
+      "required": [
+        "description",
+        "events",
+        "full",
+        "jobs",
+        "suites"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the rule does and why. The run summary prints it as the reason a job runs."
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "description": "GitHub Actions events that run the smoke set"
+        },
+        "full": {
+          "type": "object",
+          "required": [
+            "description",
+            "when"
+          ],
+          "properties": {
+            "description": {
+              "type": "string",
+              "minLength": 1,
+              "description": "What the rule does and why. The run summary prints it as the reason a job runs."
+            },
+            "when": {
+              "$ref": "#/$defs/When"
+            }
+          },
+          "additionalProperties": false,
+          "description": "When it holds for the event's change (the pushed commit's), everything runs instead"
+        },
+        "jobs": {
+          "type": "object",
+          "patternProperties": {
+            "^[a-z][a-z0-9-]*$": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1
+                }
+              ]
+            }
+          },
+          "description": "Jobs by ID: `true` for a job, or the names of a matrix job's entries"
+        },
+        "suites": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "description": "Browser suites the smoke set runs, in Chromium, together in `browser (rest)`"
+        }
+      },
+      "additionalProperties": false,
+      "description": "The smoke set: for its events, these jobs and suites run whatever their `when` says, on Linux, and nothing else does; a change of documentation alone runs what a pull request's would"
+    },
+    "platforms": {
+      "type": "object",
+      "required": [
+        "description",
+        "labels",
+        "when",
+        "jobs",
+        "projects"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the rule does and why. The run summary prints it as the reason a job runs."
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Pull request labels that run the platforms"
+        },
+        "when": {
+          "$ref": "#/$defs/When"
+        },
+        "jobs": {
+          "type": "object",
+          "patternProperties": {
+            "^[a-z][a-z0-9-]*$": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "const": true
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "minItems": 1
+                }
+              ]
+            }
+          },
+          "description": "Jobs by ID: `true` for a job, or the names of a matrix job's entries"
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Browser projects that run only with the platforms: WebKit. Without them every other suite runs in Chromium alone"
+        }
+      },
+      "additionalProperties": false,
+      "description": "macOS, Windows and WebKit: the jobs and entries listed, browser-macos and the WebKit projects run only in a full run, with one of `labels`, or when `when` holds; then each still needs its own `when`"
+    },
+    "draft": {
+      "type": "object",
+      "required": [
+        "description",
+        "jobs",
+        "only"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the rule does and why. The run summary prints it as the reason a job runs."
+        },
+        "jobs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "minItems": 1,
+          "description": "The jobs a draft pull request runs, each when its own `when` holds"
+        },
+        "only": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "description": "Of those, the jobs that run for drafts alone, in no other plan"
+        }
+      },
+      "additionalProperties": false,
+      "description": "A draft pull request without a `full` label runs only its cheap jobs; marking it ready for review runs its plan"
     },
     "files": {
       "type": "array",
@@ -430,6 +605,11 @@
                   ],
                   "description": "Jobs to shard the suite across: a number, or a number per Playwright project"
                 },
+                "chromiumShards": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Shards when the suite runs in Chromium alone (a plan without `platforms`), instead of `shards`: each shard builds for about 14 minutes, so fewer projects need fewer"
+                },
                 "macos": {
                   "type": "object",
                   "patternProperties": {
@@ -597,6 +777,24 @@
           },
           "additionalProperties": false,
           "description": "A workspace or crate in the group is reached: touched, or depending on one that contains or builds in a changed file (a crate whose tests alone read a file is touched, but its dependants are not reached through it)"
+        },
+        {
+          "type": "object",
+          "required": [
+            "contains"
+          ],
+          "properties": {
+            "contains": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false,
+          "description": "The part of a changed code file the change touched (Git's hunks, three lines of context around each; a new or deleted file whole) matches one of these regular expressions"
         },
         {
           "type": "object",

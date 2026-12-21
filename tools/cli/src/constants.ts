@@ -207,6 +207,9 @@ export const memorySampleProcesses = 4
 /** Kernel and WebKit lines a failed browser job prints of each kind; the artifact keeps them all. */
 export const browserDeathLinesShown = 20
 
+/** Lines kept around a changed file's changed region, as `git diff` shows them (ci-files.ts's changedRegion). */
+export const regionContext = 3
+
 /**
  * Runner-minutes per check: medians of the last 8 full runs on main and of pull request runs (narrowed harness jobs,
  * docs), and `browser (rest)` as its setup and build plus each suite it runs. Measured 2026-11-21; public-product and
@@ -236,6 +239,9 @@ export const ciPrices = {
     coverage: 1.3,
     'renderer-coverage': rendererCoverageMinutes,
     'actions-lock': 0.2,
+    // A draft's cheap checks (2026-12-21, estimated): the install, then `tools check --fast`, whose cargo check of a
+    // changed crate builds its dependencies' metadata from cold.
+    quick: 8,
     // Checks a replayed base may still have: public-product on Linux and windows-integration before #183 split them.
     'public-product (ubuntu-latest)': 36.8,
     'windows-integration': 32.8,
@@ -253,6 +259,16 @@ export const ciPrices = {
     'packages/host/inspector': 18,
     // The timed checks alone: the job's build, and about three minutes of tests.
     performance: 13,
+  } as Record<string, number>,
+  /**
+   * A browser job by suite in Chromium alone (a plan without the platforms), at the suite's chromiumShards: its 14
+   * minutes of build, then its Chromium projects' share of the tests, estimated from the jobs above and main's run of
+   * 2026-12-21 (host/core's four projects, two of them Chromium; the Storybook's four, three; the Inspector's four, two).
+   */
+  chromium: {
+    'packages/host/core': 20,
+    'tools/storybook': 17,
+    'packages/host/inspector': 18,
   } as Record<string, number>,
   /**
    * A shard of the renderer harness's whole suite, by project: its build, then its share of the project's tests, which
@@ -285,6 +301,14 @@ export const ciPrices = {
       'packages/engine/js': 0.7,
       'examples/renderers/minimal': 0.25,
       'packages/comparators/runtime/js': 0.05,
+    } as Record<string, number>,
+    // In Chromium alone: the suites' Chromium projects (the CLI's WebKit project is one spec; half of vscode-ui's).
+    chromium: {
+      'packages/host/vscode-ui': 4.1,
+      'packages/cli': 3,
+      'packages/engine/js': 0.35,
+      'examples/renderers/minimal': 0.25,
+      'packages/comparators/runtime/js': 0.03,
     } as Record<string, number>,
   },
 }

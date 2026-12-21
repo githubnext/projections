@@ -16,6 +16,9 @@ pub(crate) use reylo::group as reylo_group;
 pub(crate) use reylo::project as reylo_project;
 use std::cmp::Ordering;
 
+/// Atlas's sum, among its migrations: the file that names [`Layout::Atlas`].
+pub(crate) const ATLAS_SUM: &str = "atlas.sum";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Layout {
     /// Flyway: `V<version>__<name>.sql` by version, then `R__<name>.sql` by name; a `B<version>__` baseline starts
@@ -104,7 +107,7 @@ impl Layout {
             let first = text.lines().map(str::trim).find(|line| !line.is_empty()).unwrap_or_default();
             first.to_ascii_lowercase().replace(' ', "").starts_with("--liquibaseformattedsql")
         });
-        let recorded = named(&|name| name == "atlas.sum")
+        let recorded = named(&|name| name == ATLAS_SUM)
             .then_some(Layout::Atlas)
             .or_else(|| reylo::project(files.iter().map(|(path, _)| path.as_str())).then_some(Layout::Reylo));
         if let Some(layout) = recorded {

@@ -1,7 +1,7 @@
 //! Reylo Migrate's order: its migrations as `reylo migrate` runs them, in the order the `reylo.lock` beside their
 //! directory lists them.
 
-use super::{Layout, Migration, Ordered, file_name};
+use super::{ATLAS_SUM, Layout, Migration, Ordered, file_name};
 use crate::constants::{REYLO_LOCK_VERSION, REYLO_TIMESTAMP_DIGITS};
 use anyhow::{Result, bail};
 use projections_extractor_sdk::parse_yaml;
@@ -22,18 +22,20 @@ pub(crate) fn group(mut files: Vec<String>, beside: Option<String>) -> Vec<Strin
     files
 }
 
-/// Groups of migrations merged as they run: a Reylo directory with a lock of its own (the layout `chosen`, or detected
-/// without one) apart, with any other directory its lock orders, as each lock orders only its own directory's
-/// migrations; the rest as one group. Each keeps the order its files were named in, each file once.
+/// Groups of migrations merged as they run, in the order they were named: a Reylo directory with a lock of its own (the
+/// layout `chosen`, or detected without one, after Atlas's sum as detection has it) apart, as each lock orders only its
+/// own directory's migrations; the groups next to each other with the same lock, or none, as one. Each lists a file
+/// once, in the order it was named.
 pub(crate) fn by_lock(groups: Vec<Vec<String>>, chosen: Option<Layout>) -> Vec<Vec<String>> {
-    let reylo = |group: &[String]| chosen.map_or_else(|| project(group.iter().map(String::as_str)), |l| l == Layout::Reylo);
+    let detected = |group: &[String]| !group.iter().any(|path| file_name(path) == ATLAS_SUM) && project(group.iter().map(String::as_str));
+    let reylo = |group: &[String]| chosen.map_or_else(|| detected(group), |l| l == Layout::Reylo);
     let lock = |group: &[String]| group.iter().find(|path| file_name(path) == REYLO_LOCK).cloned();
     let mut merged: Vec<(Option<String>, Vec<String>)> = Vec::new();
     for group in groups {
         let key = reylo(&group).then(|| lock(&group)).flatten();
-        match merged.iter_mut().find(|(other, _)| *other == key) {
-            Some((_, files)) => files.extend(group),
-            None => merged.push((key, group)),
+        match merged.last_mut() {
+            Some((last, files)) if *last == key => files.extend(group),
+            _ => merged.push((key, group)),
         }
     }
     merged

@@ -1,7 +1,7 @@
 //! Files: the SQL a revision's schema is in, found and put in the order it runs. Schema files (`schema.sql`, or those
 //! `inputs.schema` names) come first, then each migration directory's migrations as its [`Layout`] runs them.
 
-use crate::layout::{REYLO_LOCK, reylo_by_lock, reylo_group, reylo_project};
+use crate::layout::{ATLAS_SUM, REYLO_LOCK, reylo_by_lock, reylo_group, reylo_project};
 use crate::{Database, Dialect, Layout};
 use anyhow::{Result, bail, ensure};
 use projections_extractor_sdk::{Context, Diagnostic, glob, parse_json, parse_yaml, strings, text};
@@ -74,7 +74,7 @@ const SCHEMA_FILE: &str = "schema.sql";
 
 /// The files a tool keeps among its migrations or beside them, which name its layout: Atlas's sum and Reylo's lock.
 /// Detection finds them by name; only the lock is read, and only to order a Reylo directory.
-const RECORDS: [&str; 2] = ["atlas.sum", REYLO_LOCK];
+const RECORDS: [&str; 2] = [ATLAS_SUM, REYLO_LOCK];
 
 /// An SSDT database project's file: its directory holds one `.sql` file per table, view and other object.
 const SQLPROJ: &str = ".sqlproj";

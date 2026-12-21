@@ -713,6 +713,45 @@ fn what_sqlc_names_runs_in_its_order_apart_only_from_reylo_directories_with_lock
     assert_eq!(flyway["metadata"]["layout"], "flyway");
     assert_eq!(columns(&flyway, "users"), ["id", "email"]);
     assert_eq!(flyway["metadata"]["notes"], json!([]));
+    // Atlas's sum names its directory's layout before a lock beside it does, as detection has it.
+    let (atlas, _) = extract(
+        &[
+            (
+                "sqlc.yaml",
+                "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: [\"db/migrations\", \"common\"]\n",
+            ),
+            ("db/reylo.lock", "version: 1\nmigrations: []\n"),
+            ("db/migrations/atlas.sum", "h1:abc=\n"),
+            (
+                "db/migrations/20240102000000_email.sql",
+                "ALTER TABLE users ADD COLUMN email text;\n",
+            ),
+            ("common/20240101000000_users.sql", "CREATE TABLE users (id int PRIMARY KEY);\n"),
+        ],
+        json!({}),
+    );
+    assert_eq!(atlas["metadata"]["layout"], "atlas");
+    assert_eq!(columns(&atlas, "users"), ["id", "email"]);
+    // What sqlc names before and after a Reylo directory runs before and after it.
+    let (around, _) = extract(
+        &[
+            (
+                "sqlc.yaml",
+                "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: [\"common/000_base.sql\", \"reylo/migrations\", \"common/99999999999999_email.sql\"]\n",
+            ),
+            ("common/000_base.sql", "CREATE TABLE base (id int PRIMARY KEY);\n"),
+            (
+                "reylo/reylo.lock",
+                "version: 1\nmigrations:\n  - name: init.sql\n    checksum: 8f2a61c0\n",
+            ),
+            ("reylo/migrations/init.sql", "CREATE TABLE users (id int PRIMARY KEY);\n"),
+            ("common/99999999999999_email.sql", "ALTER TABLE users ADD COLUMN email text;\n"),
+        ],
+        json!({}),
+    );
+    assert_eq!(columns(&around, "users"), ["id", "email"]);
+    assert!(entities(&around).contains_key("table:base"));
+    assert_eq!(around["metadata"]["notes"], json!([]));
 }
 
 #[test]

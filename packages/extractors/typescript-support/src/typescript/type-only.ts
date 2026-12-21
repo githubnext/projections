@@ -53,19 +53,13 @@ function allTypeOnly(declarations: readonly ts.Declaration[], check: (declaratio
 
 /** Whether a local import declaration reaches its target only through a type-only import or re-export. */
 function isTypeOnlyImport(checker: ts.TypeChecker, declaration: ts.Declaration, state: WalkState): WalkResult {
-  if (ts.isImportSpecifier(declaration)) {
+  if (ts.isImportSpecifier(declaration) || ts.isImportClause(declaration)) {
     if (ts.isTypeOnlyImportDeclaration(declaration)) return TYPE_ONLY_MATCH
-    const importDeclaration = declaration.parent.parent.parent
+    const importDeclaration = ts.isImportSpecifier(declaration) ? declaration.parent.parent.parent : declaration.parent
     const targetModule = checker.getSymbolAtLocation(importDeclaration.moduleSpecifier)
     if (!targetModule) return RUNTIME
-    const exportedName = (declaration.propertyName ?? declaration.name).text
+    const exportedName = ts.isImportSpecifier(declaration) ? (declaration.propertyName ?? declaration.name).text : 'default'
     return isTypeOnlyExportWalk(checker, targetModule, exportedName, state)
-  }
-  if (ts.isImportClause(declaration)) {
-    if (ts.isTypeOnlyImportDeclaration(declaration)) return TYPE_ONLY_MATCH
-    const targetModule = checker.getSymbolAtLocation(declaration.parent.moduleSpecifier)
-    if (!targetModule) return RUNTIME
-    return isTypeOnlyExportWalk(checker, targetModule, 'default', state)
   }
   if (ts.isNamespaceImport(declaration) && ts.isTypeOnlyImportDeclaration(declaration)) return TYPE_ONLY_MATCH
   return RUNTIME

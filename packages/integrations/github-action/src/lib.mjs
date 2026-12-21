@@ -482,10 +482,19 @@ export function predatesPlainPrArtifact(result) {
 }
 
 /**
- * Whether a CLI run refused an option a newer CLI takes, `--theme light,dark`, `--apng` or `--no-pr-artifact-art`,
- * before doing anything.
+ * Whether a CLI run refused `--renderer-bundle`, as a CLI from before custom renderers in pull requests does; the
+ * built-in renderer draws in its place (see the compare command's `show`).
  */
-export const refusedOption = result => predatesBothThemes(result) || predatesAnimation(result) || predatesPlainPrArtifact(result)
+export function predatesRendererBundle(result) {
+  return result.status === 2 && /unexpected argument '--renderer-bundle'/u.test(String(result.stderr ?? ''))
+}
+
+/**
+ * Whether a CLI run refused an option a newer CLI takes, `--theme light,dark`, `--apng`, `--no-pr-artifact-art` or
+ * `--renderer-bundle`, before doing anything.
+ */
+export const refusedOption = result =>
+  predatesBothThemes(result) || predatesAnimation(result) || predatesPlainPrArtifact(result) || predatesRendererBundle(result)
 
 /** Whether a CLI run refused `--theme light,dark`, as a CLI from before it does (see `drawThemes`). */
 export function predatesBothThemes(result) {

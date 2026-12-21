@@ -226,8 +226,10 @@ mod tests {
             let project = tempfile::tempdir().unwrap();
             std::fs::write(
                 project.path().join("extract.mjs"),
+                // Its stderr doesn't end its last line, which the fallback's notice still starts a line after.
                 "import * as sdk from '@githubnext/projections-sdk/extractor'\n\
-                 process.stdout.write(sdk.pinned ?? typeof sdk.result)\n",
+                 process.stdout.write(sdk.pinned ?? typeof sdk.result)\n\
+                 process.stderr.write('progress')\n",
             )
             .unwrap();
             let (stdout, stderr) = run_node(&node, register, project.path()).unwrap();
@@ -258,7 +260,7 @@ mod tests {
     #[test]
     fn the_runner_finds_the_line_the_fallback_writes() {
         let module = String::from_utf8_lossy(FILES.iter().find(|(name, _)| *name == "fallback.mjs").unwrap().1);
-        assert!(module.contains(&format!("'{FALLBACK}\\n'")), "{module}");
+        assert!(module.contains(&format!("'\\n{FALLBACK}\\n'")), "{module}");
         let warning = fallback_warning(&format!("noise\r\n{FALLBACK}\r\n")).unwrap();
         assert_eq!(warning.message, &FALLBACK["warning: ".len()..]);
         assert!(fallback_warning("warning: something else\n").is_none());

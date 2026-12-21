@@ -291,6 +291,51 @@ fn a_computed_all_is_reported_and_the_naming_rule_applies() {
 }
 
 #[test]
+fn a_change_to_all_the_extractor_doesnt_read_makes_it_unknown() {
+    let declared = "def a():\n    pass\n\ndef b():\n    pass\n\ndef _c():\n    pass\n\n__all__ = ['a', 'b', '_c']\n";
+    let read = |change: &str| {
+        let root = scratch();
+        fs::write(root.join(PYPROJECT), "[project]\nname = \"mut\"\n").unwrap();
+        fs::write(root.join("mut.py"), format!("{declared}{change}\n")).unwrap();
+        let cx = context(&root, json!({}));
+        let extraction = testing::extract(&cx, collect).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+        let names = ids(&extraction).into_iter().map(str::to_owned).collect::<Vec<_>>();
+        (names, cx.warnings())
+    };
+    let changes = [
+        ("__all__.remove('b')", 11),
+        ("__all__.pop()", 11),
+        ("__all__.clear()", 11),
+        ("__all__.insert(0, 'b')", 11),
+        ("__all__.sort()", 11),
+        ("_removed = __all__.pop()", 11),
+        ("del __all__[1]", 11),
+        ("del __all__[1:]", 11),
+        ("del __all__", 11),
+        ("__all__ *= 2", 11),
+        ("__all__[0] = 'b'", 11),
+        ("if True:\n    __all__.remove('b')", 12),
+    ];
+    for (change, line) in changes {
+        let (names, warnings) = read(change);
+        // `_c` is only public while `__all__` is read; the naming rule leaves it out.
+        assert_eq!(names, ["python:mut", "python:mut.a", "python:mut.b"], "{change}");
+        assert_eq!(warnings.len(), 1, "{change}: {warnings:?}");
+        assert_eq!(
+            warnings[0].message,
+            "`__all__` is computed, so it can't be read without running the module; its public names follow the naming rule instead",
+            "{change}"
+        );
+        assert_eq!((warnings[0].path.as_deref(), warnings[0].line), (Some("mut.py"), Some(line)), "{change}");
+    }
+    // Reading `__all__` without changing it leaves it read.
+    let (names, warnings) = read("first = __all__.index('a')");
+    assert_eq!(names, ["python:mut", "python:mut._c", "python:mut.a", "python:mut.b"]);
+    assert!(warnings.is_empty(), "{warnings:?}");
+}
+
+#[test]
 fn an_interpreter_inside_the_repository_is_refused() {
     assert!(!requires_trust(&json!({"python": ".venv/bin/python"})));
     let root = scratch();

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ast
 
-from python_api_rules import MAX_RESOLUTION_DEPTH, ParseFailure, TEST_PACKAGES, is_private, string_list
+from python_api_rules import LIST_READERS, MAX_RESOLUTION_DEPTH, ParseFailure, TEST_PACKAGES, is_private, string_list
 
 
 # Modules and their bindings ---------------------------------------------------------------------------------------
@@ -132,6 +132,8 @@ def collect(module, statements, fallback=False):
                     "import", source=source, attribute=alias.name, redundant=alias.asname == alias.name, line=statement.lineno
                 )
                 module.bind(name, binding, fallback)
+        elif isinstance(statement, ast.Delete):
+            read_all(module, statement)
         if isinstance(statement, (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Expr)):
             read_all(module, statement)
 
@@ -195,6 +197,35 @@ def read_all(module, statement):
             unknown(call)
         else:
             module.all_parts = (module.all_parts or []) + read
+    elif changes_all(statement):
+        # Removals included, nothing it changes this way is modelled: only running the module would tell.
+        unknown(statement)
+
+
+def changes_all(statement):
+    """Whether `statement` changes `__all__` in a way `read_all` doesn't read: a method that changes the list
+    (`.remove`, `.pop`, `.insert`), `del` of it or of its items, an item or slice assigned, an operator other than
+    `+=`, or an assignment that unpacks into it."""
+
+    def is_all(node):
+        return isinstance(node, ast.Name) and node.id == "__all__"
+
+    def written(node):
+        return isinstance(getattr(node, "ctx", None), (ast.Store, ast.Del)) and (
+            is_all(node) or (isinstance(node, ast.Subscript) and is_all(node.value))
+        )
+
+    if isinstance(statement, ast.AnnAssign) and statement.value is None:
+        return False  # an annotation alone (`__all__: list[str]`) binds nothing
+    if any(written(node) for node in ast.walk(statement)):
+        return True
+    return any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and is_all(node.func.value)
+        and node.func.attr not in LIST_READERS
+        for node in ast.walk(statement)
+    )
 
 
 # The package ------------------------------------------------------------------------------------------------------

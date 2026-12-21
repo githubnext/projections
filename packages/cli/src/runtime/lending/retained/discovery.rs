@@ -59,11 +59,8 @@ pub(super) fn ignored(
             let entry = entry.with_context(unreadable)?;
             let name = entry.file_name();
             if modules(&directory, &name, &entry.path()) {
-                // Another repository checked out there (whatever holds a `.git`) isn't packages a run left.
-                // Only a real directory: a link there is removed itself, never its target.
-                let real = entry.file_type().is_ok_and(|kind| kind.is_dir());
-                let nested = real && fs::symlink_metadata(entry.path().join(".git")).is_ok();
-                if !holds_tracked && !nested {
+                // One that is another repository's checkout is stale too: removing it refuses, and settling fails.
+                if !holds_tracked {
                     let slashed = super::super::slashed(&relative);
                     match kept(&slashed, &entry.path()) {
                         Some(lockfile) => keeping.push((super::super::slashed(&relative.join(&name)), lockfile)),

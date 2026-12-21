@@ -653,9 +653,6 @@ fn discovery_leaves_nested_repositories_and_tracked_directories_spelled_another_
         fs::create_dir_all(copy.path().join(nested).join("node_modules/dep")).unwrap();
     }
     fs::write(copy.path().join("vendor/sub/.git"), "gitdir: ../../.git/modules/sub").unwrap();
-    // A checkout that is itself an ignored directory's node_modules, with work of its own.
-    fs::create_dir_all(copy.path().join("dist/node_modules/.git")).unwrap();
-    fs::write(copy.path().join("dist/node_modules/work.js"), "").unwrap();
     // A link to a checkout is a link: it goes, and the checkout stays.
     let checkout = tempfile::tempdir().unwrap();
     fs::create_dir_all(checkout.path().join(".git")).unwrap();
@@ -674,7 +671,6 @@ fn discovery_leaves_nested_repositories_and_tracked_directories_spelled_another_
     retained::settle(copy.path(), &files, &records, |_, _| false).unwrap();
     assert!(copy.path().join("vendor/sub/node_modules/dep").is_dir());
     assert!(copy.path().join("tools/checkout/node_modules/dep").is_dir());
-    assert!(copy.path().join("dist/node_modules/work.js").is_file());
     assert!(fs::symlink_metadata(copy.path().join("gen/node_modules")).is_err());
     assert!(checkout.path().join("work.js").is_file());
     assert_eq!(copy.path().join("App/node_modules/vendor.js").is_file(), insensitive);
@@ -714,19 +710,21 @@ fn a_workspace_package_that_could_not_be_linked_still_counts_as_linked_source() 
     assert_eq!(lent.linked_source(|_| false), ["@scope/model → packages/model"]);
 }
 
-/// A stale `node_modules` holding another repository's checkout (a package cloned into place) isn't removed, its work
-/// with it: settling fails, as Node would still load it.
+/// A stale `node_modules` that is, or holds, another repository's checkout (a package cloned into place) isn't removed,
+/// its work with it: settling fails, as Node would still load it.
 #[test]
-fn a_checkout_inside_a_stale_node_modules_stops_its_removal() {
-    let copy = tempfile::tempdir().unwrap();
-    let slot = tempfile::tempdir().unwrap();
-    let records = crate::environment::Records::new(slot.path().to_path_buf());
-    let package = copy.path().join("dist/node_modules/dep");
-    fs::create_dir_all(package.join(".git")).unwrap();
-    fs::write(package.join("work.js"), "").unwrap();
-    let error = retained::settle(copy.path(), &["index.js".to_owned()], &records, |_, _| false)
-        .err()
-        .expect("removed a checkout");
-    assert!(format!("{error:#}").contains("another repository's checkout"), "{error:#}");
-    assert!(package.join("work.js").is_file());
+fn a_checkout_in_a_stale_node_modules_stops_its_removal() {
+    for checkout in ["dist/node_modules/dep", "dist/node_modules"] {
+        let copy = tempfile::tempdir().unwrap();
+        let slot = tempfile::tempdir().unwrap();
+        let records = crate::environment::Records::new(slot.path().to_path_buf());
+        let checkout = copy.path().join(checkout);
+        fs::create_dir_all(checkout.join(".git")).unwrap();
+        fs::write(checkout.join("work.js"), "").unwrap();
+        let error = retained::settle(copy.path(), &["index.js".to_owned()], &records, |_, _| false)
+            .err()
+            .expect("removed a checkout");
+        assert!(format!("{error:#}").contains("another repository's checkout"), "{error:#}");
+        assert!(checkout.join("work.js").is_file());
+    }
 }

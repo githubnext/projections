@@ -135,6 +135,8 @@ Three checks keep it this way:
   reaches.
 - **An offline job.** CI's `ubuntu-latest, Rust offline` job builds with the
   network, then runs the Rust suites in a fresh network namespace with only
-  loopback up. A test that reaches the network fails there unless it says so
-  with `#[ignore = "network"]`, and `npm run check:network` counts those against
-  the number it records, so the count only changes on purpose.
+  loopback up. A test that reaches the network fails there unless it says so:
+  with `#[ignore = "network"]` when it runs only on request, or by returning
+  early when `PROJECTIONS_TEST_WITHOUT_NETWORK` (which the offline job sets) is
+  set, so the other jobs still run it. `npm run check:network` counts those
+  against the number it records, so the count only changes on purpose.

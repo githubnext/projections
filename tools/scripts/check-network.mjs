@@ -15,15 +15,17 @@ export const rule = 'network/gated'
 export const markedRule = 'network/marked-tests'
 
 /**
- * How many Rust tests say they need the network (`#[ignore = "network"]`): the offline CI job runs every other with only
- * loopback (docs/runner/network.md#checking-it-in-ci). Recorded debt only steps down
- * (.decisions/0011-debt-only-steps-down.md): marking another test raises this in the same change, which review sees, and
- * a test that no longer needs it lowers it.
+ * How many Rust tests say they need the network: the offline CI job runs every other with only loopback
+ * (docs/runner/network.md#checking-it-in-ci). Recorded debt only steps down (.decisions/0011-debt-only-steps-down.md):
+ * marking another test raises this in the same change, which review sees, and a test that no longer needs it lowers it.
  */
-export const networkTests = 0
+export const networkTests = 1
 
-/** The marker a Rust test that needs the network carries. */
-const marker = /#\[ignore\s*=\s*"network"\]/gu
+/**
+ * The markers a Rust test that needs the network carries: `#[ignore = "network"]` when it runs only on request, or a
+ * check of `PROJECTIONS_TEST_WITHOUT_NETWORK` (which the offline job sets) when the other jobs still run it.
+ */
+const marker = /#\[ignore\s*=\s*"network"\]|"PROJECTIONS_TEST_WITHOUT_NETWORK"/gu
 
 /** How many tests `text` marks as needing the network. */
 export function marked(text) {
@@ -165,7 +167,7 @@ if (import.meta.main) {
   }
   if (count !== networkTests) {
     problems.push(
-      `${markedRule}: ${count} Rust tests are marked #[ignore = "network"], and tools/scripts/check-network.mjs records ${networkTests}: change networkTests to ${count} in the same change, so review sees it`,
+      `${markedRule}: ${count} Rust tests are marked as needing the network (#[ignore = "network"] or PROJECTIONS_TEST_WITHOUT_NETWORK), and tools/scripts/check-network.mjs records ${networkTests}: change networkTests to ${count} in the same change, so review sees it`,
     )
   }
   if (problems.length) throw new Error(`Network access outside the gate:\n${problems.join('\n')}`)

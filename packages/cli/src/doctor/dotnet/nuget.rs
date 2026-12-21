@@ -249,6 +249,11 @@ mod tests {
     /// on Windows only with the machine's locations and the user folders' stand-ins.
     #[test]
     fn nuget_works_in_the_extraction_environment() {
+        // With no network (CI's offline job, docs/runner/network.md#checking-it-in-ci), `dotnet` doesn't answer a first
+        // run's probe within its timeout.
+        if std::env::var_os("PROJECTIONS_TEST_WITHOUT_NETWORK").is_some() {
+            return;
+        }
         let Some(dotnet) = crate::runtime::which("dotnet") else { return };
         let scratch = tempfile::tempdir().unwrap();
         let base = crate::runtime::Runner::new(scratch.path().to_owned(), false)

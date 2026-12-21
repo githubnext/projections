@@ -60,4 +60,5 @@ test('the gate, test files and code outside the CLI are not read', () => {
 test('a test that needs the network is counted by its marker', () => {
   assert.equal(marked('#[test]\n#[ignore = "network"]\nfn a() {}\n#[ignore = "slow"]\nfn b() {}\n#[ignore="network"]\nfn c() {}'), 2)
   assert.equal(marked('#[ignore]\nfn d() {}'), 0)
+  assert.equal(marked('if std::env::var_os("PROJECTIONS_TEST_WITHOUT_NETWORK").is_some() {\n    return;\n}'), 1)
 })

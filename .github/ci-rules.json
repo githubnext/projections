@@ -242,7 +242,7 @@
         },
         {
           "name": "ubuntu-latest, Rust offline",
-          "description": "Rust sources and manifests: the Rust suites with only loopback, so a test that reaches the network fails unless it says so with #[ignore = \"network\"] (docs/runner/network.md#checking-it-in-ci)",
+          "description": "Rust sources and manifests: the Rust suites with only loopback, so a test that reaches the network fails unless it says so (docs/runner/network.md#checking-it-in-ci)",
           "when": {
             "changes": ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml"]
           },

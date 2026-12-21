@@ -248,7 +248,8 @@ Left out:
   Git command that reaches a remote, without the gate's permit, so a call site
   that slips past the check fails when it runs. Rust isn't something ESLint
   reads, which is why it is a script of its own. The same script's
-  `network/marked-tests` counts the Rust tests marked `#[ignore = "network"]`,
+  `network/marked-tests` counts the Rust tests marked as needing the network
+  (`#[ignore = "network"]`, or a check of `PROJECTIONS_TEST_WITHOUT_NETWORK`),
   which CI's offline job leaves out, against the number it records: marking
   another raises it in the same change
   ([network use](../runner/network.md#checking-it-in-ci)).

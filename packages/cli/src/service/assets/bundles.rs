@@ -127,11 +127,14 @@ async fn fixture_renderer(fixtures: &FixturesState, rest: &str) -> Result<Respon
     Ok(static_response(bytes, filename, RENDERER_CSP))
 }
 
-/// Inserts the check probe before `</head>`, or at the start without one.
+/// Inserts the check probe before the document's first script, so it sees every listener the renderer adds (the
+/// `still-controls` check), and before `</head>` where that comes first, so the head's `<meta charset>` stays at its
+/// start; at the start of a document with neither.
 pub(super) fn inject_probe(html: Vec<u8>, probe: &str) -> Vec<u8> {
-    let at = html
-        .windows(7)
-        .position(|window| window.eq_ignore_ascii_case(b"</head>"))
+    let at = [b"<script".as_slice(), b"</head>".as_slice()]
+        .into_iter()
+        .filter_map(|tag| html.windows(tag.len()).position(|window| window.eq_ignore_ascii_case(tag)))
+        .min()
         .unwrap_or(0);
     let mut result = Vec::with_capacity(html.len() + probe.len() + 17);
     result.extend_from_slice(&html[..at]);
@@ -140,4 +143,29 @@ pub(super) fn inject_probe(html: Vec<u8>, probe: &str) -> Vec<u8> {
     result.extend_from_slice(b"</script>");
     result.extend_from_slice(&html[at..]);
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::inject_probe;
+
+    fn injected(html: &str) -> String {
+        String::from_utf8(inject_probe(html.as_bytes().to_vec(), "probe()")).unwrap()
+    }
+
+    #[test]
+    fn the_probe_runs_before_the_renderers_first_script_and_after_the_heads_charset() {
+        assert_eq!(
+            injected(
+                r#"<html><head><meta charset="utf-8"><script>early()</script><script type="module" src="a.js"></script></head></html>"#
+            ),
+            r#"<html><head><meta charset="utf-8"><script>probe()</script><script>early()</script><script type="module" src="a.js"></script></head></html>"#,
+        );
+        // With no script in the head, at its end, before a body's scripts.
+        assert_eq!(
+            injected("<HEAD><title>t</title></HEAD><body><SCRIPT>late()</SCRIPT></body>"),
+            "<HEAD><title>t</title><script>probe()</script></HEAD><body><SCRIPT>late()</SCRIPT></body>",
+        );
+        assert_eq!(injected("<body>x</body>"), "<script>probe()</script><body>x</body>");
+    }
 }

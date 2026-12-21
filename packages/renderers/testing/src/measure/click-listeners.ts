@@ -121,11 +121,16 @@ function reactHandler(element: Element, name: 'onClick' | 'onClickCapture'): unk
  * Whether the element itself handles a click: a listener added to it (`watchClickListeners`), an `onclick` handler, a
  * React `onClick` (React listens at its root and calls the element's own handler), or Solid's or Svelte's delegated
  * `$$click` and `__click`. What React adds to the root it renders into (marked `_reactListening…`), its listeners and
- * an empty `onclick`, is its delegation, not a handler of the root's own.
+ * an empty `onclick`, is its delegation, not a handler of the root's own; and on an element React renders, its
+ * current props say whether it handles a click, not the empty `onclick` React leaves there.
  */
 export function listensForClicks(element: HTMLElement | SVGElement): boolean {
   const reactRoot = keyed(element, '_reactListening') !== undefined
-  if (!reactRoot && ((listeners.get(element)?.length ?? 0) > 0 || typeof element.onclick === 'function')) return true
+  if (!reactRoot && (listeners.get(element)?.length ?? 0) > 0) return true
+  // React sets an empty `onclick` on its root and on what it renders with `onClick`, and leaves it when the handler
+  // goes: there, its props say.
+  const reactOwned = reactRoot || keyed(element, '__reactProps$') !== undefined
+  if (!reactOwned && typeof element.onclick === 'function') return true
   if (typeof reactHandler(element, 'onClick') === 'function' || typeof reactHandler(element, 'onClickCapture') === 'function') return true
   return ['$$click', '__click'].some(key => typeof Reflect.get(element, key) === 'function')
 }

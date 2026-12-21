@@ -29,6 +29,7 @@ const document = `<!doctype html><html><body><div id="root"></div><script type="
     <div class="stopped">Stopped</div>
     <div class="readded">Readded</div>
     <div class="nulled">Nulled</div>
+    <div class="react-left">React left</div>
   \`
   const listen = selector => root.querySelector(selector).addEventListener('click', () => {})
   listen('.listened')
@@ -77,6 +78,9 @@ const document = `<!doctype html><html><body><div id="root"></div><script type="
   root.querySelector('.card').style.cursor = 'pointer'
   // React keeps an element's handlers in its props and calls them from the root it listens on.
   root.querySelector('.react')['__reactProps$test'] = {onClick: () => {}}
+  // The empty onclick React leaves when an element's onClick goes, which its props no longer have.
+  root.querySelector('.react-left')['__reactProps$test'] = {}
+  root.querySelector('.react-left').onclick = () => {}
   const channel = new MessageChannel()
   channel.port1.onmessage = ({data}) => {
     if (data.id === 1) window.found = data.result

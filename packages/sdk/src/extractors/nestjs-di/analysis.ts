@@ -2,7 +2,6 @@ import {
   classOrigins,
   linksOf,
   moduleKeys,
-  optionalString,
   registrationsOf,
   requireTrust,
   tokenIdentities,
@@ -19,61 +18,7 @@ import {
   type Wrapper,
 } from '@githubnext/projections-typescript-support/nestjs'
 import {inTurn} from '../turns.ts'
-
-/** Which registrations an extraction keeps: the application's (and the framework's it injects), or every one. */
-export type Include = 'application' | 'all'
-
-/** The definition's inputs that nestjs-di reads. */
-export interface Options {
-  /** The bootstrap file calling `NestFactory`; `src/main.ts`, or the one file that calls it, by default. */
-  readonly entry?: string | undefined
-  /** The root module as `<file>#<class>`, instead of the one the bootstrap file passes to `NestFactory`. */
-  readonly module?: string | undefined
-  /** The TypeScript configuration the sources compile with; the nearest to the root module by default. */
-  readonly tsconfig?: string | undefined
-  /** `application` (the default) or `all`. */
-  readonly include?: Include | undefined
-}
-
-/** The values `inputs.include` takes. */
-const INCLUDES: readonly string[] = ['application', 'all'] satisfies Include[]
-
-const isInclude = (value: string): value is Include => INCLUDES.includes(value)
-
-/**
- * The options a definition's inputs give, checked as the built-in checks them: `inputs.entry` only when no
- * `inputs.module` replaces it.
- */
-export function nestOptions(context: ExtractorContext): Options {
-  const include = optionalString(context, 'include') ?? 'application'
-  if (!isInclude(include)) throw new Error('inputs.include must be "application" or "all"')
-  const module = optionalString(context, 'module')
-  const entry = module === undefined ? optionalString(context, 'entry') : undefined
-  const tsconfig = optionalString(context, 'tsconfig')
-  return {
-    include,
-    ...(entry === undefined ? {} : {entry}),
-    ...(module === undefined ? {} : {module}),
-    ...(tsconfig === undefined ? {} : {tsconfig}),
-  }
-}
-
-/** The inputs `options` sets, by name. */
-const OPTION_INPUTS = ['entry', 'module', 'tsconfig', 'include'] as const
-
-/** `context` reading the inputs `options` names, which its definition's inputs otherwise give. */
-function configured(context: ExtractorContext, options: Options): ExtractorContext {
-  const given = context.input.projection.definition.inputs ?? {}
-  if (OPTION_INPUTS.every(name => given[name] === options[name])) return context
-  const inputs = {...given}
-  for (const name of OPTION_INPUTS) {
-    const value = options[name]
-    if (value === undefined) Reflect.deleteProperty(inputs, name)
-    else inputs[name] = value
-  }
-  const definition = {...context.input.projection.definition, inputs}
-  return {...context, input: {...context.input, projection: {...context.input.projection, definition}}}
-}
+import {checkOptions, options as optionsOf, withOptions, type Include, type Options} from './options.ts'
 
 /** What nestjs-di keeps of the container. */
 export interface Kept {
@@ -165,7 +110,8 @@ function analysisOf(container: Container, include: Include): Analysis {
 }
 
 /**
- * Load the application the options name (its code runs, so the run must be trusted), compose its container in NestJS
+ * Load the application the options name (by default, the definition's; options given are checked as their inputs are,
+ * after the trust loading needs and before anything is read). Its code runs, so the run must be trusted. Compose its container in NestJS
  * preview mode with the repository's own `@nestjs/core`, read it, and give `use` the analysis while the application is
  * still loaded: its sources compile as Node loads them, the working directory is the project's and what it prints goes
  * to stderr, so stages `use` runs (`run(analysis, pipeline)`) may call the application's code, such as a `forwardRef()`
@@ -178,9 +124,9 @@ export async function withAnalysis<T>(
 ): Promise<T> {
   // Loading runs the application's code, so an untrusted run stops before anything else, its inputs included.
   requireTrust(context)
-  const chosen = options ?? nestOptions(context)
+  const chosen = options === undefined ? optionsOf(context.input.projection.definition) : checkOptions(options)
   const include = chosen.include ?? 'application'
-  return inTurn(() => withContainer(configured(context, chosen), container => use(analysisOf(container, include))))
+  return inTurn(() => withContainer(withOptions(context, chosen), container => use(analysisOf(container, include))))
 }
 
 /**

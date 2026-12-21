@@ -1,5 +1,5 @@
 // nestjs-di's public library: the facts it reads from the container NestJS composes, the helpers that draw them, its
-// named stages and its default composition. The built-in is `defaults()` run over `analyze()`
+// named stages and its default composition. The built-in is `defaults(options)` run over `analyze()`
 // (packages/extractors/nestjs-di/src/nestjs.ts); an extension composes its own stages on top
 // (packages/extractors/nestjs-di/README.md#extending). The Node helper bundles this module too, so it imports nothing a
 // self-contained helper can't hold.
@@ -32,8 +32,10 @@ export type {
   Toolchain,
   Wrapper,
 } from '@githubnext/projections-typescript-support/nestjs'
-export {analyze, nestOptions, withAnalysis} from './analysis.ts'
-export type {Analysis, Include, Kept, Options} from './analysis.ts'
+export {analyze, withAnalysis} from './analysis.ts'
+export type {Analysis, Kept} from './analysis.ts'
+export {checkOptions, options, withOptions} from './options.ts'
+export type {Definition, Include, Options} from './options.ts'
 export {
   applicationModule,
   depend,
@@ -50,5 +52,5 @@ export {
   RESERVED,
 } from './registry.ts'
 export type {Implementation, Lifetime, LifetimeName, NestContext, RegistrationKind} from './registry.ts'
-export {defaults, extract, NESTJS_DI, run, SCHEMA, VOCABULARY} from './pipeline.ts'
+export {defaults, dependencies, extract, modules, NESTJS_DI, registrations, run, SCHEMA, VOCABULARY} from './pipeline.ts'
 export type {NestStage} from './pipeline.ts'

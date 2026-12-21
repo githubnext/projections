@@ -179,42 +179,100 @@ fn items(extraction: &Value) -> Vec<(String, Value)> {
         .collect()
 }
 
-#[test]
-fn reads_a_reylo_migrate_project_s_schema_sql_or_its_migrations_in_its_lock_s_order() {
-    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/journal/v2");
-    let collect_with = |inputs: Value| {
-        let definition = json!({"id": "schema", "extractor": "sql-schema", "inputs": inputs});
-        let cx = testing::context(&project, definition).with_files(repository_files(&project).unwrap());
-        testing::extract(&cx, collect).unwrap()
-    };
-    // The schema.sql beside its lock is the schema, though its migrations directory is the one directory.
-    let declared = collect_with(json!({}));
-    assert_eq!(declared["metadata"]["sources"], json!(["reylo/schema.sql"]));
-    assert_eq!(declared["metadata"]["layout"], Value::Null);
-    // Its migrations replay in the lock's order, which runs a migration merged second after the one before it, and
-    // reach the tables schema.sql declares.
-    let migrated = collect_with(json!({"migrations": "reylo/migrations"}));
-    assert_eq!(migrated["metadata"]["layout"], "reylo");
-    let order: Vec<&str> = migrated["metadata"]["migrations"]
+/// The extraction of the fixture `tests/fixtures/<name>` with `inputs`, or why it failed.
+fn fixture(name: &str, inputs: Value) -> anyhow::Result<Value> {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name);
+    let definition = json!({"id": "schema", "extractor": "sql-schema", "inputs": inputs});
+    let cx = testing::context(&project, definition).with_files(repository_files(&project).unwrap());
+    testing::extract(&cx, collect)
+}
+
+/// The file names of an extraction's migrations, in the order they ran.
+fn migration_order(extraction: &Value) -> Vec<&str> {
+    extraction["metadata"]["migrations"]
         .as_array()
         .unwrap()
         .iter()
         .map(|m| m["source"].as_str().unwrap().rsplit('/').next().unwrap())
-        .collect();
-    assert_eq!(
-        order,
-        [
-            "init.sql",
-            "20240305090000_entry_tags.sql",
-            "20240312150000_publications.sql",
-            "20240310120000_publication_slugs.sql"
-        ]
-    );
+        .collect()
+}
+
+/// The journal fixture's migrations in the order its lock lists them: a migration merged second runs after the one
+/// before it, whatever its timestamp.
+const JOURNAL_LOCK_ORDER: [&str; 4] = [
+    "init.sql",
+    "20240305090000_entry_tags.sql",
+    "20240312150000_publications.sql",
+    "20240310120000_publication_slugs.sql",
+];
+
+#[test]
+fn reads_a_reylo_migrate_project_s_schema_sql_or_its_migrations_in_its_lock_s_order() {
+    // The schema.sql beside its lock is the schema, though its migrations directory is the one directory.
+    let declared = fixture("journal/v2", json!({})).unwrap();
+    assert_eq!(declared["metadata"]["sources"], json!(["reylo/schema.sql"]));
+    assert_eq!(declared["metadata"]["layout"], Value::Null);
+    // Its migrations replay in the lock's order, which runs a migration merged second after the one before it, and
+    // reach the tables schema.sql declares.
+    let migrated = fixture("journal/v2", json!({"migrations": "reylo/migrations"})).unwrap();
+    assert_eq!(migrated["metadata"]["layout"], "reylo");
+    assert_eq!(migration_order(&migrated), JOURNAL_LOCK_ORDER);
     let mut from_schema = items(&declared);
     let mut from_migrations = items(&migrated);
     from_schema.sort_by(|a, b| a.0.cmp(&b.0));
     from_migrations.sort_by(|a, b| a.0.cmp(&b.0));
     assert_eq!(from_migrations, from_schema);
+}
+
+#[test]
+fn a_reylo_migrations_directory_sqlc_names_replays_in_the_order_of_the_lock_beside_it() {
+    let extraction = fixture("journal/sqlc", json!({})).unwrap();
+    assert_eq!(extraction["metadata"]["layout"], "reylo");
+    assert_eq!(migration_order(&extraction), JOURNAL_LOCK_ORDER);
+    // The slugs migration finds the publications table it alters, so the migrations reach the declared schema.
+    assert_eq!(extraction["metadata"]["notes"], json!([]));
+    let mut from_migrations = items(&extraction);
+    let mut from_schema = items(&fixture("journal/v2", json!({})).unwrap());
+    from_schema.sort_by(|a, b| a.0.cmp(&b.0));
+    from_migrations.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(from_migrations, from_schema);
+}
+
+#[test]
+fn only_the_reylo_lock_beside_the_migrations_directory_orders_it() {
+    // A reylo.lock left inside the migrations directory isn't Reylo's lock, as Reylo reads only the one beside it.
+    let extraction = fixture("journal/stray-lock", json!({})).unwrap();
+    assert_eq!(extraction["metadata"]["layout"], "reylo");
+    assert_eq!(migration_order(&extraction), JOURNAL_LOCK_ORDER);
+    assert_eq!(extraction["metadata"]["notes"], json!([]));
+}
+
+#[test]
+fn a_reylo_lock_s_problems_cite_its_entries_by_number_never_its_values() {
+    // A migration listed twice runs once, and its second entry is a duplicate, not a file the directory lacks.
+    let duplicate = fixture("journal/duplicate-entry", json!({})).unwrap();
+    assert_eq!(migration_order(&duplicate), ["init.sql", "20240305090000_entry_tags.sql"]);
+    assert_eq!(
+        duplicate["metadata"]["ignored"],
+        json!([{"source": "reylo/reylo.lock", "reason": "entry 3 of its migrations repeats entry 1"}])
+    );
+    // A lock it can't read fails, saying where without repeating what the file holds.
+    for (name, expected, value) in [
+        (
+            "journal/draft-version",
+            "reylo/reylo.lock is a lock of a version Projections doesn't read (it reads 1 to 2); set inputs.schema to read the schema file instead",
+            "draft",
+        ),
+        (
+            "journal/unnamed-entry",
+            "entry 2 of reylo/reylo.lock's migrations has no name",
+            "sample",
+        ),
+    ] {
+        let failure = format!("{:#}", fixture(name, json!({})).unwrap_err());
+        assert!(failure.contains(expected), "{name}: {failure}");
+        assert!(!failure.contains(value), "{name}: {failure}");
+    }
 }
 
 #[test]

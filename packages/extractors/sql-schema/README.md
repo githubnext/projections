@@ -63,6 +63,10 @@ to a database or runs the migration tool, so it needs no trust.
 A migration's lines outside the section that runs are read as blank, so every
 item's evidence points at its line in the file.
 
+A Reylo directory is ordered by the `reylo.lock` beside it, whether it is found,
+set with `migrations` or named by sqlc. As in Reylo, a `reylo.lock` inside the
+directory isn't read.
+
 ## Dialects
 
 sqlparser reads each file in one of five dialects: PostgreSQL, MySQL (and

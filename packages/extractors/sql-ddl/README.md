@@ -57,8 +57,9 @@ Each part is public and typed, and usable without the others:
   as its tool runs them (`order(files)`, which fails only on a Reylo lock it
   can't read), keeping only the SQL that runs with its line numbers;
   `Layout::detect(files)` chooses one. Reylo's order comes from `reylo.lock`
-  beside the directory (passed in `files` with it); `detect` picks Reylo from
-  that lock only when every SQL file is named as a Reylo migration.
+  beside the directory (passed in `files` with it; one inside the directory
+  isn't passed); `detect` picks Reylo from that lock only when every SQL file is
+  named as a Reylo migration.
 - **Apply**: `apply(schema, statement, source, dialect, rules)` makes one
   statement's change to a `Schema`: its `tables` (each `Table` with its
   `columns`, `constraints`, `data`, `settings` and `comments`), `foreign_keys`,

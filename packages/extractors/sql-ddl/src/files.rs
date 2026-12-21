@@ -1,7 +1,7 @@
 //! Files: the SQL a revision's schema is in, found and put in the order it runs. Schema files (`schema.sql`, or those
 //! `inputs.schema` names) come first, then each migration directory's migrations as its [`Layout`] runs them.
 
-use crate::layout::{REYLO_LOCK, reylo_project};
+use crate::layout::{REYLO_LOCK, reylo_group, reylo_project};
 use crate::{Database, Dialect, Layout};
 use anyhow::{Result, bail, ensure};
 use projections_extractor_sdk::{Context, Diagnostic, glob, parse_json, parse_yaml, strings, text};
@@ -175,9 +175,8 @@ fn beside(files: &[String], directory: &str, name: &str) -> Option<String> {
 
 /// A migration directory's files, with the Reylo lock beside it that orders them, when there is one.
 fn migration_group(files: &[String], directory: &str) -> Vec<String> {
-    let mut group: Vec<String> = in_directory(files, directory).into_iter().cloned().collect();
-    group.extend(beside(files, directory, REYLO_LOCK));
-    group
+    let found: Vec<String> = in_directory(files, directory).into_iter().cloned().collect();
+    reylo_group(found, beside(files, directory, REYLO_LOCK))
 }
 
 /// The migration directories among `files`: each named as [`MIGRATION_DIRECTORIES`] are, with SQL files directly in it,
@@ -348,16 +347,19 @@ impl Database<'_> {
             let (paths, dialect) = sqlc(cx, config)?;
             self.dialect = self.dialect.or(dialect);
             // sqlc reads what it names as one schema: its files, and its directories' files, which are migrations
-            // whose up sections it reads, as their layout orders them.
+            // whose up sections it reads, as their layout orders them (a Reylo directory by the lock beside it).
             let mut named = Vec::new();
             for path in paths {
                 match files.contains(&path) {
                     true => named.push(path),
-                    false if files.iter().any(|f| parent(f) == path) => named.extend(in_directory(files, &path).into_iter().cloned()),
+                    false if files.iter().any(|f| parent(f) == path) => named.extend(migration_group(files, &path)),
                     // A path sqlc names that the revision doesn't have yet.
                     false => cx.subject_found(&path, false),
                 }
             }
+            // Directories beside each other share the lock beside them, which is read once. Their layout orders them.
+            named.sort();
+            named.dedup();
             if !named.is_empty() {
                 groups.push(named);
             }

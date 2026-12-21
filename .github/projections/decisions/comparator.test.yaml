@@ -3,21 +3,19 @@
 # What comparator.yaml says about a change, as cases: `projections check -p decisions` runs them. The fixtures are the
 # extractions of three revisions of a small synthetic repository (fixtures/before, after and rewritten), which
 # extract.test.mjs keeps current: three records; a pull request that adds a record superseding another and reformats
-# files both govern; and a revision that rewrites an accepted record's Decision while moving it back to proposed,
+# files both govern, which changes no record or path; and a revision that rewrites an accepted record's Decision while moving it back to proposed,
 # deletes a record and moves another back to proposed.
 format: projections.comparator-tests
 version: 0
 
 cases:
-  - name: a new record superseding another, and an edit to the files they govern
+  - name: a new record superseding another; an edit to the files they govern changes nothing
     before: fixtures/before.json
     after: fixtures/after.json
     expect:
       changes:
         - {item: '0004', status: added, summary: '`0004` is a new decision, superseding `0002`.'}
         - {item: '0002', status: modified, summary: '`0002` is now superseded by `0004`.'}
-        - {item: 'path:src/**', status: modified, summary: 'Files under `src/**` changed; `0002`, `0004` govern them.'}
-        - {item: 'path:indent.txt', status: modified, summary: 'Files under `indent.txt` changed; `0002`, `0004` govern them.'}
 
   - name: an accepted record's Decision rewritten while it goes back to proposed, and a record deleted
     before: fixtures/before.json

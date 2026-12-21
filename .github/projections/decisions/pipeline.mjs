@@ -4,21 +4,19 @@
 //   decisions/records       an entity per record, of the kind it declares, by the ID it declares; a record whose ID
 //                           another record already took, or that declares none, by its file's name instead
 //                           (`0027-no-merge-queue`), so the rules can see both
-//   decisions/paths         an entity per path a record governs (`path:<glob>`), with how many of the revision's files
-//                           it matches and a digest of them
+//   decisions/paths         an entity per path a record governs (`path:<glob>`), with whether the revision has it or
+//                           a file it matches; never what those files hold, so editing them changes no record
 //   decisions/supersession  `supersedes`: a record → each existing record its `supersedes` names
 //   decisions/links         `links-to`: a record → each existing record its `links` or its body link to
 //   decisions/governance    `governs`: a record → each path its `paths` names
 //
 // The facts stay as the records write them, `superseded_by` and references to records that don't exist included:
 // rules.yaml judges them, and the comparator (comparator.yaml) says what a change to them means.
-import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import path from 'node:path'
 import {Context, Pipeline, extraction, stageNames} from '@githubnext/projections-sdk/extractor'
 import {
-  CONTENTS_DIGITS,
   GOVERNS,
   LINKS_TO,
   FILE_ID_PREFIX,
@@ -57,8 +55,6 @@ export function globPattern(glob) {
   }
   return new RegExp(`^${pattern}$`, 'u')
 }
-
-const sha256 = content => createHash('sha256').update(content).digest('hex')
 
 /**
  * Each record's entity ID, by its file: the ID it declares, unless an earlier record (by file name) took it; else its
@@ -127,24 +123,15 @@ function recordEntity(record, id, exists) {
 }
 
 /**
- * The paths the records govern: how many of the revision's `files` each matches, and `contents`, a digest of those
- * files' paths and contents (`contentOf(file)`), so a change to a governed file changes its path. A path without
- * wildcards is `literal`, naming one file or folder, and says whether the revision has it (`exists`).
+ * The paths the records govern. A path without wildcards is `literal`, naming one file or folder, and says whether the
+ * revision has it (`exists`); a glob says whether it `matches` any of the revision's `files`. Nothing about the files a
+ * path matches is kept beyond that, so editing them changes no path, and no record that governs one.
  */
-function pathEntities(records, files, contentOf, exists) {
-  const fileDigests = new Map()
-  const fileDigest = file => {
-    if (!fileDigests.has(file)) fileDigests.set(file, sha256(contentOf(file)))
-    return fileDigests.get(file)
-  }
+function pathEntities(records, files, exists) {
   const globs = [...new Set(records.flatMap(record => record.paths))].toSorted()
   return globs.map(glob => {
     const pattern = globPattern(glob)
     const literal = !/[*?]/u.test(glob)
-    const folder = `${glob.replace(/\/$/u, '')}/`
-    // A literal path names a file or a folder, and a folder governs everything in it.
-    const matched = files.filter(file => pattern.test(file) || (literal && file.startsWith(folder)))
-    const listing = matched.map(file => `${file}\0${fileDigest(file)}\n`).join('')
     return {
       id: `${PATH_ID_PREFIX}${glob}`,
       kind: PATH_KIND,
@@ -153,9 +140,7 @@ function pathEntities(records, files, contentOf, exists) {
       data: {
         glob,
         literal,
-        ...(literal ? {exists: exists(glob)} : {}),
-        files: matched.length,
-        ...(matched.length ? {contents: sha256(listing).slice(0, CONTENTS_DIGITS)} : {}),
+        ...(literal ? {exists: exists(glob)} : {matches: files.some(file => pattern.test(file))}),
       },
       evidence: records.filter(record => record.paths.includes(glob)).map(record => at(record.file)),
     }
@@ -185,8 +170,8 @@ export const recordsStage = {
 /** Each path a record governs. */
 export const pathsStage = {
   name: DECISIONS.PATHS,
-  run({analysis: {records, files, contentOf, exists}, graph}) {
-    for (const entity of pathEntities(records, files, contentOf, exists)) graph.entity(entity)
+  run({analysis: {records, files, exists}, graph}) {
+    for (const entity of pathEntities(records, files, exists)) graph.entity(entity)
   },
 }
 
@@ -211,15 +196,15 @@ export const governanceStage = relationshipStage(DECISIONS.GOVERNANCE, (record, 
 export const decisionsPipeline = new Pipeline([recordsStage, pathsStage, supersessionStage, linksStage, governanceStage])
 
 /**
- * The context the stages share, from the `records` (record.mjs, in file name order) and the revision's `files`,
- * reading a governed file's content with `contentOf`: its analysis holds them, each record's entity ID by its file
- * (`ids`), the set of those IDs (`recordIds`) and `exists(path)`, whether the revision has a file or folder.
+ * The context the stages share, from the `records` (record.mjs, in file name order) and the revision's `files`: its
+ * analysis holds them, each record's entity ID by its file (`ids`), the set of those IDs (`recordIds`) and
+ * `exists(path)`, whether the revision has a file or folder.
  */
-export function decisionsContext({records, files, contentOf}) {
+export function decisionsContext({records, files}) {
   const ids = entityIds(records)
   const listed = new Set(files)
   const exists = target => Boolean(target) && (listed.has(target) || files.some(file => file.startsWith(`${target}/`)))
-  return new Context({records, files, contentOf, ids, recordIds: new Set(ids.values()), exists}, [])
+  return new Context({records, files, ids, recordIds: new Set(ids.values()), exists}, [])
 }
 
 /** Whether a file is a decision record: a Markdown file directly in the records' directory, its README aside. */
@@ -238,7 +223,7 @@ export async function extract(request, pipeline = decisionsPipeline) {
   const files = request.files()
   const contentOf = file => readFileSync(path.join(request.root, file))
   const records = files.filter(isRecord).map(file => readRecord(file, contentOf(file).toString('utf8'), parseYaml))
-  const context = decisionsContext({records, files, contentOf})
+  const context = decisionsContext({records, files})
   await pipeline.run(context)
   return extraction({schema: SCHEMA, entities: context.graph.entities(), relationships: context.graph.relationships()})
 }

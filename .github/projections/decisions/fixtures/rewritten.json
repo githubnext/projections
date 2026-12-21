@@ -106,8 +106,7 @@
       "data": {
         "glob": "docs/**",
         "literal": false,
-        "files": 1,
-        "contents": "7b0839e61d88"
+        "matches": true
       },
       "evidence": [
         {
@@ -124,8 +123,7 @@
       "data": {
         "glob": "packages/engine/**",
         "literal": false,
-        "files": 1,
-        "contents": "6935acd8d1ea"
+        "matches": true
       },
       "evidence": [
         {

@@ -23,12 +23,6 @@ export const FILE_ID_PREFIX = 'file:'
 export const PATH_KIND = 'path'
 export const PATH_ID_PREFIX = 'path:'
 
-/**
- * Hex digits of a governed path's `contents`, the digest of the files it matches: enough that two revisions' files
- * never share one by chance, short enough to read as old → new in a comparison.
- */
-export const CONTENTS_DIGITS = 12
-
 /** The relationship kinds. */
 export const SUPERSEDES = 'supersedes'
 export const LINKS_TO = 'links-to'

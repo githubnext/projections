@@ -44,7 +44,7 @@ const byId = (a: Item, b: Item) => recordId(a).localeCompare(recordId(b), undefi
  * Each card holds the record's Decision text and all of its front matter. Diff mode draws every record of either
  * revision, an added, removed or changed one marked, its changed values old and new and its Decision a word diff;
  * side by side draws each revision's own. The Changes scope draws the records that changed and those that govern a
- * path whose files changed (`governing`), the path's change on its row, and folds the rest. Nothing is drawn between
+ * path that changed (`governing`), the path's change on its row, and folds the rest. Nothing is drawn between
  * cards: each names the records it supersedes, is superseded by and links to, in words.
  */
 export function View(props: RendererProps) {

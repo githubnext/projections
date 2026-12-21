@@ -215,8 +215,7 @@
       "data": {
         "glob": "docs/**",
         "literal": false,
-        "files": 1,
-        "contents": "7b0839e61d88"
+        "matches": true
       },
       "evidence": [
         {
@@ -233,9 +232,7 @@
       "data": {
         "glob": "indent.txt",
         "literal": true,
-        "exists": true,
-        "files": 1,
-        "contents": "c0dec17b8c24"
+        "exists": true
       },
       "evidence": [
         {
@@ -256,8 +253,7 @@
       "data": {
         "glob": "packages/engine/**",
         "literal": false,
-        "files": 1,
-        "contents": "6935acd8d1ea"
+        "matches": true
       },
       "evidence": [
         {
@@ -274,8 +270,7 @@
       "data": {
         "glob": "src/**",
         "literal": false,
-        "files": 1,
-        "contents": "0cf27065cc1d"
+        "matches": true
       },
       "evidence": [
         {

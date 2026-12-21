@@ -9,7 +9,7 @@ version: 0
 description: >-
   Says what each change to the decision records means: a new record and what it supersedes, a record superseded or
   accepted, an accepted record whose Decision changed (supersede it instead, unless only the wording changed), and a
-  change to the files a record governs, with the records that govern them.
+  path newly governed or no longer governed.
 
 functions:
   record:
@@ -74,8 +74,6 @@ functions:
         old == null: template('{glob} is newly governed, by {records}.',
           {'glob': prose.code(new.label), 'records': ids(governing(new.id))}),
         new == null: template('No record governs {glob} any more.', {'glob': prose.code(old.label)}),
-        old.data.?contents != new.data.?contents: template('Files under {glob} changed; {records} govern them.',
-          {'glob': prose.code(new.label), 'records': ids(governing(new.id))}),
       }, null)
 
 classify:

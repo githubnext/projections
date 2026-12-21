@@ -236,5 +236,5 @@ rules:
     enforcement: advisory
     must:
       select: globs
-      expression: item.data.files > 0
+      expression: item.data.?matches.orValue(false)
       message: prose.code(item.data.glob) + ' matches no file, so the records that govern it govern nothing there.'

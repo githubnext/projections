@@ -25,8 +25,6 @@ export const STATUS_WORDS: Record<string, string> = {
 
 /** The labels of a card's facts, in the order it lists them. */
 export const LABELS = {
-  status: 'Status',
-  date: 'Date',
   supersedes: 'Supersedes',
   supersededBy: 'Superseded by',
   links: 'Links',
@@ -34,8 +32,6 @@ export const LABELS = {
   keywords: 'Keywords',
   file: 'File',
   alternatives: 'Rejected alternatives',
-  contents: 'Contents',
-  files: 'Files',
 } as const
 
 /** The grid's accessible name. */
@@ -46,6 +42,12 @@ export const FOLD_WORDS = {noun: 'records', singular: 'record'}
 
 /** What a revision without records shows. */
 export const NO_RECORDS = 'This revision has no decision records.'
+
+/** A governed path's facts a modified path row shows, with their labels. */
+export const PATH_FIELDS: Record<string, string> = {exists: 'Exists', matches: 'Matches a file'}
+
+/** A yes-or-no fact's values in words. */
+export const YES_NO: Record<string, string> = {true: 'yes', false: 'no'}
 
 /** What a card says of a record whose Decision section has no text. */
 export const NO_DECISION = 'No Decision text.'

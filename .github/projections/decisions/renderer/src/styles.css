@@ -90,3 +90,15 @@
 .dc-grid .pk-card-grid > .dc-fold {
   grid-column: 1 / -1;
 }
+
+/* Facts stacked: each label small and muted above its value, the value at the card's full width. */
+.dc-body .pk-facts {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 0;
+}
+.dc-body .pk-fact > dt {
+  font-size: var(--projections-font-size-xs);
+}
+.dc-body .pk-fact:not(:last-child) > dd {
+  margin-bottom: var(--projections-space-2);
+}

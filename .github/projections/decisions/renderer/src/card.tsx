@@ -1,5 +1,5 @@
 import type {ReactNode} from 'react'
-import {fieldLines, type ChangeClassification, type ComparisonModel, type Entity} from '@githubnext/projections-sdk/kit'
+import {fieldLines, type ChangeClassification, type ComparisonModel} from '@githubnext/projections-sdk/kit'
 import {ownViewChange} from '@githubnext/projections-sdk/renderer'
 import {
   ChangeStatus,
@@ -15,7 +15,7 @@ import {
   useSelectControl,
   type ValueItem,
 } from '@githubnext/projections-sdk/kit/react'
-import {CODE_KEYWORD, DRAWN_FIELDS, KIND_WORDS, LABELS, NO_DECISION, STATUS_WORDS} from './constants.js'
+import {CODE_KEYWORD, DRAWN_FIELDS, KIND_WORDS, LABELS, NO_DECISION, PATH_FIELDS, STATUS_WORDS, YES_NO} from './constants.js'
 import {alternativeText, pathId, recordOf, same, type Alternative, type DecisionRecord} from './data.js'
 
 type Row = ComparisonModel['entities'][number]
@@ -79,11 +79,11 @@ const word = (words: Record<string, string>, value: string) => words[value] ?? v
 const keyword = (value: string): ReactNode => (CODE_KEYWORD.test(value) ? <Identifier>{value}</Identifier> : value)
 
 /**
- * One decision record as a card: its kind and ID over its title, its Decision text as prose, then all of its front
- * matter as facts: status, date, the records it supersedes, is superseded by and links to (each with its title), the
- * paths it governs, its keywords and file, then its rejected alternatives, each with its reason. In a comparison a
- * changed value shows its old and new value, a list the members it gained and lost, and the Decision a word diff; a
- * governed path whose files changed says so, though the record didn't change.
+ * One decision record as a card: its kind and ID over its title, its status and date in a line under it, its Decision
+ * text as prose, then the rest of its front matter as facts, each label above its value: the records it supersedes, is
+ * superseded by and links to (each with its title), the paths it governs, its keywords and file, then its rejected
+ * alternatives, each with its reason. In a comparison a changed value shows its old and new value, a list the members
+ * it gained and lost, and the Decision a word diff.
  */
 export function DecisionCard(props: CardProps) {
   const {row, changes, titles} = props
@@ -137,9 +137,19 @@ export function DecisionCard(props: CardProps) {
         return path.row && !path.presents && path.row.status !== 'unchanged' ? [path.row.id] : []
       })
     : []
+  const status = scalar('status', STATUS_WORDS)
+  const date = shown.date || was?.date ? scalar('date') : undefined
+  // Its short facts as one muted line under its title; a changed one still shows its old and new value.
+  const meta = (
+    <>
+      {status}
+      {date !== undefined && <> · {date}</>}
+    </>
+  )
   return (
     <EntityCard
       id={row.id}
+      subtitle={meta}
       aliases={aliases.length ? aliases : undefined}
       kind={kind}
       aside={<Identifier>{shown.id}</Identifier>}
@@ -160,8 +170,6 @@ export function DecisionCard(props: CardProps) {
           )}
         </p>
         <Facts>
-          <Fact label={LABELS.status}>{scalar('status', STATUS_WORDS)}</Fact>
-          {(shown.date || was?.date) && <Fact label={LABELS.date}>{scalar('date')}</Fact>}
           {list('supersedes', LABELS.supersedes, reference, {layout: 'stack'})}
           {list('supersededBy', LABELS.supersededBy, reference, {layout: 'stack'})}
           {list('links', LABELS.links, value => (titles.has(value) ? reference(value) : <Identifier>{value}</Identifier>), {
@@ -202,7 +210,7 @@ export function DecisionCard(props: CardProps) {
 /**
  * The paths a record governs, one row each. The card that presents a path carries its ID, so selecting the path
  * selects that row. A path whose entity changed states its change: newly governed, no longer governed, or (modified)
- * its files changed, with how their count and contents digest changed.
+ * whether it names a file or folder, or matches a file, old and new.
  */
 function Paths(props: CardProps & {was?: DecisionRecord | undefined; now?: DecisionRecord | undefined; comparing: boolean}) {
   const items = members(props.was?.paths, props.now?.paths, value => value, props.comparing)
@@ -265,26 +273,18 @@ function GlobMark({glob, change}: {glob: string; change: ChangeClassification}) 
   return <Identifier>{glob}</Identifier>
 }
 
-/** How a governed path's files changed: their count and their contents' digest, old and new. */
+/** How a modified governed path changed: whether it names a file or folder, or matches a file, old and new. */
 function PathChange({row}: {row: Row}) {
-  const data = (entity: Entity | undefined) => entity?.data ?? {}
-  const [before, after] = [data(row.before), data(row.after)]
-  const changed = (key: string) => !same(before[key], after[key])
-  const text = (value: unknown) => (typeof value === 'string' || typeof value === 'number' ? String(value) : undefined)
+  const lines = fieldLines(row).filter(line => line.key in PATH_FIELDS)
+  const answer = (value: string | undefined) => (value === undefined ? undefined : (YES_NO[value] ?? value))
   return (
     <span className="dc-path-change">
-      {changed('files') && (
-        <span className="dc-path-fact">
-          <span className="dc-path-label">{LABELS.files}</span>
-          <ValueChange variant="text" before={text(before.files)} after={text(after.files)} />
+      {lines.map(line => (
+        <span key={line.key} className="dc-path-fact">
+          <span className="dc-path-label">{PATH_FIELDS[line.key]}</span>
+          <ValueChange variant="text" before={answer(line.before)} after={answer(line.after)} />
         </span>
-      )}
-      {changed('contents') && (
-        <span className="dc-path-fact">
-          <span className="dc-path-label">{LABELS.contents}</span>
-          <ValueChange variant="text" font="code" before={text(before.contents)} after={text(after.contents)} />
-        </span>
-      )}
+      ))}
     </span>
   )
 }

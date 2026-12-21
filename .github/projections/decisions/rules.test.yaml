@@ -63,18 +63,8 @@ cases:
                 'localLinks': [{'link': '.decisions/0001-r.md', 'exists': true}],
               },
           }
-        - {
-            'id': 'path:src/**',
-            'kind': 'path',
-            'label': 'src/**',
-            'data': {'glob': 'src/**', 'literal': false, 'files': 2, 'contents': '0123456789ab'},
-          }
-        - {
-            'id': 'path:indent.txt',
-            'kind': 'path',
-            'label': 'indent.txt',
-            'data': {'glob': 'indent.txt', 'literal': true, 'exists': true, 'files': 1, 'contents': '0123456789ab'},
-          }
+        - {'id': 'path:src/**', 'kind': 'path', 'label': 'src/**', 'data': {'glob': 'src/**', 'literal': false, 'matches': true}}
+        - {'id': 'path:indent.txt', 'kind': 'path', 'label': 'indent.txt', 'data': {'glob': 'indent.txt', 'literal': true, 'exists': true}}
       relationships:
         - {'id': 'supersedes:0002->0001', 'kind': 'supersedes', 'from': '0002', 'to': '0001'}
         - {'id': 'links-to:0002->0001', 'kind': 'links-to', 'from': '0002', 'to': '0001'}
@@ -448,13 +438,8 @@ cases:
                 'localLinks': [{'link': 'docs/moved.md', 'exists': false}],
               },
           }
-        - {'id': 'path:gone/**', 'kind': 'path', 'label': 'gone/**', 'data': {'glob': 'gone/**', 'literal': false, 'files': 0}}
-        - {
-            'id': 'path:moved.md',
-            'kind': 'path',
-            'label': 'moved.md',
-            'data': {'glob': 'moved.md', 'literal': true, 'exists': false, 'files': 0},
-          }
+        - {'id': 'path:gone/**', 'kind': 'path', 'label': 'gone/**', 'data': {'glob': 'gone/**', 'literal': false, 'matches': false}}
+        - {'id': 'path:moved.md', 'kind': 'path', 'label': 'moved.md', 'data': {'glob': 'moved.md', 'literal': true, 'exists': false}}
       relationships:
         - {'id': 'supersedes:0011->0003', 'kind': 'supersedes', 'from': '0011', 'to': '0003'}
         - {'id': 'supersedes:0013->0014', 'kind': 'supersedes', 'from': '0013', 'to': '0014'}

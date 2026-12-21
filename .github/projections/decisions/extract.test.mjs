@@ -15,7 +15,7 @@ const sections = '## Decision\n\nKeep it.\n\n## Why\n\nBecause.\n\n## Implicatio
 async function extract(files, pipeline = decisionsPipeline) {
   const names = Object.keys(files).toSorted()
   const records = names.filter(file => /^\.decisions\/\d.*\.md$/u.test(file)).map(file => readRecord(file, files[file], parseYaml))
-  const context = decisionsContext({records, files: names, contentOf: file => Buffer.from(files[file])})
+  const context = decisionsContext({records, files: names})
   await pipeline.run(context)
   return {entities: context.graph.entities(), relationships: context.graph.relationships()}
 }
@@ -125,15 +125,12 @@ test('relationships join only records and paths that exist; the facts keep every
   )
 })
 
-test("a governed path counts the files it matches, and its digest changes with their content, not with others'", async () => {
+test('a governed glob says whether it matches a file, and editing or adding the files it matches changes nothing', async () => {
   const paths = async files => (await extract(files)).entities.filter(entity => entity.kind === 'path')
   const before = await paths(revision)
-  assert.deepEqual(byId(before, 'path:gone/**').data, {glob: 'gone/**', literal: false, files: 0})
-  assert.equal(byId(before, 'path:src/**').data.files, 2)
-  const edited = await paths({...revision, 'src/b.ts': 'b, edited'})
-  assert.notEqual(byId(edited, 'path:src/**').data.contents, byId(before, 'path:src/**').data.contents)
-  const elsewhere = await paths({...revision, 'other.ts': 'o'})
-  assert.equal(byId(elsewhere, 'path:src/**').data.contents, byId(before, 'path:src/**').data.contents)
+  assert.deepEqual(byId(before, 'path:gone/**').data, {glob: 'gone/**', literal: false, matches: false})
+  assert.deepEqual(byId(before, 'path:src/**').data, {glob: 'src/**', literal: false, matches: true})
+  assert.deepEqual(await paths({...revision, 'src/b.ts': 'b, edited', 'src/c.ts': 'c'}), before)
 })
 
 test("a team's pipeline drops or adds a stage by its name", async () => {
@@ -210,7 +207,7 @@ test('a record that can have neither its ID nor its file name is keyed by its pa
   )
 })
 
-test('a link is looked up as the repository lists it, and a literal folder governs everything in it', async () => {
+test('a link is looked up as the repository lists it, and a literal path may name a folder', async () => {
   const {entities} = await extract({
     '.decisions/0001-a.md': recordText(
       "id: '0001'\nlinks: [./docs/guide.md, docs/../docs/guide.md#top, docs/, ../outside.md]\npaths: [src]",
@@ -224,5 +221,5 @@ test('a link is looked up as the repository lists it, and a literal folder gover
     byId(entities, '0001').data.localLinks.map(link => link.exists),
     [true, true, true, false],
   )
-  assert.deepEqual(byId(entities, 'path:src').data.files, 2)
+  assert.deepEqual(byId(entities, 'path:src').data, {glob: 'src', literal: true, exists: true})
 })

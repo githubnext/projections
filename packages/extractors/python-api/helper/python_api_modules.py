@@ -160,41 +160,28 @@ def read_all(module, statement, conditional=False):
             text(node)
         )
 
-    def conditional_problem():
-        module.all_problem = "`__all__` is set conditionally, so it can't be read without running the module"
+    def assign(value, replace):
+        if conditional:
+            module.all_problem = "`__all__` is set conditionally, so it can't be read without running the module"
+            return
+        read = parts(value)
+        if read is None:
+            unknown(value)
+        elif replace:
+            module.all_parts = read
+            module.all_problem = None
+        else:
+            module.all_parts = (module.all_parts or []) + read
 
     def targets_all(target):
         return isinstance(target, ast.Name) and target.id == "__all__"
 
-    if isinstance(statement, ast.Assign) and any(targets_all(target) for target in statement.targets):
-        if conditional:
-            conditional_problem()
-            return
-        read = parts(statement.value)
-        if read is None:
-            unknown(statement.value)
-        else:
-            module.all_parts = read
-            module.all_problem = None
-    elif isinstance(statement, ast.AnnAssign) and targets_all(statement.target) and statement.value is not None:
-        if conditional:
-            conditional_problem()
-            return
-        read = parts(statement.value)
-        if read is None:
-            unknown(statement.value)
-        else:
-            module.all_parts = read
-            module.all_problem = None
+    is_assign = isinstance(statement, ast.Assign) and any(targets_all(target) for target in statement.targets)
+    is_ann_assign = isinstance(statement, ast.AnnAssign) and targets_all(statement.target) and statement.value is not None
+    if is_assign or is_ann_assign:
+        assign(statement.value, True)
     elif isinstance(statement, ast.AugAssign) and targets_all(statement.target) and isinstance(statement.op, ast.Add):
-        if conditional:
-            conditional_problem()
-            return
-        read = parts(statement.value)
-        if read is None:
-            unknown(statement.value)
-        else:
-            module.all_parts = (module.all_parts or []) + read
+        assign(statement.value, False)
     elif (
         isinstance(statement, ast.Expr)
         and isinstance(statement.value, ast.Call)
@@ -203,7 +190,7 @@ def read_all(module, statement, conditional=False):
         and statement.value.func.attr in ("extend", "append")
     ):
         if conditional:
-            conditional_problem()
+            module.all_problem = "`__all__` is set conditionally, so it can't be read without running the module"
             return
         call = statement.value
         argument = call.args[0] if len(call.args) == 1 else None

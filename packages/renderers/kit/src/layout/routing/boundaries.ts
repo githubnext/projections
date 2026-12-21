@@ -102,9 +102,8 @@ export function boundaryRoute(
   const course =
     routeAroundCards(start, end, leaving, facing, cards, boundaries, own, centring) ??
     routeAroundCards(start, end, leaving, facing, cards, boundaries, own)
-  if (!course) return undefined
-  const route = orthogonalSpline(course, {lead: lead ? arrowHeadReach : 0})
-  return keepsTo(route, boundaries, own) ? route : undefined
+  const route = course && orthogonalSpline(course, {lead: lead ? arrowHeadReach : 0})
+  return route && keepsTo(route, boundaries, own) ? route : undefined
 }
 
 /** The unit direction from `a` to `b`, or undefined where they meet. */

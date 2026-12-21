@@ -393,6 +393,8 @@ mod tests {
             ),
         )
         .unwrap();
+        // Beside a `projections/` folder of definitions, which `sys.path` offers as a namespace package first.
+        std::fs::create_dir_all(editable.path().join("projections")).unwrap();
         let (stdout, stderr) = run_python(
             &python,
             &directory,
@@ -403,6 +405,11 @@ mod tests {
         .unwrap();
         assert_eq!(stdout.trim(), "editable");
         assert!(fallback_warning(&stderr).is_none(), "{stderr}");
+
+        // An exit handler the extractor registered before it imported the bundled copy still writes before the notice.
+        let early = "import atexit, sys\natexit.register(lambda: sys.stderr.write('x' * 100000))\nimport projections";
+        let (_, stderr) = run_python(&python, &directory, &[], editable.path(), early).unwrap();
+        assert_eq!(stderr.lines().last(), Some(FALLBACK));
 
         // Probing for the SDK imports nothing, so the extractor didn't run with the bundled copy.
         let probe = "import importlib.util; print(importlib.util.find_spec('projections') is not None)";

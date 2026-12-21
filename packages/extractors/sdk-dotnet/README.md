@@ -27,6 +27,22 @@ return Extractor.Main(request =>
 });
 ```
 
+An exception the extractor doesn't catch is reported in the SDK's words alone: a
+pull request or CI artifact shows which stage failed, how a tool `Request.Run`
+ran ended, or the exception's type
+(`The extractor failed with System.InvalidOperationException`), and where the
+whole error is, never its message, which can hold a tool's output or a secret.
+**To share why, throw `Extractor.Fail` with a reason in your own words**,
+keeping tool output and secrets out of it:
+`throw Extractor.Fail("No App.csproj in the project: set inputs.project");`.
+`Extractor.Main(extract, summaries: Summaries.Messages)` designates your
+exceptions' messages for output instead: you are then responsible for none of
+them holding a tool's output or a secret, and a tool's error still says only the
+SDK's words. Either way, a tool run with a `ToolCommand.Purpose`, what the
+extractor was doing in your words, leads the summary with it
+(`Building the application failed: dotnet exited with exit code 1`); you are
+responsible for it holding no tool output and no secret.
+
 - `GitHubNext.Projections.Extractor`: the entry point (`Extractor.Main`,
   `Extractor.Fail`); the request, its accessors, the revision's files and the
   subject's anchors; warnings and failures; paths read inside the revision and
@@ -35,6 +51,14 @@ return Extractor.Main(request =>
   (`Pipeline<TContext>`, `Stage<TContext>`, `Graph`).
 - `GitHubNext.Projections.Extractor.Testing`: the extension conformance harness
   (`Preservation.Compose`).
+- `GitHubNext.Projections.Extractors.DotnetServices`, `.EfCore` and
+  `.PublicApi`: the libraries of the .NET built-ins (`dotnet-di`,
+  `efcore-schema` and `dotnet-public-api`). Each holds the
+  [fact kinds](../../../docs/contracts/facts.md#kinds) the .NET helper gathers
+  for it, typed (`EfCoreFacts.Kinds`). `.EfCore` also has the built-in's named
+  stages and `Defaults`
+  ([its README](GitHubNext.Projections.Extractors.EfCore/README.md)); the
+  others' come next.
 - [`GitHubNext.Projections.Extractors.Dotnet/`](GitHubNext.Projections.Extractors.Dotnet/README.md):
   the orchestration the .NET built-ins' libraries will share around the prebuilt
   helper (the project's build, the helper in its own process and failure
@@ -70,3 +94,10 @@ Every project builds with warnings as errors and enforces the code style in
 `.editorconfig`, so a build fails on what `dotnet format` would change. Restores
 are locked: after changing a package version in `Directory.Packages.props`, run
 `dotnet restore --force-evaluate` to update each `packages.lock.json`.
+
+`cmd/<built-in>` is each .NET built-in's program, its library's `Defaults` as an
+extractor process. `node packages/extractors/dotnet-support/scripts/publish.mjs`
+publishes them, framework-dependent on .NET 10, into `cmd/publish/` beside the
+prebuilt helper, and the CLI embeds them (`helpers/dotnet-programs`),
+first-party assemblies only. Without this SDK at build time the CLI is built
+without them, and the built-ins they draw say so.

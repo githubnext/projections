@@ -3,7 +3,7 @@
 //! restores.
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, execute, input, path, strings};
+use projections_extractor_sdk::{Context, input, path, strings};
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -141,9 +141,15 @@ impl Dotnet {
     /// [`Dotnet::run`] keeping all a failed command said ([`crate::said_in_full`]),
     /// for a caller that tells why it failed before [`crate::abridged`] reports it.
     pub fn run_unabridged(&self, cx: &Context, cwd: &Path, args: Vec<String>, stdin: Option<&str>) -> Result<String> {
-        let mut argv = vec![self.executable.clone()];
-        argv.extend(args);
-        execute(cx, cwd, argv, stdin, self.env.clone(), true).map_err(|error| sdk_not_found(unavailable(error, &self.executable)))
+        let command = cx.tool(&self.executable).args(args).dir(cwd).envs(self.env.clone());
+        let command = match stdin {
+            Some(stdin) => command.stdin(stdin),
+            None => command,
+        };
+        command
+            .run()
+            .map(|output| output.stdout)
+            .map_err(|error| sdk_not_found(unavailable(error, &self.executable)))
     }
 }
 
@@ -238,21 +244,15 @@ fn granted(cx: &Context, name: &str) -> bool {
 /// which `globalPackagesFolder` the repository's configuration sets, if any; NuGet
 /// applies its own rules for `nuget.config` discovery, `<clear />` and relative paths.
 fn repository_packages(cx: &Context, directory: &Path, executable: &str, env: &BTreeMap<String, String>) -> Result<Option<PathBuf>> {
-    let output = execute(
-        cx,
-        directory,
-        vec![
-            executable.into(),
-            "nuget".into(),
-            "locals".into(),
-            "global-packages".into(),
-            "--list".into(),
-        ],
-        None,
-        env.clone(),
-        true,
-    )
-    .map_err(|error| sdk_not_found(unavailable(error, executable)))?;
+    let output = cx
+        .tool(executable)
+        .args(["nuget", "locals", "global-packages", "--list"])
+        .dir(directory)
+        .envs(env.clone())
+        .purpose("Finding the repository's NuGet packages folder")
+        .run()
+        .map(|output| output.stdout)
+        .map_err(|error| sdk_not_found(unavailable(error, executable)))?;
     let folder = reported_folder(&output).context("`dotnet nuget locals global-packages --list` did not report a folder")?;
     let home = env
         .get("DOTNET_CLI_HOME")

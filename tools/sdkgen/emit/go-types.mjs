@@ -19,6 +19,7 @@ const records = [
   'Relationship',
   'Evidence',
   'Location',
+  'LabelPart',
   'Volatile',
   'Tolerance',
 ]

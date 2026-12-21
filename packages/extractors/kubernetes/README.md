@@ -31,6 +31,10 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   `.k8s.io` group isn't.
 - `object_id` gives the ID of an object's resource.
 - `values` gives an object's fields by path, with its secrets replaced.
+- `options(definition)` reads the definition's inputs once into `Options`: the
+  manifests to read (`paths`, `exclude` or `rendered_manifests_path`) and the
+  `namespace` of objects that name none. No stage reads the inputs while it
+  runs.
 - `extract(manifests, namespace, pipeline)` runs the pipeline over manifests'
   text, and `collect(cx, compose)` over those the definition selects at the
   examined revision, as the built-in does.
@@ -38,19 +42,21 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 ## Stages
 
 A `Stage` is a named step over the `Cluster` stages share, whose `resources` are
-read from the manifests first. `defaults()` is, in order:
+read from the manifests first. Each stage has a factory that makes it, and
+`defaults(options)` is those factories, in order. The options select the
+manifests; none of these stages takes a setting:
 
-| Stage                             | What it adds                                                                                                   |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `kubernetes-resources/namespaces` | Each namespace as a boundary around its objects, declared or not.                                              |
-| `kubernetes-resources/networking` | References from an Ingress to its Services and TLS Secrets, and from a Service to the workloads it selects.    |
-| `kubernetes-resources/workloads`  | References from a workload to the ConfigMaps, Secrets, volume claims and ServiceAccount its pods run with.     |
-| `kubernetes-resources/scaling`    | References from a HorizontalPodAutoscaler to what it scales.                                                   |
-| `kubernetes-resources/access`     | References from a RoleBinding or ClusterRoleBinding to its role and the ServiceAccounts it grants the role to. |
+| Stage                             | Factory        | What it adds                                                                                                   |
+| --------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------- |
+| `kubernetes-resources/namespaces` | `namespaces()` | Each namespace as a boundary around its objects, declared or not.                                              |
+| `kubernetes-resources/networking` | `networking()` | References from an Ingress to its Services and TLS Secrets, and from a Service to the workloads it selects.    |
+| `kubernetes-resources/workloads`  | `workloads()`  | References from a workload to the ConfigMaps, Secrets, volume claims and ServiceAccount its pods run with.     |
+| `kubernetes-resources/scaling`    | `scaling()`    | References from a HorizontalPodAutoscaler to what it scales.                                                   |
+| `kubernetes-resources/access`     | `access()`     | References from a RoleBinding or ClusterRoleBinding to its role and the ServiceAccounts it grants the role to. |
 
-Compose with `before`, `after`, `replace` and `without`, by stage name. A
-composition that names a stage it doesn't have, or has two stages with one name,
-fails, naming the stages it has.
+Compose with `before`, `after`, `replace` and `without`, by stage name, or build
+a pipeline of your own from the factories. A composition that names a stage it
+doesn't have, or has two stages with one name, fails, naming the stages it has.
 
 A `Resource` is an `architecture/v0` entity and the `object` it was read from.
 `Cluster::refer` adds references: several from one resource to another are one
@@ -90,7 +96,7 @@ fn conventions() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_kubernetes::main(|| defaults().after(STAGE_ACCESS, [conventions()]))
+    projections_extractor_kubernetes::main(|options| defaults(options).after(STAGE_ACCESS, [conventions()]))
 }
 ```
 

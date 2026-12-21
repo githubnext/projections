@@ -11,11 +11,13 @@
 //!   goose, Liquibase formatted SQL, Atlas, DbUp and plain numbered files.
 //! - **apply** ([`apply()`]): one statement's change to the [`Schema`] so far, by [`Rules`]; `CREATE`, `ALTER` and
 //!   `DROP` of tables, views, indexes and enum types, renames, `COMMENT ON` and extensions.
+//! - **types** ([`types`]): the columns whose type the dialect doesn't have and no statement declares, a typo that
+//!   still parses.
 //! - **model** ([`model`]): the schema as `database/v0` entities and relationships, the `database` renderer's.
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] finds the schema
-//! files and migrations and orders them, [`STAGE_DIALECT`] chooses the dialect, [`STAGE_APPLY`] applies each statement
-//! and [`STAGE_TABLES`] draws the tables. A team's conventions are stages of its own: a statement only it writes is a
+//! files and migrations and orders them, [`STAGE_DIALECT`] chooses the dialect, [`STAGE_APPLY`] applies each statement,
+//! [`STAGE_TYPES`] reports columns of types nothing declares and [`STAGE_TABLES`] draws the tables. A team's conventions are stages of its own: a statement only it writes is a
 //! [`Handler`] it adds before [`STAGE_APPLY`]; what its comments or names mean is a stage after it that reads
 //! [`Database::schema`]. [`main`] runs a composition as an extractor. Nothing here executes SQL or connects to a
 //! database.
@@ -45,26 +47,28 @@ pub mod dialect;
 mod files;
 pub mod layout;
 pub mod model;
+pub mod names;
 pub mod normalize;
 mod pipeline;
 pub mod schema;
 pub mod script;
 pub mod text;
+pub mod types;
 pub mod values;
 
 pub use apply::{Rules, apply, ignorable, is_data};
 pub use dialect::{Detection, Dialect};
-pub use files::{BOOKKEEPING, Kind, SqlFile, bookkeeping};
+pub use files::{BOOKKEEPING, Kind, SqlFile, bookkeeping, sqlc_config};
 pub use layout::{Layout, Migration, Ordered};
-pub use pipeline::{Databases, Pipeline, STAGE_APPLY, STAGE_DIALECT, STAGE_FILES, STAGE_TABLES, Stage, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_APPLY, STAGE_DIALECT, STAGE_FILES, STAGE_TABLES, STAGE_TYPES, Stage, defaults};
 pub use schema::{Column, Constraint, Default, ForeignKey, Generated, Identity, Named, Origin, Schema, Skipped, Table};
 pub use script::{Comment, Script, Statement};
 pub use sqlparser;
 
 use anyhow::{Result, bail};
-use constants::MAX_DIAGNOSTICS;
+use constants::{MAX_DIAGNOSTICS, MAX_LISTED_UNKNOWN_TYPES};
 use projections_extractor_sdk::database::Emitter;
-use projections_extractor_sdk::{Context, database_extraction, text as input_text};
+use projections_extractor_sdk::{Context, database_extraction, strings as input_strings, text as input_text};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -105,10 +109,16 @@ pub struct Database<'c> {
     pub handlers: Vec<Handler>,
     /// The schema after every file, by [`STAGE_APPLY`].
     pub schema: Schema,
+    /// Type names the database has besides the dialect's and those the files declare, which [`STAGE_TYPES`] doesn't
+    /// report: `inputs.types`, and any a stage before it adds.
+    pub types: Vec<String>,
     /// The extraction's items, drawn by [`STAGE_TABLES`].
     pub emitter: Emitter,
     /// More metadata of the extraction.
     pub metadata: Map<String, Value>,
+    /// More of what the extraction leaves in doubt, listed in `metadata.limitations` after [`LIMITATIONS`]: by
+    /// [`STAGE_TYPES`], how many columns have a type nothing declares.
+    pub limitations: Vec<String>,
 }
 
 impl<'c> Database<'c> {
@@ -124,8 +134,10 @@ impl<'c> Database<'c> {
             rules: Rules::default().excluding(bookkeeping),
             handlers: vec![],
             schema: Schema::default(),
+            types: vec![],
             emitter: Emitter::new(),
             metadata: Map::new(),
+            limitations: vec![],
         }
     }
 
@@ -216,6 +228,78 @@ impl<'c> Database<'c> {
         }
     }
 
+    /// The types stage: one diagnostic for each type a column has that the dialect doesn't, nothing in the files
+    /// declares and [`Database::types`] doesn't name ([`types::unknown`]), and every such column in
+    /// `metadata.unknownTypes`. Only when the dialect was chosen, or shown by syntax only it writes ([`types::SHARED_SIGNALS`]).
+    pub fn check_types(&mut self) -> Result<()> {
+        if let Some(names) = self.cx.definition()["inputs"].get("types") {
+            self.types.extend(input_strings(names, "inputs.types")?);
+        }
+        // Chosen, or shown by syntax only that dialect writes: `DOUBLE PRECISION` alone could be SQL Server's.
+        let confident = self.detection.as_ref().is_none_or(|detection| {
+            detection.assumed.is_none() && detection.signals.iter().any(|signal| !types::SHARED_SIGNALS.contains(signal))
+        });
+        let dialect = self.dialect.unwrap_or(Dialect::Postgres);
+        if !confident || types::builtins(dialect).is_none() {
+            return Ok(());
+        }
+        let mut declared = types::declarations(self.files.iter().map(|file| file.sql.as_str()));
+        declared.types.extend(
+            self.types
+                .iter()
+                .map(|name| name.rsplit('.').next().unwrap_or(name).to_ascii_lowercase()),
+        );
+        let unknown = types::unknown(&self.schema, dialect, &declared);
+        if unknown.is_empty() {
+            return Ok(());
+        }
+        // Each type once, in the order its first column comes, with its columns.
+        let mut at: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+        let mut by_type: Vec<(&str, Vec<&types::Unknown>)> = Vec::new();
+        for column in &unknown {
+            let slot = *at.entry(&column.type_name).or_insert_with(|| {
+                by_type.push((&column.type_name, Vec::new()));
+                by_type.len() - 1
+            });
+            by_type[slot].1.push(column);
+        }
+        for (name, columns) in by_type.iter().take(MAX_DIAGNOSTICS) {
+            let first = columns[0];
+            let which = match columns.len() {
+                1 => format!("column {}.{} has", first.table, first.column),
+                count => format!("columns {}.{} and {} more have", first.table, first.column, count - 1),
+            };
+            self.cx.diagnose(&format!(
+                "{}:{}: {which} type {name}, which {} doesn't have and the files don't declare: a typo, or a type the database has from elsewhere (name it in inputs.types)",
+                first.source,
+                first.line,
+                dialect.title()
+            ));
+        }
+        if by_type.len() > MAX_DIAGNOSTICS {
+            self.cx.diagnose(&format!(
+                "{} more types aren't known; metadata.unknownTypes lists their columns",
+                by_type.len() - MAX_DIAGNOSTICS
+            ));
+        }
+        let listed: Vec<Value> = unknown
+            .iter()
+            .take(MAX_LISTED_UNKNOWN_TYPES)
+            .map(|u| json!({"table": u.table, "column": u.column, "type": u.type_name, "source": u.source, "line": u.line}))
+            .collect();
+        let columns = match unknown.len() {
+            1 => "1 column has a type".to_owned(),
+            count => format!("{count} columns have types"),
+        };
+        self.limitations.push(format!(
+            "{columns} {} doesn't have and the files don't declare: a typo, or a type the database has from elsewhere (inputs.types names those); metadata.unknownTypes lists each.",
+            dialect.title()
+        ));
+        self.metadata.insert("unknownTypes".into(), json!(listed));
+        self.metadata.insert("unknownTypeCount".into(), json!(unknown.len()));
+        Ok(())
+    }
+
     /// The tables stage: each enum, table and view, its columns, keys, indexes and checks, and the foreign keys.
     pub fn draw(&mut self) -> Result<()> {
         model::draw(&self.schema, EXTRACTOR, &mut self.emitter);
@@ -245,6 +329,7 @@ impl<'c> Database<'c> {
         let mut metadata = self.metadata;
         let mut limitations: Vec<String> = LIMITATIONS.iter().map(|l| (*l).to_owned()).collect();
         limitations.extend(self.schema.unread());
+        limitations.extend(self.limitations);
         let dialect = self.dialect.unwrap_or(Dialect::Postgres);
         let mut chosen = json!({"name": dialect.name(), "detected": self.detection.is_some()});
         if let Some(detection) = &self.detection {
@@ -357,5 +442,7 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
 pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }

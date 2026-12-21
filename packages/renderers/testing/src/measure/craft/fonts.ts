@@ -2,7 +2,7 @@
 // check). What counts as code and as words is `codeIn` and `readsAsProse`.
 import {canvasContext, describe} from '../paint.js'
 import {codeIn, readsAsProse, type CodeShape} from './code-text.js'
-import {declaredFontAttribute, wholeTextAttribute} from '@githubnext/projections-renderer-sdk/presentation'
+import {declaredFontAttribute, labelRunAttribute, wholeTextAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import {shown} from './shared.js'
 import {quotedLine} from '../../constants.js'
 
@@ -15,9 +15,22 @@ export interface FontFinding {
   /** The code found (`code`), or the run's text, cut at 80 characters (`prose`). */
   text: string
   shape?: CodeShape
+  /**
+   * The format the run's label declares (`labelRunAttribute`), when it is a run of an item's label: the label's format
+   * (its extractor's `labelFormat` or `labelParts`, or its kind's) is what to correct, not the renderer.
+   */
+  declared?: 'code' | 'text'
 }
 
 const unitSelector = '[data-projections-unit], [data-entity-id]'
+
+/** The format a label run's element declares (`labelRunAttribute`), as a finding's `declared`; none outside a label. */
+function declaredOf(label: Element | null): Pick<FontFinding, 'declared'> {
+  const format = label?.getAttribute(labelRunAttribute)
+  if (format === 'code') return {declared: 'code'}
+  if (format === 'text') return {declared: 'text'}
+  return {}
+}
 
 /** Whether each computed font is monospace: narrow and wide glyphs measure the same in it (see `identifierFonts`). */
 function monospaceTest(): (style: CSSStyleDeclaration) => boolean {
@@ -76,14 +89,14 @@ function verbatim(element: Element, container: Element): boolean {
  * whichever font it is set. A run in the UI font that holds code (`codeIn`) and one in the monospace font that reads
  * as words (`readsAsProse`) are reported, once for each unit, kind and text. Text in an element whose font the renderer
  * declared (`declaredFontAttribute`, a kit component's `font`) is left out: the declaration says what it is. Text cut
- * short is judged by its whole text, where its element gives it (`wholeTextAttribute`). A
- * document's own text, quoted as written
+ * short is judged by its whole text, where its element gives it (`wholeTextAttribute`). A run of an item's label
+ * (`labelRunAttribute`) is judged on its own, its finding naming the format its label declares. A document's own text, quoted as written
  * (`verbatim`), is a run of its own and left out: it is neither code nor words of the renderer's. Text only assistive
  * technology hears, or that isn't painted, is left out.
  */
 export function codeFonts(root: Element = document.body): FontFinding[] {
   const monospace = monospaceTest()
-  const runs: {container: Element; mono: boolean; quoted: boolean; text: string}[] = []
+  const runs: {container: Element; mono: boolean; quoted: boolean; text: string; label: Element | null}[] = []
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement
@@ -94,7 +107,7 @@ export function codeFonts(root: Element = document.body): FontFinding[] {
     // A font the renderer declared says what its text is: a message in words that quotes `v0.32.0` is still words.
     // It ends the run before it, as quoted text does, so the text on either side never joins into a token across it.
     if (parent.closest(`[${declaredFontAttribute}]`)) {
-      runs.push({container, mono: false, quoted: true, text: ''})
+      runs.push({container, mono: false, quoted: true, text: '', label: null})
       continue
     }
     if (!shown(parent)) continue
@@ -106,15 +119,19 @@ export function codeFonts(root: Element = document.body): FontFinding[] {
     }
     const mono = monospace(getComputedStyle(parent))
     const quoted = verbatim(parent, container)
-    if (last?.container === container && last.mono === mono && last.quoted === quoted) last.text += text
-    else runs.push({container, mono, quoted, text})
+    // A run of an item's label is judged on its own: it never joins the text of a neighbouring run.
+    const label = parent.closest(`[${labelRunAttribute}]`)
+    if (last?.container === container && last.mono === mono && last.quoted === quoted && last.label === label) last.text += text
+    else runs.push({container, mono, quoted, text, label})
   }
   const found = new Map<string, FontFinding>()
-  for (const {container, mono, quoted, text: drawn} of runs) {
+  for (const {container, mono, quoted, text: drawn, label} of runs) {
     if (quoted) continue
-    // Text cut short is judged by its whole text (`wholeTextAttribute`), as its renderer chose its font by it.
-    const text = container.getAttribute(wholeTextAttribute) ?? drawn
+    // Text cut short is judged by its whole text (`wholeTextAttribute`), as its renderer chose its font by it; a label
+    // run's font is its declared format's, so it is judged as drawn.
+    const text = label ? drawn : (container.getAttribute(wholeTextAttribute) ?? drawn)
     const unit = describe(container.closest(unitSelector) ?? container)
+    const declared = declaredOf(label)
     if (mono) {
       if (!readsAsProse(text)) continue
       const words = text.replaceAll(/\s+/gu, ' ').trim()
@@ -122,10 +139,11 @@ export function codeFonts(root: Element = document.body): FontFinding[] {
         kind: 'prose',
         unit,
         text: words.length > quotedLine ? `${words.slice(0, quotedLine - 1)}…` : words,
+        ...declared,
       })
     } else {
       const code = codeIn(text)
-      if (code) found.set(`code|${unit}|${code.text}`, {kind: 'code', unit, text: code.text, shape: code.shape})
+      if (code) found.set(`code|${unit}|${code.text}`, {kind: 'code', unit, text: code.text, shape: code.shape, ...declared})
     }
   }
   return [...found.values()]

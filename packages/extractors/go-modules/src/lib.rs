@@ -2,9 +2,11 @@
 //! fork it: the modules a Go module requires, read from its `go.mod` with no Go toolchain, no module downloads and no
 //! network, as `graph/v0`.
 //!
-//! The built-in is [`defaults`], a composition of named stages over [`Modules`]: [`STAGE_MANIFEST`] reads and parses
-//! the `go.mod` ([`parse`]), [`STAGE_REQUIREMENTS`] lists each module it requires once with the replacement that applies
-//! to it ([`Requirement`]), and [`STAGE_GRAPH`] draws the module and what it requires. A team's conventions are stages of
+//! The built-in is [`defaults`], a composition of named stages over [`Modules`], each made by its factory:
+//! [`manifest`] ([`STAGE_MANIFEST`]) reads and parses the `go.mod` ([`parse`]) of the module [`Options::module`] names,
+//! [`requirements`] ([`STAGE_REQUIREMENTS`]) lists each module it requires once with the replacement that applies to it
+//! ([`Requirement`]), and [`graph`] ([`STAGE_GRAPH`]) draws the module and what it requires. The definition's inputs are
+//! read once, into [`Options`], and a stage gets its part when it's made. A team's conventions are stages of
 //! its own: one after [`STAGE_REQUIREMENTS`] can leave requirements out or add to what each one's package shows
 //! ([`Requirement::data`]). [`main`] runs a composition as an extractor.
 //!
@@ -21,18 +23,22 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_go_modules::main(defaults().after(STAGE_REQUIREMENTS, [ours]))
+//!     projections_extractor_go_modules::main(|options| defaults(options).after(STAGE_REQUIREMENTS, [ours]))
 //! }
 //! ```
 
 mod gomod;
+mod options;
 mod pipeline;
 
 pub use gomod::{GoMod, Replace, Require, parse};
-pub use pipeline::{ModulesFamily, Pipeline, STAGE_GRAPH, STAGE_MANIFEST, STAGE_REQUIREMENTS, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{
+    ModulesFamily, Pipeline, STAGE_GRAPH, STAGE_MANIFEST, STAGE_REQUIREMENTS, Stage, defaults, graph, manifest, requirements,
+};
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, extraction, input, key, repository_path};
+use projections_extractor_sdk::{Context, extraction, key};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -59,7 +65,7 @@ pub struct Requirement {
 pub struct Modules<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// `inputs.module`, the module's directory relative to the project (`""` for its root), by [`STAGE_MANIFEST`].
+    /// [`Options::module`], the module's directory relative to the project (`""` for its root), by [`STAGE_MANIFEST`].
     pub directory: String,
     /// The `go.mod`'s path, by [`STAGE_MANIFEST`].
     pub manifest: String,
@@ -93,10 +99,11 @@ impl<'c> Modules<'c> {
         }
     }
 
-    /// [`STAGE_MANIFEST`]: reads `inputs.module`'s `go.mod`. A revision without it (before it was added) is absent.
-    pub fn read_manifest(&mut self) -> Result<()> {
+    /// [`STAGE_MANIFEST`]: reads the `go.mod` of the module in `directory` ([`Options::module`]). A revision without it
+    /// (before it was added) is absent.
+    pub fn read_manifest(&mut self, directory: &str) -> Result<()> {
         let cx = self.cx;
-        self.directory = repository_path(input(cx.definition(), "module", Some("."))?)?;
+        self.directory = directory.to_owned();
         self.manifest = if self.directory.is_empty() {
             "go.mod".to_owned()
         } else {
@@ -234,8 +241,10 @@ fn older_than_1_17(go: &str) -> bool {
     (major, minor) < (1, 17)
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut modules = Modules::new(cx);
     for stage in &pipeline.0 {
@@ -244,10 +253,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(modules.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

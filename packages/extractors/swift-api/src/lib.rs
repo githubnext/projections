@@ -30,10 +30,10 @@ pub use model::{Sources, api};
 pub use pipeline::{Databases, Pipeline, STAGE_DECLARATIONS, STAGE_GRAPHS, Stage, defaults};
 
 use anyhow::{Context as _, Result, anyhow, bail};
-use projections_extractor_sdk::{Context, Failure, Scratch, canonical, execute, input, parse_json, path, read_file, run, slashed, strings};
+use projections_extractor_sdk::{Context, Failure, Scratch, ToolCommand, canonical, input, parse_json, path, read_file, slashed, strings};
 use projections_extractor_swift_support::manifest::dump;
 use serde_json::{Map, Value, json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -220,7 +220,9 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
 pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }
 
 /// Runs `swift package dump-symbol-graph` for the package in `directory` and
@@ -242,41 +244,38 @@ fn dumped(
         Some(_) => path(directory, input(definition, "scratchPath", None)?, false, true)?,
         None => private.insert(Scratch::temporary("symbolgraph")?).0.clone(),
     };
-    let package = |command: &[&str]| -> Vec<String> {
-        let mut argv = vec![
-            swift.clone(),
-            "package".into(),
-            "--package-path".into(),
-            directory.to_string_lossy().into_owned(),
-        ];
-        argv.extend(["--scratch-path".into(), scratch.to_string_lossy().into_owned()]);
-        if directory.join("Package.resolved").is_file() {
-            argv.push("--force-resolved-versions".into());
-        }
-        argv.extend(command.iter().map(|part| (*part).to_owned()));
-        argv
+    let package = |command: &[&str]| -> ToolCommand<'_> {
+        let resolved = directory.join("Package.resolved").is_file().then_some("--force-resolved-versions");
+        cx.tool(&swift)
+            .args(["package", "--package-path"])
+            .arg(directory.to_string_lossy())
+            .arg("--scratch-path")
+            .arg(scratch.to_string_lossy())
+            .args(resolved)
+            .args(command.iter().copied())
+            .dir(directory)
     };
-    let manifest = dump::read(&run(cx, directory, package(&["dump-package"]), None, BTreeMap::new())?)?;
+    let manifest = dump::read(
+        &package(&["dump-package"])
+            .purpose("Evaluating the Swift package's manifest")
+            .run_json()?,
+    )?;
     let libraries: BTreeSet<String> = manifest
         .products
         .iter()
         .filter(|product| product.kind == "library")
         .flat_map(|product| product.targets.iter().cloned())
         .collect();
-    let dumped = execute(
-        cx,
-        directory,
-        package(&[
-            "dump-symbol-graph",
-            "--skip-synthesized-members",
-            "--minimum-access-level",
-            "public",
-            "--skip-inherited-docs",
-        ]),
-        None,
-        BTreeMap::new(),
-        true,
-    );
+    let dumped = package(&[
+        "dump-symbol-graph",
+        "--skip-synthesized-members",
+        "--minimum-access-level",
+        "public",
+        "--skip-inherited-docs",
+    ])
+    .purpose("Building the package's symbol graphs")
+    .run()
+    .map(|output| output.stdout);
     // Only a private build directory is fresh, so only its graphs are this run's.
     let (output, failure) = match dumped {
         Ok(output) => (output, None),

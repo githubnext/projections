@@ -174,15 +174,16 @@ fn read(root: &Path, path: &str) -> Value {
     serde_json::from_slice(&fs::read(root.join(path)).unwrap()).unwrap()
 }
 
-/// `--command` takes a JSON argv: given a shell command line, init says what it takes, suggesting that line as one,
-/// without an extraction's diagnostics or hint; given a JSON argv, it uses it.
+/// `--command` takes a JSON argv: given a shell command line, init says what it takes with a fixed example, never that
+/// line split into words, without an extraction's diagnostics or hint; given a JSON argv, it uses it.
 #[test]
 fn init_says_what_command_takes_when_given_a_shell_line() {
     let repository = repository(None);
     let root = repository.path();
     let error = fail(cli(root, &["init", "flags", "--command", "php tools/flags.php", "--no-skill"]));
     assert!(
-        error.contains(r#"--command takes the extractor's command as a JSON array of strings, its program first, for example --command '["php","tools/flags.php"]'"#)
+        error.contains(r#"--command takes the extractor's command as a JSON array of strings, its program first, for example --command '["ruby","tools/flags.rb"]'"#)
+            && !error.contains("tools/flags.php")
             && !error.contains("extraction")
             && !error.contains("invalid-json"),
         "{error}"

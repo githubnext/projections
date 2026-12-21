@@ -179,7 +179,7 @@ impl Runner {
                     .map(|step| step.run[0].clone())
                     .chain(environment.toolchain.iter().map(|command| command[0].clone()))
                     .filter(|program| {
-                        !program.contains('/')
+                        !super::process::has_directory(program)
                             && which(program).is_none()
                             && !(crate::python::launches_python(program) && crate::python::find(program).is_some())
                     })
@@ -358,3 +358,6 @@ impl Runner {
             .clone()
     }
 }
+
+#[cfg(test)]
+mod tests;

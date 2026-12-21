@@ -8,7 +8,8 @@
       },
       "id": "output:zeta",
       "kind": "output",
-      "label": "zeta"
+      "label": "zeta",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -18,7 +19,8 @@
       },
       "id": "output:alpha",
       "kind": "output",
-      "label": "alpha"
+      "label": "alpha",
+      "labelFormat": "text"
     },
     {
       "confidence": "authoritative",
@@ -28,7 +30,8 @@
       },
       "id": "output:mu",
       "kind": "output",
-      "label": "mu"
+      "label": "mu",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

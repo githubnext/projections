@@ -127,7 +127,7 @@ fn main() -> std::process::ExitCode {
         );
         Ok(())
     });
-    projections_extractor_phoenix_routing::main(defaults().before(STAGE_EVALUATE, [macros]))
+    projections_extractor_phoenix_routing::main(|options| defaults(options).before(STAGE_EVALUATE, [macros]))
 }
 ```
 

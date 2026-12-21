@@ -1,24 +1,28 @@
 //! The library `python-public-api` is built from: a Python package's public API, read statically.
 //!
 //! Finds the packages a project publishes from its `pyproject.toml` ([`layout`]), reads their modules through the
-//! Context ([`modules`]) and has the shipped helper (`helper/python_public_api.py`) parse them with the standard
+//! Context ([`modules`](mod@modules)) and has the shipped helper (`helper/python_public_api.py`) parse them with the standard
 //! library's `ast` module, in an isolated interpreter that imports nothing of the project. No code of the examined
-//! repository runs. Each step is a named [`Stage`] over an [`Api`]; [`defaults`] composes the built-in, and a team
-//! puts its own stages before or after them ([`Pipeline`]).
+//! repository runs. Each step is a named [`Stage`] over an [`Api`], made by its factory: [`packages`]
+//! ([`STAGE_PACKAGES`]), [`modules`](fn@modules) ([`STAGE_MODULES`]) and [`parse`] ([`STAGE_PARSE`]). [`defaults`] composes the
+//! built-in from them, each given its part of [`Options`], the definition's inputs read once; a team puts its own
+//! stages before or after them ([`Pipeline`]).
 
 pub mod constants;
 pub mod interpreter;
 pub mod layout;
 pub mod modules;
+mod options;
 mod pipeline;
 pub mod requires;
 
 pub use layout::Package;
-pub use pipeline::{Apis, Pipeline, STAGE_MODULES, STAGE_PACKAGES, STAGE_PARSE, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{Apis, Pipeline, STAGE_MODULES, STAGE_PACKAGES, STAGE_PARSE, Stage, defaults, modules, packages, parse};
 
 use anyhow::{Context as _, Result, bail, ensure};
 use constants::*;
-use projections_extractor_sdk::{Context, Diagnostic, execute, extraction, fail, parse_json, repository_path, strings};
+use projections_extractor_sdk::{Context, Diagnostic, extraction, fail, parse_json};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -40,19 +44,19 @@ pub struct Module {
     pub source: String,
 }
 
-/// What the stages read and build: the inputs, the packages, their modules, then the declarations.
+/// What the stages read and build: the packages, their modules, then the declarations.
 pub struct Api<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The project's directory, relative to the repository (`inputs.root`), by [`STAGE_PACKAGES`]; empty for its root.
+    /// The project's directory, relative to the repository ([`Options::root`]), by [`STAGE_PACKAGES`]; empty for its root.
     pub root: String,
-    /// The import names `inputs.packages` names, by [`STAGE_PACKAGES`]; empty to find them from the manifest.
+    /// The import names [`Options::packages`] names, by [`STAGE_PACKAGES`]; empty to find them from the manifest.
     pub names: Vec<String>,
     /// The project's `pyproject.toml`, parsed, by [`STAGE_PACKAGES`], when the revision has one.
     pub manifest: Option<Value>,
     /// The packages read, by [`STAGE_PACKAGES`].
     pub packages: Vec<Package>,
-    /// Whether the revision has no API: it lacks the manifest, or every package `inputs.packages` names. Later stages
+    /// Whether the revision has no API: it lacks the manifest, or every package [`Options::packages`] names. Later stages
     /// do nothing, and the extraction is absent.
     pub absent: bool,
     /// Every package's modules, sorted by package then name, by [`STAGE_MODULES`].
@@ -81,26 +85,14 @@ impl<'c> Api<'c> {
         }
     }
 
-    /// [`STAGE_PACKAGES`]: reads `inputs.root` and `inputs.packages` and the manifest, and finds the packages
-    /// ([`layout::locate`]): those `inputs.packages` names, else those the manifest publishes.
-    pub fn find_packages(&mut self) -> Result<()> {
+    /// [`STAGE_PACKAGES`]: reads the manifest in `root`, normalized as `inputs.root` is, and finds the packages
+    /// ([`layout::locate`]): those `names` names, else those the manifest publishes ([`Options::root`],
+    /// [`Options::packages`]).
+    pub fn find_packages(&mut self, root: &str, names: &[String]) -> Result<()> {
         let cx = self.cx;
-        let inputs = &cx.definition()["inputs"];
-        self.root = match inputs.get("root") {
-            Some(value) => repository_path(projections_extractor_sdk::text(value, "inputs.root")?)
-                .context("inputs.root must be a directory relative to the project")?,
-            None => String::new(),
-        };
-        self.names = match inputs.get("packages") {
-            Some(value) => strings(value, "inputs.packages")?,
-            None => Vec::new(),
-        };
-        for name in &self.names {
-            ensure!(
-                !name.is_empty() && name.split('.').all(layout::is_identifier),
-                "inputs.packages names Python import names such as `acme` or `acme.client`, not {name:?}"
-            );
-        }
+        self.root = options::project_root(root)?;
+        options::check_packages(names)?;
+        self.names = names.to_vec();
         let manifest_path = join(&self.root, PYPROJECT);
         let files = cx.files()?;
         let manifest_exists = if self.names.is_empty() {
@@ -160,8 +152,12 @@ impl<'c> Api<'c> {
 
     /// [`STAGE_PARSE`]: has the helper parse [`Api::modules`] into the public declarations of [`Api::packages`].
     /// A module it can't parse fails the extraction, naming its line, and the Python the project requires when the
-    /// interpreter is older; what it reads only partly (a computed `__all__`) is a warning.
-    pub fn parse(&mut self) -> Result<()> {
+    /// interpreter is older; what it reads only partly (a computed `__all__`) is a warning. `python` names the
+    /// interpreter ([`Options::python`]); without one, the first default launcher that runs the helper does.
+    pub fn parse(&mut self, python: Option<&str>) -> Result<()> {
+        if let Some(python) = python {
+            options::check_python(python)?;
+        }
         if self.absent {
             return Ok(());
         }
@@ -177,7 +173,7 @@ impl<'c> Api<'c> {
         if !excluded.is_empty() {
             request["excluded"] = json!(excluded);
         }
-        let model = run_helper(cx, &request)?;
+        let model = run_helper(cx, &request, python)?;
         if let Some(error) = model.get("error") {
             let message = error["message"].as_str().unwrap_or("The Python helper failed");
             let diagnostic = error["path"]
@@ -285,8 +281,10 @@ impl<'c> Api<'c> {
     }
 }
 
-/// The extraction `pipeline` build from the revision `cx` examines.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` builds from the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first.
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut api = Api::new(cx);
     for stage in &pipeline.0 {
@@ -295,17 +293,16 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     api.extraction()
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// Runs the helper on `request` from the helper's own directory, never the repository's: isolated and without `site`
-/// ([`PYTHON_OPTIONS`]), the interpreter imports only its standard library. `inputs.python` names the interpreter;
-/// without it, the first of [`DEFAULT_LAUNCHERS`] that runs the helper does ([`runs_python`]).
-fn run_helper(cx: &Context, request: &Value) -> Result<Value> {
-    let d = cx.definition();
+/// ([`PYTHON_OPTIONS`]), the interpreter imports only its standard library. `python` ([`Options::python`]) names the
+/// interpreter; without it, the first of [`DEFAULT_LAUNCHERS`] that runs the helper does ([`runs_python`]).
+fn run_helper(cx: &Context, request: &Value, python: Option<&str>) -> Result<Value> {
     let helper = cx.helper(
         INSTALLED_HELPER,
         Path::new(env!("CARGO_MANIFEST_DIR")).join(HELPER_DIRECTORY).join(HELPER_FILE),
@@ -319,21 +316,28 @@ fn run_helper(cx: &Context, request: &Value) -> Result<Value> {
     let directory = helper.parent().map(Path::to_path_buf).unwrap_or_default();
     let path = cx.environment(&cx.granted()?).get("PATH").cloned();
     let repositories = repositories(cx);
-    let run = |launcher: &[&str]| -> Result<String> {
+    let run = |launcher: &[&str], purpose: Option<&str>| -> Result<String> {
         let interpreter = interpreter::resolve(launcher[0], path.as_deref(), &repositories)?;
-        let mut argv = vec![interpreter.to_string_lossy().into_owned()];
-        argv.extend(launcher[1..].iter().map(|part| (*part).to_owned()));
-        argv.extend(PYTHON_OPTIONS.map(str::to_owned));
-        argv.push(helper.to_string_lossy().into_owned());
-        execute(cx, &directory, argv, Some(&stdin), Default::default(), false)
+        let output = cx
+            .tool(interpreter.to_string_lossy())
+            .args(launcher[1..].iter().copied())
+            .args(PYTHON_OPTIONS)
+            .arg(helper.to_string_lossy())
+            .dir(&directory)
+            .stdin(stdin.as_str())
+            .skip_trust_check()
+            .purpose(purpose.unwrap_or_default())
+            .run()?;
+        Ok(output.stdout)
     };
-    let output = match d["inputs"].get("python") {
-        Some(value) => run(&[projections_extractor_sdk::text(value, "inputs.python")?])?,
+    let output = match python {
+        Some(python) => run(&[python], Some("Parsing the package's Python sources"))?,
         None => {
             let mut failures = Vec::new();
             let mut output = None;
             for launcher in DEFAULT_LAUNCHERS {
-                match run(launcher) {
+                // A launcher's failure is one reason in the message below, which already says what was being done.
+                match run(launcher, None) {
                     Ok(written) if runs_python(&written) => {
                         output = Some(written);
                         break;

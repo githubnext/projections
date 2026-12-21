@@ -8,8 +8,10 @@
 //! prebuilt (framework-dependent, .NET 8 or newer); extraction runs it with the
 //! repository's own `dotnet` and never restores or builds it.
 
-use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{Context, Scratch, exported, extraction, input, parse_json, path, read_json, relative_path};
+use anyhow::{Context as _, Result, anyhow, ensure};
+use projections_extractor_sdk::{
+    Context, Failure, Scratch, exported, extraction, input, parse_json, path, read_json, relative_path, take_warnings,
+};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -136,29 +138,33 @@ pub fn read(cx: &Context, contract: &Contract) -> Result<Read> {
     run(cx, contract, true)
 }
 
-fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
-    let (root, d) = (cx.root(), cx.definition());
-    let parse = |value| -> Result<Read> {
-        let value = exported(value, contract.schema)?;
-        (contract.validate)(&value)?;
-        Ok(Read::Extraction(value))
-    };
-    // A revision without the declared snapshot, project or assembly (before it was
-    // added) describes nothing.
-    let absent = || parse(extraction(contract.schema, vec![], vec![], None));
-    if d["inputs"].get("snapshot").is_some() {
-        let snapshot = input(d, "snapshot", None)?;
-        if !cx.subject_exists(snapshot)? {
-            return absent();
-        }
-        return parse(read_json(root, snapshot)?);
+/// Whether the revision lacks what the inputs name for `contract`: its project, or, for a composition read from an
+/// assembly alone, that assembly. Such a revision (one before it was added) describes nothing, and nothing is built or
+/// run for it.
+fn absent_subject(cx: &Context, contract: &Contract) -> Result<bool> {
+    let d = cx.definition();
+    if d["inputs"].get("project").is_some() {
+        return Ok(!cx.subject_exists(input(d, "project", None)?)?);
     }
+    Ok(contract.composition && d["inputs"].get("assembly").is_some() && !cx.subject_exists(input(d, "assembly", None)?)?)
+}
+
+/// What [`preflight`] checked: the build configuration and the project, when the inputs name one.
+struct Checked<'a> {
+    configuration: &'a str,
+    project: Option<PathBuf>,
+}
+
+/// The checks before anything is built or run: trust, `inputs.dotnet` and `inputs.configuration`, then whether the
+/// revision has what the inputs name (`None` when it doesn't: it describes nothing), then the rest of the inputs.
+fn preflight<'a>(cx: &'a Context, contract: &Contract) -> Result<Option<Checked<'a>>> {
+    let (root, d) = (cx.root(), cx.definition());
     cx.require_trust()?;
     // Validates inputs.dotnet before anything else runs.
     Dotnet::executable(cx)?;
     let configuration = input(d, "configuration", Some("Release"))?;
-    if d["inputs"].get("project").is_some() && !cx.subject_exists(input(d, "project", None)?)? {
-        return absent();
+    if absent_subject(cx, contract)? {
+        return Ok(None);
     }
     let project = d["inputs"]
         .get("project")
@@ -172,9 +178,6 @@ fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
             if project.is_some() {
                 relative_path(assembly)?;
             } else {
-                if !cx.subject_exists(assembly)? {
-                    return absent();
-                }
                 path(root, assembly, false, false)?;
             }
         }
@@ -196,6 +199,29 @@ fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
             }
         }
     }
+    Ok(Some(Checked { configuration, project }))
+}
+
+fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
+    let (root, d) = (cx.root(), cx.definition());
+    let parse = |value| -> Result<Read> {
+        let value = exported(value, contract.schema)?;
+        (contract.validate)(&value)?;
+        Ok(Read::Extraction(value))
+    };
+    // A revision without the declared snapshot, project or assembly (before it was
+    // added) describes nothing.
+    let absent = || parse(extraction(contract.schema, vec![], vec![], None));
+    if d["inputs"].get("snapshot").is_some() {
+        let snapshot = input(d, "snapshot", None)?;
+        if !cx.subject_exists(snapshot)? {
+            return absent();
+        }
+        return parse(read_json(root, snapshot)?);
+    }
+    let Some(Checked { configuration, project }) = preflight(cx, contract)? else {
+        return absent();
+    };
     let helper = helper(cx)?;
     let scratch = Scratch::temporary("dotnet")?;
     let artifacts = scratch.0.join("application");
@@ -291,6 +317,129 @@ fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
         .map_err(output::helper_summary_first)?;
     let value = parse_json(&output)?;
     if facts { Ok(Read::Facts(value)) } else { parse(value) }
+}
+
+/// Where `scripts/publish.mjs` writes the .NET built-ins' programs in a source checkout, from this crate.
+const SOURCE_PROGRAMS: &str = "../sdk-dotnet/cmd/publish";
+
+/// The .NET major version the built-ins' programs run on (`sdk-dotnet`'s `net10.0`).
+pub const PROGRAM_RUNTIME: u32 = 10;
+
+/// The variable naming the prebuilt helper for a built-in's program (`DotnetHelper.HelperVariable` in
+/// `GitHubNext.Projections.Extractors.Dotnet`): the one this Projections ships.
+const HELPER_VARIABLE: &str = "PROJECTIONS_DOTNET_HELPER";
+
+/// How the programs roll forward, whatever `DOTNET_ROLL_FORWARD` says: to the newest installed major, from
+/// [`PROGRAM_RUNTIME`], as their `RollForward` property says too.
+const PROGRAM_ROLL_FORWARD: &str = "Major";
+
+/// What starts the line an extractor process writes its error on, when it reports no failure: the last line of stderr.
+const PROGRAM_ERROR: &str = "error: ";
+
+/// What a .NET built-in whose library draws its extraction in C# produces: its program (`assembly`, published from
+/// `sdk-dotnet/cmd/<built-in>`) composing the library's `Defaults`, run with the repository's own `dotnet` and the
+/// request on stdin. It does what [`collect`] does, the build and the helper included, and draws the extraction from the
+/// facts the helper gathers. A snapshot needs no `dotnet`, so it is read here, as [`collect`] reads it.
+///
+/// Interim (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`): the bridge from a Rust built-in to its C#
+/// extractor, deleted when the .NET extractors publish to NuGet and move out of the CLI.
+pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Value> {
+    if cx.definition()["inputs"].get("snapshot").is_some() {
+        return collect(cx, contract);
+    }
+    // The inputs are checked as the helper's own extractors check them, before the program is looked up or started.
+    // A revision without the project or assembly the inputs name describes nothing, on any machine: the program, and
+    // the .NET it runs on, aren't needed for it.
+    if preflight(cx, contract)?.is_none() {
+        return exported(extraction(contract.schema, vec![], vec![], None), contract.schema);
+    }
+    let executable = Dotnet::executable(cx)?;
+    let helper = helper(cx)?;
+    let program = program_path(cx, contract.id, assembly)?;
+    let mut environment = cx.environment(&cx.granted()?);
+    environment.extend([
+        (HELPER_VARIABLE.to_owned(), helper.to_string_lossy().into_owned()),
+        ("DOTNET_CLI_TELEMETRY_OPTOUT".to_owned(), "1".to_owned()),
+        ("DOTNET_NOLOGO".to_owned(), "1".to_owned()),
+    ]);
+    environment.extend(FIRST_RUN.map(|(name, value)| (name.to_owned(), value.to_owned())));
+    if Path::new(&executable).is_absolute() {
+        let root = Path::new(&executable).parent().unwrap_or(Path::new(""));
+        environment.insert("DOTNET_ROOT".into(), root.to_string_lossy().into_owned());
+    }
+    let request = serde_json::to_string(cx.request())?;
+    // The program's own host policy: the granted DOTNET_ROLL_FORWARD is for the helper and the application, which run
+    // on the .NET the repository selects, while the program runs on .NET [`PROGRAM_RUNTIME`] or any later major.
+    let output = cx
+        .tool(&executable)
+        .args(["exec", "--roll-forward", PROGRAM_ROLL_FORWARD])
+        .arg(program.to_string_lossy())
+        .stdin(request)
+        .env_clear()
+        .envs(environment)
+        .skip_trust_check()
+        .run_reporting()
+        .map_err(|error| program_failure(cx, contract.id, &executable, error))?;
+    let mut value = parse_json(&output.stdout).with_context(|| format!("The {} program did not write an extraction", contract.id))?;
+    if let Some(object) = value.as_object_mut() {
+        for warning in take_warnings(object) {
+            cx.warn(warning);
+        }
+    }
+    let value = exported(value, contract.schema)?;
+    (contract.validate)(&value)?;
+    Ok(value)
+}
+
+/// Why a built-in's program failed, when it didn't report the failure itself (`cx.run` reads a failure report):
+/// the error the program wrote last (`error: …`), as the runner reads an extractor's, with what it wrote before in the
+/// run's log; else a `dotnet` that can't run .NET [`PROGRAM_RUNTIME`], as the requirement it is; else the failure as
+/// `dotnet` gave it, never what the program wrote, which can quote a tool (`.decisions/0032`).
+fn program_failure(cx: &Context, id: &str, executable: &str, error: anyhow::Error) -> anyhow::Error {
+    let Some(failure) = error.downcast_ref::<Failure>() else {
+        return toolchain::sdk_not_found(toolchain::unavailable(error, executable));
+    };
+    let stderr = String::from_utf8_lossy(&failure.stderr).into_owned();
+    // A program that wrote its own error ran, on .NET 10: what it quotes of the helper's own start is no runtime of its.
+    if let Some(at) = stderr.rfind(PROGRAM_ERROR).filter(|&at| at == 0 || stderr[..at].ends_with('\n')) {
+        cx.diagnose(&stderr[..at]);
+        return anyhow!("{}", stderr[at + PROGRAM_ERROR.len()..].trim_end());
+    }
+    if stderr.contains("You must install or update .NET") || stderr.contains("The framework 'Microsoft.NETCore.App'") {
+        cx.diagnose(&stderr);
+        return anyhow!(
+            "`{id}` needs the .NET {PROGRAM_RUNTIME} runtime, which `{executable}` doesn't have: install the .NET {PROGRAM_RUNTIME} runtime alongside your app's SDK where extraction runs (for example with actions/setup-dotnet, dotnet-version {PROGRAM_RUNTIME}.0.x), or set inputs.dotnet to a dotnet that has it"
+        );
+    }
+    error
+}
+
+/// The assembly of `id`'s prebuilt program, `assembly`, in the directory of the .NET built-ins' programs:
+/// `collectors/helpers/dotnet-programs` in an installed distribution or the published output in a source checkout. A
+/// directory without it (a partial or earlier publication) is missing it as one without any is.
+fn program_path(cx: &Context, id: &str, assembly: &str) -> Result<PathBuf> {
+    let installed = cx.helper_directory()?.is_some();
+    let directory = cx.helper(
+        "helpers/dotnet-programs",
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(SOURCE_PROGRAMS),
+    )?;
+    let program = directory.join(assembly);
+    ensure!(
+        program.is_file(),
+        "{}",
+        if installed {
+            format!(
+                "This Projections distribution was built without the prebuilt .NET built-ins' programs ({} is missing), which `{id}` runs. Install a complete distribution, or rebuild Projections with the .NET {PROGRAM_RUNTIME} SDK available; extraction never builds or restores them",
+                program.display()
+            )
+        } else {
+            format!(
+                "The prebuilt .NET built-ins' programs are missing from this source checkout ({}), which `{id}` runs. Publish them explicitly with `node packages/extractors/dotnet-support/scripts/publish.mjs` (requires the .NET {PROGRAM_RUNTIME} SDK and NuGet access once); extraction never builds or restores them",
+                program.display()
+            )
+        }
+    );
+    Ok(program)
 }
 
 /// The prebuilt helper entry assembly: `collectors/helpers/dotnet` in an

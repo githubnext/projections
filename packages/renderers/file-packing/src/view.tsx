@@ -1,7 +1,16 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type PointerEvent} from 'react'
 import {drawnSize, paletteLegend} from '@githubnext/projections-renderer-kit'
-import {EmptyDomain, Notice, useDrawnPart, useLegend, usePaintGate, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {
+  EmptyDomain,
+  Notice,
+  useDrawnPart,
+  useLegend,
+  usePaintGate,
+  useScopeMorph,
+  type RendererProps,
+} from '@githubnext/projections-renderer-kit/react'
 import type {RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
+import {ownViewChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {legendTitle, categoryOf, weightOf, type SizeMeasure} from './files.js'
 import {createPackingTransition, diffPacking, type Circle} from './transition.js'
 import type {PackSettings} from './pack/hierarchy.js'
@@ -22,6 +31,7 @@ import {nameOf, placeLabels} from './labels.js'
 import {useLabelSize, useStageSize} from './stage.js'
 import {Tooltip} from './tooltip.js'
 import {circleLimit, labelAdvance, unmeasuredArea} from './constants.js'
+import {morphPacking, packingTravel, type PackingView} from './scope-morph.js'
 
 export function FilePackingRenderer(props: RendererProps<typeof accepts>) {
   const {model, schedule, progress, selectedId, onSelect, locale, diff, controls, colorMode} = props
@@ -87,7 +97,7 @@ export function FilePackingRenderer(props: RendererProps<typeof accepts>) {
     [diff, model, settings, width, height, include],
   )
   // Everything below depends on progress, size and settings, never on hover or focus: hovering only re-renders the tooltip.
-  const all = useMemo(() => {
+  const packed = useMemo(() => {
     performance.mark(layoutMark)
     return differ ? differ.circles : transition!.frame(progress)
   }, [differ, transition, progress])
@@ -97,10 +107,15 @@ export function FilePackingRenderer(props: RendererProps<typeof accepts>) {
   )
 
   // A diff may extend past the area (removed files stay where they were); it is scaled down to fit, labels included.
-  const view = useMemo(
+  const fitted = useMemo(
     () => (differ ? diffViewBox(differ.packing.bounds, width, height) : {x: 0, y: 0, width, height, scale: 1}),
     [differ, width, height],
   )
+  // A switch between Changes and All moves each circle, and the view, from the old scope's packing to the new one's.
+  const target = useMemo(() => ({circles: packed, view: fitted}), [packed, fitted])
+  // How far it travels as drawn, the stage's fit counted.
+  const travel = useCallback((from: PackingView, to: PackingView) => packingTravel(from, to) * fit, [fit])
+  const {circles: all, view} = useScopeMorph(target, props, morphPacking, travel).frame
 
   const circles = useMemo(() => (all.length > circleLimit ? all.toSorted((a, b) => b.r - a.r).slice(0, circleLimit) : all), [all])
   const byId = useMemo(() => new Map(all.map(circle => [circle.id, circle])), [all])
@@ -141,7 +156,7 @@ export function FilePackingRenderer(props: RendererProps<typeof accepts>) {
   return (
     <div className="fp-view">
       {shown !== undefined && <Notice shown={shown} total={all.length} noun="circles" />}
-      <div className="fp-stage pk-stage" ref={stage} data-projections-scroll="file-packing">
+      <div className="fp-stage pk-stage" ref={stage} data-projections-scroll="file-packing" {...ownViewChange}>
         {!all.length ? (
           <EmptyDomain>There is nothing with a positive size to pack at this point.</EmptyDomain>
         ) : (

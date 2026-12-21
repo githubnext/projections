@@ -280,6 +280,17 @@ tab order, `onSelect` does nothing, and the SDK draws no hover or selection
 ring. Scope hover styles with `:where(:root:not([data-selectable='false']))`.
 The `read-only` check enforces all of this.
 
+## Controls in a still image
+
+In a still image (`useMedium()` is `'static'`), the kit's controls give way to
+what they say and the layout reflows into their room: `Fold` and grid folds draw
+their count as text with no glyph or Hide, `DataTable` draws plain headings with
+no sort arrow, graph cards keep a fold's label with no expander (and no room for
+one), and the graph footer's Inspect button and generated views' toggles are
+left out. Wrap a control of your own in `Interactive`, with a `still` form where
+its words still matter; the `still-controls` check finds any that remains.
+[Still images](still-images.md) has an example.
+
 ## Layout components
 
 If you compose your renderer from these primitives, you do not need any custom
@@ -340,8 +351,9 @@ accept token scale steps rather than raw lengths or colors—this is how
 - `RelationshipList` and `RelationshipItem` list a card's relationships: units
   with IDs, `presence`, and in diff mode `mark` and `changeText`. An item whose
   children are blocks (a `Stack` of lines) is padded inside its tint.
-- `Facts`, `ValueList` (values with changes marked inline) and `ProseDiff` (a
-  passage that changed, as a word diff): see
+- `Facts`, `ValueList` (changes marked inline), `ProseDiff` (a passage as a word
+  diff) and `PassageDiff` (a long passage, drawn where it changed as one
+  paragraph): see
   [Renderer kit: type and values](renderer-kit-type.md#facts-and-value-lists).
 - `MatrixGrid` renders a two-axis table with row and column headings along the
   edges so cells don't repeat them; see

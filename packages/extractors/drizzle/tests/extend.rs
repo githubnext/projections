@@ -1,4 +1,4 @@
-use projections_extractor_drizzle::{Pipeline, STAGE_ENTITIES, STAGE_SCHEMA, Stage, defaults, extract, table_id};
+use projections_extractor_drizzle::{Options, Pipeline, STAGE_ENTITIES, STAGE_SCHEMA, Stage, defaults, extract, table_id};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -67,7 +67,7 @@ fn extraction(pipeline: Pipeline) -> anyhow::Result<Value> {
     write("drizzle/20250101000000_init/snapshot.json", &snapshot());
     let definition = json!({"id": "schema", "extractor": "drizzle-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline))
+    testing::extract(&cx, |cx| extract(cx, |_| pipeline))
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
@@ -81,8 +81,8 @@ fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
 
 #[test]
 fn soft_delete_pass_marks_only_tables_with_deleted_at() {
-    let built_in = extraction(defaults()).unwrap();
-    let extended = extraction(defaults().after(STAGE_ENTITIES, [soft_delete()])).unwrap();
+    let built_in = extraction(defaults(&Options::default())).unwrap();
+    let extended = extraction(defaults(&Options::default()).after(STAGE_ENTITIES, [soft_delete()])).unwrap();
 
     assert_eq!(entity(&extended, "table:public/members")["data"]["softDelete"], true);
     assert!(entity(&extended, "table:public/posts")["data"].get("softDelete").is_none());
@@ -105,7 +105,7 @@ fn a_schema_pass_can_hide_a_table() {
         database.schema.tables.retain(|table| table.name != "posts");
         Ok(())
     });
-    let extraction = extraction(defaults().after(STAGE_SCHEMA, [hide])).unwrap();
+    let extraction = extraction(defaults(&Options::default()).after(STAGE_SCHEMA, [hide])).unwrap();
     let tables: Vec<&Value> = extraction["entities"]
         .as_array()
         .unwrap()
@@ -118,7 +118,7 @@ fn a_schema_pass_can_hide_a_table() {
 
 #[test]
 fn a_missing_pass_reports_the_available_names() {
-    let error = extraction(defaults().after("no-such-stage", [soft_delete()]))
+    let error = extraction(defaults(&Options::default()).after("no-such-stage", [soft_delete()]))
         .unwrap_err()
         .to_string();
     assert!(error.contains("`no-such-stage`"), "{error}");
@@ -130,7 +130,7 @@ fn a_missing_pass_reports_the_available_names() {
 
 #[test]
 fn the_first_missing_pass_cannot_be_removed_or_masked_by_an_earlier_pass() {
-    let mut pipeline = defaults()
+    let mut pipeline = defaults(&Options::default())
         .replace("unknown", soft_delete())
         .without("missing unknown")
         .before("also-unknown", []);
@@ -149,8 +149,10 @@ fn a_missing_pass_is_reported_before_an_invalid_journal() {
     let definition = json!({"id": "database", "extractor": "drizzle-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
 
-    let error = extract(&cx, defaults()).unwrap_err().to_string();
+    let error = extract(&cx, |_| defaults(&Options::default())).unwrap_err().to_string();
     assert!(error.contains("_journal.json"), "{error}");
-    let error = extract(&cx, defaults().without("unknown")).unwrap_err().to_string();
+    let error = extract(&cx, |_| defaults(&Options::default()).without("unknown"))
+        .unwrap_err()
+        .to_string();
     assert!(error.contains("without `unknown`"), "{error}");
 }

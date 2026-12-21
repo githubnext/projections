@@ -10,7 +10,7 @@ encode its own routing conventions on top of it rather than fork it. The
 built-in is this crate's default composition:
 
 ```rust
-projections_extractor_phoenix_routing::extract(cx, projections_extractor_phoenix_routing::defaults())
+projections_extractor_phoenix_routing::extract(cx, projections_extractor_phoenix_routing::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_phoenix_routing::main(defaults().before(STAGE_EVALUATE, [macros()]))
+    projections_extractor_phoenix_routing::main(|options| defaults(options).before(STAGE_EVALUATE, [macros()]))
 }
 ```
 
@@ -69,13 +69,19 @@ written in Elixir.
 A `Stage` is a named step over the `Routing` stages share: the extractor's
 context (`cx`), the `dsl`, each router file (`files`), the router modules they
 define with their files (`routers`), the `entities` and more `metadata`.
-`defaults()` is, in order:
+`defaults(options)` is, in order:
 
 | Stage                     | What it does                                                                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------------ |
 | `phoenix-routes/files`    | Finds each router file (`inputs.router`, else every `lib/*_web/router.ex` outside test folders). |
 | `phoenix-routes/evaluate` | Evaluates the router modules each file defines with `Routing::dsl`.                              |
 | `phoenix-routes/entities` | Draws each router's routes, pipelines, live sessions and unresolved declarations.                |
+
+Each stage has a factory that makes it: `files(router)`, `evaluate()` and
+`entities_stage()`. `defaults(options)` builds the pipeline from them, giving a
+stage its part of `Options`, the router files to read (`router`), which
+`options(definition)` reads once from the definition's inputs; no stage reads
+the inputs while it runs.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -127,7 +133,7 @@ fn macros() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_phoenix_routing::main(defaults().before(STAGE_EVALUATE, [macros()]))
+    projections_extractor_phoenix_routing::main(|options| defaults(options).before(STAGE_EVALUATE, [macros()]))
 }
 ```
 

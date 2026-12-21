@@ -2,7 +2,7 @@
 //! built-in's default composition, through the public library alone, without changing the built-in. Its stage is the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_php_api::{Declared, Pipeline, STAGE_PARSE, Stage, defaults, extract};
+use projections_extractor_php_api::{Declared, Options, Pipeline, STAGE_PARSE, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -67,7 +67,7 @@ fn stable_only() -> Stage {
 
 /// The convention on top of the built-in.
 fn compose() -> Pipeline {
-    defaults().after(STAGE_PARSE, [stable_only()])
+    defaults(&Options::default()).after(STAGE_PARSE, [stable_only()])
 }
 
 fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
@@ -80,7 +80,7 @@ fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
     let root = root.path().canonicalize().unwrap();
     let definition = json!({"id": "api", "extractor": "php-public-api", "inputs": {}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline))
+    testing::extract(&cx, |cx| extract(cx, |_| pipeline))
 }
 
 fn ids(extraction: &Value) -> Vec<&str> {
@@ -90,7 +90,7 @@ fn ids(extraction: &Value) -> Vec<&str> {
 
 #[test]
 fn a_teams_convention_composes_on_the_built_in() {
-    let built_in = collect(defaults()).unwrap();
+    let built_in = collect(defaults(&Options::default())).unwrap();
     let hidden: Vec<String> = [
         "php:Acme\\Queue\\Client::sendBatch()",
         // A promoted property is a declaration of its own; the constructor keeps its parameter.
@@ -132,7 +132,7 @@ fn a_teams_convention_composes_on_the_built_in() {
 
 #[test]
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
-    let error = collect(defaults().after("lex", [stable_only()])).unwrap_err();
+    let error = collect(defaults(&Options::default()).after("lex", [stable_only()])).unwrap_err();
     assert!(
         format!("{error:#}").contains("a stage after `lex`, which it doesn't have; its stages are php-public-api/manifest, php-public-api/parse, php-public-api/declarations"),
         "{error:#}"
@@ -142,7 +142,7 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 #[test]
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
-        defaults()
+        defaults(&Options::default())
             .before(
                 "php-public-api/manifest",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
@@ -159,7 +159,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])

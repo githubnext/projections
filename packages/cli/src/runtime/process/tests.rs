@@ -75,3 +75,28 @@ fn a_process_past_its_memory_ceiling_is_stopped_and_says_so() {
 fn a_process_within_its_memory_ceiling_runs_as_it_would() {
     run(256 * MIB, &[]).unwrap();
 }
+
+/// A prepare step's relative program (`.venv/bin/python`) is found from the step's directory, not this process's.
+#[test]
+fn a_step_s_relative_program_is_found_from_its_directory() {
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::create_dir(directory.path().join("bin")).unwrap();
+    let name = format!("bin/child{}", std::env::consts::EXE_SUFFIX);
+    let own = std::env::current_exe().unwrap();
+    if std::fs::hard_link(&own, directory.path().join(&name)).is_err() {
+        std::fs::copy(&own, directory.path().join(&name)).unwrap();
+    }
+    let runner = Runner::new(directory.path().into(), false);
+    let argv: Vec<String> = [name.as_str(), "runtime::process::tests::allocates", "--exact", "--ignored"]
+        .map(str::to_owned)
+        .to_vec();
+    let environment: BTreeMap<String, String> = ["SystemRoot", "PATH"]
+        .into_iter()
+        .filter_map(|key| Some((key.to_owned(), std::env::var(key).ok()?)))
+        .collect();
+    let log = directory.path().join("log");
+    let status = runner
+        .run_logged(&argv, directory.path(), &environment, Duration::from_secs(120), &log, MIB)
+        .unwrap();
+    assert!(status.success(), "{}", std::fs::read_to_string(&log).unwrap());
+}

@@ -1,4 +1,5 @@
 // Selection, hover and clicks, as a person makes them, and waiting for the latest paint.
+import {viewChangeAnimationId} from '@githubnext/projections-renderer-sdk/presentation'
 import {visible} from './paint.js'
 import {backgroundGrid} from '../constants.js'
 
@@ -102,10 +103,22 @@ export function clickBackground(): boolean {
 }
 
 /** Resolves after two animation frames, so the latest updates are painted. */
-export function settle(): Promise<void> {
+function twoFrames(): Promise<void> {
   return new Promise(resolve => {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => resolve())
     })
   })
+}
+
+/**
+ * Resolves once the latest updates are painted and any view change the renderer plays (its Web Animations with the
+ * SDK's `viewChangeAnimationId`, as the kit's scope glide's) has landed, so a check measures the view at rest.
+ */
+export async function settle(): Promise<void> {
+  await twoFrames()
+  const moving = document.getAnimations().filter(animation => animation.id === viewChangeAnimationId)
+  if (!moving.length) return
+  await Promise.allSettled(moving.map(animation => animation.finished))
+  await twoFrames()
 }

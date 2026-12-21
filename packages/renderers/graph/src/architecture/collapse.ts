@@ -7,9 +7,11 @@ import {compareIds, isChanged, moduleGroups, type ComparisonModel} from '@github
 import {besideFirstReach, foldCards, kindFolds, type KindFold} from './folds.js'
 import {collapseLimit} from './limits.js'
 import {containersOf, restMembers, unionGraph} from './union.js'
+import {boundaryKindsOf} from './boundary-kinds.js'
 
 export {besideFirstReach, foldKey, foldPrefix, type KindFold} from './folds.js'
 export {collapseAbove, kindFoldMinimum, listedKindFoldMinimum, oneRevisionCollapseAbove} from './limits.js'
+export {architectureBoundaryKinds, boundaryKindsOf, boundaryRows} from './boundary-kinds.js'
 
 /**
  * Summary cards, the cards that collapse an expanded boundary again, kind folds and their links: drawn, never selected.
@@ -20,23 +22,6 @@ export const summaryPrefix = 'boundary:'
 export const restPrefix = 'boundary-rest:'
 export const collapsePrefix = 'boundary-collapse:'
 const linkPrefix = 'boundary-link:'
-
-/**
- * The entity kinds drawn as boundaries round what they contain, when containment is all they take part in: modules,
- * packages and Aspire AppHosts (`aspire-app-model`), each round the resources it declares.
- */
-export const architectureBoundaryKinds: readonly string[] = ['module', 'package', 'app-host']
-
-/**
- * The rows the canvas draws as boundaries round their members (`moduleGroups` over the union it lays out, see
- * `unionGraph`): a heading with no field body, even in the diff. A module without members, or one others depend on, is
- * drawn as a card.
- */
-export function boundaryRows(model: ComparisonModel): (row: {id: string}) => boolean {
-  const union = unionGraph(model)
-  const groups = moduleGroups(union.nodes, union.edges, architectureBoundaryKinds)
-  return row => groups.has(row.id)
-}
 
 /** Which boundaries the person expanded: every one, or these. */
 export type Expansion = 'all' | ReadonlySet<string>
@@ -98,10 +83,10 @@ export function architectureView(
   listed: ReadonlySet<string> = new Set(),
 ): ArchitectureView {
   // The boundaries, and what each holds, are exactly those the canvas draws: `moduleGroups` over the union of both
-  // revisions it lays out (see `unionGraph`). Containment-only entities of the boundary kinds become boundaries, none
+  // revisions it lays out (see `unionGraph`). Containment-only entities of the boundary kinds (`boundaryKindsOf`) become boundaries, none
   // sharing a child with another or holding a cycle, and a descendant two of them reach stays outside both.
   const union = unionGraph(model)
-  const children = moduleGroups(union.nodes, union.edges, architectureBoundaryKinds)
+  const children = moduleGroups(union.nodes, union.edges, boundaryKindsOf(model))
   const boundaries = new Set(children.keys())
   const parent = new Map<string, string>()
   for (const [boundary, members] of children) for (const member of members) if (!parent.has(member)) parent.set(member, boundary)

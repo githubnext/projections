@@ -12,6 +12,7 @@ import type {
   RendererFocus,
   RendererProjection,
 } from '@githubnext/projections-renderer-sdk/protocol'
+import type {CheckId} from './types/check-id.js'
 
 /** What a stage presents. Comparisons are computed before loading (in the browser, or by a test). */
 export type StageSubject =
@@ -62,6 +63,11 @@ export interface StageLoad {
   pane?: 'before' | 'after'
   /** `false` presents the frame in a view where nothing can be selected (`RendererEnvironment.selectable`). */
   selectable?: boolean
+  /**
+   * `static` presents the frame as a still image (`RendererEnvironment.medium`), where nothing can be pressed or
+   * selected, as the snapshot page behind `--png` does.
+   */
+  medium?: 'interactive' | 'static'
   /** Frame width in CSS pixels; the page width by default. */
   width?: number
   /**
@@ -167,6 +173,7 @@ export type ProbeCall =
   | 'samples'
   | 'entities'
   | 'selectable'
+  | 'stillControls'
   | 'affordances'
   | 'overflow'
   | 'legends'
@@ -223,6 +230,12 @@ export type ProbeCall =
   | 'textCuts'
   | 'viewport'
   | 'frameState'
+  | 'motionStart'
+  | 'motionRead'
+  | 'motionFrames'
+  | 'motionStill'
+
+export type {MotionFrame} from './motion-frame.js'
 
 /** An entity element as painted: its box, effective opacity, paint and visible text. */
 export interface EntitySample {
@@ -271,59 +284,7 @@ export interface EntitySample {
   unionForm?: string
 }
 
-/** The links a renderer routes between cards (`data-projections-route`): how many, and those that cross cards. */
-export interface RouteMeasurement {
-  /** How many routed links the renderer marks. */
-  count: number
-  /** Each link drawn across cards because no route around them exists, with the IDs of the cards it crosses. */
-  crossing: {id: string; crosses: string[]}[]
-  /** Each link that crowds its arrowhead or a boundary round cards (see `RouteCraft`). */
-  craft?: RouteCraft[]
-  /** Each link whose path isn't straight runs across or along the page joined by standard quarter turns (see `RouteShape`). */
-  shape?: RouteShape[]
-}
-
-/**
- * How a routed link's path breaks the kit's shape (`link-shape`), in its drawing units: only what it breaks is set.
- */
-export interface RouteShape {
-  /** The link: its `data-entity-id`, or its `data-edge-key`. */
-  id: string
-  /** The length of each straight run that is neither horizontal nor vertical. */
-  diagonal?: number[]
-  /** Each curve that isn't a quarter circle square to the page: how far it turns and its radius. */
-  curves?: {degrees: number; radius: number}[]
-  /** Each quarter turn's radius that is neither the standard one nor a smaller one using up a short leg. */
-  radii?: number[]
-  /**
-   * Each S that shifts sideways by less than two standard turns with bends and a slant, but stretches further along
-   * than a brief S may (two standard turns), slants longer, or bends wider: how far it shifts, reaches and slants.
-   */
-  swoops?: {shift: number; extent: number; slant: number}[]
-  /** How many corners are drawn without a turn: two straight runs meeting at an angle. */
-  kinks?: number
-}
-
-/**
- * How a routed link meets the boundaries round cards (`data-projections-surface="group"`) and the room behind its
- * arrowhead, where it falls short; lengths in its drawing units. Only what it falls short on is set.
- */
-export interface RouteCraft {
-  /** The link: its `data-entity-id`, or its `data-edge-key`. */
-  id: string
-  /** The straight run of shaft behind its arrowhead, when shorter than the least: it bends right behind the head. */
-  approach?: number
-  /** Boundaries whose outline it crosses right behind its arrowhead, leaving the head no room inside. */
-  crowded?: string[]
-  /** Boundaries whose outline it runs along, and for how long. */
-  along?: {boundary: string; length: number}[]
-  /** Boundaries whose outline it crosses at a corner. */
-  corners?: string[]
-  /** Boundaries whose heading (text the boundary draws of its own) it crosses. */
-  headings?: string[]
-  /** Boundaries it passes through that hold neither of its ends. */
-  through?: string[]
-}
+export type {RouteCraft, RouteMeasurement, RouteShape} from './route-types.js'
 
 /** Something a renderer draws outside the kit's marked primitives (see `SurfaceReport`). */
 export interface UncheckedSurface {
@@ -746,68 +707,12 @@ export interface CraftReport {
     unit: string
     text: string
     shape?: 'path' | 'handler' | 'flag' | 'identifier' | 'expression' | 'version'
+    /** The format the run's label declares, when the run is part of an item's label (`labelRunAttribute`). */
+    declared?: 'code' | 'text'
   }[]
 }
 
-/** A built-in renderer check, by ID; `checkTitles` and `checkDescriptions` describe each. */
-export type CheckId =
-  | 'neutral-endpoints'
-  | 'step-holds'
-  | 'highlight-scope'
-  | 'diff-changes'
-  | 'diff-neutral'
-  | 'diff-clipping'
-  | 'affordances'
-  | 'rings'
-  | 'legend'
-  | 'summary'
-  | 'phone-overflow'
-  | 'stage-overflow'
-  | 'selection'
-  | 'read-only'
-  | 'identifiers'
-  | 'stable-layout'
-  | 'status-text'
-  | 'quiet-endpoints'
-  | 'extraction-status'
-  | 'card-insets'
-  | 'header-counts'
-  | 'scope-hidden'
-  | 'content-top'
-  | 'opens-fitted'
-  | 'relationships'
-  | 'palette'
-  | 'stage-surface'
-  | 'stage-insets'
-  | 'stage-frame'
-  | 'foot-clear'
-  | 'type-scale'
-  | 'spacing'
-  | 'nested-accents'
-  | 'dashes-removed'
-  | 'frame-edges'
-  | 'region-insets'
-  | 'label-centring'
-  | 'centred-pixels'
-  | 'link-routes'
-  | 'link-craft'
-  | 'link-shape'
-  | 'touching'
-  | 'repeated-headers'
-  | 'status-bands'
-  | 'pane-marks'
-  | 'unchecked-surfaces'
-  | 'chip-density'
-  | 'mixed-treatments'
-  | 'code-font'
-  | 'text-breaks'
-  | 'kind-lines'
-  | 'subject-icons'
-  | 'changes-shown'
-  | 'change-values'
-  | 'label-lines'
-  | 'wrap-before-cut'
-  | 'drawn-reported'
+export type {CheckId} from './types/check-id.js'
 
 /**
  * One check's outcome (`runChecks`): `skip` when it doesn't apply to the subject or renderer, `fail` when it found a

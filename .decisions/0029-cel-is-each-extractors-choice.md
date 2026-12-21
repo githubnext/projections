@@ -61,6 +61,8 @@ keeps the expressions teams write consistent.
   with no change in behavior. The Rust SDK's `hooks` feature is one of the
   optional utilities.
 - Structural rules and comparator files still use CEL, as before.
+- An option's expression holds a single predicate or value; anything that needs
+  a stage is code ([0039](0039-cel-and-starlark-boundary.md)).
 
 ## Rejected alternatives
 

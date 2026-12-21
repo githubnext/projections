@@ -5,9 +5,11 @@
 //! with `hcl-edit`. This is what the code declares, not what a plan would change (that is `terraform-infrastructure`).
 //! See `docs/models/infrastructure-model.md`.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] selects the `.tf`
-//! files, [`STAGE_CONFIGURATION`] reads them into modules and declarations, with the values of names that hold a secret
-//! ([`Database::secret`]) replaced, and [`STAGE_GRAPH`] draws them. A team's conventions are stages of its own: the names
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory: [`files`]
+//! ([`STAGE_FILES`]) selects the `.tf` files [`Options`] include and don't exclude, [`configuration`]
+//! ([`STAGE_CONFIGURATION`]) reads them into modules and declarations, with the values of names that hold a secret
+//! ([`Database::secret`]) replaced, and [`graph_stage`] ([`STAGE_GRAPH`]) draws them. The definition's inputs are read
+//! once, into [`Options`], and a stage gets its part when it's made. A team's conventions are stages of its own: the names
 //! its secrets go by are a rule it sets before [`STAGE_CONFIGURATION`]; a change to the declarations read is a stage after
 //! it, and an annotation of the entities one after [`STAGE_GRAPH`] ([`entity_id`], [`module_id`]). [`main`] runs a
 //! composition as an extractor.
@@ -22,13 +24,14 @@
 //!         database.secret = Rc::new(|name| sensitive_name(name) || name.ends_with("_dsn"));
 //!         Ok(())
 //!     });
-//!     projections_extractor_terraform_configuration::main(defaults().before(STAGE_CONFIGURATION, [dsn]))
+//!     projections_extractor_terraform_configuration::main(|options| defaults(options).before(STAGE_CONFIGURATION, [dsn]))
 //! }
 //! ```
 
 mod configuration;
 mod expressions;
 mod graph;
+mod options;
 mod pipeline;
 mod references;
 mod urls;
@@ -36,7 +39,10 @@ mod values;
 
 pub use configuration::{Configuration, Declaration, Kind, Module, Use, configures_root, read};
 pub use graph::{entity_id, graph, module_id};
-pub use pipeline::{Databases, Pipeline, STAGE_CONFIGURATION, STAGE_FILES, STAGE_GRAPH, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{
+    Databases, Pipeline, STAGE_CONFIGURATION, STAGE_FILES, STAGE_GRAPH, Stage, configuration, defaults, files, graph_stage,
+};
 pub use values::{SENSITIVE, Secret, sensitive_name, values, written};
 
 use anyhow::Result;
@@ -88,12 +94,11 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files stage: the `.tf` files `inputs.include` selects (every one by default) but those `inputs.exclude` and
-    /// `.terraform` directories hold.
-    pub fn select_files(&mut self) -> Result<()> {
-        let inputs = &self.cx.definition()["inputs"];
-        let include = globs(inputs.get("include").filter(|value| !value.is_null()), "inputs.include")?;
-        let mut exclude = globs(inputs.get("exclude").filter(|value| !value.is_null()), "inputs.exclude")?;
+    /// The files stage: the `.tf` files `include` selects (every one when it names none) but those `exclude` and
+    /// `.terraform` directories hold ([`Options`]).
+    pub fn select_files(&mut self, include: &[String], exclude: &[String]) -> Result<()> {
+        let include = globs(Some(&json!(include)), "inputs.include")?;
+        let mut exclude = globs(Some(&json!(exclude)), "inputs.exclude")?;
         exclude.extend(globs(Some(&json!(DEFAULT_EXCLUDES)), "default excludes")?);
         self.files = self
             .cx
@@ -129,8 +134,10 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -148,10 +155,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(extraction)
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

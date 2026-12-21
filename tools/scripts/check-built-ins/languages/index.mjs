@@ -8,13 +8,17 @@
 //   only public API;
 // - `conformanceEvidence(repo, file, source, libraries, composition)`: (c), whether the conformance test is a test and
 //   a test case uses the composition through the library; and `testsThroughLibrary(repo, file, source, library)`,
-//   whether it uses the library as an extension would.
+//   whether it uses the library as an extension would;
+// - `stages(repo, library)`: (e) and (f) of ../stages.mjs, `{names, built, reads}`: the library's exported stage names,
+//   those an exported factory builds, and where it reads the definition's inputs outside its options module; or
+//   undefined for a library the stage rules don't read.
+import {csharp} from './csharp.mjs'
 import {go} from './go.mjs'
 import {rust} from './rust.mjs'
 import {typescript} from './typescript.mjs'
 
-/** The adapters, in the order a library's kind is decided: an npm specifier, then a crate, then a Go package. */
-export const adapters = [typescript, rust, go]
+/** The adapters, in the order a library's kind is decided: an npm specifier, a crate, a C# project, then a Go package. */
+export const adapters = [typescript, rust, csharp, go]
 
 /** The adapter whose library `library` is, or undefined. */
 export const adapterOfLibrary = (repo, library) => adapters.find(adapter => adapter.libraryKind(repo, library))

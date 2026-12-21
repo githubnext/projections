@@ -169,6 +169,8 @@ export function describeExport(
       }
     : {}
   const supers = supertypes(checker, render, genericDeclaration)
+  // A class's, interface's or alias's own generic parameters, with the defaults code that leaves one out gets.
+  const typeParameters = render.typeParameterFacts(genericDeclaration?.typeParameters)
   // A variable whose type is a literal is a constant with that value.
   const value = symbol.flags & ts.SymbolFlags.Variable ? literalValue(valueDeclared) : undefined
   const constantValue: {value?: string} = value === undefined ? {} : {value}
@@ -182,10 +184,11 @@ export function describeExport(
         term: termFor('class'),
         abstract: Boolean(abstract),
         supertypes: supers,
+        typeParameters,
         native: facts(branding),
       }),
-    interface: () => facts({...apiKind('interface'), supertypes: supers}),
-    alias: () => ({...apiKind('alias'), type: render.fact(valueDeclared, symbol)}),
+    interface: () => facts({...apiKind('interface'), supertypes: supers, typeParameters}),
+    alias: () => facts({...apiKind('alias'), type: render.fact(valueDeclared, symbol), typeParameters}),
     function: () => ({
       ...apiKind('function'),
       term: termFor('function'),

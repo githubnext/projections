@@ -539,3 +539,46 @@ export const changeValueQuoted = 60
  * collides, with ports to spare, which Chromium reports as `net::ERR_NO_BUFFER_SPACE` (crbug.com/572515601).
  */
 export const transientNetworkErrors: readonly string[] = ['net::ERR_NO_BUFFER_SPACE']
+
+// measure/motion.ts and checks/frame/scope-switch.ts
+
+/** How many viewports above and below the view a motion recording reads items in: one moving into view starts there. */
+export const motionBand = 1
+/** The least an item's corner moves across a scope switch, CSS px, for the `scope-switch` check to read how it moved. */
+export const motionLeastMovePx = 8
+/** The part of its path an item is drawn in for a frame to count as part-way along it: strictly between its ends. */
+export const motionBetween = {from: 0.05, to: 0.95} as const
+/**
+ * Most time between two frames for a step from one to the other to show that nothing was drawn between, ms: an item
+ * that crosses its path between two frames this close jumped; between frames further apart (a machine painting few
+ * frames), it can't be told, and isn't read. Room for the long frame a renderer lays out a new scope in, and less than
+ * the kit's quickest view change (400 ms, `settle`d) takes to cross most of its path (about 260 ms).
+ */
+export const motionJumpMs = 200
+/**
+ * The most an item's opacity (its own times its ancestors') may be drawn at and count as fading, in or out: an item
+ * that fades out where it was and back in where it goes, drawn in no frame between, is drawn again rather than moved.
+ */
+export const motionFadingOpacity = 0.99
+/**
+ * How long a scope switch is watched at least once the new scope is drawn, ms: the longest the kit's view change takes
+ * (its `viewChangeLongestMs`, a second) and time for a renderer to start it; then until it rests (`motionStill`).
+ */
+export const motionWatchMs = 1600
+/**
+ * How long a scope switch may draw the new scope busy, laying it out in the background, before the check calls it a
+ * switch that never lands, ms: a large graph takes seconds to lay out on a slow machine.
+ */
+export const scopeLandingTimeoutMs = 30_000
+/** How many frames running a scope switch's recording draws every item in the same place for the view to be at rest. */
+export const motionStillFrames = 3
+/**
+ * How long past `motionWatchMs` a scope switch is watched for its view to come to rest, ms: a machine that draws few
+ * frames steps a view change on for more of them (`viewMorphLeastFrames`), so it ends later than its duration.
+ */
+export const motionRestTimeoutMs = 10_000
+/**
+ * The frame a scope switch is watched in, CSS px: a desktop window's, fixed, as a host that sizes its frames gives it.
+ * A frame that followed the renderer's height would grow and shrink with the scope, and refit what it draws.
+ */
+export const motionFrame = {width: 1280, height: 800} as const

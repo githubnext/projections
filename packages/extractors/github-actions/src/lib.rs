@@ -2,20 +2,24 @@
 //! its jobs and their `needs`, and what each job runs on, how long it may take, the actions it uses and the runs its
 //! matrix expands to).
 //!
-//! Each step is a named [`Stage`] over a [`Workflow`]; [`defaults`] composes the built-in, and a team puts its own
-//! stages before or after them ([`Pipeline`]). Reading a workflow runs nothing.
+//! Each step is a named [`Stage`] over a [`Workflow`], made by its factory: [`workflow`] ([`STAGE_WORKFLOW`]), given
+//! [`Options::workflow_path`], [`jobs`] ([`STAGE_JOBS`]) and [`graph`] ([`STAGE_GRAPH`]). [`defaults`] composes the
+//! built-in from them, and a team puts its own stages before or after them ([`Pipeline`]). The definition's inputs are
+//! read once, into [`Options`]. Reading a workflow runs nothing.
 
 pub mod constants;
 pub mod expression;
 pub mod job;
 pub mod matrix;
+mod options;
 mod pipeline;
 
-pub use pipeline::{Pipeline, STAGE_GRAPH, STAGE_JOBS, STAGE_WORKFLOW, Stage, Workflows, defaults};
+pub use options::{Options, options};
+pub use pipeline::{Pipeline, STAGE_GRAPH, STAGE_JOBS, STAGE_WORKFLOW, Stage, Workflows, defaults, graph, jobs, workflow};
 
 use anyhow::{Result, bail, ensure};
 use constants::*;
-use projections_extractor_sdk::{Context, extraction, input, key, object, parse_yaml, relationship, strings};
+use projections_extractor_sdk::{Context, LabelFormat, extraction, key, label_format, object, parse_yaml, relationship, strings};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
@@ -34,6 +38,8 @@ pub struct Job {
     pub needs: Vec<String>,
     /// Its label: its `name`, or its key when only a run can spell the name (`Build on ${{ matrix.os }}`).
     pub label: String,
+    /// Its label's declared format: text for a `name` its author wrote, none for its key, which is code as undeclared.
+    pub label_format: Option<LabelFormat>,
     /// Its entity's data: what it declares about how it runs ([`job::details`]). Empty data is left out.
     pub data: Map<String, Value>,
 }
@@ -54,7 +60,7 @@ impl Job {
 pub struct Workflow<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The workflow file, relative to the repository (`inputs.workflowPath`), by [`STAGE_WORKFLOW`].
+    /// The workflow file, relative to the repository ([`Options::workflow_path`]), by [`STAGE_WORKFLOW`].
     pub path: String,
     /// Whether the revision lacks the workflow (before it was added): later stages do nothing, and the extraction is
     /// absent.
@@ -88,11 +94,11 @@ impl<'c> Workflow<'c> {
         }
     }
 
-    /// [`STAGE_WORKFLOW`]: reads `inputs.workflowPath`, parses the workflow and reads its events. Malformed YAML and
-    /// duplicate keys fail.
-    pub fn read(&mut self) -> Result<()> {
+    /// [`STAGE_WORKFLOW`]: parses the workflow at `path` ([`Options::workflow_path`]) and reads its events. Malformed
+    /// YAML and duplicate keys fail.
+    pub fn read(&mut self, path: &str) -> Result<()> {
         let cx = self.cx;
-        self.path = input(cx.definition(), WORKFLOW_PATH, None)?.to_owned();
+        self.path = path.to_owned();
         self.metadata.insert("source".to_owned(), json!(SOURCE));
         self.metadata.insert("workflow".to_owned(), json!(self.path));
         self.metadata.insert("limitations".to_owned(), json!([LIMITATION]));
@@ -142,14 +148,15 @@ impl<'c> Workflow<'c> {
         for (id, job) in jobs {
             let declaration = job.as_object().unwrap().clone();
             // A name that only a run can spell (`Build on ${{ matrix.os }}`) leaves the job's key as its label, as Actions does.
-            let label = match declaration.get("name").and_then(Value::as_str) {
-                Some(name) if !expression::has_expression(name) => name.to_owned(),
-                _ => id.clone(),
-            };
+            let name = declaration
+                .get("name")
+                .and_then(Value::as_str)
+                .filter(|name| !expression::has_expression(name));
             read.push(Job {
                 id: id.clone(),
                 needs: needs[id.as_str()].clone(),
-                label,
+                label: name.map_or_else(|| id.clone(), str::to_owned),
+                label_format: name.map(|_| LabelFormat::Text),
                 data: job::details(&declaration),
                 declaration,
             });
@@ -184,6 +191,9 @@ impl<'c> Workflow<'c> {
         for job in &self.jobs {
             let id = key(&[JOB, &job.id]);
             let mut entity = json!({"id": id, "kind": JOB, "label": job.label, "confidence": "authoritative", "evidence": evidence});
+            if let Some(format) = job.label_format {
+                entity = label_format(entity, format);
+            }
             if !job.data.is_empty() {
                 entity["data"] = Value::Object(job.data.clone());
             }
@@ -211,8 +221,10 @@ impl<'c> Workflow<'c> {
     }
 }
 
-/// The extraction `pipeline` build from the revision `cx` examines.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` builds from the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first.
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut workflow = Workflow::new(cx);
     for stage in &pipeline.0 {
@@ -221,10 +233,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(workflow.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// One cycle among the jobs' `needs`, as job IDs from its first job back to it.

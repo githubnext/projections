@@ -14,7 +14,7 @@ Read with the `typescript-public-api` extractor; descriptions are the sources' d
 ### `basis`
 
 ```ts
-basis(parts: Readonly<Record<string, Json>>, { verbatim }?: { verbatim?: Array<string> }): Readonly<Record<string, string>>
+basis(parts: Readonly<Record<string, Json>>, { verbatim }?: { verbatim?: ReadonlyArray<string> }): Readonly<Record<string, string>>
 ```
 
 A basis from what a value was generated from: each part hashed (a string as its UTF-8 bytes, anything else as its
@@ -57,11 +57,11 @@ The state the stages of one run share: the library's analysis, the graph and the
 
 | Member | Signature | Description |
 |---|---|---|
-| `addEntry` | `addEntry(namespace: string, key: string, label: string, data: object, steps: Array<Step>): Entry<Step>` | Adds an entry point `namespace:key` that runs `steps`, as a team's stage does, in a namespace the extractor doesn't reserve. An entry added again keeps its first label and data and gains the new steps. |
+| `addEntry` | `addEntry(namespace: string, key: string, label: string, data: object, steps: ReadonlyArray<Step>): Entry<Step>` | Adds an entry point `namespace:key` that runs `steps`, as a team's stage does, in a namespace the extractor doesn't reserve. An entry added again keeps its first label and data and gains the new steps. |
 | `analysis` | `readonly analysis: Analysis` | The model the extractor read the revision into, which its stages read. |
-| `constructor` | `new (analysis: Analysis, reserved: Array<string>): Context<Analysis, Step>` |  |
-| `entries` | `entries(): Array<Entry<Step>>` | The entries added so far. |
-| `entry` | `entry<T extends object>(node: Node<T>, steps: Array<Step>): Entry<Step>` | Adds an entry point in any namespace, reserved ones included: what the extractor's own stages use. |
+| `constructor` | `new (analysis: Analysis, reserved: ReadonlyArray<string>): Context<Analysis, Step>` |  |
+| `entries` | `entries(): ReadonlyArray<Entry<Step>>` | The entries added so far. |
+| `entry` | `entry<T extends object>(node: Node<T>, steps: ReadonlyArray<Step>): Entry<Step>` | Adds an entry point in any namespace, reserved ones included: what the extractor's own stages use. |
 | `finish` | `finish(): void` | Draw entries even when the pipeline has no reach stage. |
 | `graph` | `readonly graph: Graph` | The items the stages add: the extraction's entities and relationships. |
 | `metadata` | `readonly metadata: Data` | The extraction's metadata, which stages may add to. |
@@ -138,7 +138,7 @@ A starting point and the typed steps a reach stage follows.
 | `label` | `readonly label: string` | Its name as a reader sees it. |
 | `previousIds` | `previousIds?: Array<string>` |  |
 | `run` | `readonly run: (step: Step) => void` | Adds a step it runs; fails once the entries are sealed. |
-| `steps` | `readonly steps: Array<Step>` | The steps it runs, in the order they were added. |
+| `steps` | `readonly steps: ReadonlyArray<Step>` | The steps it runs, in the order they were added. |
 
 ### `estimateTokens`
 
@@ -167,7 +167,7 @@ exists, which fails if there are items, else `present`.
 ### `Extraction`
 
 ```ts
-interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
+interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
 ```
 
 One aspect of the code at one revision, as an extractor writes it to stdout.
@@ -207,7 +207,7 @@ What an extraction holds, for `extraction()` and `result()`.
 ### `ExtractorRequest`
 
 ```ts
-interface ExtractorRequest extends Omit<{ cache?: { directory: string; }; capabilities: { network: boolean; trusted: boolean; }; generations?: { file: string; }; projection: { definition: { $schema?: string; comparator?: string | { builtin: "api-compatibility"; options?: Record<string, Json>; } | { file: string; options?: Record<string, Json>; sources?: string[]; } | { options?: { order?: { by: "dependents" | `data.${string}`; direction?: "ascending" | "descending"; }; }; }; configuration?: string[]; correspondence?: Record<string, string[]>; description?: string; execution?: { buildOutputs?: string[]; determinism?: "environmental" | "observed" | "pure"; environment?: string[]; maxEntities?: number; maxOutputBytes?: number; network?: boolean; prepare?: string[]; reproducibility?: "external" | "hermetic" | "local" | "pinned-toolchain" | "unknown"; scope?: string[]; timeoutMs?: number; }; extractor: string | { access?: "checkout" | "files"; command: string[]; sources?: string[]; upstream?: Record<string, { extractor: string; inputs?: Record<string, Json>; }>; }; id: string; inputs?: Record<string, Json>; presentation?: { changesOnly?: boolean; durationMs?: number; highlighting?: "animated" | "off" | "on"; kinds?: Record<string, { color?: "amber" | "blue" | "citron" | "cyan" | "danger" | "emerald" | "green" | "indigo" | "info" | "lime" | "neutral" | "orange" | "pink" | "purple" | "red" | "rose" | "sky" | "success" | "teal" | "violet" | "warning"; fields?: Record<string, { phrase?: string; }>; icon?: string; noun?: { plural: string; singular: string; }; }>; mode?: "animated" | "diff" | "side-by-side" | "swipe"; noun?: { plural: string; singular: string; }; rendererOptions?: Record<string, boolean | number | string | { field: string; icon?: string; unit: string; }[]>; versionAttributes?: string[]; }; relevance?: string[]; renderer: string | { bundle: string; sources?: string[]; } | { source: string; sources?: string[]; }; title?: string; tokens?: { estimator: string; family?: string; }; }; id: string; }; protocolVersion: 0; repository: { buildOutputs?: string[]; checkout?: string; declaredScope?: string[]; files?: { file: string; }; git?: { directory: string; tree: string; }; mode: "git-objects" | "in-place" | "materialized" | "workspace"; project?: string; revision: { commit: string; dirty: boolean; kind: "commit" | "working-tree"; ref: string; }; root?: string; scope?: string[]; }; upstream?: Record<string, { entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }>; }, "projection" | "repository">
+interface ExtractorRequest extends Omit<{ cache?: { directory: string; }; capabilities: { network: boolean; trusted: boolean; }; generations?: { file: string; }; projection: { definition: { $schema?: string; comparator?: string | { builtin: "api-compatibility"; options?: Record<string, Json>; } | { file: string; options?: Record<string, Json>; sources?: string[]; } | { options?: { order?: { by: "dependents" | `data.${string}`; direction?: "ascending" | "descending"; }; }; }; configuration?: string[]; correspondence?: Record<string, string[]>; description?: string; execution?: { buildOutputs?: string[]; determinism?: "environmental" | "observed" | "pure"; environment?: string[]; maxEntities?: number; maxOutputBytes?: number; network?: boolean; prepare?: string[]; reproducibility?: "external" | "hermetic" | "local" | "pinned-toolchain" | "unknown"; scope?: string[]; timeoutMs?: number; }; extractor: string | { access?: "checkout" | "files"; command: string[]; sources?: string[]; }; id: string; inputs?: Record<string, Json>; presentation?: { changesOnly?: boolean; durationMs?: number; highlighting?: "animated" | "off" | "on"; kinds?: Record<string, { color?: "amber" | "blue" | "citron" | "cyan" | "danger" | "emerald" | "green" | "indigo" | "info" | "lime" | "neutral" | "orange" | "pink" | "purple" | "red" | "rose" | "sky" | "success" | "teal" | "violet" | "warning"; fields?: Record<string, { phrase?: string; }>; icon?: string; noun?: { plural: string; singular: string; }; }>; mode?: "animated" | "diff" | "side-by-side" | "swipe"; noun?: { plural: string; singular: string; }; rendererOptions?: Record<string, boolean | number | string | { field: string; icon?: string; unit: string; }[]>; versionAttributes?: string[]; }; relevance?: string[]; renderer: string | { bundle: string; sources?: string[]; } | { source: string; sources?: string[]; }; title?: string; tokens?: { estimator: string; family?: string; }; }; id: string; }; protocolVersion: 0; repository: { buildOutputs?: string[]; checkout?: string; declaredScope?: string[]; files?: { file: string; }; git?: { directory: string; tree: string; }; mode: "git-objects" | "in-place" | "materialized" | "workspace"; project?: string; revision: { commit: string; dirty: boolean; kind: "commit" | "working-tree"; ref: string; }; root?: string; scope?: string[]; }; }, "projection" | "repository">
 ```
 
 The document an extractor receives on stdin.
@@ -220,7 +220,6 @@ The document an extractor receives on stdin.
 | `projection` | `projection: { definition: Definition; id: string }` |  |
 | `protocolVersion` | `protocolVersion: 0` |  |
 | `repository` | `repository: Omit<{ buildOutputs?: string[]; checkout?: string; declaredScope?: string[]; files?: { file: string; }; git?: { directory: string; tree: string; }; mode: "git-objects" \| "in-place" \| "materialized" \| "workspace"; project?: string; revision: { commit: string; dirty: boolean; kind: "commit" \| "working-tree"; ref: string; }; root?: string; scope?: string[]; }, "revision"> & { revision: Revision }` |  |
-| `upstream` | `upstream?: Record<string, { entities: Array<{ confidence?: "authoritative" \| "derived" \| "inferred"; data?: Record<string, Json>; evidence?: Array<{ kind: string; location?: { column?: number; line: number }; source: string }>; id: string; kind: string; label: string; previousIds?: Array<string> }>; metadata?: Record<string, Json>; missingInputs?: Array<string>; presence?: "absent" \| "present"; protocolVersion: 0; relationships: Array<{ confidence?: "authoritative" \| "derived" \| "inferred"; data?: Record<string, Json>; evidence?: Array<{ kind: string; location?: { column?: number; line: number }; source: string }>; from: string; id: string; kind: string; label?: string; previousIds?: Array<string>; to: string }>; schema: "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"; vocabularies?: Array<"agentic-workflows/v0" \| "aspire/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0">; volatile?: Array<{ basis?: string; collection?: "entities" \| "relationships"; generated?: true; kinds?: Array<string>; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string } }> }>` |  |
 
 ### `fail`
 
@@ -267,12 +266,12 @@ An extraction's items, kept once by ID and returned in ID order.
 | Member | Signature | Description |
 |---|---|---|
 | `connect` | `connect<T extends object>(edge: Edge<T>): void` | Adds a relationship; its ID is `kind:from->to` unless the edge gives one. |
-| `constructor` | `new (reserved: Array<string>): Graph` |  |
+| `constructor` | `new (reserved: ReadonlyArray<string>): Graph` |  |
 | `draw` | `draw<T extends object>(node: Node<T>): void` | Adds an entity in a namespace the extractor doesn't reserve, as a team's stage does; throws on a reserved one. |
 | `entities` | `entities(): Array<Node>` | Its entities, sorted by ID. |
 | `entity` | `entity<T extends object>(node: Node<T>): void` | Adds an entity in any namespace, reserved ones included: what the extractor's own stages use. |
 | `relationships` | `relationships(): Array<Relationship>` | Its relationships, sorted by ID. |
-| `reserved` | `readonly reserved: Array<string>` | The namespaces only the extractor's own stages add items in: `draw` rejects them. |
+| `reserved` | `readonly reserved: ReadonlyArray<string>` | The namespaces only the extractor's own stages add items in: `draw` rejects them. |
 
 ### `Items`
 
@@ -285,7 +284,7 @@ Items of one kind: a list (any iterable) with IDs, or a map or object of them ke
 ### `Json`
 
 ```ts
-type Json = Array<Json> | boolean | null | number | string | { readonly [key: string]: Json }
+type Json = ReadonlyArray<Json> | boolean | null | number | string | { readonly [key: string]: Json }
 ```
 
 JSON values, as an extraction holds them.
@@ -324,7 +323,7 @@ An extractor's prefix for the IDs it adds; built-ins reserve their own prefixes.
 
 | Member | Signature | Description |
 |---|---|---|
-| `constructor` | `new (name: string, reserved: Array<string>): Namespace` |  |
+| `constructor` | `new (name: string, reserved: ReadonlyArray<string>): Namespace` |  |
 | `id` | `id(key: string): string` | The ID `<namespace>:<key>`; throws on an empty key. |
 | `name` | `readonly name: string` | The namespace: lowercase words joined by hyphens. |
 
@@ -358,10 +357,10 @@ Immutable, ordered named stages.
 |---|---|---|
 | `after` | `` after(name: `${string}/${string}`, ...add: Array<Stage<Analysis, Step>>): Pipeline<Analysis, Step> `` | A new pipeline with `add` after the stage named `name`; throws when it has no such stage, or a name twice. |
 | `before` | `` before(name: `${string}/${string}`, ...add: Array<Stage<Analysis, Step>>): Pipeline<Analysis, Step> `` | A new pipeline with `add` before the stage named `name`; throws when it has no such stage, or a name twice. |
-| `constructor` | `new (stages?: Array<Stage<Analysis, Step>>): Pipeline<Analysis, Step>` |  |
+| `constructor` | `new (stages?: ReadonlyArray<Stage<Analysis, Step>>): Pipeline<Analysis, Step>` |  |
 | `replace` | `` replace(name: `${string}/${string}`, stage: Stage<Analysis, Step>): Pipeline<Analysis, Step> `` | A new pipeline with `stage` in place of the one named `name`; throws when it has no such stage. |
 | `run` | `run(context: Context<Analysis, Step>): Promise<void>` | Runs each stage over `context`, in order, awaiting each, then draws the context's entries. A stage's failure rejects with `Stage "<name>" failed`, the stage's error as its `cause`. |
-| `stages` | `readonly stages: Array<Stage<Analysis, Step>>` | Its stages, in the order they run. |
+| `stages` | `readonly stages: ReadonlyArray<Stage<Analysis, Step>>` | Its stages, in the order they run. |
 | `without` | `` without(name: `${string}/${string}`): Pipeline<Analysis, Step> `` | A new pipeline without the stage named `name`; throws when it has no such stage. |
 
 ### `PROTOCOL_VERSION`
@@ -436,19 +435,23 @@ protocol still work; `JSON.stringify(request)` writes the request as it came.
 | `estimateTokens` | `estimateTokens(text: string, { family }?: { family?: string }): TokenEstimate` | Estimates how many tokens a language model counts in `text`, with the estimator version and family the definition's `tokens` names (`family` overrides its family). A definition without `tokens` is an error: the version is never implicit, so an extraction's estimates are the same in every release. |
 | `files` | `files(): Array<string>` | The project's files in the examined revision: project-relative, `/`-separated and in byte order, only those in `repository.scope` when it declares one. They are the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the definition declares (`repository.buildOutputs`), even where Git ignores it. The runner lists them before any prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. List the revision's files with this rather than walking `root` or running `git ls-files` yourself, which fails in a copy. |
 | `generations` | `readonly generations: ExtractorRequest["generations"]` | `generations`: the generation store's snapshot, when it holds values to reuse. |
+| `grantedVariables` | `readonly grantedVariables: Array<string>` | The names of the environment variables the definition grants its tools (`execution.environment`). |
 | `id` | `readonly id: string` | The projection's ID. |
 | `inputs` | `readonly inputs: Record<string, Json>` | The definition's `inputs`, or `{}`. |
+| `maxToolOutput` | `readonly maxToolOutput: number` | The most a tool may write to stdout: what the extractor itself may write, the definition's `execution.maxOutputBytes` (`DEFAULT_STDOUT` unless it says otherwise, never more than `MAX_STDOUT`). |
 | `project` | `readonly project: string` | The definition's project, relative to the repository's root and `/`-separated; `""` for the root. |
 | `projection` | `readonly projection: ExtractorRequest["projection"]` | `projection`: the projection's `id` and `definition`. |
 | `protocolVersion` | `readonly protocolVersion: ExtractorRequest["protocolVersion"]` | `protocolVersion`: the extractor protocol's version. |
 | `repository` | `readonly repository: ExtractorRequest["repository"]` | `repository`: where the examined revision is and what it is. |
 | `repositoryRoot` | `readonly repositoryRoot: string` | The examined revision's root directory (`repository.root`). |
+| `requireTrust` | `requireTrust(): void` | Fails unless the run is trusted (`--trust`): call it immediately before running ecosystem tools or repository code. |
 | `root` | `readonly root: string` | The project's directory in the examined revision: read its files here, and give evidence relative to it. |
+| `run` | `run(tool: string, args?: ReadonlyArray<string>, options?: ToolOptions): ToolOutput` | Runs `tool` (a path, or a name found on `PATH`) with `args`, each passed as it is, never through a shell, and waits for it: after checking trust (unless `requireTrust` is `false`), in the project's directory unless `cwd` names another, with {@link Request.toolEnvironment} of the definition's grants and `environment` over them, and stdout bounded by {@link Request.maxToolOutput}. When it fails it throws a `ToolError` (`ToolNotStartedError`, `ToolFailedError`, `ToolOutputTooLargeError`), which a failure's summary says only in the SDK's words, led by your `purpose`: `request.run('npm', ['ls', '--json'], {purpose: 'Reading the packages'})`. |
 | `subjectExists` | `subjectExists(path: string): boolean` | Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `files()` or a folder holding some. One that isn't is recorded as a missing input, and `result()` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then have no items), else `present`. Don't check inputs whose absence leaves the subject in place this way. |
 | `subjectMatches` | `subjectMatches(pattern: string): boolean` | `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `toJSON` | `toJSON(): ExtractorRequest` | The request's JSON object. |
+| `toolEnvironment` | `toolEnvironment(names?: ReadonlyArray<string>): Record<string, string>` | The environment a tool runs with: the base one (a UTF-8 locale, UTC, and `PATH`, `SystemRoot`, the temporary directory and toolchain caches the runner gives the extractor, and on Windows its machine locations and user folder stand-ins) plus each of `names` (by default the definition's grants) this process has, all with this process's values. |
 | `trusted` | `readonly trusted: boolean` | Whether the run is trusted (`--trust`). |
-| `upstream` | `readonly upstream: Readonly<Record<string, Extraction>>` | The upstream built-in extractions the definition names, by name, or `{}`. |
 
 ### `result`
 
@@ -460,6 +463,14 @@ Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON (s
 is written as it is), with the warnings `warn()` reported
 beside it. Call it once, with everything. A value
 JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
+
+### `setSummaries`
+
+```ts
+setSummaries(chosen: Summaries): void
+```
+
+Makes a failure report's summary share what `chosen` says ({@link Summaries}): call it before reading the request.
 
 ### `sha256`
 
@@ -510,10 +521,23 @@ type StageNames<Prefix extends string, Keys extends Readonly<Record<string, stri
 
 Stage names, each its namespace and key as written: `stageNames('shop', {AUDIT: 'audit'}).AUDIT` is `'shop/audit'`.
 
+### `Summaries`
+
+```ts
+type Summaries = "messages" | "sdk"
+```
+
+What a failure report's summary shares of an error the extractor didn't report with `fail()`
+(.decisions/0034-failure-summaries-are-the-sdks-words.md): `'sdk'`, only the SDK's words (the default), or
+`'messages'`, the error's messages, its causes' outermost first, a failed child process still said only in the SDK's
+words. Choosing `'messages'` designates your errors' messages for output, shared beyond the run's log (a pull request
+comment, a CI artifact): you are responsible for none of them holding a tool's output or a secret. Either way the
+whole error goes to stderr.
+
 ### `TOKEN_ESTIMATORS`
 
 ```ts
-TOKEN_ESTIMATORS: Array<string>
+TOKEN_ESTIMATORS: ReadonlyArray<string>
 ```
 
 The token estimator versions this SDK ships, oldest first.
@@ -547,6 +571,148 @@ Which estimator version to estimate with, and which of its families (the version
 | `estimator` | `estimator: string` |  |
 | `family` | `family?: string \| undefined` |  |
 
+### `ToolEnding`
+
+```ts
+interface ToolEnding
+```
+
+How a tool that ran and failed ended, and what it wrote.
+
+| Member | Signature | Description |
+|---|---|---|
+| `exitCode` | `readonly exitCode: null \| number` | Its exit code, or null when a signal stopped it. |
+| `said` | `readonly said: string` | What it said about its failure: the end of its stderr or, when that's blank, of its stdout. |
+| `signal` | `readonly signal: Signals \| null` | The signal that stopped it, or null. |
+| `stderr` | `readonly stderr: string` | The end of what it wrote to stderr, as {@link ToolOutput.stderr} keeps it. |
+| `stdout` | `readonly stdout: string` | What it wrote to stdout, up to the limit it was held to, as UTF-8 (invalid bytes replaced). |
+
+### `ToolError`
+
+```ts
+class ToolError extends Error
+```
+
+A tool that couldn't run to a usable result: it didn't start ({@link ToolNotStartedError}), failed
+({@link ToolFailedError}), wrote more than the extraction may read ({@link ToolOutputTooLargeError}), or wrote stdout
+that isn't UTF-8. A failure's summary says only which tool and how, led by its {@link ToolError.purpose}.
+
+| Member | Signature | Description |
+|---|---|---|
+| `captureStackTrace` | `static captureStackTrace(targetObject: object, constructorOpt?: Function): void` |  |
+| `cause` | `cause?: unknown` |  |
+| `constructor` | `new (message: string, tool: string, words: string, options?: { cause?: unknown; purpose?: string \| undefined }): ToolError` |  |
+| `message` | `message: string` |  |
+| `name` | `name: string` |  |
+| `prepareStackTrace` | `static prepareStackTrace(err: Error, stackTraces: Array<CallSite>): any` |  |
+| `purpose` | `readonly purpose: string \| undefined` | What the extractor was doing when it failed, as the run's `purpose` said it, on one line; undefined without one. |
+| `stack` | `stack?: string` |  |
+| `stackTraceLimit` | `static stackTraceLimit: number` |  |
+| `tool` | `readonly tool: string` | The tool, as the command named it. |
+
+### `ToolFailedError`
+
+```ts
+class ToolFailedError extends ToolError<ToolFailedError>
+```
+
+A tool that ran and failed (exited with a status other than 0, or a signal stopped it); its message ends with what it said.
+
+| Member | Signature | Description |
+|---|---|---|
+| `captureStackTrace` | `static captureStackTrace(targetObject: object, constructorOpt?: Function): void` |  |
+| `cause` | `cause?: unknown` |  |
+| `constructor` | `new (tool: string, ending: ToolEnding, options?: { purpose?: string \| undefined }): ToolFailedError` |  |
+| `exitCode` | `readonly exitCode: null \| number` | Its exit code, or null when a signal stopped it. |
+| `message` | `message: string` |  |
+| `name` | `name: string` |  |
+| `prepareStackTrace` | `static prepareStackTrace(err: Error, stackTraces: Array<CallSite>): any` |  |
+| `purpose` | `readonly purpose: string \| undefined` | What the extractor was doing when it failed, as the run's `purpose` said it, on one line; undefined without one. |
+| `said` | `readonly said: string` | What it said about its failure: the end of its stderr or, when that's blank, of its stdout. |
+| `signal` | `readonly signal: Signals \| null` | The signal that stopped it, or null. |
+| `stack` | `stack?: string` |  |
+| `stackTraceLimit` | `static stackTraceLimit: number` |  |
+| `stderr` | `readonly stderr: string` | The end of what it wrote to stderr. |
+| `stdout` | `readonly stdout: string` | What it wrote to stdout, up to the limit it was held to, as UTF-8 (invalid bytes replaced). |
+| `tool` | `readonly tool: string` | The tool, as the command named it. |
+
+### `ToolNotStartedError`
+
+```ts
+class ToolNotStartedError extends ToolError<ToolNotStartedError>
+```
+
+A tool that didn't start: it doesn't exist, isn't executable, or its working directory is missing.
+
+| Member | Signature | Description |
+|---|---|---|
+| `captureStackTrace` | `static captureStackTrace(targetObject: object, constructorOpt?: Function): void` |  |
+| `cause` | `cause?: unknown` |  |
+| `constructor` | `new (tool: string, options?: { cause?: unknown; purpose?: string \| undefined }): ToolNotStartedError` |  |
+| `message` | `message: string` |  |
+| `name` | `name: string` |  |
+| `prepareStackTrace` | `static prepareStackTrace(err: Error, stackTraces: Array<CallSite>): any` |  |
+| `purpose` | `readonly purpose: string \| undefined` | What the extractor was doing when it failed, as the run's `purpose` said it, on one line; undefined without one. |
+| `stack` | `stack?: string` |  |
+| `stackTraceLimit` | `static stackTraceLimit: number` |  |
+| `tool` | `readonly tool: string` | The tool, as the command named it. |
+
+### `ToolOptions`
+
+```ts
+interface ToolOptions
+```
+
+How to run a tool: what `Request.run` takes besides the program and its arguments.
+
+| Member | Signature | Description |
+|---|---|---|
+| `cwd` | `readonly cwd?: string \| undefined` | The directory it runs in: the project's directory (`request.root`) unless this says otherwise. |
+| `environment` | `readonly environment?: Readonly<Record<string, string>> \| undefined` | Its own environment variables, set over the base environment and the definition's grants. |
+| `maxStdout` | `readonly maxStdout?: number \| undefined` | The most it may write to stdout, in bytes: never more than the request's `maxToolOutput`. |
+| `purpose` | `readonly purpose?: string \| undefined` | What the extractor is doing by running it, in your words: when it fails, the failure's summary leads with it, whichever summaries the extractor chose (`'Building the application'` gives `Building the application failed: npm exited with exit code 1`). The summary is shared beyond the run's log: you are responsible for it holding no tool output and no secret. It's said on one line, its whitespace runs made single spaces; a blank one is none. |
+| `requireTrust` | `readonly requireTrust?: boolean \| undefined` | Whether to check trust first (the default); `false` for a tool that runs no repository code. |
+| `stdin` | `readonly stdin?: Uint8Array \| string \| undefined` | What it reads on stdin: a string as UTF-8, or bytes as they are; nothing without it. |
+
+### `ToolOutput`
+
+```ts
+interface ToolOutput
+```
+
+What a tool wrote, when it ran to a usable result.
+
+| Member | Signature | Description |
+|---|---|---|
+| `stderr` | `readonly stderr: string` | The end of its stderr: its last `MAX_STDERR` bytes, from the start of a line, after a note when it wrote more. |
+| `stdout` | `readonly stdout: string` | Its stdout, as UTF-8. |
+
+### `ToolOutputTooLargeError`
+
+```ts
+class ToolOutputTooLargeError extends ToolError<ToolOutputTooLargeError>
+```
+
+A tool that wrote more to stdout than the extraction may read, or than its run allowed (`maxStdout`): not a missing
+or broken tool, so its message says which setting (the run's `maxStdout` or the definition's
+`execution.maxOutputBytes`) raises the limit, or that none can.
+
+| Member | Signature | Description |
+|---|---|---|
+| `captureStackTrace` | `static captureStackTrace(targetObject: object, constructorOpt?: Function): void` |  |
+| `cause` | `cause?: unknown` |  |
+| `constructor` | `new (tool: string, limit: number, written: number \| undefined, options?: { extractionLimit?: number \| undefined; purpose?: string \| undefined }): ToolOutputTooLargeError` |  |
+| `extractionLimit` | `readonly extractionLimit: number \| undefined` | The extraction's limit when the run's own, lower `maxStdout` was `limit`; undefined when `limit` is the extraction's. |
+| `limit` | `readonly limit: number` | The limit it was held to, in bytes. |
+| `message` | `message: string` |  |
+| `name` | `name: string` |  |
+| `prepareStackTrace` | `static prepareStackTrace(err: Error, stackTraces: Array<CallSite>): any` |  |
+| `purpose` | `readonly purpose: string \| undefined` | What the extractor was doing when it failed, as the run's `purpose` said it, on one line; undefined without one. |
+| `stack` | `stack?: string` |  |
+| `stackTraceLimit` | `static stackTraceLimit: number` |  |
+| `tool` | `readonly tool: string` | The tool, as the command named it. |
+| `written` | `readonly written: number \| undefined` | How much it wrote, in bytes, or undefined when that was more than `MAX_STDOUT`. |
+
 ### `warn`
 
 ```ts
@@ -571,11 +737,11 @@ The inputs don't match the extractor's options schema; `problems` says where and
 |---|---|---|
 | `captureStackTrace` | `static captureStackTrace(targetObject: object, constructorOpt?: Function): void` |  |
 | `cause` | `cause?: unknown` |  |
-| `constructor` | `new (problems: Array<OptionsProblem>): OptionsError` |  |
+| `constructor` | `new (problems: ReadonlyArray<OptionsProblem>): OptionsError` |  |
 | `message` | `message: string` |  |
 | `name` | `name: string` |  |
 | `prepareStackTrace` | `static prepareStackTrace(err: Error, stackTraces: Array<CallSite>): any` |  |
-| `problems` | `readonly problems: Array<OptionsProblem>` |  |
+| `problems` | `readonly problems: ReadonlyArray<OptionsProblem>` |  |
 | `stack` | `stack?: string` |  |
 | `stackTraceLimit` | `static stackTraceLimit: number` |  |
 
@@ -637,7 +803,7 @@ What a conformance run returns for the extension's own assertions.
 
 | Member | Signature | Description |
 |---|---|---|
-| `added` | `readonly added: Array<string>` |  |
+| `added` | `readonly added: ReadonlyArray<string>` |  |
 | `builtIn` | `readonly builtIn: Extraction` |  |
 | `extraction` | `readonly extraction: Extraction` |  |
 

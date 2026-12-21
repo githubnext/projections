@@ -2,7 +2,9 @@
 //! of the built-in's default composition, through the public library alone, without changing the built-in. Its stages
 //! are the example the README's "Extending" section shows.
 
-use projections_extractor_kubernetes::{Manifest, Pipeline, Reference, STAGE_ACCESS, Stage, collect, defaults, extract, object_id};
+use projections_extractor_kubernetes::{
+    Manifest, Options, Pipeline, Reference, STAGE_ACCESS, Stage, collect, defaults, extract, object_id,
+};
 use projections_extractor_sdk::{Scratch, testing};
 use serde_json::{Map, Value};
 
@@ -77,8 +79,8 @@ fn extraction(pipeline: Pipeline) -> (Map<String, Value>, Vec<String>) {
 
 #[test]
 fn a_teams_cluster_conventions_compose_on_the_default() {
-    let (mut built_in, mut built_in_relationships) = extraction(defaults());
-    let (mut extended, mut relationships) = extraction(defaults().after(STAGE_ACCESS, [conventions()]));
+    let (mut built_in, mut built_in_relationships) = extraction(defaults(&Options::default()));
+    let (mut extended, mut relationships) = extraction(defaults(&Options::default()).after(STAGE_ACCESS, [conventions()]));
 
     let api = extended.get_mut("apps/Deployment:shop/api").unwrap();
     assert_eq!(api["data"].as_object_mut().unwrap().remove("owner"), Some("payments".into()));
@@ -102,14 +104,14 @@ fn removing_a_namespace_removes_what_is_in_it() {
         cluster.remove("Namespace:shop");
         Ok(())
     });
-    let (entities, relationships) = extraction(defaults().after(STAGE_ACCESS, [drop]));
+    let (entities, relationships) = extraction(defaults(&Options::default()).after(STAGE_ACCESS, [drop]));
     assert!(entities.is_empty() && relationships.is_empty(), "{entities:?} {relationships:?}");
 }
 
 #[test]
 fn a_composition_naming_a_stage_it_lacks_fails() {
     let manifests = [Manifest::selected("shop.yaml", MANIFESTS.to_owned())];
-    let error = extract(&manifests, None, defaults().before("services", [conventions()]))
+    let error = extract(&manifests, None, defaults(&Options::default()).before("services", [conventions()]))
         .unwrap_err()
         .to_string();
     assert!(
@@ -119,8 +121,8 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
 
     // Reading a rendered manifest that isn't YAML fails, but the composition's failure comes first.
     let unreadable = [Manifest::rendered("rendered.yaml", "kind: [".to_owned())];
-    assert!(extract(&unreadable, None, defaults()).is_err());
-    let error = extract(&unreadable, None, defaults().before("services", [conventions()]))
+    assert!(extract(&unreadable, None, defaults(&Options::default())).is_err());
+    let error = extract(&unreadable, None, defaults(&Options::default()).before("services", [conventions()]))
         .unwrap_err()
         .to_string();
     assert!(error.contains("a stage before `services`"), "{error}");
@@ -134,7 +136,7 @@ fn a_composition_naming_a_stage_it_lacks_fails_before_a_manifest_is_read() {
     let definition = serde_json::json!({"id": "k8s", "inputs": {"renderedManifestsPath": "rendered.yaml"}});
     let cx = testing::context(&root.0, definition);
     assert!(collect(&cx, defaults).is_err());
-    let error = collect(&cx, || defaults().before("services", [conventions()]))
+    let error = collect(&cx, |options| defaults(options).before("services", [conventions()]))
         .unwrap_err()
         .to_string();
     assert!(error.contains("a stage before `services`"), "{error}");

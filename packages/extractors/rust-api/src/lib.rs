@@ -209,7 +209,9 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]).
 pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
+        extract(cx, pipeline)
+    })
 }
 
 /// A crate's rustdoc JSON, the JSON of the crates its re-exports read from
@@ -339,7 +341,8 @@ pub fn rustdoc(root: &Path, d: &Value, cx: &Context) -> Result<Documentation> {
         "--manifest-path".into(),
         cargo.manifest.clone(),
     ];
-    let metadata = parse_json(&cargo.run(argv)?).context("`cargo metadata` wrote invalid JSON")?;
+    let metadata =
+        parse_json(&cargo.run(argv, Some("Documenting the crate's public API"))?).context("`cargo metadata` wrote invalid JSON")?;
     let workspace = metadata["workspace_root"]
         .as_str()
         .context("`cargo metadata` names no workspace root")?;

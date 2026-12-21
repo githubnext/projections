@@ -1,1 +1,1 @@
-warning: dyn.py: `__all__` is computed (`[name for name in ('a',)]`), so it can't be read without running the module; its public names follow the naming rule instead
+warning: dyn.py:1: `__all__` is computed, so it can't be read without running the module; its public names follow the naming rule instead

@@ -2,6 +2,7 @@
 // toolchain.
 import {rustUses} from '../conformance-rust.mjs'
 import {rustCrate, rustModules, rustPathDependencies, rustSource} from '../sources.mjs'
+import {rustStages} from '../stages-rust.mjs'
 import {languages, rustSdk} from '../names.mjs'
 
 export const rust = {
@@ -47,4 +48,7 @@ export const rust = {
     // Named by path (`crate::`) or a `use` (`use crate as alias;`), in code rather than a comment.
     return external && new RegExp(`\\b${name.replaceAll('-', '_')}\\b`, 'u').test(rustSource(source))
   },
+
+  /** (e) and (f): the crate's stage names, the factories that build them and its reads of the inputs. */
+  stages: rustStages,
 }

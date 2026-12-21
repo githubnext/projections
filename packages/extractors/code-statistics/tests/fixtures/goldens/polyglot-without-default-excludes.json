@@ -26,7 +26,8 @@
       ],
       "id": "language:Dockerfile",
       "kind": "language",
-      "label": "Dockerfile"
+      "label": "Dockerfile",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -58,7 +59,8 @@
       ],
       "id": "language:Go",
       "kind": "language",
-      "label": "Go"
+      "label": "Go",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -86,7 +88,8 @@
       ],
       "id": "language:HTML",
       "kind": "language",
-      "label": "HTML"
+      "label": "HTML",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -118,7 +121,8 @@
       ],
       "id": "language:JavaScript",
       "kind": "language",
-      "label": "JavaScript"
+      "label": "JavaScript",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -146,7 +150,8 @@
       ],
       "id": "language:Makefile",
       "kind": "language",
-      "label": "Makefile"
+      "label": "Makefile",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -174,7 +179,8 @@
       ],
       "id": "language:Markdown",
       "kind": "language",
-      "label": "Markdown"
+      "label": "Markdown",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -206,7 +212,8 @@
       ],
       "id": "language:Python",
       "kind": "language",
-      "label": "Python"
+      "label": "Python",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -238,7 +245,8 @@
       ],
       "id": "language:Rust",
       "kind": "language",
-      "label": "Rust"
+      "label": "Rust",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -266,7 +274,8 @@
       ],
       "id": "language:Shell",
       "kind": "language",
-      "label": "Shell"
+      "label": "Shell",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -294,7 +303,8 @@
       ],
       "id": "language:TSX",
       "kind": "language",
-      "label": "TSX"
+      "label": "TSX",
+      "labelFormat": "text"
     },
     {
       "confidence": "derived",
@@ -326,7 +336,8 @@
       ],
       "id": "language:TypeScript",
       "kind": "language",
-      "label": "TypeScript"
+      "label": "TypeScript",
+      "labelFormat": "text"
     }
   ],
   "metadata": {

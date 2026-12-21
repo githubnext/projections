@@ -8,9 +8,6 @@
     "Tracked in https://github.com/githubnext/projections/issues/1494."
   ],
   "factories": [
-    "@githubnext/projections-sdk/extractors/effect-di",
-    "@githubnext/projections-sdk/extractors/nestjs-di",
-    "@githubnext/projections-sdk/extractors/typescript-public-api",
     "packages/extractors/code-counts",
     "packages/extractors/django",
     "packages/extractors/openrewrite",
@@ -18,9 +15,6 @@
     "packages/extractors/scenario-catalog"
   ],
   "options": [
-    "@githubnext/projections-sdk/extractors/effect-di",
-    "@githubnext/projections-sdk/extractors/nestjs-di",
-    "@githubnext/projections-sdk/extractors/typescript-public-api",
     "packages/extractors/code-counts",
     "packages/extractors/django",
     "packages/extractors/openrewrite",

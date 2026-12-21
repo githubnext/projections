@@ -54,11 +54,7 @@ export function Paths(
             </>
           )
           if (!path.presents || !path.row) {
-            return (
-              <li key={item.key} className="dc-path-row">
-                {content}
-              </li>
-            )
+            return <li key={item.key}>{content}</li>
           }
           const id = pathId(item.value)
           return (

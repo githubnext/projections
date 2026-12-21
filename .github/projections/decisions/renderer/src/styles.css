@@ -55,11 +55,6 @@
   column-gap: var(--projections-space-2);
 }
 
-/* A path row no card presents: its text where a presented row's button puts it. */
-.dc-path-row {
-  padding-inline: var(--projections-space-1);
-}
-
 .dc-path-change {
   display: flex;
   flex-wrap: wrap;
@@ -76,10 +71,14 @@
   color: var(--projections-color-fg-muted);
 }
 
-/* Governed paths line up with the other facts' values. */
+/* Governed paths start where the other facts' values do, flush with their label: no list or row inset. */
 .dc-body .pk-relationship-list {
   margin: 0;
   padding: 0;
+  list-style: none;
+}
+.pk .dc-body .pk-relationship > button {
+  padding-inline: 0;
 }
 
 .dc-path-label {

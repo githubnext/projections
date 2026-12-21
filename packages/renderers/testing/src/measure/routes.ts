@@ -44,7 +44,8 @@ function routeShapes(root: Element): RouteShape[] {
   return shownRoutes(root).flatMap(({id, d, square}) => {
     const shape = routeShapeOf(id, d)
     if (!shape) return []
-    return square ? {...shape, square} : shape
+    else if (square) return {...shape, square}
+    else return shape
   })
 }
 

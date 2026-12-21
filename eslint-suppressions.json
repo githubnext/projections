@@ -3460,11 +3460,6 @@
       "count": 5
     }
   },
-  "packages/renderers/kit/src/edge-arrows/flowing.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 24
-    }
-  },
   "packages/renderers/kit/src/edge-arrows/gap-alignment.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1
@@ -3658,11 +3653,6 @@
     }
   },
   "packages/renderers/kit/src/layout/back-edge-runs.ts": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
-  "packages/renderers/kit/src/layout/back-edges.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1
     }

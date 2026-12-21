@@ -73,13 +73,16 @@ export function orthogonalize(polyline: readonly Point[]): Point[] {
   return cleanPolyline(result)
 }
 
+/** The axis along which a leg from `a` to `b` goes further. */
+const widerAxis = (a: Point, b: Point) => (Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) ? 'horizontal' : 'vertical')
+
 /** Which way a diagonal leg leaves its start (see `orthogonalize`). */
 function leavingOf(a: Point, b: Point, before: string | undefined, after: string | undefined): 'horizontal' | 'vertical' {
   if (before === 'horizontal' || before === 'vertical') return before
   // Arriving across the next leg, so the elbow and the corner after it are both turns.
   if (after === 'horizontal') return 'horizontal'
   if (after === 'vertical') return 'vertical'
-  return Math.abs(b.x - a.x) >= Math.abs(b.y - a.y) ? 'horizontal' : 'vertical'
+  return widerAxis(a, b)
 }
 
 /**
@@ -105,7 +108,8 @@ export function turnRadii(points: readonly Point[], lead = 0): number[] {
     if (other === 0) return length
     // A last leg too short for a turn and the whole lead-in gives up some of the lead-in, never the turn.
     if (other === last) return Math.min(length, Math.max(length - lead, smallestTurn))
-    return settled.has(other) ? length - (radii[other] ?? 0) : length / 2
+    const taken = settled.has(other) ? (radii[other] ?? 0) : length / 2
+    return length - taken
   }
   const cap = (index: number) => Math.max(0, Math.min(routeRadius, room(index - 1, index - 1), room(index, index + 1)))
   const corners = points.slice(1, -1).map((_, index) => index + 1)
@@ -212,5 +216,6 @@ export function orthogonalSpline(
     }
     cursor = leave
   }
-  return distance(cursor, end) > positionTolerance || spline.length === 1 ? joinSplines(spline, lineSpline(cursor, end)) : spline
+  if (distance(cursor, end) > positionTolerance || spline.length === 1) spline = joinSplines(spline, lineSpline(cursor, end))
+  return spline
 }

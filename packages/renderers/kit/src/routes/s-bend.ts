@@ -189,7 +189,8 @@ export function sBend(start: Point, end: Point, axis: Point, options: RouteOptio
   if (turn === null) {
     const ahead = dot({x: finish.x - start.x, y: finish.y - start.y}, axis)
     if (ahead <= shortestStretch) return lineSpline(start, end)
-    return lead ? joinSplines(lineSpline(start, finish), lineSpline(finish, end)) : lineSpline(start, end)
+    else if (lead) return joinSplines(lineSpline(start, finish), lineSpline(finish, end))
+    else return lineSpline(start, end)
   }
   const f = frame(axis)
   const along = f.along(start) + turn.middle

@@ -318,5 +318,6 @@ function routeWithin(
     direct && s ? {route: direct, samples: sampleSpline(s, overlapSpacing)} : undefined,
   )
   // With nothing in its way and no boundaries to keep to, the least-overlapping route is a route like any other.
-  return !obstacles.length && !boundaries.length ? least.least : least
+  if (!obstacles.length && !boundaries.length) return least.least
+  else return least
 }

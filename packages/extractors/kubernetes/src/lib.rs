@@ -73,8 +73,12 @@ pub const LIMITATIONS: [&str; 4] = [
 ];
 
 /// The `architecture/v0` extraction `pipeline` make of `manifests`, whose objects that name no namespace are in
-/// `namespace` when it is given, and what was skipped reading them.
+/// `namespace` when it is given, and what was skipped reading them. The namespace is checked as `inputs.namespace` is
+/// before anything else, as the definition's inputs are read before the composition is checked.
 pub fn extract(manifests: &[Manifest], namespace: Option<&str>, pipeline: Pipeline) -> Result<(Value, Vec<String>)> {
+    if let Some(namespace) = namespace {
+        options::check_namespace(namespace)?;
+    }
     pipeline.check()?;
     let (objects, skipped) = documents::read(manifests, namespace)?;
     let mut cluster = Cluster::new(objects);

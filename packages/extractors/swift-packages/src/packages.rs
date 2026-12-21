@@ -2,6 +2,7 @@
 //! are read.
 
 use crate::constants::{MANIFEST, VARIANT_EXTENSION, VARIANT_PREFIX};
+use crate::options;
 use anyhow::{Context as _, Result, anyhow};
 use projections_extractor_sdk::{Context, Scratch, basename, parent, path};
 use projections_extractor_swift_support::manifest::{Manifest, Source, dump, statics};
@@ -75,9 +76,13 @@ pub fn join(dir: &str, name: &str) -> String {
     }
 }
 
-/// The package in the project-relative directory `root` and, breadth first, every local package it depends on that is
-/// inside the project, each read as `mode` says.
+/// The package in the project-relative directory `root` (`.` for the project's root) and, breadth first, every local
+/// package it depends on that is inside the project, each read as `mode` says. `root` and `mode` are checked, and `root`
+/// normalized, as `inputs.root` and the mode's inputs are ([`crate::options`]), before anything is read.
 pub fn read(cx: &Context, root: &str, mode: &Mode) -> Result<Vec<Package>> {
+    let root = options::package_root(root)?;
+    options::check_mode(mode)?;
+    let root = root.as_str();
     let mut queue = VecDeque::from([root.to_owned()]);
     let mut seen = BTreeSet::new();
     let mut packages = Vec::new();

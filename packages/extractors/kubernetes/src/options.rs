@@ -3,7 +3,7 @@
 
 use anyhow::{Result, ensure};
 use projections_extractor_sdk::{strings, text};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// The built-in's inputs: which manifests to read and the namespace of objects that name none. The default reads every
 /// `.yaml` and `.yml` file ([`crate::DEFAULT_PATHS`]) without a namespace for objects that name none.
@@ -19,11 +19,20 @@ pub struct Options {
     pub namespace: Option<String>,
 }
 
+/// The input the namespace of objects that name none is.
+const NAMESPACE: &str = "inputs.namespace";
+
+/// That `namespace` is what `inputs.namespace` must be: a nonempty string without NULs. [`crate::extract`] checks it so
+/// too.
+pub(crate) fn check_namespace(namespace: &str) -> Result<()> {
+    text(&json!(namespace), NAMESPACE).map(|_| ())
+}
+
 /// The built-in's inputs, read from the definition, failing as the built-in does on an invalid one.
 pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     let given = |name: &str| inputs.get(name).filter(|value| !value.is_null());
-    let namespace = given("namespace").map(|value| text(value, "inputs.namespace")).transpose()?;
+    let namespace = given("namespace").map(|value| text(value, NAMESPACE)).transpose()?;
     if let Some(path) = given("renderedManifestsPath") {
         ensure!(
             given("paths").is_none() && given("exclude").is_none(),

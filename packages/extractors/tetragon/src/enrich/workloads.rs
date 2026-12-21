@@ -1,9 +1,10 @@
 //! The repository's Kubernetes workloads, and which policies' scopes cover them.
 
+use crate::options::{entries, nonempty};
 use crate::policy::Model;
 use crate::scope::{Workloads, matches};
 use anyhow::{Result, ensure};
-use projections_extractor_sdk::{globs, key, parse_yaml_documents, read_source, text};
+use projections_extractor_sdk::{globs, key, parse_yaml_documents, read_source, strings, text};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -45,6 +46,8 @@ pub fn workload_kinds() -> Vec<WorkloadKind> {
 }
 
 /// The repository's Kubernetes workloads of `kinds`, in the files `patterns` select, and which policies cover them.
+/// `namespace` and `patterns` are checked as `inputs.namespace` and `inputs.workloadPaths` are, in that order, before
+/// anything is read.
 pub fn workloads(
     model: &mut Model,
     root: &Path,
@@ -53,6 +56,10 @@ pub fn workloads(
     namespace: Option<&str>,
     kinds: &[WorkloadKind],
 ) -> Result<()> {
+    if let Some(namespace) = namespace {
+        nonempty(namespace, "inputs.namespace")?;
+    }
+    entries(&strings(patterns, "inputs.workloadPaths")?, "inputs.workloadPaths")?;
     let include = globs(Some(patterns), "inputs.workloadPaths")?;
     let mut matched: Vec<&String> = files.iter().filter(|file| include.iter().any(|glob| glob.is_match(file))).collect();
     matched.sort();

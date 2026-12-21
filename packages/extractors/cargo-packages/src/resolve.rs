@@ -2,6 +2,7 @@
 //! ignores, without installing a toolchain.
 
 use crate::constants::{APPROXIMATE, LOCKFILE, LOCKFILE_PATH_SINCE, TOOLCHAIN_ADVICE, UNLOCKED};
+use crate::options::{self, Metadata};
 use anyhow::{Context as _, Result};
 use projections_extractor_sdk::{Context, canonical, parse_json, text};
 use serde_json::Value;
@@ -51,8 +52,13 @@ pub(crate) fn cargo_release(version: &str) -> Option<(u64, u64)> {
 /// revision: Cargo reads the workspace's `Cargo.lock` only when the revision holds it, never one Git ignores (a
 /// developer's, in place, or one an earlier extraction left in a reused workspace). From Cargo 1.97 it resolves against
 /// a scratch copy, so the checkout is never written either. Returns a limitation when the result also depends on the
-/// registry at extraction time.
+/// registry at extraction time. The manifest and program are checked as `inputs.manifestPath` and `inputs.cargoPath`
+/// are ([`crate::options`]) before Cargo runs.
 pub fn resolve(cx: &Context, manifest: &Path, program: &str) -> Result<(Value, Option<String>)> {
+    options::check(&Metadata::Resolved {
+        manifest: manifest.to_string_lossy().into_owned(),
+        cargo: program.to_owned(),
+    })?;
     let cargo = &Cargo {
         cx,
         root: cx.root(),

@@ -3,7 +3,7 @@
 
 use crate::options::{self, Server};
 use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{Context, array, object, parse_json, repository_path, text};
+use projections_extractor_sdk::{Context, array, object, parse_json, text};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -81,9 +81,14 @@ pub fn read_launch(cx: &Context, server: Option<&Server>) -> Result<Option<Launc
     }
 }
 
-/// The server `server` that the MCP client configuration `file` (project-relative) names, resolved.
+/// The server `server` that the MCP client configuration `file` (project-relative) names, resolved. Both are checked as
+/// `inputs.configuration`'s are ([`options::checked`]), and the file normalized as its path is, before anything is
+/// read.
 pub fn from_configuration(cx: &Context, file: &str, server: &str) -> Result<Launch> {
-    let file = repository_path(file)?;
+    let file = options::checked(&Server::Configuration {
+        file: file.to_owned(),
+        server: server.to_owned(),
+    })?;
     let source = cx
         .read_source(&file)
         .with_context(|| format!("Cannot read the MCP configuration {file}"))?;

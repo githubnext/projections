@@ -27,10 +27,12 @@ import os
 import sys
 
 from ._canonical import canonical_json
-from ._contract import DEFAULT_SCHEMA, MAX_WARNINGS, PROTOCOL_VERSION
+from ._contract import DEFAULT_SCHEMA, MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS, MAX_WARNINGS, PROTOCOL_VERSION
 from ._extraction import extraction
 from ._files import _listed, _listed_before, _walk
+from ._generations import Generations, basis, basis_digest, generations, sha256
 from ._messages import _quoted, _say
+from ._pipeline import Context, Entry, Graph, Namespace, Pipeline, Stage, StageFailedError, relationship_id, stage_names
 from ._report import _extracted, _report_failures, _stdout_lock, _warnings, fail, set_summaries, warn
 from ._subject import _anchor, _anchor_name, _glob, _require_in_scope
 from ._tokens import TOKEN_ESTIMATORS, estimate_tokens
@@ -48,23 +50,39 @@ from ._tools import (
 
 __all__ = [
     "DEFAULT_SCHEMA",
+    "MAX_BASIS_PARTS",
+    "MAX_BASIS_PART_BYTES",
     "MAX_WARNINGS",
     "PROTOCOL_VERSION",
     "TOKEN_ESTIMATORS",
+    "Context",
+    "Entry",
+    "Generations",
+    "Graph",
+    "Namespace",
+    "Pipeline",
     "Request",
+    "Stage",
+    "StageFailedError",
     "ToolError",
     "ToolFailedError",
     "ToolNotStartedError",
     "ToolOutput",
     "ToolOutputTooLargeError",
+    "basis",
+    "basis_digest",
     "canonical_json",
     "estimate_tokens",
     "extraction",
     "fail",
+    "generations",
     "read_request",
+    "relationship_id",
     "request",
     "result",
     "set_summaries",
+    "sha256",
+    "stage_names",
     "warn",
 ]
 

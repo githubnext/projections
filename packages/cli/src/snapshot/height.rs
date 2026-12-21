@@ -38,10 +38,14 @@ fn untall(url: &str) -> String {
 /// It does where the topmost or bottommost row holding a run of content `EDGE_RUN` long (differing by more than `FAINT`
 /// from the colour most of the frame's four edges have: a renderer cut off at its left can fill most of that edge with
 /// the cards it cuts) and some background the stage doesn't cover goes on in the same colour through every row up to a
-/// couple of rows further in, inside the frame. That is a fill cut off there, at the frame's edge or at the renderer's
-/// view, which can end above it, rather than a card's border or a line running along the row: a line's anti-aliased
-/// edges, either side of its core, can share a colour, but not with the core between them. A band right across the
-/// frame (a renderer's toolbar) is no card.
+/// couple of rows further in, inside the frame, and is open outward too (`reaches`): it runs to the frame's edge, or meets
+/// the background with nothing between (a fill the renderer's view ends), or gives way to something else that runs to
+/// the frame's edge (a renderer's toolbar). That is a fill cut off there, at the frame's edge or at the renderer's view,
+/// which can end above it, rather than a card's border or a line running along the row: a line's anti-aliased edges,
+/// either side of its core, can share a colour, but not with the core between them. A band right across the frame (a
+/// renderer's toolbar) is no card, and nor are the rows of a card that runs nearly the frame's width: the first row
+/// showing background beside its fill (a bar's empty track, or a pixel of its text's anti-aliased edge) can be in the
+/// middle of the fill, which is whole when, outward, it gives way to its border and then to the background.
 pub(super) fn ends() -> String {
     format!(
         "((data, width, density, covered, [x0, x1, y0, y1], [bx0, bx1]) => {{ \
@@ -67,18 +71,31 @@ pub(super) fn ends() -> String {
              return true; \
            }}; \
            const reach = Math.ceil({EDGE_RUN} * density), step = Math.max(2, Math.round(2 * density)); \
-           const spans = (y, z = y) => {{ \
+           const inside = w => w >= y0 && w <= y1; \
+           const bare = (x, w) => !covered(x, w) && !pale(x, w); \
+           const alike = (x, y, w) => {{ \
+             const a = 4 * (y * width + x), b = 4 * (w * width + x); \
+             return Math.max(Math.abs(data[a] - data[b]), Math.abs(data[a + 1] - data[b + 1]), Math.abs(data[a + 2] - data[b + 2])) <= {FAINT}; \
+           }}; \
+           const reaches = (x, y, dir) => {{ \
+             let w = y + dir; \
+             while (inside(w) && alike(x, y, w)) w += dir; \
+             if (!inside(w) || bare(x, w)) return true; \
+             while (inside(w) && !bare(x, w)) w += dir; \
+             return !inside(w); \
+           }}; \
+           const spans = (y, z = y, dir) => {{ \
              let longest = 0, open = 0; \
              for (let x = bx0, length = 0; x <= bx1; x++) {{ \
                open += !covered(x, y) && !pale(x, y); \
-               length = pale(x, y) && same(x, y, z) ? length + 1 : 0; \
+               length = pale(x, y) && same(x, y, z) && (dir === undefined || reaches(x, y, dir)) ? length + 1 : 0; \
                longest = Math.max(longest, length); \
              }} \
              return longest >= reach && open > 0; \
            }}; \
            let upper = y0; while (upper <= y1 && !spans(upper)) upper++; \
            let lower = y1; while (lower > upper && !spans(lower)) lower--; \
-           return upper + step <= y1 && spans(upper, upper + step) || lower - step >= y0 && spans(lower, lower - step) ? 1 : 0; \
+           return upper + step <= y1 && spans(upper, upper + step, -1) || lower - step >= y0 && spans(lower, lower - step, 1) ? 1 : 0; \
          }})"
     )
 }

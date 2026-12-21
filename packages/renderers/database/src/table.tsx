@@ -18,6 +18,7 @@ import {
   ValueChange,
   type RendererProps,
   useSelectControl,
+  useSelectable,
   Interactive,
 } from '@githubnext/projections-renderer-kit/react'
 import {Breakable, RowText} from './measure.js'
@@ -108,11 +109,13 @@ function ValueRow({card, row}: {card: Card; row: FrameColumn}) {
   const fits = oneLine(row.slots?.[0] ?? height)
   const valueEmphasis = valueEmphasisOf(card, column)
   const marked = mark(card, column, undefined, valueEmphasis)
+  // Where nothing can be selected (a read-only view, a still image), it is only the value, with no click to take.
+  const selectable = useSelectable()
   return (
     // A row is a click target as wide as the card; the keyboard reaches its card's or its own button.
     <div
       role="presentation"
-      onClick={select(props, change.id)}
+      {...(selectable ? {onClick: select(props, change.id)} : {})}
       className={`database-column database-row database-value${marked.className}`}
       style={{top, height, opacity, ...marked.style}}
       {...marked.attributes}

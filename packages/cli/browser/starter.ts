@@ -57,8 +57,8 @@ for (const field of ['dependencies', 'devDependencies'] as const) {
   }
 }
 writeFileSync(join(renderer, 'package.json'), `${JSON.stringify(scaffold, null, 2)}\n`)
-// One more scenario, for these specs only: a `data.label` changes under a title that stays, and a title changes over a
-// `data.label` that stays.
+// Two more scenarios, for these specs only: a `data.label` changes under a title that stays, and a title changes over a
+// `data.label` that stays; and a card with more fields than it lists, one of them changed.
 const scenarios = readJson(join(renderer, 'scenarios.json'))
 if (!Array.isArray(scenarios.scenarios)) throw new TypeError('The scaffold has no scenarios')
 const labelled = (save: string, store: string, saveData: string, storeData: string) => ({
@@ -76,6 +76,20 @@ scenarios.scenarios.push({
   before: labelled('Save', 'Store', 'Save file', 'Keep'),
   after: labelled('Save', 'Persist', 'Save as', 'Keep'),
 })
+const fielded = (zone: string) => ({
+  protocolVersion: 0,
+  schema: 'graph/v0',
+  entities: [
+    {
+      id: 'service:gateway',
+      kind: 'service',
+      label: 'Gateway',
+      data: {owner: 'edge', language: 'go', port: 8080, protocol: 'http', replicas: 3, runtime: 'linux', tier: 'one', zone},
+    },
+  ],
+  relationships: [],
+})
+scenarios.scenarios.push({id: 'fields', title: 'A card with many fields', before: fielded('east'), after: fielded('west')})
 writeFileSync(join(renderer, 'scenarios.json'), `${JSON.stringify(scenarios, null, 2)}\n`)
 npm(['install', '--no-audit', '--no-fund'], renderer, registry)
 npm(['run', 'build'], renderer)

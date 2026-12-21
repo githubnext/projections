@@ -3,7 +3,7 @@ import {mkdtempSync, mkdirSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {test} from 'node:test'
-import {allChecks, checkTitles, ProbeUnanswered, runChecks, selectedChecks} from '../dist/src/index.js'
+import {allChecks, checkTitles, playwrightNamedChecks, ProbeUnanswered, runChecks, selectedChecks} from '../dist/src/index.js'
 import {checkFailures, connectInspector, samples, scenarioKeys} from '../dist/playwright/index.js'
 import {StageRecord, bounded, stageLiveness} from '../dist/playwright/bounded.js'
 
@@ -143,9 +143,10 @@ test('still-controls draws a comparison static under Changes and All, and report
       [1, 'diff', 'all'],
     ],
   )
-  assert.equal(result.status, 'advice')
+  assert.equal(result.status, 'fail')
   assert.equal(result.details.length, 1)
   assert.match(result.details[0], /^In the Changes scope, a still image draws the control button\.fold "Show 3 unchanged fields"/u)
+  assert.match(result.details[0], /the kit's Control/u)
   assert.equal((await run([])).result.status, 'pass')
 })
 
@@ -2005,15 +2006,15 @@ test('neutral-endpoints lists a unit drawn in a form both revisions share as exe
 test("a built-in renderer's own craft isn't checked against a definition, unless the run names it", () => {
   // `projections check` of a definition that names a built-in renderer: code-font is the built-in harness's to run.
   assert.ok(!selectedChecks({builtInRenderer: true}).includes('code-font'))
-  assert.equal(selectedChecks({builtInRenderer: true}).length, allChecks.length - 2)
-  assert.deepEqual(
-    selectedChecks({}),
-    allChecks.filter(id => id !== 'still-controls'),
-  )
+  assert.equal(selectedChecks({builtInRenderer: true}).length, allChecks.length - 1)
+  assert.deepEqual(selectedChecks({}), allChecks)
   // The harness names it, and so does `projections check --only code-font`.
   assert.deepEqual(selectedChecks({builtInRenderer: true, checks: ['code-font']}), ['code-font'])
-  // Harness-only checks run when named, never by default (#1474).
-  assert.deepEqual(selectedChecks({checks: ['still-controls']}), ['still-controls'])
+})
+
+test('still-controls fails, and runs by default in projections check but only when named in Playwright (#1474)', () => {
+  assert.ok(selectedChecks({}).includes('still-controls'))
+  assert.ok(playwrightNamedChecks.includes('still-controls'))
 })
 
 test('stage-frame names an edge around the stage, a nested scroller and a tall item revealed past its start', async () => {

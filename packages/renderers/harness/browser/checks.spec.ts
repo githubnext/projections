@@ -117,7 +117,7 @@ const averagedArrow =
  * Advisory checks the built-in renderers are held to here: what they report fails as a failing check's would, so the
  * routes listed in `knownIssues` are the only ones left to change.
  */
-const heldAdvice: ReadonlySet<CheckId> = new Set(['link-shape', 'still-controls'])
+const heldAdvice: ReadonlySet<CheckId> = new Set(['link-shape'])
 
 /**
  * Known failures of the built-in checks, each with its cause, or scoped to the details it explains. A listed check

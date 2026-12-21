@@ -202,6 +202,15 @@ Left out:
   starts a label as a literal or a declared label (`subjectLabel`,
   `GraphCanvasProps.kindLabel`, a renderer's own table of words), or show the
   text as written.
+- `controls/still-aware` (`tools/scripts/controls-rule.mjs`), on the renderers'
+  and example renderers' `.tsx`: a `<button onClick>` is the kit's `Control` or
+  sits inside the SDK's `Interactive`, so a still image draws its still form
+  rather than a control nothing can press
+  ([Still images](../guides/still-images.md)). An item drawn as its own button,
+  which selects it, is passed by: it carries `data-entity-id`, `aria-pressed` or
+  `data-projections-select`, or spreads attributes named for selection
+  (`{...selectControl(selected)}`). The `still-controls` check finds the rest as
+  drawn.
 - Local hosts ask the CLI (`eslint.config.js`'s `localHosts`: the VS Code
   extension and the Copilot canvas). Every fact about the repository, its
   revisions and GitHub comes from the CLI (`GET /api/view`, `/api/files`,

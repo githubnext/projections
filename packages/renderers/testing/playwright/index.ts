@@ -14,6 +14,7 @@ import {bounded, StageRecord, stageLiveness} from './bounded.js'
 import {checksPerStageRequest, framesPerStagePage, framesSinceNavigation, keepsRemovedFrames, stageNeedsFreshPage} from './frames.js'
 import {retryingTransient, type TransientFailure} from './transient.js'
 import {selectedChecks} from '../src/checks/runner.js'
+import {playwrightNamedChecks} from '../src/checks/catalog.js'
 import type {
   CheckId,
   CheckResult,
@@ -262,8 +263,9 @@ export async function openWorkbench(page: Page, inspector: FixturesInspector, {s
 }
 
 /**
- * Runs the built-in checks against a scenario in the real host frame and returns every result. Its frames share their
- * layouts, so each picture is laid out once, unless `shareLayouts` is `false` (see `StageApi.runChecks`).
+ * Runs the built-in checks against a scenario in the real host frame and returns every result: those `checks` names,
+ * else `projections check`'s default set but the checks run here only when named (`playwrightNamedChecks`). Its frames
+ * share their layouts, so each picture is laid out once, unless `shareLayouts` is `false` (see `StageApi.runChecks`).
  */
 export async function checkScenario(
   page: Page,
@@ -273,7 +275,7 @@ export async function checkScenario(
 ): Promise<CheckResult[]> {
   // The checks start their frames in the page, out of `stagePage`'s reach: in WebKit they run a few at a time, and
   // the page starts over between them (one suite for a large graph would otherwise keep over a gigabyte of frames).
-  const ids = options.checks ?? selectedChecks({})
+  const ids = options.checks ?? selectedChecks({}).filter(id => !playwrightNamedChecks.includes(id))
   const batch = keepsRemovedFrames(page) ? checksPerStageRequest : ids.length
   const results: CheckResult[] = []
   for (let start = 0; start < ids.length; start += batch) {

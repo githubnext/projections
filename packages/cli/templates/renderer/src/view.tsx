@@ -1,8 +1,8 @@
 import {useMemo} from 'react'
 import {createStagedTimeline, current, isChanged} from '@githubnext/projections-sdk/kit'
-import {CardGrid, ContentView, EmptyDomain, EntityCard, Field, Fields, Group, Identifier, RelationshipItem, RelationshipList} from '@githubnext/projections-sdk/kit/react'
+import {CardGrid, ContentView, EmptyDomain, EntityCard, Group, Identifier, RelationshipItem, RelationshipList} from '@githubnext/projections-sdk/kit/react'
 import type {RendererProps, ViewOptions} from '@githubnext/projections-sdk/kit/react'
-import {DiffView, kindIcons} from './diff.js'
+import {CardFields, DiffView, kindIcons} from './diff.js'
 
 // The kit's shell, which the build mounts `View` in, connects to the host,
 // builds the comparison model, keeps selection, reports steps and height, and
@@ -58,6 +58,9 @@ export const options: ViewOptions = {
  *   CSS: they take every color, size and space from the host's theme, which
  *   the renderer checks (`npm test`) hold every renderer to. For an inline
  *   style they don't cover, use `token` (`token.space(2)`).
+ * - A control (expand, sort, Show all) is the kit's `Control`, as
+ *   `CardFields` in `diff.tsx` shows: a still image draws what it says, or
+ *   nothing, since nothing can be pressed there.
  */
 export function View(props: RendererProps) {
   return props.diff ? <DiffView {...props} /> : <TimelineView {...props} />
@@ -160,15 +163,15 @@ function TimelineView(props: RendererProps) {
                       })}
                     </RelationshipList>
                   )}
-                  {data.length > 0 && (
-                    <Fields>
-                      {data.map(([key, value]) => (
-                        <Field key={key} name={key}>
-                          {typeof value === 'string' ? value : JSON.stringify(value)}
-                        </Field>
-                      ))}
-                    </Fields>
-                  )}
+                  <CardFields
+                    // Folded by place alone, never by what changed: at either end the card is the same as in a
+                    // comparison where nothing did (the diff view keeps every changed field in sight).
+                    fields={data.map(([key, value]) => ({
+                      key,
+                      value: typeof value === 'string' ? value : JSON.stringify(value),
+                      changed: false,
+                    }))}
+                  />
                 </EntityCard>
               )
             })}

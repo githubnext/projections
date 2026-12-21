@@ -1,6 +1,6 @@
-import {useMemo} from 'react'
+import {useMemo, useState, type ReactNode} from 'react'
 import {diffModel, fieldLine, formatValue, isChanged} from '@githubnext/projections-sdk/kit'
-import {CardGrid, ContentView, EmptyDomain, EntityCard, Field, Fields, Group, Identifier, RelationshipItem, RelationshipList, ValueChange} from '@githubnext/projections-sdk/kit/react'
+import {CardGrid, ContentView, Control, EmptyDomain, EntityCard, Field, Fields, Group, Identifier, RelationshipItem, RelationshipList, Text, ValueChange} from '@githubnext/projections-sdk/kit/react'
 import type {DiffRelationship} from '@githubnext/projections-sdk/kit'
 import type {RendererProps} from '@githubnext/projections-sdk/kit/react'
 import type {SubjectIconName} from '@githubnext/projections-sdk/renderer'
@@ -14,6 +14,50 @@ import type {SubjectIconName} from '@githubnext/projections-sdk/renderer'
  * statuses, and never in place of the word. Leave a kind out when no subject fits.
  */
 export const kindIcons: Record<string, SubjectIconName> = {}
+
+/** How many of a card's fields it lists before folding the unchanged rest behind a control. */
+const shownFields = 6
+
+/** One field a card lists: its name, what it draws, and whether it changed, so it is never folded away. */
+export interface CardField {
+  key: string
+  value: ReactNode
+  changed: boolean
+}
+
+/**
+ * A card's data fields: the first `shownFields` and every changed one, with the unchanged rest behind "Show 3 more
+ * fields". A control is the kit's `Control`, never a bare `<button onClick>`: in a still image (`--png`, a pull
+ * request comment's images) nothing can be pressed, so it draws its `still` form there, what it says as text, or
+ * nothing without one, and the layout closes up around it. Wrap a control `Control` can't draw, such as an SVG group,
+ * in the SDK's `Interactive` (`@githubnext/projections-sdk/renderer/react`) the same way; the `still-controls` check
+ * (`projections check`) finds any control left in a still.
+ */
+export function CardFields({fields}: {fields: readonly CardField[]}) {
+  const [open, setOpen] = useState(false)
+  if (!fields.length) return null
+  const folded = open ? [] : fields.slice(shownFields).filter(field => !field.changed)
+  const more = `${folded.length} more ${folded.length === 1 ? 'field' : 'fields'}`
+  return (
+    <>
+      <Fields>
+        {fields
+          .filter(field => !folded.includes(field))
+          .map(field => (
+            <Field key={field.key} name={field.key}>
+              {field.value}
+            </Field>
+          ))}
+      </Fields>
+      {folded.length > 0 && (
+        <Control still={<Text tone="muted">{more}</Text>} onClick={() => setOpen(true)}>
+          Show {more}
+        </Control>
+      )}
+      {open && fields.length > shownFields && <Control onClick={() => setOpen(false)}>Show fewer fields</Control>}
+    </>
+  )
+}
 
 /**
  * Diff mode, the view a comparison opens in: one static picture of the union
@@ -102,23 +146,18 @@ export function DiffView(props: RendererProps) {
                       ))}
                     </RelationshipList>
                   )}
-                  {keys.length > 0 && (
-                    <Fields>
-                      {keys.map(key => {
-                        const field = changed.get(key)
-                        const line = field && fieldLine(key, field.before, field.after)
-                        return (
-                          <Field key={key} name={key}>
-                            {line ? (
-                              <ValueChange variant="text" before={line.before} after={line.after} members={line.members} />
-                            ) : (
-                              formatValue(item.entity.data?.[key])
-                            )}
-                          </Field>
-                        )
-                      })}
-                    </Fields>
-                  )}
+                  <CardFields
+                    fields={keys.map(key => {
+                      const field = changed.get(key)
+                      const line = field && fieldLine(key, field.before, field.after)
+                      const value = line ? (
+                        <ValueChange variant="text" before={line.before} after={line.after} members={line.members} />
+                      ) : (
+                        formatValue(item.entity.data?.[key])
+                      )
+                      return {key, value, changed: line !== undefined}
+                    })}
+                  />
                 </EntityCard>
               )
             })}

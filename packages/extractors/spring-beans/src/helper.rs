@@ -6,7 +6,7 @@
 use crate::constants::{QUIET_JAVAC, RELEASE, WITHOUT_SERVICES};
 use crate::failure::{self, failing};
 use crate::model::Model;
-use crate::options::Options;
+use crate::options::Application;
 use crate::toolchain::{Build, argument_file, gradle, jdk_tool, maven, missing, unavailable};
 use anyhow::{Context as _, Result};
 use projections_extractor_sdk::{Context, Diagnostic, Scratch, fail, parse_json};
@@ -42,12 +42,13 @@ const JDK_MISSING: &str =
 
 const JDK: &str = "spring-di requires the repository's JDK (17 or newer, with javac): set JAVA_HOME or put java and javac on PATH, as the project's own build does";
 
-/// The bean model of the application `options` selects: its build reports its runtime classpath, and the helper,
+/// The bean model of `application` ([`Application::read`]): its build reports its runtime classpath, and the helper,
 /// compiled against it, runs its main method under the user's JDK. Running it is running repository code, so `cx`
-/// must be trusted.
-pub fn analyze(cx: &Context, options: &Options) -> Result<Model> {
+/// must be trusted; the application is checked ([`Application::check`]) before anything runs.
+pub fn analyze(cx: &Context, application: &Application) -> Result<Model> {
     cx.require_trust()?;
-    let (root, project) = (cx.root(), options.project.as_path());
+    application.check()?;
+    let (root, project) = (cx.root(), application.project.as_path());
     let forwarded = cx.environment(&["JAVA_HOME".into(), "GRADLE_USER_HOME".into()]);
     let env: BTreeMap<String, String> = forwarded
         .iter()
@@ -70,7 +71,7 @@ pub fn analyze(cx: &Context, options: &Options) -> Result<Model> {
         }
     }
     let scratch = Scratch::temporary("spring")?;
-    let (classpath, classes) = match options.build {
+    let (classpath, classes) = match application.build {
         Build::Gradle => gradle(root, project, cx, &scratch.0, &env)?,
         Build::Maven => maven(root, project, cx, &scratch.0, &env)?,
     };
@@ -140,7 +141,7 @@ pub fn analyze(cx: &Context, options: &Options) -> Result<Model> {
     for directory in classes {
         arguments.extend(["--classes".into(), directory.to_string_lossy().into_owned()]);
     }
-    if let Some(main_class) = &options.main_class {
+    if let Some(main_class) = &application.main_class {
         arguments.extend(["--main-class".into(), main_class.clone()]);
     }
     let lines =
@@ -148,7 +149,7 @@ pub fn analyze(cx: &Context, options: &Options) -> Result<Model> {
     let file = scratch.0.join("properties.txt");
     fs::write(
         &file,
-        lines(&mut options.properties.iter().map(|(name, value)| (name.as_str(), value.as_str()))),
+        lines(&mut application.properties.iter().map(|(name, value)| (name.as_str(), value.as_str()))),
     )?;
     arguments.extend(["--properties".into(), file.to_string_lossy().into_owned()]);
     // The defaults, so the helper's diagnoses say which ones the definition overrode.

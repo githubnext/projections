@@ -89,6 +89,7 @@
   },
   "devDependencies": {
     "@types/react": "^19.1.0",
+    "parse-english": "^7.0.0",
     "react": "^19.1.0",
     "vite": "^7.1.0",
     "yaml": "^2.8.0"

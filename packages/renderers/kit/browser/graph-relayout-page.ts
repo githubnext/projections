@@ -1,10 +1,13 @@
 // A kit renderer that draws a `GraphCanvas` with the Changes scope, for graph-relayout.spec.ts, whose page hosts it in a
-// frame. The spec widens a card's detail (`pk-test-suffix` events) to lay the scope out again while a switch moves it.
+// frame. The spec widens a card's detail (`pk-test-suffix` events) to lay the scope out again while a switch moves it,
+// and can hold that layout back until the move has landed (`pk-test-hold`, see graph-relayout-hold.ts).
 import {createElement, useEffect, useState} from 'react'
 import {rendererFragment} from '@githubnext/projections-renderer-sdk/protocol'
 import {GraphCanvas, graphCanvasControls, mountRenderer, type RendererProps} from '../src/react.js'
 import '../react.css'
+import {holdLayoutsOnRequest} from './graph-relayout-hold.js'
 
+holdLayoutsOnRequest()
 location.hash = rendererFragment('graph-relayout-page-channel-0001', 'null', 'light')
 
 function View(props: RendererProps) {

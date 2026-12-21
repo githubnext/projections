@@ -7,8 +7,10 @@
 //! (`pub use sibling::Item`), is expanded from that crate's own rustdoc JSON, as rustdoc's HTML shows it. A
 //! pre-generated rustdoc JSON file can be imported instead.
 //!
-//! The built-in is [`defaults`], a composition of named stages over an [`Api`]: [`STAGE_RUSTDOC`] reads the crate's
-//! rustdoc JSON (and that of the crates its re-exports expand), and [`STAGE_DECLARATIONS`] converts it. A team's
+//! The built-in is [`defaults`], a composition of named stages over an [`Api`], each made by its factory, the
+//! definition's inputs read once into [`Options`] ([`options`]): [`STAGE_RUSTDOC`] ([`rustdoc_stage`]) reads the
+//! crate's rustdoc JSON (and that of the crates its re-exports expand), and [`STAGE_DECLARATIONS`] ([`declarations`])
+//! converts it. A team's
 //! conventions are stages of its own after it: [`Api::item`] is the rustdoc item an entity is drawn from (its `attrs`,
 //! its `deprecation`), and [`Api::retain`] drops declarations with all they contain. [`main`] runs a composition as an
 //! extractor.
@@ -16,15 +18,17 @@
 mod cargo;
 mod failure;
 mod model;
+mod options;
 mod pipeline;
 
 pub use model::{Converted, Dependency, FORMAT_VERSIONS, api, convert};
-pub use pipeline::{Apis, Pipeline, STAGE_DECLARATIONS, STAGE_RUSTDOC, Stage, defaults};
+pub use options::{Build, DEFAULT_CARGO, DEFAULT_MANIFEST, Options, options};
+pub use pipeline::{Apis, Pipeline, STAGE_DECLARATIONS, STAGE_RUSTDOC, Stage, declarations, defaults, rustdoc_stage};
 
 use cargo::{Cargo, dependencies, read_rustdoc};
 
-use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{Context, Diagnostic, Scratch, fail, input, parse_json, path, read_json, slashed, strings};
+use anyhow::{Context as _, Result};
+use projections_extractor_sdk::{Context, Diagnostic, Scratch, fail, parse_json, path, read_json, slashed};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -45,37 +49,9 @@ const MISSING: &str = "The rustup toolchain isn't installed, and this extractor 
 const NIGHTLY: &str = "rustdoc's JSON output requires a nightly toolchain: set inputs.toolchain to an installed nightly, such as \
     nightly-2026-09-17, or import a generated file with inputs.rustdocJson";
 
-/// The failure of `inputs.{name}`, one of the built-in's inputs, that isn't what it must be, for `error`.
-fn invalid(name: &str, error: &anyhow::Error) -> anyhow::Error {
-    let (what, instead) = match name {
-        "rustdocJson" => (
-            "a file in the repository",
-            "set it to the rustdoc JSON file's path, relative to the project",
-        ),
-        "manifestPath" => (
-            "a file in the repository",
-            "set it to the crate's Cargo.toml, relative to the project",
-        ),
-        "package" => ("a package name", "set it to the name of the workspace package to document"),
-        "features" => ("a list of feature names", "set it to the features to enable, such as serde"),
-        "allFeatures" | "noDefaultFeatures" => ("true or false", "set it to a boolean"),
-        "toolchain" => (
-            "a rustup toolchain",
-            "set it to an installed one's name, such as nightly-2026-09-17",
-        ),
-        "rustflags" | "rustdocflags" => ("a list of flags", "set it to a list of strings, one per flag"),
-        "cargoPath" => ("a program", "set it to the Cargo executable's name or path"),
-        _ => ("what this extractor reads", "fix it"),
-    };
-    fail(
-        format!("inputs.{name} isn't {what}: {instead}"),
-        Some(Diagnostic::new(format!("{error:#}"))),
-    )
-}
-
 /// What the stages read and build: the crate's rustdoc JSON, then its declarations.
 pub struct Api<'c> {
-    /// The extractor's context: the checkout and the definition's inputs.
+    /// The extractor's context: the checkout.
     pub cx: &'c Context,
     /// The extraction a revision without the crate has (no manifest, `rustdocJson` or `package`), by [`STAGE_RUSTDOC`];
     /// later stages do nothing.
@@ -83,6 +59,9 @@ pub struct Api<'c> {
     /// The crate's rustdoc JSON, the crates' its re-exports expand, what couldn't be documented and the directory span
     /// paths are relative to, by [`STAGE_RUSTDOC`].
     pub documentation: Option<Documentation>,
+    /// The rustdoc JSON file the documentation was imported from, if it was, by [`STAGE_RUSTDOC`]: where a problem
+    /// converting it is.
+    pub imported: Option<String>,
     /// The declarations and the `contains` relationships between them, by [`STAGE_DECLARATIONS`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
@@ -99,6 +78,7 @@ impl<'c> Api<'c> {
             cx,
             absent: None,
             documentation: None,
+            imported: None,
             entities: Vec::new(),
             relationships: Vec::new(),
             metadata: Map::new(),
@@ -106,14 +86,22 @@ impl<'c> Api<'c> {
         }
     }
 
-    /// [`STAGE_RUSTDOC`]: imports `inputs.rustdocJson`, or runs `cargo rustdoc` for the package's library and reads its
-    /// JSON, then that of each crate its glob re-exports, or named re-exports of a workspace crate, read from.
-    pub fn read_rustdoc(&mut self) -> Result<()> {
+    /// [`STAGE_RUSTDOC`]: imports the rustdoc JSON file `rustdoc_json` names ([`Options::rustdoc_json`]), or runs
+    /// `cargo rustdoc` for the package's library as `build` says ([`Options::build`]) and reads its JSON, then that of
+    /// each crate its glob re-exports, or named re-exports of a workspace crate, read from. Each is checked as its input
+    /// is before anything is read.
+    pub fn read_rustdoc(&mut self, rustdoc_json: Option<&str>, build: &Build) -> Result<()> {
         let cx = self.cx;
-        let (root, definition) = (cx.root(), cx.definition());
-        let declared = match definition["inputs"].get("rustdocJson") {
-            Some(_) => input(definition, "rustdocJson", None).map_err(|error| invalid("rustdocJson", &error))?,
-            None => input(definition, "manifestPath", Some("Cargo.toml")).map_err(|error| invalid("manifestPath", &error))?,
+        let root = cx.root();
+        let declared = match rustdoc_json {
+            Some(file) => {
+                options::check_rustdoc_json(file)?;
+                file
+            }
+            None => {
+                options::check_build(build)?;
+                build.manifest_path.as_str()
+            }
         };
         // A revision without the declared rustdoc JSON or manifest (before it was added) has no API.
         if !cx.subject_exists(declared)? {
@@ -126,18 +114,18 @@ impl<'c> Api<'c> {
             return Ok(());
         }
         // Nor does one without the requested package: a crate a change adds or removes.
-        if definition["inputs"].get("rustdocJson").is_none()
-            && definition["inputs"].get("package").is_some()
-            && !declares_package(cx, input(definition, "package", None).map_err(|error| invalid("package", &error))?)?
+        if rustdoc_json.is_none()
+            && let Some(package) = &build.package
+            && !declares_package(cx, package)?
         {
-            cx.missing_input(input(definition, "package", None)?);
+            cx.missing_input(package);
             let mut absent = projections_extractor_sdk::extraction(SCHEMA, vec![], vec![], Some(json!({"ecosystem": "rust"})));
             absent["presence"] = "absent".into();
             self.absent = Some(absent);
             return Ok(());
         }
-        self.documentation = Some(if definition["inputs"].get("rustdocJson").is_some() {
-            Documentation {
+        self.documentation = Some(match rustdoc_json {
+            Some(_) => Documentation {
                 document: read_json(root, declared).map_err(|error| {
                     failure::failing(
                         "The rustdoc JSON file doesn't read as JSON: generate it again with rustdoc's JSON output",
@@ -148,10 +136,10 @@ impl<'c> Api<'c> {
                 dependencies: Vec::new(),
                 limitations: BTreeSet::new(),
                 base: ".".to_owned(),
-            }
-        } else {
-            rustdoc(root, definition, cx)?
+            },
+            None => rustdoc(cx, build)?,
         });
+        self.imported = rustdoc_json.map(str::to_owned);
         Ok(())
     }
 
@@ -162,7 +150,7 @@ impl<'c> Api<'c> {
             return Ok(());
         };
         // An imported file is where its problem is.
-        let imported = self.cx.definition()["inputs"]["rustdocJson"].as_str();
+        let imported = self.imported.as_deref();
         let converted = convert(&documentation.document, &documentation.dependencies, &documentation.base).map_err(|error| {
             failure::failing(
                 "The rustdoc JSON isn't rustdoc's output as this extractor reads it: generate it again with rustdoc's JSON output",
@@ -239,8 +227,10 @@ impl<'c> Api<'c> {
 /// The relationship from a module, type or trait to the declarations it holds.
 const CONTAINS: &str = "contains";
 
-/// The extraction `pipeline` build from the revision `cx` examines.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` builds from the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut api = Api::new(cx);
     for stage in &pipeline.0 {
@@ -249,10 +239,11 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(api.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`; an extension's is
+/// `main(|options| defaults(options)…)` with stages of its own.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// A crate's rustdoc JSON, the JSON of the crates its re-exports read from
@@ -296,66 +287,47 @@ fn package_name(manifest: &str) -> Option<String> {
 /// workspace crate, read from. The base is the
 /// workspace root's directory relative to the root: Cargo runs rustdoc there,
 /// so its span paths are relative to it, even when `manifestPath` is a
-/// member's manifest.
-pub fn rustdoc(root: &Path, d: &Value, cx: &Context) -> Result<Documentation> {
+/// member's manifest. It runs as `build` says ([`Options::build`], checked as its inputs are), after the trust it
+/// requires.
+pub fn rustdoc(cx: &Context, build: &Build) -> Result<Documentation> {
     cx.require_trust()?;
-    let manifest_input = input(d, "manifestPath", Some("Cargo.toml")).map_err(|error| invalid("manifestPath", &error))?;
-    let manifest = path(root, manifest_input, false, false).map_err(|error| invalid("manifestPath", &error))?;
+    options::check_build(build)?;
+    let root = cx.root();
+    let manifest_input = build.manifest_path.as_str();
+    let manifest = path(root, manifest_input, false, false).map_err(|error| options::invalid("manifestPath", &error))?;
     let scratch = Scratch::temporary("rustdoc")?;
-    let package = match d["inputs"].get("package") {
-        Some(_) => Some(input(d, "package", None).map_err(|error| invalid("package", &error))?.to_owned()),
-        None => None,
-    };
-    let features = match d["inputs"].get("features") {
-        Some(features) => strings(features, "inputs.features").map_err(|error| invalid("features", &error))?,
-        None => Vec::new(),
-    };
     let mut switches = Vec::new();
-    for (name, flag) in [("allFeatures", "--all-features"), ("noDefaultFeatures", "--no-default-features")] {
-        if let Some(value) = d["inputs"].get(name) {
-            if !value.is_boolean() {
-                return Err(invalid(name, &anyhow::anyhow!("`inputs.{name}` must be a boolean")));
-            }
-            if value == true {
-                switches.push(flag.to_owned());
-            }
+    for (on, flag) in [
+        (build.all_features, "--all-features"),
+        (build.no_default_features, "--no-default-features"),
+    ] {
+        if on {
+            switches.push(flag.to_owned());
         }
     }
     // rustup never installs a toolchain mid-extraction: concurrent extractions would each download it into
     // whatever rustup home they find, and could leave it half installed.
     let mut overrides = BTreeMap::from([("RUSTUP_AUTO_INSTALL".to_owned(), "0".to_owned())]);
-    if d["inputs"].get("toolchain").is_some() {
-        let toolchain = input(d, "toolchain", None)
-            .and_then(|toolchain| {
-                ensure!(
-                    !toolchain.starts_with('-') && !toolchain.contains(['/', '\\']),
-                    "`inputs.toolchain` must name a rustup toolchain"
-                );
-                Ok(toolchain)
-            })
-            .map_err(|error| invalid("toolchain", &error))?;
-        overrides.insert("RUSTUP_TOOLCHAIN".to_owned(), toolchain.to_owned());
+    if let Some(toolchain) = &build.toolchain {
+        overrides.insert("RUSTUP_TOOLCHAIN".to_owned(), toolchain.clone());
     }
     // Each list in Cargo's encoded form, which keeps a flag with spaces whole; it takes the place of `RUSTFLAGS` (or
     // `RUSTDOCFLAGS`) and `build.rustflags`, as docs.rs's `rustc-args` and `rustdoc-args` do.
-    for (name, variable) in [
-        ("rustflags", "CARGO_ENCODED_RUSTFLAGS"),
-        ("rustdocflags", "CARGO_ENCODED_RUSTDOCFLAGS"),
+    for (flags, variable) in [
+        (&build.rustflags, "CARGO_ENCODED_RUSTFLAGS"),
+        (&build.rustdocflags, "CARGO_ENCODED_RUSTDOCFLAGS"),
     ] {
-        if let Some(flags) = d["inputs"].get(name) {
-            let flags = strings(flags, &format!("inputs.{name}")).map_err(|error| invalid(name, &error))?;
+        if let Some(flags) = flags {
             overrides.insert(variable.to_owned(), flags.join("\u{1f}"));
         }
     }
     let cargo = Cargo {
         cx,
         root,
-        program: input(d, "cargoPath", Some("cargo"))
-            .map_err(|error| invalid("cargoPath", &error))?
-            .to_owned(),
+        program: build.cargo_path.clone(),
         manifest: manifest.to_string_lossy().into_owned(),
-        package,
-        features,
+        package: build.package.clone(),
+        features: build.features.clone(),
         switches,
         target: scratch.0.clone(),
         overrides,

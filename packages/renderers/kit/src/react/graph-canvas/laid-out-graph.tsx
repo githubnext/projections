@@ -62,7 +62,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     hold,
     overflow,
     change,
-  } = useViewChange(scroller, drawnLast, props.anchor, transition, target, props.reducedMotion, scopeKey, folds)
+  } = useViewChange(scroller, drawnLast, props.anchor, transition, target, props.reducedMotion, scopeKey, folds, props.stale === true)
   // What the graph draws once settled, after its folds, scope and cap: the target frame's cards and boundaries that
   // show, each a change when changed, holding changes folded into it, or joined by a changed relationship it draws.
   const {holdsChanges} = props

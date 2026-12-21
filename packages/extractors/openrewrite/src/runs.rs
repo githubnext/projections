@@ -9,7 +9,7 @@
 
 use crate::{
     basename,
-    graph::{Options, module_of, project_source},
+    graph::{Drawing, module_of, project_source},
     tables,
 };
 use anyhow::Result;
@@ -55,7 +55,7 @@ fn run_timestamp(name: &str) -> bool {
 /// the tables covers nothing. The newest run (`strict`) is the one read, so a
 /// table of it that doesn't parse fails with its own error; an older run's is
 /// skipped, since it isn't read.
-fn coverage(cx: &Context, files: &[&String], options: &Options, strict: bool) -> Result<BTreeSet<String>> {
+fn coverage(cx: &Context, files: &[&String], options: &Drawing, strict: bool) -> Result<BTreeSet<String>> {
     let mut covered = BTreeSet::new();
     for file in files {
         let table = match cx.read_source(file).and_then(|text| tables::read(file, &text)) {
@@ -85,7 +85,7 @@ fn coverage(cx: &Context, files: &[&String], options: &Options, strict: bool) ->
 /// that covers the whole build, or, when they really are separate runs of the
 /// whole build (whose newest no longer finds anything in a module), to clean
 /// them.
-pub fn one_run_per_build(cx: &Context, found: &[&String], newest: &str, options: &Options) -> Result<()> {
+pub fn one_run_per_build(cx: &Context, found: &[&String], newest: &str, options: &Drawing) -> Result<()> {
     let mut by_run: BTreeMap<&str, Vec<&String>> = BTreeMap::new();
     for file in found {
         by_run.entry(parent(file)).or_default().push(file);

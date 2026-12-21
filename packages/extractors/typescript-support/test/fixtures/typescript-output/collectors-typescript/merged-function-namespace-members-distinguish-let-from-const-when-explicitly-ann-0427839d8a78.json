@@ -1,0 +1,206 @@
+{
+  "test": "merged function namespace members distinguish let from const when explicitly annotated",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:run",
+            "kind": "export",
+            "label": "run",
+            "data": {
+              "signature": "run(): void",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:run:static:version",
+            "kind": "member",
+            "label": "version",
+            "data": {
+              "signature": "static version: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "static": true,
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 14
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:run:ts-api:%40example%2Fapp:.:run:static:version",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:run",
+            "to": "ts-api:%40example%2Fapp:.:run:static:version"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:run",
+            "kind": "export",
+            "label": "run",
+            "data": {
+              "signature": "run(): void",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "function",
+                "term": "function",
+                "visibility": "public",
+                "signatures": [
+                  {
+                    "parameters": [],
+                    "returns": {
+                      "text": "void",
+                      "union": [
+                        {
+                          "text": "void",
+                          "primitive": "void"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:run:static:version",
+            "kind": "member",
+            "label": "version",
+            "data": {
+              "signature": "static readonly version: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "static": true,
+                "readonly": true,
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 16
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:run:ts-api:%40example%2Fapp:.:run:static:version",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:run",
+            "to": "ts-api:%40example%2Fapp:.:run:static:version"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    }
+  ]
+}

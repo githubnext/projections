@@ -118,6 +118,8 @@ export const loopSpan = 2
 
 /** How many random bytes a channel nonce has. */
 export const nonceBytes = 24
+/** A channel a host gives a frame (`RendererFrameOptions.channel`): what a renderer reads from its fragment. */
+export const channelPattern = /^[\w-]{16,128}$/u
 
 // frame/lifecycle.ts
 

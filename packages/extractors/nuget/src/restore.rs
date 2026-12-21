@@ -4,10 +4,11 @@
 use crate::assets::Project;
 use crate::constants::{MISSING_WORKLOAD, PROJECT_EXTENSIONS, REFUSED, UNREACHABLE_FEED, WINDOWS_ONLY, WINDOWS_TARGETING};
 use crate::failure::failing;
+use crate::options::{ASSETS_PATHS, PROJECTS, check_assets_paths, check_dotnet, check_projects};
 use crate::paths::{located, normalized, unrooted};
 use anyhow::{Result, anyhow};
 use projections_extractor_dotnet_support::Dotnet;
-use projections_extractor_sdk::{Context, Diagnostic, Scratch, fail, path, read_json, strings};
+use projections_extractor_sdk::{Context, Diagnostic, Scratch, fail, path, read_json};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -18,25 +19,17 @@ pub struct Restored {
     pub skipped: Vec<String>,
 }
 
-/// The assets files of the revision that `inputs.assetsPaths` names. One a checkout has on disk but Git ignores isn't
+/// The assets files of the revision that `declared` names ([`crate::Assets::Import`], checked as `inputs.assetsPaths`
+/// is). One a checkout has on disk but Git ignores isn't
 /// part of the revision, so it is named rather than treated as missing. Each is the project at the longest end of its
 /// recorded `projectPath` that is a file of the revision, so it has the identity a restore gives it, wherever it was
 /// restored; else, or when several assets files are that project's, its own path.
-pub fn import(cx: &Context) -> Result<Vec<Project>> {
-    let d = cx.definition();
-    const ASSETS_PATHS: &str = "inputs.assetsPaths isn't a list of assets files: set it to the project.assets.json files to read";
-    let declared = strings(&d["inputs"]["assetsPaths"], "inputs.assetsPaths").map_err(|error| failing(ASSETS_PATHS, None, error))?;
-    if declared.is_empty() {
-        return Err(failing(
-            ASSETS_PATHS,
-            None,
-            anyhow!("inputs.assetsPaths must name at least one assets file"),
-        ));
-    }
+pub fn import(cx: &Context, declared: &[String]) -> Result<Vec<Project>> {
+    check_assets_paths(declared)?;
     let mut read: Vec<(String, Value, Option<String>)> = vec![];
     let mut files: Option<BTreeSet<&str>> = None;
     for filename in declared {
-        let filename = normalized(cx, &filename).map_err(|error| failing(ASSETS_PATHS, None, error))?;
+        let filename = normalized(cx, filename).map_err(|error| failing(ASSETS_PATHS, None, error))?;
         if read.iter().any(|(other, ..)| *other == filename) {
             continue;
         }
@@ -96,8 +89,8 @@ fn ignored(cx: &Context, relative: &str) -> bool {
             .is_some_and(|file| file.is_file())
 }
 
-/// Restores each project of the revision (`inputs.projects`, else every project file) with the repository's `dotnet`
-/// (`inputs.dotnet`), writing its assets to a private folder rather than the project's `obj/`. Each restore covers only
+/// Restores each project of the revision (`projects`, else every project file) with the repository's `dotnet`
+/// ([`crate::Assets::Restore`], each checked as its input is, after the trust it requires), writing its assets to a private folder rather than the project's `obj/`. Each restore covers only
 /// its project (`RestoreRecursive=false`): referenced projects are restored as projects of their own, and their assets
 /// never overwrite another's. A Windows-only project the SDK refuses on this operating system is restored again with
 /// [`WINDOWS_TARGETING`]. A project that can't be restored on its own is skipped and returned as a limitation saying
@@ -106,24 +99,18 @@ fn ignored(cx: &Context, relative: &str) -> bool {
 /// Windows-only and still can't be restored here, or needs properties its build passes (a version, or the SDK it
 /// imports only when one is set), which fails or writes no assets. It fails when it skips every project. Requires
 /// trust.
-pub fn restore(cx: &Context) -> Result<Restored> {
+pub fn restore(cx: &Context, projects: Option<&[String]>, dotnet: &str) -> Result<Restored> {
     cx.require_trust()?;
-    let d = cx.definition();
-    let projects = match d["inputs"].get("projects") {
-        Some(value) => {
+    if let Some(declared) = projects {
+        check_projects(declared)?;
+    }
+    check_dotnet(dotnet)?;
+    let projects = match projects {
+        Some(declared) => {
             let mut present = vec![];
-            const PROJECTS: &str = "inputs.projects isn't a list of project files: set it to the .NET projects to restore";
-            let declared = strings(value, "inputs.projects").map_err(|error| failing(PROJECTS, None, error))?;
-            if declared.is_empty() {
-                return Err(failing(
-                    PROJECTS,
-                    None,
-                    anyhow!("inputs.projects must name at least one project file"),
-                ));
-            }
             for project in declared {
                 // The project's identity, however it is spelled (`./src/App/App.csproj`).
-                let project = normalized(cx, &project).map_err(|error| failing(PROJECTS, None, error))?;
+                let project = normalized(cx, project).map_err(|error| failing(PROJECTS, None, error))?;
                 if !present.contains(&project) && cx.subject_exists(&project)? {
                     present.push(project);
                 }
@@ -149,7 +136,7 @@ pub fn restore(cx: &Context) -> Result<Restored> {
     }
     let root = cx.root();
     let scratch = Scratch::temporary("nuget")?;
-    let mut dotnet = Dotnet::new(cx, &scratch.0)?;
+    let mut dotnet = Dotnet::with_executable(cx, &scratch.0, Dotnet::resolve(cx, dotnet)?)?;
     let (mut assets, mut skipped) = (vec![], vec![]);
     for (index, project) in projects.iter().enumerate() {
         let file = path(root, project, false, false)?;

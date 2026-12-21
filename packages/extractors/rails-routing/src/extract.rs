@@ -2,11 +2,12 @@
 
 use crate::build;
 use crate::mapper::{Dsl, Route, Scope, Unresolved};
+use crate::options::{self, Options};
 use crate::pipeline::Pipeline;
 use crate::{Application, evaluate_scoped};
 use anyhow::Result;
 use projections_extractor_ruby_support::{inflect::Inflections, parse};
-use projections_extractor_sdk::{Context, Diagnostic, fail, strings};
+use projections_extractor_sdk::Context;
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 use std::rc::Rc;
@@ -68,13 +69,11 @@ pub struct Evaluated {
     pub scopes: Vec<Rc<Scope>>,
 }
 
-/// What stages share: the revision they read, the routing DSL, each routes file and what it evaluates to, and the
-/// entities and metadata they draw.
+/// What stages share: the revision they read, each routes file and what it evaluates to, and the entities and metadata
+/// they draw.
 pub struct Routing<'c> {
-    /// The extractor's context: the revision's files and the definition's inputs.
+    /// The extractor's context: the revision's files.
     pub cx: &'c Context,
-    /// The routing DSL routes files are evaluated with: Rails' own, [`Dsl::rails`], until a stage changes it.
-    pub dsl: Dsl,
     /// Each application's routes file, by [`crate::STAGE_FILES`].
     pub files: Vec<RoutesFile>,
     /// What each of `files` evaluates to, in the same order, by [`crate::STAGE_EVALUATE`].
@@ -90,7 +89,6 @@ impl<'c> Routing<'c> {
     pub fn new(cx: &'c Context) -> Self {
         Routing {
             cx,
-            dsl: Dsl::rails(),
             files: vec![],
             evaluated: vec![],
             entities: vec![],
@@ -107,18 +105,11 @@ impl<'c> Routing<'c> {
         }
     }
 
-    /// The routes files to read: those `inputs.routes` selects that the revision has, or every application's.
-    fn routes_files(&self) -> Result<Vec<String>> {
-        let (cx, definition) = (self.cx, self.cx.definition());
-        let invalid = |error: &anyhow::Error| {
-            fail(
-                "inputs.routes doesn't name routes files: name each routes file to read, such as config/routes.rb, or leave it out to find them",
-                Some(Diagnostic::new(format!("{error:#}"))),
-            )
-        };
-        let selected = match definition["inputs"].get("routes") {
-            Some(Value::String(path)) => vec![path.clone()],
-            Some(value) => strings(value, "inputs.routes").map_err(|error| invalid(&error))?,
+    /// The routes files to read: those `routes` selects that the revision has, or every application's.
+    fn routes_files(&self, routes: Option<&[String]>) -> Result<Vec<String>> {
+        let cx = self.cx;
+        let selected = match routes {
+            Some(routes) => routes.to_vec(),
             None => {
                 let found: Vec<String> = cx
                     .files()?
@@ -131,9 +122,6 @@ impl<'c> Routing<'c> {
                 return Ok(found);
             }
         };
-        if selected.is_empty() {
-            return Err(invalid(&anyhow::anyhow!("inputs.routes must name at least one routes file")));
-        }
         let mut present = Vec::new();
         for path in selected {
             // A revision before the routes file existed has no routes.
@@ -144,19 +132,12 @@ impl<'c> Routing<'c> {
         Ok(present)
     }
 
-    /// The inflections of the application at `root`: those its initializer (`inputs.inflections`, default
+    /// The inflections of the application at `root`: those its initializer (`initializer`, default
     /// `config/initializers/inflections.rb`) declares, with a diagnostic for each rule it doesn't read.
-    fn inflections(&self, root: &str) -> Result<Inflections> {
+    fn inflections(&self, root: &str, initializer: Option<&str>) -> Result<Inflections> {
         let mut inflections = Inflections::default();
-        let initializer = match self.cx.definition()["inputs"].get("inflections") {
-            Some(value) => projections_extractor_sdk::text(value, "inputs.inflections")
-                .map_err(|error| {
-                    fail(
-                        "inputs.inflections isn't a file's path: set it to the inflections initializer's, such as config/initializers/inflections.rb",
-                        Some(Diagnostic::new(format!("{error:#}"))),
-                    )
-                })?
-                .to_owned(),
+        let initializer = match initializer {
+            Some(path) => path.to_owned(),
             None => format!("{root}config/initializers/inflections.rb"),
         };
         if let Some(source) = self.read(&initializer)? {
@@ -175,11 +156,17 @@ impl<'c> Routing<'c> {
         Ok(inflections)
     }
 
-    /// The files stage: each application's routes file, its inflections and whether it is API-only.
-    pub fn read_files(&mut self) -> Result<()> {
-        for path in self.routes_files()? {
+    /// The files stage: each application's routes file (those `routes` selects that the revision has, or every
+    /// application's), its inflections (from `inflections`, or the initializer beside it) and whether it is API-only
+    /// ([`Options::routes`], [`Options::inflections`], checked as their inputs are before anything is read).
+    pub fn read_files(&mut self, routes: Option<&[String]>, inflections: Option<&str>) -> Result<()> {
+        if let Some(routes) = routes {
+            options::check_routes(routes)?;
+        }
+        options::check_inflections(inflections)?;
+        for path in self.routes_files(routes)? {
             let root = application_root(&path).unwrap_or_default().to_owned();
-            let inflections = self.inflections(&root)?;
+            let inflections = self.inflections(&root, inflections)?;
             let api_only = self
                 .read(&format!("{root}config/application.rb"))?
                 .is_some_and(|source| api_only(&source));
@@ -195,8 +182,9 @@ impl<'c> Routing<'c> {
         Ok(())
     }
 
-    /// The evaluate stage: each routes file evaluated with the DSL, reading the files it draws from the revision.
-    pub fn evaluate(&mut self) -> Result<()> {
+    /// The evaluate stage: each routes file evaluated with the routing `dsl` (Rails' own, [`Dsl::rails`], or a team's),
+    /// reading the files it draws from the revision.
+    pub fn evaluate(&mut self, dsl: &Dsl) -> Result<()> {
         let read = |path: &str| self.read(path);
         let mut evaluated = Vec::new();
         for file in &self.files {
@@ -208,7 +196,7 @@ impl<'c> Routing<'c> {
                 inflections: &file.inflections,
                 read: &read,
             };
-            let (routes, unresolved, scopes) = evaluate_scoped(&application, &self.dsl)?;
+            let (routes, unresolved, scopes) = evaluate_scoped(&application, dsl)?;
             evaluated.push(Evaluated {
                 routes,
                 unresolved,
@@ -262,8 +250,10 @@ impl<'c> Routing<'c> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`crate::defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first: the built-in's, for [`crate::defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options::options(cx.definition())?);
     pipeline.check()?;
     let mut routing = Routing::new(cx);
     for stage in &pipeline.0 {
@@ -272,10 +262,11 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(routing.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]). An extension's `main` is `main(defaults()` with stages of its own`)`.
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, pipeline))
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`; an extension's is
+/// `main(|options| defaults(options)…)` with stages of its own.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

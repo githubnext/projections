@@ -1,6 +1,7 @@
 //! Each target of the projects read: its module name, sources' imports, the
 //! targets it depends on or links, and the package products it uses.
 
+use crate::Options;
 use crate::locals::{attribute, local_products};
 use crate::packages::{ProductDependency, products};
 use crate::project::{Project, product_type};
@@ -50,17 +51,10 @@ pub fn id(project: &Project, name: &str) -> String {
     key(&["xcode", &project.path, "target", name])
 }
 
-/// How targets are read.
-#[derive(Debug, Clone)]
-pub struct Options {
-    /// The configuration whose settings name modules; `None` for each target's default.
-    pub configuration: Option<String>,
-    /// Whether to read the modules each target's Swift sources import.
-    pub imports: bool,
-}
-
-/// Every target of `projects`, in their order, read as `options` says.
+/// Every target of `projects`, in their order, read as `options` says: the configuration whose settings name modules
+/// ([`Options::configuration`], checked as `inputs.configuration` is) and whether to read imports ([`Options::imports`]).
 pub fn targets(cx: &Context, projects: &[Project], options: &Options) -> Result<Vec<Target>> {
+    crate::options::check_configuration(options.configuration.as_deref())?;
     let files = cx.files()?;
     let mut found = Vec::new();
     for (index, project) in projects.iter().enumerate() {

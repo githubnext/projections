@@ -4,7 +4,7 @@
 
 use crate::failure::failing;
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, Diagnostic, Failed, fail, input, path, strings};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, fail, input, path, strings, text};
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::ErrorKind;
@@ -26,6 +26,15 @@ pub const FIRST_RUN: [(&str, &str); 3] = [
     ("DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK", "true"),
 ];
 
+/// The failure of an `inputs.dotnet` that isn't a `dotnet` to run, for `error`: how a value given by hand fails too.
+pub fn invalid_dotnet(error: anyhow::Error) -> anyhow::Error {
+    failing(
+        "inputs.dotnet isn't a dotnet to run: set it to its executable, or leave it out to use dotnet on PATH",
+        None,
+        error,
+    )
+}
+
 /// The `dotnet` an extraction runs and the environment it runs it with.
 pub struct Dotnet {
     pub executable: String,
@@ -38,11 +47,16 @@ impl Dotnet {
     /// `inputs.dotnet` (default `dotnet` on `PATH`); a relative path with a
     /// separator is the revision's own file.
     pub fn executable(cx: &Context) -> Result<String> {
-        const DOTNET: &str = "inputs.dotnet isn't a dotnet to run: set it to its executable, or leave it out to use dotnet on PATH";
-        let configured = input(cx.definition(), "dotnet", Some("dotnet")).map_err(|error| failing(DOTNET, None, error))?;
+        Self::resolve(cx, input(cx.definition(), "dotnet", Some("dotnet")).map_err(invalid_dotnet)?)
+    }
+
+    /// The `dotnet` `configured` names (as `inputs.dotnet` does, and checked as it is), for the revision `cx` examines:
+    /// one written with a separator and not absolute is a path in the checkout.
+    pub fn resolve(cx: &Context, configured: &str) -> Result<String> {
+        text(&serde_json::json!(configured), "inputs.dotnet").map_err(invalid_dotnet)?;
         Ok(if configured.contains(['/', '\\']) && !Path::new(configured).is_absolute() {
             path(cx.root(), configured, false, false)
-                .map_err(|error| failing(DOTNET, None, error))?
+                .map_err(invalid_dotnet)?
                 .to_string_lossy()
                 .into_owned()
         } else {
@@ -56,7 +70,11 @@ impl Dotnet {
     /// an absolute executable. [`Dotnet::use_packages`] gives restores NuGet's
     /// scratch folder.
     pub fn new(cx: &Context, scratch: &Path) -> Result<Self> {
-        let executable = Self::executable(cx)?;
+        Self::with_executable(cx, scratch, Self::executable(cx)?)
+    }
+
+    /// [`Dotnet::new`] with the `executable` given ([`Dotnet::resolve`]d) rather than the definition's.
+    pub fn with_executable(cx: &Context, scratch: &Path, executable: String) -> Result<Self> {
         let mut env = BTreeMap::from([
             ("DOTNET_CLI_TELEMETRY_OPTOUT".into(), "1".into()),
             ("DOTNET_NOLOGO".into(), "1".into()),

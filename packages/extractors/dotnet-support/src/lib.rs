@@ -22,7 +22,7 @@ mod output;
 mod toolchain;
 pub use failure::reported_errors;
 pub use output::{abridged, said_in_full, without_credentials};
-pub use toolchain::{Dotnet, FIRST_RUN, reported};
+pub use toolchain::{Dotnet, FIRST_RUN, invalid_dotnet, reported};
 
 /// The summary of a snapshot that can't be read.
 const SNAPSHOT: &str = "The snapshot can't be read: fix the file inputs.snapshot names, or export it again";

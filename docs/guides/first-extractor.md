@@ -58,11 +58,15 @@ for name, flag in flags.items():
 result(entities=entities, relationships=relationships)
 ```
 
-When Projections runs a Python extractor, it puts the `projections` helper
-module on `PYTHONPATH` automatically, so there's nothing to install. The
-`request` object wraps the JSON request (it's still a `dict`) and exposes
-convenient attributes: `request.root` points to the examined revision (or the
-project subdirectory for a
+The `projections` module is the Python extractor SDK. When the project has none
+installed, Projections provides its own copy for Python extractors, so there's
+nothing to install to start. Install `githubnext-projections` in the environment
+the extractor runs in to pin the version it runs with (see
+[the SDK's README](../../packages/cli/python/README.md#pin-it)): an installed
+SDK always comes first, and an extraction made with Projections' copy says so
+among its limitations. The `request` object wraps the JSON request (it's still a
+`dict`) and exposes convenient attributes: `request.root` points to the examined
+revision (or the project subdirectory for a
 [nested project](../runner/execution.md#nested-projects)), `request.checkout`
 points to where dependencies are installed, `request.inputs` holds the
 definition's `inputs`, and `request.files()` lists the project's files in the
@@ -75,8 +79,9 @@ accepts optional `metadata`, `volatile`, and `missing_inputs`. Before writing
 output, it sorts items by ID, checks required fields, and fails with a clear
 error if anything is missing.
 
-If you want to run the script directly from your shell while debugging, put the
-helper module on `PYTHONPATH` and pipe in a request:
+If you want to run the script directly from your shell while debugging, pipe in
+a request, with Projections' copy of the module on `PYTHONPATH` unless the
+environment installs the SDK:
 `PYTHONPATH="$(projections __python-path)" python3 tools/extract-flags.py < request.json`
 (or in PowerShell,
 `$env:PYTHONPATH = projections __python-path; Get-Content request.json | python tools/extract-flags.py`).

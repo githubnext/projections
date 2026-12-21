@@ -12,26 +12,24 @@
 //! ([`STAGE_MIGRATIONS`]) applies the migrations [`Options::migrations`] names and [`entities`] ([`STAGE_ENTITIES`])
 //! draws the tables. The definition's inputs are read once, into [`Options`], and a stage gets its part when it's
 //! made. A team's field macros are macros
-//! of its own in that DSL ([`Dsl::define`], built from [`Reader::expand`] and the others' readings), defined by a stage
-//! before [`STAGE_SCHEMAS`]; [`main`] runs a composition as an extractor.
+//! of its own in that DSL ([`Dsl::define`], built from [`Reader::expand`] and the others' readings), given to the
+//! schemas stage it makes in place of the built-in's ([`STAGE_SCHEMAS`]); [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_ecto::{Macro, STAGE_SCHEMAS, Stage, defaults};
+//! use projections_extractor_ecto::{Dsl, Macro, STAGE_SCHEMAS, defaults, schemas_stage};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `soft_delete()` is the team's macro for the column every soft-deleted table has.
-//!     let macros = Stage::new("macros", |database| {
-//!         database.dsl.define(
-//!             "soft_delete",
-//!             Macro::new(|reader, schema, call, within| {
-//!                 if reader.expand(schema, call.statement, "field :deleted_at, :utc_datetime", within).is_err() {
-//!                     schema.unread.push((call.statement.line, call.statement.compact()));
-//!                 }
-//!             }),
-//!         );
-//!         Ok(())
-//!     });
-//!     projections_extractor_ecto::main(|options| defaults(options).before(STAGE_SCHEMAS, [macros]))
+//!     let mut dsl = Dsl::ecto();
+//!     dsl.define(
+//!         "soft_delete",
+//!         Macro::new(|reader, schema, call, within| {
+//!             if reader.expand(schema, call.statement, "field :deleted_at, :utc_datetime", within).is_err() {
+//!                 schema.unread.push((call.statement.line, call.statement.compact()));
+//!             }
+//!         }),
+//!     );
+//!     projections_extractor_ecto::main(|options| defaults(options).replace(STAGE_SCHEMAS, schemas_stage(dsl)))
 //! }
 //! ```
 
@@ -138,13 +136,11 @@ pub struct Source {
 /// A statement not read, by its file and line (0 for a whole file), and why.
 pub type Skipped = (String, usize, String);
 
-/// What stages share: the revision they read, the schema DSL, the sources, the schemas they declare, the migrations
+/// What stages share: the revision they read, the sources, the schemas they declare, the migrations
 /// applied, and the entities, relationships and metadata they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The schema DSL schema blocks are read with: Ecto's own, [`Dsl::ecto`], until a stage changes it.
-    pub dsl: Dsl,
     /// The sources that may declare or configure schemas, by [`STAGE_FILES`].
     pub sources: Vec<Source>,
     /// The schemas they declare, by [`STAGE_SCHEMAS`].
@@ -166,7 +162,6 @@ impl<'c> Database<'c> {
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
-            dsl: Dsl::ecto(),
             sources: vec![],
             schemas: vec![],
             migrations: Migrations::default(),
@@ -230,16 +225,15 @@ impl<'c> Database<'c> {
             .collect()
     }
 
-    /// The schemas stage: the schema modules the sources declare, their blocks read with the DSL, configured by the
+    /// The schemas stage: the schema modules the sources declare, their blocks read with `dsl`, configured by the
     /// `__using__` macros any source defines.
-    pub fn read_schemas(&mut self) -> Result<()> {
+    pub fn read_schemas(&mut self, dsl: &Dsl) -> Result<()> {
         let mut using = BTreeMap::new();
         for source in &self.sources {
             using_defaults(&source.statements, None, &mut using);
         }
         for source in self.sources.iter().filter(|source| source.schemas) {
-            self.schemas
-                .extend(schemas_with(&source.statements, &source.path, &using, &self.dsl));
+            self.schemas.extend(schemas_with(&source.statements, &source.path, &using, dsl));
         }
         Ok(())
     }

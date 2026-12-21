@@ -12,7 +12,10 @@ import {isRecord, isString, optional, parseJson, recordOf, shape} from '../src/l
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
-/** A workspace at 0.1.0: two released crates and npm workspaces in packages/, an example and a tool that never release. */
+/**
+ * A workspace at 0.1.0: two released crates, npm workspaces and a Python SDK in packages/, an example and a tool that never
+ * release.
+ */
 function repository(): string {
   const root = mkdtempSync(join(tmpdir(), 'tools-release-'))
   const files: Record<string, string> = {
@@ -29,6 +32,9 @@ function repository(): string {
     'packages/js/core/package.json': json({name: '@x/core', version: '0.1.0', private: true, dependencies: {left: '^0.1.0'}}),
     'packages/js/sdk/package.json': json({name: '@x/sdk', version: '0.1.0', devDependencies: {'@x/core': '0.1.0'}}),
     'tools/cli/package.json': json({name: '@x/tools', version: '0.0.0', private: true, dependencies: {'@x/sdk': '0.1.0'}}),
+    '.sdks/python.yaml': 'language: python\nmanifest: packages/py/pyproject.toml\n',
+    '.sdks/go.yaml': 'language: go\nmanifest: packages/go/go.mod\n',
+    'packages/py/pyproject.toml': '[build-system]\nrequires = ["setuptools>=61"]\n\n[project]\nname = "x-sdk"\nversion = "0.1.0"\n',
   }
   const lockPackages = Object.fromEntries(
     Object.entries(files)
@@ -83,9 +89,14 @@ test('setting the version changes every shipped manifest, their dependencies and
       'package-lock.json',
       'packages/js/core/package.json',
       'packages/js/sdk/package.json',
+      'packages/py/pyproject.toml',
       'packages/sdk/Cargo.toml',
       'tools/cli/package.json',
     ])
+    assert.match(
+      read(root, 'packages/py/pyproject.toml'),
+      /requires = \["setuptools>=61"\]\n\n\[project\]\nname = "x-sdk"\nversion = "0\.2\.0"\n/u,
+    )
     assert.match(read(root, 'Cargo.toml'), /\[workspace\.package\]\nversion = "0\.2\.0"\n/u)
     assert.match(
       read(root, 'packages/sdk/Cargo.toml'),
@@ -158,9 +169,11 @@ test('a shipped manifest, dependency or lockfile that disagrees is a problem', (
       join(root, 'Cargo.lock'),
       read(root, 'Cargo.lock').replace('name = "engine"\nversion = "0.1.0"', 'name = "engine"\nversion = "0.0.9"'),
     )
+    writeFileSync(join(root, 'packages/py/pyproject.toml'), '[project]\nname = "x-sdk"\nversion = "0.0.9"\n')
     const messages = versionProblems(root).map(problem => `${problem.file}: ${problem.message}`)
     assert.deepEqual(messages, [
       'Cargo.lock: Cargo.lock has engine 0.0.9, not 0.1.0: run cargo update --workspace',
+      'packages/py/pyproject.toml: The Python package is 0.0.9, not the release version 0.1.0: set [project] version',
       'packages/js/sdk/package.json: @x/sdk is 0.1.1, not the release version 0.1.0',
       'tools/cli/package.json: @x/tools is outside packages/, so it is never released: it stays at 0.0.0',
       'tools/cli/package.json: @x/tools is outside packages/, so it is never released: set "private": true',

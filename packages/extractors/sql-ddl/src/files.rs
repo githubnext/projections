@@ -358,7 +358,7 @@ impl Database<'_> {
                     false => cx.subject_found(&path, false),
                 }
             }
-            groups.extend(reylo_by_lock(named));
+            groups.extend(reylo_by_lock(named, layout));
             return Ok(false);
         }
         let projects: Vec<&String> = files.iter().filter(|f| f.ends_with(SQLPROJ) && !ignored(f)).collect();

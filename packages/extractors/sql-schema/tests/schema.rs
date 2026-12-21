@@ -682,6 +682,40 @@ fn reads_only_the_up_sections_of_migrations_sqlc_names_one_by_one() {
 }
 
 #[test]
+fn what_sqlc_names_runs_in_its_order_apart_only_from_reylo_directories_with_locks_of_their_own() {
+    // Files of the same name run in the order sqlc names them.
+    let (files, _) = extract(
+        &[
+            (
+                "sqlc.yaml",
+                "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: [\"z/schema.sql\", \"a/schema.sql\"]\n",
+            ),
+            ("z/schema.sql", "CREATE TABLE users (id int PRIMARY KEY);\n"),
+            ("a/schema.sql", "ALTER TABLE users ADD COLUMN email text;\n"),
+        ],
+        json!({}),
+    );
+    assert_eq!(columns(&files, "users"), ["id", "email"]);
+    assert_eq!(files["metadata"]["notes"], json!([]));
+    // A lock beside migrations that aren't Reylo's leaves them with the rest sqlc names, in their layout's order.
+    let (flyway, _) = extract(
+        &[
+            (
+                "sqlc.yaml",
+                "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: [\"db/migrations\", \"common\"]\n",
+            ),
+            ("db/reylo.lock", "version: 1\nmigrations: []\n"),
+            ("db/migrations/V2__email.sql", "ALTER TABLE users ADD COLUMN email text;\n"),
+            ("common/V1__users.sql", "CREATE TABLE users (id int PRIMARY KEY);\n"),
+        ],
+        json!({}),
+    );
+    assert_eq!(flyway["metadata"]["layout"], "flyway");
+    assert_eq!(columns(&flyway, "users"), ["id", "email"]);
+    assert_eq!(flyway["metadata"]["notes"], json!([]));
+}
+
+#[test]
 fn a_tsql_alter_table_continues_on_its_next_lines() {
     let (extraction, _) = extract(
         &[(

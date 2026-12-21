@@ -531,18 +531,24 @@ fn a_replaced_link_beside_tracked_files_is_left_alone() {
     assert!(record.exists());
 }
 
+/// Links to the same targets as the ones lent, `left-pad` and `@scope/a`, in `directory`: what removing by target
+/// alone would take for lending's own.
+fn same_targets(modules: &Path, directory: &Path) {
+    fs::create_dir_all(directory.join("@scope")).unwrap();
+    symlink(modules.join("left-pad"), directory.join("left-pad")).unwrap();
+    symlink(modules.join("@scope/a"), directory.join("@scope/a")).unwrap();
+}
+
 /// Removing links lent beside tracked files never follows a link: when the `node_modules` holding them is swapped for
-/// a link to another directory holding entries of the same names, those stay.
+/// a link to another directory holding links of the same names to the same targets, those stay.
 #[test]
 fn links_beside_tracked_files_are_never_removed_through_a_changed_directory() {
-    let (repository, _, copy, files) = partly_tracked();
+    let (repository, modules, copy, files) = partly_tracked();
     let slot = tempfile::tempdir().unwrap();
     let record = slot.path().join("lent.json");
     let elsewhere = tempfile::tempdir().unwrap();
     let decoy = elsewhere.path().join("node_modules");
-    fs::create_dir_all(decoy.join("@scope")).unwrap();
-    symlink(elsewhere.path(), decoy.join("left-pad")).unwrap();
-    symlink(elsewhere.path(), decoy.join("@scope/a")).unwrap();
+    same_targets(&modules, &decoy);
     let lent = lend(repository.path(), copy.path(), &files, Some(&record)).unwrap();
     let lent_modules = copy.path().join("node_modules");
     fs::rename(&lent_modules, copy.path().join("moved")).unwrap();
@@ -550,6 +556,23 @@ fn links_beside_tracked_files_are_never_removed_through_a_changed_directory() {
     drop(lent);
     assert!(fs::symlink_metadata(decoy.join("left-pad")).unwrap().is_symlink());
     assert!(fs::symlink_metadata(decoy.join("@scope/a")).unwrap().is_symlink());
+    assert!(reclaim(&record).is_err());
+}
+
+/// Nor through a real directory that replaced the one lent into: a fresh `node_modules` holding links of the same names
+/// to the same targets isn't the directory the links were made in, so they stay.
+#[test]
+fn links_beside_tracked_files_are_never_removed_from_a_replaced_directory() {
+    let (repository, modules, copy, files) = partly_tracked();
+    let slot = tempfile::tempdir().unwrap();
+    let record = slot.path().join("lent.json");
+    let lent = lend(repository.path(), copy.path(), &files, Some(&record)).unwrap();
+    let lent_modules = copy.path().join("node_modules");
+    fs::rename(&lent_modules, copy.path().join("moved")).unwrap();
+    same_targets(&modules, &lent_modules);
+    drop(lent);
+    assert!(fs::symlink_metadata(lent_modules.join("left-pad")).unwrap().is_symlink());
+    assert!(fs::symlink_metadata(lent_modules.join("@scope/a")).unwrap().is_symlink());
     assert!(reclaim(&record).is_err());
 }
 
@@ -746,4 +769,22 @@ fn a_checkout_in_a_tracked_node_modules_stops_settling() {
         .expect("settled a checkout");
     assert!(format!("{error:#}").contains("projections workspace clean"), "{error:#}");
     assert!(package.join("work.js").is_file() && package.join(".git").is_dir());
+}
+
+/// `/proc/self/mountinfo`'s mount points are each line's fifth field, unescaped, and one holds a path only component by
+/// component.
+#[test]
+fn mountinfo_names_its_mount_points_and_they_hold_whole_components() {
+    let listed = b"22 1 8:1 / / rw,relatime shared:1 - ext4 /dev/sda1 rw\n\
+36 22 8:1 /src /work/my\\040repo/node_modules rw,relatime shared:2 - ext4 /dev/sda1 rw\n";
+    let points = mounts::listed_points(listed);
+    assert_eq!(points, [PathBuf::from("/"), PathBuf::from("/work/my repo/node_modules")]);
+    let within = |path: &str| mounts::point_within(points.clone(), Path::new(path));
+    assert_eq!(within("/work/my repo"), Some(PathBuf::from("/work/my repo/node_modules")));
+    assert_eq!(
+        within("/work/my repo/node_modules"),
+        Some(PathBuf::from("/work/my repo/node_modules"))
+    );
+    assert_eq!(within("/work/my"), None);
+    assert_eq!(within("/work/my repo/node"), None);
 }

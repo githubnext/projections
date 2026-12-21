@@ -53,7 +53,9 @@ pub(super) fn ignored(
     let mut pending = vec![PathBuf::new()];
     while let Some(relative) = pending.pop() {
         let directory = root.join(&relative);
-        let holds_tracked = seen.contains(&relative) || cleanup::identity(&directory).is_some_and(|identity| tracked.contains(&identity));
+        // One whose identity can't be read can't be told apart from a tracked one, so it counts as one: its node_modules
+        // is kept, never judged stale.
+        let holds_tracked = seen.contains(&relative) || cleanup::identity(&directory).is_none_or(|identity| tracked.contains(&identity));
         let unreadable = || format!("Cannot read {}, which may hold packages an earlier run left", directory.display());
         for entry in fs::read_dir(&directory).with_context(unreadable)? {
             let entry = entry.with_context(unreadable)?;

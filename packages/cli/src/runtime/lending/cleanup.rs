@@ -130,7 +130,7 @@ impl Linked {
 }
 
 /// Whether a link's target `read` back is `made`, the one it was made with: on Windows, a verbatim path (`\\?\C:\…`,
-/// what canonicalizing gives) may read back without its prefix, or with the NT one (`\??\`).
+/// what canonicalizing gives) may read back without its prefix, or with the NT one (`\??\`), and a `/` as a `\`.
 fn same_target(read: &Path, made: &Path) -> bool {
     #[cfg(windows)]
     {
@@ -140,7 +140,7 @@ fn same_target(read: &Path, made: &Path) -> bool {
             text.strip_prefix(r"\\?\")
                 .or_else(|| text.strip_prefix(r"\??\"))
                 .unwrap_or(&text)
-                .to_owned()
+                .replace('/', r"\")
         };
         plain(read) == plain(made)
     }
@@ -154,8 +154,11 @@ fn same_target(read: &Path, made: &Path) -> bool {
 /// `expected`, reached through the copy's real directories; nothing; or something whose ownership can't be
 /// established, a link on the way or another directory.
 fn reached(root: &Path, root_identity: Option<Identity>, path: &Path, expected: Option<Identity>) -> Found {
-    let Ok(metadata) = fs::symlink_metadata(root) else {
-        return Found::Gone;
+    // Only a root that is gone is gone: one that can't be read (permissions, an I/O error) may still hold it.
+    let metadata = match fs::symlink_metadata(root) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Found::Gone,
+        Err(_) => return Found::Unknown,
     };
     if !real_directory(&metadata) || root_identity.is_none() || identity(root) != root_identity {
         return Found::Unknown;

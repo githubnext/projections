@@ -18,7 +18,7 @@ pub(super) fn mounted(path: &Path, device: Option<u64>) -> io::Result<Option<Pat
         return Ok(Some(path.to_path_buf()));
     };
     let canonical = fs::canonicalize(path)?;
-    if let Some(point) = mount_points()?.into_iter().find(|point| point.starts_with(&canonical)) {
+    if let Some(point) = point_within(mount_points()?, &canonical) {
         return Ok(Some(point));
     }
     let mut pending = vec![path.to_path_buf()];
@@ -91,13 +91,24 @@ pub(super) fn mounted_at(root: &Path, directory: &Path) -> bool {
 /// When they can't be read, this fails, and nothing is removed: a bind mount can't be told apart without them.
 #[cfg(target_os = "linux")]
 pub(super) fn mount_points() -> io::Result<Vec<PathBuf>> {
+    Ok(listed_points(&fs::read("/proc/self/mountinfo")?))
+}
+
+/// The mount points `/proc/self/mountinfo`'s text `listed` names: each line's fifth field, unescaped.
+#[cfg(any(target_os = "linux", all(test, unix)))]
+pub(super) fn listed_points(listed: &[u8]) -> Vec<PathBuf> {
     use std::{ffi::OsString, os::unix::ffi::OsStringExt};
-    let listed = fs::read("/proc/self/mountinfo")?;
-    Ok(listed
+    listed
         .split(|byte| *byte == b'\n')
         .filter_map(|line| line.split(|byte| *byte == b' ').nth(4))
         .map(|point| PathBuf::from(OsString::from_vec(unescaped(point))))
-        .collect())
+        .collect()
+}
+
+/// The first of `points` at or below `path`, matched component by component: `/work/repo` doesn't hold `/work/repo2`.
+#[cfg(unix)]
+pub(super) fn point_within(points: Vec<PathBuf>, path: &Path) -> Option<PathBuf> {
+    points.into_iter().find(|point| point.starts_with(path))
 }
 
 #[cfg(not(target_os = "linux"))]

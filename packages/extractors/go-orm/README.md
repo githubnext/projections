@@ -75,7 +75,9 @@ Each stage has a factory that makes it: `files(paths, exclude)`,
 `Options` (the paths and exclusions, the table naming rule, whether to infer
 foreign keys), which `options(definition)` reads once from the definition's
 inputs, conventions included; no stage reads the inputs while it runs. The files
-stage checks its paths as the inputs' are.
+stage checks its paths as the inputs' are, and the conventions stage and
+`conventions::tables`, `table_prefix` and `table_hook` check a naming rule as
+the definition's is checked (`Rule::check`).
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

@@ -105,8 +105,9 @@ Each stage has a factory that makes it: `tables_stage()`, `constraints_stage()`,
 `relations_stage()` and `metadata_stage()`; none takes a setting.
 `options(definition)` reads the definition's inputs once into `Options`, which
 say how `read(cx, options)` runs the helper (checking them as the inputs are,
-before anything runs), and `defaults(options)` builds the pipeline from the
-factories.
+before anything runs): it reads the snapshot they name, and gives the helper the
+settings, root, apps and database they say in place of the definition's. And
+`defaults(options)` builds the pipeline from the factories.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

@@ -1,8 +1,10 @@
 //! The factories work as their inputs do: a stage made by hand rejects what the definition's inputs reject, and the
 //! conventions stage applies the rule it's given as the definition's is applied.
 
-use projections_extractor_go_orm::conventions::read;
-use projections_extractor_go_orm::{Options, Pipeline, conventions, defaults, entities, extract, files, models_stage, options};
+use projections_extractor_go_orm::conventions::{Rule, read};
+use projections_extractor_go_orm::{
+    Options, Pipeline, STAGE_CONVENTIONS, conventions, defaults, entities, extract, files, models_stage, options,
+};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -66,4 +68,29 @@ fn the_conventions_and_entities_stages_apply_what_they_are_given_as_the_definiti
     let rule = read(&inputs).unwrap().map(Arc::new);
     let by_hand = Pipeline::from(vec![files(None, vec![]), models_stage(), conventions(rule), entities(false)]);
     assert_eq!(run(root.path(), json!({}), |_| by_hand).unwrap(), declared);
+}
+
+#[test]
+fn the_conventions_stage_rejects_a_rule_the_definition_s_naming_rejects() {
+    let root = tempfile::tempdir().unwrap();
+    fs::write(root.path().join("main.go"), MAIN).unwrap();
+    fs::create_dir_all(root.path().join("models")).unwrap();
+    fs::write(root.path().join("models/user.go"), MODELS).unwrap();
+    let long = "x".repeat(129);
+    let inputs = json!({"conventions": {"naming": {"tables": {"prefix": long}}}});
+    let input = format!("{:#}", options(&json!({"inputs": inputs})).unwrap_err());
+    let rule = Rule::Declared {
+        prefix: long.clone(),
+        suffix: String::new(),
+        case: None,
+    };
+    let by_hand = defaults(&Options::default()).replace(STAGE_CONVENTIONS, conventions(Some(Arc::new(rule))));
+    let failure = format!("{:#}", run(root.path(), json!({}), |_| by_hand).unwrap_err());
+    assert_eq!(failure, input);
+    let mut by_hand = defaults(&Options::default());
+    by_hand
+        .0
+        .push(projections_extractor_go_orm::conventions::table_prefix("", &long, None));
+    let failure = format!("{:#}", run(root.path(), json!({}), |_| by_hand).unwrap_err());
+    assert!(failure.contains("Expected text of at most 128 characters"), "{failure}");
 }

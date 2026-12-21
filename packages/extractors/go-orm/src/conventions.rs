@@ -84,7 +84,10 @@ pub(crate) fn run(rule: Option<&Rule>, database: &mut Database) -> Result<()> {
     }
 }
 
+/// Applies `rule`, checked first as the definition's is ([`Rule::check`]).
 fn apply(rule: &Rule, database: &mut Database) -> Result<()> {
+    rule.check(&pointer(&pointer(&root(), NAMING), TABLES))
+        .map_err(|problems| anyhow!("{problems}"))?;
     let meter = database.budget.clone();
     for model in database.models.iter_mut().filter(|model| !model.named) {
         model.table = rule.apply(&model.key.1, &model.table, &meter).map_err(|problems| {

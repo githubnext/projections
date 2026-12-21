@@ -4,7 +4,7 @@
 use crate::Options;
 use crate::constants::{HELPER_DIRECTORY, HELPER_FILE, INSTALLED_HELPER, SCHEMA};
 use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, extraction, parse_json, pre_exported_schema, strings};
+use projections_extractor_sdk::{Context, extraction, parse_json, pre_exported_snapshot, strings};
 use serde_json::Value;
 use std::path::Path;
 
@@ -22,8 +22,8 @@ pub enum Read {
 pub fn read(cx: &Context, options: &Options) -> Result<Read> {
     crate::options::check(options)?;
     let (root, d) = (cx.root(), cx.definition());
-    if options.snapshot.is_some() {
-        return Ok(Read::Extraction(pre_exported_schema(cx, d)?));
+    if let Some(snapshot) = &options.snapshot {
+        return Ok(Read::Extraction(pre_exported_snapshot(cx, snapshot)?));
     }
     cx.require_trust()?;
     let names = d["execution"]
@@ -53,7 +53,7 @@ pub fn read(cx: &Context, options: &Options) -> Result<Read> {
         Path::new(env!("CARGO_MANIFEST_DIR")).join(HELPER_DIRECTORY).join(HELPER_FILE),
     )?;
     ensure!(helper.is_file(), "Django collection requires the installed Python helper assets");
-    let request = serde_json::to_string(&cx.request())?;
+    let request = serde_json::to_string(&crate::options::helper_request(cx.request(), options))?;
     let output = cx
         .tool(&options.python)
         .arg(helper.to_string_lossy())

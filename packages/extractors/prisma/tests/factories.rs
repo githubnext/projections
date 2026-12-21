@@ -54,3 +54,41 @@ fn the_conventions_stage_draws_the_fields_it_is_given_as_the_definition_s() {
     assert_eq!(run(root.path(), |_| by_hand).unwrap(), declared);
     assert_eq!(declared["entities"][0]["data"]["owner"], "payments", "{declared}");
 }
+
+#[test]
+fn the_conventions_stage_rejects_fields_the_definition_s_conventions_reject() {
+    let root = tempfile::tempdir().unwrap();
+    let schema = "datasource db {\n  provider = \"sqlite\"\n  url = \"file:dev.db\"\n}\n\nmodel Customer {\n  id Int @id\n}\n";
+    fs::write(root.path().join("schema.prisma"), schema).unwrap();
+    for (field, inputs) in [
+        (
+            Field::tag("nullable", &["column"], "x"),
+            json!({"fields": {"nullable": {"on": ["column"], "tag": "x"}}}),
+        ),
+        (
+            Field::tag("owner", &["schema"], "owner"),
+            json!({"fields": {"owner": {"on": ["schema"], "tag": "owner"}}}),
+        ),
+        (
+            Field::tag("owner", &["table"], "@owner"),
+            json!({"fields": {"owner": {"on": ["table"], "tag": "@owner"}}}),
+        ),
+        (
+            Field::tag("2owner", &["table"], "owner"),
+            json!({"fields": {"2owner": {"on": ["table"], "tag": "owner"}}}),
+        ),
+    ] {
+        let input = format!("{:#}", options(&json!({"inputs": {"conventions": inputs}})).unwrap_err());
+        let problem = input.split_once(": ").map_or(input.as_str(), |(_, problem)| problem).to_owned();
+        let by_hand = defaults(&Options::default()).replace("prisma-schema/conventions", conventions(vec![field].into()));
+        let failure = format!("{:#}", run(root.path(), |_| by_hand).unwrap_err());
+        assert!(failure.contains(&problem), "{failure} doesn't say {problem}");
+    }
+    // A convention's own stage is checked so too.
+    let mut by_hand = defaults(&Options::default());
+    by_hand
+        .0
+        .push(projections_extractor_prisma::conventions::tag("nullable", &["column"], "x"));
+    let failure = format!("{:#}", run(root.path(), |_| by_hand).unwrap_err());
+    assert!(failure.contains("already has data `nullable`"), "{failure}");
+}

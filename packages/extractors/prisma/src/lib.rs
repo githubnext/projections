@@ -53,7 +53,7 @@ pub use pipeline::{
 };
 
 use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, database_extraction, pre_exported_schema};
+use projections_extractor_sdk::{Context, database_extraction, pre_exported_snapshot};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -240,8 +240,8 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
     let options = options(cx.definition())?;
     let pipeline = compose(&options);
     pipeline.check()?;
-    if options.snapshot.is_some() {
-        return pre_exported_schema(cx, cx.definition());
+    if let Some(snapshot) = &options.snapshot {
+        return pre_exported_snapshot(cx, snapshot);
     }
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {

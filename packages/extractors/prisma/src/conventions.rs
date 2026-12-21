@@ -161,10 +161,14 @@ pub fn check(inputs: &Value) -> Result<(), Problems> {
     read(inputs).map(|_| ())
 }
 
-/// The stage the field convention `field` builds, named `prisma-schema/conventions.fields.<key>`.
+/// The stage the field convention `field` builds, named `prisma-schema/conventions.fields.<key>`. It fails, before it
+/// draws anything, on a field the definition's conventions couldn't give ([`check_fields`]).
 pub fn stage(field: Field) -> Stage {
     let name = format!("{STAGE_PREFIX}{}", field.key);
-    Stage::new(&name, move |database| apply(&[&field], database))
+    Stage::new(&name, move |database| {
+        check_fields([&field])?;
+        apply(&[&field], database)
+    })
 }
 
 /// The stage of a tier 1 convention: `key` is the documentation tag `tag` (without its `@`) on items of the kinds `on`:
@@ -180,11 +184,19 @@ pub fn hook(key: &str, on: &[&str], source: &str) -> Result<Stage, Problems> {
     Field::hook(key, on, source, &spec(&environment)).map(stage)
 }
 
-/// The conventions stage of the default pipeline ([`crate::conventions()`]): the definition's conventions `fields`
-/// ([`crate::Options::conventions`]), each applied.
+/// The conventions stage of the default pipeline ([`crate::conventions()`]): the conventions `fields`
+/// ([`crate::Options::conventions`]), checked as the definition's are ([`check_fields`]), then each applied.
 pub(crate) fn run(fields: &[Field], database: &mut Database) -> Result<()> {
+    check_fields(fields)?;
     let fields: Vec<&Field> = fields.iter().collect();
     apply(&fields, database)
+}
+
+/// That `fields` are ones the definition's conventions could give, as [`read`] checks them: each a data key, given
+/// once, drawn on kinds Prisma's conventions draw on that don't already draw it, with a tag's name for a tag.
+pub fn check_fields<'f>(fields: impl IntoIterator<Item = &'f Field>) -> Result<()> {
+    let environment = Environment::new();
+    fields::check(fields, &spec(&environment)).map_err(|problems| anyhow!("{problems}"))
 }
 
 /// What an item a convention is drawn on is in the data model.

@@ -66,3 +66,23 @@ fn the_applications_stage_reads_its_prefix_as_inputs_global_prefix_is() {
     assert_eq!(global_prefix(Some("api")), Some(Some("api".to_owned())));
     assert_eq!(global_prefix(None), None);
 }
+
+#[test]
+fn the_files_stage_s_selection_decides_presence_as_inputs_sources_does() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("src")).unwrap();
+    fs::write(root.path().join("src/main.ts"), "export const port = 3000;\n").unwrap();
+    let selected = Options {
+        sources: Some(vec!["src".into()]),
+        ..Options::default()
+    };
+    let definition = json!({"id": "routes", "extractor": "nestjs-routes", "inputs": {"sources": ["src"]}});
+    let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
+    let declared = testing::extract(&cx, |cx| extract(cx, defaults)).unwrap();
+    assert_eq!(run(root.path(), |_| defaults(&selected)).unwrap(), declared);
+    // And a pipeline that discovers the files decides presence as a definition without sources does.
+    let definition = json!({"id": "routes", "extractor": "nestjs-routes", "inputs": {"sources": ["src"]}});
+    let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
+    let discovered = testing::extract(&cx, |cx| extract(cx, |_| defaults(&Options::default()))).unwrap();
+    assert_eq!(discovered, run(root.path(), defaults).unwrap());
+}

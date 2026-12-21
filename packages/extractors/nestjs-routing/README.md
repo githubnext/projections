@@ -85,7 +85,9 @@ the files stage the selections (`sources`) and the applications stage the global
 prefix (`global_prefix`, read as `global_prefix` says) of `Options`, which
 `options(definition)` reads once from the definition's inputs; no stage reads
 the inputs while it runs. The files stage and `sources::select` check the
-selections as `inputs.sources` is checked.
+selections as `inputs.sources` is checked, and the files stage records whether
+it discovered the files (`Routing::discovered`), which decides presence as a
+definition without `inputs.sources` does.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

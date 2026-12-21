@@ -81,7 +81,10 @@ builds the pipeline from them, giving the files stage the schema files and the
 conventions stage the definition's field conventions of `Options`, which
 `options(definition)` reads once from the definition's inputs, conventions
 included; no stage reads the inputs while it runs. The files stage and
-`schema_files` check the schemas as the inputs are checked.
+`schema_files` check the schemas as the inputs are checked, and the conventions
+stage and a convention's own stage (`conventions::tag`, `conventions::hook`,
+`conventions::stage`) check their fields as the definition's conventions are
+checked (`conventions::check_fields`).
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

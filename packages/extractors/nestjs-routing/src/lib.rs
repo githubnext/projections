@@ -104,6 +104,9 @@ pub struct Routing<'c> {
     pub packages: Vec<String>,
     /// Each TypeScript file read, by [`STAGE_FILES`], and what it declares, by [`STAGE_SCAN`].
     pub files: Vec<SourceFile>,
+    /// Whether [`STAGE_FILES`] found the files by discovery, given no selection: the subject is then the files that
+    /// declare a controller, and a revision without one is absent. A selection decides presence as it's read.
+    pub discovered: bool,
     /// The controllers the files declare, by [`STAGE_CONTROLLERS`].
     pub controllers: Vec<Controller>,
     /// The modules the files declare, by [`STAGE_CONTROLLERS`].
@@ -130,6 +133,7 @@ impl<'c> Routing<'c> {
             cx,
             packages: vec![NEST_COMMON.to_owned()],
             files: Vec::new(),
+            discovered: false,
             controllers: Vec::new(),
             modules: Vec::new(),
             applications: Vec::new(),
@@ -145,6 +149,7 @@ impl<'c> Routing<'c> {
     /// discovery finds, and its source.
     pub fn read_files(&mut self, sources: Option<&[String]>) -> Result<()> {
         let (paths, skipped) = sources::select(self.cx, sources)?;
+        self.discovered = sources.is_none();
         for path in skipped {
             let extension = path.rsplit_once('.').map_or("", |(_, extension)| extension);
             let message = format!("not read: nestjs-routes reads TypeScript controllers (.ts, .mts, .cts), not .{extension}");
@@ -240,14 +245,13 @@ impl<'c> Routing<'c> {
 /// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
 /// first: the built-in's, for [`defaults`].
 pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
-    let options = options(cx.definition())?;
-    let pipeline = compose(&options);
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut routing = Routing::new(cx);
     for stage in &pipeline.0 {
         stage.run(&mut routing)?;
     }
-    if options.sources.is_none() {
+    if routing.discovered {
         // Discovered, the subject is the files that declare a controller: a revision without one (before the
         // application had any) is absent.
         let declaring: Vec<String> = routing.controllers.iter().map(|controller| controller.file.clone()).collect();

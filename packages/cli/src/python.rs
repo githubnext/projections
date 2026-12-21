@@ -1,10 +1,12 @@
-//! The `projections` Python module (`packages/cli/python/projections`), which
-//! lets a Python extractor read its request and write its extraction without
-//! handling the protocol's JSON. It is embedded in this executable and
-//! unpacked into the per-user cache on first use; the runner prepends its
-//! directory to a custom extractor's `PYTHONPATH`, so it needs no install.
-//! It also finds the Python 3 that a command's bare `python3` or `python`
-//! runs on this machine ([`launch`]), whatever the platform calls it.
+//! The `projections` Python module (`packages/cli/python/projections`), the Python extractor SDK, published as
+//! `githubnext-projections`, which lets a Python extractor read its request and write its extraction without handling
+//! the protocol's JSON. A copy is embedded in this executable and unpacked into the per-user cache on first use, as a
+//! fallback: the runner prepends the directory to a custom extractor's `PYTHONPATH`, and its `sitecustomize.py`
+//! (`packages/cli/python/runner`) serves the bundled copy only when nothing installed provides `projections`, so an
+//! extractor needs nothing installed. The SDK the extractor's environment installed, the version it pins, always comes
+//! first; the bundled one says on stderr that it ran ([`FALLBACK`]), and the runner records that among the extraction's
+//! limitations ([`fallback_warning`]). It also finds the Python 3 that a command's bare `python3` or `python` runs on
+//! this machine ([`launch`]), whatever the platform calls it.
 
 use std::{
     borrow::Cow,
@@ -26,26 +28,65 @@ pub const VARIABLE: &str = "PYTHONPATH";
 /// Where the module's directory is mounted in a container.
 pub const CONTAINER_DIRECTORY: &str = "/projections/python";
 
+/// What the runner's `sitecustomize.py` writes to stderr, as a line of its own, as an extractor that imported the
+/// bundled module exits.
+pub const FALLBACK: &str = "warning: No githubnext-projections is installed for this extractor, so it ran with the copy \
+                            bundled with the Projections CLI. Install the SDK in its project to pin the version it runs with.";
+
+/// The warning an extractor's run records when its `stderr` (the end the runner keeps) says it imported the bundled
+/// module, whether it wrote its extraction with `result()` or by itself.
+pub fn fallback_warning(stderr: &str) -> Option<projections_extractor_sdk::Diagnostic> {
+    stderr
+        .lines()
+        .any(|line| line.trim_end() == FALLBACK)
+        .then(|| projections_extractor_sdk::Diagnostic::new(&FALLBACK["warning: ".len()..]))
+}
+
 const FILES: &[crate::cache::Entry] = &[
-    ("projections/__init__.py", include_bytes!("../python/projections/__init__.py")),
-    ("projections/_canonical.py", include_bytes!("../python/projections/_canonical.py")),
-    ("projections/_contract.py", include_bytes!("../python/projections/_contract.py")),
-    ("projections/_extraction.py", include_bytes!("../python/projections/_extraction.py")),
+    ("sitecustomize.py", include_bytes!("../python/runner/sitecustomize.py")),
     (
-        "projections/_failed_tools.py",
+        "bundled/projections/__init__.py",
+        include_bytes!("../python/projections/__init__.py"),
+    ),
+    (
+        "bundled/projections/_canonical.py",
+        include_bytes!("../python/projections/_canonical.py"),
+    ),
+    (
+        "bundled/projections/_contract.py",
+        include_bytes!("../python/projections/_contract.py"),
+    ),
+    (
+        "bundled/projections/_extraction.py",
+        include_bytes!("../python/projections/_extraction.py"),
+    ),
+    (
+        "bundled/projections/_failed_tools.py",
         include_bytes!("../python/projections/_failed_tools.py"),
     ),
-    ("projections/_files.py", include_bytes!("../python/projections/_files.py")),
-    ("projections/_messages.py", include_bytes!("../python/projections/_messages.py")),
-    ("projections/_own_words.py", include_bytes!("../python/projections/_own_words.py")),
-    ("projections/_report.py", include_bytes!("../python/projections/_report.py")),
-    ("projections/_scope_glob.py", include_bytes!("../python/projections/_scope_glob.py")),
-    ("projections/_subject.py", include_bytes!("../python/projections/_subject.py")),
-    ("projections/_tokens.py", include_bytes!("../python/projections/_tokens.py")),
-    ("projections/_tools.py", include_bytes!("../python/projections/_tools.py")),
-    ("projections/schema.py", include_bytes!("../python/projections/schema.py")),
+    ("bundled/projections/_files.py", include_bytes!("../python/projections/_files.py")),
     (
-        "projections/_token_weights.py",
+        "bundled/projections/_messages.py",
+        include_bytes!("../python/projections/_messages.py"),
+    ),
+    (
+        "bundled/projections/_own_words.py",
+        include_bytes!("../python/projections/_own_words.py"),
+    ),
+    ("bundled/projections/_report.py", include_bytes!("../python/projections/_report.py")),
+    (
+        "bundled/projections/_scope_glob.py",
+        include_bytes!("../python/projections/_scope_glob.py"),
+    ),
+    (
+        "bundled/projections/_subject.py",
+        include_bytes!("../python/projections/_subject.py"),
+    ),
+    ("bundled/projections/_tokens.py", include_bytes!("../python/projections/_tokens.py")),
+    ("bundled/projections/_tools.py", include_bytes!("../python/projections/_tools.py")),
+    ("bundled/projections/schema.py", include_bytes!("../python/projections/schema.py")),
+    (
+        "bundled/projections/_token_weights.py",
         include_bytes!("../python/projections/_token_weights.py"),
     ),
 ];
@@ -212,7 +253,8 @@ mod tests {
             .unwrap()
             .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
             .filter(|name| name.ends_with(".py"))
-            .map(|name| format!("projections/{name}"))
+            .map(|name| format!("bundled/projections/{name}"))
+            .chain(["sitecustomize.py".to_owned()])
             .collect();
         modules.sort();
         let mut embedded: Vec<String> = FILES.iter().map(|(name, _)| (*name).to_owned()).collect();
@@ -256,16 +298,106 @@ mod tests {
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
         let bytecode = PathBuf::from(String::from_utf8(output.stdout).unwrap().trim());
         assert!(!bytecode.exists(), "Python wrote {}", bytecode.display());
-        assert!(!directory.join("projections/__pycache__").exists());
+        assert!(!directory.join("bundled/projections/__pycache__").exists());
+        assert!(!directory.join("__pycache__").exists());
     }
 
     #[test]
     fn the_module_unpacks_into_the_cache() {
         let base = tempfile::tempdir().unwrap();
         let directory = directory_in(base.path()).unwrap();
-        let module = std::fs::read_to_string(directory.join("projections/__init__.py")).unwrap();
+        let module = std::fs::read_to_string(directory.join("bundled/projections/__init__.py")).unwrap();
         assert!(module.contains("def result("), "{module}");
         assert_eq!(directory_in(base.path()).unwrap(), directory, "a second use reuses it");
+    }
+
+    /// Runs `script` with this machine's Python 3 in `cwd`, the module's `directory` first on `PYTHONPATH` and then
+    /// `after`, as the runner runs an extractor: its stdout and stderr, or its stderr when it failed.
+    fn run_python(python: &[String], directory: &Path, after: &[&Path], cwd: &Path, script: &str) -> Result<(String, String), String> {
+        let mut environment: BTreeMap<String, String> = own_environment();
+        let passed = std::env::join_paths(after).unwrap().to_string_lossy().into_owned();
+        if !passed.is_empty() {
+            environment.insert(VARIABLE.into(), passed);
+        }
+        prepend(&mut environment, directory.to_str().unwrap(), SEPARATOR);
+        let output = Command::new(&python[0])
+            .args(&python[1..])
+            .args(["-c", script])
+            .current_dir(cwd)
+            .env_clear()
+            .envs(&environment)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        if output.status.success() {
+            Ok((String::from_utf8(output.stdout).unwrap(), stderr))
+        } else {
+            Err(stderr)
+        }
+    }
+
+    #[test]
+    fn an_installed_sdk_comes_first_and_the_bundled_one_only_when_there_is_none() {
+        let Some(python) = find("python3") else { return };
+        let base = tempfile::tempdir().unwrap();
+        let directory = directory_in(base.path()).unwrap();
+        let project = tempfile::tempdir().unwrap();
+        // The extractor's own directory holds definitions in `projections/`, a namespace package that holds no SDK.
+        std::fs::create_dir_all(project.path().join("projections")).unwrap();
+        let script = "import sys, projections\nsys.stdout.write(getattr(projections, 'pinned', None) or type(projections.result).__name__)\nsys.stderr.write('progress')";
+        let (stdout, stderr) = run_python(&python, &directory, &[], project.path(), script).unwrap();
+        assert_eq!(stdout, "function", "with nothing installed, the bundled module");
+        // Last, and on a line of its own after stderr that didn't end its own.
+        assert_eq!(stderr.lines().last(), Some(FALLBACK), "{stderr}");
+        assert!(fallback_warning(&stderr).is_some());
+
+        // A stand-in for an older SDK than the one bundled, as the project's environment might pin.
+        let installed = tempfile::tempdir().unwrap();
+        let sdk = installed.path().join("projections");
+        std::fs::create_dir_all(&sdk).unwrap();
+        std::fs::write(sdk.join("__init__.py"), "pinned = 'installed'\n").unwrap();
+        let (stdout, stderr) = run_python(&python, &directory, &[installed.path()], project.path(), script).unwrap();
+        assert_eq!(stdout, "installed");
+        assert!(fallback_warning(&stderr).is_none(), "{stderr}");
+
+        // An installed SDK that fails to import fails as it would without the runner.
+        std::fs::write(sdk.join("__init__.py"), "raise ImportError('broken pin')\n").unwrap();
+        let stderr = run_python(&python, &directory, &[installed.path()], project.path(), script).unwrap_err();
+        assert!(stderr.contains("broken pin"), "{stderr}");
+        assert!(fallback_warning(&stderr).is_none(), "{stderr}");
+    }
+
+    #[test]
+    fn a_sitecustomize_the_fallback_hides_still_runs() {
+        let Some(python) = find("python3") else { return };
+        let base = tempfile::tempdir().unwrap();
+        let directory = directory_in(base.path()).unwrap();
+        let theirs = tempfile::tempdir().unwrap();
+        std::fs::write(
+            theirs.path().join("sitecustomize.py"),
+            "import builtins\nbuiltins.CUSTOMIZED = 'theirs'\n",
+        )
+        .unwrap();
+        let (stdout, stderr) = run_python(
+            &python,
+            &directory,
+            &[theirs.path()],
+            theirs.path(),
+            "import sys, projections\nsys.stdout.write(CUSTOMIZED)",
+        )
+        .unwrap();
+        assert_eq!(stdout, "theirs");
+        assert!(fallback_warning(&stderr).is_some(), "{stderr}");
+    }
+
+    #[test]
+    fn the_runner_finds_the_line_the_fallback_writes() {
+        let module = String::from_utf8_lossy(FILES.iter().find(|(name, _)| *name == "sitecustomize.py").unwrap().1);
+        assert!(module.contains(&format!("\"\\n{FALLBACK}\\n\"")), "{module}");
+        let warning = fallback_warning(&format!("noise\r\n{FALLBACK}\r\n")).unwrap();
+        assert_eq!(warning.message, &FALLBACK["warning: ".len()..]);
+        assert!(fallback_warning("warning: something else\n").is_none());
     }
 
     /// A search path holding stand-in launchers, each printing a version of Python with this major version.

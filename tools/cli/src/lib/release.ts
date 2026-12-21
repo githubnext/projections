@@ -3,10 +3,14 @@
 // `[workspace.package] version`, which every crate in `packages/` inherits, and the version of every npm workspace in
 // `packages/`. Workspaces and crates elsewhere (`tools/`, `examples/`) are never released: they stay private at 0.0.0.
 // Workspaces and crates depend on each other at exact versions, and both lockfiles record them. The workspaces and
-// crates come from the root package.json's `workspaces` and Cargo.toml's `members`, so nothing here lists paths.
+// crates come from the root package.json's `workspaces` and Cargo.toml's `members`, and the Python packages from the
+// `pyproject.toml` manifests `.sdks/` names, so nothing here lists paths.
+import {existsSync, readdirSync} from 'node:fs'
+import {join} from 'node:path'
+import {parse} from 'yaml'
 import {cargoMembers, npmWorkspaces} from './packages.ts'
 import {readText} from './repo.ts'
-import {isRecord, parseJson} from './guards.ts'
+import {isRecord, isString, optional, parseJson, shape} from './guards.ts'
 
 /** The version of everything that is never released. */
 export const unreleasedVersion = '0.0.0'
@@ -98,11 +102,39 @@ export function lockedCrates(text: string) {
   })
 }
 
+/** A Python package in `packages/`: its `pyproject.toml`, and the `[project] version` in it. */
+export interface PythonPackage {
+  file: string
+  text: string
+  version: {value: string; index: number} | undefined
+}
+
 export interface Release {
   /** The Cargo workspace's version. */
   version: string | undefined
   crates: Crate[]
   workspaces: Workspace[]
+  python: PythonPackage[]
+}
+
+const isSdkDeclaration = shape({manifest: optional(isString)})
+
+/** The Python packages that release: each `pyproject.toml` in `packages/` an extractor SDK (`.sdks/`) names as its manifest. */
+export function pythonPackages(root: string): PythonPackage[] {
+  const directory = join(root, '.sdks')
+  if (!existsSync(directory)) return []
+  return readdirSync(directory)
+    .filter(name => name.endsWith('.yaml'))
+    .toSorted()
+    .flatMap(name => {
+      const declared: unknown = parse(readText(root, `.sdks/${name}`) ?? '')
+      const file = isSdkDeclaration(declared) ? declared.manifest : undefined
+      if (file === undefined || !isReleased(file) || !file.endsWith('pyproject.toml')) return []
+      const text = readText(root, file)
+      if (text === undefined) return []
+      const version = tableVersion(text, 'project')
+      return [{file, text, version: typeof version === 'object' ? version : undefined}]
+    })
 }
 
 /** The release version in a Cargo.toml's text: its `[workspace.package] version`. */
@@ -128,5 +160,5 @@ export function readRelease(root: string): Release {
     const manifest = parseJson(text, isRecord, file)
     return [{path, file, name: String(manifest.name), manifest, text, released: isReleased(path)}]
   })
-  return {version, crates, workspaces}
+  return {version, crates, workspaces, python: pythonPackages(root)}
 }

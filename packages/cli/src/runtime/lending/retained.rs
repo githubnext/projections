@@ -16,6 +16,7 @@ use std::{
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 
+use super::cleanup;
 use crate::{
     environment::Records,
     runtime::{Runner, install::LOCKFILES, revision::Revision},
@@ -50,7 +51,7 @@ impl Settled {
         let mut limitations = Vec::new();
         if !self.cleared.is_empty() {
             limitations.push(format!(
-                "This commit tracks files in {}: packages an earlier run left there were removed, and the working tree's aren't lent into it, so imports of them resolve from a node_modules above it, if any.",
+                "This commit tracks files in {}: packages an earlier run left there were removed.",
                 self.cleared.join(", ")
             ));
         }
@@ -186,10 +187,18 @@ fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&s
             }
         }
     }
+    // A node_modules generated output beside it may load first, where the revision tracks nothing.
+    let current = |relative: &str, path: &Path| {
+        let real = fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir() && !metadata.is_symlink());
+        real && installs
+            .iter()
+            .any(|install| install.directory == relative && matches(&install.lockfile, &install.blob))
+    };
+    stale.extend(ignored(root, &seen, current)?);
     // What is inside a kept node_modules is that install's, its packages' own node_modules included (where npm nests
     // their dependencies), not what earlier runs left: told by identity, as a case-insensitive file system may spell
     // the same directory two ways.
-    let identity = |path: &Path| fs::symlink_metadata(path).ok().as_ref().and_then(super::cleanup::identity);
+    let identity = |path: &Path| cleanup::identity(path);
     let keeping: Vec<_> = keeping.iter().filter_map(|path| identity(path)).collect();
     stale.retain(|(path, _)| {
         !path
@@ -203,13 +212,13 @@ fn sort(root: &Path, files: &[String], installs: &[Install], matches: impl Fn(&s
 }
 
 /// The revision's files, as given and lowercase (`file` by its lowercase path).
-struct Tracked<'a> {
+pub(super) struct Tracked<'a> {
     files: BTreeSet<&'a str>,
     folded: BTreeMap<String, &'a str>,
 }
 
 impl<'a> Tracked<'a> {
-    fn of(files: &'a [String]) -> Self {
+    pub(super) fn of(files: &'a [String]) -> Self {
         Self {
             files: files.iter().map(String::as_str).collect(),
             folded: files.iter().map(|file| (file.to_lowercase(), file.as_str())).collect(),
@@ -241,9 +250,8 @@ impl<'a> Tracked<'a> {
                 .map(|(_, file)| file)
         })?;
         let named = file.split('/').take(inner.split('/').count()).collect::<Vec<_>>().join("/");
-        let ours = fs::symlink_metadata(root.join(&named)).ok()?;
-        let theirs = fs::symlink_metadata(entry).ok()?;
-        let same = super::cleanup::identity(&ours).is_some_and(|identity| Some(identity) == super::cleanup::identity(&theirs));
+        let ours = cleanup::identity(&root.join(&named))?;
+        let same = cleanup::identity(entry) == Some(ours);
         same.then_some(named)
     }
 }
@@ -254,6 +262,10 @@ impl<'a> Tracked<'a> {
 /// files is searched in turn, never through a link; one that can't be read fails, as what it holds may be loaded.
 fn untracked(root: &Path, path: &Path, relative: &str, listed: &Tracked<'_>, found: &mut Vec<PathBuf>) -> Result<()> {
     let unreadable = || format!("Cannot read {}, which may hold packages an earlier run left", path.display());
+    // Another file system mounted here isn't the workspace's to clear, and what it holds may be loaded.
+    if cleanup::device(path) != cleanup::device(root) {
+        bail!(unremovable(path));
+    }
     for entry in fs::read_dir(path).with_context(unreadable)? {
         let entry = entry.with_context(unreadable)?;
         let mut inner = format!("{relative}/{}", entry.file_name().to_string_lossy());
@@ -340,21 +352,15 @@ fn current(lockfile: &str, blob: &str, held: impl Fn(&str) -> Option<String>, di
 }
 
 /// Removes what is at `path`, in the workspace at `root`: a link or file itself, a directory with what it holds, never
-/// what a link in it points to. Every directory on the way to it is checked again first, as one may have become a link
-/// since it was found.
+/// what a link in it points to nor another file system mounted in it ([`cleanup::remove_entry`]). Every directory on
+/// the way to it is checked again first, as one may have become a link since it was found.
 fn remove(root: &Path, path: &Path) -> Result<()> {
     let on_the_way = path.strip_prefix(root).ok().and_then(Path::parent);
     if !on_the_way.is_some_and(|parent| super::within(root, parent)) {
         bail!(unremovable(path));
     }
-    let removed = match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.is_dir() && !metadata.is_symlink() => fs::remove_dir_all(path),
-        // A link itself, never its target: Windows removes a link to a directory (or a junction) as a directory. A
-        // failure is the first attempt's.
-        Ok(_) => fs::remove_file(path).or_else(|error| fs::remove_dir(path).map_err(|_| error)),
-        Err(error) => Err(error),
-    };
-    match removed {
+    // A link itself, never its target; a directory with what it holds, never past another file system mounted in it.
+    match cleanup::remove_entry(path, cleanup::device(root)) {
         Err(error) if error.kind() != ErrorKind::NotFound => Err(error).with_context(|| unremovable(path)),
         _ => Ok(()),
     }
@@ -367,6 +373,11 @@ fn unremovable(path: &Path) -> String {
         path.display()
     )
 }
+
+mod discovery;
+
+use discovery::ignored;
+pub(super) use discovery::only_tracked;
 
 #[cfg(test)]
 mod tests {

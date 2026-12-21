@@ -295,10 +295,17 @@ fn a_backslash_in_a_name_never_redirects_removal_or_lending() {
     let named = Path::new("a\\b").join("node_modules");
     fs::create_dir_all(repository.path().join(&named).join("left-pad")).unwrap();
     fs::create_dir_all(copy.path().join(&named).join("stale")).unwrap();
+    // a/b/node_modules is an install the run keeps.
     let other = copy.path().join("a").join("b").join("node_modules").join("keep");
     fs::create_dir_all(&other).unwrap();
-    let files = ["a\\b/index.js".to_owned()];
-    retained::settle(copy.path(), &files, &records, |_, _| false).unwrap();
+    let install = retained::Install {
+        directory: "a/b".to_owned(),
+        lockfile: "a/b/package-lock.json".to_owned(),
+        blob: "same".to_owned(),
+    };
+    retained::installed(Some(&records), &[install]).unwrap();
+    let files = ["a\\b/index.js".to_owned(), "a/b/index.js".to_owned()];
+    retained::settle(copy.path(), &files, &records, |lockfile, _| lockfile == "a/b/package-lock.json").unwrap();
     assert!(fs::symlink_metadata(copy.path().join(&named)).is_err());
     assert!(other.is_dir());
     let lent = lend(repository.path(), copy.path(), &files, None).unwrap();
@@ -427,4 +434,184 @@ fn a_kept_install_spelled_another_way_stays() {
     let settled = retained::settle(copy.path(), &files, &records, |_, blob| blob == "same").unwrap();
     assert!(package.join("Node_Modules/dep").is_dir());
     assert_eq!(settled.kept.len(), 1);
+}
+
+/// A working tree with `node_modules/{left-pad, x.js, @scope/a, @scope/b, @other/c}` installed, canonical, and a copy
+/// of a commit that tracks `node_modules/x.js` and `node_modules/@scope/b/index.js`, holding nothing else there.
+fn partly_tracked() -> (tempfile::TempDir, PathBuf, tempfile::TempDir, Vec<String>) {
+    let (repository, modules, copy) = installed();
+    for package in ["@scope/a", "@scope/b", "@other/c"] {
+        fs::create_dir_all(modules.join(package)).unwrap();
+    }
+    fs::write(modules.join("x.js"), "working tree").unwrap();
+    fs::create_dir_all(copy.path().join("node_modules/@scope/b")).unwrap();
+    fs::write(copy.path().join("node_modules/x.js"), "tracked").unwrap();
+    fs::write(copy.path().join("node_modules/@scope/b/index.js"), "tracked").unwrap();
+    let files = ["index.js", "node_modules/x.js", "node_modules/@scope/b/index.js"]
+        .map(str::to_owned)
+        .into();
+    (repository, modules, copy, files)
+}
+
+/// Where the commit tracks files in a `node_modules`, the working tree's entries it lacks are lent beside them, one
+/// link each, never in place of a tracked one; the run says so, and removes only what it added.
+#[test]
+fn a_node_modules_the_commit_partly_tracks_is_lent_beside_its_files() {
+    let (repository, modules, copy, files) = partly_tracked();
+    let lent_modules = copy.path().join("node_modules");
+    let lent = lend(repository.path(), copy.path(), &files, None).unwrap();
+    assert_eq!(fs::read_link(lent_modules.join("left-pad")).unwrap(), modules.join("left-pad"));
+    // In the scope directory the commit tracks, beside its package; in one it doesn't, a directory lending made.
+    assert_eq!(fs::read_link(lent_modules.join("@scope/a")).unwrap(), modules.join("@scope/a"));
+    assert!(!fs::symlink_metadata(lent_modules.join("@scope/b")).unwrap().is_symlink());
+    assert!(!fs::symlink_metadata(lent_modules.join("@other")).unwrap().is_symlink());
+    assert_eq!(fs::read_link(lent_modules.join("@other/c")).unwrap(), modules.join("@other/c"));
+    assert_eq!(fs::read_to_string(lent_modules.join("x.js")).unwrap(), "tracked");
+    assert!(lent.lent());
+    let limitations = lent.limitations().join("\n");
+    assert!(
+        limitations.contains("This commit tracks files in node_modules, so the working tree's installed packages were lent beside them."),
+        "{limitations}"
+    );
+    assert!(limitations.contains("(node_modules/@scope/b, node_modules/x.js)"), "{limitations}");
+    drop(lent);
+    for gone in ["left-pad", "@scope/a", "@other"] {
+        assert!(fs::symlink_metadata(lent_modules.join(gone)).is_err(), "{gone}");
+    }
+    assert_eq!(fs::read_to_string(lent_modules.join("x.js")).unwrap(), "tracked");
+    assert!(lent_modules.join("@scope/b/index.js").is_file());
+    for kept in ["left-pad", "@scope/a", "@other/c"] {
+        assert!(modules.join(kept).is_dir(), "{kept}");
+    }
+    assert_eq!(fs::read_to_string(modules.join("x.js")).unwrap(), "working tree");
+}
+
+/// What an interrupted run added beside tracked files is recorded and reclaimed with the next lease, link by link,
+/// leaving the commit's own files and what the links pointed to.
+#[test]
+fn links_lent_beside_tracked_files_are_reclaimed_one_by_one() {
+    let (repository, modules, copy, files) = partly_tracked();
+    let slot = tempfile::tempdir().unwrap();
+    let record = slot.path().join("lent.json");
+    std::mem::forget(lend(repository.path(), copy.path(), &files, Some(&record)).unwrap());
+    let lent_modules = copy.path().join("node_modules");
+    assert!(fs::symlink_metadata(lent_modules.join("left-pad")).unwrap().is_symlink());
+    reclaim(&record).unwrap();
+    assert!(!record.exists());
+    for gone in ["left-pad", "@scope/a", "@other"] {
+        assert!(fs::symlink_metadata(lent_modules.join(gone)).is_err(), "{gone}");
+    }
+    assert_eq!(fs::read_to_string(lent_modules.join("x.js")).unwrap(), "tracked");
+    assert!(lent_modules.join("@scope/b/index.js").is_file());
+    assert!(modules.join("left-pad").is_dir() && modules.join("@scope/a").is_dir());
+}
+
+/// A link lent beside tracked files that is no longer the one lending made (replaced by a directory, pointed
+/// elsewhere) is left alone, and a leased workspace keeps it recorded and isn't used.
+#[test]
+fn a_replaced_link_beside_tracked_files_is_left_alone() {
+    let (repository, _, copy, files) = partly_tracked();
+    let slot = tempfile::tempdir().unwrap();
+    let record = slot.path().join("lent.json");
+    let elsewhere = tempfile::tempdir().unwrap();
+    fs::write(elsewhere.path().join("kept.txt"), "").unwrap();
+    let lent = lend(repository.path(), copy.path(), &files, Some(&record)).unwrap();
+    let lent_modules = copy.path().join("node_modules");
+    fs::remove_file(lent_modules.join("left-pad")).unwrap();
+    fs::create_dir(lent_modules.join("left-pad")).unwrap();
+    fs::write(lent_modules.join("left-pad/index.js"), "").unwrap();
+    fs::remove_file(lent_modules.join("@scope/a")).unwrap();
+    symlink(elsewhere.path(), lent_modules.join("@scope/a")).unwrap();
+    drop(lent);
+    assert!(lent_modules.join("left-pad/index.js").is_file());
+    assert_eq!(fs::read_link(lent_modules.join("@scope/a")).unwrap(), elsewhere.path());
+    assert!(elsewhere.path().join("kept.txt").is_file());
+    let error = reclaim(&record).unwrap_err();
+    assert!(format!("{error:#}").contains("projections workspace clean"), "{error:#}");
+    assert!(record.exists());
+}
+
+/// Removing links lent beside tracked files never follows a link: when the `node_modules` holding them is swapped for
+/// a link to another directory holding entries of the same names, those stay.
+#[test]
+fn links_beside_tracked_files_are_never_removed_through_a_changed_directory() {
+    let (repository, _, copy, files) = partly_tracked();
+    let slot = tempfile::tempdir().unwrap();
+    let record = slot.path().join("lent.json");
+    let elsewhere = tempfile::tempdir().unwrap();
+    let decoy = elsewhere.path().join("node_modules");
+    fs::create_dir_all(decoy.join("@scope")).unwrap();
+    symlink(elsewhere.path(), decoy.join("left-pad")).unwrap();
+    symlink(elsewhere.path(), decoy.join("@scope/a")).unwrap();
+    let lent = lend(repository.path(), copy.path(), &files, Some(&record)).unwrap();
+    let lent_modules = copy.path().join("node_modules");
+    fs::rename(&lent_modules, copy.path().join("moved")).unwrap();
+    symlink(&decoy, &lent_modules).unwrap();
+    drop(lent);
+    assert!(fs::symlink_metadata(decoy.join("left-pad")).unwrap().is_symlink());
+    assert!(fs::symlink_metadata(decoy.join("@scope/a")).unwrap().is_symlink());
+    assert!(reclaim(&record).is_err());
+}
+
+/// A `node_modules` that holds anything the commit doesn't track is an install's, which wins: nothing is lent into it.
+#[test]
+fn nothing_is_lent_beside_an_install() {
+    let (repository, _, copy, files) = partly_tracked();
+    fs::create_dir_all(copy.path().join("node_modules/installed")).unwrap();
+    let lent = lend(repository.path(), copy.path(), &files, None).unwrap();
+    assert!(!lent.lent() && lent.limitations().is_empty());
+    assert!(fs::symlink_metadata(copy.path().join("node_modules/left-pad")).is_err());
+}
+
+/// A `node_modules` in a directory the revision tracks nothing in (generated output beside a tracked module that
+/// imports it) is stale too, found without following a link out of the workspace or into `.git`. An install the run
+/// could use, left where a sparse checkout no longer holds its files, stays.
+#[test]
+fn a_node_modules_under_an_ignored_directory_is_stale() {
+    let copy = tempfile::tempdir().unwrap();
+    let slot = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let records = crate::environment::Records::new(slot.path().to_path_buf());
+    fs::create_dir_all(copy.path().join("dist/node_modules/dep")).unwrap();
+    fs::write(copy.path().join("dist/generated.js"), "").unwrap();
+    fs::create_dir_all(copy.path().join("src/build/out/node_modules/dep")).unwrap();
+    fs::create_dir_all(copy.path().join("cache")).unwrap();
+    symlink(outside.path(), copy.path().join("cache/node_modules")).unwrap();
+    fs::create_dir_all(outside.path().join("node_modules/keep")).unwrap();
+    symlink(outside.path(), copy.path().join("linked")).unwrap();
+    fs::create_dir_all(copy.path().join(".git/node_modules/keep")).unwrap();
+    fs::create_dir_all(copy.path().join("apps/other/node_modules/dep")).unwrap();
+    let install = retained::Install {
+        directory: "apps/other".to_owned(),
+        lockfile: "apps/other/package-lock.json".to_owned(),
+        blob: "same".to_owned(),
+    };
+    retained::installed(Some(&records), &[install]).unwrap();
+    let files = ["index.js".to_owned(), "src/index.js".to_owned()];
+    retained::settle(copy.path(), &files, &records, |_, blob| blob == "same").unwrap();
+    assert!(copy.path().join("apps/other/node_modules/dep").is_dir());
+    for gone in ["dist/node_modules", "src/build/out/node_modules", "cache/node_modules"] {
+        assert!(fs::symlink_metadata(copy.path().join(gone)).is_err(), "{gone}");
+    }
+    assert!(copy.path().join("dist/generated.js").is_file());
+    assert!(outside.path().join("node_modules/keep").is_dir());
+    assert!(copy.path().join(".git/node_modules/keep").is_dir());
+}
+
+/// Removing a stale install never goes past another file system mounted in it (a bind mount, which looks like a real
+/// directory): it fails before anything is removed.
+#[test]
+fn removal_stops_at_another_file_system() {
+    let copy = tempfile::tempdir().unwrap();
+    let stale = copy.path().join("node_modules");
+    fs::create_dir_all(stale.join("dep/inner")).unwrap();
+    fs::write(stale.join("dep/inner/index.js"), "").unwrap();
+    let device = cleanup::device(copy.path()).unwrap();
+    // As if `node_modules` itself were mounted from elsewhere: the workspace is on another device than it.
+    let error = cleanup::remove_entry(&stale, Some(device.wrapping_add(1))).unwrap_err();
+    assert!(error.to_string().contains("another file system"), "{error}");
+    assert!(stale.join("dep/inner/index.js").is_file());
+    assert_eq!(cleanup::mounted(&stale, Some(device)).unwrap(), None);
+    cleanup::remove_entry(&stale, Some(device)).unwrap();
+    assert!(fs::symlink_metadata(&stale).is_err());
 }

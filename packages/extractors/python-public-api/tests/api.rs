@@ -603,6 +603,149 @@ fn inherited_property_setters_produce_read_and_write_properties() {
     assert_eq!(entity(&extraction, "python:props.Unresolved.flag")["kind"], "method");
 }
 
+#[test]
+fn inherited_property_intermediate_getter_overrides_preserve_override_type() {
+    let extraction = extract_package(&[
+        ("pyproject.toml", "[project]\nname = \"props\"\n"),
+        (
+            "props/__init__.py",
+            concat!(
+                "class A:\n",
+                "    @property\n",
+                "    def value(self) -> int:\n",
+                "        return 1\n\n",
+                "class B(A):\n",
+                "    @A.value.getter\n",
+                "    def value(self) -> str:\n",
+                "        return 's'\n\n",
+                "class C(B):\n",
+                "    @B.value.setter\n",
+                "    def value(self, x: str) -> None:\n",
+                "        pass\n\n",
+                "class D(A):\n",
+                "    @property\n",
+                "    def value(self) -> float:\n",
+                "        return 1.0\n\n",
+                "class E(D):\n",
+                "    @D.value.setter\n",
+                "    def value(self, x: float) -> None:\n",
+                "        pass\n",
+            ),
+        ),
+    ]);
+    let b_val = entity(&extraction, "python:props.B.value");
+    assert_eq!(b_val["kind"], "property");
+    assert_eq!(b_val["data"]["signature"], "value: str");
+    assert_eq!(b_val["data"]["contract"]["readonly"], true);
+
+    let c_val = entity(&extraction, "python:props.C.value");
+    assert_eq!(c_val["kind"], "property");
+    assert_eq!(c_val["data"]["signature"], "value: str");
+    assert_eq!(c_val["data"]["contract"]["type"]["text"], "str");
+    assert_eq!(c_val["data"]["contract"]["access"], json!({"read": "public", "write": "public"}));
+    assert!(c_val["data"]["contract"].get("readonly").is_none());
+
+    // Control: intermediate `@property` override also flows through `@D.value.setter`.
+    let e_val = entity(&extraction, "python:props.E.value");
+    assert_eq!(e_val["kind"], "property");
+    assert_eq!(e_val["data"]["signature"], "value: float");
+    assert_eq!(e_val["data"]["contract"]["access"], json!({"read": "public", "write": "public"}));
+}
+
+#[test]
+fn inherited_abstract_property_semantics_are_preserved() {
+    let extraction = extract_package(&[
+        ("pyproject.toml", "[project]\nname = \"absprops\"\n"),
+        (
+            "absprops/__init__.py",
+            concat!(
+                "from abc import ABC, abstractmethod\n\n",
+                "class Base(ABC):\n",
+                "    @property\n",
+                "    @abstractmethod\n",
+                "    def value(self) -> int:\n",
+                "        raise NotImplementedError\n\n",
+                "class SetterOnly(Base):\n",
+                "    @Base.value.setter\n",
+                "    def value(self, x: int) -> None:\n",
+                "        pass\n\n",
+                "class ConcreteGetter(Base):\n",
+                "    @Base.value.getter\n",
+                "    def value(self) -> int:\n",
+                "        return 1\n\n",
+                "class BothAbstract(ABC):\n",
+                "    @property\n",
+                "    @abstractmethod\n",
+                "    def item(self) -> str:\n",
+                "        raise NotImplementedError\n",
+                "    @item.setter\n",
+                "    @abstractmethod\n",
+                "    def item(self, x: str) -> None:\n",
+                "        raise NotImplementedError\n\n",
+                "class GetterOnlyConcrete(BothAbstract):\n",
+                "    @BothAbstract.item.getter\n",
+                "    def item(self) -> str:\n",
+                "        return 'ok'\n\n",
+                "class FullyConcrete(BothAbstract):\n",
+                "    @BothAbstract.item.getter\n",
+                "    def item(self) -> str:\n",
+                "        return 'ok'\n",
+                "    @item.setter\n",
+                "    def item(self, x: str) -> None:\n",
+                "        pass\n\n",
+                "class ConcreteBase:\n",
+                "    @property\n",
+                "    def tag(self) -> str:\n",
+                "        return 'a'\n\n",
+                "class AbstractSetterAdded(ConcreteBase, ABC):\n",
+                "    @ConcreteBase.tag.setter\n",
+                "    @abstractmethod\n",
+                "    def tag(self, x: str) -> None:\n",
+                "        raise NotImplementedError\n",
+            ),
+        ),
+    ]);
+    // Base abstract getter stays abstract.
+    let base_val = entity(&extraction, "python:absprops.Base.value");
+    assert_eq!(base_val["kind"], "property");
+    assert_eq!(base_val["data"]["contract"]["abstract"], true);
+
+    // Adding only a setter leaves the inherited abstract getter abstract.
+    let setter_only = entity(&extraction, "python:absprops.SetterOnly.value");
+    assert_eq!(setter_only["kind"], "property");
+    assert_eq!(setter_only["data"]["signature"], "value: int");
+    assert_eq!(
+        setter_only["data"]["contract"]["access"],
+        json!({"read": "public", "write": "public"})
+    );
+    assert_eq!(setter_only["data"]["contract"]["abstract"], true);
+
+    // Overriding the abstract getter with a concrete getter clears abstract.
+    let concrete_getter = entity(&extraction, "python:absprops.ConcreteGetter.value");
+    assert_eq!(concrete_getter["kind"], "property");
+    assert_eq!(concrete_getter["data"]["signature"], "value: int");
+    assert!(concrete_getter["data"]["contract"].get("abstract").is_none());
+
+    // Overriding only the getter when the base setter is still abstract keeps abstract=true.
+    let getter_only = entity(&extraction, "python:absprops.GetterOnlyConcrete.item");
+    assert_eq!(getter_only["kind"], "property");
+    assert_eq!(getter_only["data"]["contract"]["abstract"], true);
+
+    // Chaining concrete getter + concrete setter clears abstract.
+    let fully_concrete = entity(&extraction, "python:absprops.FullyConcrete.item");
+    assert_eq!(fully_concrete["kind"], "property");
+    assert_eq!(
+        fully_concrete["data"]["contract"]["access"],
+        json!({"read": "public", "write": "public"})
+    );
+    assert!(fully_concrete["data"]["contract"].get("abstract").is_none());
+
+    // Adding an abstract setter to a concrete base getter marks the property abstract.
+    let abs_setter = entity(&extraction, "python:absprops.AbstractSetterAdded.tag");
+    assert_eq!(abs_setter["kind"], "property");
+    assert_eq!(abs_setter["data"]["contract"]["abstract"], true);
+}
+
 fn scratch() -> PathBuf {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))

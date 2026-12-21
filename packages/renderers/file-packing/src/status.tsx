@@ -48,7 +48,7 @@ function ValueSpans({part, pane}: {part: ValueChangePart; pane: 'before' | 'afte
 }
 
 /**
- * One part of a status as drawn: its change's icon (`statusIcons`, circled as the kit draws status), then its words. A
+ * One part of a status as drawn: its change's icon (`statusIcons`, bare: its mark, not encircled), then its words. A
  * part whose words already state the change (`77 → 158 lines`, `+9 lines`, `+340 B`) has no icon; an icon alone has no
  * words. Never a text glyph (`~`, `+`, `−`, `→`) for the change.
  */
@@ -112,7 +112,7 @@ function StatusRow({pieces, look}: {pieces: readonly StatusPiece[]; look: Status
             key={`${part.status}:${text}`}
             {...(drawsIcon ? {className: `pk-status-part ${part.status}`, 'data-change-status': part.status} : {})}
           >
-            {drawsIcon && <SvgIcon name={part.icon} x={start} y={-icon / 2} size={icon} />}
+            {drawsIcon && <SvgIcon name={part.icon} variant={statusIcon.variant} x={start} y={-icon / 2} size={icon} />}
             {text && (
               <text
                 ref={element => {
@@ -186,7 +186,7 @@ export function StatusLine({
   return <StatusRow pieces={pieces} look={{id, y, font, emphasis, onFill, marks, className: 'fp-status', named: true}} />
 }
 
-/** A change's icon alone, circled as the kit draws status (its `statusIcons`), for a circle too small for its status line. */
+/** A change's icon alone (its `statusIcons`, bare), for a circle too small for its status line. */
 export function StatusGlyph({
   id,
   row,

@@ -14,7 +14,8 @@ export function resolvePaint(paint: string | undefined, tokens: Readonly<Record<
   if (hex.test(value)) return value
   const token = tokenPaint.exec(value)?.[1]
   const resolved = token === undefined ? undefined : tokens[token]
-  return resolved !== undefined && hex.test(resolved) ? resolved : undefined
+  if (resolved !== undefined && hex.test(resolved)) return resolved
+  return undefined
 }
 
 /** WCAG relative luminance of `#rrggbb`. */
@@ -43,5 +44,6 @@ export function labelInk(paint: string | undefined, tokens: Readonly<Record<stri
   const text = tokens['color-fg']
   const stage = tokens['color-surface-canvas']
   if (!fill || !text || !stage || !hex.test(text) || !hex.test(stage)) return 'text'
-  return contrast(fill, stage) > contrast(fill, text) ? 'stage' : 'text'
+  if (contrast(fill, stage) > contrast(fill, text)) return 'stage'
+  return 'text'
 }

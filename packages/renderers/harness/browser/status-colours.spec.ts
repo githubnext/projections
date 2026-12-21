@@ -69,7 +69,8 @@ function statusInks(body: HTMLElement): StatusInk[] {
       fill =>
         fill.getAttribute('data-projections-category') === key && !(fill instanceof SVGTextContentElement) && paints(fill) && within(fill),
     )
-    return on ? holder : undefined
+    if (!on) return undefined
+    return holder
   }
   const found: StatusInk[] = []
   for (const part of body.querySelectorAll<HTMLElement | SVGElement>('.pk-status-part[data-change-status]')) {

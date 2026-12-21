@@ -23,7 +23,7 @@ import {
   weightOf,
 } from '../node_modules/.cache/test/files.js'
 import {changeWords, listWords, packingDocument, packingPalette, withHolders} from '../node_modules/.cache/test/document.js'
-import {flagDots, visibleFill} from '../node_modules/.cache/test/circles.js'
+import {fillInset, flagDots, gapRing, visibleFill} from '../node_modules/.cache/test/circles.js'
 import {packSnapshot} from '../node_modules/.cache/test/pack/packing.js'
 import {createPackingTransition, diffPacking} from '../node_modules/.cache/test/transition.js'
 import {sideSnapshot} from '../node_modules/.cache/test/snapshots.js'
@@ -560,10 +560,33 @@ test("a status lies on its circle's fill only when its whole box does, so a glyp
   const file = {folder: false, changed: true}
   assert.equal(visibleFill(10, {folder: false, changed: false}), 10)
   assert.equal(visibleFill(10, file), 6)
-  assert.equal(visibleFill(7, file), 4, 'a small circle loses at least the ring')
+  assert.equal(visibleFill(7, file), 3, 'a small circle loses at least the ring and its underlay')
   assert.equal(liesWithin(10, 0, glyph), true)
   assert.equal(liesWithin(visibleFill(10, file), 0, glyph), false, 'at radius 10 the glyph crosses the gap and ring')
   assert.equal(liesWithin(visibleFill(20, file), 0, glyph), true)
+  assert.equal(
+    liesWithin(visibleFill(7, file), 0, {width: 3.2, height: 3.2}),
+    false,
+    'at radius 7 a glyph is measured on the 3 px of fill left',
+  )
+})
+
+test("a small changed file's ring keeps its width and at least a pixel of ground parts it from the fill", () => {
+  const file = {folder: false, changed: true}
+  for (const r of [5, 7, 10, 20]) {
+    const gap = gapRing(r, fillInset(r, file))
+    assert.ok(gap, `r=${r} draws a gap`)
+    // The gap runs from the ring's inner edge (3 px in) to where the fill shows, at least 1 px wide.
+    assert.equal(gap.r + gap.width / 2, r - 3, `r=${r}: the gap starts where the ring ends`)
+    assert.ok(gap.width >= 1, `r=${r}: gap ${gap.width}`)
+    assert.equal(gap.r - gap.width / 2, visibleFill(r, file), `r=${r}: the gap ends where the fill shows`)
+  }
+  assert.deepEqual(gapRing(5, fillInset(5, file)), {r: 1.5, width: 1})
+  assert.equal(visibleFill(5, file), 1)
+  // Smaller than ring and underlay, the gap covers what fill the ring leaves; none where the ring covers it all.
+  assert.deepEqual(gapRing(3.5, fillInset(3.5, file)), {r: 0.25, width: 0.5})
+  assert.equal(gapRing(3, fillInset(3, file)), undefined)
+  assert.equal(gapRing(10, 0), undefined, 'an unchanged file has no gap')
 })
 
 test('a scope switch moves and resizes each circle both packings draw, and fades in what only the new one draws', async () => {

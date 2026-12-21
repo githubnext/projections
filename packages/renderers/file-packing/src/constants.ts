@@ -120,6 +120,11 @@ export const hexRadix = 16
 export const offsetRing = {width: 3, gap: 2.5}
 /** Most of a small circle's radius the offset ring and its gap take, so its fill stays visible. */
 export const offsetRingShare = 0.4
+/**
+ * The least ground color between a changed file's ring and its fill, CSS px: on a circle too small for the full gap the
+ * ring keeps its width and this much ground still parts it from the fill.
+ */
+export const ringUnderlay = 1
 
 // accent.ts
 
@@ -181,8 +186,11 @@ export const leastFitted = 3
  */
 export const statusAdvance = 0.56
 export const statusPartGap = 8
-/** A status's change icon (the kit's `statusIcons`), in ems of the label size: its size, and the gap before its word. */
-export const statusIcon = {size: 1, gap: 0.3}
+/**
+ * A status's change icon (the kit's `statusIcons`), in ems of the label size: its size, and the gap before its word.
+ * Drawn bare: the change's own mark (`+`, `−`, `~` as icons), not encircled, beside a word or alone.
+ */
+export const statusIcon = {size: 1, gap: 0.3, variant: 'bare'} as const
 /** A filled circle is named from this radius, the chord measured this many ems below its centre, less this padding. */
 export const nameRadius = 20
 export const nameChordDepth = 0.6

@@ -54,12 +54,11 @@ export type Wording = keyof ChangeWordings
  */
 function lineWordings(changes: ChangeWordings): [Wording, readonly ChangePart[]][] {
   if (!changes.full.length) return [['full', []]]
-  return changes.compact.length
-    ? [
-        ['full', changes.full],
-        ['compact', changes.compact],
-      ]
-    : [['full', changes.full]]
+  if (!changes.compact.length) return [['full', changes.full]]
+  return [
+    ['full', changes.full],
+    ['compact', changes.compact],
+  ]
 }
 
 /**
@@ -152,7 +151,8 @@ export function folderText(r: number, name: string, charWidth: number): string |
   if (r < folderNameRadius) return undefined
   const room = Math.floor((r * folderArc) / charWidth)
   if (name.length <= room) return name
-  return room >= shortestFolderName ? fitText(name, room) : undefined
+  if (room >= shortestFolderName) return fitText(name, room)
+  return undefined
 }
 
 /** The box a name takes: across a filled circle's middle, or along the top or bottom of a folder's outline. */

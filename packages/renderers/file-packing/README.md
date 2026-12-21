@@ -129,13 +129,14 @@ Change status never rests on color: a changed file gets a change-colored ring at
 its edge, set off its fill by a gap of what it stands on so the change color
 touches only neutral (a removed file's ring is dashed and has no gap, so its
 fill shows between the dashes), and its status as text in its name's color, its
-change's circled icon and word (`Added`, `Removed`), or for a modified file what
-changed in it (`77 → 158 lines`, `+340 B`) without an icon, in a band reserved
-inside the circle when it fits, otherwise its icon alone; never a text glyph
-(`~`, `+`, `−`) for the change. The smallest circles state it in their
-accessible name. Where status goes depends only on a circle's size, never its
-emphasis, so nothing moves when status appears. Hovering or focusing a circle
-shows its path, size and, in a comparison, how its size changed.
+change's icon (its bare mark, not encircled) and word (`Added`, `Removed`), or
+for a modified file what changed in it (`77 → 158 lines`, `+340 B`) without an
+icon, in a band reserved inside the circle when it fits, otherwise its icon
+alone; never a text glyph (`~`, `+`, `−`) for the change. The smallest circles
+state it in their accessible name. Where status goes depends only on a circle's
+size, never its emphasis, so nothing moves when status appears. Hovering or
+focusing a circle shows its path, size and, in a comparison, how its size
+changed.
 
 ## Fixtures
 

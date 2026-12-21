@@ -117,10 +117,11 @@ Animated, Swipe, and Diff—and `presentation.mode` picks which one opens first.
   outline, and added files appear in their new spots.
 
 Changed circles get a colored ring (dashed for removals) and a status label
-inside the circle when space permits: the change's circled icon and word
-(`Added`, `Removed`), or what changed in a modified file (`77 → 158 lines`),
-which needs no icon. Smaller circles show the icon alone, and the smallest state
-it in their accessible name. All marks follow the host's highlighting toggle.
+inside the circle when space permits: the change's icon (its bare mark, not
+encircled) and word (`Added`, `Removed`), or what changed in a modified file
+(`77 → 158 lines`), which needs no icon. Smaller circles show the icon alone,
+and the smallest state it in their accessible name. All marks follow the host's
+highlighting toggle.
 
 The **summary bar** counts files and directories along with their deltas
 (`412 files +6 −2 ~31 · 58 directories +1`), with each figure acting as a

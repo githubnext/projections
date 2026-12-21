@@ -157,7 +157,7 @@ jobs:
         with: {persist-credentials: false}
       - uses: $/.github/actions/check
         with:
-          native: ${{ runner.os == 'Linux' && contains(matrix.part, 'rust') }}
+          native: ${{ runner.os == 'Linux' && matrix.part == 'rust' }}
           reference-docs: ${{ runner.os == 'Linux' && contains(matrix.part, 'node') }}
           part: ${{ matrix.part }}
           # Set on the macOS Rust entries alone: each runs one nextest slice (.github/ci-rules.json).

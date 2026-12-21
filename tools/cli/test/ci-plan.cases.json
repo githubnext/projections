@@ -126,7 +126,7 @@
       "expect": {
         "full": false,
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"],
+          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "ubuntu-latest, Rust offline"],
           "windows": false,
           "windows-node": false,
           "windows-integration": [],

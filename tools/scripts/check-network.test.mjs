@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {codeOnly, findings, read, withoutTests} from './check-network.mjs'
+import {codeOnly, findings, marked, read, withoutTests} from './check-network.mjs'
 
 test('the literals only the gate may write are found', () => {
   assert.deepEqual(findings('let argv = ["gh", "api", path];'), [1])
@@ -55,4 +55,9 @@ test('the gate, test files and code outside the CLI are not read', () => {
   ]) {
     assert.equal(read(path), false, path)
   }
+})
+
+test('a test that needs the network is counted by its marker', () => {
+  assert.equal(marked('#[test]\n#[ignore = "network"]\nfn a() {}\n#[ignore = "slow"]\nfn b() {}\n#[ignore="network"]\nfn c() {}'), 2)
+  assert.equal(marked('#[ignore]\nfn d() {}'), 0)
 })

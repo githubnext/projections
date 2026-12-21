@@ -241,6 +241,17 @@
           "with": {"os": "ubuntu-latest", "part": "rust"}
         },
         {
+          "name": "ubuntu-latest, Rust offline",
+          "description": "Rust sources and manifests: the Rust suites with only loopback, so a test that reaches the network fails unless it says so with #[ignore = \"network\"] (docs/runner/network.md#checking-it-in-ci)",
+          "when": {
+            "changes": ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml"]
+          },
+          "with": {
+            "os": "ubuntu-latest",
+            "part": "rust-offline"
+          }
+        },
+        {
           "name": "macos-latest, Rust 1/2",
           "description": "Rust, the GitHub Action or the CLI's packaging scripts: the build and nextest's first slice of the Rust suites, then the doctests, rules coverage, rustfmt and Clippy",
           "when": {"if": "os-specific"},

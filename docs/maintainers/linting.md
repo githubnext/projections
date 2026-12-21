@@ -247,7 +247,11 @@ Left out:
   outside the gate and its tests. The process runner also refuses `gh`, and a
   Git command that reaches a remote, without the gate's permit, so a call site
   that slips past the check fails when it runs. Rust isn't something ESLint
-  reads, which is why it is a script of its own.
+  reads, which is why it is a script of its own. The same script's
+  `network/marked-tests` counts the Rust tests marked `#[ignore = "network"]`,
+  which CI's offline job leaves out, against the number it records: marking
+  another raises it in the same change
+  ([network use](../runner/network.md#checking-it-in-ci)).
 - `clippy.toml` in `packages/cli` disallows `Result::unwrap_or_default` for the
   same reason. Call sites where an error genuinely means the default must use
   `#[expect(clippy::disallowed_methods, reason = "…")]`.

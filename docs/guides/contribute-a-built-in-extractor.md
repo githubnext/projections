@@ -356,10 +356,11 @@ absolute paths and temporary directories out of the output too.
 
 A new built-in reads nothing from the network by default. It reads the
 dependencies the project already installed, not a registry's latest, and its
-helpers never download anything. Its tests run offline. If the ecosystem's tool
-would fetch something, run it in a mode that doesn't. When what it would fetch
-isn't installed, fail with a message that names it and says to run the
-projection after the project's install step.
+helpers never download anything. Its tests run offline, which CI's offline job
+enforces ([network use](../runner/network.md#checking-it-in-ci)). If the
+ecosystem's tool would fetch something, run it in a mode that doesn't. When what
+it would fetch isn't installed, fail with a message that names it and says to
+run the projection after the project's install step.
 
 Some answers only a live service has: `azure-what-if`'s `templateFile` mode asks
 Azure what a deployment would change. A mode like that runs only with `--trust`

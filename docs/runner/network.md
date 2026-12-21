@@ -118,3 +118,23 @@ prepare step and renderer build runs with the ecosystems' offline variables
 Outside a container that is best effort: a tool that reads none of them still
 reaches the network.
 [Container isolation](environments.md#optional-container-isolation) enforces it.
+
+## Checking it in CI
+
+Three checks keep it this way:
+
+- **The gate.** Every network access the CLI starts goes through one module,
+  `packages/cli/src/network.rs`, whose permit the process runner requires to
+  start `gh` or a Git command that reaches a remote. Its tests run each access
+  offline and without remote use, and hand the process runner a `gh` and a
+  `git fetch` without a permit.
+- **Lint.** `npm run check:network` (a `tools check --fast` gate) rejects the
+  literals `"gh"` and `"fetch"` in the CLI outside that module
+  ([rules of our own](../maintainers/linting.md#rules-of-our-own)), and a
+  catalog test requires every built-in that runs a tool to declare what it
+  reaches.
+- **An offline job.** CI's `ubuntu-latest, Rust offline` job builds with the
+  network, then runs the Rust suites in a fresh network namespace with only
+  loopback up. A test that reaches the network fails there unless it says so
+  with `#[ignore = "network"]`, and `npm run check:network` counts those against
+  the number it records, so the count only changes on purpose.

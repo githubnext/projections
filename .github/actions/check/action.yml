@@ -15,7 +15,8 @@ inputs:
       The parts to run, space-separated; each builds the workspace first. checks: the static checks, types, lint and the
       Storybook build, and on Linux the self-projection. node: the Node suites and the installed CLI proofs (and the
       generated reference docs, with reference-docs). rust: the Rust suites (cargo-nextest, doctests, rules coverage,
-      rustfmt, Clippy). browser: the CLI's browser suite in Chromium. Jobs run them in parallel, one or two parts each,
+      rustfmt, Clippy). rust-offline: the Rust suites with only loopback, on Linux. browser: the CLI's browser suite in
+      Chromium. Jobs run them in parallel, one or two parts each,
       so no one job is the run's long pole.
     default: checks node rust
   nextest-partition:
@@ -147,7 +148,7 @@ runs:
           # The static checks, the build, types and lint. The build includes the Storybook's (tools/storybook/),
           # which fails on any story or config error.
           npm run check:no-test
-        elif [ "$PART" = rust ] && [ "$PROJECTIONS_CHECK_NATIVE" != true ]; then
+        elif { [ "$PART" = rust ] || [ "$PART" = rust-offline ]; } && [ "$PROJECTIONS_CHECK_NATIVE" != true ]; then
           # The Rust suites run the CLI's test build (CARGO_BIN_EXE_projections), which embeds the workspace's outputs,
           # never its release build or what builds on that alone (the VS Code extension, the Storybook), which the
           # build:rust-suites script leaves out. A native job builds in full: its container suite runs the release
@@ -184,6 +185,17 @@ runs:
           else
             npm run test:rust:nextest
           fi
+        fi
+        if part rust-offline; then
+          # Built with the network; then the Rust suites with only loopback (docs/runner/network.md#checking-it-in-ci), in a
+          # fresh network namespace whose loopback is brought up, as this runner's user. A test that reaches the network
+          # fails, unless it says so with #[ignore = "network"] (which npm run check:network counts).
+          cargo nextest run --locked --workspace --no-run
+          sudo unshare --net -- bash -c '
+            ip link set lo up
+            exec sudo --preserve-env --user "$1" env "PATH=$2" "HOME=$3" CARGO_NET_OFFLINE=true \
+              cargo nextest run --locked --workspace --no-fail-fast
+          ' bash "$(id -un)" "$PATH" "$HOME"
         fi
         if part browser; then
           # WebKit for the renderer sandbox's gaps, which differ by engine (browser/sandbox-gaps.spec.ts).

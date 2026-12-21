@@ -99,133 +99,42 @@ async function checks(page: Page) {
   return list
 }
 
-const probeScript = () => {
-  const w = window as unknown as {__probe: unknown[]}
-  const log: unknown[] = (w.__probe = [])
-  const now = () => Math.round(performance.timeOrigin + performance.now())
-  const where = location.pathname.includes('/renderers/') ? 'R' : 'H'
-  const push = (...entry: unknown[]) => log.push([now(), where, ...entry])
-  addEventListener(
-    'message',
-    e => {
-      const d = e.data as {type?: string; progress?: number} | null
-      if (d && typeof d === 'object' && 'type' in d) push('msg', d.type, d.progress ?? '')
-    },
-    true,
-  )
-  let frames = 0
-  const raf = () => {
-    frames++
-    requestAnimationFrame(raf)
-  }
-  requestAnimationFrame(raf)
-  let ros = 0
-  const RO = window.ResizeObserver
-  window.ResizeObserver = class extends RO {
-    constructor(cb: ResizeObserverCallback) {
-      super((e, o) => {
-        ros++
-        cb(e, o)
-      })
-    }
-  }
-  let last = now()
-  setInterval(() => {
-    const t = now()
-    let extra = ''
-    if (where === 'H') {
-      const f = globalThis.document.querySelector<HTMLIFrameElement>('iframe.ph-frame')
-      if (f) {
-        const r = f.getBoundingClientRect()
-        extra = `frame=${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)}x${Math.round(r.height)} op=${getComputedStyle(f).opacity} vis=${getComputedStyle(f).visibility}`
-      }
-    }
-    push('tick', t - last, `raf=${frames}`, `ro=${ros}`, globalThis.document.visibilityState, extra)
-    last = t
-    frames = 0
-    ros = 0
-  }, 250)
-  if (where === 'R') {
-    const W = window.Worker
-    window.Worker = class extends W {
-      constructor(url: string | URL, o?: WorkerOptions) {
-        super(url, o)
-        push('worker-new')
-        this.addEventListener('message', () => push('worker-reply'))
-        this.addEventListener('error', () => push('worker-error'))
-      }
-      override postMessage(m: unknown, t?: unknown) {
-        push('worker-post', (m as {cmd?: string})?.cmd ?? '')
-        super.postMessage(m, t as Transferable[])
-      }
-    }
-    const op = window.parent.postMessage.bind(window.parent)
-    window.parent.postMessage = ((m: {type?: string}, o: string) => {
-      push('post', m?.type)
-      op(m, o)
-    }) as typeof window.postMessage
-  }
-  if (where === 'H') {
-    new MutationObserver(() => {
-      const s = globalThis.document.querySelector('.ph')?.getAttribute('data-renderer-status')
-      const r = globalThis.document.querySelector('iframe.ph-frame')?.getAttribute('data-revealed')
-      const key = `${s}/${r}`
-      if ((w as unknown as {k?: string}).k !== key) {
-        ;(w as unknown as {k?: string}).k = key
-        push('status', key)
-      }
-    }).observe(globalThis.document, {subtree: true, attributes: true, attributeFilter: ['data-renderer-status', 'data-revealed']})
-  }
-}
-
-async function probe(page: Page, fixtures: Fixtures, label: string, readyFirst: boolean) {
-  await page.addInitScript(probeScript)
-  const start = Date.now()
-  await page.goto(at(fixtures, 'cases/platform'))
-  await expect(page.locator('[data-fixtures-workbench]')).toHaveAttribute('data-mode', 'fixtures')
-  if (!readyFirst) await sidebar(page)
-  const clicked = Date.now()
-  await expect(page.locator('.ph[data-mode="comparison"][data-renderer-status="ready"]')).toBeVisible({timeout: 60_000})
-  const done = Date.now()
-  if (readyFirst) await sidebar(page)
-  const logs: unknown[] = []
-  for (const frame of page.frames())
-    logs.push(...((await frame.evaluate(() => (window as unknown as {__probe: unknown[]}).__probe).catch(() => [])) ?? []))
-  const entries = logs as [number, string, string, ...unknown[]][]
-  const rafs = entries
-    .filter(l => l[1] === 'H' && l[2] === 'tick' && l[0] >= clicked && l[0] <= done)
-    .map(l => Number(String(l[4]).slice(4)))
-  const windows = rafs.length
-  const total = rafs.reduce((a, b) => a + b, 0)
-  const rel = entries
-    .sort((a, b) => a[0] - b[0])
-    .filter(l => l[2] !== 'tick')
-    .map(l => [l[0] - start, ...l.slice(1)].join(' '))
-  console.log(
-    `PROBE ${label} total=${done - start} wait=${done - clicked} hostRafPerWindow=${(total / Math.max(1, windows)).toFixed(2)}\n` +
-      rel.join('\n') +
-      `\nENDPROBE`,
-  )
-}
-
 import {spawn as spawnHog, type ChildProcess} from 'node:child_process'
 function hogs(count: number): ChildProcess[] {
   return Array.from({length: count}, () => spawnHog(process.execPath, ['-e', 'for(;;){}'], {stdio: 'ignore'}))
 }
-for (let i = 0; i < 16; i++) {
-  for (const [variant, readyFirst] of [
-    ['A', false],
-    ['B', true],
-  ] as const) {
-    test(`probe ${variant} loaded ${i}`, async ({page, fixtures, browserName}, info) => {
-      test.skip(browserName !== 'webkit' || !info.project.name.includes('mobile'))
-      test.setTimeout(240_000)
-      const running = hogs(2)
-      try {
-        await probe(page, fixtures, `${variant}${i}`, readyFirst)
-      } finally {
-        for (const hog of running) hog.kill()
-      }
-    })
-  }
+for (let i = 0; i < 20; i++) {
+  test(`main order loaded ${i}`, async ({page, fixtures, browserName}, info) => {
+    test.skip(browserName !== 'webkit' || !info.project.name.includes('mobile'))
+    test.setTimeout(240_000)
+    const running = hogs(2)
+    try {
+      await page.goto(at(fixtures, 'cases/platform'))
+      await expect(page.locator('[data-fixtures-workbench]')).toHaveAttribute('data-mode', 'fixtures')
+      await sidebar(page)
+      const list = page.getByRole('navigation', {name: 'Scenarios'})
+      await expect(list.getByRole('region', {name: 'Fixture tests'}).getByRole('button')).toHaveCount(3)
+      await expect(page.locator('.ph[data-mode="comparison"][data-renderer-status="ready"]')).toBeVisible()
+      await expect(page.locator('.pi-statusbar')).toContainText('cases/platform')
+    } finally {
+      for (const hog of running) hog.kill()
+    }
+  })
+  test(`fixed order loaded ${i}`, async ({page, fixtures, browserName}, info) => {
+    test.skip(browserName !== 'webkit' || !info.project.name.includes('mobile'))
+    test.setTimeout(240_000)
+    const running = hogs(2)
+    try {
+      await page.goto(at(fixtures, 'cases/platform'))
+      await expect(page.locator('[data-fixtures-workbench]')).toHaveAttribute('data-mode', 'fixtures')
+      const firstPaint = {timeout: 30_000}
+      await expect(page.locator('.ph[data-mode="comparison"][data-renderer-status="ready"]')).toBeVisible(firstPaint)
+      await sidebar(page)
+      const list = page.getByRole('navigation', {name: 'Scenarios'})
+      await expect(list.getByRole('region', {name: 'Fixture tests'}).getByRole('button')).toHaveCount(3)
+      await expect(page.locator('.pi-statusbar')).toContainText('cases/platform')
+    } finally {
+      for (const hog of running) hog.kill()
+    }
+  })
 }

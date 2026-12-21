@@ -106,10 +106,15 @@ test('fixtures mode loads scenarios into the workbench and presents them in the 
   test.setTimeout(process.env.CI ? 600_000 : 90_000)
   await page.goto(at(fixtures, 'cases/platform'))
   await expect(page.locator('[data-fixtures-workbench]')).toHaveAttribute('data-mode', 'fixtures')
+  // The first paint before the sidebar: on a phone the sidebar floats over the view, and its scrim over the pane's
+  // spinning loading status leaves Linux WebKit about 3 frames a second instead of 24, while the pane is ready only
+  // once painted. Cold, the first paint is the graph's layout and drawing: on a loaded CI runner, up to 15 s from
+  // navigation (12 s median), so it gets twice that rather than the default 10 s.
+  const firstPaint = {timeout: 30_000}
+  await expect(page.locator('.ph[data-mode="comparison"][data-renderer-status="ready"]')).toBeVisible(firstPaint)
   await sidebar(page)
   const list = page.getByRole('navigation', {name: 'Scenarios'})
   await expect(list.getByRole('region', {name: 'Fixture tests'}).getByRole('button')).toHaveCount(3)
-  await expect(page.locator('.ph[data-mode="comparison"][data-renderer-status="ready"]')).toBeVisible()
   await expect(page.locator('.pi-statusbar')).toContainText('cases/platform')
   await expect(page.locator('.pi-statusbar [data-comparator="default"]')).toBeVisible()
   // The checks pass for a built-in renderer.

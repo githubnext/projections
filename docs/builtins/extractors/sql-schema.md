@@ -61,7 +61,9 @@ Migrations run in their tool's order, which it detects from the file names (set
 - **DbUp**: `Script0001 - <name>.sql` scripts, by name.
 - **Reylo Migrate**: `init.sql` and `<yyyymmddhhmmss>_<name>.sql` with
   `reylo.lock` beside the directory (and no other SQL files), in lock order
-  followed by unlisted files.
+  followed by unlisted files, whether the directory is found, set with
+  `migrations` or named by sqlc. As in Reylo, only the lock beside the directory
+  counts: a `reylo.lock` inside it isn't read.
 - **Numbered**: any other files, by their leading number, then the others by
   name. A directory with both is a warning: its tool may run the unnumbered ones
   (an `init.sql`, say) first.

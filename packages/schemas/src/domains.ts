@@ -6,6 +6,7 @@
 // JSON. The engine enforces each rule with a diagnostic at the field's JSON path.
 
 import {apiContract, apiDeclarationKinds} from './api-contract.js'
+import {databaseRules} from './database-rules.js'
 import type {DomainSchema, Json, LabelFormat, Vocabulary} from './constants.js'
 
 /** The value types a rule can require, and what the engine checks for each. */
@@ -283,53 +284,7 @@ export const dataRules = [
       },
     },
   },
-  {
-    schema: 'database/v0',
-    collection: 'entities',
-    kinds: ['column'],
-    fields: {
-      type: {
-        type: 'text',
-        required: true,
-        description: "The column's type as the framework or source declares it, such as Prisma's `String` or Django's `CharField`.",
-      },
-      databaseType: {
-        type: 'nullable-string',
-        description: "The column's native database type with its arguments, such as `varchar(200)`; null or absent when unknown.",
-      },
-      nullable: {type: 'boolean', description: 'Whether the column accepts null.'},
-      list: {type: 'boolean', description: "Whether the column holds a list of `type` values, such as Prisma's `String[]`."},
-      primaryKey: {type: 'boolean', description: "Whether the column is (part of) its table's primary key."},
-    },
-  },
-  {
-    schema: 'database/v0',
-    collection: 'entities',
-    kinds: ['constraint'],
-    fields: {
-      type: {type: 'string', description: 'The kind of constraint, such as `primary-key`, `unique` or `foreign-key`.'},
-      table: {type: 'string', description: "The constrained table's label, when no relationship connects them."},
-      columns: {type: 'strings', description: 'The constrained columns, by label.'},
-    },
-  },
-  {
-    schema: 'database/v0',
-    collection: 'entities',
-    kinds: ['primary-key'],
-    fields: {
-      table: {type: 'string', description: "The keyed table's label, when no relationship connects them."},
-      columns: {type: 'strings', description: 'The key columns, by label.'},
-    },
-  },
-  {
-    schema: 'database/v0',
-    collection: 'relationships',
-    kinds: ['foreign-key', 'relation'],
-    fields: {
-      columns: {type: 'strings', description: 'The dependent table’s columns, by label, when the relationship connects tables.'},
-      principalColumns: {type: 'strings', description: 'The referenced columns, by label, in the order of `columns`.'},
-    },
-  },
+  ...databaseRules,
   // dependency-injection/v0 (docs/models/dependency-injection-model.md)
   {
     schema: 'architecture/v0',

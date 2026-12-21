@@ -573,6 +573,17 @@ ApiSupertype = TypedDict(
     total=False,
 )
 
+DatabaseTableData = TypedDict(
+    "DatabaseTableData",
+    {
+        # The database namespace the item is in: its schema, such as PostgreSQL's `billing`, or what the database calls
+        # it (a catalog-qualified `sales.billing`, a MySQL database). Null or absent when the item is in the default
+        # one, or it's unknown.
+        "namespace": Optional[str],
+    },
+    total=False,
+)
+
 # Required: type.
 DatabaseColumnData = TypedDict(
     "DatabaseColumnData",

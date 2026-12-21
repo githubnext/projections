@@ -31,7 +31,7 @@ public class DefaultsTests
         Assert.True(JsonNode.DeepEquals(
             JsonNode.Parse("""
                 {"id": "table:[\"sales\",\"orders\"]", "kind": "table", "label": "sales.orders",
-                 "data": {"name": "orders", "schema": "sales", "comment": "Placed orders"}, "evidence": [], "confidence": "authoritative"}
+                 "data": {"name": "orders", "schema": "sales", "comment": "Placed orders", "namespace": "sales"}, "evidence": [], "confidence": "authoritative"}
                 """),
             Item(extraction, Orders)));
         Assert.True(JsonNode.DeepEquals(
@@ -55,6 +55,7 @@ public class DefaultsTests
                  "confidence": "authoritative"}
                 """),
             Item(extraction, Orders + ":foreign-key:\"FK_orders_customers_CustomerId\"")));
+        Assert.False(Item(extraction, Customers)["data"]!.AsObject().ContainsKey("namespace"));
         Assert.Equal("unique-key", EfCoreSchema.Draw(Gathered.Model(primary: false))
             .Entities.Single(entity => entity.Id == Customers + ":key:\"PK_customers\"").Kind);
         Assert.Equal(

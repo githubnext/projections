@@ -1207,6 +1207,14 @@ pub fn constraint(id: &str, label: &str, data: &ConstraintData) -> Entity
 
 A `constraint` entity, its `data` the record given.
 
+### `schema::database::enum`
+
+```rust
+pub fn enum(id: &str, label: &str, data: &TableData) -> Entity
+```
+
+A `enum` entity, its `data` the record given.
+
 ### `schema::database::foreign_key`
 
 ```rust
@@ -1230,6 +1238,22 @@ pub fn relation(id: &str, from: &str, to: &str, data: &ForeignKeyData) -> Relati
 ```
 
 A `relation` relationship, its `data` the record given.
+
+### `schema::database::table`
+
+```rust
+pub fn table(id: &str, label: &str, data: &TableData) -> Entity
+```
+
+A `table` entity, its `data` the record given.
+
+### `schema::database::view`
+
+```rust
+pub fn view(id: &str, label: &str, data: &TableData) -> Entity
+```
+
+A `view` entity, its `data` the record given.
 
 ### `serve`
 
@@ -1790,11 +1814,15 @@ pub mod database
 | `ColumnData` | `pub struct ColumnData { .. }` | What an entity's `data` holds when its kind is `column`. |
 | `constraint` | `pub fn constraint(id: &str, label: &str, data: &ConstraintData) -> Entity` | A `constraint` entity, its `data` the record given. |
 | `ConstraintData` | `pub struct ConstraintData { .. }` | What an entity's `data` holds when its kind is `constraint`. |
+| `enum` | `pub fn enum(id: &str, label: &str, data: &TableData) -> Entity` | A `enum` entity, its `data` the record given. |
 | `foreign_key` | `pub fn foreign_key(id: &str, from: &str, to: &str, data: &ForeignKeyData) -> Relationship` | A `foreign-key` relationship, its `data` the record given. |
 | `ForeignKeyData` | `pub struct ForeignKeyData { .. }` | What a relationship's `data` holds when its kind is `foreign-key`, `relation`. |
 | `primary_key` | `pub fn primary_key(id: &str, label: &str, data: &PrimaryKeyData) -> Entity` | A `primary-key` entity, its `data` the record given. |
 | `PrimaryKeyData` | `pub struct PrimaryKeyData { .. }` | What an entity's `data` holds when its kind is `primary-key`. |
 | `relation` | `pub fn relation(id: &str, from: &str, to: &str, data: &ForeignKeyData) -> Relationship` | A `relation` relationship, its `data` the record given. |
+| `table` | `pub fn table(id: &str, label: &str, data: &TableData) -> Entity` | A `table` entity, its `data` the record given. |
+| `TableData` | `pub struct TableData { .. }` | What an entity's `data` holds when its kind is `table`, `view`, `enum`. |
+| `view` | `pub fn view(id: &str, label: &str, data: &TableData) -> Entity` | A `view` entity, its `data` the record given. |
 
 ### `token_estimators`
 
@@ -2557,6 +2585,19 @@ What an entity's `data` holds when its kind is `primary-key`.
 |---|---|---|
 | `columns` | `pub columns: Option<Vec<String>>` | The key columns, by label. |
 | `table` | `pub table: Option<String>` | The keyed table's label, when no relationship connects them. |
+| `unknown` | `pub unknown: Map<String, Value>` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
+
+### `schema::database::TableData`
+
+```rust
+pub struct TableData { .. }
+```
+
+What an entity's `data` holds when its kind is `table`, `view`, `enum`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `namespace` | `pub namespace: Option<Option<String>>` | The database namespace the item is in: its schema, such as PostgreSQL's `billing`, or what the database calls it (a catalog-qualified `sales.billing`, a MySQL database). Null or absent when the item is in the default one, or it's unknown. |
 | `unknown` | `pub unknown: Map<String, Value>` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
 
 ### `schema::Entity`

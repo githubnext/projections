@@ -1,7 +1,7 @@
 //! Files: the SQL a revision's schema is in, found and put in the order it runs. Schema files (`schema.sql`, or those
 //! `inputs.schema` names) come first, then each migration directory's migrations as its [`Layout`] runs them.
 
-use crate::layout::{REYLO_LOCK, reylo_project};
+use crate::layout::{ATLAS_SUM, REYLO_LOCK, reylo_by_lock, reylo_group, reylo_project};
 use crate::{Database, Dialect, Layout};
 use anyhow::{Result, bail, ensure};
 use projections_extractor_sdk::{Context, Diagnostic, glob, parse_json, parse_yaml, strings, text};
@@ -74,7 +74,7 @@ const SCHEMA_FILE: &str = "schema.sql";
 
 /// The files a tool keeps among its migrations or beside them, which name its layout: Atlas's sum and Reylo's lock.
 /// Detection finds them by name; only the lock is read, and only to order a Reylo directory.
-const RECORDS: [&str; 2] = ["atlas.sum", REYLO_LOCK];
+const RECORDS: [&str; 2] = [ATLAS_SUM, REYLO_LOCK];
 
 /// An SSDT database project's file: its directory holds one `.sql` file per table, view and other object.
 const SQLPROJ: &str = ".sqlproj";
@@ -175,9 +175,8 @@ fn beside(files: &[String], directory: &str, name: &str) -> Option<String> {
 
 /// A migration directory's files, with the Reylo lock beside it that orders them, when there is one.
 fn migration_group(files: &[String], directory: &str) -> Vec<String> {
-    let mut group: Vec<String> = in_directory(files, directory).into_iter().cloned().collect();
-    group.extend(beside(files, directory, REYLO_LOCK));
-    group
+    let found: Vec<String> = in_directory(files, directory).into_iter().cloned().collect();
+    reylo_group(found, beside(files, directory, REYLO_LOCK))
 }
 
 /// The migration directories among `files`: each named as [`MIGRATION_DIRECTORIES`] are, with SQL files directly in it,
@@ -348,19 +347,18 @@ impl Database<'_> {
             let (paths, dialect) = sqlc(cx, config)?;
             self.dialect = self.dialect.or(dialect);
             // sqlc reads what it names as one schema: its files, and its directories' files, which are migrations
-            // whose up sections it reads, as their layout orders them.
+            // whose up sections it reads, as their layout orders them. A Reylo directory is ordered by the lock beside
+            // it, apart from directories another lock orders.
             let mut named = Vec::new();
             for path in paths {
                 match files.contains(&path) {
-                    true => named.push(path),
-                    false if files.iter().any(|f| parent(f) == path) => named.extend(in_directory(files, &path).into_iter().cloned()),
+                    true => named.push(vec![path]),
+                    false if files.iter().any(|f| parent(f) == path) => named.push(migration_group(files, &path)),
                     // A path sqlc names that the revision doesn't have yet.
                     false => cx.subject_found(&path, false),
                 }
             }
-            if !named.is_empty() {
-                groups.push(named);
-            }
+            groups.extend(reylo_by_lock(named, layout));
             return Ok(false);
         }
         let projects: Vec<&String> = files.iter().filter(|f| f.ends_with(SQLPROJ) && !ignored(f)).collect();

@@ -321,7 +321,9 @@ for (const name of ['engine', 'default-comparator']) {
     const grown = memory.buffer
     assert.ok(grown.byteLength > (pages + 1) * pageBytes, 'the grown buffer has spare capacity')
     assert.equal(new Uint8Array(grown)[1024], 7)
-    // The next pages fit in the spare capacity: the same buffer, nothing copied, and still zero.
+    // A host may write past the memory through `memory.buffer`; the pages a grow adds are still zero.
+    new Uint8Array(grown)[(pages + 1) * pageBytes] = 99
+    // The next pages fit in the spare capacity: the same buffer, nothing copied, and zero.
     for (let page = 2; page * pageBytes <= grown.byteLength - pages * pageBytes; page++) {
       assert.equal(memory.grow(1), pages + page - 1)
       assert.equal(memory.buffer, grown)

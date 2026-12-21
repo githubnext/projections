@@ -31,7 +31,8 @@ const view = /= new (\w+Array)\(newBuffer\);/gu
  * new size and copies the whole heap into it, so an allocator that grows a page at a time copies the heap on every
  * grow: seconds on a large comparison. Here the buffer at least doubles when it must grow, and a grow within its
  * capacity copies nothing. `memory.size` and every heap view keep exactly the pages WebAssembly asked for, so bounds and
- * traps are unchanged; only the exported `memory.buffer` may be longer, and its spare bytes stay zero until grown into.
+ * traps are unchanged; only the exported `memory.buffer` may be longer. A grow clears the pages it adds, as WebAssembly's
+ * does, so nothing written to the spare bytes through `memory.buffer` shows through.
  */
 export function withGrowthCapacity(source) {
   const grow = memoryGrow.exec(source)
@@ -49,7 +50,10 @@ export function withGrowthCapacity(source) {
  }
 
  function __wasm_memory_capacity(oldPages, newPages) {
-  if (buffer.byteLength >= newPages * 65536) return buffer;
+  if (buffer.byteLength >= newPages * 65536) {
+   new Uint8Array(buffer, oldPages * 65536, (newPages - oldPages) * 65536).fill(0);
+   return buffer;
+  }
   var grown;
   try {
    grown = new ArrayBuffer(Math.min(65535, Math.max(newPages, oldPages * 2)) * 65536);

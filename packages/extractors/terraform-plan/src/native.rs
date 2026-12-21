@@ -8,8 +8,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Runs the user's Terraform, `terraform`: `show -json` of a saved plan, or `plan` then `show -json` of the working
-/// directory ([`Run`]); `None` when the revision lacks the plan or directory.
+/// directory ([`Run`]), each checked as its inputs are before anything runs; `None` when the revision lacks the plan or
+/// directory.
 pub fn native(root: &Path, terraform: &str, run: &Run, cx: &Context) -> Result<Option<Value>> {
+    crate::options::check_terraform(terraform, run)?;
     let (directory, extra) = match run {
         Run::Saved(relative) => {
             if !cx.subject_exists(relative)? {

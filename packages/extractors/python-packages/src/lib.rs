@@ -369,6 +369,7 @@ pub fn manager(requested: Option<Manager>, manifest: Option<&Manifest>, lockfile
 /// `requirements*.txt` and `requirements/*.txt`, `requirements.txt` first.
 pub fn requirement_files(requested: Option<&[String]>, files: &[String], base: &str) -> Result<Vec<String>> {
     if let Some(requested) = requested {
+        options::check_requirements(requested)?;
         let mut selected = vec![];
         for name in requested {
             let pattern = glob(&format!("{base}{}", repository_path(name)?))?;

@@ -183,7 +183,7 @@ impl<'c> Routing<'c> {
         let cx = self.cx;
         let selected = match router {
             Some(selected) => {
-                options::some_router(selected)?;
+                options::check_router(selected)?;
                 selected.to_vec()
             }
             None => {

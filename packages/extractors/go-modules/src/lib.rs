@@ -103,7 +103,7 @@ impl<'c> Modules<'c> {
     /// (before it was added) is absent.
     pub fn read_manifest(&mut self, directory: &str) -> Result<()> {
         let cx = self.cx;
-        self.directory = directory.to_owned();
+        self.directory = options::module_directory(directory)?;
         self.manifest = if self.directory.is_empty() {
             "go.mod".to_owned()
         } else {

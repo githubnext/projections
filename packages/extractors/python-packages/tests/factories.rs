@@ -1,7 +1,9 @@
 //! The factories work as their inputs do: a stage made by hand reads what the definition's inputs would have it read,
 //! and rejects what they reject.
 
-use projections_extractor_python_packages::{Options, Pipeline, defaults, extract, graph_stage, lockfile, options, projects_stage};
+use projections_extractor_python_packages::{
+    Options, Pipeline, defaults, extract, graph_stage, lockfile, options, projects_stage, requirement_files,
+};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -66,5 +68,16 @@ fn the_projects_stage_rejects_what_the_inputs_reject() {
         let failure = run(directory.path(), by_hand(root, requirements)).expect_err(&inputs.to_string());
         let input = options(&json!({"inputs": inputs})).unwrap_err();
         assert_eq!(format!("{failure:#}"), format!("{input:#}"), "{inputs}");
+    }
+}
+
+#[test]
+fn requirement_files_rejects_what_inputs_requirements_rejects() {
+    let files = vec!["requirements.txt".to_owned()];
+    for requested in [vec![""], vec![" "], vec!["requirements.txt", "../x.txt"]] {
+        let given: Vec<String> = requested.iter().map(|name| (*name).to_owned()).collect();
+        let failure = requirement_files(Some(&given), &files, "").expect_err(&format!("{requested:?}"));
+        let input = options(&json!({"inputs": {"requirements": requested}})).unwrap_err();
+        assert_eq!(format!("{failure:#}"), format!("{input:#}"), "{requested:?}");
     }
 }

@@ -2,8 +2,8 @@
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
 use anyhow::{Result, ensure};
-use projections_extractor_sdk::{input, strings};
-use serde_json::Value;
+use projections_extractor_sdk::{input, strings, text};
+use serde_json::{Value, json};
 
 /// The built-in's inputs: the document (`inputs.document`) and the `x-` extensions to keep (`inputs.extensions`), the
 /// part [`crate::extensions`] takes. The default names no document and keeps no extension.
@@ -27,11 +27,21 @@ fn extensions(definition: &Value) -> Result<Vec<String>> {
         return Ok(vec![]);
     };
     let names = strings(value, "inputs.extensions")?;
-    for name in &names {
+    check_extensions(&names)?;
+    Ok(names)
+}
+
+/// That `names` are what `inputs.extensions` must name: each a nonempty string without NULs, then each an `x-`
+/// extension. The extensions stage checks them so too.
+pub(crate) fn check_extensions(names: &[String]) -> Result<()> {
+    for name in names {
+        text(&json!(name), "inputs.extensions")?;
+    }
+    for name in names {
         ensure!(
             name.starts_with("x-"),
             "inputs.extensions names x- extensions, each exact or a prefix ending in *; {name:?} doesn't start with x-"
         );
     }
-    Ok(names)
+    Ok(())
 }

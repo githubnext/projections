@@ -73,27 +73,36 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// That `plan` is what its inputs must be: each path, program and argument a nonempty string without NULs, and no
 /// argument choosing the plan file, the directory or a destroy plan. The plan stage checks it so too.
 pub(crate) fn check(plan: &Plan) -> Result<()> {
-    let nonempty = |value: &str, label: &str| text(&json!(value), label).map(|_| ());
     match plan {
         Plan::Json(path) => nonempty(path, "inputs.planJsonPath"),
-        Plan::Terraform { terraform, run } => {
-            nonempty(terraform, "inputs.terraformPath")?;
-            match run {
-                Run::Saved(plan) => nonempty(plan, "inputs.planPath"),
-                Run::Planned { directory, arguments } => {
-                    nonempty(directory, "inputs.directory")?;
-                    for argument in arguments {
-                        nonempty(argument, "inputs.planArguments")?;
-                    }
-                    ensure!(
-                        !arguments
-                            .iter()
-                            .any(|a| a.starts_with("-out") || a.starts_with("-chdir") || a == "-destroy"),
-                        "inputs.planArguments may not choose the plan file, the directory or a destroy plan"
-                    );
-                    Ok(())
-                }
+        Plan::Terraform { terraform, run } => check_terraform(terraform, run),
+    }
+}
+
+/// That Terraform's executable `terraform` and what it runs, `run`, are what their inputs must be: each path, program
+/// and argument a nonempty string without NULs, and no argument choosing the plan file, the directory or a destroy
+/// plan. [`crate::native`] checks them so too, before running anything.
+pub(crate) fn check_terraform(terraform: &str, run: &Run) -> Result<()> {
+    nonempty(terraform, "inputs.terraformPath")?;
+    match run {
+        Run::Saved(plan) => nonempty(plan, "inputs.planPath"),
+        Run::Planned { directory, arguments } => {
+            nonempty(directory, "inputs.directory")?;
+            for argument in arguments {
+                nonempty(argument, "inputs.planArguments")?;
             }
+            ensure!(
+                !arguments
+                    .iter()
+                    .any(|a| a.starts_with("-out") || a.starts_with("-chdir") || a == "-destroy"),
+                "inputs.planArguments may not choose the plan file, the directory or a destroy plan"
+            );
+            Ok(())
         }
     }
+}
+
+/// That `value` is what the input `label` must be: a nonempty string without NULs.
+fn nonempty(value: &str, label: &str) -> Result<()> {
+    text(&json!(value), label).map(|_| ())
 }

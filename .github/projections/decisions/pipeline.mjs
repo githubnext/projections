@@ -124,7 +124,7 @@ function recordEntity(record, id, exists) {
 
 /**
  * The paths the records govern. A path without wildcards is `literal`, naming one file or folder, and says whether the
- * revision has it (`exists`); a glob says whether it `matches` any of the revision's `files`. Nothing about the files a
+ * revision has it (`exists`, however the path is written: `src/` or `./src/a.ts`); a glob says whether it `matches` any of the revision's `files`. Nothing about the files a
  * path matches is kept beyond that, so editing them changes no path, and no record that governs one.
  */
 function pathEntities(records, files, exists) {
@@ -140,7 +140,7 @@ function pathEntities(records, files, exists) {
       data: {
         glob,
         literal,
-        ...(literal ? {exists: exists(glob)} : {matches: files.some(file => pattern.test(file))}),
+        ...(literal ? {exists: exists(repositoryPath(glob))} : {matches: files.some(file => pattern.test(file))}),
       },
       evidence: records.filter(record => record.paths.includes(glob)).map(record => at(record.file)),
     }

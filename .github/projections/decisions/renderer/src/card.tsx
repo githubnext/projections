@@ -14,7 +14,7 @@ import {
 } from '@githubnext/projections-sdk/kit/react'
 import {CODE_KEYWORD, DRAWN_FIELDS, KIND_WORDS, LABELS, NO_DECISION, STATUS_WORDS} from './constants.js'
 import {alternativeText, linkedFile, recordOf, type Alternative} from './data.js'
-import {members} from './members.js'
+import {members, reordered} from './members.js'
 import {Paths, type GovernedPath} from './paths.js'
 
 type Row = ComparisonModel['entities'][number]
@@ -88,6 +88,13 @@ export function DecisionCard(props: CardProps) {
   ) => {
     const items = members(was?.[key], now?.[key], value => value, comparing, pane)
     if (!items.length) return null
+    if (reordered(items, was?.[key], now?.[key], comparing, pane)) {
+      return (
+        <Fact label={label}>
+          <ValueChange variant="text" before={was?.[key]} after={now?.[key]} font={options.font} />
+        </Fact>
+      )
+    }
     const values: ValueItem[] = items.map(item => ({key: item.key, label: render(item.value), change: item.change}))
     return (
       <Fact label={label}>
@@ -158,17 +165,21 @@ export function DecisionCard(props: CardProps) {
         {alternatives.length > 0 && (
           <section className="dc-alternatives" aria-label={LABELS.alternatives}>
             <h4 className="dc-heading">{LABELS.alternatives}</h4>
-            <ValueList
-              label={LABELS.alternatives}
-              layout="lines"
-              sign={false}
-              items={alternatives.map(item => ({
-                key: item.key,
-                label: alternativeText(item.value),
-                change: item.change,
-                ...(item.was ? {was: alternativeText(item.was)} : {}),
-              }))}
-            />
+            {reordered(alternatives, was?.alternatives, now?.alternatives, comparing, pane) ? (
+              <ValueChange variant="text" before={was?.alternatives.map(alternativeText)} after={now?.alternatives.map(alternativeText)} />
+            ) : (
+              <ValueList
+                label={LABELS.alternatives}
+                layout="lines"
+                sign={false}
+                items={alternatives.map(item => ({
+                  key: item.key,
+                  label: alternativeText(item.value),
+                  change: item.change,
+                  ...(item.was ? {was: alternativeText(item.was)} : {}),
+                }))}
+              />
+            )}
           </section>
         )}
       </div>

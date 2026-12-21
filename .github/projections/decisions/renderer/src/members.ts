@@ -43,3 +43,17 @@ export function members<T>(
   if (pane === 'before') return own
   return [...kept, ...own.filter(member => member.change === 'removed')]
 }
+
+/**
+ * Whether a list changed only in its order: the diff marks every member unchanged, so the card shows both orders
+ * instead (a held pane shows its own revision's order already).
+ */
+export function reordered<T>(
+  items: readonly Member<T>[],
+  was: readonly T[] | undefined,
+  now: readonly T[] | undefined,
+  comparing: boolean,
+  pane: 'before' | 'after' | undefined,
+): boolean {
+  return comparing && pane === undefined && !same(was, now) && items.every(item => item.change === 'unchanged')
+}

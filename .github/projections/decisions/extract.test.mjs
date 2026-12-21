@@ -227,6 +227,22 @@ test('a link is looked up as the repository lists it, and a literal path may nam
   assert.deepEqual(byId(entities, 'path:src').data, {glob: 'src', literal: true, exists: true})
 })
 
+test('a literal path exists however it is written', async () => {
+  const {entities} = await extract({
+    '.decisions/0001-a.md': recordText("id: '0001'\npaths: [src/, ./src/a.ts]", sections),
+    'src/a.ts': 'a',
+  })
+  assert.equal(byId(entities, 'path:src/').data.exists, true)
+  assert.equal(byId(entities, 'path:./src/a.ts').data.exists, true)
+})
+
+test('a four-backtick block holds triple-backtick examples, whose headings and links are code', () => {
+  const example = ['\x60\x60\x60\x60md', '\x60\x60\x60', '## Why', '[old](0009-old.md)', '\x60\x60\x60', '\x60\x60\x60\x60'].join('\n')
+  const record = readRecord('.decisions/0001-a.md', recordText("id: '0001'", `${sections}\n${example}\n`), parseYaml)
+  assert.deepEqual(record.references, [])
+  assert.deepEqual(record.sections, ['Decision', 'Why', 'Implications'])
+})
+
 test('a body link to a records file whose name starts with no ID is kept, without one, for the rules to report', () => {
   const record = readRecord('.decisions/0001-a.md', recordText("id: '0001'", `${sections}\nSee [old](001-old.md).\n`), parseYaml)
   assert.deepEqual(record.references, [{file: '.decisions/001-old.md'}])

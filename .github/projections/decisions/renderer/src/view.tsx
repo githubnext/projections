@@ -18,8 +18,11 @@ import {declaredNouns} from './nouns.js'
 
 type Row = ComparisonModel['entities'][number]
 
-/** The globs a record governs in either revision. */
-const globsOf = (row: Row) => [...new Set([row.before, row.after].flatMap(entity => (entity ? recordOf(entity).paths : [])))]
+/** The globs a record governs in either revision, or in a held pane's own. */
+function globsOf(row: Row, pane?: 'before' | 'after'): string[] {
+  const sides = pane ? [row[pane]] : [row.before, row.after]
+  return [...new Set(sides.flatMap(entity => (entity ? recordOf(entity).paths : [])))]
+}
 
 /** The records that govern a changed path: the Changes scope shows them, the path's change on their cards. */
 function* governing(model: ComparisonModel, changes: ReadonlySet<string>): Iterable<string> {
@@ -64,15 +67,17 @@ export function View(props: RendererProps) {
     const first = new Map<string, string>()
     for (const entry of entries) {
       if (entry.type !== 'item') continue
-      for (const glob of globsOf(entry.item.row)) if (!first.has(glob)) first.set(glob, entry.item.row.id)
+      for (const glob of globsOf(entry.item.row, pane)) if (!first.has(glob)) first.set(glob, entry.item.row.id)
     }
     return first
-  }, [entries])
-  // What the Changes scope draws beyond what the host shows: the governing records, and the paths their cards list.
-  const kept = useMemo(
-    () => (scope ? [...governed, ...[...presenters.keys()].map(pathId).filter(id => rows.has(id) && !scope.shown.has(id))] : []),
-    [scope, governed, presenters, rows],
-  )
+  }, [entries, pane])
+  // What the Changes scope draws beyond what the host shows: the governing records, and the paths their cards list. A
+  // card the person opened from the fold isn't kept by the scope, so neither are its paths.
+  const kept = useMemo(() => {
+    if (!scope || !shown) return []
+    const listed = [...presenters].filter(([, card]) => shown.has(card)).map(([glob]) => pathId(glob))
+    return [...governed, ...listed.filter(id => rows.has(id) && !scope.shown.has(id))]
+  }, [scope, shown, governed, presenters, rows])
   useScopeKept(scope, kept)
 
   if (!items.length) return <EmptyDomain>{NO_RECORDS}</EmptyDomain>

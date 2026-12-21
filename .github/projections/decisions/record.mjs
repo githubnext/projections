@@ -7,7 +7,8 @@ import {DECISION_SECTION, ID_DIGITS, LIST_FIELDS, NOT_RECORDS, RECORDS_DIRECTORY
 // A record's file: its ID, then a short slug of lowercase words (`0027-no-merge-queue.md`). A link names one loosely.
 const fileName = new RegExp(`^(\\d{${ID_DIGITS}})-[a-z0-9]+(?:-[a-z0-9]+)*\\.md$`, 'u')
 const linkedFile = new RegExp(`^(\\d{${ID_DIGITS}})-.*\\.md$`, 'u')
-const fence = /^\s*(?:\x60\x60\x60|~~~)/u
+/** A code fence: its marker, three or more backticks or tildes, and what follows it, which holds neither. */
+const fence = /^\s*(\x60{3,}|~{3,})([^\x60~]*)$/u
 const heading = /^(#{1,6})[ \t]+(\S.*)$/u
 const closingHashes = /[ \t]#+$/u
 
@@ -54,13 +55,32 @@ function simplified(text) {
     .replaceAll(/(\*\*|__)(.*?)\1/gu, '$2')
 }
 
+/**
+ * For each line, whether it is code: a fenced block's fences and the lines between them. A fence closes only on the
+ * marker that opened it (backticks or tildes), at least as long and with nothing after it, so a four-backtick block
+ * can hold triple-backtick examples.
+ */
+function fencedLines(lines) {
+  let open
+  return lines.map(line => {
+    const match = fence.exec(line)
+    if (open === undefined) {
+      if (match) open = match[1]
+      return match !== null
+    }
+    const marker = match?.[1] ?? ''
+    if (marker[0] === open[0] && marker.length >= open.length && !match?.[2]?.trim()) open = undefined
+    return true
+  })
+}
+
 /** The body's headings outside code fences, each with its level and 1-based line. */
 export function headings(body) {
   const found = []
-  let fenced = false
-  for (const [index, line] of body.split('\n').entries()) {
-    if (fence.test(line)) fenced = !fenced
-    const match = fenced ? undefined : heading.exec(line)
+  const lines = body.split('\n')
+  const fenced = fencedLines(lines)
+  for (const [index, line] of lines.entries()) {
+    const match = fenced[index] ? undefined : heading.exec(line)
     if (match) found.push({level: match[1].length, text: match[2].trim().replace(closingHashes, '').trim(), line: index + 1})
   }
   return found
@@ -159,16 +179,12 @@ const relativeTarget = target => !/^[a-z][a-z0-9+.-]*:|^#|^\//iu.test(target)
 
 /** A body without its code: fenced blocks and code spans, whose text only shows links rather than making them. */
 function withoutCode(body) {
-  let fenced = false
-  const lines = body.split('\n').map(line => {
-    if (fence.test(line)) {
-      fenced = !fenced
-      return ''
-    }
-    if (fenced) return ''
-    return line
-  })
-  return lines.join('\n').replaceAll(/\x60+[^\x60]*\x60+/gu, '')
+  const lines = body.split('\n')
+  const fenced = fencedLines(lines)
+  return lines
+    .map((line, index) => (fenced[index] ? '' : line))
+    .join('\n')
+    .replaceAll(/\x60+[^\x60]*\x60+/gu, '')
 }
 
 /** An inline link's or image's target, without its optional `<…>` or title: `[text](target "title")`. */

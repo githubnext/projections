@@ -11,7 +11,7 @@ import {
 } from '@githubnext/projections-sdk/kit/react'
 import {LABELS, PATH_FIELDS, YES_NO} from './constants.js'
 import {pathId, type DecisionRecord} from './data.js'
-import {members} from './members.js'
+import {members, reordered} from './members.js'
 import type {CardProps} from './card.js'
 
 type Row = ComparisonModel['entities'][number]
@@ -68,6 +68,11 @@ export function Paths(
           )
         })}
       </RelationshipList>
+      {reordered(items, props.was?.paths, props.now?.paths, props.comparing, props.pane) && (
+        <span className="dc-path-change">
+          <ValueChange variant="text" font="code" before={props.was?.paths} after={props.now?.paths} />
+        </span>
+      )}
     </Fact>
   )
 }

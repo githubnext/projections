@@ -103,20 +103,42 @@ function* sentenceEnds(tree: unknown): Generator<number> {
   }
 }
 
-/** The parser an nlcst parser's class makes, or the parser given; a `TypeError` for anything else. */
+/** Whether a value is a parser: an object with a `parse` method. */
+const isParser = (value: unknown): value is NlcstParser => isObject(value) && typeof value.parse === 'function'
+
+/**
+ * Whether a function can be called with `new` (a class, or a `function`), found without calling it: an arrow function
+ * or a generator function can't, so neither is ever taken for a parser's class.
+ */
+function constructible(value: NlcstParserClass): boolean {
+  try {
+    Reflect.construct(Object, [], value)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The parser an nlcst parser's class makes (its `parse` a method or a field), or the parser given; a `TypeError` for
+ * anything else.
+ */
 function parserOf(parser: NlcstParser | NlcstParserClass): NlcstParser {
-  if (typeof parser === 'function') {
-    const prototype: unknown = parser.prototype
-    if (isObject(prototype) && typeof prototype.parse === 'function') return new parser()
-  } else if (isObject(parser) && typeof parser.parse === 'function') return parser
+  if (typeof parser !== 'function') {
+    if (isParser(parser)) return parser
+  } else if (constructible(parser)) {
+    const made: unknown = new parser()
+    if (isParser(made)) return made
+  }
   throw new TypeError(
     `nlcstSplitter takes an nlcst parser's class (such as ParseEnglish from parse-english) or a parser (new ParseEnglish()), not ${describe(parser)}`,
   )
 }
 
 /** A value that isn't an nlcst parser, as an error names it. */
-function describe(value: unknown): string {
-  if (typeof value === 'function') return 'a function without a parse method on its prototype'
+function describe(value: NlcstParser | NlcstParserClass): string {
+  if (typeof value === 'function' && constructible(value)) return 'a class whose instances have no parse method'
+  if (typeof value === 'function') return "a function that isn't a class"
   if (isObject(value)) return 'an object without a parse method'
   return typeOf(value)
 }

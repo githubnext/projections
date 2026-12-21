@@ -312,6 +312,17 @@ test('nlcstSplitter and segmenterSplitter throw a TypeError for anything else, r
   ]) {
     assert.throws(() => nlcstSplitter(notParser), {name: 'TypeError', message: /^nlcstSplitter takes an nlcst parser's class/u})
   }
+  // A class's parse may be a field rather than a method; a class without one is refused once constructed.
+  class FieldParser {
+    english = new ParseEnglish()
+    parse = text => this.english.parse(text)
+  }
+  assert.deepEqual(sentenceTokens('One. Two.', nlcstSplitter(FieldParser)), ['One. ', 'Two.'])
+  class NoParse {
+    language = 'English'
+  }
+  assert.throws(() => nlcstSplitter(NoParse), {name: 'TypeError', message: /not a class whose instances have no parse method$/u})
+  assert.throws(() => nlcstSplitter(text => [text.length]), {name: 'TypeError', message: /not a function that isn't a class$/u})
   // A parse method that doesn't return nlcst, or sentences without their positions, isn't read by a guess.
   const notNlcst = nlcstSplitter({parse: text => ({type: 'Program', body: [text]})})
   assert.throws(() => sentenceTokens('One. Two.', notNlcst), {name: 'TypeError', message: /must return an nlcst tree/u})

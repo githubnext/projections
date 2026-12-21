@@ -6,7 +6,10 @@
 //! `column:<table ID>/<name>`, by the name the column was declared with; and
 //! `constraint:<table ID>/<kind>/<name, else expression, else columns>`, with a foreign key's
 //! `constraint:<table ID>/foreign-key/<columns>/<target ID>`. Items an extension adds use prefixes of their own.
+//!
+//! A table, view or enum in a schema other than the dialect's default names it in `data.namespace` (`billing`).
 
+use crate::names;
 use crate::schema::{BY_COLUMN, Column, Constraint, ForeignKey, Identity, Schema, Table, same};
 use crate::values::object;
 use projections_extractor_sdk::database::{self as db, Emitter, Origin, item_id};
@@ -122,9 +125,29 @@ pub fn column_data(column: &Column, enums: &[&str]) -> Map<String, Value> {
     data
 }
 
-/// A table's or view's data: its options, and its other settings as written (`options`).
+/// The namespace (schema) a table's, view's or enum's `name` is in, when it names one: `billing.invoices` is in
+/// `billing`, `"my.schema".invoices` in `my.schema`, and a catalog's `sales.billing.invoices` in `sales.billing`.
+pub fn namespace(name: &str) -> Option<String> {
+    let (schema, _) = names::split(name);
+    let schema = schema?;
+    Some(match names::split(schema) {
+        (None, part) => names::unquoted(part).into_owned(),
+        _ => schema.to_owned(),
+    })
+}
+
+/// `data` with the `namespace` the item `name` is in, when it names one.
+fn with_namespace(mut data: Map<String, Value>, name: &str) -> Map<String, Value> {
+    if let Some(namespace) = namespace(name) {
+        data.insert("namespace".into(), json!(namespace));
+    }
+    data
+}
+
+/// A table's or view's data: the `namespace` it's in, when it names one, its options, and its other settings as
+/// written (`options`).
 pub fn table_data(table: &Table) -> Map<String, Value> {
-    let mut data = table.data.clone();
+    let mut data = with_namespace(table.data.clone(), &table.name);
     if !table.settings.is_empty() {
         data.insert("options".into(), json!(table.settings.join(" ")));
     }
@@ -226,7 +249,7 @@ pub fn draw(schema: &Schema, evidence: &str, emitter: &mut Emitter) {
             "enum",
             enum_id(&item.name),
             &item.name,
-            Value::Object(item.data.clone()),
+            Value::Object(with_namespace(item.data.clone(), &item.name)),
             origin(evidence, &item.origin),
         );
     }
@@ -291,4 +314,18 @@ pub fn extraction(schema: &Schema, evidence: &str) -> (Vec<Value>, Vec<Value>) {
     let mut emitter = Emitter::new();
     draw(schema, evidence, &mut emitter);
     emitter.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::namespace;
+
+    #[test]
+    fn a_name_s_namespace_is_its_schema_or_its_qualified_schema() {
+        assert_eq!(namespace("invoices"), None);
+        assert_eq!(namespace("\"main.users\""), None);
+        assert_eq!(namespace("billing.invoices").as_deref(), Some("billing"));
+        assert_eq!(namespace("\"my.schema\".invoices").as_deref(), Some("my.schema"));
+        assert_eq!(namespace("sales.billing.invoices").as_deref(), Some("sales.billing"));
+    }
 }

@@ -80,7 +80,8 @@ fn schema_summary(schema: &str) -> &'static str {
             "public API declarations; `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property` and `enum` entities carry a string `data.signature` and optionally a `data.contract` object of compatibility facts"
         }
         "database/v0" => {
-            "tables, columns, keys and constraints; `column` entities carry `data.type` and optionally `data.databaseType` (a string or null), and booleans `data.nullable` and `data.primaryKey`; `constraint` and `primary-key` entities may name `data.table` and `data.columns`, and `foreign-key` and `relation` relationships `data.columns` and `data.principalColumns`"
+            "tables, columns, keys and constraints; `table`, `view` and `enum` entities may name their schema in `data.namespace` (a string or null); \
+             `column` entities carry `data.type` and optionally `data.databaseType` (a string or null), and booleans `data.nullable` and `data.primaryKey`; `constraint` and `primary-key` entities may name `data.table` and `data.columns`, and `foreign-key` and `relation` relationships `data.columns` and `data.principalColumns`"
         }
         "architecture/v0" => "components and their connections, as `graph/v0`, for architecture and infrastructure",
         _ => "",

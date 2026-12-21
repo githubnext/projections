@@ -51,6 +51,11 @@ name their table and columns by label (`data.table`, `data.columns`), and
 `foreign-key` or `relation` relationships between tables can list their columns
 (`data.columns`, `data.principalColumns`).
 
+A `table`, `view` or `enum` can name the database namespace it's in with
+`data.namespace`: its schema, such as PostgreSQL's `billing`, or what the
+database calls it, such as a MySQL database. Omit it or set it to `null` for the
+default namespace, or when it isn't known.
+
 Domain schemas only type the `data` fields that viewers depend on; everything
 else in `data` is free-form. The engine validates every typed field and
 pinpoints any violation by path, such as `/entities/3/data/nullable`. Each

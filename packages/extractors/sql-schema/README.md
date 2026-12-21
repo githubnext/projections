@@ -230,16 +230,18 @@ Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
 - `table` and `view`: `table:customers`, `view:active_products`, a name in
   another schema kept whole (`table:audit.events`); the dialect's own default
   schema (PostgreSQL's `public.`, SQL Server's `dbo.`, SQLite's `main.`) is left
-  out. Data: the table's `comment`, `charset`, `collation`, `temporary`,
-  `unlogged`, `withoutRowid`, `strict` and other `options` as written; a view's
-  `definition` and `materialized`.
+  out. Data: the `namespace` a name in another schema is in (`audit`), the
+  table's `comment`, `charset`, `collation`, `temporary`, `unlogged`,
+  `withoutRowid`, `strict` and other `options` as written; a view's `definition`
+  and `materialized`.
 - `column`: `column:table%3Acustomers/email`. Data: `table`, `type` (the SQL
   type lower-cased, an enum type by its own name: `varchar(64)`, `timestamptz`,
   `text[]`, `invoice_status`), `nullable`, `primaryKey`, `hasDefault`, `default`
   (as written: `now()`, `'draft'`), `autoIncrement` (`identity` too for
   `GENERATED ... AS IDENTITY`), a generated column's `generated` and `stored`,
   `comment` and `collation`. A column of an enum type links to it (`enum-type`).
-- `enum`: `enum:invoice_status`, its `values` in order.
+- `enum`: `enum:invoice_status`, its `values` in order, and the `namespace` a
+  name in another schema is in.
 - `constraint`: `constraint:table%3Ainvoices/unique/invoices_number_key`, an
   unnamed one by its expression or columns. Data: `table`, `type`
   (`primary-key`, `unique`, `index`, `check`, `exclusion` or `foreign-key`),

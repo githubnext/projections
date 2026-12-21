@@ -3,6 +3,7 @@
 use crate::read::{Column, Constraint, ForeignKey, Schema, Table};
 use anyhow::{Result, bail};
 use projections_extractor_sdk::{percent, stable};
+use projections_extractor_sql_ddl::model::namespace;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 
@@ -201,6 +202,14 @@ fn foreign_key(builder: &mut Builder, source: &Source, key: &ForeignKey) -> Resu
     Ok(())
 }
 
+/// Adds the schema an enum's, table's or view's `name` is in, when it names one, as `namespace`: with several
+/// PostgreSQL schemas, Rails writes `create_table "billing.invoices"`.
+fn insert_namespace(data: &mut Map<String, Value>, name: &str) {
+    if let Some(namespace) = namespace(name) {
+        data.insert("namespace".into(), json!(namespace));
+    }
+}
+
 /// The entities and relationships of every source.
 pub fn extraction(sources: &[Source]) -> Result<(Vec<Value>, Vec<Value>)> {
     let mut builder = Builder {
@@ -210,10 +219,11 @@ pub fn extraction(sources: &[Source]) -> Result<(Vec<Value>, Vec<Value>)> {
     };
     for source in sources {
         let (schema, database) = (source.schema, source.database);
-        let namespace = if database.is_empty() { Value::Null } else { json!(database) };
+        let named = if database.is_empty() { Value::Null } else { json!(database) };
         for item in &schema.enums {
             let mut data = item.data.clone();
-            data.insert("database".into(), namespace.clone());
+            data.insert("database".into(), named.clone());
+            insert_namespace(&mut data, &item.name);
             builder.entity(
                 "enum",
                 enum_id(database, &item.name),
@@ -226,7 +236,8 @@ pub fn extraction(sources: &[Source]) -> Result<(Vec<Value>, Vec<Value>)> {
         for table in &schema.tables {
             let table_id = table_id(database, &table.name, table.view);
             let mut data = table.data.clone();
-            data.insert("database".into(), namespace.clone());
+            data.insert("database".into(), named.clone());
+            insert_namespace(&mut data, &table.name);
             let kind = if table.view { "view" } else { "table" };
             builder.entity(kind, table_id.clone(), &table.name, Value::Object(data), source.path, table.line)?;
             for item in &table.columns {

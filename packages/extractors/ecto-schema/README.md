@@ -77,7 +77,8 @@ table has, in the index's `prefix:`.
   `table:analytics/events`); when two modules map one table, the later one is
   `table:/customers/<Module>`, both labeled with their module. An embedded
   schema is `embedded:<Module>`, labeled `<Module> (embedded)`. Data: `module`,
-  `database` (the prefix), `name` or `embedded`, and `unread` when there is any.
+  `database` (the prefix), `namespace` (the prefix, when there is one), `name`
+  or `embedded`, and `unread` when there is any.
 - `column`: `column:<table>/<column>`. Data: `table`, `type` (the Ecto type as
   written), `primaryKey`, `hasDefault`, `default`, and `field` (when the column
   is a field's `source:`), `values`, `association`, `conditions` and `options`

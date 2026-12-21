@@ -3,7 +3,7 @@
 //! examples the README's "Extending" section shows.
 
 use projections_extractor_scip::{
-    Document, Index, Occurrence, Pipeline, STAGE_DOCUMENTS, STAGE_GRAPH, Stage, SymbolRole, defaults, extract, file_id,
+    Document, Index, Occurrence, Options, Pipeline, STAGE_DOCUMENTS, STAGE_GRAPH, Stage, SymbolRole, defaults, extract, file_id,
 };
 use projections_extractor_sdk::{key, relationship, testing};
 use protobuf::Message;
@@ -45,8 +45,10 @@ fn components() -> Stage {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().after(STAGE_DOCUMENTS, [generated()]).after(STAGE_GRAPH, [components()])
+fn compose(options: &Options) -> Pipeline {
+    defaults(options)
+        .after(STAGE_DOCUMENTS, [generated()])
+        .after(STAGE_GRAPH, [components()])
 }
 
 fn occurrence(line: i32, symbol: &str, roles: i32) -> Occurrence {
@@ -70,7 +72,7 @@ const FILES: [&str; 4] = [
 
 /// The extraction `pipeline` make of an index where invoices refer to users and the generated schema, and the schema
 /// refers to invoices.
-fn extraction(pipeline: Pipeline) -> Value {
+fn extraction(compose: impl FnOnce(&Options) -> Pipeline) -> Value {
     let definition = SymbolRole::Definition as i32;
     let document = |path: &str, occurrences: Vec<Occurrence>| Document {
         relative_path: path.into(),
@@ -96,7 +98,7 @@ fn extraction(pipeline: Pipeline) -> Value {
     fs::write(root.join("index.scip"), index.write_to_bytes().unwrap()).unwrap();
     let definition = json!({"id": "impact", "extractor": "scip-file-references", "inputs": {"index": "index.scip"}});
     let cx = testing::context(&root, definition).with_files(FILES.iter().map(|file| (*file).to_owned()).collect());
-    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, compose)).unwrap()
 }
 
 fn ids(items: &Value, kind: &str) -> Vec<String> {
@@ -111,8 +113,8 @@ fn ids(items: &Value, kind: &str) -> Vec<String> {
 
 #[test]
 fn a_teams_generated_files_and_components_compose_on_the_default() {
-    let built_in = extraction(defaults());
-    let extended = extraction(compose());
+    let built_in = extraction(defaults);
+    let extended = extraction(compose);
 
     let schema = file_id("src/billing/__generated__/schema.ts");
     assert!(ids(&built_in["entities"], "file").contains(&schema));
@@ -163,7 +165,9 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "impact", "extractor": "scip-file-references", "inputs": {"index": "index.scip"}});
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
-    let error = extract(&cx, defaults().before("files", [generated()])).unwrap_err().to_string();
+    let error = extract(&cx, |options| defaults(options).before("files", [generated()]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage before `files`") && error.contains("scip-file-references/index, scip-file-references/documents, scip-file-references/definitions, scip-file-references/references, scip-file-references/graph"),
         "{error}"
@@ -175,15 +179,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "impact", "extractor": "scip-file-references", "inputs": {"index": "index.scip"}});
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
-    let error = extract(
-        &cx,
-        defaults()
+    let error = extract(&cx, |options| {
+        defaults(options)
             .before(
                 "scip-file-references/index",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .before("files", [generated()]),
-    )
+            .before("files", [generated()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage before `files`, which it doesn't have"), "{error}");
@@ -191,17 +194,17 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
-    let composition = || {
-        defaults()
+    let composition = |options: &Options| {
+        defaults(options)
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
-    let checked = format!("{:#}", composition().check().unwrap_err());
+    let checked = format!("{:#}", composition(&Options::default()).check().unwrap_err());
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "impact", "extractor": "scip-file-references", "inputs": {"index": "index.scip"}});
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
-    let error = extract(&cx, composition()).unwrap_err().to_string();
+    let error = extract(&cx, composition).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
@@ -209,13 +212,16 @@ fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
 }
 
 #[test]
-fn a_missing_stage_fails_before_the_inputs_are_read() {
+fn the_inputs_are_read_before_the_composition_is_checked() {
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "impact", "extractor": "scip-file-references", "inputs": {"index": "index.scip", "root": 5}});
     let cx = || testing::context(scratch.path(), definition.clone()).with_files(vec![]);
-    // `inputs.root` isn't a path, but the composition's failure comes first.
-    let read = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
+    // The composition is made from the inputs, so `inputs.root`, which isn't a path, fails first.
+    let read = format!("{:#}", extract(&cx(), defaults).unwrap_err());
     assert!(read.contains("inputs.root"), "{read}");
-    let error = format!("{:#}", extract(&cx(), defaults().before("files", [generated()])).unwrap_err());
-    assert!(error.contains("a stage before `files`, which it doesn't have"), "{error}");
+    let error = format!(
+        "{:#}",
+        extract(&cx(), |options| defaults(options).before("files", [generated()])).unwrap_err()
+    );
+    assert_eq!(error, read);
 }

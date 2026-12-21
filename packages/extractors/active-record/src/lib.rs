@@ -9,8 +9,9 @@
 //! with sqlparser into the same declarations. Reading either statically needs no Ruby, Bundler, gems or database, so
 //! any revision can be extracted, however old its dependencies.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] finds the schema
-//! files and the inflections, [`STAGE_SCHEMAS`] reads them with [`Database::dsl`], and [`STAGE_ENTITIES`] draws them. A
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory: [`files`]
+//! ([`STAGE_FILES`]) finds the schema files and the inflections ([`Options`]), [`schemas`] ([`STAGE_SCHEMAS`]) reads
+//! them with [`Database::dsl`], and [`entities`] ([`STAGE_ENTITIES`]) draws them. A
 //! team's conventions are stages of its own: a gem's or its own schema statements are declarations it defines before
 //! [`STAGE_SCHEMAS`]; the foreign keys its naming implies are keys it adds after it. [`main`] runs a composition as an
 //! extractor.
@@ -36,17 +37,19 @@
 //!         );
 //!         Ok(())
 //!     });
-//!     projections_extractor_active_record::main(defaults().before(STAGE_SCHEMAS, [timescale]))
+//!     projections_extractor_active_record::main(|options| defaults(options).before(STAGE_SCHEMAS, [timescale]))
 //! }
 //! ```
 
 mod build;
+mod options;
 mod pipeline;
 mod read;
 mod sql;
 
 pub use build::{Source, extraction, shown_type};
-pub use pipeline::{Databases, Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_SCHEMAS, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{Databases, Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_SCHEMAS, Stage, defaults, entities, files, schemas};
 pub use projections_extractor_ruby_support::inflect::Inflections;
 pub use projections_extractor_ruby_support::{Arg, Block, Call, Expr, Kind, Stmt, parse};
 pub use read::{
@@ -54,8 +57,8 @@ pub use read::{
     create_enum, create_table, create_view, enable_extension, foreign_key, read,
 };
 
-use anyhow::{Result, bail, ensure};
-use projections_extractor_sdk::{Context, database_extraction, pre_exported_schema, strings};
+use anyhow::{Result, bail};
+use projections_extractor_sdk::{Context, database_extraction, pre_exported_schema};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -175,12 +178,14 @@ fn ignored(path: &str) -> bool {
     path.split('/').rev().skip(1).any(|segment| IGNORED.contains(&segment))
 }
 
-/// The schema files to read: those selected, or the one application's own.
-pub fn schema_files(cx: &Context, files: &[String], definition: &Value) -> Result<Vec<String>> {
-    let selected = definition["inputs"].get("schemas").or_else(|| definition["inputs"].get("schema"));
+/// The schema files to read: those `selected` names ([`Options::schemas`], checked as `inputs.schemas` is), or the one
+/// application's own.
+pub fn schema_files(cx: &Context, files: &[String], selected: Option<&[String]>) -> Result<Vec<String>> {
     let selected = match selected {
-        Some(Value::String(s)) => vec![s.clone()],
-        Some(v) => strings(v, "Rails schemas")?,
+        Some(selected) => {
+            options::check_schemas(selected)?;
+            selected.to_vec()
+        }
         None => {
             let found: Vec<&String> = files.iter().filter(|f| !ignored(f) && schema_file(f).is_some()).collect();
             // A revision without any (before the application was added) has no tables.
@@ -208,7 +213,6 @@ pub fn schema_files(cx: &Context, files: &[String], definition: &Value) -> Resul
             return kept(cx, files, found);
         }
     };
-    ensure!(!selected.is_empty(), "inputs.schemas must name at least one schema file");
     let mut present = Vec::new();
     for file in selected {
         // A revision before the schema existed has no tables.
@@ -219,11 +223,15 @@ pub fn schema_files(cx: &Context, files: &[String], definition: &Value) -> Resul
     Ok(present)
 }
 
-/// The inflections a schema file's application declares, if its initializer exists.
-pub fn inflections(cx: &Context, files: &[String], schemas: &[String], definition: &Value) -> Result<(Inflections, Option<String>)> {
+/// The inflections a schema file's application declares, if its initializer exists: the one `named` names
+/// ([`Options::inflections`], checked as `inputs.inflections` is), else the first schema's application's own.
+pub fn inflections(cx: &Context, files: &[String], schemas: &[String], named: Option<&str>) -> Result<(Inflections, Option<String>)> {
     let mut inflections = Inflections::default();
-    let path = match definition["inputs"].get("inflections") {
-        Some(path) => Some(projections_extractor_sdk::text(path, "inputs.inflections")?.to_owned()),
+    let path = match named {
+        Some(path) => {
+            options::check_inflections(path)?;
+            Some(path.to_owned())
+        }
         None => schemas
             .first()
             .and_then(|s| schema_file(s))
@@ -283,12 +291,18 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files stage: the schema files `inputs.schema` or `inputs.schemas` names, or the one application's own, and
-    /// the inflections its initializer (or `inputs.inflections`) declares.
-    pub fn read_files(&mut self) -> Result<()> {
-        let (cx, files, definition) = (self.cx, self.cx.files()?, self.cx.definition());
-        let paths = schema_files(cx, files, definition)?;
-        let (inflections, path) = inflections(cx, files, &paths, definition)?;
+    /// The files stage: the schema files `schemas` names, or the one application's own, and the inflections its
+    /// initializer (or the one `inflections` names) declares ([`Options`], each checked as its input is).
+    pub fn read_files(&mut self, schemas: Option<&[String]>, inflections: Option<&str>) -> Result<()> {
+        if let Some(schemas) = schemas {
+            options::check_schemas(schemas)?;
+        }
+        if let Some(inflections) = inflections {
+            options::check_inflections(inflections)?;
+        }
+        let (cx, files) = (self.cx, self.cx.files()?);
+        let paths = schema_files(cx, files, schemas)?;
+        let (inflections, path) = crate::inflections(cx, files, &paths, inflections)?;
         for rule in &inflections.unread {
             cx.diagnose(&format!("Inflection rule not read: {rule}"));
         }
@@ -422,13 +436,15 @@ pub fn extract_sources(files: &[(String, String)], inflections: &Inflections) ->
     Ok(assemble(files, &schemas, entities, relationships, Map::new()))
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`]. With
-/// `inputs.snapshot`, it is the pre-exported schema, read without parsing.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`]. With a snapshot ([`Options::snapshot`]), it is the pre-exported schema, read
+/// without parsing.
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let options = options(cx.definition())?;
+    let pipeline = compose(&options);
     pipeline.check()?;
-    let definition = cx.definition();
-    if definition["inputs"].get("snapshot").is_some() {
-        return pre_exported_schema(cx, definition);
+    if options.snapshot.is_some() {
+        return pre_exported_schema(cx, cx.definition());
     }
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -437,10 +453,8 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     database.extraction()
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
 }

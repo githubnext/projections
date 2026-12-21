@@ -60,6 +60,12 @@ pub(super) fn mounted_on_the_way(root: &Path, path: &Path) -> Option<PathBuf> {
         .find(|point| point != &root && point.starts_with(&root) && path.starts_with(point))
 }
 
+/// Whether `directory` in the workspace at `root`, or a directory on the way to it, is another file system mounted
+/// there: the way to anything in it passes the mount.
+pub(super) fn mounted_at(root: &Path, directory: &Path) -> bool {
+    mounted_on_the_way(root, &directory.join("node_modules")).is_some()
+}
+
 /// Where file systems are mounted, as the system lists them: on Linux, `/proc/self/mountinfo`'s mount points. A bind
 /// mount there keeps the device of the file system it shows, so its device alone doesn't tell it apart. Elsewhere
 /// none are listed, and the device does.

@@ -241,9 +241,13 @@ pub(super) fn lend(repository: &Path, copy: &Path, files: &[String], record: Opt
         let parent = Path::new(&relative).parent().unwrap_or(Path::new(""));
         let free = fs::symlink_metadata(&directory).is_err_and(|error| error.kind() == ErrorKind::NotFound);
         let entries = || targets(&canonical, copy, &source);
-        if free && within(copy, parent) {
+        // Never into another file system mounted in the copy: what is lent there couldn't be cleaned up.
+        if free && within(copy, parent) && mounts::mounted_on_the_way(copy, &directory).is_none() {
             planned.push((relative, Plan::Whole(Made::planned(copy, directory), entries())));
-        } else if within(copy, Path::new(&relative)) && retained::only_tracked(copy, &directory, &relative, &listed) {
+        } else if within(copy, Path::new(&relative))
+            && !mounts::mounted_at(copy, &directory)
+            && retained::only_tracked(copy, &directory, &relative, &listed)
+        {
             let beside = Beside::planned(copy, &relative, &directory, entries());
             planned.push((relative, Plan::Beside(beside)));
         }

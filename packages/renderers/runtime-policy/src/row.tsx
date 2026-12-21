@@ -95,7 +95,7 @@ export function Sign({item, frame, strength}: {item: Item; frame: Frame; strengt
   const change = classifyChange(item.row)
   return (
     <span className="rp-cell rp-sign">
-      {change !== 'unchanged' && <Icon name={statusIcons[change]} />}
+      {change !== 'unchanged' && <Icon name={statusIcons[change]} variant="bare" />}
       {strength <= 0 && isChanged(item.row) && <span className="sr-only">{describeChange(item.row)}</span>}
     </span>
   )

@@ -376,11 +376,11 @@ test('change pills are chips carrying their sign, their change in words and, whe
   )
   assert.match(
     markup,
-    /<span class="pk-chip" data-projections-surface="chip" data-change="removed" data-chip-change="removed" data-projections-changed-value=""><span class="pk-chip-body"><span class="pk-icon pk-chip-sign" data-icon="removed" aria-hidden="true"><\/span>/u,
+    /<span class="pk-chip" data-projections-surface="chip" data-change="removed" data-chip-change="removed" data-projections-changed-value=""><span class="pk-chip-body"><span class="pk-icon pk-chip-sign" data-icon="removed" data-icon-variant="bare" aria-hidden="true"><\/span>/u,
   )
   assert.match(
     markup,
-    /data-change="modified" data-chip-change="modified"[^>]*><span class="pk-chip-body"><span class="pk-icon pk-chip-sign" data-icon="modified" aria-hidden="true"><\/span>/u,
+    /data-change="modified" data-chip-change="modified"[^>]*><span class="pk-chip-body"><span class="pk-icon pk-chip-sign" data-icon="modified" data-icon-variant="bare" aria-hidden="true"><\/span>/u,
   )
   assert.match(
     markup,
@@ -892,7 +892,10 @@ test('ValueList lines draw a reworded item as a word diff with its sign, its lin
   )
   assert.match(lines, /data-layout="lines"/u)
   // The sign alone takes the modified hue; the words changed in it are marked inside a neutral line.
-  assert.match(lines, /class="pk-icon pk-value-sign" data-icon="modified" aria-hidden="true" data-change-hue="modified"><\/span>/u)
+  assert.match(
+    lines,
+    /class="pk-icon pk-value-sign" data-icon="modified" data-icon-variant="bare" aria-hidden="true" data-change-hue="modified"><\/span>/u,
+  )
   assert.match(lines, /<ins class="pk-value-mark" data-change="added"[^>]*><span class="sr-only">Added: <\/span>draft /u)
   assert.doesNotMatch(lines, /data-change="modified"/u)
   // Prose items set their backtick spans as code, with no separators between lines.

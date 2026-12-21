@@ -109,7 +109,7 @@ export function DiffCardLines({card, top, left, fieldOffset = 0}: {card: DiffCar
               )}
               {sign && (
                 <g className="pk-svg-sign" data-change-hue={sign}>
-                  <SvgIcon name={statusIcons[sign]} x={left + line.x} y={statusIconTop(baseline)} size={svgIcon} />
+                  <SvgIcon name={statusIcons[sign]} variant="bare" x={left + line.x} y={statusIconTop(baseline)} size={svgIcon} />
                 </g>
               )}
               <text

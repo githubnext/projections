@@ -167,7 +167,7 @@ export function DependencyLine({
         const style: CSSProperties & Record<'--emphasis', number> = {'--emphasis': emphasis(dependency.id)}
         return (
           <g key={`${dependency.key}:sign`} className="di-dependency-sign" data-change-hue={dependency.change} style={style}>
-            <SvgIcon name={statusIcons[dependency.change]} x={x} y={y - signIcon + signIconDrop} size={signIcon} />
+            <SvgIcon name={statusIcons[dependency.change]} variant="bare" x={x} y={y - signIcon + signIconDrop} size={signIcon} />
           </g>
         )
       })}

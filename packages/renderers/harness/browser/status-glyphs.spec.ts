@@ -5,7 +5,8 @@ import {harnessInspector} from '@githubnext/projections-renderer-harness/playwri
 
 /**
  * The probe behind `status-glyphs`: a glyph drawn as a change's status is found where it is drawn, in an element of its
- * own or not, and a document's own text, a transition's arrow and what isn't drawn are passed by.
+ * own or not, and a change icon drawn filled outside a status; a document's own text, a transition's arrow, what isn't
+ * drawn, a bare mark and a status's badge are passed by.
  */
 test('the status-glyphs probe finds glyphs drawn as status, and passes document text, transitions and hidden words', async ({
   page,
@@ -23,7 +24,10 @@ test('the status-glyphs probe finds glyphs drawn as status, and passes document 
       <p class="passed-transition">77 <span>→</span> <span>158 lines</span></p>
       <p class="passed-quantity"><span data-change="added">+9 lines</span></p>
       <p class="passed-code"><code>+Added</code> <span class="pk-breakable">~ Modified</span></p>
-      <p class="passed-hidden"><span>−</span><span hidden>Removed</span>no value</p>`
+      <p class="passed-hidden"><span>−</span><span hidden>Removed</span>no value</p>
+      <p class="found-filled"><ins data-change="added"><span class="pk-icon" data-icon="added" aria-hidden="true"></span>lodash</ins></p>
+      <p class="passed-bare"><ins data-change="added"><span class="pk-icon" data-icon="added" data-icon-variant="bare" aria-hidden="true"></span>lodash</ins></p>
+      <p class="passed-status"><span data-change-status="removed"><span class="pk-icon" data-icon="removed" aria-hidden="true"></span>Removed</span></p>`
     body.append(fixture)
   })
   const found = await stage.measure<StatusGlyph[]>('statusGlyphs')
@@ -31,5 +35,6 @@ test('the status-glyphs probe finds glyphs drawn as status, and passes document 
     ['span', '− Removed', 'before-word'],
     ['span', '→ Renamed', 'before-word'],
     ['span', '+', 'alone'],
+    ['span.pk-icon', 'added', 'filled-mark'],
   ])
 })

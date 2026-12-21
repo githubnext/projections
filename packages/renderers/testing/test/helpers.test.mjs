@@ -1217,6 +1217,7 @@ test('status-glyphs fails a status drawn as a text glyph in the diff and the ani
       {element: 'span.pk-status-part in li.card[data-entity-id="a"]', text: '− Removed', problem: 'before-word'},
       {element: 'span.sign in li.card[data-entity-id="a"]', text: '+', problem: 'alone'},
       {element: 'span.sign in li.card[data-entity-id="b"]', text: '+', problem: 'alone'},
+      {element: 'span.pk-icon in li.card[data-entity-id="a"]', text: 'added', problem: 'filled-mark'},
     ]),
     subject,
     {checks: ['status-glyphs']},
@@ -1227,8 +1228,10 @@ test('status-glyphs fails a status drawn as a text glyph in the diff and the ani
     /^In the diff, span\.pk-status-part in li\.card\[data-entity-id="a"\] shows "− Removed": .*removed was removed/u,
   )
   // Like glyphs in like elements are named once, counted over every view (two items, in the diff and the animation).
-  assert.equal(failing.details.length, 2)
-  assert.match(failing.details[1], /shows "\+": .*circled variant.*\(4 like it\)$/u)
+  assert.equal(failing.details.length, 3)
+  assert.match(failing.details[1], /shows "\+": .*bare variant.*\(4 like it\)$/u)
+  // A change icon drawn filled where it marks what changed: its bare glyph belongs there.
+  assert.match(failing.details[2], /shows the added icon filled: .*draw its bare variant/u)
   loads.length = 0
   const [panes] = await runChecks(glyphDriver([], ['side-by-side']), subject, {checks: ['status-glyphs']})
   assert.equal(panes.status, 'pass')

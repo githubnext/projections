@@ -25,6 +25,10 @@ keywords:
   - + − ~ →
   - circled
   - circled icon
+  - bare
+  - bare icon
+  - not encircled
+  - inline mark
   - badge
   - icon only
   - icon-only
@@ -59,9 +63,11 @@ the kit's change icons (`statusIcons`), never a text character (`+`, `−`, `-`,
 `~`, `→`) or a mark drawn to look like one. Text glyphs (`statusGlyphs`) are for
 plain text only: titles, tooltips, keys and the host's text view. Where the
 words state the change as a quantity or a before and after (`+9 lines`,
-`77 → 158 lines`, `+340 B`), no icon is drawn. Where only an icon fits, it is
-the circled variant of the change icon. A status word (`Removed`, `Added`,
-`Modified`, `Renamed`) sits beside its circled icon.
+`77 → 158 lines`, `+340 B`), no icon is drawn. A mark where a text sign would
+stand (before a value, a list member, a chip, a line, a count or in a gutter) is
+the change icon's bare variant (`bareIconValues`): the same plus, minus and
+tilde, not encircled. A status word (`Removed`, `Added`, `Modified`, `Renamed`)
+keeps its filled, circled badge beside it.
 
 ## Why
 
@@ -70,20 +76,24 @@ icon, not each view its own way. A text glyph changes with the font, sits on the
 text's baseline rather than centred, and reads as part of the text: a bare `−`
 before `Removed` reads as "removed was removed", and a `~` before a count reads
 as "about". A signed quantity already says what changed, so an icon beside it
-only repeats it.
+only repeats it. A mark set in a run of text or a count reads as part of it: the
+bare glyph keeps the sign's shape and weight, where a filled disc would read as
+a status badge of its own in the middle of the text.
 
 ## Implications
 
 - A status part draws `StatusPart.icon` beside its word; `StatusPart.glyph` is
   for plain text only.
 - A sign marking a value, a list member, a chip, a line or a cell (`+ lodash`)
-  is the change's icon in its circled variant, with the change in words for
+  is the change's icon in its bare variant (the kit's `ChangeSign`, or
+  `variant="bare"` on `Icon` and `SvgIcon`), with the change in words for
   assistive technology.
 - An arrow between two values (`before → after`) is a transition, not a status,
   and stays text.
-- The `status-glyphs` check fails a status drawn as a text glyph, so a renderer
-  that breaks this rule fails `projections check` and its harness.
-- The hosts' summary bars draw each change count after its change's circled icon
+- The `status-glyphs` check fails a status drawn as a text glyph, and a change
+  icon drawn filled outside a status (an inline mark), so a renderer that breaks
+  this rule fails `projections check` and its harness.
+- The hosts' summary bars draw each change count after its change's bare icon
   (`ChangeMark`), on whole pixels, as 0026 drew its marks; this supersedes
   0026's pixel-snapped `+`, `−` and `~`.
 
@@ -93,3 +103,6 @@ only repeats it.
   only a failing check keeps new ones to it.
 - An icon before a quantity too (the added icon before `+9 lines`): the quantity
   already says the change, and the icon only repeats it.
+- The filled, circled badge for inline marks too: in summary-bar counts, a
+  tray's counts, list members and a signature's gutter it reads as a status of
+  its own in the middle of the text, and review chose the glyph not encircled.

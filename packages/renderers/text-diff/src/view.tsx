@@ -61,7 +61,7 @@ function LineText({kind, text, ending, words}: {kind: LineKind; text: string; en
   return (
     <>
       <span className="td-mark" aria-hidden="true">
-        {marks[kind] && <Icon name={statusIcons[marks[kind]]} />}
+        {marks[kind] && <Icon name={statusIcons[marks[kind]]} variant="bare" />}
       </span>
       {kind !== 'equal' && <span className="sr-only">{spoken[kind]}</span>}
       <span className="td-text pk-label">

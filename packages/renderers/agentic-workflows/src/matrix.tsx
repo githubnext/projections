@@ -50,8 +50,8 @@ function cell(item: WorkflowItem, category: MatrixCategory, column: Column, fram
 /** A cell's mark: a dot for a capability it has, its change's icon for one it gained or lost (never a text `+` or `−`). */
 const marks: Record<Cell, ReactNode> = {
   present: <span className="pk-label">●</span>,
-  added: <Icon name={statusIcons.added} />,
-  removed: <Icon name={statusIcons.removed} />,
+  added: <Icon name={statusIcons.added} variant="bare" />,
+  removed: <Icon name={statusIcons.removed} variant="bare" />,
   absent: <span className="pk-label" />,
 }
 const words: Record<Cell, string> = {present: 'yes', added: 'added', removed: 'removed', absent: 'no'}

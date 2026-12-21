@@ -111,6 +111,40 @@ export function statusGlyphs(): StatusGlyph[] {
       problem,
     })
   }
+  return [...found, ...filledMarks(listedFindings - found.length)]
+}
+
+/** The change icons (the kit's `statusIcons`, and `moved`), HTML (`Icon`) or SVG (`SvgIcon`). */
+const changeIcons = ['added', 'removed', 'modified', 'renamed', 'moved'].map(name => `[data-icon="${name}"]`).join(', ')
+
+/**
+ * Where a change icon is a status, and keeps its filled, circled badge: a status part beside its word, a status cell,
+ * tab, band or footer, or a status line (the kit's `ChangeStatus`, `ChangeGlyph`, `StatusTab`, `ChangeFooter` and
+ * `SvgChangeStatus`), or a badge.
+ */
+const statusPrimitives = [
+  '[data-change-status]',
+  '.pk-status-part',
+  '.pk-status-tab',
+  '.pk-change-status',
+  '.pk-svg-status',
+  '[data-change-footer]',
+  '.badge',
+].join(', ')
+
+/**
+ * Every change icon drawn filled (its badge, the default) outside a status: a mark of what changed, where its bare glyph
+ * belongs (`filled-mark`), one per element, at most `most`.
+ */
+function filledMarks(most: number): StatusGlyph[] {
+  const found: StatusGlyph[] = []
+  for (const icon of document.querySelectorAll(changeIcons)) {
+    if (found.length >= most) break
+    const variant = icon.getAttribute('data-icon-variant')
+    if ((variant !== null && variant !== 'filled') || icon.closest(statusPrimitives) || !visible(icon)) continue
+    if (icon.closest('[inert], [hidden]')) continue
+    found.push({element: where(icon), text: icon.getAttribute('data-icon') ?? '', problem: 'filled-mark'})
+  }
   return found
 }
 

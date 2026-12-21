@@ -44,7 +44,7 @@ const factIcon = (icon: string, variant: IconVariant | undefined): CSSProperties
 })
 
 /**
- * A change count as the bar draws it: its change's circled icon (`ChangeMark`, on whole pixels, never a text `+`, `−` or
+ * A change count as the bar draws it: its change's bare icon (`ChangeMark`, on whole pixels, never a text `+`, `−` or
  * `~`) and the number, in the count's text, so the number keeps the bar's baseline. `hidden` where the words
  * beside it say it to assistive technology.
  */

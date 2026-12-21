@@ -1,5 +1,5 @@
-// The change marks the summary bars set before each change count (`ChangeMark`): the change's circled status icon, the
-// kit's `statusIcons` drawn filled, never a text or text-like `+`, `−` or `~` (decision 0044).
+// The change marks the summary bars set before each change count (`ChangeMark`): the change's status icon, the kit's
+// `statusIcons`, in its bare variant (not encircled), never a text or text-like `+`, `−` or `~` (decision 0044).
 import {createElement, type ReactNode} from 'react'
 import {changeMarkBox, changeMarkGap, changeMarkRise} from './constants.js'
 import {iconMaskStyle} from './icons.js'
@@ -7,7 +7,7 @@ import type {SummaryDelta} from './summary.js'
 
 /**
  * `change`'s mark to set before a change count inside the count's text: its status icon (`added`, `removed` or
- * `modified`), filled, its disc with the glyph cut out, as the renderers draw a change beside its words, in the text's
+ * `modified`), its bare glyph, not encircled, as the renderers mark what changed (`bareIconValues`), in the text's
  * color, `changeMarkBox` pixels square. It takes no height in the line: its box's centre is a whole `changeMarkRise`
  * pixels above the baseline, about the text's mid-cap, so the count keeps its baseline and the icon its whole pixels,
  * and `changeMarkGap` separates it from the count. Hidden from assistive technology, which hears the count's words
@@ -22,7 +22,7 @@ export function ChangeMark({change}: {change: SummaryDelta}): ReactNode {
       width: changeMarkBox,
       height: changeMarkBox,
       backgroundColor: 'currentColor',
-      ...iconMaskStyle(change, 'filled'),
+      ...iconMaskStyle(change, 'bare'),
     },
   })
   return createElement(

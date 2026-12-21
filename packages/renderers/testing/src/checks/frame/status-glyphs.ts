@@ -9,16 +9,19 @@ const remedies: Record<StatusGlyphProblem, string> = {
   'before-word':
     "draws a text glyph before its status word, which reads as a change of the word (a − before Removed reads as removed was removed): draw the kit's change icon (`statusIcons`, as `StatusPart.icon`) beside the word instead",
   alone:
-    "draws a change's status as a text glyph alone: where only an icon fits, draw the kit's change icon (`statusIcons`) in its circled variant, with the change in words for assistive technology",
+    "draws a change's status as a text glyph alone: draw the kit's change icon (`statusIcons`) instead, its bare variant as a mark beside what changed (`ChangeSign`), with the change in words for assistive technology",
   'before-value':
-    "marks what changed with a text sign: draw the kit's change icon (`statusIcons`) in its circled variant before it instead, or no mark where a quantity says the change (+9 lines)",
+    "marks what changed with a text sign: draw the kit's change icon (`statusIcons`) in its bare variant before it instead (`ChangeSign`), or no mark where a quantity says the change (+9 lines)",
   count:
-    "draws a tilde before a count, which reads as about that many: draw the kit's modified icon (`statusIcons.modified`) beside the count instead",
+    "draws a tilde before a count, which reads as about that many: draw the kit's modified icon (`statusIcons.modified`) in its bare variant beside the count instead",
+  'filled-mark':
+    'draws a change icon as a filled, circled badge where it marks what changed, outside a status: draw its bare variant (`variant="bare"`, the kit\'s `ChangeSign`), the same glyph not encircled, and keep the badge for status beside its word',
 }
 
 /** One finding as a line. */
 export function statusGlyphLine(where: string, {element, text, problem}: StatusGlyph): string {
-  return `${where}, ${element} shows "${text}": it ${remedies[problem]}.`
+  const shown = problem === 'filled-mark' ? `the ${text} icon filled` : `"${text}"`
+  return `${where}, ${element} shows ${shown}: it ${remedies[problem]}.`
 }
 
 /**

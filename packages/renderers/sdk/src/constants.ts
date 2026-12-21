@@ -42,7 +42,7 @@ export const badgeDiscRadius = 11
 
 // change-mark.ts
 
-/** A change mark's box, CSS px: the summary bars draw each change's circled icon this size, the bar text's size. */
+/** A change mark's box, CSS px: the summary bars draw each change's bare icon this size, the bar text's size. */
 export const changeMarkBox = 12
 /**
  * How far above the baseline a change mark's centre is, CSS px: whole pixels, and half its even box, so the icon's

@@ -124,7 +124,7 @@ function TrayCaption({words, changes, x, baseline}: {words: string; changes: rea
         const at = iconsAt[index]
         return at === undefined ? null : (
           <g key={change} className="graph-block-change-icon" data-change-hue={change}>
-            <SvgIcon name={statusIcons[change]} x={at} y={statusIconTop(baseline)} size={svgIcon} />
+            <SvgIcon name={statusIcons[change]} variant="bare" x={at} y={statusIconTop(baseline)} size={svgIcon} />
           </g>
         )
       })}

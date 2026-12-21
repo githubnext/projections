@@ -25,7 +25,7 @@ function Line({tone, signed = true, children}: {tone?: Tone | undefined; signed?
   const mark = signed && tone ? toneMarks[tone] : undefined
   return (
     <pre className={`api-signature pk-label${tone ? ` ${tone}` : ''}`} {...(tone ? toneAttributes[tone] : {})} {...identifier}>
-      {mark && <Icon name={statusIcons[mark]} className="api-line-mark" />}
+      {mark && <Icon name={statusIcons[mark]} variant="bare" className="api-line-mark" />}
       {typeof children === 'string' ? <BreakableText text={children} /> : children}
     </pre>
   )

@@ -300,11 +300,13 @@ Build the bundle before the tests. The checks:
   `~`, `±`, `→` or `−/+`) drawn before a status word (`− Removed`), and, where a
   change is marked (`data-change`, `del`, `ins`, a status band, cell, tab or
   word, a value's or chip's sign), for a sign drawn alone, a sign and a space
-  before what changed (`+ lodash`) and a tilde before a count (`~3`). Words that
-  state the change as a quantity or a before and after (`+9 lines`,
-  `77 → 158 lines`) pass without an icon. Checked in the diff and at the
-  animation's last step with highlighting (or each held pane); skipped for a
-  single extraction.
+  before what changed (`+ lodash`) and a tilde before a count (`~3`). It also
+  fails a change icon drawn filled (its circled badge) outside a status (a
+  status part, cell, tab, band or footer): a mark of what changed draws the
+  icon's bare variant, not encircled (the kit's `ChangeSign`). Words that state
+  the change as a quantity or a before and after (`+9 lines`, `77 → 158 lines`)
+  pass without an icon. Checked in the diff and at the animation's last step
+  with highlighting (or each held pane); skipped for a single extraction.
 - `touching`: No two boxed values in a unit (chips, pills and tags: a box about
   a line tall around text, with an edge on all four sides or a rounded fill) sit
   less than 1.5 px apart or overlap. The two pills of a value change and word

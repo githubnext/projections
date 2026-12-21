@@ -233,8 +233,10 @@ export const checkDescriptions: Record<CheckId, string> = {
     "Change status is drawn with the kit's change icons (`statusIcons`), never a text character. Fails for a glyph " +
     '(+, −, -, ~, ±, → or −/+) before a status word (`− Removed`) and, where a change is marked (`data-change`, `del`, ' +
     "`ins`, a status band, tab or word, a value's or chip's sign), a sign alone, a sign and a space before what " +
-    'changed (`+ lodash`) or a tilde before a count (`~3`). A quantity or a before and after (`+9 lines`) needs no ' +
-    'icon. Checked in the diff and the animation (or each held pane).',
+    'changed (`+ lodash`) or a tilde before a count (`~3`); and for a change icon drawn filled (its circled badge) ' +
+    "outside a status (a status part, cell, tab, band or footer): a mark of what changed draws the icon's bare " +
+    "variant, not encircled (the kit's `ChangeSign`). A quantity or a before and after (`+9 lines`) needs no icon. " +
+    'Checked in the diff and the animation (or each held pane).',
   'link-craft':
     'Every link a renderer routes between cards (data-projections-route) runs straight for at least 8px into its ' +
     'arrowhead, so it never bends right behind the head, and keeps clear of the boundaries round cards ' +

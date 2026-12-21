@@ -175,6 +175,7 @@ def read_all(module, statement, conditional=False):
             unknown(statement.value)
         else:
             module.all_parts = read
+            module.all_problem = None
     elif isinstance(statement, ast.AnnAssign) and targets_all(statement.target) and statement.value is not None:
         if conditional:
             conditional_problem()
@@ -184,6 +185,7 @@ def read_all(module, statement, conditional=False):
             unknown(statement.value)
         else:
             module.all_parts = read
+            module.all_problem = None
     elif isinstance(statement, ast.AugAssign) and targets_all(statement.target) and isinstance(statement.op, ast.Add):
         if conditional:
             conditional_problem()

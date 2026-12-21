@@ -547,6 +547,50 @@ fn conditional_all_warns_and_avoids_silently_picking_the_last_branch() {
     );
     assert_eq!(ids(&static_all), ["python:cond", "python:cond.keep"]);
     assert!(static_warnings.is_empty(), "{static_warnings:?}");
+
+    // A later unconditional `__all__` assignment supersedes an earlier conditional assignment without warning.
+    let (overridden, overridden_warnings) = run_case(
+        "feature_enabled = False\n\n\
+         def experimental() -> int:\n    return 1\n\n\
+         def stable() -> int:\n    return 2\n\n\
+         if feature_enabled:\n    __all__ = ['experimental']\n\n\
+         __all__ = ['stable']\n",
+    );
+    assert_eq!(ids(&overridden), ["python:cond", "python:cond.stable"]);
+    assert!(overridden_warnings.is_empty(), "{overridden_warnings:?}");
+
+    // Annotated unconditional reassignment also supersedes an earlier conditional assignment.
+    let (ann_overridden, ann_warnings) = run_case(
+        "feature_enabled = False\n\n\
+         def experimental() -> int:\n    return 1\n\n\
+         def stable() -> int:\n    return 2\n\n\
+         if feature_enabled:\n    __all__ = ['experimental']\n\n\
+         __all__: list[str] = ['stable']\n",
+    );
+    assert_eq!(ids(&ann_overridden), ["python:cond", "python:cond.stable"]);
+    assert!(ann_warnings.is_empty(), "{ann_warnings:?}");
+
+    // A later unconditional `+=` does NOT supersede an earlier conditional assignment; the warning remains.
+    let (aug_after_cond, aug_warnings) = run_case(
+        "feature_enabled = False\n\n\
+         def experimental() -> int:\n    return 1\n\n\
+         def stable() -> int:\n    return 2\n\n\
+         if feature_enabled:\n    __all__ = ['experimental']\n\n\
+         __all__ += ['stable']\n",
+    );
+    assert_eq!(
+        ids(&aug_after_cond),
+        [
+            "python:cond",
+            "python:cond.experimental",
+            "python:cond.feature_enabled",
+            "python:cond.stable"
+        ]
+    );
+    assert!(
+        aug_warnings.iter().any(|w| w.message.contains("`__all__` is set conditionally")),
+        "{aug_warnings:?}"
+    );
 }
 
 fn scratch() -> PathBuf {

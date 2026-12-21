@@ -571,6 +571,53 @@ fn frames_record_the_playback_loop_back_and_forth() {
     assert!(String::from_utf8_lossy(&still.stderr).contains("--frames"));
 }
 
+/// An empty picture has nothing to shrink: at a phone's width its renderer's empty state is drawn at its own size,
+/// the image that wide, with no warning that it is too small to read, one revision and a comparison alike.
+#[test]
+fn an_empty_picture_is_drawn_at_its_size() {
+    let Some(browser) = prerequisites("an empty snapshot") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    fs::write(
+        definition_file(repo.path().join(".projections/layout/projection.json")),
+        serde_json::to_vec(&json!({"id": "layout", "title": "Layout", "renderer": "graph", "extractor": {"command": ["node", "-e", "0"]}}))
+            .unwrap(),
+    )
+    .unwrap();
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    fs::write(
+        file("empty.json"),
+        serde_json::to_vec(&json!({"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []})).unwrap(),
+    )
+    .unwrap();
+    let size = ["--width", "390", "--height", "700"];
+    let empty = file("empty.json");
+    for (name, command) in [
+        ("show", vec!["show", "--from", &empty, "-p", "layout"]),
+        (
+            "compare",
+            vec![
+                "compare",
+                "--before-extraction",
+                &empty,
+                "--after-extraction",
+                &empty,
+                "-p",
+                "layout",
+            ],
+        ),
+    ] {
+        let png = file(&format!("{name}.png"));
+        let drawn = cli(repo.path(), &browser, &[&command[..], &size, &["--png", &png]].concat());
+        succeeded(&drawn);
+        let notes = String::from_utf8_lossy(&drawn.stderr);
+        assert!(!notes.contains("% of its size"), "{name}: {notes}");
+        assert_eq!(dimensions(&fs::read(&png).unwrap()).0, 390, "{name}: {notes}");
+    }
+}
+
 /// An animation sized to its content is one size for every frame, covering the largest of them, so its card never
 /// moves: a pipeline that grows from three stages to six records every frame as wide as the six-stage image, wider
 /// than the three-stage one.

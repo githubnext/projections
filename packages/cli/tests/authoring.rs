@@ -113,7 +113,31 @@ fn init_scaffolds_an_extractor_with_a_built_in_renderer_that_runs_from_a_subdire
     let shown = succeed(cli(&root.join("services/payments"), &["show", "-p", "service-map", "--trust"]));
     assert!(shown.contains("services [directory:services]"), "{shown}");
     let saved: Value = serde_json::from_str(&succeed(cli(root, &["show", "-p", "service-map", "--trust", "--json"]))).unwrap();
-    assert_eq!(saved["extraction"]["entities"][0]["data"]["files"], serde_json::json!(1));
+    assert_eq!(
+        saved["extraction"]["entities"][0]["data"]["extensions"],
+        serde_json::json!([".yaml"])
+    );
+}
+
+#[test]
+fn a_fresh_scaffold_checks_clean_in_a_populated_repository() {
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    fs::create_dir_all(root.join("docs")).unwrap();
+    fs::write(root.join("docs/guide.md"), "# Guide\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    succeed(cli(root, &["init", "layout", "--no-skill"]));
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Scaffold layout"]);
+    // A new projection's first check has nothing to warn about: the starter's data holds only facts about each item.
+    let report: Value = serde_json::from_str(&succeed(cli(root, &["check", "-p", "layout", "--trust", "--no-render", "--json"]))).unwrap();
+    let steps = report["projections"][0]["steps"].as_array().unwrap();
+    let flagged: Vec<&Value> = steps
+        .iter()
+        .filter(|step| !matches!(step["status"].as_str(), Some("pass" | "skip")))
+        .collect();
+    assert!(flagged.is_empty(), "{flagged:#?}");
 }
 
 #[test]
@@ -169,7 +193,11 @@ fn the_swift_starter_runs_as_scaffolded() {
     }
     let saved: Value = serde_json::from_str(&succeed(cli(root, &["show", "-p", "layout", "--trust", "--json"]))).unwrap();
     assert_eq!(saved["extraction"]["entities"][0]["id"], "directory:services", "{saved}");
-    assert_eq!(saved["extraction"]["entities"][0]["data"]["files"], json!(1), "{saved}");
+    assert_eq!(
+        saved["extraction"]["entities"][0]["data"]["extensions"],
+        json!([".yaml"]),
+        "{saved}"
+    );
 }
 
 fn read(root: &Path, path: &str) -> Value {

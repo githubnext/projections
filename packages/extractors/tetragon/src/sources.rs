@@ -1,10 +1,11 @@
 //! The manifests to read: rendered by helm or kustomize, an already rendered
 //! file, or the repository's YAML files that mention `TracingPolicy`.
 
-use crate::failure::{failing, not_started};
-use crate::options::{Helm, Kustomize, Sources, check_sources, entries, invalid};
-use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, globs, path, read_source};
+use crate::failure::failing;
+use crate::options::{Helm, Kustomize, Sources, check_sources, entries, invalid, required};
+use anyhow::Result;
+use projections_extractor_kubernetes_rendering::{Chart, Rendered, render_chart, render_kustomization};
+use projections_extractor_sdk::{Context, globs, read_source};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -22,64 +23,29 @@ pub struct Source {
 }
 
 /// Renders a chart and a kustomization with the user's own tools, without a shell.
-fn rendered(root: &Path, helm: Option<&Helm>, kustomize: Option<&Kustomize>, cx: &Context) -> Result<Vec<Source>> {
+fn rendered(helm: Option<&Helm>, kustomize: Option<&Kustomize>, cx: &Context) -> Result<Vec<Source>> {
     let mut sources = vec![];
-    let inside = |relative: &str| -> Result<String> {
-        path(root, relative, false, false)?;
-        Ok(relative.to_owned())
-    };
     if let Some(helm) = helm {
-        trusted(cx)?;
-        let chart = helm.chart.as_deref().context("inputs.helm.chart is required")?;
+        let chart = Chart {
+            chart: helm.chart.as_deref().ok_or_else(|| required("inputs.helm.chart"))?,
+            helm_path: helm.helm_path.as_deref(),
+            release_name: helm.release_name.as_deref(),
+            namespace: helm.namespace.as_deref(),
+            values: &helm.values,
+        };
         // A revision without the chart (before it was added) renders nothing from it.
-        if cx.subject_exists(chart).map_err(|error| outside("inputs.helm.chart", error))? {
-            sources.push(helm_template(cx, root, helm, chart, &inside)?);
-        }
+        sources.extend(render_chart(cx, &chart)?);
     }
     if let Some(kustomize) = kustomize {
-        trusted(cx)?;
-        let directory = kustomize.path.as_deref().context("inputs.kustomize.path is required")?;
-        if cx
-            .subject_exists(directory)
-            .map_err(|error| outside("inputs.kustomize.path", error))?
-        {
-            let directory = inside(directory).map_err(|error| outside("inputs.kustomize.path", error))?;
-            let text = cx
-                .tool(kustomize.kustomize_path.as_deref().unwrap_or("kustomize"))
-                .args(["build", directory.as_str()])
-                .dir(root)
-                .purpose("Rendering the kustomization's manifests")
-                .run()
-                .map_err(|error| {
-                    let summary = if not_started(&error) {
-                        "Kustomize couldn't start: install it, or set inputs.kustomize.kustomizePath to its executable"
-                    } else {
-                        "kustomize build couldn't render the kustomization: fix what the first error says"
-                    };
-                    failing(summary, None, error)
-                })?
-                .stdout;
-            sources.push(Source {
-                label: format!("kustomize build {directory}"),
-                text,
-                globbed: false,
-            });
-        }
+        let directory = kustomize.path.as_deref().ok_or_else(|| required("inputs.kustomize.path"))?;
+        sources.extend(render_kustomization(cx, directory, kustomize.kustomize_path.as_deref())?);
     }
-    Ok(sources)
-}
-
-type Inside<'a> = dyn Fn(&str) -> Result<String> + 'a;
-
-/// Fails unless the invocation trusts the repository, as rendering with the user's tools needs.
-fn trusted(cx: &Context) -> Result<()> {
-    cx.require_trust().map_err(|error| {
-        failing(
-            "Rendering the chart or kustomization needs trust: review the projection, then pass --trust",
-            None,
-            error,
-        )
-    })
+    let source = |rendered: Rendered| Source {
+        label: rendered.label,
+        text: rendered.text,
+        globbed: false,
+    };
+    Ok(sources.into_iter().map(source).collect())
 }
 
 /// The failure of the input `label`, a path, outside the project, for `error`.
@@ -89,48 +55,6 @@ fn outside(label: &str, error: anyhow::Error) -> anyhow::Error {
         None,
         error,
     )
-}
-
-/// `helm template` of the chart, with the values files the revision has.
-fn helm_template(cx: &Context, root: &Path, helm: &Helm, chart: &str, inside: &Inside<'_>) -> Result<Source> {
-    let chart = inside(chart).map_err(|error| outside("inputs.helm.chart", error))?;
-    let mut argv = vec![
-        "template".to_owned(),
-        helm.release_name.clone().unwrap_or_else(|| "release".into()),
-        chart.clone(),
-        "--skip-tests".into(),
-    ];
-    if let Some(namespace) = &helm.namespace {
-        argv.extend(["--namespace".into(), namespace.clone()]);
-    }
-    for file in &helm.values {
-        if cx.input_exists(file)? {
-            argv.extend([
-                "--values".into(),
-                inside(file).map_err(|error| outside("inputs.helm.values", error))?,
-            ]);
-        }
-    }
-    let text = cx
-        .tool(helm.helm_path.as_deref().unwrap_or("helm"))
-        .args(argv)
-        .dir(root)
-        .purpose("Rendering the chart's manifests")
-        .run()
-        .map_err(|error| {
-            let summary = if not_started(&error) {
-                "Helm couldn't start: install it, or set inputs.helm.helmPath to its executable"
-            } else {
-                "helm template couldn't render the chart: fix what the first error says"
-            };
-            failing(summary, None, error)
-        })?
-        .stdout;
-    Ok(Source {
-        label: format!("helm template {chart}"),
-        text,
-        globbed: false,
-    })
 }
 
 /// The declared globs `patterns` (each checked as an entry of the input `label` is) that match some file of the
@@ -193,7 +117,7 @@ pub fn sources(root: &Path, files: &[String], selection: &Sources, cx: &Context)
         } => (helm, kustomize, paths, exclude),
     };
     let renders = helm.is_some() || kustomize.is_some();
-    let mut sources = rendered(root, helm.as_ref(), kustomize.as_ref(), cx)?;
+    let mut sources = rendered(helm.as_ref(), kustomize.as_ref(), cx)?;
     let rendered = !sources.is_empty();
     let explicit = paths
         .as_deref()

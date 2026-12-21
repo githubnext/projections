@@ -25,12 +25,3 @@ pub(crate) fn failing_at(summary: &str, path: &str, line: Option<u64>, error: an
     }
     fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, line)))
 }
-
-/// Whether `error` is of a tool that couldn't start, as one that isn't installed can't.
-pub(crate) fn not_started(error: &anyhow::Error) -> bool {
-    error.chain().any(|cause| {
-        cause
-            .downcast_ref::<std::io::Error>()
-            .is_some_and(|error| matches!(error.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied))
-    })
-}

@@ -15,27 +15,40 @@ pub struct Options {
     pub exclude: Vec<String>,
     /// `inputs.renderedManifestsPath`: the one committed file of rendered manifests to read instead of `paths`.
     pub rendered_manifests_path: Option<String>,
-    /// `inputs.namespace`: the namespace of the objects that name none.
+    /// `inputs.namespace`: the namespace of the objects that name none; else `inputs.helm.namespace`, as Helm installs
+    /// what names no namespace into the release's.
     pub namespace: Option<String>,
+    /// `inputs.helm`: the chart to render with the user's `helm` (`{chart, values?, releaseName?, namespace?,
+    /// helmPath?}`), as [`projections_extractor_kubernetes_rendering::helm_template`] reads it. With it, `paths` is
+    /// read only when it is given too.
+    pub helm: Option<Value>,
 }
 
 /// The built-in's inputs, read from the definition, failing as the built-in does on an invalid one.
 pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     let given = |name: &str| inputs.get(name).filter(|value| !value.is_null());
-    let namespace = given("namespace")
-        .map(|value| text(value, "inputs.namespace"))
-        .transpose()
-        .map_err(|error| {
+    let helm = given("helm");
+    let namespace = match (
+        given("namespace"),
+        helm.and_then(|helm| helm.get("namespace")).filter(|value| !value.is_null()),
+    ) {
+        (Some(value), _) => Some(text(value, "inputs.namespace").map_err(|error| {
             invalid(
                 "inputs.namespace isn't a namespace: set it to the namespace of the objects that name none",
                 &error,
             )
-        })?;
+        })?),
+        (None, Some(value)) => Some(
+            text(value, "inputs.helm.namespace")
+                .map_err(|error| invalid("inputs.helm.namespace isn't a namespace: set it, or leave it out", &error))?,
+        ),
+        (None, None) => None,
+    };
     if let Some(path) = given("renderedManifestsPath") {
-        if given("paths").is_some() || given("exclude").is_some() {
+        if given("paths").is_some() || given("exclude").is_some() || helm.is_some() {
             return Err(fail(
-                "inputs.renderedManifestsPath names the one file to read, so inputs.paths and inputs.exclude don't apply: remove them",
+                "inputs.renderedManifestsPath names the one file to read, so inputs.paths, inputs.exclude and inputs.helm don't apply: remove them",
                 None,
             ));
         }
@@ -67,6 +80,7 @@ pub fn options(definition: &Value) -> Result<Options> {
         exclude: exclude.unwrap_or_default(),
         rendered_manifests_path: None,
         namespace: namespace.map(str::to_owned),
+        helm: helm.cloned(),
     })
 }
 

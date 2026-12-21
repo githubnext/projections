@@ -252,7 +252,7 @@ fn no_paths() -> anyhow::Error {
 }
 
 /// The failure of a definition without the input `label`, which the input around it requires.
-fn required(label: &str) -> anyhow::Error {
+pub(crate) fn required(label: &str) -> anyhow::Error {
     invalid(label, &anyhow!("{label} is required"))
 }
 

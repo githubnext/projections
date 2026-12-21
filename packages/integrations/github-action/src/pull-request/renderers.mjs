@@ -106,7 +106,7 @@ function accepted(accepts, extraction) {
  * (`extractions`, each `{schema, vocabularies}`), else the built-in renderer for the schema, with why. `base` and `head`
  * are the projection's manifest entries, `heads` the head artifact's renderers by path (their `inputs`) and `revision`
  * the base commit. `change` is the note that the pull request changes or adds the renderer, when it does, which the
- * comment shows even when nothing is drawn.
+ * comment shows even when nothing is drawn, and whether or not the base's renderer may draw.
  */
 export function rendererChoice({base, head, states = {}, heads = {}, revision, extractions = []}) {
   const basePath = base?.renderer
@@ -117,30 +117,39 @@ export function rendererChoice({base, head, states = {}, heads = {}, revision, e
     return {notes: [change], change}
   }
   const state = states[basePath]
+  // Whether the pull request changes the renderer, whatever the base's renderer may draw: its path, or its sources.
+  const changed =
+    Boolean(headPath) &&
+    (headPath !== basePath || Boolean(heads[headPath]?.inputs && state?.inputs && heads[headPath].inputs !== state.inputs))
+  const change = changed
+    ? `This pull request changes the renderer ${headPath}; its changes draw once it's merged (projections compare --trust shows them locally).`
+    : undefined
+  const withChange = choice => (change ? {...choice, notes: [...choice.notes, change], change} : choice)
   const named = state?.title ?? basePath
-  if (!state || state.off) return {notes: []}
-  if (state.problem) return {notes: [`The base's renderer ${named} didn't draw, so the built-in renderer does: ${state.problem}`]}
+  if (!state || state.off) return withChange({notes: []})
+  if (state.problem) {
+    return withChange({notes: [`The base's renderer ${named} didn't draw, so the built-in renderer does: ${state.problem}`]})
+  }
   if (state.untrusted) {
-    return {
+    return withChange({
       notes: [
         `The base branch's run didn't grant trust (trust: true), so the built-in renderer draws in place of the repository's renderer ${named}.`,
       ],
-    }
+    })
   }
-  if (!state.directory) return {notes: []}
+  if (!state.directory) return withChange({notes: []})
   const refused = extractions.find(extraction => !accepted(state.accepts, extraction))
   if (refused) {
-    return {
+    return withChange({
       notes: [
         `The base's renderer ${named} doesn't present ${refused.schema}${refused.vocabularies?.length ? ` with ${refused.vocabularies.join(', ')}` : ''}, so the built-in renderer draws.`,
       ],
-    }
+    })
   }
-  const notes = [`Drawn by this repository's renderer, ${named}, as merged at ${revision.slice(0, 7)}.`]
-  const changed = headPath !== basePath || (heads[headPath]?.inputs && state.inputs && heads[headPath].inputs !== state.inputs)
-  if (!headPath || !changed) return {directory: state.directory, notes}
-  const change = `This pull request changes the renderer ${headPath}; its changes draw once it's merged (projections compare --trust shows them locally).`
-  return {directory: state.directory, notes: [...notes, change], change}
+  return withChange({
+    directory: state.directory,
+    notes: [`Drawn by this repository's renderer, ${named}, as merged at ${revision.slice(0, 7)}.`],
+  })
 }
 /**
  * The base's custom renderers that may draw (`rendererStates`), staged as bundle directories (index.html, renderer.json

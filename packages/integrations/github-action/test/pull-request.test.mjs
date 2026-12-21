@@ -2657,4 +2657,21 @@ test("the base's renderer draws a projection, says so, and says when the pull re
   })
   assert.equal(untrusted.directory, undefined)
   assert.match(untrusted.notes[0], /didn't grant trust \(trust: true\)/u)
+  // A pull request that changes the renderer says so whether or not the base's renderer may draw.
+  const heads = {'renderers/flags': {inputs: 'd'.repeat(64)}}
+  for (const state of [{untrusted: true}, {off: true}, {problem: 'it failed'}, undefined]) {
+    const fallback = rendererChoice({
+      base: {renderer: 'renderers/flags'},
+      head: {renderer: 'renderers/flags'},
+      states: state ? {'renderers/flags': {...state, title: 'Flags', inputs: 'a'.repeat(64)}} : {},
+      heads,
+      revision,
+    })
+    if (state) assert.match(fallback.change ?? '', /changes the renderer renderers\/flags/u, JSON.stringify(state))
+    else assert.equal(fallback.change, undefined, 'a base renderer it knows nothing of has no sources to compare')
+    assert.equal(fallback.directory, undefined)
+  }
+  const moved = rendererChoice({base: {renderer: 'renderers/flags'}, head: {renderer: 'renderers/marks'}, states: {}, heads: {}, revision})
+  assert.match(moved.change, /changes the renderer renderers\/marks/u)
+  assert.deepEqual(moved.notes, [moved.change])
 })

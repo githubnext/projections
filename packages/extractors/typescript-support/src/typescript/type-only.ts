@@ -64,9 +64,11 @@ function isTypeOnlyImport(checker: ts.TypeChecker, declaration: ts.Declaration, 
   if (ts.isImportClause(declaration)) {
     if (ts.isTypeOnlyImportDeclaration(declaration)) return TYPE_ONLY_MATCH
     const targetModule = checker.getSymbolAtLocation(declaration.parent.moduleSpecifier)
-    return targetModule ? isTypeOnlyExportWalk(checker, targetModule, 'default', state) : RUNTIME
+    if (!targetModule) return RUNTIME
+    return isTypeOnlyExportWalk(checker, targetModule, 'default', state)
   }
-  return ts.isNamespaceImport(declaration) && ts.isTypeOnlyImportDeclaration(declaration) ? TYPE_ONLY_MATCH : RUNTIME
+  if (ts.isNamespaceImport(declaration) && ts.isTypeOnlyImportDeclaration(declaration)) return TYPE_ONLY_MATCH
+  return RUNTIME
 }
 
 /** Whether one direct export declaration of `name` exposes it only as a type. */

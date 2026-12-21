@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os'
 import {join, resolve} from 'node:path'
 import {startHarness, type Harness} from './harness.js'
 import {showAs} from './toolbar.js'
+import {spawn as spawnHog, type ChildProcess} from 'node:child_process'
 
 interface Fixtures {
   url: string
@@ -99,56 +100,86 @@ async function checks(page: Page) {
   return list
 }
 
-import {spawn as spawnHog, type ChildProcess} from 'node:child_process'
+const probeScript = () => {
+  const w = window as unknown as {__probe: unknown[]}
+  const log: unknown[] = (w.__probe = [])
+  const now = () => Math.round(performance.timeOrigin + performance.now())
+  const where = location.pathname.includes('/renderers/') ? 'R' : 'H'
+  const push = (...entry: unknown[]) => log.push([now(), where, ...entry])
+  addEventListener(
+    'message',
+    e => {
+      const d = e.data as {type?: string; progress?: number; generation?: number} | null
+      if (d && typeof d === 'object' && 'type' in d && d.type !== 'hover') push('msg', d.type, d.generation ?? '', d.progress ?? '')
+    },
+    true,
+  )
+  let frames = 0
+  const raf = () => {
+    frames++
+    requestAnimationFrame(raf)
+  }
+  requestAnimationFrame(raf)
+  setInterval(() => {
+    push('tick', frames)
+    frames = 0
+  }, 1000)
+  if (where === 'H') {
+    new MutationObserver(() => {
+      const s = globalThis.document.querySelector('.ph')?.getAttribute('data-renderer-status')
+      const r = globalThis.document.querySelector('iframe.ph-frame')?.getAttribute('data-revealed')
+      const key = `${s}/${r}`
+      if ((w as unknown as {k?: string}).k !== key) {
+        ;(w as unknown as {k?: string}).k = key
+        push('status', key)
+      }
+    }).observe(globalThis.document, {subtree: true, attributes: true, attributeFilter: ['data-renderer-status', 'data-revealed']})
+  }
+}
+
 function hogs(count: number): ChildProcess[] {
   return Array.from({length: count}, () => spawnHog(process.execPath, ['-e', 'for(;;){}'], {stdio: 'ignore'}))
 }
-for (let i = 0; i < 30; i++) {
-  test(`main order loaded ${i}`, async ({page, fixtures, browserName}, info) => {
+
+for (let i = 0; i < 64; i++) {
+  test(`instrumented main order ${i}`, async ({page, fixtures, browserName}, info) => {
     test.skip(browserName !== 'webkit' || !info.project.name.includes('mobile'))
     test.setTimeout(240_000)
     const running = hogs(3)
-    const start = Date.now()
-    const marks: string[] = []
-    const mark = (name: string) => marks.push(`${name}=${Date.now() - start}`)
     try {
+      await page.addInitScript(probeScript)
+      const start = Date.now()
       await page.goto(at(fixtures, 'cases/platform'))
       await expect(page.locator('[data-fixtures-workbench]')).toHaveAttribute('data-mode', 'fixtures')
-      mark('workbench')
       await sidebar(page)
       const list = page.getByRole('navigation', {name: 'Scenarios'})
       await expect(list.getByRole('region', {name: 'Fixture tests'}).getByRole('button')).toHaveCount(3)
-      mark('window')
-      await expect(page.locator('.ph[data-mode="comparison"][data-renderer-status="ready"]')).toBeVisible()
-      mark('ready')
-      await expect(page.locator('.pi-statusbar')).toContainText('cases/platform')
+      const opened = Date.now()
+      await expect(page.locator('.ph[data-mode="comparison"][data-renderer-status="ready"]')).toBeVisible({timeout: 40_000})
+      const done = Date.now()
+      const logs: unknown[] = []
+      for (const frame of page.frames()) {
+        logs.push(...((await frame.evaluate(() => (window as unknown as {__probe: unknown[]}).__probe).catch(() => [])) ?? []))
+        const kit = ((await frame.evaluate(() => (globalThis as {__kitlog?: unknown[]}).__kitlog ?? []).catch(() => [])) ??
+          []) as unknown[][]
+        logs.push(...kit.map(([t, ...rest]) => [t, 'K', ...rest]))
+      }
+      const entries = (logs as [number, ...unknown[]][]).sort((a, b) => a[0] - b[0])
+      const acked = entries.some(e => e[1] === 'H' && e[2] === 'msg' && e[3] === 'rendered')
+      const drawn = entries.find(e => e[1] === 'H' && e[2] === 'msg' && e[3] === 'drawn')?.[0]
+      const revealed = entries.find(e => e[1] === 'H' && e[2] === 'status' && String(e[3]).endsWith('/true'))?.[0]
+      const anomalous =
+        process.env.PROBE_ALL === '1' ||
+        !acked ||
+        done - opened > 8000 ||
+        (drawn !== undefined && revealed !== undefined && revealed - drawn > 3000)
+      console.log(
+        `SUMMARY ${i} window=${done - opened} total=${done - start} acked=${acked} drawnToReveal=${drawn && revealed ? revealed - drawn : 'n/a'} anomalous=${anomalous}`,
+      )
+      if (anomalous)
+        console.log(`DETAIL ${i}\n` + entries.map(e => [e[0] - start, ...e.slice(1)].join(' ')).join('\n') + `\nENDDETAIL ${i}`)
     } finally {
       for (const hog of running) hog.kill()
-      console.log(`TIMING main ${i} ${marks.join(' ')}`)
-    }
-  })
-  test(`fixed order loaded ${i}`, async ({page, fixtures, browserName}, info) => {
-    test.skip(browserName !== 'webkit' || !info.project.name.includes('mobile'))
-    test.setTimeout(240_000)
-    const running = hogs(3)
-    const start = Date.now()
-    const marks: string[] = []
-    const mark = (name: string) => marks.push(`${name}=${Date.now() - start}`)
-    try {
-      await page.goto(at(fixtures, 'cases/platform'))
-      await expect(page.locator('[data-fixtures-workbench]')).toHaveAttribute('data-mode', 'fixtures')
-      mark('window')
-      const firstPaint = {timeout: 30_000}
-      await expect(page.locator('.ph[data-mode="comparison"][data-renderer-status="ready"]')).toBeVisible(firstPaint)
-      mark('ready')
-      await sidebar(page)
-      const list = page.getByRole('navigation', {name: 'Scenarios'})
-      await expect(list.getByRole('region', {name: 'Fixture tests'}).getByRole('button')).toHaveCount(3)
-      await expect(page.locator('.pi-statusbar')).toContainText('cases/platform')
-      mark('done')
-    } finally {
-      for (const hog of running) hog.kill()
-      console.log(`TIMING fixed ${i} ${marks.join(' ')}`)
     }
   })
 }

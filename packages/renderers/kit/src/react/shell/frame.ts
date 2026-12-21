@@ -5,7 +5,7 @@ import {contentHeightCap, type CoverRect} from '../../fit.js'
 
 const noop = () => undefined
 
-export const PaintGate = createContext<() => () => void>(() => noop)
+export const PaintGate = createContext<(label?: string) => () => void>(() => noop)
 export interface FrameFillControl {
   /** Starts filling the frame; the returned function stops. */
   start: () => () => void
@@ -217,7 +217,7 @@ export function useContentWidth(px: number | undefined): void {
  */
 export function usePaintGate(ready: boolean): void {
   const hold = use(PaintGate)
-  useEffect(() => (ready ? undefined : hold()), [ready, hold])
+  useEffect(() => (ready ? undefined : hold('gate')), [ready, hold])
 }
 
 /**
@@ -226,6 +226,6 @@ export function usePaintGate(ready: boolean): void {
  * measurement re-renders only later: call it to hold, and the function it
  * returns to release. Outside a kit renderer it holds nothing.
  */
-export function usePaintHold(): () => () => void {
+export function usePaintHold(): (label?: string) => () => void {
   return use(PaintGate)
 }

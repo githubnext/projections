@@ -12,6 +12,7 @@ import {
 import {type RendererClient, afterPaint} from '@githubnext/projections-renderer-sdk/client'
 import type {FrameFillControl} from './frame.js'
 import {aspectPrecision} from '../../constants/react.js'
+import {kitLog} from '../probe-log.js'
 
 /**
  * The renderer's controls: the static ones from its mount options until it declares others (see
@@ -68,22 +69,26 @@ export function usePaintAcknowledgement(
   init: InitPayload | undefined,
   hostProgress: {progress: number},
   holdingRef: RefObject<() => boolean>,
-): () => () => void {
+): (label?: string) => () => void {
   const holds = useRef(0)
   const [released, setReleased] = useState(0)
-  const hold = useCallback(() => {
+  const hold = useCallback((label = '?') => {
     holds.current++
+    kitLog('hold', label, holds.current)
     let held = true
     return () => {
       if (!held) return
       held = false
       holds.current--
+      kitLog('release', label, holds.current)
       setReleased(count => count + 1)
     }
   }, [])
   useEffect(() => {
+    kitLog('ack-effect', Boolean(client), Boolean(init), holds.current)
     if (!client || !init || holds.current) return undefined
     return afterPaint(() => {
+      kitLog('ack-fire', holds.current)
       if (!holds.current) client.rendered(hostProgress.progress, init)
     })
   }, [client, init, hostProgress, released])

@@ -1,5 +1,5 @@
 // The graph canvas: lays out each comparison step, then draws the transition.
-import {use, useEffect, useMemo, useState} from 'react'
+import {use, useEffect, useMemo, useRef, useState} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {statusParts} from '../../emphasis.js'
@@ -8,6 +8,7 @@ import type {GraphTransition} from '../../graph-transition.js'
 import {cardWidthRange, entityKindLine} from '../../card-text.js'
 import {graphCardWidth} from '../../card-width.js'
 import {hasIcon} from '../../card-icons.js'
+import {kitLog} from '../probe-log.js'
 import {usePaintGate} from '../shell/frame.js'
 import {diffCardText} from '../../diff-card/text.js'
 import type {DiffCardText} from '../../diff-card/metrics.js'
@@ -288,8 +289,12 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     [model, schedule, orientation, compound, include, junctions, diff, cards, compact, widths, grow, held, relationshipColor],
   )
   const [laid, setLaid] = useState<Laid>()
+  const previousInputs = useRef<unknown[]>(undefined)
   useEffect(() => {
     let current = true
+    const was = previousInputs.current
+    previousInputs.current = inputs
+    kitLog('layout-start', was ? inputs.flatMap((value, index) => (value === was[index] ? [] : [index])).join(',') : 'first')
     const heights = new Map([...(cards ?? [])].map(([id, card]) => [id, card.height + (grow?.get(id) ?? 0)]))
     createGraphTransition(model, schedule, {
       orientation,
@@ -305,6 +310,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
       ...(relationshipColor ? {drawn: relationshipColor} : {}),
     }).then(
       transition => {
+        kitLog('layout-done', current)
         if (current) setLaid({inputs, source, cap, transition})
       },
       (error: unknown) => {
@@ -334,6 +340,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     relationshipColor,
   ])
   const ready = laid?.inputs === inputs
+  useEffect(() => kitLog('gate-ready', ready), [ready])
   usePaintGate(ready)
   if (ready && laid.error) throw laid.error
   // While a new step order, or a new view of the same document, is laid out, the current layout stays rather than

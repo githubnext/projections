@@ -64,7 +64,7 @@ export function useFitScale(
       const previous = latest.current
       if (previous?.width === width && previous.height === height && previous.chrome === chrome && previous.beside === beside) return
       // A resize observed outside React renders later: the frame painted until then is drawn at the old scale.
-      held.current ??= hold()
+      held.current ??= hold('fit')
       latest.current = {width, height, chrome, beside}
       setMeasured(latest.current)
     }
@@ -151,14 +151,14 @@ function chromeAround(stage: HTMLElement, fill: HTMLElement): number {
  * the paint is of the frame at its old height, with the view placed for that, and a host that measures once the paint
  * is acknowledged (a check, a screenshot) sees it so.
  */
-function useArrivedHeight(stage: RefObject<HTMLElement | null>, height: number | undefined, hold: () => () => void): void {
+function useArrivedHeight(stage: RefObject<HTMLElement | null>, height: number | undefined, hold: (label?: string) => () => void): void {
   useLayoutEffect(() => {
     const view = stage.current?.ownerDocument.documentElement
     if (height === undefined || !view) return undefined
     const target = Math.min(rendererLimits.maxHeight, Math.max(rendererLimits.minHeight, Math.ceil(height)))
     const arrived = () => Math.abs(view.clientHeight - target) <= 1
     if (arrived()) return undefined
-    const release = hold()
+    const release = hold('arrive')
     const observer = new ResizeObserver(() => {
       if (arrived()) done()
     })

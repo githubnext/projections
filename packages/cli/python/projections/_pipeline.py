@@ -7,6 +7,7 @@ from __future__ import annotations
 import copy
 import json
 import re
+import weakref
 from collections import namedtuple
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -240,14 +241,15 @@ class StageFailedError(Exception):
 
 
 # The errors pipelines raised for stages that failed, each with its words: an error raised another way, whatever it
-# says, never reaches a summary as a stage's. Kept with the error, which an exception can't be weakly referenced to.
-_raised: dict[int, tuple[BaseException, str]] = {}
+# says, never reaches a summary as a stage's. Held weakly, so a handled failure and what it holds are freed.
+_raised: weakref.WeakKeyDictionary[StageFailedError, str] = weakref.WeakKeyDictionary()
 
 
 def _stage_words(error: object) -> str | None:
     """The words a pipeline raised `error` with, for a stage that failed; `None` for any other value."""
-    found = _raised.get(id(error))
-    return found[1] if found is not None and found[0] is error else None
+    if not isinstance(error, StageFailedError) or type(error).__hash__ is not object.__hash__:
+        return None
+    return _raised.get(error)
 
 
 class Pipeline(Generic[Analysis, Step]):
@@ -304,6 +306,6 @@ class Pipeline(Generic[Analysis, Step]):
                 stage.run(context)
             except Exception as error:
                 failure = StageFailedError(stage.name)
-                _raised[id(failure)] = (failure, str(failure))
+                _raised[failure] = str(failure)
                 raise failure from error
         context.finish()

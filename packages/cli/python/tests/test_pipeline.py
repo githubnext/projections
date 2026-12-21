@@ -2,12 +2,14 @@
 packages/cli/python/tests. The conformance suite holds the pipeline's composition, the preservation harness and a stage's
 failure summary to the other SDKs' (npm run tools -- test sdk-conformance)."""
 
+import gc
 import json
 import os
 import shutil
 import sys
 import tempfile
 import unittest
+import weakref
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -73,6 +75,11 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(summary(raised.exception), 'Stage "shop/fetch" failed with KeyError')
         # An error that only says the words is no stage's failure.
         self.assertEqual(summary(StageFailedError("shop/fetch")), "The extractor failed with StageFailedError")
+        # A handled failure is freed, with all it holds.
+        failure = weakref.ref(raised.exception)
+        del raised
+        gc.collect()
+        self.assertIsNone(failure())
 
 
 class GeneratedValuesTest(unittest.TestCase):

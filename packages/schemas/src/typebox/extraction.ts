@@ -1,6 +1,7 @@
 import Type from 'typebox'
 import {
   domainSchemas,
+  labelFormats,
   maxEntities,
   maxMissingInputs,
   maxPathLength,
@@ -93,6 +94,49 @@ const annotations = {
 }
 const itemId = annotated(Text, {description: 'Identifies the item across revisions; entities and relationships share one set of IDs.'})
 
+/**
+ * What a label or a part of one is, `code` or `text` (see `labelFormats`); the extraction schema's `$defs/labelFormat`.
+ * "Format", not "font": the extraction says what the label is, and renderers choose how to set it.
+ */
+export const LabelFormatSchema = define(
+  document,
+  'labelFormat',
+  Type.Enum([...labelFormats], {
+    description:
+      '`code`: an identifier, a path, a route, a package ID, set in the code font. `text`: words people wrote (a display name, a task name, a schedule), set in the UI font.',
+  }),
+)
+/** One run of a label in one format; the extraction schema's `$defs/labelPart`. */
+export const LabelPartSchema = define(
+  document,
+  'labelPart',
+  Closed(
+    {
+      text: Type.String({minLength: 1, description: "The run's text; never empty."}),
+      format: annotated(LabelFormatSchema, {description: 'What the run is.'}),
+    },
+    {description: 'One run of a label, in one format.'},
+  ),
+)
+
+// A label's format is presentation: it never changes the item's content, so a comparison doesn't count a change of
+// format alone. The engine checks what JSON Schema can't: that the parts join to the label.
+const labelFormatting = {
+  labelFormat: Type.Optional(
+    annotated(LabelFormatSchema, {
+      description:
+        "What the whole label is, `code` or `text`. Absent: the default the item's kind has in a vocabulary the extraction declares, else `code`.",
+    }),
+  ),
+  labelParts: Type.Optional(
+    Type.Array(LabelPartSchema, {
+      minItems: 1,
+      description:
+        'The label as runs of code and text, in order, for a label that mixes them, such as a route `GET /users` (text, then code). Their texts joined must equal `label`. Takes precedence over `labelFormat`.',
+    }),
+  ),
+}
+
 // The engine requires entity labels and allows empty ones; relationship labels are optional.
 /** The JSON Schema of an `Entity`, the extraction schema's `$defs/entity`. */
 export const EntitySchema = define(
@@ -105,12 +149,13 @@ export const EntitySchema = define(
         description: 'What the entity is, such as `package`, `service` or `flag`; renderers and comparators key on it.',
       }),
       label: Type.String({description: "The entity's name as people read it."}),
+      ...labelFormatting,
       ...annotations,
     },
     {description: 'One thing an extraction describes.'},
   ),
 )
-/** The JSON Schema of a `Relationship`, the extraction schema's `$defs/relationship`. */
+/** The JSON Schema of a `Relationship`, the extraction schema's `$defs/relationship`: `labelParts` only with a `label`. */
 export const RelationshipSchema = define(
   document,
   'relationship',
@@ -121,9 +166,10 @@ export const RelationshipSchema = define(
       from: annotated(Text, {description: 'The ID of the entity the link starts at.'}),
       to: annotated(Text, {description: 'The ID of the entity the link ends at.'}),
       label: Type.Optional(Type.String({description: "The link's name as people read it, if it has one."})),
+      ...labelFormatting,
       ...annotations,
     },
-    {description: 'A directed link between two entities, by their IDs.'},
+    {description: 'A directed link between two entities, by their IDs.', dependentRequired: {labelParts: ['label']}},
   ),
 )
 

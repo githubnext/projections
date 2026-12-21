@@ -36,7 +36,8 @@ internal static class ToolRunner
     /// Runs <paramref name="tool" /> with <paramref name="arguments" /> in <paramref name="workingDirectory" /> with
     /// exactly <paramref name="environment" />, writing <paramref name="stdin" /> (UTF-8) to it. Stdout is bounded to
     /// <paramref name="limit" /> bytes (at most <see cref="Contract.MaxStdout" />): a tool that writes more fails, saying
-    /// how much it wrote, counted up to <see cref="Contract.MaxStdout" />. Only the last <see cref="Contract.MaxStderr" />
+    /// how much it wrote, counted up to <see cref="Contract.MaxStdout" />, and that its command's own limit was
+    /// <paramref name="limit" /> when <paramref name="extractionLimit" /> is set. Only the last <see cref="Contract.MaxStderr" />
     /// bytes of stderr are kept.
     /// </summary>
     internal static ToolOutput Run(
@@ -45,7 +46,8 @@ internal static class ToolRunner
         string workingDirectory,
         ReadOnlyMemory<byte> stdin,
         IReadOnlyDictionary<string, string> environment,
-        int limit)
+        int limit,
+        int? extractionLimit = null)
     {
         limit = Math.Clamp(limit, 0, Contract.MaxStdout);
         if (tool.Length == 0 || tool.Contains('\0', StringComparison.Ordinal) || arguments.Any(argument => argument.Contains('\0', StringComparison.Ordinal)))
@@ -53,7 +55,9 @@ internal static class ToolRunner
             throw new ArgumentException("Extractor command must be a nonempty argv without NULs", nameof(tool));
         }
 
-        var start = new ProcessStartInfo(tool)
+        // A name without a path is the tool's own PATH's to find, as every SDK finds it, never this process's.
+        var program = ToolPath.Resolved(tool, environment) ?? throw new ToolNotStartedException($"Could not start {tool}", tool, null);
+        var start = new ProcessStartInfo(program)
         {
             UseShellExecute = false,
             WorkingDirectory = workingDirectory,
@@ -88,7 +92,7 @@ internal static class ToolRunner
         writer.GetAwaiter().GetResult();
         if (written > limit)
         {
-            throw new ToolOutputTooLargeException(tool, limit, written <= Contract.MaxStdout ? written : null);
+            throw new ToolOutputTooLargeException(tool, limit, written <= Contract.MaxStdout ? written : null, extractionLimit);
         }
 
         if (process.ExitCode != 0)
@@ -110,8 +114,10 @@ internal static class ToolRunner
     }
 
     /// <summary>
-    /// The last <paramref name="maximum" /> UTF-8 bytes of <paramref name="text" />, from the start of a line where one
-    /// begins within them, after <see cref="Omitted" /> when anything was left out. A character is never cut.
+    /// The last <paramref name="maximum" /> UTF-8 bytes of <paramref name="text" />, from the start of a line, after
+    /// <see cref="Omitted" /> when anything was left out: a line the cut falls inside is left out whole, since its end
+    /// alone can hold what its start would have marked, such as a URL's password without its <c>://</c>, so a failure's
+    /// message, which can be its summary, shows no part of one the runner can't recognise. A character is never cut.
     /// </summary>
     internal static string End(string text, int maximum)
     {
@@ -128,10 +134,10 @@ internal static class ToolRunner
         }
 
         var kept = bytes.AsSpan(start);
-        var newline = kept.IndexOf((byte)'\n');
-        if (bytes[start - 1] != (byte)'\n' && newline >= 0 && newline + 1 < kept.Length)
+        if (bytes[start - 1] != (byte)'\n')
         {
-            kept = kept[(newline + 1)..];
+            var newline = kept.IndexOf((byte)'\n');
+            kept = newline < 0 ? [] : kept[(newline + 1)..];
         }
 
         return Omitted + Encoding.UTF8.GetString(kept);

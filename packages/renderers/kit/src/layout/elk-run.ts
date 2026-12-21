@@ -16,8 +16,8 @@ let engine: ReturnType<typeof createLayoutEngine> | undefined
 const boundaryPadding = '[top=52,left=24,bottom=24,right=24]'
 
 /**
- * How a layer's cards line up: on the left of a left-to-right layer, else at the top, except under boundaries, whose
- * hierarchical layering keeps its own.
+ * How a layer's cards line up: on the left of a left-to-right layer, else at the top. Under boundaries the option
+ * reshapes ELK's hierarchical layout instead, so there `alignRowTops` brings each layer's cards to its top afterwards.
  */
 function layerAlignment(direction: string, grouped: boolean): LayoutOptions {
   if (direction === 'RIGHT') return {'elk.alignment': 'LEFT'}
@@ -40,7 +40,7 @@ export type ElkRun = (
 
 /** ELK runs over `input` with layers `gap` apart. */
 export function elkRun(input: ElkInput, gap: number): ElkRun {
-  const {nodes, direction, layering, groups, member, laid, elkId, byElk, stages} = input
+  const {nodes, direction, layering, groups, member, laid, elkId, byElk, stages, hintSizes} = input
   const loopRoom = loopRooms(input)
   return async (order, ports, alignment = 'BALANCED', ordering = false, wraps = new Map()) => {
     const settings = {
@@ -57,7 +57,8 @@ export function elkRun(input: ElkInput, gap: number): ElkRun {
       return point ? {'elk.position': `(${point.x},${point.y})`} : {}
     }
     // ELK ignores interactive layering inside compound graphs: pin cards to the hinted layers and order instead.
-    const pinned = groups.size && order.size ? hintedPlaces(nodes, groups, member, order, direction) : new Map<string, LayoutOptions>()
+    const pinned =
+      groups.size && order.size ? hintedPlaces(nodes, groups, member, order, direction, hintSizes) : new Map<string, LayoutOptions>()
     const elkNodes = new Map<string, ElkNode>(
       laid.map(node => {
         const id = elkId.get(node.id)!
@@ -89,7 +90,7 @@ export function elkRun(input: ElkInput, gap: number): ElkRun {
             ...(order.has(node.id) && !groups.size ? {x: order.get(node.id)!.x - width / 2, y: order.get(node.id)!.y - height / 2} : {}),
             layoutOptions: {
               // Cards in a layer line up on the side their relationships enter, the layer's left or top, so every layer has
-              // one baseline. (ELK's hierarchical layering of boundaries, whose cards share one height, keeps its own.)
+              // one baseline. (Under boundaries, `alignRowTops` does it once ELK has placed them.)
               ...layerAlignment(direction, groups.size > 0),
               ...(ports ? {'elk.portConstraints': 'FIXED_POS'} : {}),
               ...hint(node.id),

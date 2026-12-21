@@ -72,8 +72,8 @@ description and its estimated tokens, with every change inline.
 ## Extending
 
 The built-in is composable: it is the default composition of the public
-[`mcp`](../mcp/README.md) library's stages, `extract(cx, defaults())`. A team
-adds its conventions as stages of its own in a small custom extractor, without
+[`mcp`](../mcp/README.md) library's stages, `extract(cx, defaults)`. A team adds
+its conventions as stages of its own in a small custom extractor, without
 forking it: leaving out what its client doesn't offer a model, or adding what
 each declaration shows. See the library's
 [Extending](../mcp/README.md#extending) section for a complete example, and

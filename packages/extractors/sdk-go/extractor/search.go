@@ -63,10 +63,12 @@ func failureIn(err error) *Failed {
 	return nil
 }
 
-// isProgram is whether err is a program's failure as os/exec reports it: one that exited ([exec.ExitError]) or never
-// started ([exec.Error]).
+// isProgram is whether err is a program's failure: a tool [Request.Run] ran ([ToolError]), or one os/exec reports, that
+// exited ([exec.ExitError]) or never started ([exec.Error]).
 func isProgram(err error) bool {
 	switch program := err.(type) {
+	case *ToolError:
+		return program != nil
 	case *exec.ExitError:
 		return program != nil
 	case *exec.Error:

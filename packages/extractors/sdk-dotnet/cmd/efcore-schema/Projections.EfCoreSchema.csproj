@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The efcore-schema built-in's program: EfCoreSchema.Defaults as an extractor process. It ships prebuilt and
+  <!-- The efcore-schema built-in's program: EfCoreSchema.Defaults() as an extractor process. It ships prebuilt and
        framework-dependent with the CLI, beside the .NET helper, and the efcore-schema crate runs it with the
        repository's own dotnet (packages/extractors/dotnet-support/scripts/publish.mjs publishes it). -->
   <PropertyGroup>

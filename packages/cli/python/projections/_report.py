@@ -11,8 +11,10 @@ import threading
 from collections.abc import Mapping
 
 from ._contract import MAX_WARNINGS, PROTOCOL_VERSION
-from ._failed_tools import _next, _stored, _tool_failure
+from ._failed_tools import _next, _stored, _tool_failure, _tool_purpose
 from ._messages import _described, _quoted, _say
+from ._own_words import _WHITE_SPACE, _own_words, _without_tool
+from ._tools import ToolError
 
 _warnings = []
 
@@ -106,13 +108,6 @@ _MAX_CAUSES = 16
 _MAX_TYPE_CHARS = 128
 # The most characters a summary of an uncaught exception keeps, as the Rust SDK's: a reason is one line someone reads.
 _MAX_SUMMARY_CHARS = 1000
-# Unicode's White_Space characters, where a summary may be cut: what ends a URL in running text for the runner's
-# credential redaction (Rust's `char::is_whitespace`). `str.isspace` also takes the information separators U+001C to
-# U+001F, which can be inside a URL's password.
-_WHITE_SPACE = frozenset(
-    "\t\n\v\f\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
-    "\u2028\u2029\u202f\u205f\u3000"
-)
 # Whether stdout holds its one document, the extraction `result()` wrote or a failure report: a failure after it is the
 # log's alone.
 _extracted = []
@@ -170,10 +165,15 @@ def _failure_summary(error):
         visited.add(id(at))
         said = _tool_failure(at)
         if said:
+            # The purpose a tool's run was given leads either way.
             if _SUMMARIES[0] != "messages":
-                return _bounded(said)
-            # With messages shared, a failed subprocess follows the words around it, its own message never.
-            return _bounded(": ".join([*_own_words(messages, _message_of(at)), said]))
+                return _led(_tool_purpose(at), said)
+            # With messages shared, a failed subprocess follows the words around it, its own message never: nor does a
+            # message holding the whole message of a tool the SDK's runner ran, which ends with what the tool wrote.
+            whole = _message_of(at) if issubclass(type(at), ToolError) else ""
+            own = [_without_tool(message, whole) for message in _own_words(messages, _message_of(at))]
+            own = [message for message in own if message]
+            return _led(_tool_purpose(at), ": ".join([*own, said]))
         # An exception's text is asked for only when it may be shared: a `__str__` can write or wait.
         message = _message_of(at) if _SUMMARIES[0] == "messages" else ""
         if message and message not in messages:
@@ -190,20 +190,9 @@ def _failure_summary(error):
     return f"{failed} with {kind}" if kind else failed
 
 
-def _own_words(messages, last=""):
-    """`messages`, outermost first, each without the next's when it repeats it whole or after `: ` (the chain says it
-    next: `raise X(str(error)) from error`), the last without `last`'s; those left with nothing are left out. `last`
-    itself never is one of them."""
-    own = []
-    for index, message in enumerate(messages):
-        said = messages[index + 1] if index + 1 < len(messages) else last
-        if said and message == said:
-            message = ""
-        elif said and message.endswith(f": {said}"):
-            message = message[: -len(f": {said}")].rstrip()
-        if message:
-            own.append(message)
-    return own
+def _led(purpose, summary):
+    """`summary` led by `purpose`, the author's words for what the extractor was doing, when there is one; bounded."""
+    return _bounded(f"{purpose} failed: {summary}" if purpose else summary)
 
 
 def _bounded(text):

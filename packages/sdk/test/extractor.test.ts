@@ -129,6 +129,16 @@ test('an extraction explains what is wrong with its items', () => {
     [() => void Reflect.apply(extraction, undefined, [{protocolVersion: 1}]), /no field "protocolVersion"/u],
   ]
   for (const [call, message] of cases) assert.throws(call, message)
+  // A duplicate ID names both items, so a reader can find the two declarations: by label, or a relationship's
+  // endpoints, and where their first evidence is.
+  const located = {...entity, evidence: [{kind: 'source', source: 'src/a.ts', location: {line: 3}}]}
+  // Malformed evidence is the runner's to report: with unique IDs, nothing here reads it.
+  for (const evidence of [{}, [null], [{kind: 'source', source: 'a.ts', location: 3}]]) {
+    assert.doesNotThrow(() => Reflect.apply(extraction, undefined, [{entities: [{...entity, evidence}]}]))
+  }
+  assert.throws(() => extraction({entities: [located], relationships: [{id: 'a', kind: 'k', from: 'a', to: 'a'}]}), {
+    message: 'Two items have the id "a": "A" (src/a.ts:3) and "a" \u2192 "a"; entities and relationships share one set of IDs',
+  })
 })
 
 // A module specifier: a file URL, which a Windows path (D:\...) is not.
@@ -171,9 +181,9 @@ test("'messages' summaries share the error's messages, a failed child process st
     thrown = error
   }
   assert.equal(failureSummary(new Error('Cannot fetch', {cause: thrown}), 'messages'), 'Cannot fetch: A command exited with exit code 3')
-  // A signal Node doesn't know is no signal's name.
+  // A signal Node doesn't know is no signal's name: the process was stopped by a signal it can't say.
   const invented = Object.assign(new Error('Command failed'), {output: [null, '', ''], pid: 1, status: null, signal: 'SIGS3CR3T'})
-  assert.equal(failureSummary(invented), 'A command failed')
+  assert.equal(failureSummary(invented), 'A command was stopped by a signal')
 })
 
 test('every copy of the SDK knows stdout holds its one document', async () => {

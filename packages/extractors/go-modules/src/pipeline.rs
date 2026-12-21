@@ -1,11 +1,11 @@
-//! Stages: the steps that turn a revision's `go.mod` into the extraction. [`defaults`] is the `go-dependencies`
-//! built-in; an extension is the defaults with stages of its own put before or after a named
+//! Stages: the steps that turn a revision's `go.mod` into the extraction, a factory for each. [`defaults`] is the
+//! `go-dependencies` built-in; an extension is the defaults with stages of its own put before or after a named
 //! one, or one replaced.
 
-use crate::Modules;
+use crate::{Modules, Options};
 use projections_extractor_sdk::pipeline;
 
-/// Reads `inputs.module`'s `go.mod` ([`Modules::gomod`]).
+/// Reads the module's `go.mod` ([`Modules::gomod`]).
 pub const STAGE_MANIFEST: &str = "go-dependencies/manifest";
 /// Lists each module the `go.mod` requires once, with the replacement that applies to it ([`Modules::requirements`]).
 pub const STAGE_REQUIREMENTS: &str = "go-dependencies/requirements";
@@ -25,11 +25,22 @@ pub type Stage = pipeline::Stage<ModulesFamily>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<ModulesFamily>;
 
-/// The `go-dependencies` built-in: its stages, in order.
-pub fn defaults() -> Pipeline {
-    Pipeline::from(vec![
-        Stage::new(STAGE_MANIFEST, |modules| modules.read_manifest()),
-        Stage::new(STAGE_REQUIREMENTS, |modules| modules.list_requirements()),
-        Stage::new(STAGE_GRAPH, |modules| modules.draw()),
-    ])
+/// The manifest stage ([`STAGE_MANIFEST`]): reads the `go.mod` of the module in `directory` ([`Options::module`]).
+pub fn manifest(directory: String) -> Stage {
+    Stage::new(STAGE_MANIFEST, move |modules| modules.read_manifest(&directory))
+}
+
+/// The requirements stage ([`STAGE_REQUIREMENTS`]): each module the `go.mod` requires, once.
+pub fn requirements() -> Stage {
+    Stage::new(STAGE_REQUIREMENTS, |modules| modules.list_requirements())
+}
+
+/// The graph stage ([`STAGE_GRAPH`]): the module and each module it requires.
+pub fn graph() -> Stage {
+    Stage::new(STAGE_GRAPH, |modules| modules.draw())
+}
+
+/// The `go-dependencies` built-in: its stages, in order, the manifest stage given [`Options::module`].
+pub fn defaults(options: &Options) -> Pipeline {
+    Pipeline::from(vec![manifest(options.module.clone()), requirements(), graph()])
 }

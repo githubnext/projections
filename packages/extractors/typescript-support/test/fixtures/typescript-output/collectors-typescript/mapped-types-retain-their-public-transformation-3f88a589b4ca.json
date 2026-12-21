@@ -26,7 +26,13 @@
                       "text": "{ [K in keyof T]?: T[K] | undefined; }"
                     }
                   ]
-                }
+                },
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
               }
             },
             "evidence": [
@@ -79,7 +85,13 @@
                       "text": "{ readonly [K in keyof T]: T[K]; }"
                     }
                   ]
-                }
+                },
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
               }
             },
             "evidence": [

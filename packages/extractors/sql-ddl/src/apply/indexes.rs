@@ -2,20 +2,32 @@
 
 use super::Applier;
 use crate::dialect::Dialect;
+use crate::names::{qualify, quoted, split, unquoted};
 use crate::schema::{Constraint, same};
-use crate::values::object;
 use serde_json::json;
 use sqlparser::ast::{AlterIndexOperation, CreateIndex, IndexType, ObjectName};
 use sqlparser::keywords::Keyword;
 
 impl<'x, 's, 'a> Applier<'x, 's, 'a> {
+    /// `CREATE INDEX`: an index of its table, in its table's schema, but in Oracle, where it's its owner's.
     pub(super) fn create_index(&mut self, index: &CreateIndex) -> bool {
-        let table = object(&index.table_name);
+        let written = index.name.as_ref().map(|name| self.name(name));
+        let (schema, local) = written.as_deref().map_or((None, None), |name| {
+            let (schema, local) = split(name);
+            (schema, Some(unquoted(local).into_owned()))
+        });
+        let oracle = self.dialect == Dialect::Oracle;
+        // Oracle's index is named as written, with its owner when the statement names one: `s1.ix` and `s2.ix` are two.
+        let name = if oracle { written.clone() } else { local.clone() };
+        let mut table = self.name(&index.table_name);
+        // SQLite qualifies the index, not its table: `CREATE INDEX aux.ix ON t (c)` is on `aux.t`.
+        if self.dialect == Dialect::Sqlite && split(&table).0.is_none() {
+            table = qualify(schema, &table);
+        }
         if self.excluded(&table) {
             return true;
         }
         let tokens = self.tokens();
-        let name = index.name.as_ref().map(object);
         let on = tokens.find_keyword(0, tokens.len(), Keyword::ON).unwrap_or(0);
         let open = tokens.open(on, tokens.len());
         let (columns, mut data) = self.index_columns(&index.columns, open);
@@ -43,19 +55,23 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         let Some(table) = self.schema.table(&table).map(|t| t.name.clone()) else {
             return false;
         };
-        // MySQL and SQL Server name indexes per table; the others per schema.
+        // MySQL and SQL Server name indexes per table; the others per schema: Oracle's owner's, else the table's.
         let on = matches!(self.dialect, Dialect::Mysql | Dialect::MsSql).then_some(table.as_str());
-        let existing = name.as_ref().and_then(|name| self.index(name, on));
+        let owner = if oracle { schema } else { split(&table).0 };
+        let existing = local.as_ref().and_then(|local| self.index(owner, local, on));
         if existing.is_some() && index.if_not_exists {
             return true;
         }
-        if let Some((at, _)) = existing {
-            let (name, owner) = (name.clone().unwrap_or_default(), self.schema.tables[at].name.clone());
+        if let Some((at, index)) = existing {
+            // The existing one by the name it has, which in Oracle may be without its owner.
+            let existing = &self.schema.tables[at];
+            let (owner, stored) = (existing.name.clone(), existing.constraints[index].name.clone().unwrap_or_default());
+            let name = name.clone().unwrap_or_default();
             self.note(
                 line,
                 format!("creates index {name}, which already exists; the new definition replaces it"),
             );
-            self.drop_constraint(&owner, &name, true, line);
+            self.drop_constraint(&owner, &stored, true, line);
         }
         let Some(target) = self.schema.table_mut(&table) else {
             return false;
@@ -68,27 +84,6 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             data,
         });
         true
-    }
-
-    /// The table and position of the index named `name` (`ix`, or `audit.ix` in another schema): on the table `on`
-    /// when given, else on a table of the schema the name is in. An index is any key or constraint but a check; a
-    /// unique or primary key's index has its name.
-    pub(super) fn index(&self, name: &str, on: Option<&str>) -> Option<(usize, usize)> {
-        let (schema, local) = name.rsplit_once('.').unwrap_or(("", name));
-        fn schema_of(table: &str) -> &str {
-            table.rsplit_once('.').map_or("", |(schema, _)| schema)
-        }
-        self.schema.tables.iter().enumerate().find_map(|(at, table)| {
-            let candidate = match on {
-                Some(on) => self.schema.same(&table.name, on),
-                None => schema_of(&table.name) == schema,
-            };
-            let named = |c: &Constraint| c.kind != "check" && c.name.as_deref().is_some_and(|n| table.same(n, local));
-            candidate
-                .then(|| table.constraints.iter().position(named))
-                .flatten()
-                .map(|index| (at, index))
-        })
     }
 
     /// Drops the constraint, index or foreign key of `table` named `name`, a constraint's name being its table's own.
@@ -105,7 +100,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         let mut dropped = self.schema.foreign_keys.len() != before;
         let target = &mut self.schema.tables[at];
         let before = target.constraints.len();
-        let unnamed_key = format!("{}_pkey", owner.rsplit('.').next().unwrap_or(&owner));
+        let unnamed_key = format!("{}_pkey", unquoted(split(&owner).1));
         target.constraints.retain(|c| {
             let primary = c.kind == "primary-key" && c.name.is_none() && name == unnamed_key;
             !named(c.name.as_deref()) && !primary
@@ -165,24 +160,31 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
     /// `ALTER INDEX ... RENAME TO`: the index alone, never a foreign key, which has no index of its own.
     pub(super) fn alter_index(&mut self, name: &ObjectName, operation: &AlterIndexOperation) -> bool {
         let AlterIndexOperation::RenameIndex { index_name } = operation;
-        let to = object(index_name);
-        let to = to.rsplit('.').next().unwrap_or(&to).to_owned();
-        match self.index(&object(name), None) {
-            Some((table, at)) => {
-                self.schema.tables[table].constraints[at].name = Some(to);
-                true
-            }
-            None => false,
-        }
+        let to = self.name(index_name);
+        let to = unquoted(split(&to).1).into_owned();
+        let Some((table, at)) = self.index_named(&self.name(name), None) else {
+            return false;
+        };
+        let constraint = &mut self.schema.tables[table].constraints[at];
+        // An Oracle index is named as written, and one named with its owner stays its owner's.
+        constraint.name = Some(match self.dialect {
+            Dialect::Oracle => qualify(constraint.name.as_deref().and_then(|n| split(n).0), &quoted(&to)),
+            _ => to,
+        });
+        true
     }
 
     /// `DROP INDEX`: the index named `name`, on `table` when MySQL or SQL Server names it, else in its schema.
     pub(super) fn drop_index(&mut self, name: &str, table: Option<&str>, if_exists: bool, line: usize) -> bool {
-        let found = self.index(name, table).map(|(at, _)| self.schema.tables[at].name.clone());
-        let local = name.rsplit('.').next().unwrap_or(name);
-        match found.or_else(|| table.map(str::to_owned)) {
-            Some(table) if self.excluded(&table) => true,
-            Some(table) => self.drop_constraint(&table, local, if_exists, line),
+        // The index's table and the name it has there.
+        let found = self.index_named(name, table).map(|(at, index)| {
+            let table = &self.schema.tables[at];
+            (table.name.clone(), table.constraints[index].name.clone().unwrap_or_default())
+        });
+        let local = || unquoted(split(name).1).into_owned();
+        match found.or_else(|| table.map(|table| (table.to_owned(), local()))) {
+            Some((table, _)) if self.excluded(&table) => true,
+            Some((table, index)) => self.drop_constraint(&table, &index, if_exists, line),
             None => {
                 if !if_exists && !table.is_some_and(|t| self.excluded(t)) {
                     self.note(line, format!("drops index {name}, which doesn't exist"));

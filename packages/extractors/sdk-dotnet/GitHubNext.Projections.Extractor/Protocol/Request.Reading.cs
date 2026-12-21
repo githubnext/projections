@@ -14,8 +14,8 @@ public sealed partial class Request
     /// The request's JSON as it was received, in UTF-8: every field the runner sent, the ones this SDK doesn't model
     /// included, for a tool the extractor runs that reads the request itself, such as the .NET built-ins' helper (give it
     /// as <see cref="ToolCommand.StdinBytes" />). Only a request read with <c>keepReceivedJson: true</c> keeps it
-    /// (<see cref="Extractor.Main(Func{Request, Extraction}, bool)" />, <see cref="ReadStdin" />, <see cref="Read(Stream, bool)" />):
-    /// a request may be hundreds of mebibytes with its upstream extractions.
+    /// (<see cref="Extractor.Main(Func{Request, Extraction}, bool, Summaries)" />, <see cref="ReadStdin" />, <see cref="Read(Stream, bool)" />):
+    /// a request may be large.
     /// </summary>
     /// <exception cref="InvalidOperationException">The request wasn't read keeping it.</exception>
     [JsonIgnore]
@@ -104,10 +104,10 @@ public sealed partial class Request
         && element.ValueKind == JsonValueKind.Number
         && element.GetRawText().Split('e', 'E')[0].All(digit => digit is '0' or '.' or '-');
 
-    /// <summary>All of <paramref name="input"/>, failing past the most a request may hold with its upstream extractions.</summary>
+    /// <summary>All of <paramref name="input"/>, failing past the most a request may hold.</summary>
     private static byte[] Bounded(Stream input)
     {
-        const long most = (long)Contract.MaxRequestBytes + Contract.MaxUpstreamBytes;
+        const long most = Contract.MaxRequestBytes;
         using var buffer = new MemoryStream();
         var chunk = new byte[Limits.ReadChunkBytes];
         int read;
@@ -115,7 +115,7 @@ public sealed partial class Request
         {
             if (buffer.Length + read > most)
             {
-                throw new InvalidDataException($"The extractor request on stdin is over {most} bytes, the most it holds with its upstream extractions");
+                throw new InvalidDataException($"The extractor request on stdin is over {most} bytes, the most it holds");
             }
 
             buffer.Write(chunk, 0, read);

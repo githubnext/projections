@@ -2,7 +2,7 @@
 //! of the built-in's default composition, through the public library alone, without changing the built-in. Its stages
 //! are the example the README's "Extending" section shows.
 
-use projections_extractor_graphql::{Pipeline, STAGE_DIRECTIVES, STAGE_TYPES, Source, Stage, defaults, extract, member_id};
+use projections_extractor_graphql::{Options, Pipeline, STAGE_DIRECTIVES, STAGE_TYPES, Source, Stage, defaults, extract, member_id};
 use serde_json::{Map, Value, json};
 
 /// A schema with an internal field and type, and an owner in a type's description.
@@ -63,7 +63,7 @@ fn conventions() -> Stage {
 
 /// The conventions on top of the built-in.
 fn compose() -> Pipeline {
-    defaults().after(STAGE_DIRECTIVES, [conventions()])
+    defaults(&Options::default()).after(STAGE_DIRECTIVES, [conventions()])
 }
 
 /// The extraction `pipeline` make of the schema: its entities by ID, and its relationships as `from -> to`.
@@ -92,7 +92,7 @@ fn extraction(pipeline: Pipeline) -> (Map<String, Value>, Vec<String>) {
 
 #[test]
 fn a_teams_schema_conventions_compose_on_the_default() {
-    let (built_in, built_in_relationships) = extraction(defaults());
+    let (built_in, built_in_relationships) = extraction(defaults(&Options::default()));
     let (extended, relationships) = extraction(compose());
 
     // The internal field and type are gone, the type's fields and the relationships to them too.
@@ -125,7 +125,7 @@ fn a_teams_schema_conventions_compose_on_the_default() {
 
 #[test]
 fn a_composition_naming_a_stage_it_lacks_fails() {
-    let error = extract(&sources(), defaults().before("fields", [conventions()]))
+    let error = extract(&sources(), defaults(&Options::default()).before("fields", [conventions()]))
         .unwrap_err()
         .to_string();
     assert!(
@@ -150,7 +150,7 @@ fn an_extension_writes_its_own_declarations_as_the_built_in_does() {
         }
         Ok(())
     });
-    let (extended, _) = extraction(defaults().after(STAGE_TYPES, [operations]));
+    let (extended, _) = extraction(defaults(&Options::default()).after(STAGE_TYPES, [operations]));
     assert_eq!(extended["operation:me"]["data"]["signature"], "me: User");
     assert_eq!(
         extended[&member_id("Query", "me")]["data"]["signature"],

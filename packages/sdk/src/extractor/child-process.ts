@@ -1,8 +1,8 @@
 // A failed child process, as a failure's summary says it (failure.ts): how it ended, and nothing it was given or wrote
 // (docs/contracts/extractors.md#failures-and-warnings).
-import {constants} from 'node:os'
 import {A_COMMAND} from './constants.ts'
 import {isError} from './errors.ts'
+import {stoppedBy, toolWords} from './tool-error.ts'
 
 /** What reading a property gives when its getter throws. */
 const UNREADABLE = Symbol('unreadable')
@@ -35,13 +35,17 @@ function errorLike(value: unknown): boolean | typeof UNREADABLE {
 }
 
 /**
- * What a child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: how it ended,
+ * What a tool the SDK's runner ran says when it failed (`ToolError`): which tool and how, in the SDK's words. What a
+ * child process that failed (`execFileSync`, `execSync`, `spawnSync`'s or `execFile`'s error) says: how it ended,
  * in the SDK's own words, never its program, its command line or what it wrote. Its program isn't named: Node's error
  * doesn't say whether a shell ran the command, so its command line can't be told from an argument list, and Projections
  * never parses one (.decisions/0033-no-shell-string-parsing.md). Undefined for any other value, which a summary gives by
  * its type alone.
  */
 export function toolFailure(thrown: unknown): string | undefined {
+  // A tool the SDK's own runner ran is named: the runner was given an argument list.
+  const ran = toolWords(thrown)?.words
+  if (ran !== undefined) return ran
   if (errorLike(thrown) !== true || !isError(thrown)) return undefined
   const [output, pid, status, cmd, spawnargs, code, signal] = ['output', 'pid', 'status', 'cmd', 'spawnargs', 'code', 'signal'].map(key =>
     property(thrown, key),
@@ -52,7 +56,7 @@ export function toolFailure(thrown: unknown): string | undefined {
   if (!synchronous && typeof cmd !== 'string' && argv !== true) return undefined
   const ended = typeof status === 'number' ? status : code
   if (typeof ended === 'number' && Number.isSafeInteger(ended)) return `${A_COMMAND} exited with exit code ${ended}`
-  // Only a signal Node knows: the property could hold anything.
-  if (typeof signal === 'string' && Object.hasOwn(constants.signals, signal)) return `${A_COMMAND} was stopped by ${signal}`
+  // Only a signal Node knows is named: the property could hold anything, and is `''` for one Node can't name.
+  if (typeof signal === 'string') return `${A_COMMAND} was stopped by ${stoppedBy(signal)}`
   return `${A_COMMAND} failed`
 }

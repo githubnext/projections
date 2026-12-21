@@ -2,7 +2,7 @@
 //! built-in's default composition, through the public library alone, without changing the built-in. Its stages are
 //! the example the README's "Extending" section shows.
 
-use projections_extractor_python_api::{Pipeline, STAGE_MODULES, STAGE_PARSE, Stage, defaults, extract};
+use projections_extractor_python_api::{Options, Pipeline, STAGE_MODULES, STAGE_PARSE, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, spawn_bounded, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -63,7 +63,9 @@ fn internal() -> Stage {
 
 /// The conventions on top of the built-in.
 fn compose() -> Pipeline {
-    defaults().after(STAGE_MODULES, [experimental()]).after(STAGE_PARSE, [internal()])
+    defaults(&Options::default())
+        .after(STAGE_MODULES, [experimental()])
+        .after(STAGE_PARSE, [internal()])
 }
 
 fn collect(root: &Path, pipeline: Pipeline) -> anyhow::Result<Value> {
@@ -73,7 +75,7 @@ fn collect(root: &Path, pipeline: Pipeline) -> anyhow::Result<Value> {
         .with_files(repository_files(root).unwrap())
         .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
         .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout));
-    testing::extract(&cx, |cx| extract(cx, pipeline))
+    testing::extract(&cx, |cx| extract(cx, |_| pipeline))
 }
 
 fn ids(extraction: &Value) -> Vec<&str> {
@@ -100,7 +102,7 @@ fn project() -> tempfile::TempDir {
 fn a_teams_conventions_compose_on_the_built_in() {
     let root = project();
     let root = projections_extractor_sdk::canonical(root.path()).unwrap();
-    let built_in = collect(&root, defaults()).unwrap();
+    let built_in = collect(&root, defaults(&Options::default())).unwrap();
     let hidden = [
         "python:acme.experimental",
         "python:acme.preview",
@@ -142,7 +144,7 @@ fn a_teams_conventions_compose_on_the_built_in() {
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     let root = project();
     let root = projections_extractor_sdk::canonical(root.path()).unwrap();
-    let error = collect(&root, defaults().after("imports", [internal()])).unwrap_err();
+    let error = collect(&root, defaults(&Options::default()).after("imports", [internal()])).unwrap_err();
     assert!(
         format!("{error:#}").contains("a stage after `imports`, which it doesn't have; its stages are python-public-api/packages, python-public-api/modules, python-public-api/parse"),
         "{error:#}"
@@ -155,7 +157,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = projections_extractor_sdk::canonical(root.path()).unwrap();
     let error = collect(
         &root,
-        defaults()
+        defaults(&Options::default())
             .before(
                 "python-public-api/packages",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
@@ -172,7 +174,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])

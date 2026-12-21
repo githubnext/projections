@@ -12,6 +12,11 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread;
 
+pub(crate) mod ending;
+mod output_limit;
+
+pub use output_limit::TooMuchOutput;
+
 /// Captured output of a completed tool process.
 #[derive(Debug)]
 pub struct Output {
@@ -85,45 +90,6 @@ impl std::fmt::Display for Failure {
 
 impl std::error::Error for Failure {}
 
-/// A tool that wrote more to stdout than the extraction may read: not a missing
-/// or broken tool, so its error says which setting raises the limit.
-#[derive(Debug)]
-pub struct TooMuchOutput {
-    /// The tool, as its argv names it.
-    pub tool: String,
-    /// The limit it was held to, in bytes.
-    pub limit: usize,
-    /// How much it wrote, or `None` when that was more than [`MAX_STDOUT`].
-    pub written: Option<usize>,
-}
-
-impl std::fmt::Display for TooMuchOutput {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self.written {
-            Some(written) => write!(
-                formatter,
-                "{} wrote {written} bytes ({}) to stdout, more than the extraction's limit of {} bytes ({}), which \
-                 execution.maxOutputBytes sets: set execution.maxOutputBytes to at least {written} (it may be up to \
-                 {MAX_STDOUT}, {})",
-                self.tool,
-                size_text(written),
-                self.limit,
-                size_text(self.limit),
-                size_text(MAX_STDOUT)
-            ),
-            None => write!(
-                formatter,
-                "{} wrote more than {MAX_STDOUT} bytes ({}) to stdout, the most execution.maxOutputBytes may allow: \
-                 narrow what the projection extracts (its inputs or execution.scope) or split it into several",
-                self.tool,
-                size_text(MAX_STDOUT)
-            ),
-        }
-    }
-}
-
-impl std::error::Error for TooMuchOutput {}
-
 /// A tool that couldn't start, as its argv names it: its error says which, never what it was given.
 #[derive(Debug)]
 pub(crate) struct NotStarted {
@@ -168,17 +134,6 @@ pub(crate) fn tool_said(cause: &(dyn std::error::Error + 'static)) -> Option<Str
         return Some(unstarted.to_string());
     }
     cause.downcast_ref::<NotUtf8>().map(ToString::to_string)
-}
-
-/// `bytes` for people: `64 MiB`, `1.5 MiB`, `812 KiB`, `96 bytes`.
-fn size_text(bytes: usize) -> String {
-    const MIB: usize = 1024 * 1024;
-    match bytes {
-        _ if bytes >= MIB && bytes % MIB == 0 => format!("{} MiB", bytes / MIB),
-        _ if bytes >= MIB => format!("{:.1} MiB", bytes as f64 / MIB as f64),
-        _ if bytes >= 1024 => format!("{} KiB", bytes / 1024),
-        _ => format!("{bytes} bytes"),
-    }
 }
 
 /// Runs `argv` without a shell in `cwd` with exactly `environment`, writing
@@ -257,6 +212,7 @@ pub fn spawn_bounded(
             tool: argv[0].clone(),
             limit,
             written: (written <= MAX_STDOUT).then_some(written),
+            extraction_limit: None,
         }
         .into());
     }
@@ -267,7 +223,7 @@ pub fn spawn_bounded(
         failure.get_or_insert(error.to_string());
     }
     if !status.success() {
-        failure.get_or_insert(format!("{} exited with {status}", argv[0]));
+        failure.get_or_insert(ending::ended(&argv[0], status));
     }
     if let Some(message) = failure {
         return Err(Failure {
@@ -443,7 +399,7 @@ mod tests {
 
     fn failure(stdout: &str, stderr: &str) -> String {
         Failure {
-            message: "mvnw exited with exit status: 1".into(),
+            message: "mvnw exited with exit code 1".into(),
             stdout: stdout.as_bytes().to_vec(),
             stderr: stderr.as_bytes().to_vec(),
         }
@@ -454,12 +410,12 @@ mod tests {
     fn a_failure_says_what_the_tool_said_on_stderr_else_stdout() {
         assert_eq!(
             failure("progress\n", "error: no JDK\n"),
-            "mvnw exited with exit status: 1: error: no JDK\n"
+            "mvnw exited with exit code 1: error: no JDK\n"
         );
         // Maven and `dotnet restore` report errors on stdout.
         assert_eq!(
             failure("[ERROR] Failed to execute goal\n", " \n"),
-            "mvnw exited with exit status: 1: [ERROR] Failed to execute goal\n"
+            "mvnw exited with exit code 1: [ERROR] Failed to execute goal\n"
         );
         let long = format!(
             "{}App.csproj : error NU1301: Unable to load the service index\n",
@@ -467,7 +423,7 @@ mod tests {
         );
         let said = failure(&long, "");
         assert!(
-            said.starts_with("mvnw exited with exit status: 1: [earlier output omitted]\n  Determining"),
+            said.starts_with("mvnw exited with exit code 1: [earlier output omitted]\n  Determining"),
             "{said}"
         );
         assert!(said.ends_with("App.csproj : error NU1301: Unable to load the service index\n"));
@@ -517,8 +473,13 @@ mod tests {
             super::MAX_STDOUT
         );
         let cx = context(serde_json::json!({"maxOutputBytes": 1000}));
-        let argv = ["/bin/sh", "-c", "head -c 2000 /dev/zero"].map(str::to_owned);
-        let error = crate::execute(&cx, std::path::Path::new("/"), argv.to_vec(), None, Default::default(), false).unwrap_err();
+        let error = cx
+            .tool("/bin/sh")
+            .args(["-c", "head -c 2000 /dev/zero"])
+            .dir("/")
+            .skip_trust_check()
+            .run()
+            .unwrap_err();
         let shown = format!("{error:#}");
         // Too much output, not a missing tool.
         assert!(
@@ -541,13 +502,16 @@ mod tests {
         });
         let cx = crate::Context::new("t", request).unwrap();
         cx.diagnose("an early note");
-        let argv = [
-            "/bin/sh",
-            "-c",
-            "i=0; while [ $i -lt 2000 ]; do echo 'warning: a long line of build output' >&2; i=$((i+1)); done",
-        ]
-        .map(str::to_owned);
-        cx.run(std::path::Path::new("/"), &argv, None, &Default::default()).unwrap();
+        cx.tool("/bin/sh")
+            .args([
+                "-c",
+                "i=0; while [ $i -lt 2000 ]; do echo 'warning: a long line of build output' >&2; i=$((i+1)); done",
+            ])
+            .dir("/")
+            .env_clear()
+            .skip_trust_check()
+            .run_reporting()
+            .unwrap();
         cx.diagnose("error: the last line");
         let diagnostics = cx.diagnostics();
         assert!(diagnostics.starts_with(super::OMITTED), "{}", &diagnostics[..80]);

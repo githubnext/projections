@@ -91,6 +91,9 @@ internal static class Constants
     /// </summary>
     public static readonly char[] GeneratedNameCharacters = ['<', '$', '@'];
 
+    /// <summary>What a `di.registration` fact's ID starts with, before its place in the collection: `registration:3`.</summary>
+    public const string RegistrationFact = "registration:";
+
     /// <summary>The key of a service registered without one, in its ID (`service:…:unkeyed`) and as it reads.</summary>
     public const string Unkeyed = "unkeyed";
 
@@ -108,15 +111,6 @@ internal static class Constants
     /// extractor sets: an extension that composes a built-in's library is a custom extractor with an ID of its own.
     /// </summary>
     public const string ExtractorVariable = "PROJECTIONS_DOTNET_EXTRACTOR";
-
-    /// <summary>
-    /// What the helper writes, when it is <see cref="FactsOutput"/>: the facts a C# library reads
-    /// (docs/contracts/facts.md), rather than the extraction the Rust extractors read.
-    /// </summary>
-    public const string OutputVariable = "PROJECTIONS_DOTNET_OUTPUT";
-
-    /// <summary>The <see cref="OutputVariable"/> that writes facts.</summary>
-    public const string FactsOutput = "facts";
 
     /// <summary>The Projections release the helper ships in, which a facts document names as its gatherer's version.</summary>
     public const string VersionVariable = "PROJECTIONS_VERSION";

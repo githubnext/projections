@@ -201,3 +201,22 @@ export const nameRise = 8
 
 /** Bundles of arrows a wrapped gap holds side by side at its usual width; each more widens it by a track. */
 export const bundlesPerGap = 3
+
+// scope-morph.ts
+
+/** The most routes' courses kept at once: past it they are read again, so a long session never hoards them. */
+export const routeSplineCache = 4000
+/**
+ * How far past its drawn box a card growing across a scope switch still shows what it holds, layout units: room for its
+ * border and selection ring, which a tighter clip would cut.
+ */
+export const growingClipMargin = 6
+
+/** How far an arriving arrow's cards may be from where it was laid out for them, layout units, and it still be drawn as laid out. */
+export const carriedStillPx = 0.01
+
+/** How finely a route moved to new bounds is written (`translatedPath`): to a thousandth of a layout unit. */
+export const pathPrecision = 1000
+
+/** How far two routes' numbers may differ, layout units, and the routes still draw the same (`samePath`). */
+export const samePathTolerance = 0.01

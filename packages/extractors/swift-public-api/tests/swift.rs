@@ -140,7 +140,7 @@ fn a_dump_that_fails_after_writing_the_librarys_graphs_still_counts() {
             }
             // SwiftPM on Linux: the library's graphs, then a failure for the synthesized test runner.
             Err(projections_extractor_sdk::Failure {
-                message: "swift exited with exit status: 1".into(),
+                message: "swift exited with exit code 1".into(),
                 stdout: format!("Files written to {}\n", fixtures().join("after.symbols").display()).into_bytes(),
                 stderr: b"error: LedgerPackageTests: cannot emit a symbol graph".to_vec(),
             }
@@ -157,7 +157,7 @@ fn a_dump_that_fails_after_writing_the_librarys_graphs_still_counts() {
     );
     // A module the extraction reads without a graph is still a failure.
     let (extraction, _) = dump(Some(json!(["Ledger", "Reports"])));
-    assert!(format!("{:#}", extraction.unwrap_err()).contains("exit status: 1"));
+    assert!(format!("{:#}", extraction.unwrap_err()).contains("exit code 1"));
 }
 
 #[test]

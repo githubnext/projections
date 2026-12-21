@@ -4,10 +4,12 @@
 //! don't run it ([`manifest`]).
 
 use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, Failure, MAX_REQUEST_BYTES, execute_reporting, parse_json};
+use projections_extractor_sdk::{Context, Failure, parse_json};
 use serde_json::Value;
-use std::collections::BTreeMap;
 use std::path::Path;
+
+/// The most bytes the helper reads as its request on stdin (`MAX_REQUEST_BYTES` in its `constants.ts`).
+const HELPER_REQUEST_BYTES: usize = 2 * 1024 * 1024;
 
 pub mod grouped;
 pub mod manifest;
@@ -53,8 +55,8 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
     );
     let checkout = cx.checkout()?;
     let request = serde_json::to_string(request)?;
-    ensure!(request.len() <= MAX_REQUEST_BYTES, "Extractor request exceeds 2 MiB");
-    let mut argv = vec!["node".to_owned()];
+    ensure!(request.len() <= HELPER_REQUEST_BYTES, "Extractor request exceeds 2 MiB");
+    let mut argv = Vec::new();
     // A definition that sets Node's heap itself (NODE_OPTIONS in execution.environment) keeps it.
     let options = cx.environment(&cx.granted()?).get("NODE_OPTIONS").cloned().unwrap_or_default();
     if !sets_heap(&options)
@@ -66,8 +68,14 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
     if let Some(only) = only {
         argv.extend(["--only".to_owned(), only.to_owned()]);
     }
-    let output = execute_reporting(cx, cx.root(), argv, Some(&request), BTreeMap::new(), false).map_err(out_of_memory)?;
-    parse_json(&output)
+    let output = cx
+        .tool("node")
+        .args(argv)
+        .stdin(request)
+        .skip_trust_check()
+        .run_reporting()
+        .map_err(out_of_memory)?;
+    parse_json(&output.stdout)
 }
 
 /// The heap Node may grow the helper's to, in MiB, for a machine (or container) with `total` MiB of memory: three
@@ -336,6 +344,7 @@ fn pattern_matches(pattern: &str, file: &str) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::collections::BTreeMap;
 
     #[test]
     fn the_heap_grows_with_the_machine_up_to_a_bound() {
@@ -395,7 +404,7 @@ mod tests {
     fn a_helper_out_of_heap_says_it_ran_out_of_memory() {
         let failure = |stderr: &str| {
             anyhow::Error::from(Failure {
-                message: "node exited with signal: 6 (SIGABRT)".into(),
+                message: "node was stopped by SIGABRT".into(),
                 stdout: Vec::new(),
                 stderr: stderr.as_bytes().to_vec(),
             })

@@ -14,9 +14,7 @@ type Pipeline = pipeline::Pipeline<Plain<Vec<String>>>;
 use projections_extractor_sdk::{Context, Diagnostic, Summaries, contract, fail, schema, serve, serve_with, testing};
 use serde_json::{Map, Value, json};
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 use std::io::{Read, Write};
-use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
 use std::rc::Rc;
 
@@ -153,18 +151,6 @@ fn accessor(cx: &Context, name: &str) -> Result<Value> {
         "id" => cx.request()["projection"]["id"].clone(),
         "definition" => cx.definition().clone(),
         "inputs" => cx.definition().get("inputs").cloned().unwrap_or_else(|| json!({})),
-        "upstream" => {
-            let names = cx.request()["upstream"]
-                .as_object()
-                .map(|upstream| upstream.keys().cloned().collect::<Vec<_>>());
-            Value::Object(
-                names
-                    .unwrap_or_default()
-                    .into_iter()
-                    .filter_map(|name| Some((name.clone(), cx.upstream(&name)?.clone())))
-                    .collect(),
-            )
-        }
         "trusted" => Value::from(cx.trusted()),
         other => bail!("no accessor {other}"),
     })
@@ -258,7 +244,8 @@ fn failing(cx: &Context, case: &Value) -> Result<Value> {
         .fold(anyhow::anyhow!("{innermost}"), |error, message| error.context(message.to_string())))
 }
 
-/// The error a failures case's tool ends with, run as an extractor runs one ([`Context::run`]).
+/// The error a failures case's tool ends with, run as an extractor runs one ([`Context::tool`]): with only the
+/// environment it's given and no trust check, given its `purpose` when it has one.
 fn tool_error(cx: &Context, tool: &Value) -> Result<anyhow::Error> {
     let argv: Vec<String> = match tool.get("command") {
         Some(command) => serde_json::from_value(command.clone())?,
@@ -269,7 +256,15 @@ fn tool_error(cx: &Context, tool: &Value) -> Result<anyhow::Error> {
             tool["shell"].as_str().context("a tool has a command or a shell")?.into(),
         ],
     };
-    match cx.run(Path::new("."), &argv, None, &BTreeMap::new()) {
+    let (program, args) = argv.split_first().context("a tool has a program")?;
+    let mut command = cx.tool(program).args(args.iter().cloned()).dir(".").env_clear().skip_trust_check();
+    if let Some(purpose) = tool["purpose"].as_str() {
+        command = command.purpose(purpose);
+    }
+    if let Some(bytes) = tool["maxStdout"].as_u64() {
+        command = command.max_stdout(usize::try_from(bytes)?);
+    }
+    match command.run_reporting() {
         Ok(_) => bail!("the tool {tool} succeeded"),
         Err(error) => Ok(error),
     }
@@ -283,6 +278,12 @@ fn wrapped(cx: &Context, case: &Value) -> Result<anyhow::Error> {
     for wrap in case["wrap"].as_array().into_iter().flatten() {
         error = if let Some(words) = wrap["cause"].as_str() {
             error.context(words.to_owned())
+        } else if let Some(words) = wrap["dashed"].as_str() {
+            let said = error.to_string();
+            error.context(format!("{words} - {said}"))
+        } else if wrap["same"].as_bool() == Some(true) {
+            let said = error.to_string();
+            error.context(said)
         } else if let Some(words) = wrap["repeat"].as_str() {
             let said = format!("{error:#}");
             error.context(format!("{words}: {said}"))
@@ -375,7 +376,6 @@ fn contract_value(name: &str) -> Result<Value> {
         "maxBasisParts" => Value::from(contract::MAX_BASIS_PARTS),
         "maxBasisPartBytes" => Value::from(contract::MAX_BASIS_PART_BYTES),
         "maxRequestBytes" => Value::from(contract::MAX_REQUEST_BYTES),
-        "maxUpstreamBytes" => Value::from(contract::MAX_UPSTREAM_BYTES),
         "defaultStdout" => Value::from(contract::DEFAULT_STDOUT),
         "maxStdout" => Value::from(contract::MAX_STDOUT),
         "maxStderr" => Value::from(contract::MAX_STDERR),

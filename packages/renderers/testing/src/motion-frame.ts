@@ -10,4 +10,11 @@ export interface MotionFrame {
   ms: number
   /** Each item's box on screen, CSS px: `[x, y, width, height]`, by its key. */
   items: Record<string, [number, number, number, number]>
+  /**
+   * Each routed link drawn (`data-projections-route`), by its key, as its drawn line's path data: recorded only when
+   * the recording asks for routes (`motionStart`'s `routes`), for `link-shape`.
+   */
+  routes?: Record<string, string>
+  /** The keys of items drawn part-transparent, fading in or out (`motionFadingOpacity`). */
+  fading?: string[]
 }

@@ -24,6 +24,7 @@ import {
   wrapAcross,
 } from '../dist/index.js'
 import {wrapRows} from '../dist/layout/wraps.js'
+import {alignRowTops} from '../dist/layout/row-tops.js'
 import {layerGap} from '../dist/layout/placement.js'
 import {LaidOutGraph} from '../dist/react/graph-canvas/laid-out-graph.js'
 import {graphCap} from '../dist/graph-canvas/cap.js'
@@ -175,6 +176,59 @@ test('every layer has one baseline: cards side by side in a layer share their to
         assert.ok(Math.abs(a[0] - b[0]) < 0.5, `${graph.name}: ${cards[i]} at ${a[0]}, ${cards[j]} at ${b[0]}`)
       }
     }
+  }
+})
+
+test('in a boundary too, cards side by side in a layer share their top, however tall each is', async () => {
+  // As a service holds its endpoints, events and handlers: some reached from another service, some reaching one, some
+  // neither, each as tall and as wide as its text.
+  const members = {endpoint: [56, 200], other: [64, 260], event: [58, 220], handler: [76, 300], added: [92, 240]}
+  const nodes = [
+    ...['upstream', 'ordering', 'downstream'].map(id => ({id, kind: 'module'})),
+    {id: 'source', kind: 'component'},
+    {id: 'sink', kind: 'component'},
+    ...Object.entries(members).map(([id, [height, width]]) => ({id, kind: 'component', height, width})),
+  ]
+  const contains = (from, to) => ({id: `contains:${from}->${to}`, from, to, kind: 'contains'})
+  const edges = [
+    contains('upstream', 'source'),
+    contains('downstream', 'sink'),
+    ...Object.keys(members).map(id => contains('ordering', id)),
+    {id: 'calls:source->event', from: 'source', to: 'event', kind: 'calls'},
+    {id: 'calls:handler->sink', from: 'handler', to: 'sink', kind: 'calls'},
+    {id: 'calls:added->sink', from: 'added', to: 'sink', kind: 'calls'},
+  ]
+  for (const orientation of ['vertical', 'horizontal']) {
+    const layout = await layoutGraph(nodes, edges, {compound: true, orientation})
+    assert.deepEqual(layout.groups.get('ordering')?.toSorted(), Object.keys(members).toSorted(), orientation)
+    const spans = Object.keys(members).map(id => [id, flowSpan(layout, id, orientation)])
+    for (const [a, first] of spans) {
+      for (const [b, second] of spans) {
+        if (Math.min(first[1], second[1]) - Math.max(first[0], second[0]) <= 0) continue
+        assert.ok(Math.abs(first[0] - second[0]) < 0.5, `${orientation}: ${a} at ${first[0]}, ${b} at ${second[0]}`)
+      }
+    }
+  }
+})
+
+test('a card spanning two rows of its container keeps them where ELK placed them, rather than bringing both onto it', () => {
+  for (const direction of ['DOWN', 'RIGHT']) {
+    // Along the flow, then across it, turned for left to right.
+    const placed = (id, along, across, length, breadth) =>
+      direction === 'DOWN'
+        ? {id, y: along, x: across, height: length, width: breadth}
+        : {id, x: along, y: across, width: length, height: breadth}
+    const children = [placed('tall', 0, 0, 240, 100), placed('upper', 20, 150, 50, 100), placed('lower', 160, 150, 50, 100)]
+    // A row of its own that may line up, and a route into the card that moves.
+    children.push(placed('short', 300, 0, 40, 100), placed('deep', 310, 150, 60, 100))
+    const into = direction === 'DOWN' ? {x: 200, y: 310} : {x: 310, y: 200}
+    const edge = {id: 'e', sources: ['tall'], targets: ['deep'], sections: [{id: 's', startPoint: {x: 50, y: 240}, endPoint: into}]}
+    const result = {id: 'root', children, edges: [edge]}
+    alignRowTops(result, new Set(children.map(child => child.id)), direction)
+    const along = direction === 'DOWN' ? 'y' : 'x'
+    const at = Object.fromEntries(children.map(child => [child.id, child[along]]))
+    assert.deepEqual(at, {tall: 0, upper: 20, lower: 160, short: 300, deep: 300}, direction)
+    assert.equal(edge.sections[0].endPoint[along], 300, direction)
   }
 })
 

@@ -38,7 +38,8 @@ export function dataChanges(before: Entity, after: Entity): DataChange[] {
   const changes: DataChange[] = []
   const details: string[] = []
   const walk = (path: string, a: unknown, b: unknown) => {
-    if (sameValue(a, b)) return
+    // A declaration printed on one side only (an older extraction, or an extractor that leaves its stage out) says nothing.
+    if (sameValue(a, b) || (path === 'contract.printed' && (a === undefined || b === undefined))) return
     const field = path.startsWith('contract.') ? path.slice('contract.'.length) : undefined
     const facts = field === undefined ? [] : contractChanges(field, a, b)
     if (facts.length) changes.push(...facts)

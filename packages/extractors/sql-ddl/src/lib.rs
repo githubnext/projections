@@ -47,6 +47,7 @@ pub mod dialect;
 mod files;
 pub mod layout;
 pub mod model;
+pub mod names;
 pub mod normalize;
 mod pipeline;
 pub mod schema;

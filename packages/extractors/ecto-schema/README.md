@@ -123,7 +123,7 @@ fn main() -> std::process::ExitCode {
         );
         Ok(())
     });
-    projections_extractor_ecto::main(defaults().before(STAGE_SCHEMAS, [macros]))
+    projections_extractor_ecto::main(|options| defaults(options).before(STAGE_SCHEMAS, [macros]))
 }
 ```
 

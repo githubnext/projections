@@ -2,7 +2,7 @@
 //! built-in's default composition, through the public library alone, without changing the built-in. Its stage is the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_aspire::{Pipeline, STAGE_EVALUATE, Stage, defaults, extract};
+use projections_extractor_aspire::{Options, Pipeline, STAGE_EVALUATE, Stage, defaults, extract};
 use projections_extractor_sdk::testing;
 use serde_json::{Value, json};
 use std::fs;
@@ -41,7 +41,7 @@ fn integrations() -> Stage {
 
 /// The convention on top of the built-in.
 fn compose() -> Pipeline {
-    defaults().before(STAGE_EVALUATE, [integrations()])
+    defaults(&Options::default()).before(STAGE_EVALUATE, [integrations()])
 }
 
 fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
@@ -60,7 +60,9 @@ fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
         .map(str::to_owned)
         .to_vec();
     let definition = json!({"id": "app-model", "extractor": "aspire-app-model", "inputs": {}});
-    testing::extract(&testing::context(&root, definition).with_files(files), |cx| extract(cx, pipeline))
+    testing::extract(&testing::context(&root, definition).with_files(files), |cx| {
+        extract(cx, |_| pipeline)
+    })
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
@@ -73,7 +75,7 @@ fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
 
 #[test]
 fn a_teams_integrations_compose_on_the_built_in() {
-    let built_in = collect(defaults()).unwrap();
+    let built_in = collect(defaults(&Options::default())).unwrap();
     let extended = collect(compose()).unwrap();
     for (id, kind) in [("AppHost:bus", "broker"), ("AppHost:ledger", "database-server")] {
         let before = entity(&built_in, id);
@@ -94,7 +96,7 @@ fn a_teams_integrations_compose_on_the_built_in() {
 
 #[test]
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
-    let error = collect(defaults().before("parse", [integrations()])).unwrap_err();
+    let error = collect(defaults(&Options::default()).before("parse", [integrations()])).unwrap_err();
     assert!(
         format!("{error:#}").contains("a stage before `parse`, which it doesn't have; its stages are aspire-app-model/hosts, aspire-app-model/evaluate, aspire-app-model/graph"),
         "{error:#}"
@@ -104,7 +106,7 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 #[test]
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = collect(
-        defaults()
+        defaults(&Options::default())
             .before(
                 "aspire-app-model/hosts",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
@@ -121,7 +123,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
@@ -162,14 +164,17 @@ fn a_defined_kind_keeps_how_the_methods_arguments_are_read() {
             .map(str::to_owned)
             .to_vec();
         let definition = json!({"id": "app-model", "extractor": "aspire-app-model", "inputs": {}});
-        testing::extract(&testing::context(&root, definition).with_files(files), |cx| extract(cx, pipeline)).unwrap()
+        testing::extract(&testing::context(&root, definition).with_files(files), |cx| {
+            extract(cx, |_| pipeline)
+        })
+        .unwrap()
     };
     let redefine = Stage::new("redefine", |model| {
         model.kinds.define("AddParameter", "credential").define("AddProject", "service");
         Ok(())
     });
-    let built_in = collect(defaults());
-    let redefined = collect(defaults().before(STAGE_EVALUATE, [redefine]));
+    let built_in = collect(defaults(&Options::default()));
+    let redefined = collect(defaults(&Options::default()).before(STAGE_EVALUATE, [redefine]));
     for (id, kind) in [("AppHost:token", "credential"), ("AppHost:orders", "service")] {
         assert_eq!(entity(&redefined, id)["kind"], kind);
         assert_eq!(entity(&redefined, id)["data"], entity(&built_in, id)["data"], "{id}");

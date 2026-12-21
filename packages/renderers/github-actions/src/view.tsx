@@ -11,11 +11,16 @@ import {
   useOpeningFloor,
   usePaintGate,
   useScrolledPadding,
+  keptViewStyle,
+  useHeldScale,
+  useKeptView,
+  useLaidOutScope,
   useStageZoom,
+  useViewMorph,
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
 import type {Entity, Relationship} from '@githubnext/projections-schemas'
-import {sideAbsent, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {ownViewChange, sideAbsent, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {accepts} from './accepts.js'
 import {revision, type Side} from './model.js'
 import type {Frame} from './values.js'
@@ -29,6 +34,7 @@ import {useChooser, useLayouts} from './layouts.js'
 import {comparisonSide} from '@githubnext/projections-renderer-sdk/crossover'
 import {centredAcross, openingMargin} from './constants.js'
 import {hiddenNeeds} from './scope.js'
+import {layoutTravel, morphLayout, restingLayout} from './scope-morph.js'
 
 /** What the projection describes, for a revision without it (`AbsentDomain`). */
 export const subjectNoun = 'workflow'
@@ -57,7 +63,10 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   const frame: Frame = {props, side, comparing, strength, joined, hiddenNeeds: hidden}
   const canvas = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
-  const sizes = useCardSizes(canvas, graph)
+  const sizes = useCardSizes(
+    canvas,
+    useMemo(() => new Set(graph.nodes.map(row => row.id)), [graph]),
+  )
   // The cards' text is the same whichever way they run, so its floor is known once they are measured.
   const floor = useOpeningFloor(scroller, sizes)
   const chosen = useChooser(graph, diffGraph, sizes, floor, frame)
@@ -66,8 +75,12 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   const stageWidth = useStageWidth(scroller, graph.nodes.length > 0)
   const chosenFloor = chosen.floor
   const orientation = laid ? direction(laid.widths, stageWidth, stagePadding.x, chosenFloor) : 'horizontal'
-  const ready = useMemo(() => laid && {layout: laid.layouts[orientation], sizes: laid.sizes, graph: laid.graph}, [laid, orientation])
-  usePaintGate(ready !== undefined || !graph.nodes.length)
+  const laidOut = useMemo(() => laid && {layout: laid.layouts[orientation], sizes: laid.sizes, graph: laid.graph}, [laid, orientation])
+  usePaintGate(laidOut !== undefined || !graph.nodes.length)
+  // A switch between Changes and All keeps the old scope's layout drawn, busy, until the new one's arrives, then moves
+  // the cards and arrows from one to the other (`morphLayout`). `laidScope` is the scope of the layout drawn.
+  const scopeKey = props.scope ? 'changes' : 'all'
+  const {layout: ready, laidScope, switching} = useLaidOutScope(scopeKey, laidOut)
   // One object per layout: a new one every render would make a new padding, and so a new opening, which places the view
   // there again on any render (a selection), over a view the host has just scrolled.
   const bounds = useMemo(() => (ready ? {width: ready.layout.width, height: ready.layout.height} : undefined), [ready])
@@ -107,8 +120,41 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
       ? focusStart({cards: focused, changed}, area, drawnPadding, openingMargin, align, orientation)
       : contentStart(boxes, area, drawnPadding, openingMargin, align)
   }, [ready, drawnPadding, model, focus, side, orientation])
-  const {zoom, scale} = useStageZoom(scroller, props.onAction, fit.scale, {floor, start})
+  // Across a scope switch the stage keeps its scale, and a card in view stays where it was (`useKeptView`).
+  // The scope whose layout the cards were moving to, as of the last render: switched back mid-move, the render the new
+  // layout lands in still has the last switch's move, which isn't this one's.
+  const [movingTo, setMovingTo] = useState<string>()
+  const morphing = movingTo !== undefined && movingTo === laidScope
+  const hold = useHeldScale(scopeKey, drawnScale, fit.scale, {switching, moving: morphing, laidScope})
+  const {zoom, scale, keep} = useStageZoom(scroller, props.onAction, fit.scale, {floor, start, ...(hold ? {hold} : {})})
   if (drawnScale !== scale) setDrawnScale(scale)
+  const camera = useKeptView(
+    scroller,
+    canvas,
+    {switching, laidScope, morphing, reducedMotion: props.reducedMotion, cards: 'data-gha-node'},
+    keep,
+  )
+  const resting = useMemo(() => ready && restingLayout(ready.layout), [ready])
+  // The graph the drawn layout was laid out for: while a new scope is laid out, the old one's cards and arrows stay drawn
+  // with it, and the new scope's cards are drawn too, unplaced, so they can be measured for its layout.
+  const drawnGraph = ready?.graph ?? graph
+  const nodes = useMemo(() => {
+    const asked = new Set(graph.nodes.map(row => row.id))
+    return [...graph.nodes, ...drawnGraph.nodes.filter(row => !asked.has(row.id))]
+  }, [graph, drawnGraph])
+  // The cards each arrow joins, so one only the new layout draws stays on its cards while they move.
+  const ends = useMemo(() => new Map(drawnGraph.links.map(link => [link.key, {from: link.from, to: link.to}])), [drawnGraph])
+  const morph = useViewMorph(resting, laidScope, (from, to, mix) => (from && to ? morphLayout(from, to, mix, ends) : to), {
+    reducedMotion: props.reducedMotion,
+    // As far as the farthest card travels in the drawing, or the drawing itself does, whichever is farther.
+    travel: (from, to) => Math.max(from && to ? layoutTravel(from, to) * scale : 0, camera.travel()),
+    document: props.scope?.all ?? model,
+  })
+  const nowMovingTo = morph.moving ? laidScope : undefined
+  if (movingTo !== nowMovingTo) setMovingTo(nowMovingTo)
+  const moving = morph.frame
+  // Where the kept card stays: the drawing's offset, gone by the end of the cards' move, on its clock.
+  const cameraStyle = keptViewStyle(camera.offset, morph)
   if (!graph.nodes.length) {
     // A side without the workflow file says the change adds or removes it: it isn't a workflow without jobs.
     const shown = comparing && side !== 'diff' ? side : undefined
@@ -118,9 +164,11 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
     return <EmptyDomain title="No jobs">This revision of the workflow declares no jobs.</EmptyDomain>
   }
   const place = (id: string): CSSProperties => {
-    const point = ready?.layout.points.get(id)
-    const size = sizes?.get(id)
-    return point && size ? {left: point.x - size.width / 2, top: point.y - size.height / 2} : {left: 0, top: 0, visibility: 'hidden'}
+    const point = moving?.layout.points.get(id)
+    const size = sizes?.get(id) ?? ready?.sizes.get(id)
+    if (!point || !size) return {left: 0, top: 0, visibility: 'hidden'}
+    const arriving = moving?.arriving.get(id)
+    return {left: point.x - size.width / 2, top: point.y - size.height / 2, ...(arriving === undefined ? {} : {opacity: arriving})}
   }
   const stage: Style = {'--gha-fit-top': `${drawnPadding.top}px`, '--gha-fit-bottom': `${drawnPadding.y}px`}
   return (
@@ -136,8 +184,15 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
         tabIndex={0}
         data-zoom={zoom}
         data-orientation={orientation}
+        aria-busy={switching ? 'true' : undefined}
       >
-        <div className="gha-zoom" style={bounds ? {width: bounds.width * scale, height: bounds.height * scale} : {}}>
+        <div
+          className="gha-zoom"
+          style={{...(bounds ? {width: bounds.width * scale, height: bounds.height * scale} : {}), ...cameraStyle}}
+          // It moves its own cards and arrows across a scope switch (`morphLayout`), and offsets itself to keep the card
+          // in view (`useKeptView`): the page's glide leaves it to that.
+          {...ownViewChange}
+        >
           <div
             ref={canvas}
             className="gha-canvas"
@@ -148,8 +203,17 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
             data-scale={scale}
             data-projections-content=""
           >
-            {ready && <Arrows layout={ready.layout} sizes={ready.sizes} links={graph.links} side={side} strength={strength} />}
-            {graph.nodes.map(row => (
+            {ready && moving && (
+              <Arrows
+                layout={moving.layout}
+                sizes={ready.sizes}
+                links={drawnGraph.links}
+                side={side}
+                strength={strength}
+                presence={moving.arriving}
+              />
+            )}
+            {nodes.map(row => (
               <ul key={row.id} className="gha-node" data-gha-node={row.id} style={place(row.id)}>
                 {revision(row, side).kind === 'trigger' ? <TriggerCard row={row} frame={frame} /> : <JobCard row={row} frame={frame} />}
               </ul>

@@ -91,8 +91,10 @@ export async function runChecks(stage: CheckDriver, subject: StageSubject, optio
     const started = Date.now()
     let result: CheckResult
     try {
-      const failures = await run[id](driver, subject, settings)
-      const found = adviceChecks.includes(id) ? 'advice' : 'fail'
+      const findings = await run[id](driver, subject, settings)
+      const failures = Array.isArray(findings) ? findings : findings.details
+      // An advisory check advises, but on what it finds binding (`Binding`).
+      const found = adviceChecks.includes(id) && Array.isArray(findings) ? 'advice' : 'fail'
       result = {id, title: checkTitles[id], status: failures.length ? found : 'pass', details: failures, durationMs: 0}
     } catch (error) {
       result = {id, title: checkTitles[id], ...thrownOutcome(error), durationMs: 0}

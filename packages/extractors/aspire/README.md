@@ -10,7 +10,7 @@ can encode its own conventions on top of it rather than fork it. The built-in is
 this crate's default composition:
 
 ```rust
-projections_extractor_aspire::extract(cx, projections_extractor_aspire::defaults())
+projections_extractor_aspire::extract(cx, projections_extractor_aspire::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_aspire::main(defaults().before(STAGE_EVALUATE, [integrations()]))
+    projections_extractor_aspire::main(|options| defaults(options).before(STAGE_EVALUATE, [integrations()]))
 }
 ```
 
@@ -61,13 +61,20 @@ with is public:
 
 ## Stages
 
-`defaults()` runs these stages over an `AppModel`, in order:
+`defaults(options)` runs these stages over an `AppModel`, in order:
 
 | Stage                                          | What it does                                                                                                                                                                                                  |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `aspire-app-model/hosts` (`STAGE_HOSTS`)       | Reads `inputs.include`, `inputs.exclude` and `inputs.includeTests`, and finds the AppHosts among the C# files they select, with their projects, the `const` fields their names may be, and their helper files |
 | `aspire-app-model/evaluate` (`STAGE_EVALUATE`) | Evaluates each AppHost's files with `AppModel::kinds` into its resources, their relationships and the calls it can't resolve                                                                                  |
 | `aspire-app-model/graph` (`STAGE_GRAPH`)       | Draws each AppHost as a boundary around its resources and relationships; a revision without one is absent                                                                                                     |
+
+Each stage has a factory that makes it:
+`hosts(include, exclude, include_tests)`, `evaluate()` and `graph()`.
+`defaults(options)` builds the pipeline from them, giving a stage its part of
+`Options`, the files to read and whether test projects count (`include`,
+`exclude`, `include_tests`), which `options(definition)` reads once from the
+definition's inputs; no stage reads the inputs while it runs.
 
 `Pipeline` puts a stage of a team's own `before` or `after` a named one,
 `replace`s one or runs `without` one; a composition naming a stage it lacks, or
@@ -90,7 +97,7 @@ fn main() -> std::process::ExitCode {
         model.kinds.define("AddAcmeBus", "broker").define("AddAcmeLedger", "database-server");
         Ok(())
     });
-    projections_extractor_aspire::main(defaults().before(STAGE_EVALUATE, [integrations]))
+    projections_extractor_aspire::main(|options| defaults(options).before(STAGE_EVALUATE, [integrations]))
 }
 ```
 

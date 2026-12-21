@@ -262,6 +262,14 @@ and secrets out of it:
 exceptions' messages for output instead: keeping tool output and secrets out of
 them is then yours.
 
+Run a tool with `request.run(program, arguments, purpose=...)`: an argument
+list, never a shell, with the base environment and the variables the definition
+grants, its stdout bounded by `execution.maxOutputBytes`. When it fails, the
+summary says which tool and how, led by your purpose
+(`Reading the packages failed: npm exited with exit code 1`), in either mode.
+The purpose is shared too: you are responsible for it holding no tool output and
+no secret.
+
 Because the default comparator matches entities by `id`, pick IDs that stay
 stable when unrelated code changes. `flag:checkout-v2` is durable; `flag:3` (an
 array index) isn't. Keep mutable attributes like version numbers out of IDs and
@@ -376,50 +384,22 @@ in its workspace, with scripts disabled. See
 [environments and workspaces](../runner/environments.md#environments-and-workspaces)
 for all available fields and workspace strategies.
 
-## 7. Build on built-in extractions (optional)
+## 7. Build on a built-in (optional)
 
-If your extractor enriches information a built-in already collects—say, adding
-capability metadata to each Cargo crate and npm package—you don't need to
-re-parse Cargo metadata, manifests, and lockfiles yourself. Declare those
-built-ins in `extractor.upstream`, each with its own `inputs`:
+If your extractor enriches information a built-in already collects, such as
+adding capability metadata to each package a built-in finds, don't re-parse the
+manifests and lockfiles yourself. Build your extractor from the built-in's
+library instead: start from its default pipeline and add a stage of your own
+after the one that adds the items you want to describe. Your stage reads the
+library's typed model, so nothing is parsed twice, and it can add facts to the
+built-in's items or new items of its own.
+[Write an extractor in TypeScript](write-an-extractor.md#7-add-your-own-stages-on-top)
+shows how.
 
-```json
-{
-  "id": "topology",
-  "renderer": "architecture",
-  "extractor": {
-    "command": ["node", "tools/topology.mjs"],
-    "sources": ["tools/topology.mjs"],
-    "upstream": {
-      "crates": {"extractor": "cargo-dependencies"},
-      "packages": {"extractor": "workspace-dependencies", "inputs": {"root": "web"}}
-    }
-  }
-}
-```
-
-Before invoking your extractor, Projections runs each upstream built-in on the
-same revision as `<id>.<name>` (for example, `topology.crates`), using your
-definition's `execution.scope`, `timeoutMs`, `maxOutputBytes` and `maxEntities`.
-Every upstream extraction goes through the same trust checks, supervision,
-normalization, and caching as any other extraction. Your extractor then receives
-them in the request under the names you chose:
-
-```js
-const request = JSON.parse(readFileSync(0, 'utf8'))
-const {crates, packages} = request.upstream
-// crates.entities, packages.relationships, …: ordinary extractions to merge
-// (prefix their IDs to keep them apart), filter and add facts to.
-```
-
-In the Rust SDK, read them with `cx.upstream("crates")`. Because your extractor
-emits the final extraction, you're in full control of how to combine the
-upstream data—merging everything with an ID prefix per upstream, or pulling out
-only the pieces you need. You can declare up to eight upstream built-in
-extractors (custom extractors can't be upstream, and upstream isn't supported
-under container isolation). Because built-in versions are tied to the
-Projections executable, cached upstream extractions are reused only by the same
-version.
+An extractor never receives another extractor's extraction, so to combine
+several built-ins, compose their libraries' stages in one extractor.
+[Extractor composition](../design/extractor-composition.md) explains why, and
+what doesn't compose yet.
 
 ## Write an extractor in Rust
 

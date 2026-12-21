@@ -106,19 +106,22 @@ export function networkArguments(remote: unknown, network: unknown): string[] {
 
 /** How a download's day is said: "18 Dec", in UTC, as the host core's `networkSource` says it. */
 const downloadDay = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short', timeZone: 'UTC'})
+/** A download's day in another year than now's: "18 Dec 2025". */
+const downloadDayOfYear = new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'})
 
 /**
  * When the CLI downloaded a CI extraction (`provenance.execution.fetched`), as every host says it: "downloaded just now",
  * or "downloaded 18 Dec, from the cache". The host core's `networkSource` uses the same words.
  */
-export function downloadedWhen(fetched: unknown): string | undefined {
+export function downloadedWhen(fetched: unknown, now: Date = new Date()): string | undefined {
   const field = (key: string): unknown => (typeof fetched === 'object' && fetched !== null ? Reflect.get(fetched, key) : undefined)
   const at = field('at')
   if (typeof at !== 'string') return undefined
   if (field('now') === true) return 'downloaded just now'
   const day = new Date(at)
   if (Number.isNaN(day.getTime())) return undefined
-  return `downloaded ${downloadDay.format(day)}, from the cache`
+  const format = day.getUTCFullYear() === now.getUTCFullYear() ? downloadDay : downloadDayOfYear
+  return `downloaded ${format.format(day)}, from the cache`
 }
 
 /** The badge an extraction's run earns, from `provenance.execution`: who observed it, and how faithfully. */
@@ -131,15 +134,22 @@ export function provenanceBadge(document: unknown): ProvenanceBadge | undefined 
   const execution = (document as {provenance?: {execution?: Record<string, unknown>}} | undefined)?.provenance?.execution
   if (!execution || typeof execution.source !== 'string') return undefined
   const at = typeof execution.at === 'string' ? ` at ${execution.at}` : ''
-  if (execution.fidelity === 'stale') return {label: 'Stale', detail: 'The working tree changed while it was extracted; extract it again.'}
+  const ci = execution.ci as {repository?: string; run?: number} | undefined
+  const run = `CI run ${ci?.run ?? '?'} of ${ci?.repository ?? 'this repository'}`
+  const fetched = downloadedWhen(execution.fetched)
+  const downloaded = fetched ? `, ${fetched}` : ''
+  // A side that came from the network says so whatever its fidelity.
+  const cameFrom = execution.source === 'ci' && fetched ? ` It came from ${run}${downloaded}.` : ''
+  if (execution.fidelity === 'stale') {
+    return {label: 'Stale', detail: `The working tree changed while it was extracted; extract it again.${cameFrom}`}
+  }
   if (execution.fidelity === 'approximate') {
-    return {label: 'Approximate', detail: "Extracted with the working tree's dependencies, whose lockfiles differ from this revision's."}
+    return {
+      label: 'Approximate',
+      detail: `Extracted with the working tree's dependencies, whose lockfiles differ from this revision's.${cameFrom}`,
+    }
   }
   if (execution.source === 'ci') {
-    const ci = execution.ci as {repository?: string; run?: number} | undefined
-    const run = `CI run ${ci?.run ?? '?'} of ${ci?.repository ?? 'this repository'}`
-    const fetched = downloadedWhen(execution.fetched)
-    const downloaded = fetched ? `, ${fetched}` : ''
     // Only an authenticated artifact is official; an imported one only claims its run.
     return execution.official === true
       ? {label: 'From CI', detail: `The official extraction, published by ${run}${at}${downloaded}.`}

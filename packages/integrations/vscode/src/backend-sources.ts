@@ -60,7 +60,8 @@ export async function launch(context: vscode.ExtensionContext, output: vscode.Lo
     trust: (source.kind === 'repository' || source.kind === 'fixtures') && vscode.workspace.isTrusted,
     args: [
       ...sourceArguments({kind: source.kind, ...(path ? {path} : {}), renderer: scenarios?.renderer ?? false}),
-      ...(source.kind === 'repository' ? repositoryArguments(vscode.workspace.getConfiguration('projections')) : []),
+      // The folder's own settings, which a multi-root workspace may set apart.
+      ...(source.kind === 'repository' ? repositoryArguments(vscode.workspace.getConfiguration('projections', source.folder.uri)) : []),
     ],
     log: line => output.info(line),
     check: info => incompatibility(info, version, cli),

@@ -263,6 +263,16 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.workspace.onDidGrantWorkspaceTrust(
       () => void backends.restart(source => source.kind === 'repository' || source.kind === 'fixtures', 'The workspace is now trusted'),
     ),
+    // The network settings are the backend's arguments, so a change restarts each folder's backend they change.
+    vscode.workspace.onDidChangeConfiguration(event => {
+      void backends.restart(
+        source =>
+          source.kind === 'repository' &&
+          (event.affectsConfiguration('projections.remote', source.folder.uri) ||
+            event.affectsConfiguration('projections.network', source.folder.uri)),
+        'The network settings changed',
+      )
+    }),
     vscode.workspace.registerTextDocumentContentProvider(previewScheme, previews),
     vscode.commands.registerCommand('projections.adopt', onboarding(adopt)),
     vscode.commands.registerCommand('projections.addToCi', async (choice?: unknown) => {

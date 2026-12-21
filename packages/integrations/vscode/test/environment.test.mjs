@@ -103,8 +103,19 @@ test('the network settings become backend arguments, and a downloaded side says 
     provenanceBadge(ci({at: '2026-12-21T12:00:00Z', now: true})).detail,
     'The official extraction, published by CI run 4 of o/r, downloaded just now.',
   )
+  const thisYear = new Date().getUTCFullYear()
   assert.equal(
-    provenanceBadge(ci({at: '2026-12-18T09:00:00Z', now: false})).detail,
+    provenanceBadge(ci({at: `${thisYear}-12-18T09:00:00Z`, now: false})).detail,
     'The official extraction, published by CI run 4 of o/r, downloaded 18 Dec, from the cache.',
   )
+  // Another year's download says its year.
+  assert.match(provenanceBadge(ci({at: '2020-12-18T09:00:00Z', now: false})).detail, /downloaded 18 Dec 2020, from the cache/u)
+  // An approximate side from CI still says where it came from.
+  const approximate = provenanceBadge({
+    provenance: {
+      execution: {source: 'ci', fidelity: 'approximate', ci: {repository: 'o/r', run: 4}, fetched: {at: '2026-12-21T12:00:00Z', now: true}},
+    },
+  })
+  assert.equal(approximate.label, 'Approximate')
+  assert.match(approximate.detail, /It came from CI run 4 of o\/r, downloaded just now\.$/u)
 })

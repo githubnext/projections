@@ -3,7 +3,7 @@
 
 use projections_extractor_sdk::{repository_files, testing};
 use projections_extractor_sql_ddl::{
-    Options, Pipeline, apply_stage, defaults, dialect_stage, extract, files, options, tables, types_stage,
+    Apply, Options, Pipeline, apply_stage, defaults, dialect_stage, extract, files, options, tables, types_stage,
 };
 use serde_json::{Value, json};
 use std::path::Path;
@@ -37,7 +37,7 @@ fn each_stage_rejects_what_its_inputs_reject() {
             json!({"migrations": "../x"}),
         ),
         (
-            built_in().replace("sql-schema/apply", apply_stage(list(&["users", ""]))),
+            built_in().replace("sql-schema/apply", apply_stage(list(&["users", ""]), Apply::default())),
             json!({"exclude": ["users", ""]}),
         ),
         (
@@ -86,7 +86,7 @@ fn a_pipeline_made_by_hand_reads_what_it_is_given_as_the_inputs_are_read() {
             Pipeline::from(vec![
                 files(given.schema.clone(), given.migrations.clone(), given.layout),
                 dialect_stage(given.dialect),
-                apply_stage(given.exclude.clone()),
+                apply_stage(given.exclude.clone(), Apply::default()),
                 types_stage(given.types.clone()),
                 tables(),
             ])

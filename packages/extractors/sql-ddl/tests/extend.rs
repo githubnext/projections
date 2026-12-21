@@ -4,7 +4,7 @@
 
 use projections_extractor_sdk::{repository_files, testing};
 use projections_extractor_sql_ddl::sqlparser::ast::Statement as Sql;
-use projections_extractor_sql_ddl::{Options, Pipeline, STAGE_APPLY, Stage, defaults, extract};
+use projections_extractor_sql_ddl::{Apply, Handler, Options, Pipeline, STAGE_APPLY, Stage, apply_stage, defaults, extract};
 use serde_json::{Map, Value, json};
 use std::fs;
 
@@ -42,33 +42,34 @@ fn tags() -> Stage {
 }
 
 /// `SELECT create_audit_trigger('<table>')` is the team's helper that audits a table: read as the table's `audited`.
-fn audit_triggers() -> Stage {
-    Stage::new("audit-triggers", |database| {
-        database.handlers.push(Box::new(|schema, statement, _source| {
-            let Some(Sql::Query(_)) = &statement.ast else { return false };
-            let text = statement.tokens.text(0, statement.tokens.len() - 1);
-            let Some(table) = text
-                .strip_prefix("SELECT create_audit_trigger('")
-                .and_then(|t| t.strip_suffix("')"))
-            else {
-                return false;
-            };
-            match schema.table_mut(table) {
-                Some(table) => {
-                    table.data.insert("audited".into(), json!(true));
-                    true
-                }
-                None => false,
+fn audit_triggers() -> Handler {
+    Box::new(|schema, statement, _source| {
+        let Some(Sql::Query(_)) = &statement.ast else { return false };
+        let text = statement.tokens.text(0, statement.tokens.len() - 1);
+        let Some(table) = text
+            .strip_prefix("SELECT create_audit_trigger('")
+            .and_then(|t| t.strip_suffix("')"))
+        else {
+            return false;
+        };
+        match schema.table_mut(table) {
+            Some(table) => {
+                table.data.insert("audited".into(), json!(true));
+                true
             }
-        }));
-        Ok(())
+            None => false,
+        }
     })
 }
 
-/// The conventions on top of the built-in.
+/// The conventions on top of the built-in: its apply stage made with the team's handler, and the tags read after it.
 fn compose(options: &Options) -> Pipeline {
+    let apply = Apply {
+        handlers: vec![audit_triggers()],
+        ..Apply::default()
+    };
     defaults(options)
-        .before(STAGE_APPLY, [audit_triggers()])
+        .replace(STAGE_APPLY, apply_stage(options.exclude.clone(), apply))
         .after(STAGE_APPLY, [tags()])
 }
 

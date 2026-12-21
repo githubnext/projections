@@ -20,7 +20,7 @@
 //! [`dialect_stage`] ([`STAGE_DIALECT`]) chooses the dialect, [`apply_stage`] ([`STAGE_APPLY`]) applies each statement,
 //! [`types_stage`] ([`STAGE_TYPES`]) reports columns of types nothing declares and [`tables`] ([`STAGE_TABLES`]) draws
 //! the tables. A team's conventions are stages of its own: a statement only it writes is a
-//! [`Handler`] it adds before [`STAGE_APPLY`]; what its comments or names mean is a stage after it that reads
+//! [`Handler`] it gives the apply stage ([`Apply`]); what its comments or names mean is a stage after it that reads
 //! [`Database::schema`]. [`main`] runs a composition as an extractor. Nothing here executes SQL or connects to a
 //! database.
 //!
@@ -94,8 +94,26 @@ pub const LIMITATIONS: [&str; 4] = [
 /// file it's in, it applies it and says whether it read it. Handlers are tried in order before [`apply()`].
 pub type Handler = Box<dyn Fn(&mut Schema, &Statement, &str) -> bool>;
 
-/// What stages share: the revision they read, its SQL files in order, the dialect, the rules and handlers statements
-/// are applied with, the schema applied, and the items drawn.
+/// What the apply stage applies statements with ([`apply_stage`]): the [`Rules`] that say which statements and tables
+/// it applies, and a team's [`Handler`]s, tried in order before the default applier. The default applies every
+/// statement it knows, without [`BOOKKEEPING`] tables, and has no handlers; a team's are the apply stage made with its
+/// own (`defaults(options).replace(STAGE_APPLY, apply_stage(options.exclude.clone(), apply))`).
+pub struct Apply {
+    pub rules: Rules,
+    pub handlers: Vec<Handler>,
+}
+
+impl std::default::Default for Apply {
+    fn default() -> Self {
+        Apply {
+            rules: Rules::default().excluding(bookkeeping),
+            handlers: vec![],
+        }
+    }
+}
+
+/// What stages share: the revision they read, its SQL files in order, the dialect, the schema applied, and the items
+/// drawn.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files.
     pub cx: &'c Context,
@@ -109,16 +127,8 @@ pub struct Database<'c> {
     pub dialect: Option<Dialect>,
     /// How [`STAGE_DIALECT`] chose it, when it detected it.
     pub detection: Option<Detection>,
-    /// What [`STAGE_APPLY`] applies: by default every statement it knows, without [`BOOKKEEPING`] tables or those the
-    /// apply stage's exclusions name ([`Options::exclude`]), which it adds.
-    pub rules: Rules,
-    /// The team's own statements, tried before the default applier.
-    pub handlers: Vec<Handler>,
     /// The schema after every file, by [`STAGE_APPLY`].
     pub schema: Schema,
-    /// Type names the database has besides the dialect's and those the files declare, which [`STAGE_TYPES`] doesn't
-    /// report: those the types stage is given ([`Options::types`]), which it adds, and any a stage before it adds.
-    pub types: Vec<String>,
     /// The extraction's items, drawn by [`STAGE_TABLES`].
     pub emitter: Emitter,
     /// More metadata of the extraction.
@@ -138,10 +148,7 @@ impl<'c> Database<'c> {
             ignored: vec![],
             dialect: None,
             detection: None,
-            rules: Rules::default().excluding(bookkeeping),
-            handlers: vec![],
             schema: Schema::default(),
-            types: vec![],
             emitter: Emitter::new(),
             metadata: Map::new(),
             limitations: vec![],
@@ -168,16 +175,11 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The apply stage: each file's statements in order, each by the first [`Database::handlers`] that reads it, else
-    /// (unless [`ignorable`]) [`apply()`] by [`Database::rules`], to which it adds the tables `exclude` names
-    /// ([`Options::exclude`], checked as `inputs.exclude` is). A statement neither reads is listed; a file whose text can't be tokenized
-    /// (an unclosed string or comment) is a note, and the files after it are still applied.
-    pub fn apply(&mut self, exclude: &[String]) -> Result<()> {
-        if !exclude.is_empty() {
-            let excluded = options::exclusions(exclude)?;
-            let rules = std::mem::take(&mut self.rules);
-            self.rules = rules.excluding(excluded);
-        }
+    /// The apply stage: each file's statements in order, each by the first of `handlers` that reads it, else (unless
+    /// [`ignorable`]) [`apply()`] by `rules` ([`Apply`], with the apply stage's exclusions). A statement neither reads is
+    /// listed; a file whose text can't be tokenized (an unclosed string or comment) is a note, and the files after it
+    /// are still applied.
+    pub fn apply(&mut self, rules: &Rules, handlers: &[Handler]) -> Result<()> {
         let dialect = self.dialect.unwrap_or(Dialect::Postgres);
         // A declarative project's objects first, then every file in order, each statement once.
         let declarative = self.files.iter().any(|file| file.kind == Kind::Declarative);
@@ -189,12 +191,12 @@ impl<'c> Database<'c> {
         let files = std::mem::take(&mut self.files);
         for phase in phases {
             for file in &files {
-                self.apply_file(file, dialect, *phase);
+                self.apply_file(file, dialect, *phase, rules, handlers);
             }
         }
         self.files = files;
         // A table renamed to an excluded name is left out too.
-        let excluded = &self.rules.excluded;
+        let excluded = &rules.excluded;
         self.schema.tables.retain(|table| !excluded(&table.name));
         self.schema.foreign_keys.retain(|key| !excluded(&key.from) && !excluded(&key.to));
         self.schema.finish();
@@ -202,7 +204,7 @@ impl<'c> Database<'c> {
     }
 
     /// Applies the statements of `file` that `phase` applies.
-    fn apply_file(&mut self, file: &SqlFile, dialect: Dialect, phase: Phase) {
+    fn apply_file(&mut self, file: &SqlFile, dialect: Dialect, phase: Phase, rules: &Rules, handlers: &[Handler]) {
         let script = match Script::parse(&file.sql, &file.path, dialect) {
             Ok(script) => script,
             Err(error) => {
@@ -224,26 +226,20 @@ impl<'c> Database<'c> {
                 continue;
             }
             // A handler sees every statement, those the default passes over included.
-            if self
-                .handlers
-                .iter()
-                .any(|handler| handler(&mut self.schema, &statement, &file.path))
-                || ignorable(&statement.words())
-            {
+            if handlers.iter().any(|handler| handler(&mut self.schema, &statement, &file.path)) || ignorable(&statement.words()) {
                 continue;
             }
-            if !apply(&mut self.schema, &statement, &file.path, dialect, &self.rules) {
+            if !apply(&mut self.schema, &statement, &file.path, dialect, rules) {
                 self.schema.skip(&statement, &file.path);
             }
         }
     }
 
     /// The types stage: one diagnostic for each type a column has that the dialect doesn't, nothing in the files
-    /// declares and [`Database::types`] doesn't name ([`types::unknown`]), and every such column in
+    /// declares and `types` doesn't name ([`types::unknown`]), and every such column in
     /// `metadata.unknownTypes`. Only when the dialect was chosen, or shown by syntax only it writes ([`types::SHARED_SIGNALS`]).
     pub fn check_types(&mut self, types: &[String]) -> Result<()> {
         options::check_types(types)?;
-        self.types.extend(types.iter().cloned());
         // Chosen, or shown by syntax only that dialect writes: `DOUBLE PRECISION` alone could be SQL Server's.
         let confident = self.detection.as_ref().is_none_or(|detection| {
             detection.assumed.is_none() && detection.signals.iter().any(|signal| !types::SHARED_SIGNALS.contains(signal))
@@ -254,7 +250,7 @@ impl<'c> Database<'c> {
         }
         let mut declared = types::declarations(self.files.iter().map(|file| file.sql.as_str()));
         declared.types.extend(
-            self.types
+            types
                 .iter()
                 .map(|name| name.rsplit('.').next().unwrap_or(name).to_ascii_lowercase()),
         );

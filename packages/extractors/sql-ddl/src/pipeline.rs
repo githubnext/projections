@@ -1,7 +1,8 @@
 //! Stages: the steps that turn a revision's SQL into the extraction. [`defaults`] is the `sql-schema` built-in; an
 //! extension is the defaults with stages of its own put before or after a named one, or one replaced.
 
-use crate::{Database, Dialect, Layout, Options};
+use crate::{Apply, Database, Dialect, Layout, Options};
+use anyhow::bail;
 use projections_extractor_sdk::pipeline;
 
 /// Finds the schema files and migrations and puts them in the order they run ([`Database::read_files`]).
@@ -9,7 +10,7 @@ pub const STAGE_FILES: &str = "sql-schema/files";
 /// Chooses the dialect: the one given ([`Options::dialect`]), one a stage set, or the one the files' syntax shows
 /// ([`Database::choose_dialect`]).
 pub const STAGE_DIALECT: &str = "sql-schema/dialect";
-/// Applies each file's statements in order with [`Database::rules`] and [`Database::handlers`] ([`Database::apply`]).
+/// Applies each file's statements in order with the apply stage's rules and handlers ([`apply_stage`], [`Database::apply`]).
 pub const STAGE_APPLY: &str = "sql-schema/apply";
 /// Reports the columns whose type the dialect doesn't have and no statement declares ([`Database::check_types`]).
 pub const STAGE_TYPES: &str = "sql-schema/types";
@@ -43,14 +44,24 @@ pub fn dialect_stage(dialect: Option<Dialect>) -> Stage {
     Stage::new(STAGE_DIALECT, move |database| database.choose_dialect(dialect))
 }
 
-/// The apply stage ([`STAGE_APPLY`]): each statement applied, without the tables `exclude` names
-/// ([`Options::exclude`]).
-pub fn apply_stage(exclude: Vec<String>) -> Stage {
-    Stage::new(STAGE_APPLY, move |database| database.apply(&exclude))
+/// The apply stage ([`STAGE_APPLY`]): each statement applied by `apply`'s handlers and rules ([`Apply`]: a team's, or
+/// the default), without the tables `exclude` names as well ([`Options::exclude`], checked as `inputs.exclude` is
+/// before anything is applied).
+pub fn apply_stage(exclude: Vec<String>, apply: Apply) -> Stage {
+    let Apply { rules, handlers } = apply;
+    // A failure is the stage's, when it runs.
+    let rules = crate::options::exclusions(&exclude)
+        .map(|excluded| rules.excluding(excluded))
+        .map_err(|error| format!("{error:#}"));
+    Stage::new(STAGE_APPLY, move |database| match &rules {
+        Ok(rules) => database.apply(rules, &handlers),
+        Err(error) => bail!("{error}"),
+    })
 }
 
 /// The types stage ([`STAGE_TYPES`]): the columns of types nothing declares, besides those `types` names
-/// ([`Options::types`]).
+/// ([`Options::types`], and any a team adds to them: `types_stage([options.types.clone(), ours].concat())`), each
+/// checked as `inputs.types`' are.
 pub fn types_stage(types: Vec<String>) -> Stage {
     Stage::new(STAGE_TYPES, move |database| database.check_types(&types))
 }
@@ -65,7 +76,7 @@ pub fn defaults(options: &Options) -> Pipeline {
     Pipeline::from(vec![
         files(options.schema.clone(), options.migrations.clone(), options.layout),
         dialect_stage(options.dialect),
-        apply_stage(options.exclude.clone()),
+        apply_stage(options.exclude.clone(), Apply::default()),
         types_stage(options.types.clone()),
         tables(),
     ])

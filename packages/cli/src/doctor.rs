@@ -67,6 +67,7 @@ fn projection(
             .into_iter()
             .map(|message| item("fail", "Extractor tools", message)),
     );
+    items.extend(network(definition));
     items.extend(renderer::items(root, definition));
     if let Some(builtin) = crate::artifact::definition_builtin(definition) {
         items.push(item("pass", "Comparator", format!("Built-in comparator {}", builtin.id)));
@@ -80,6 +81,15 @@ fn projection(
     items.extend(needs::items(definition, candidates, &items));
     let ok = items.iter().all(|item| item["status"] != "fail");
     json!({"id": id, "title": definition["title"].as_str().unwrap_or(id), "ok": ok, "items": items})
+}
+
+/// What the extractor reaches over the network, when it reaches anything ([`crate::network::declared`]): a failure
+/// when it asks a live service its definition doesn't name.
+fn network(definition: &Value) -> Option<Value> {
+    if let Err(error) = crate::network::declared::require_named(definition) {
+        return Some(item("fail", "Network", format!("{error:#}")));
+    }
+    crate::network::declared::summary(definition).map(|summary| item("pass", "Network", summary))
 }
 
 /// How long the extractor may run, and where that comes from.

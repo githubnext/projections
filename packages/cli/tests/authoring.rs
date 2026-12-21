@@ -815,7 +815,9 @@ fn doctor_and_explore_report_an_sdk_global_json_pins_that_isnt_installed() {
         .iter()
         .find(|item| item["extractor"] == "dotnet-public-api")
         .unwrap();
-    assert!(api.get("needs").is_none(), "{api}");
+    // Only what its build reaches over the network, which it declares whatever is installed.
+    let needs = api["needs"].as_array().unwrap();
+    assert!(needs.iter().all(|need| need["kind"] == "network"), "{api}");
 }
 
 #[test]

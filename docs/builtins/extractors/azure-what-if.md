@@ -44,11 +44,14 @@ The extractor reads the output of
 | Inputs | What runs | Trust |
 |---|---|---|
 | `whatIfJsonPath` (and optionally `templateJsonPath`) | Nothing: it reads a what-if result that CI or you saved | None |
-| `templateFile` | `az deployment <scope> what-if` for a `.bicep` or `.json` template, then `az bicep build` for a Bicep file's dependencies | `--trust` and an Azure CLI login |
+| `templateFile` | `az deployment <scope> what-if` for a `.bicep` or `.json` template, then `az bicep build` for a Bicep file's dependencies | `--trust`, `"execution": {"network": true}` and an Azure CLI login |
 
-What-if never deploys anything, though it does talk to Azure. It inspects the
-live resources in the scope using **your** Azure CLI login (`azPath`, which
-defaults to `az`), so that account needs read access along with
+What-if never deploys anything, though it does talk to Azure, a live service, so
+the definition says so with `"execution": {"network": true}`, which
+`projections explore` proposes and `--offline` refuses
+([network use](../../runner/network.md)). It inspects the live resources in the
+scope using **your** Azure CLI login (`azPath`, which defaults to `az`), so that
+account needs read access along with
 `Microsoft.Resources/deployments/whatIf/action`. Run `az login` first and pass
 the CLI's configuration variables through `execution.environment` in your
 definition (for example, `HOME` and `AZURE_CONFIG_DIR`).
@@ -104,19 +107,19 @@ by a complete-mode deployment are omitted from the graph and listed in
 
 <!-- generated: inputs -->
 
-| Input               | Meaning                                                                                          |
-| ------------------- | ------------------------------------------------------------------------------------------------ |
-| `azPath`            | Azure CLI executable; default `az`.                                                              |
-| `location`          | Deployment location (scopes sub, mg and tenant).                                                 |
-| `managementGroupId` | Management group (scope mg).                                                                     |
-| `mode`              | Incremental (default) or Complete (scope group).                                                 |
-| `parameters`        | Parameter files (repository-relative) or name=value pairs.                                       |
-| `resourceGroup`     | Resource group (scope group).                                                                    |
-| `scope`             | Deployment scope for templateFile: group (default), sub, mg or tenant.                           |
-| `subscription`      | Subscription name or ID; default the CLI's current subscription.                                 |
-| `templateFile`      | Bicep or ARM template to run what-if for (requires --trust and an Azure CLI login).              |
-| `templateJsonPath`  | Optional compiled ARM template (`bicep build` output) whose dependsOn adds dependencies.         |
-| `whatIfJsonPath`    | Pre-exported `az deployment … what-if --no-pretty-print` result; read without running Azure CLI. |
+| Input               | Meaning                                                                                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `azPath`            | Azure CLI executable; default `az`.                                                                                                                             |
+| `location`          | Deployment location (scopes sub, mg and tenant).                                                                                                                |
+| `managementGroupId` | Management group (scope mg).                                                                                                                                    |
+| `mode`              | Incremental (default) or Complete (scope group).                                                                                                                |
+| `parameters`        | Parameter files (repository-relative) or name=value pairs.                                                                                                      |
+| `resourceGroup`     | Resource group (scope group).                                                                                                                                   |
+| `scope`             | Deployment scope for templateFile: group (default), sub, mg or tenant.                                                                                          |
+| `subscription`      | Subscription name or ID; default the CLI's current subscription.                                                                                                |
+| `templateFile`      | Bicep or ARM template to run what-if for, which asks Azure Resource Manager, a live service (requires --trust, execution.network: true and an Azure CLI login). |
+| `templateJsonPath`  | Optional compiled ARM template (`bicep build` output) whose dependsOn adds dependencies.                                                                        |
+| `whatIfJsonPath`    | Pre-exported `az deployment … what-if --no-pretty-print` result; read without running Azure CLI.                                                                |
 
 <!-- end generated: inputs -->
 

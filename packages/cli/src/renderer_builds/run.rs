@@ -37,6 +37,14 @@ pub(crate) fn command_environment(definition: &Value) -> BTreeMap<String, String
             environment.insert(name.to_owned(), value);
         }
     }
+    // Offline (`--offline`, `PROJECTIONS_OFFLINE`), the build's tools download nothing where they can help it.
+    if crate::network::offline() {
+        environment.extend(
+            projections_extractor_sdk::OFFLINE_VARIABLES
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned())),
+        );
+    }
     environment
 }
 

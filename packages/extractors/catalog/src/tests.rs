@@ -34,6 +34,40 @@ fn every_built_in_that_may_run_a_tool_says_whose_packages_it_reads() {
 }
 
 #[test]
+fn every_built_in_that_runs_a_tool_says_what_it_reaches_over_the_network() {
+    for (id, extractor) in IDS.iter().zip(EXTRACTORS) {
+        let runs_tools = (extractor.descriptor)().trust == projections_extractor_sdk::Trust::WhenExecutingTools;
+        assert!(
+            !runs_tools || TOOLS.iter().any(|(listed, ..)| listed == id),
+            "{id} is missing from TOOLS"
+        );
+    }
+    for (id, ..) in TOOLS {
+        assert!(IDS.contains(id), "{id} is no built-in extractor");
+    }
+    let definition = |extractor: &str, inputs: Value| json!({"extractor": extractor, "inputs": inputs});
+    // A live service, unless a saved result is read.
+    let live = network(&definition("azure-what-if", json!({"templateFile": "main.bicep"}))).unwrap();
+    assert_eq!(live.kind, projections_extractor_sdk::NetworkKind::LiveService);
+    assert!(network(&definition("azure-what-if", json!({"whatIfJsonPath": "w.json"}))).is_none());
+    assert_eq!(
+        network(&definition("terraform-infrastructure", json!({}))).unwrap().kind,
+        projections_extractor_sdk::NetworkKind::LiveService
+    );
+    assert!(network(&definition("terraform-infrastructure", json!({"planPath": "p.tfplan"}))).is_none());
+    // A registry, with an offline mode or none.
+    let cargo = network(&definition("cargo-dependencies", json!({}))).unwrap();
+    assert_eq!(cargo.offline, projections_extractor_sdk::Offline::Supported);
+    let restore = network(&definition("nuget-dependencies", json!({}))).unwrap();
+    assert!(matches!(restore.offline, projections_extractor_sdk::Offline::Unavailable(Some(_))));
+    assert!(network(&definition("nuget-dependencies", json!({"assetsPaths": ["a.json"]}))).is_none());
+    // Nothing, for a built-in that reads files or runs only the project's own compiler, or a custom extractor.
+    assert!(network(&definition("typescript-public-api", json!({}))).is_none());
+    assert!(network(&definition("github-actions-jobs", json!({}))).is_none());
+    assert!(network(&json!({"extractor": {"command": ["npx", "-y", "tool"]}})).is_none());
+}
+
+#[test]
 fn identity_versions_name_registered_extractors() {
     for (id, version) in IDENTITY_VERSIONS {
         assert!(IDS.contains(id), "{id} is no built-in extractor");

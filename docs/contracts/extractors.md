@@ -19,6 +19,12 @@ stderr.
 }
 ```
 
+`capabilities.trusted` is `--trust`. `capabilities.network` says whether the
+extractor may use the network: true when its definition says so
+(`"execution": {"network": true}`) or a built-in declares a need for its inputs,
+and the run isn't offline ([network use](../runner/network.md)). An extractor
+whose tools have an offline mode runs them in it when it is false.
+
 An optional field extends the request when a projection uses generated values:
 
 - `generations` points to the runner's generation store snapshot,

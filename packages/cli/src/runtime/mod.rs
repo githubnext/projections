@@ -582,7 +582,7 @@ impl Runner {
         if !self.trust && extractors::requires_trust(definition) {
             return Err(revisions.into());
         }
-        Ok(())
+        crate::network::declared::require_named(definition)
     }
 
     pub fn check_cancelled(&self) -> Result<()> {
@@ -645,7 +645,7 @@ impl Runner {
         let revision = self.current.lock().expect("revision lock").clone();
         let mut request = json!({"protocolVersion":0,"projection":{"id":definition["id"],"definition":definition},
             "repository":{"mode":"materialized","root":root,"revision":revision,"project":crate::project::prefix()},
-            "capabilities":{"trusted":self.trust,"network":definition["execution"]["network"]==true}});
+            "capabilities":{"trusted":self.trust,"network":crate::network::declared::allowed(self, definition, self.isolation.is_some())}});
         // Extractors may resolve the project's installed dependencies in the user's
         // working checkout; materialized revisions omit ignored files.
         if let Ok(checkout) = projections_extractor_sdk::canonical(&self.repo) {

@@ -281,5 +281,7 @@ pub(crate) fn ensure_permitted(argv: &[String], permit: Option<&Permit>, environ
     Ok(())
 }
 
+pub mod declared;
+
 #[cfg(test)]
 mod tests;

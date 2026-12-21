@@ -47,6 +47,11 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     true
 }
 
+/// What its tools reach over the network: the Go module proxy, for modules no module cache holds.
+pub fn network(_inputs: &Value) -> Option<projections_extractor_sdk::Network> {
+    Some(projections_extractor_sdk::Network::registry("the Go module proxy (go)"))
+}
+
 /// The files whose changes may change what it shows, given `inputs`: the module's Go sources its `patterns` match,
 /// and its `go.mod`. Soft: they never limit what it reads.
 pub fn relevance(inputs: &Value) -> Vec<String> {

@@ -41,17 +41,20 @@ modules, which has no root configuration to plan, see
 The extractor reads plan JSON (from `terraform show -json`) in one of three
 ways:
 
-| Inputs         | What runs                                                                                  | Trust     |
-| -------------- | ------------------------------------------------------------------------------------------ | --------- |
-| `planJsonPath` | Nothing: it reads a plan JSON (or a state's) that CI or you exported                       | None      |
-| `planPath`     | `terraform show -json` on a saved binary plan                                              | `--trust` |
-| Neither        | `terraform plan` in `directory` (default the repository root), then `terraform show -json` | `--trust` |
+| Inputs         | What runs                                                                                  | Trust                                          |
+| -------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| `planJsonPath` | Nothing: it reads a plan JSON (or a state's) that CI or you exported                       | None                                           |
+| `planPath`     | `terraform show -json` on a saved binary plan                                              | `--trust`                                      |
+| Neither        | `terraform plan` in `directory` (default the repository root), then `terraform show -json` | `--trust` and `"execution": {"network": true}` |
 
 When running plans directly, it uses **your** Terraform binary (`terraformPath`,
 which also supports OpenTofu's `tofu`), your backend, and your cloud
-credentials. Because planning reads state and refreshes against cloud APIs, pass
-the required variables via `execution.environment` (such as `AWS_PROFILE`,
-`ARM_CLIENT_ID`, `GOOGLE_APPLICATION_CREDENTIALS`, or `TF_VAR_…`) and increase
+credentials. Planning asks the cloud, a live service, so the definition says so
+with `"execution": {"network": true}`, which `projections explore` proposes and
+`--offline` refuses ([network use](../../runner/network.md)). Because planning
+reads state and refreshes against cloud APIs, pass the required variables via
+`execution.environment` (such as `AWS_PROFILE`, `ARM_CLIENT_ID`,
+`GOOGLE_APPLICATION_CREDENTIALS`, or `TF_VAR_…`) and increase
 `execution.timeoutMs`.
 
 `projections explore` proposes planning the root configuration's directory
@@ -93,13 +96,13 @@ omitted from the post-apply graph and listed in `metadata.destroyed`.
 
 <!-- generated: inputs -->
 
-| Input           | Meaning                                                                                                          |
-| --------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `directory`     | Terraform working directory to plan when neither file is given (requires --trust; default: the repository root). |
-| `planArguments` | Extra `terraform plan` arguments, for example ["-var-file=prod.tfvars"].                                         |
-| `planJsonPath`  | Pre-exported `terraform show -json` of a saved plan (or of the state); read without running Terraform.           |
-| `planPath`      | Saved binary plan, read with `terraform show -json` (requires --trust).                                          |
-| `terraformPath` | Terraform (or OpenTofu) executable; default `terraform`.                                                         |
+| Input           | Meaning                                                                                                                                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `directory`     | Terraform working directory to plan when neither file is given, which asks the providers' cloud APIs and the state backend, a live service (requires --trust and execution.network: true; default: the repository root). |
+| `planArguments` | Extra `terraform plan` arguments, for example ["-var-file=prod.tfvars"].                                                                                                                                                 |
+| `planJsonPath`  | Pre-exported `terraform show -json` of a saved plan (or of the state); read without running Terraform.                                                                                                                   |
+| `planPath`      | Saved binary plan, read with `terraform show -json` (requires --trust).                                                                                                                                                  |
+| `terraformPath` | Terraform (or OpenTofu) executable; default `terraform`.                                                                                                                                                                 |
 
 <!-- end generated: inputs -->
 

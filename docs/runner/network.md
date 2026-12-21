@@ -54,3 +54,37 @@ which --offline turns off". An install doesn't run, so the side borrows the
 working tree's packages and is labelled `approximate`. In a partial clone, the
 batched fetch is skipped and the runner's Git runs with `GIT_NO_LAZY_FETCH=1`,
 so reading a file the clone lacks fails, saying the clone doesn't have it.
+
+## Extractors and other repository code
+
+`--trust` lets an extractor, a prepare step or a renderer build run. It isn't
+network permission: what they reach is declared instead, shown, and turned off
+with the rest.
+
+- **Built-ins declare it** for their inputs: a registry they may download from
+  (`cargo-dependencies`, `rust-public-api` and the Go extractors), a live
+  service they ask (`azure-what-if`'s `templateFile`, `terraform-infrastructure`
+  planning a `directory`), or the services an application's startup reaches
+  (`spring-di`, `dotnet-di`, `efcore-schema`). A mode that reads a saved result
+  declares nothing.
+- **A live service must be named** in the definition:
+  `"execution": {"network": true}`, so the repository says so in review.
+  `projections explore` proposes it that way; a definition without it fails,
+  saying what to add.
+- **A custom extractor** (or a built-in that runs the definition's own command,
+  such as `command-output`) declares its own with `execution.network`.
+- **`projections explore` and `projections doctor`** say what each projection
+  reaches and what `--offline` does about it: "Its extractor may download from
+  the crates registry (cargo metadata); --offline runs its tools offline".
+
+Offline, an extractor whose definition says it uses the network, or whose
+built-in's tools have no offline mode (a live service, an application's startup,
+`dotnet restore`, SwiftPM resolving dependencies, `kustomize` remote bases), is
+refused, naming the saved-result input to use instead. Every other extractor,
+prepare step and renderer build runs with the ecosystems' offline variables
+(`CARGO_NET_OFFLINE`, `GOPROXY=off`, `npm_config_offline`,
+`YARN_ENABLE_OFFLINE_MODE`, `PIP_NO_INDEX`, `UV_OFFLINE`,
+`COMPOSER_DISABLE_NETWORK`, `MAVEN_ARGS=--offline` and `GIT_NO_LAZY_FETCH`).
+Outside a container that is best effort: a tool that reads none of them still
+reaches the network.
+[Container isolation](environments.md#optional-container-isolation) enforces it.

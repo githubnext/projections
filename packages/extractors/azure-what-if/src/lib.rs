@@ -31,7 +31,7 @@ pub fn descriptor() -> Descriptor {
         inputs: json!({
             "whatIfJsonPath":"Pre-exported `az deployment … what-if --no-pretty-print` result; read without running Azure CLI",
             "templateJsonPath":"Optional compiled ARM template (`bicep build` output) whose dependsOn adds dependencies",
-            "templateFile":"Bicep or ARM template to run what-if for (requires --trust and an Azure CLI login)",
+            "templateFile":"Bicep or ARM template to run what-if for, which asks Azure Resource Manager, a live service (requires --trust, execution.network: true and an Azure CLI login)",
             "scope":"Deployment scope for templateFile: group (default), sub, mg or tenant",
             "resourceGroup":"Resource group (scope group)",
             "subscription":"Subscription name or ID; default the CLI's current subscription",
@@ -49,6 +49,17 @@ pub fn descriptor() -> Descriptor {
 
 pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("whatIfJsonPath").is_none()
+}
+
+/// What its tools reach over the network with `inputs`: Azure Resource Manager, a live service, for a template's
+/// what-if; nothing for a saved result.
+pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
+    use projections_extractor_sdk::{Network, NetworkKind, Offline};
+    inputs.get("whatIfJsonPath").is_none().then_some(Network {
+        reaches: "Azure Resource Manager (az deployment … what-if)",
+        kind: NetworkKind::LiveService,
+        offline: Offline::Unavailable(Some("read a saved what-if result with whatIfJsonPath")),
+    })
 }
 
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the

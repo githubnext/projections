@@ -310,3 +310,26 @@ test('OS-conditional code runs the platforms only where the change touches it', 
   assert.ok(plan(undefined, code('fn a() {}')).platforms.length > 0)
   assert.ok(plan(code('fn a() {}'), code('fn b() {}'), '@@ -1,3 +1,3 @@\n #[cfg(windows)]').platforms.length > 0)
 })
+
+test("platform-dependent's patterns find OS-conditional code as Git's hunks show it, and nothing else", () => {
+  const condition = rules.conditions['platform-dependent']?.when
+  const items = typeof condition === 'object' && 'any' in condition ? condition.any : []
+  const patterns = items.flatMap(item => (typeof item === 'object' && 'contains' in item ? item.contains : []))
+  assert.ok(patterns.length > 0)
+  const compiled = patterns.map(pattern => new RegExp(pattern, 'mu'))
+  const found = (hunk: string) => compiled.some(pattern => pattern.test(hunk))
+  for (const hunk of [
+    '+#[cfg(windows)]',
+    ' #[cfg(any(\n+    target_os = "linux",\n     target_os = "macos",\n ))]',
+    '+    target_os = "linux",',
+    "+if (os.platform() === 'win32') {",
+    '+if platform.system() == "Windows":',
+    '+//go:build windows',
+    "+const exe = process.platform === 'win32' ? '.exe' : ''",
+  ]) {
+    assert.ok(found(hunk), hunk)
+  }
+  for (const hunk of ['+#[cfg(test)]', '+#[cfg(feature = "unix-sockets")]\n+fn windows_title() {}', '+const platform = "linux"']) {
+    assert.ok(!found(hunk), hunk)
+  }
+})

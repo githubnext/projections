@@ -170,7 +170,7 @@
               "packages/cli/src/supervision**",
               "packages/cli/src/stdio/**",
               "packages/cli/src/signals.rs",
-              "packages/cli/src/runtime/process/**",
+              "packages/cli/src/runtime/process**",
               "packages/cli/src/runtime/executables.rs",
               "packages/cli/src/runtime/portable**",
               "packages/cli/src/runtime/lending**",
@@ -186,8 +186,8 @@
           },
           {
             "contains": [
-              "\\bcfg(?:_attr)?!?\\([^)\\n]*\\b(?:windows|unix|target_os|target_family)\\b",
-              "\\b(?:process\\.platform|path\\.win32|os\\.EOL|os\\.platform\\(\\)|runtime\\.GOOS|sys\\.platform|platform\\.system\\(\\)|RuntimeInformation\\.IsOSPlatform|OperatingSystem\\.Is(?:Windows|Linux|MacOS))\\b|^//go:build\\b"
+              "\\bcfg(?:_attr)?!?\\([^)]*?(?<![\\w\"-])(?:windows|unix)(?![\\w\"-])|\\btarget_(?:os|family)\\b\\s*=",
+              "\\b(?:process\\.platform|path\\.win32|os\\.EOL|runtime\\.GOOS|sys\\.platform|RuntimeInformation\\.IsOSPlatform|OperatingSystem\\.Is(?:Windows|Linux|MacOS))\\b|\\b(?:os\\.platform|platform\\.system)\\(\\)|^[ +-]?//go:build\\b"
             ]
           }
         ]

@@ -19,5 +19,7 @@ runs:
       working-directory: ${{ inputs.workspace }}
       run: |
         npm ci --no-audit --no-fund
+        # The file standards gate runs the pinned Considered binary, which npm doesn't install.
+        node tools/scripts/considered.mjs install
         npm run --silent tools -- check --fast --since HEAD^1
         npm run --silent check:changelog

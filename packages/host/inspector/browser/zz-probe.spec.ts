@@ -103,38 +103,52 @@ import {spawn as spawnHog, type ChildProcess} from 'node:child_process'
 function hogs(count: number): ChildProcess[] {
   return Array.from({length: count}, () => spawnHog(process.execPath, ['-e', 'for(;;){}'], {stdio: 'ignore'}))
 }
-for (let i = 0; i < 20; i++) {
+for (let i = 0; i < 30; i++) {
   test(`main order loaded ${i}`, async ({page, fixtures, browserName}, info) => {
     test.skip(browserName !== 'webkit' || !info.project.name.includes('mobile'))
     test.setTimeout(240_000)
-    const running = hogs(2)
+    const running = hogs(3)
+    const start = Date.now()
+    const marks: string[] = []
+    const mark = (name: string) => marks.push(`${name}=${Date.now() - start}`)
     try {
       await page.goto(at(fixtures, 'cases/platform'))
       await expect(page.locator('[data-fixtures-workbench]')).toHaveAttribute('data-mode', 'fixtures')
+      mark('workbench')
       await sidebar(page)
       const list = page.getByRole('navigation', {name: 'Scenarios'})
       await expect(list.getByRole('region', {name: 'Fixture tests'}).getByRole('button')).toHaveCount(3)
+      mark('window')
       await expect(page.locator('.ph[data-mode="comparison"][data-renderer-status="ready"]')).toBeVisible()
+      mark('ready')
       await expect(page.locator('.pi-statusbar')).toContainText('cases/platform')
     } finally {
       for (const hog of running) hog.kill()
+      console.log(`TIMING main ${i} ${marks.join(' ')}`)
     }
   })
   test(`fixed order loaded ${i}`, async ({page, fixtures, browserName}, info) => {
     test.skip(browserName !== 'webkit' || !info.project.name.includes('mobile'))
     test.setTimeout(240_000)
-    const running = hogs(2)
+    const running = hogs(3)
+    const start = Date.now()
+    const marks: string[] = []
+    const mark = (name: string) => marks.push(`${name}=${Date.now() - start}`)
     try {
       await page.goto(at(fixtures, 'cases/platform'))
       await expect(page.locator('[data-fixtures-workbench]')).toHaveAttribute('data-mode', 'fixtures')
+      mark('window')
       const firstPaint = {timeout: 30_000}
       await expect(page.locator('.ph[data-mode="comparison"][data-renderer-status="ready"]')).toBeVisible(firstPaint)
+      mark('ready')
       await sidebar(page)
       const list = page.getByRole('navigation', {name: 'Scenarios'})
       await expect(list.getByRole('region', {name: 'Fixture tests'}).getByRole('button')).toHaveCount(3)
       await expect(page.locator('.pi-statusbar')).toContainText('cases/platform')
+      mark('done')
     } finally {
       for (const hog of running) hog.kill()
+      console.log(`TIMING fixed ${i} ${marks.join(' ')}`)
     }
   })
 }

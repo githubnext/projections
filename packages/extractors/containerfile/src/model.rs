@@ -145,7 +145,7 @@ pub struct ShellCommand {
 }
 
 impl ShellCommand {
-    /// Its program's name, without a path (`/usr/bin/curl` is `curl`).
+    /// Its program's name, without the directory a full path names it in (`curl` either way).
     pub fn program(&self) -> Option<&str> {
         self.words.first().map(|word| word.rsplit('/').next().unwrap_or(word))
     }

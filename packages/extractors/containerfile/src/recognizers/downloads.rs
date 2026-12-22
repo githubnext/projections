@@ -1,9 +1,8 @@
-//! The built-in's recognizers: pure functions from a read [`Containerfile`] to the [`Fact`]s it states. None reads a
-//! file, the network or a process; a team's recognizer for its own idiom is a function of the same shape, made a stage
-//! with [`crate::recognizer`].
+//! Downloads: `curl` and `wget` checked with a checksum tool in the same `RUN`, and `ADD` of a URL.
 
-use crate::image::{At, Download, Fact, Package};
-use crate::model::{BuildStage, Containerfile, Instruction, ShellCommand};
+use super::instructions;
+use crate::image::{At, Download, Fact};
+use crate::model::{Containerfile, ShellCommand};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -14,54 +13,6 @@ static VERSION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"v?(\d+(?:\.\d+)+
 const EXTENSIONS: [&str; 13] = [
     ".tar.gz", ".tar.xz", ".tar.bz2", ".tgz", ".txz", ".zip", ".deb", ".rpm", ".apk", ".gz", ".xz", ".tar", ".sh",
 ];
-
-/// Each stage of `file` with each of its instructions.
-pub fn instructions(file: &Containerfile) -> impl Iterator<Item = (&BuildStage, &Instruction)> {
-    file.stages
-        .iter()
-        .flat_map(|stage| stage.instructions.iter().map(move |instruction| (stage, instruction)))
-}
-
-/// Each stage's `FROM`: an image, or an earlier stage of the file; `scratch` is neither.
-pub fn base_images(file: &Containerfile) -> Vec<Fact> {
-    let mut facts = vec![];
-    for stage in &file.stages {
-        let at = At::new(file, stage, stage.from.line);
-        let image = &stage.from.image;
-        let earlier = file.stages[..stage.index]
-            .iter()
-            .find(|earlier| earlier.name.as_deref() == Some(image.name.as_str()));
-        if let (Some(earlier), None, None) = (earlier, &image.tag, &image.digest) {
-            facts.push(Fact::BuildsOnStage { at, stage: earlier.key() });
-        } else if image.name != "scratch" {
-            let written = stage.from.written.clone();
-            facts.push(Fact::BaseImage {
-                at,
-                written,
-                image: image.clone(),
-            });
-        }
-    }
-    facts
-}
-
-/// Each `COPY --from` (and `ADD --from`) that names an earlier stage, by name or index.
-pub fn copies(file: &Containerfile) -> Vec<Fact> {
-    let mut facts = vec![];
-    for (stage, instruction) in instructions(file) {
-        let Some(from) = instruction.flag("from") else { continue };
-        let earlier = file.stages[..stage.index]
-            .iter()
-            .find(|earlier| earlier.name.as_deref() == Some(from) || earlier.index.to_string() == from);
-        if let Some(earlier) = earlier {
-            facts.push(Fact::CopiesFrom {
-                at: At::new(file, stage, instruction.line),
-                stage: earlier.key(),
-            });
-        }
-    }
-    facts
-}
 
 /// The name a download is known by: its file's name without its version and extension (`node-v22.24.0-linux-x64.tar.xz`
 /// is `node-linux-x64`), so a new version of it is the same download.
@@ -220,78 +171,6 @@ pub fn add_checksums(file: &Containerfile) -> Vec<Fact> {
     facts
 }
 
-/// The packages `words` (a command's arguments after its subcommand) name, given the options that take a value.
-fn packages(words: &[String], valued: &[&str], split: &[char]) -> Vec<(String, Option<String>)> {
-    let mut packages = vec![];
-    let mut skip = false;
-    for word in words {
-        if std::mem::take(&mut skip) {
-            continue;
-        }
-        if word.starts_with('-') {
-            skip = valued.contains(&word.as_str());
-            continue;
-        }
-        match word.find(split) {
-            Some(at) => {
-                let version = word[at..].trim_start_matches('=');
-                packages.push((word[..at].to_owned(), Some(version.to_owned())));
-            }
-            None => packages.push((word.clone(), None)),
-        }
-    }
-    packages
-}
-
-/// The packages each `RUN` installs with a package manager's command `program` and `subcommand`.
-fn installs(file: &Containerfile, manager: &str, programs: &[&str], subcommand: &str, valued: &[&str], split: &[char]) -> Vec<Fact> {
-    let mut facts = vec![];
-    for (stage, instruction) in instructions(file).filter(|(_, instruction)| instruction.keyword == "RUN") {
-        for command in instruction.run.iter().flat_map(|pipeline| &pipeline.commands) {
-            if !command.program().is_some_and(|program| programs.contains(&program)) {
-                continue;
-            }
-            let arguments = command.arguments();
-            let Some(at) = arguments.iter().position(|word| word == subcommand) else {
-                continue;
-            };
-            for (name, version) in packages(&arguments[at + 1..], valued, split) {
-                facts.push(Fact::Package(Package {
-                    at: At::new(file, stage, instruction.line),
-                    manager: manager.into(),
-                    name,
-                    version,
-                }));
-            }
-        }
-    }
-    facts
-}
-
-/// The packages `apt-get install` and `apt install` install, pinned with `name=version`.
-pub fn apt_packages(file: &Containerfile) -> Vec<Fact> {
-    installs(
-        file,
-        "apt",
-        &["apt-get", "apt"],
-        "install",
-        &["-o", "-t", "--target-release"],
-        &['='],
-    )
-}
-
-/// The packages `apk add` installs, pinned with `name=version` or constrained with `~`, `<` or `>`.
-pub fn apk_packages(file: &Containerfile) -> Vec<Fact> {
-    installs(
-        file,
-        "apk",
-        &["apk"],
-        "add",
-        &["-t", "--virtual", "-X", "--repository"],
-        &['=', '~', '<', '>'],
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -307,16 +186,5 @@ mod tests {
     fn url_versions_come_from_the_path() {
         assert_eq!(url_version("https://example.com/dist/v1.2.3/tool.tgz").as_deref(), Some("1.2.3"));
         assert_eq!(url_version("https://cdn2.example.com/tool.tgz"), None);
-    }
-
-    #[test]
-    fn package_words_split_into_name_and_version() {
-        let words: Vec<String> = ["-y", "--no-install-recommends", "-o", "Opt=1", "curl=8.5.0-2", "git"]
-            .map(String::from)
-            .into();
-        assert_eq!(
-            packages(&words, &["-o"], &['=']),
-            [("curl".to_owned(), Some("8.5.0-2".to_owned())), ("git".to_owned(), None)]
-        );
     }
 }

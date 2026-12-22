@@ -17,7 +17,7 @@ import {stageLinkShapes} from './links.js'
 import {bracketReach, isBracket, loopRoom} from './brackets.js'
 import {drawnParts, fades, stagedModels, tagOrder} from './stages.js'
 import {frameTables, frameTags, type Placed, type Staged} from './interpolate.js'
-import {frameGroups} from './groups.js'
+import {frameGroups} from './group-frames.js'
 import {frameLinks} from './interpolate-links.js'
 
 export interface DatabaseTransition {

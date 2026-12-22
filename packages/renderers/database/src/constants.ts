@@ -237,5 +237,11 @@ export const bandTolerance = 0.5
  */
 export const groupReach = 0.2
 
+/**
+ * The share of a move over which a card that changes namespace passes from its source's box to its destination's
+ * (`frameGroups`): each box holds it all the way for the rest.
+ */
+export const handOver = 0.5
+
 /** The word a namespace's heading follows its name with. */
 export const namespaceNoun = ' schema'

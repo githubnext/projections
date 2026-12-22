@@ -1,5 +1,5 @@
 import {lerp, lerpBox, smooth} from './fading.js'
-import {morphGroups} from './groups.js'
+import {morphGroups} from './group-frames.js'
 import type {FrameColumn, FrameLink, FrameTable, SchemaFrame} from './frame.js'
 import {sideX} from './links.js'
 import type {SchemaBox, SchemaPoint} from './schema.js'

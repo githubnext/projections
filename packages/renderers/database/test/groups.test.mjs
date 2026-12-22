@@ -142,41 +142,52 @@ test('the diff draws each namespace round the union of both revisions’ tables'
   assert.ok(inside(frame.tables.find(table => table.change.id === 'table:catalog.tax_rates').box, groups.get('catalog')))
 })
 
-/** commerce's Before with billing.tax_rates, keeping its ID, in a namespace of its own. */
-function movedInPlace() {
+/** commerce's Before with billing.tax_rates, keeping its ID, in the namespace `to`. */
+function movedInPlace(to) {
   return {
     ...commerceBefore,
     entities: commerceBefore.entities.map(entity =>
-      entity.id === 'table:billing.tax_rates' ? {...entity, data: {...entity.data, namespace: 'reference'}} : entity,
+      entity.id === 'table:billing.tax_rates' ? {...entity, data: {...entity.data, namespace: to}} : entity,
     ),
   }
 }
 
-test('a table that keeps its ID and moves to a namespace of its own leaves one box and enters the other smoothly, both ways', async () => {
-  const moved = movedInPlace()
-  for (const [a, b] of [
-    [commerceBefore, moved],
-    [moved, commerceBefore],
-  ]) {
-    const transition = await transitionOf(a, b, 1600)
-    let previous
-    for (let index = 0; index <= 1000; index++) {
-      const frame = transition(index / 1000)
-      const card = frame.tables.find(table => table.change.id === 'table:billing.tax_rates')
-      assert.ok(card && card.opacity > 0.99, `the moving table is drawn whole at ${index / 1000}`)
-      const groups = new Map(frame.groups.map(group => [group.name, group]))
-      if (previous) {
-        for (const name of new Set([...groups.keys(), ...previous.keys()])) {
-          const [now, was] = [groups.get(name), previous.get(name)]
-          const step = Math.abs((now?.opacity ?? 0) - (was?.opacity ?? 0))
-          assert.ok(step < 0.1, `${name}'s box jumps from ${was?.opacity ?? 0} to ${now?.opacity ?? 0} at ${index / 1000}`)
-          if (now && was) assert.ok(Math.hypot(now.box.x - was.box.x, now.box.y - was.box.y) < 8, `${name}'s box jumps at ${index / 1000}`)
+for (const to of ['reference', 'catalog']) {
+  test(`a table that keeps its ID and moves to ${to} leaves one box and enters the other smoothly, held by one of them, both ways`, async () => {
+    const moved = movedInPlace(to)
+    for (const [a, b] of [
+      [commerceBefore, moved],
+      [moved, commerceBefore],
+    ]) {
+      const transition = await transitionOf(a, b, 1600)
+      let previous
+      let previousCard
+      for (let index = 0; index <= 1000; index++) {
+        const frame = transition(index / 1000)
+        const card = frame.tables.find(table => table.change.id === 'table:billing.tax_rates')
+        const cardStep = previousCard ? Math.hypot(card.box.x - previousCard.x, card.box.y - previousCard.y) : 0
+        previousCard = card.box
+        assert.ok(card && card.opacity > 0.99, `the moving table is drawn whole at ${index / 1000}`)
+        const groups = new Map(frame.groups.map(group => [group.name, group]))
+        const holding = ['billing', to].filter(name => groups.get(name) && inside(card.box, groups.get(name).box))
+        assert.ok(holding.length > 0, `the moving table is in neither box at ${index / 1000}`)
+        if (previous) {
+          for (const name of new Set([...groups.keys(), ...previous.keys()])) {
+            const [now, was] = [groups.get(name), previous.get(name)]
+            const step = Math.abs((now?.opacity ?? 0) - (was?.opacity ?? 0))
+            assert.ok(step < 0.1, `${name}'s box jumps from ${was?.opacity ?? 0} to ${now?.opacity ?? 0} at ${index / 1000}`)
+            // A box glides no faster than the cards it holds: it carries the moving table as that table moves.
+            const glide = Math.max(8, cardStep + 1)
+            if (now && was) {
+              assert.ok(Math.hypot(now.box.x - was.box.x, now.box.y - was.box.y) <= glide, `${name}'s box jumps at ${index / 1000}`)
+            }
+          }
         }
+        previous = groups
       }
-      previous = groups
     }
-  }
-})
+  })
+}
 
 test("a namespace's box is at least as wide as its heading, and the frame holds it, however narrow", async () => {
   const name = 'billing_and_subscriptions_reporting_warehouse_archive'

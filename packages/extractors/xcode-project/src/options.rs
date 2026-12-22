@@ -2,8 +2,8 @@
 //! with: the only module that reads `inputs`, so no stage reads them while it runs. The checks here are the ones the
 //! stages make too, so a value given by hand is checked as its input is.
 
-use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{input, strings, text};
+use anyhow::{Result, anyhow};
+use projections_extractor_sdk::{Diagnostic, fail, input, strings, text};
 use serde_json::{Value, json};
 
 /// The built-in's inputs: which projects to read ([`crate::projects`]), and how targets are read
@@ -35,13 +35,23 @@ pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     let imports = match inputs.get("imports") {
         None => true,
-        Some(value) => value.as_bool().context("`inputs.imports` must be a boolean")?,
+        Some(value) => value.as_bool().ok_or_else(|| {
+            fail(
+                "inputs.imports isn't true or false: set it to true or false",
+                Some(Diagnostic::new("`inputs.imports` must be a boolean")),
+            )
+        })?,
     };
     let configuration = inputs
         .get("configuration")
         .map(|_| input(definition, "configuration", None).map(str::to_owned))
-        .transpose()?;
-    let projects = inputs.get("projects").map(|value| strings(value, "inputs.projects")).transpose()?;
+        .transpose()
+        .map_err(invalid_configuration)?;
+    let projects = inputs
+        .get("projects")
+        .map(|value| strings(value, "inputs.projects"))
+        .transpose()
+        .map_err(invalid_projects)?;
     if let Some(projects) = &projects {
         project_paths(projects)?;
     }
@@ -55,19 +65,21 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// The `.xcodeproj` directories `projects` names, as `inputs.projects` must: at least one, each a nonempty string without
 /// NULs naming a `.xcodeproj` directory, written with or without a trailing `/`.
 pub(crate) fn project_paths(projects: &[String]) -> Result<Vec<String>> {
-    ensure!(
-        !projects.is_empty(),
-        "`inputs.projects` must name at least one .xcodeproj directory"
-    );
+    if projects.is_empty() {
+        return Err(invalid_projects(anyhow!(
+            "`inputs.projects` must name at least one .xcodeproj directory"
+        )));
+    }
     projects
         .iter()
         .map(|path| {
-            text(&json!(path), "inputs.projects")?;
+            text(&json!(path), "inputs.projects").map_err(invalid_projects)?;
             let path = path.trim_end_matches('/').to_owned();
-            ensure!(
-                path.ends_with(".xcodeproj"),
-                "`inputs.projects` names .xcodeproj directories, not {path}"
-            );
+            if !path.ends_with(".xcodeproj") {
+                return Err(invalid_projects(anyhow!(
+                    "`inputs.projects` names .xcodeproj directories, not {path}"
+                )));
+            }
             Ok(path)
         })
         .collect()
@@ -76,7 +88,23 @@ pub(crate) fn project_paths(projects: &[String]) -> Result<Vec<String>> {
 /// That `configuration` is what `inputs.configuration` must be: a nonempty string without NULs.
 pub(crate) fn check_configuration(configuration: Option<&str>) -> Result<()> {
     if let Some(configuration) = configuration {
-        text(&json!(configuration), "inputs.configuration")?;
+        text(&json!(configuration), "inputs.configuration").map_err(invalid_configuration)?;
     }
     Ok(())
+}
+
+/// The failure of an `inputs.projects` that isn't a list of `.xcodeproj` directories, for `error`.
+fn invalid_projects(error: anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.projects isn't a list of .xcodeproj directories: set it to the projects' paths, or leave it out to read every one",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
+}
+
+/// The failure of an `inputs.configuration` that isn't a build configuration's name, for `error`.
+fn invalid_configuration(error: anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.configuration isn't a build configuration's name: set it to one, such as Debug, or leave it out",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
 }

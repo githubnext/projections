@@ -504,6 +504,12 @@ impl Context {
         self.request["capabilities"]["trusted"] == true
     }
 
+    /// Whether the extractor may use the network (`capabilities.network`): when it declares a need and the run isn't
+    /// offline. A built-in whose tools have an offline mode runs them in it when this is false.
+    pub fn network_allowed(&self) -> bool {
+        self.request["capabilities"]["network"] == true
+    }
+
     /// Fails unless the invocation is trusted; call it immediately before running
     /// ecosystem tools or repository code.
     pub fn require_trust(&self) -> Result<()> {

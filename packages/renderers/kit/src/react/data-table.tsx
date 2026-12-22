@@ -11,7 +11,7 @@ import {equalColumns, reachesFrameEnd, tableTracks} from './data-table-tracks.js
 import {useEqualColumns} from './data-table-equal.js'
 import {absentAt, groupPresence, rowPresence} from './data-table-presence.js'
 import {Fold, useFoldState} from './fold.js'
-import {useMedium, useSelectable} from './shell/frame.js'
+import {Interactive, useSelectable} from './shell/frame.js'
 import {useDrawnItem, useDrawnPart} from './drawn-report.js'
 import {nothingDrawn} from '../drawn.js'
 import {unitProgress} from '../motion.js'
@@ -298,8 +298,9 @@ export function DataTable<T>({
   const equal = useMemo(() => equalColumns(columns), [columns])
   useEqualColumns(table, equal, entries)
   const sorted = sort && columns.some(column => column.id === sort.column && isSortable(column)) ? sort : null
-  // In a still image a heading is its text: nothing can sort the table there, so no button and no sort mark.
-  const sorts = useMedium() !== 'static' && onSortChange !== undefined
+  // In a still image a heading is its text (`Interactive`): nothing can sort the table there, so no button and no sort
+  // mark.
+  const sorts = onSortChange !== undefined
   return (
     <div className="pk-table-frame">
       <div className="pk-table-scroll">
@@ -317,6 +318,14 @@ export function DataTable<T>({
             {columns.map((column, index) => {
               const direction = sorted?.column === column.id ? sorted.direction : undefined
               const align = column.align ?? (column.sort === 'number' ? 'end' : 'start')
+              const heading = (
+                <LineLimitedText
+                  className="pk-table-text"
+                  label
+                  text={column.label}
+                  lines={column.headingLines === undefined ? headingLines : column.headingLines}
+                />
+              )
               return (
                 <div
                   key={column.id}
@@ -327,27 +336,19 @@ export function DataTable<T>({
                   {...columnMarks(column, index, framed && index === columns.length - 1)}
                 >
                   {sorts && isSortable(column) ? (
-                    <button
-                      type="button"
-                      className="pk-table-sort"
-                      onClick={() => onSortChange(nextSort(sorted, column))}
-                      data-projections-control=""
-                    >
-                      <LineLimitedText
-                        className="pk-table-text"
-                        label
-                        text={column.label}
-                        lines={column.headingLines === undefined ? headingLines : column.headingLines}
-                      />
-                      <SortMark direction={direction} />
-                    </button>
+                    <Interactive still={heading}>
+                      <button
+                        type="button"
+                        className="pk-table-sort"
+                        onClick={() => onSortChange(nextSort(sorted, column))}
+                        data-projections-control=""
+                      >
+                        {heading}
+                        <SortMark direction={direction} />
+                      </button>
+                    </Interactive>
                   ) : (
-                    <LineLimitedText
-                      className="pk-table-text"
-                      label
-                      text={column.label}
-                      lines={column.headingLines === undefined ? headingLines : column.headingLines}
-                    />
+                    heading
                   )}
                 </div>
               )

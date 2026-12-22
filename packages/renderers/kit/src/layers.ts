@@ -136,6 +136,10 @@ export const frameLayers: LayerList = {
   base: 'frame-content',
   layers: [
     {
+      name: 'change-crossing',
+      why: "A change run's edges that cross a line another run's side lies on, over that side, where two of the lines there are the run's (text diff's After line, whose top and bottom edges cross the line between the columns it owns).",
+    },
+    {
       name: 'change-edge',
       why: "A change run's edges, over the frame's edge where they share it, so the boundary is in the change's hue.",
     },

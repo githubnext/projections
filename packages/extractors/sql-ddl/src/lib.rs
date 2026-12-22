@@ -69,7 +69,7 @@ pub use pipeline::{
     files, tables, types_stage,
 };
 pub use schema::{Column, Constraint, Default, ForeignKey, Generated, Identity, Named, Origin, Schema, Skipped, Table};
-pub use script::{Comment, Script, Statement};
+pub use script::{Comment, Script, Statement, SyntaxError};
 pub use sqlparser;
 
 use anyhow::Result;
@@ -449,5 +449,5 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

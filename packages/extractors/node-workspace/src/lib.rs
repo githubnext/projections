@@ -12,6 +12,7 @@
 //! manifest included. [`main`] runs a composition as an extractor.
 
 mod declarations;
+mod failure;
 mod installed;
 mod lockfile;
 mod manager;
@@ -103,7 +104,14 @@ impl<'c> Dependencies<'c> {
     fn read_text(&self, name: &str) -> Result<Option<String>> {
         let file = format!("{}{name}", self.base);
         if self.cx.files()?.contains(&file) {
-            Ok(Some(without_bom(&self.cx.read_source(&file)?).to_owned()))
+            let text = self.cx.read_source(&file).map_err(|error| {
+                failure::failing(
+                    "A package manager's file can't be read: save it as UTF-8, at most 32 MiB, or install again to rewrite a lockfile",
+                    Some(&file),
+                    error,
+                )
+            })?;
+            Ok(Some(without_bom(&text).to_owned()))
         } else {
             Ok(None)
         }
@@ -133,7 +141,13 @@ impl<'c> Dependencies<'c> {
         let read_text = |name: &str| self.read_text(name);
         let manager = manager::detect(package_manager, &root.manifest, &lockfiles, &read_text)?;
         let lockfile_name = manager.lockfile(&lockfiles);
-        let selection = workspace::selection(manager, &root.manifest, &read_text)?;
+        let selection = workspace::selection(manager, &root.manifest, &read_text).map_err(|error| {
+            failure::failing(
+                "The workspace's package patterns can't be read: fix the pattern the first error names",
+                None,
+                error,
+            )
+        })?;
         let workspace = Workspace::read(cx, files, &self.base, manager, &selection, root)?;
         self.lockfiles = lockfiles;
         self.lockfile_name = lockfile_name;
@@ -149,9 +163,35 @@ impl<'c> Dependencies<'c> {
             return Ok(());
         };
         let read_text = |name: &str| self.read_text(name);
-        let registries = registries::Registries::read(manager, &read_text)?;
+        let registries = registries::Registries::read(manager, &read_text).map_err(|error| {
+            failure::failing(
+                "The package manager's configuration doesn't parse: fix the file the first error names",
+                None,
+                error,
+            )
+        })?;
         let text = read_text(name)?.context("lockfile disappeared")?;
-        self.lockfile = Some(Lockfile::parse(manager, name, &text, &registries)?);
+        let path = format!("{}{name}", self.base);
+        if let Some(problem) = Lockfile::unsupported_version(manager, without_bom(&text)) {
+            return Err(projections_extractor_sdk::fail(
+                format!(
+                    "This extractor doesn't read this version of {}'s lockfile: the first error says which it reads",
+                    manager.program()
+                ),
+                Some(projections_extractor_sdk::Diagnostic::new(problem).at(path, None)),
+            ));
+        }
+        let lockfile = Lockfile::parse(manager, name, &text, &registries).map_err(|error| {
+            failure::failing(
+                &format!(
+                    "The lockfile doesn't parse as {0}'s: fix it, or install again with {0} to rewrite it",
+                    manager.program()
+                ),
+                Some(&path),
+                error,
+            )
+        })?;
+        self.lockfile = Some(lockfile);
         Ok(())
     }
 
@@ -165,7 +205,13 @@ impl<'c> Dependencies<'c> {
         let lockfile_path = self.lockfile_name.map(|n| format!("{}{n}", self.base));
         let mut entities = workspace.entities();
         let mut graph = Graph::default();
-        let declarations = declarations::declare(workspace, manager, lockfile, &mut graph.unresolved)?;
+        let declarations = declarations::declare(workspace, manager, lockfile, &mut graph.unresolved).map_err(|error| {
+            failure::failing(
+                "A package.json declares a dependency this extractor can't read: fix the entry the first error names",
+                None,
+                error,
+            )
+        })?;
         let installed: &[lockfile::Installed] = lockfile.map_or(&[], |l| &l.packages);
         let reached = installed::reached(installed, &declarations);
         let installed_ids = installed::identities(installed, &reached, &declarations::installed_targets(&declarations));
@@ -243,7 +289,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// Why the lockfile `definition` reads can't be read because of its version

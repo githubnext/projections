@@ -1,6 +1,7 @@
 //! Running a composition: the bean model of the application a definition selects, drawn by stages into the extraction.
 
 use crate::container::Container;
+use crate::failure::failing;
 use crate::helper::analyze;
 use crate::model::Model;
 use crate::options::{self, Application, Options};
@@ -48,11 +49,19 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 fn extraction(cx: &Context, options: &Options, pipeline: &Pipeline) -> Result<Value> {
     let absent = || Ok(projections_extractor_sdk::extraction(SCHEMA, vec![], vec![], None));
     if let Some(snapshot) = &options.snapshot {
-        text(&json!(snapshot), "inputs.snapshot")?;
+        text(&json!(snapshot), "inputs.snapshot").map_err(|error| failing(options::SNAPSHOT, None, error))?;
         if !cx.subject_exists(snapshot)? {
             return absent();
         }
-        return exported(read_json(cx.root(), snapshot)?, SCHEMA);
+        return read_json(cx.root(), snapshot)
+            .and_then(|value| exported(value, SCHEMA))
+            .map_err(|error| {
+                failing(
+                    "The bean snapshot can't be read: fix the file inputs.snapshot names, or export it again",
+                    Some(snapshot),
+                    error,
+                )
+            });
     }
     let Some(application) = Application::read(cx, options)? else {
         return absent();
@@ -65,5 +74,5 @@ fn extraction(cx: &Context, options: &Options, pipeline: &Pipeline) -> Result<Va
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`; an extension's is
 /// `main(|options| defaults(options)…)` with stages of its own.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

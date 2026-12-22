@@ -1,1 +1,1 @@
-package.json is not a TypeScript file (.ts, .mts or .cts)
+inputs.sources names a file that isn't TypeScript: name TypeScript files (.ts, .mts or .cts), their folders or globs. First: package.json: It is not a TypeScript file (.ts, .mts or .cts)

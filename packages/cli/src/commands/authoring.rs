@@ -125,7 +125,7 @@ pub struct Check {
     /// Also report comparator tests' rule coverage: which of the comparator file's functions, expressions and branches the cases run, and where the rest are
     #[arg(long)]
     pub coverage: bool,
-    /// Also extract this commit here and compare it with CI's artifact for it (with --ci or --artifact), to find environment drift
+    /// Also extract this commit here and compare it with CI's artifact for it (with --remote or --artifact), to find environment drift
     #[arg(long, value_name = "REVISION")]
     pub parity: Option<String>,
     /// Fail, rather than warn, when a rerun of the working tree gives a different extraction (CI uses it for built-in extractors)

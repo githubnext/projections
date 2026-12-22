@@ -59,9 +59,9 @@ handshake by sending `ready`.
   itself; a renderer can use it to leave out controls that only act, or to open
   at a readable size rather than fitted. Absent or `interactive`, the view is
   live. The SDK marks a static frame's document root `data-medium="static"`, and
-  kit renderers read it with `useMedium()`. Declare a control that only acts
-  once, where it is defined, with the React SDK's `Interactive` (the kit exports
-  it too):
+  kit renderers read it with `useMedium()`. The kit's `Control` is a button that
+  does this already. Declare any other control that only acts once, where it is
+  defined, with the React SDK's `Interactive` (the kit exports it too):
   `<Interactive still={<span>28 unchanged packages</span>}>…</Interactive>`
   draws the control in a live view and, in a static one, its static form (what
   it says, without the call to act) or nothing. It chooses as it renders, so the

@@ -44,6 +44,10 @@
             },
             "description": "The pull request's labels"
           },
+          "draft": {
+            "type": "boolean",
+            "description": "A draft pull request"
+          },
           "events": {
             "type": "array",
             "items": {
@@ -58,6 +62,27 @@
               "full": {
                 "type": "boolean",
                 "description": "Whether everything runs"
+              },
+              "mode": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "draft"
+                  },
+                  {
+                    "type": "string",
+                    "const": "smoke"
+                  },
+                  {
+                    "type": "string",
+                    "const": "change"
+                  }
+                ],
+                "description": "How the plan is made: a draft's cheap jobs, the smoke set, or following the change"
+              },
+              "platforms": {
+                "type": "boolean",
+                "description": "Whether macOS, Windows and WebKit run"
               },
               "docsOnly": {
                 "type": "boolean"

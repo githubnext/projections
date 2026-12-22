@@ -2,7 +2,7 @@
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
 use anyhow::Result;
-use projections_extractor_sdk::text;
+use projections_extractor_sdk::{Diagnostic, fail, text};
 use serde_json::{Value, json};
 
 /// The built-in's inputs. The default reads every application whose composer.json requires laravel/framework.
@@ -16,7 +16,11 @@ pub struct Options {
 /// The built-in's inputs, read from the definition, failing as the built-in does on an invalid one.
 pub fn options(definition: &Value) -> Result<Options> {
     let application = match definition["inputs"].get("application") {
-        Some(value) => Some(text(value, "inputs.application")?.to_owned()),
+        Some(value) => Some(
+            text(value, "inputs.application")
+                .map_err(|error| invalid_application(&error))?
+                .to_owned(),
+        ),
         None => None,
     };
     application.as_deref().map(application_root).transpose()?;
@@ -28,10 +32,21 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// as `inputs.application` does.
 pub(crate) fn application_root(application: &str) -> Result<String> {
     let value = json!(application);
-    let root = text(&value, "inputs.application")?.trim_matches('/').trim_start_matches("./");
+    let root = text(&value, "inputs.application")
+        .map_err(|error| invalid_application(&error))?
+        .trim_matches('/')
+        .trim_start_matches("./");
     Ok(if root.is_empty() || root == "." {
         String::new()
     } else {
         format!("{root}/")
     })
+}
+
+/// The failure of an `inputs.application` that doesn't name a directory, for `error`.
+fn invalid_application(error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.application isn't a directory: set it to the Laravel application's directory, relative to the repository's root",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
 }

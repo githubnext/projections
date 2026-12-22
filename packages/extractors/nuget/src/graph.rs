@@ -28,6 +28,15 @@ pub fn library_id(path: &str, target: &str, name: &str) -> String {
     key(&[LIBRARY_PREFIX, path, target, &name.to_lowercase()])
 }
 
+/// The failure of `project`'s assets that this can't read, for `error`.
+fn unreadable(project: &crate::Project, error: anyhow::Error) -> anyhow::Error {
+    crate::failure::failing(
+        "A NuGet assets file isn't one this extractor reads: restore the project again to write it",
+        Some(&project.source),
+        error,
+    )
+}
+
 impl Dependencies<'_> {
     /// The graph stage: each project, labelled with its name (and, where several share it, the fewest trailing
     /// directories of its path that tell them apart), each of its targets, the packages and project references each
@@ -35,7 +44,7 @@ impl Dependencies<'_> {
     pub fn draw(&mut self) -> Result<()> {
         let mut names = vec![];
         for project in &self.projects {
-            names.push(project.name()?.to_owned());
+            names.push(project.name().map_err(|error| unreadable(project, error))?.to_owned());
         }
         let paths: Vec<&str> = self.projects.iter().map(|project| project.path.as_str()).collect();
         let labels = labels(&names.iter().map(String::as_str).collect::<Vec<_>>(), &paths);
@@ -50,7 +59,7 @@ impl Dependencies<'_> {
             let path = project.path.as_str();
             let project_id = project_id(path);
             entities.push(entity(&project_id, PROJECT, label, json!({"name": name, "path": path})));
-            for target in project.targets()? {
+            for target in project.targets().map_err(|error| unreadable(project, error))? {
                 let framework_id = target_id(path, &target.name);
                 let data = json!({"framework": target.framework});
                 entities.push(entity(&framework_id, TARGET_FRAMEWORK, &target.name, data));

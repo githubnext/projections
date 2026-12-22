@@ -47,13 +47,14 @@ same for its own.
 
 **Inside a frame**, top to bottom:
 
-| Layer           | Why                                                                                                                                                                                                              |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `change-edge`   | A change run's edges, over the frame's edge where they share it, so the boundary is in the change's hue.                                                                                                         |
-| `frame`         | The frame's edge, drawn again over everything it holds, so no fill inside it covers or thins it at its corners.                                                                                                  |
-| `status-tab`    | A pill's status tab, hanging over what comes after it, under the frame's edge.                                                                                                                                   |
-| `frame-content` | What the frame holds, in document order: its fills, rows and cards.                                                                                                                                              |
-| `under-frame`   | Under the frame's paint, so its ring is never covered: a group in another's body, and while the SDK rings a frame, its change runs and a database table's rows (an outline paints under positioned descendants). |
+| Layer             | Why                                                                                                                                                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `change-crossing` | A change run's edges that cross a line another run's side lies on, over that side, where two of the lines there are the run's (text diff's After line, whose top and bottom edges cross the line between the columns it owns). |
+| `change-edge`     | A change run's edges, over the frame's edge where they share it, so the boundary is in the change's hue.                                                                                                                       |
+| `frame`           | The frame's edge, drawn again over everything it holds, so no fill inside it covers or thins it at its corners.                                                                                                                |
+| `status-tab`      | A pill's status tab, hanging over what comes after it, under the frame's edge.                                                                                                                                                 |
+| `frame-content`   | What the frame holds, in document order: its fills, rows and cards.                                                                                                                                                            |
+| `under-frame`     | Under the frame's paint, so its ring is never covered: a group in another's body, and while the SDK rings a frame, its change runs and a database table's rows (an outline paints under positioned descendants).               |
 
 **A graph's stage**, top to bottom:
 

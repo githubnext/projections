@@ -9,8 +9,8 @@ mod values;
 
 use crate::fields::{self, Backend};
 use crate::state::{Field, Model, Opaque, Origin, State};
-use anyhow::{Result, bail};
-use projections_extractor_sdk::{percent, stable};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail, percent, stable};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -57,11 +57,13 @@ impl<'a> Builder<'a> {
                 // The same key declared twice (a unique field and a one-column unique_together) is one key.
                 return Ok(false);
             }
-            bail!(
-                "{}:{}: {identity} is declared more than once; two models may share a table",
-                origin.path,
-                origin.line
-            );
+            return Err(fail(
+                "The migrations declare one table, column or key twice: give each model its own table",
+                Some(
+                    Diagnostic::new(format!("{identity} is declared more than once; two models may share a table"))
+                        .at(&origin.path, Some(origin.line as u64)),
+                ),
+            ));
         }
         self.entities.push(json!({
             "id":identity,"kind":kind,"label":label,"data":data,"confidence":"authoritative","evidence":evidence(origin),

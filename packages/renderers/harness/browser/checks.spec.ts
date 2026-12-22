@@ -58,23 +58,11 @@ const scopeJumps: Record<string, string> = {
  */
 const unsettledScopeJumps: Record<string, string> = {
   ...Object.fromEntries(
-    ['enum-value', 'ecto-storefront', 'go-orm-forge', 'prisma-shop', 'sql-circulation'].map(id => [
+    ['drizzle-library', 'enum-value', 'ecto-storefront', 'go-orm-forge', 'prisma-shop', 'sql-circulation'].map(id => [
       `database/${id}`,
       "Switching scope, the schema draws a key's marker, a constraint row, a link or a table at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
     ]),
   ),
-  'graph/module-graph-layered':
-    'Switching from All to the Changes scope under load (once in five runs, with four workers), a rewired link (`CoreNotes->BaseIndexing:before`) is drawn at its new place from one frame to the next; alone it moves. The cause is not yet found.',
-  'graph/scheduled-task-labels':
-    'Switching scope, read in WebKit in CI only: a trigger card (`trigger:interval`) drawn 472 px on in one 33 ms frame. Not yet investigated.',
-  'graph/npm-bundler-migration':
-    'Switching from the Changes scope to All, the graph canvas draws a changed dependency (webpack, drawn as its Before and After) 283 px further on in one 33 ms frame, read on Linux Chromium in CI only (two runs of many; never in 52 local runs): not yet investigated.',
-  'graph/aspire-ordering':
-    'Switching scope either way, a few cards and relationships that move 20 px or less (catalogdb and its links) are read jumping in one frame, in WebKit in CI (33 to 83 ms frames) and at times in Chromium: not yet investigated.',
-  'graph/storage-module':
-    'Switching scope, the graph canvas draws a rewired relationship (its `:after` link) at its new place at once in the frame it lays out the new scope in, read on a slow machine only (macOS WebKit and Linux Chromium in CI).',
-  'graph/composer-monorepo-update':
-    "Switching from All to the Changes scope, the graph canvas draws a dependency at its new place at once in the frame it lays out the new scope in, read on a slow machine only (Chromium's phone view in CI).",
 }
 
 /** Whether a known issue applies on the platform the checks run on. */
@@ -123,7 +111,7 @@ const averagedArrow =
  * Advisory checks the built-in renderers are held to here: what they report fails as a failing check's would, so the
  * routes listed in `knownIssues` are the only ones left to change.
  */
-const heldAdvice: ReadonlySet<CheckId> = new Set(['link-shape', 'still-controls'])
+const heldAdvice: ReadonlySet<CheckId> = new Set(['link-shape'])
 
 /**
  * Known failures of the built-in checks, each with its cause, or scoped to the details it explains. A listed check

@@ -2,7 +2,7 @@
 
 use projections_extractor_dotnet_support::FIRST_RUN;
 use projections_extractor_nuget_dependencies::{collect, requires_trust};
-use projections_extractor_sdk::{Context, Failure, Output, canonical, testing};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, Output, Summaries, canonical, testing};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -60,9 +60,15 @@ fn explicit_assets_git_ignores_are_named_not_treated_as_missing() {
     let mut request = testing::request(&fixture.0, definition(json!({"assetsPaths":["obj/project.assets.json"]})), false);
     request["repository"]["mode"] = json!("in-place");
     let cx = Context::new("nuget-dependencies", request).unwrap();
-    let error = collect(&cx).unwrap_err().to_string();
-    assert!(error.contains("obj/project.assets.json is ignored by Git"), "{error}");
-    assert!(error.contains("Omit inputs.assetsPaths to restore each revision"), "{error}");
+    let failed = Failed::summarized(&collect(&cx).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "An assets file in inputs.assetsPaths is ignored by Git, so it isn't part of the revision: commit it, or omit inputs.assetsPaths to restore each revision with the repository's dotnet (requires --trust)"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("Ignored by Git").at("obj/project.assets.json", None))
+    );
 }
 
 /// A trusted context whose `dotnet restore` writes the fixture's assets where it is told to.

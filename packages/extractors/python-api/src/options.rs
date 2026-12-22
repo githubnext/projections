@@ -2,8 +2,8 @@
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
 use crate::layout;
-use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{repository_path, strings, text};
+use anyhow::{Context as _, Result};
+use projections_extractor_sdk::{Diagnostic, fail, repository_path, strings, text};
 use serde_json::{Value, json};
 
 /// The built-in's inputs. The default reads the project at the repository's root, the packages its manifest
@@ -34,19 +34,20 @@ impl Default for Options {
 pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     let root = match inputs.get("root") {
-        Some(value) => text(value, "inputs.root")?.to_owned(),
+        Some(value) => text(value, "inputs.root").map_err(|error| invalid_root(&error))?.to_owned(),
         None => ".".to_owned(),
     };
     project_root(&root)?;
     let packages = match inputs.get("packages") {
-        Some(value) => strings(value, "inputs.packages")?,
+        Some(value) => strings(value, "inputs.packages").map_err(|error| invalid_packages(&error))?,
         None => Vec::new(),
     };
     check_packages(&packages)?;
     let python = inputs
         .get("python")
         .map(|value| text(value, "inputs.python").map(str::to_owned))
-        .transpose()?;
+        .transpose()
+        .map_err(|error| invalid_python(&error))?;
     if let Some(python) = &python {
         check_python(python)?;
     }
@@ -57,25 +58,53 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// each a dotted name such as `acme.client`. The packages stage checks them too.
 pub(crate) fn check_packages(names: &[String]) -> Result<()> {
     for name in names {
-        text(&json!(name), "inputs.packages")?;
+        text(&json!(name), "inputs.packages").map_err(|error| invalid_packages(&error))?;
     }
     for name in names {
-        ensure!(
-            !name.is_empty() && name.split('.').all(layout::is_identifier),
-            "inputs.packages names Python import names such as `acme` or `acme.client`, not {name:?}"
-        );
+        if name.is_empty() || !name.split('.').all(layout::is_identifier) {
+            let problem = anyhow::anyhow!("inputs.packages names Python import names such as `acme` or `acme.client`, not {name:?}");
+            return Err(invalid_packages(&problem));
+        }
     }
     Ok(())
+}
+
+/// The failure of an `inputs.packages` that doesn't name import packages, for `error`.
+fn invalid_packages(error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.packages isn't a list of Python import names: set it to the packages to read, such as acme or acme.client",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
 }
 
 /// That `python` names an interpreter as `inputs.python` must: a nonempty string without NULs. The parse stage checks
 /// it too.
 pub(crate) fn check_python(python: &str) -> Result<()> {
-    text(&json!(python), "inputs.python").map(|_| ())
+    text(&json!(python), "inputs.python")
+        .map(|_| ())
+        .map_err(|error| invalid_python(&error))
+}
+
+/// The failure of an `inputs.python` that doesn't name an interpreter, for `error`.
+fn invalid_python(error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.python isn't an interpreter's name: set it to one on PATH, such as python3.12, or to an absolute path",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
 }
 
 /// The project's directory `root` as a repository path, as `inputs.root` gives it and the packages stage reads it.
 pub(crate) fn project_root(root: &str) -> Result<String> {
     let value = json!(root);
-    repository_path(text(&value, "inputs.root")?).context("inputs.root must be a directory relative to the project")
+    text(&value, "inputs.root")
+        .and_then(|root| repository_path(root).context("inputs.root must be a directory relative to the project"))
+        .map_err(|error| invalid_root(&error))
+}
+
+/// The failure of an `inputs.root` that doesn't name a directory in the repository, for `error`.
+fn invalid_root(error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.root isn't a directory in the repository: set it to the project's directory, relative to the repository's root",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
 }

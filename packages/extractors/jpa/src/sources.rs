@@ -3,8 +3,8 @@
 //! test source sets, less any `inputs.exclude` matches.
 
 use crate::options::{check_exclude, check_sources};
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::Context;
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, fail};
 
 /// The sources scanned without `inputs.sources`.
 pub(crate) const DISCOVERED: [&str; 2] = ["**/*.java", "**/*.kt"];
@@ -38,7 +38,8 @@ fn selected(cx: &Context, files: &[String], selection: &str) -> Result<Vec<Strin
         if !cx.subject_matches(trimmed, files)? {
             return Ok(Vec::new());
         }
-        let pattern = projections_extractor_sdk::glob(trimmed)?;
+        let pattern =
+            projections_extractor_sdk::glob(trimmed).map_err(|error| crate::options::invalid(crate::options::INVALID_SOURCES, &error))?;
         return Ok(files.iter().filter(|f| source_file(f) && pattern.is_match(f)).cloned().collect());
     }
     // A revision without the file or folder (one before it was added) has no sources there.
@@ -49,7 +50,12 @@ fn selected(cx: &Context, files: &[String], selection: &str) -> Result<Vec<Strin
         let prefix = if trimmed == "." { String::new() } else { format!("{trimmed}/") };
         return Ok(files.iter().filter(|f| f.starts_with(&prefix) && source_file(f)).cloned().collect());
     }
-    ensure!(source_file(trimmed), "JPA source {trimmed} is not a .java or .kt file");
+    if !source_file(trimmed) {
+        return Err(fail(
+            "inputs.sources names a file that isn't a Java or Kotlin source: name .java or .kt files, folders or globs",
+            Some(Diagnostic::new("Not a .java or .kt file").at(trimmed, None)),
+        ));
+    }
     Ok(vec![trimmed.to_owned()])
 }
 

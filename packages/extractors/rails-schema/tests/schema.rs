@@ -4,7 +4,7 @@
 
 use projections_extractor_active_record::{Inflections, extract_sources as extract};
 use projections_extractor_rails_schema::collect;
-use projections_extractor_sdk::testing;
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -260,17 +260,34 @@ fn lists_statements_it_does_not_read() {
 
 #[test]
 fn rejects_files_that_are_not_schemas() {
-    let error = |source: &str| {
-        format!(
-            "{:#}",
-            extract(&[("db/schema.rb".into(), source.into())], &Inflections::default()).unwrap_err()
+    // Each fails in the built-in's own words, its first error at the schema file.
+    let failed = |source: &str| {
+        Failed::summarized(
+            &extract(&[("db/schema.rb".into(), source.into())], &Inflections::default()).unwrap_err(),
+            Summaries::Sdk,
         )
     };
-    assert!(error("puts 1\n").contains("has no ActiveRecord::Schema.define block"));
-    assert!(
-        error("ActiveRecord::Schema.define do\n  add_foreign_key \"a\", \"b\"\nend\n").contains("db/schema.rb:2 adds a foreign key to a")
+    assert_eq!(
+        failed("puts 1\n"),
+        Failed {
+            summary: "A schema file has no ActiveRecord::Schema.define block: name the schema files to read with inputs.schemas".into(),
+            first: Some(Diagnostic::new("it isn't a Rails schema file").at("db/schema.rb", None)),
+        }
     );
-    assert!(error("ActiveRecord::Schema.define do\n  create_table \"a\" do |t|\nend\n").starts_with("db/schema.rb:"));
+    assert_eq!(
+        failed("ActiveRecord::Schema.define do\n  add_foreign_key \"a\", \"b\"\nend\n"),
+        Failed {
+            summary: "A schema file adds a foreign key to a table it doesn't create: fix the schema, or dump it again".into(),
+            first: Some(Diagnostic::new("adds a foreign key to a, which the schema doesn't create").at("db/schema.rb", Some(2))),
+        }
+    );
+    assert_eq!(
+        failed("ActiveRecord::Schema.define do\n  create_table \"a\" do |t|\nend\n"),
+        Failed {
+            summary: "A schema file doesn't parse as Ruby: fix it, or dump the schema again".into(),
+            first: Some(Diagnostic::new("this block is never closed").at("db/schema.rb", Some(1))),
+        }
+    );
 }
 
 #[test]
@@ -314,11 +331,14 @@ fn discovers_an_applications_databases_and_inflections() {
     files.push("api/db/schema.rb".into());
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {}});
     let error = collect(&testing::context(root.path(), definition).with_files(files.clone())).unwrap_err();
-    assert!(
-        error
-            .to_string()
-            .contains("more than one Rails application (api/db/schema.rb, web/db/schema.rb)"),
-        "{error}"
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "The repository has more than one Rails application: select one's schema with inputs.schema"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("The applications' schemas are api/db/schema.rb, web/db/schema.rb"))
     );
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {"schema": "api/db/schema.rb"}});
     let extraction = collect(&testing::context(root.path(), definition).with_files(files)).unwrap();

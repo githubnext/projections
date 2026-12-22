@@ -2,7 +2,8 @@
 
 use super::id;
 use crate::parse::Span;
-use anyhow::{Result, bail};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
@@ -19,11 +20,13 @@ impl Builder<'_> {
     }
     fn claim(&mut self, identity: &str, span: Span) -> Result<()> {
         if !self.ids.insert(identity.to_owned()) {
-            bail!(
-                "Prisma schema at {}:{} declares {identity} more than once",
-                self.paths[span.file],
-                span.line
-            );
+            return Err(fail(
+                "The Prisma schema declares one table, column, key, index or enum twice: rename or remove one",
+                Some(
+                    Diagnostic::new(format!("The schema declares {identity} more than once"))
+                        .at(&self.paths[span.file], Some(span.line as u64)),
+                ),
+            ));
         }
         Ok(())
     }

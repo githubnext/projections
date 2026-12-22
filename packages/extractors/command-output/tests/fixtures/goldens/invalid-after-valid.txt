@@ -1,1 +1,1 @@
-command must be a nonempty argv array without NULs
+inputs.commands[1].command isn't a program and its arguments: set it to an array of them, such as ["node", "--version"]. First: command must be a nonempty argv array without NULs

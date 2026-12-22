@@ -1,5 +1,5 @@
 use crate::{
-    artifact,
+    artifact, network,
     runtime::{DefinitionSource, Runner},
 };
 use anyhow::{Context, Result, ensure};
@@ -19,6 +19,9 @@ use std::{
 
 /// The length of a commit ID in a SHA-256 repository (a SHA-1 one has 40 characters).
 const SHA256_HEX_LENGTH: usize = 64;
+
+/// How long one `gh` or `git fetch` of a pull request's acquisition may run.
+const ACQUISITION_TIMEOUT_MS: u64 = 30_000;
 
 pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, ids: &[String], cancel: Arc<AtomicBool>) -> Result<Value> {
     ensure!(
@@ -48,12 +51,17 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
     // The acquisition's time limit covers reading the metadata too.
     let start = std::time::Instant::now();
     let endpoint = format!("repos/{repository}/pulls/{number}");
-    let metadata = artifact::parse(&invoke(
+    let permit = network::allow(
         &acquisition,
-        &["gh", "api", "--hostname", host, &endpoint],
+        network::Basis::Command("pr"),
+        format!("reading pull request #{number} of {repository} from {host} with gh"),
+    )?;
+    let metadata = artifact::parse(&gh(
+        &acquisition,
+        &permit,
+        &["api", "--hostname", host, &endpoint],
         &parent,
         &environment,
-        None,
     )?)?;
     let expected = format!("https://{host}/{repository}/pull/{number}");
     ensure!(
@@ -118,10 +126,15 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
         let remote = format!("https://{host}/{repository}.git");
         let base_ref = format!("{base}:refs/projections/base");
         let head_ref = format!("{head}:refs/projections/head");
-        invoke(
+        let permit = network::allow(
             &acquisition,
+            network::Basis::Command("pr"),
+            format!("fetching pull request #{number}'s base and head commits from {remote}"),
+        )?;
+        network::git_fetch(
+            &acquisition,
+            &permit,
             &[
-                "git",
                 "--no-pager",
                 "--git-dir",
                 temporary.path().to_str().unwrap(),
@@ -137,7 +150,8 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
                 "protocol.ext.allow=never",
                 "-c",
                 "fetch.fsckObjects=true",
-                "fetch",
+            ],
+            &[
                 "--no-tags",
                 "--no-recurse-submodules",
                 "--no-write-fetch-head",
@@ -148,7 +162,7 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
             ],
             temporary.path(),
             &environment,
-            None,
+            ACQUISITION_TIMEOUT_MS,
         )?;
         cache_size(temporary.path())?;
         ensure!(
@@ -221,22 +235,16 @@ pub(crate) fn github_environment(runner: &Runner, extra: &[&str]) -> Result<BTre
     Ok(environment)
 }
 
-pub(crate) fn invoke(
+/// Runs the GitHub CLI with `arguments` in `root` under `permit`: its stdout, which may be at most 1 MiB.
+pub(crate) fn gh(
     runner: &Runner,
-    argv: &[&str],
+    permit: &network::Permit,
+    arguments: &[&str],
     root: &Path,
     environment: &BTreeMap<String, String>,
-    input: Option<&str>,
 ) -> Result<String> {
-    let output = runner
-        .run_argv(
-            &argv.iter().map(|part| (*part).to_owned()).collect::<Vec<_>>(),
-            root,
-            input,
-            30_000,
-            environment,
-        )?
-        .stdout;
+    let program = network::gh_program(environment);
+    let output = network::gh(runner, permit, &program, arguments, root, environment, ACQUISITION_TIMEOUT_MS)?;
     ensure!(output.len() <= 1024 * 1024, "PR acquisition stdout exceeds1MiB");
     Ok(output)
 }

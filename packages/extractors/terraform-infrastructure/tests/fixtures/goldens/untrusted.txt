@@ -1,1 +1,1 @@
-infrastructure executes ecosystem tools or repository code; review it and pass --trust.
+Running Terraform needs trust: review the projection, then pass --trust. First: infrastructure executes ecosystem tools or repository code; review it and pass --trust.

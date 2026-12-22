@@ -38,6 +38,7 @@
 
 pub mod conventions;
 mod extract;
+mod failure;
 mod model;
 mod options;
 mod parse;
@@ -52,8 +53,8 @@ pub use pipeline::{
     entities, files, parse_stage, resolve_stage,
 };
 
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, database_extraction, pre_exported_snapshot};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, database_extraction, fail, pre_exported_snapshot};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -94,11 +95,18 @@ pub fn schema_files(cx: &Context, files: &[String], selected: Option<&[String]>)
     let mut result = Vec::new();
     for selection in selected {
         let trimmed = selection.trim_end_matches('/');
+        let unreadable = |error| {
+            failure::failing(
+                "A schema inputs.schemas names can't be read: name a schema file or folder within the project",
+                None,
+                error,
+            )
+        };
         // A revision without the file or folder (one before it was added) has no schema there.
-        if !cx.subject_exists(trimmed)? {
+        if !cx.subject_exists(trimmed).map_err(unreadable)? {
             continue;
         }
-        if cx.is_dir(trimmed)? {
+        if cx.is_dir(trimmed).map_err(unreadable)? {
             let prefix = format!("{trimmed}/");
             let mut folder: Vec<String> = files
                 .iter()
@@ -106,7 +114,12 @@ pub fn schema_files(cx: &Context, files: &[String], selected: Option<&[String]>)
                 .cloned()
                 .collect();
             folder.sort();
-            ensure!(!folder.is_empty(), "Prisma schema folder {trimmed} contains no .prisma files");
+            if folder.is_empty() {
+                return Err(fail(
+                    "A schema folder inputs.schemas names holds no .prisma files: name the folder that holds the schema",
+                    Some(Diagnostic::new("The folder contains no .prisma files").at(trimmed, None)),
+                ));
+            }
             result.extend(folder);
         } else {
             result.push(selection);
@@ -166,7 +179,9 @@ impl<'c> Database<'c> {
         self.sources = schema_files(cx, files, schemas)?
             .into_iter()
             .map(|file| {
-                let source = cx.read_source(&file)?;
+                let source = cx.read_source(&file).map_err(|error| {
+                    failure::failing("A Prisma schema file can't be read as text: save it as UTF-8", Some(&file), error)
+                })?;
                 Ok((file, source))
             })
             .collect::<Result<Vec<_>>>()?;
@@ -241,7 +256,13 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
     let pipeline = compose(&options);
     pipeline.check()?;
     if let Some(snapshot) = &options.snapshot {
-        return pre_exported_snapshot(cx, snapshot);
+        return pre_exported_snapshot(cx, snapshot).map_err(|error| {
+            failure::failing(
+                "The snapshot inputs.snapshot names isn't a database extraction: export it again",
+                Some(snapshot),
+                error,
+            )
+        });
     }
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -258,5 +279,5 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

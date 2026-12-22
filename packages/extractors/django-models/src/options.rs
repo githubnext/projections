@@ -3,8 +3,8 @@
 //! gives the helper, which reads its inputs from its request, the inputs those options say ([`helper_request`]).
 
 use crate::constants::{APPS_PROBLEM, DEFAULT_PYTHON};
-use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{input, relative_path, text};
+use anyhow::{Context as _, Result, anyhow};
+use projections_extractor_sdk::{Diagnostic, fail, input, relative_path, text};
 use serde_json::{Map, Value, json};
 
 /// The built-in's inputs, which [`crate::read`] takes; none of the stages takes a part of them. The default loads the
@@ -46,18 +46,24 @@ impl Default for Options {
 pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     if inputs.get("snapshot").is_some() {
+        let snapshot = input(definition, "snapshot", None).map_err(|error| invalid("snapshot", &error))?;
         return Ok(Options {
-            snapshot: Some(input(definition, "snapshot", None)?.to_owned()),
+            snapshot: Some(snapshot.to_owned()),
             ..Options::default()
         });
     }
-    ensure!(
-        inputs.get("env").is_none(),
-        "Django environment values must come from the per-invocation source via execution.environment, never inputs.env"
-    );
+    if inputs.get("env").is_some() {
+        return Err(fail(
+            "inputs.env can't give the Django environment: name its variables in execution.environment instead",
+            Some(Diagnostic::new(
+                "Django environment values must come from the per-invocation source via execution.environment, never inputs.env",
+            )),
+        ));
+    }
     let named = |name: &str| -> Result<Option<String>> {
         let Some(value) = inputs.get(name) else { return Ok(None) };
-        Ok(Some(text(value, &format!("inputs.{name}"))?.to_owned()))
+        let value = text(value, &format!("inputs.{name}")).map_err(|error| invalid(name, &error))?;
+        Ok(Some(value.to_owned()))
     };
     let options = Options {
         snapshot: None,
@@ -65,7 +71,9 @@ pub fn options(definition: &Value) -> Result<Options> {
         root: named("root")?,
         apps: inputs.get("apps").map(apps).transpose()?,
         database: named("database")?,
-        python: input(definition, "python", Some(DEFAULT_PYTHON))?.to_owned(),
+        python: input(definition, "python", Some(DEFAULT_PYTHON))
+            .map_err(|error| invalid("python", &error))?
+            .to_owned(),
     };
     check(&options)?;
     Ok(options)
@@ -76,11 +84,11 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// [`crate::read`] checks them so too, before it runs anything.
 pub(crate) fn check(options: &Options) -> Result<()> {
     if let Some(snapshot) = &options.snapshot {
-        text(&json!(snapshot), "inputs.snapshot")?;
+        text(&json!(snapshot), "inputs.snapshot").map_err(|error| invalid("snapshot", &error))?;
         return Ok(());
     }
     if let Some(settings) = &options.settings {
-        text(&json!(settings), "inputs.settings")?;
+        text(&json!(settings), "inputs.settings").map_err(|error| invalid("settings", &error))?;
     }
     if let Some(root) = &options.root {
         check_root(root)?;
@@ -89,25 +97,41 @@ pub(crate) fn check(options: &Options) -> Result<()> {
         check_apps(apps)?;
     }
     if let Some(database) = &options.database {
-        text(&json!(database), "inputs.database")?;
+        text(&json!(database), "inputs.database").map_err(|error| invalid("database", &error))?;
     }
-    text(&json!(options.python), "inputs.python")?;
+    text(&json!(options.python), "inputs.python").map_err(|error| invalid("python", &error))?;
     Ok(())
+}
+
+/// The failure of `inputs.<name>` that `error` says is invalid, saying what to set it to.
+pub(crate) fn invalid(name: &str, error: &anyhow::Error) -> anyhow::Error {
+    let summary = match name {
+        "snapshot" => "inputs.snapshot isn't a file in the project: set it to the pre-exported schema's path",
+        "settings" => "inputs.settings isn't a module's name: set it to the Django settings module, such as mysite.settings",
+        "root" => "inputs.root isn't a directory in the project: set it to the directory the Django project's packages are imported from",
+        "apps" => "inputs.apps isn't a list of app labels: set it to the labels of the installed apps to keep",
+        "database" => "inputs.database isn't a database alias: set it to one the project's DATABASES names, such as default",
+        _ => "inputs.python isn't an interpreter's name: set it to the Python with the project's dependencies, such as ./.venv/bin/python",
+    };
+    fail(summary, Some(Diagnostic::new(format!("{error:#}"))))
 }
 
 /// That `root` is what `inputs.root` must be: a nonempty string without NULs, relative to the project.
 /// [`crate::settings_exist`] checks it so too.
 pub(crate) fn check_root(root: &str) -> Result<()> {
-    relative_path(text(&json!(root), "inputs.root")?).context("inputs.root must be a directory relative to the project")?;
+    text(&json!(root), "inputs.root")
+        .and_then(|root| relative_path(root).context("inputs.root must be a directory relative to the project"))
+        .map_err(|error| invalid("root", &error))?;
     Ok(())
 }
 
 /// `inputs.apps` read: a nonempty list of app labels, as [`check_apps`] checks them.
 fn apps(value: &Value) -> Result<Vec<String>> {
-    let labels = value.as_array().context(APPS_PROBLEM)?;
+    let problem = || invalid("apps", &anyhow!(APPS_PROBLEM));
+    let labels = value.as_array().ok_or_else(problem)?;
     let labels = labels
         .iter()
-        .map(|label| Ok(label.as_str().context(APPS_PROBLEM)?.to_owned()))
+        .map(|label| Ok(label.as_str().ok_or_else(problem)?.to_owned()))
         .collect::<Result<Vec<_>>>()?;
     check_apps(&labels)?;
     Ok(labels)
@@ -115,7 +139,9 @@ fn apps(value: &Value) -> Result<Vec<String>> {
 
 /// That `apps` are what `inputs.apps` must be, as the helper checks them: a nonempty list of labels with text.
 fn check_apps(apps: &[String]) -> Result<()> {
-    ensure!(!apps.is_empty() && apps.iter().all(|label| !label.trim().is_empty()), APPS_PROBLEM);
+    if apps.is_empty() || apps.iter().any(|label| label.trim().is_empty()) {
+        return Err(invalid("apps", &anyhow!(APPS_PROBLEM)));
+    }
     Ok(())
 }
 

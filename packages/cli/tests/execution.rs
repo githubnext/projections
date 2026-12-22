@@ -944,10 +944,49 @@ fn a_commit_no_run_projected_says_ci_skipped_it_without_suggesting_ci_again() {
         "{message}"
     );
     assert!(message.contains("Build outputs unavailable at"), "{message}");
-    assert!(!message.contains("--ci"), "{message}");
+    assert!(!message.contains("--remote"), "{message}");
     // Without an artifact source, reusing CI's extraction is still suggested.
     let message = format!("{:#}", repository.runner().show("outputs", &head, None).unwrap_err());
-    assert!(message.contains("reuse its CI extraction (--ci)"), "{message}");
+    assert!(message.contains("reuse its CI extraction (--remote)"), "{message}");
+}
+
+#[test]
+fn remote_use_is_named_by_flag_or_configuration_and_offline_refuses_it() {
+    let (repository, first, _, _published) = published();
+    let bin = tempfile::tempdir().unwrap();
+    // Any call fails the test: offline, gh never runs.
+    let gh = fake_gh(bin.path(), &[]);
+    let run = |args: &[&str], config: Value| {
+        let directory = tempfile::tempdir().unwrap();
+        fs::write(directory.path().join("config.json"), config.to_string()).unwrap();
+        let output = crate::support::projections()
+            .args(["show", "-p", "probe", &first, "--json", "--trust"])
+            .args(args)
+            .current_dir(repository.path())
+            .env("PROJECTIONS_CACHE_DIR", repository.path().join(".git/test-cache"))
+            .env("PROJECTIONS_CONFIG_DIR", directory.path())
+            .env("PROJECTIONS_GH", &gh)
+            .env_remove("PROJECTIONS_OFFLINE")
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+        assert!(!output.status.success(), "{args:?} {config}: {stderr}");
+        stderr
+    };
+    let refused = "Not looking up CI's extraction of";
+    let stderr = run(&["--remote", "--offline"], json!({}));
+    assert!(stderr.contains(refused) && stderr.contains("--offline turns off"), "{stderr}");
+    assert!(!stderr.contains("--ci is deprecated"), "{stderr}");
+    // `--ci` still turns remote use on, and says it is deprecated.
+    let stderr = run(&["--ci", "--offline"], json!({}));
+    assert!(stderr.contains("--ci is deprecated") && stderr.contains("use --remote"), "{stderr}");
+    assert!(stderr.contains(refused), "{stderr}");
+    // So do the configuration's `remote` and its deprecated `ci`, and its `"network": "off"` is `--offline`.
+    let stderr = run(&[], json!({"remote": true, "network": "off"}));
+    assert!(stderr.contains(refused) && stderr.contains("--offline turns off"), "{stderr}");
+    let stderr = run(&[], json!({"ci": true, "network": "off"}));
+    assert!(stderr.contains("configuration's \"ci\" is deprecated"), "{stderr}");
+    assert!(!bin.path().join("calls.log").exists());
 }
 
 #[test]
@@ -1171,7 +1210,7 @@ fn a_projections_workflow_only_on_a_branch_is_named_rather_than_blamed_on_a_path
     assert_eq!(
         notices,
         [notice(
-            "run 4242 of `.github/workflows/projections.yml` ran for it, but that workflow file isn't on the repository's default branch, so `--ci` doesn't count it as the Projections workflow: merge it to the default branch, or name it with `--ci-workflow projections.yml`"
+            "run 4242 of `.github/workflows/projections.yml` ran for it, but that workflow file isn't on the repository's default branch, so `--remote` doesn't count it as the Projections workflow: merge it to the default branch, or name it with `--ci-workflow projections.yml`"
         )]
     );
     assert!(!notices[0].contains("paths"), "{notices:?}");
@@ -1889,8 +1928,9 @@ fn a_schema_that_exists_but_does_not_parse_fails_without_the_executables_path() 
         .with_cache_base(tempfile::tempdir().unwrap().path());
     let error = runner.show("database", &broken, None).unwrap_err();
     let message = projections_cli::runtime::diagnostic(&error)["message"].as_str().unwrap().to_owned();
-    assert!(message.starts_with("Extractor prisma-schema"), "{message}");
-    assert!(message.contains("schema.prisma"), "{message}");
+    // The built-in's own words, located at the schema, not the parser's message.
+    assert!(message.starts_with("A Prisma schema file doesn't parse"), "{message}");
+    assert!(message.contains("First: packages/api/prisma/schema.prisma:2"), "{message}");
     assert!(!message.contains(env!("CARGO_BIN_EXE_projections")), "{message}");
     assert!(!message.contains("exited with"), "{message}");
     // Once: the message isn't followed by the stderr it came from.

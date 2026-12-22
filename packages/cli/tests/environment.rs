@@ -5,7 +5,7 @@
 
 mod support;
 
-use projections_cli::{environment, runtime::Runner, workspaces::Strategy};
+use projections_cli::{environment, network::Policy, runtime::Runner, workspaces::Strategy};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -1181,7 +1181,7 @@ fn the_strategies_fall_back_and_explain_themselves() {
         .show("probe", &first, None)
         .unwrap_err();
     let error = format!("{error:#}");
-    assert!(error.contains("--ci") && error.contains("--workspace"), "{error}");
+    assert!(error.contains("--remote") && error.contains("--workspace"), "{error}");
     // sparse without a scope: a full worktree, saying so.
     let document = repository
         .runner(true)
@@ -1418,10 +1418,15 @@ fn node_project(repository: &Repository, version: &str, broken: bool) {
     .unwrap();
 }
 
-/// A runner with its own npm home, so installs share no cache with the machine's.
+/// A runner with its own npm home, so installs share no cache with the machine's, and remote use on, which installs
+/// need.
 fn node_runner(repository: &Repository, home: &Path) -> Runner {
     repository
         .runner(true)
+        .with_network(Policy {
+            remote: true,
+            offline: false,
+        })
         .with_workspace(Some(Strategy::Worktree))
         .with_variables(BTreeMap::from([
             (
@@ -1473,6 +1478,76 @@ fn a_node_extractor_installs_a_commit_whose_lockfile_differs_with_scripts_disabl
     assert_eq!(document["provenance"]["execution"]["fidelity"], "exact");
     assert!(document["provenance"]["execution"]["prepared"].as_array().is_none_or(Vec::is_empty));
     assert_eq!(repository.request()["repository"]["checkout"], checkout);
+}
+
+#[test]
+fn an_extractor_is_told_whether_it_may_use_the_network_and_offline_its_tools_run_offline() {
+    let repository = Repository::new("true", false);
+    let definition = |network: Option<bool>| {
+        let mut definition = json!({"id":"probe","renderer":"graph",
+            "extractor":{"command":["/bin/sh","-c",format!("env > \"$PROBE.env\"; cat > \"$PROBE\"; printf '%s' '{EXTRACTION}'")]},
+            "execution":{"environment":["PROBE"]}});
+        if let Some(network) = network {
+            definition["execution"]["network"] = json!(network);
+        }
+        fs::write(
+            repository.path().join(".projections/probe.json"),
+            serde_json::to_vec(&definition).unwrap(),
+        )
+        .unwrap();
+    };
+    let environment = || fs::read_to_string(repository.requests.path().join("request.json.env")).unwrap();
+    let offline = |offline: bool| repository.runner(true).with_network(Policy { remote: false, offline });
+
+    // Undeclared: no network, and offline its tools get the ecosystems' offline variables.
+    definition(None);
+    offline(false).show("probe", "working-tree", None).unwrap();
+    assert_eq!(repository.request()["capabilities"]["network"], false);
+    assert!(!environment().contains("CARGO_NET_OFFLINE"), "{}", environment());
+    offline(true).show("probe", "working-tree", None).unwrap();
+    assert!(environment().contains("CARGO_NET_OFFLINE=true") && environment().contains("GIT_NO_LAZY_FETCH=1"));
+
+    // Declared: it may use the network online, and offline it doesn't run.
+    definition(Some(true));
+    offline(false).show("probe", "working-tree", None).unwrap();
+    assert_eq!(repository.request()["capabilities"]["network"], true);
+    let error = format!("{:#}", offline(true).show("probe", "working-tree", None).unwrap_err());
+    assert!(error.contains("execution.network") && error.contains("--offline"), "{error}");
+}
+
+#[test]
+fn a_node_install_needs_remote_use_and_one_already_made_needs_none() {
+    if !npm() {
+        eprintln!("skipped: npm is not on PATH");
+        return;
+    }
+    let repository = Repository::new(INSTALL, false);
+    let home = tempfile::tempdir().unwrap();
+    node_project(&repository, "1.0.0", false);
+    let old = commit(repository.path());
+    node_project(&repository, "2.0.0", false);
+    commit(repository.path());
+    let local = node_runner(&repository, home.path()).with_network(Policy::default());
+
+    // Without --remote, nothing installs: the commit borrows the working tree's packages and says what would install.
+    let document = local.show("probe", &old, None).unwrap();
+    let execution = &document["provenance"]["execution"];
+    assert_eq!(execution["fidelity"], "approximate", "{document}");
+    assert!(execution["prepared"].as_array().is_none_or(Vec::is_empty), "{execution}");
+    assert!(limitations(&document).contains("Pass --remote to install"), "{document}");
+    // Offline says so instead.
+    let offline = node_runner(&repository, home.path()).with_network(Policy {
+        remote: true,
+        offline: true,
+    });
+    let document = offline.show("probe", &old, None).unwrap();
+    assert!(limitations(&document).contains("--offline turns off"), "{document}");
+
+    // With it, the commit's own install runs; afterwards it is current, so a run without --remote reuses it.
+    let document = node_runner(&repository, home.path()).show("probe", &old, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact", "{document}");
+    let document = local.show("probe", &old, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact", "{document}");
 }
 
 #[test]
@@ -1567,7 +1642,7 @@ fn a_failed_node_install_says_why_error_first_and_its_log_keeps_what_it_wrote() 
         repository.path(),
         bin.path(),
         cache.path(),
-        &["compare", "HEAD~2..HEAD~1", "-p", "probe", "--trust", "--no-cache"],
+        &["compare", "HEAD~2..HEAD~1", "-p", "probe", "--trust", "--remote", "--no-cache"],
     );
     // The comparison says once why both commits' installs failed: the first error, then the log.
     let error = "➤ YN0028: │ The lockfile would have been modified by this install";
@@ -1600,7 +1675,7 @@ fn a_package_manager_missing_from_path_is_named_once_with_how_to_get_it() {
     let missing = "yarn isn't on PATH (package.json declares packageManager yarn@4.5.0): run `corepack enable`";
     let run = |args: &[&str]| run_with(repository.path(), bin.path(), cache.path(), args);
 
-    let (stdout, stderr) = run(&["compare", "HEAD~2..HEAD~1", "-p", "probe", "--trust", "--no-cache"]);
+    let (stdout, stderr) = run(&["compare", "HEAD~2..HEAD~1", "-p", "probe", "--trust", "--remote", "--no-cache"]);
     assert_eq!(
         stdout.matches(missing).count() + stderr.matches(missing).count(),
         1,
@@ -1609,7 +1684,7 @@ fn a_package_manager_missing_from_path_is_named_once_with_how_to_get_it() {
     assert!(stdout.contains("couldn't install their own Node packages"), "{stdout}");
     assert!(!stderr.contains("preparing node-install"), "{stderr}");
 
-    let (stdout, stderr) = run(&["explore", "--sweep", "-p", "probe", "--trust", "--last", "2"]);
+    let (stdout, stderr) = run(&["explore", "--sweep", "-p", "probe", "--trust", "--remote", "--last", "2"]);
     assert_eq!(
         stdout.matches(missing).count() + stderr.matches(missing).count(),
         1,
@@ -1704,7 +1779,7 @@ fn a_borrowing_run_loads_the_working_trees_packages_not_another_commits_install(
             path,
             bin.path(),
             cache.path(),
-            &["show", commit, "-p", "probe", "--trust", "--no-cache", "--json"],
+            &["show", commit, "-p", "probe", "--trust", "--remote", "--no-cache", "--json"],
         );
         serde_json::from_str(&stdout).unwrap_or_else(|error| panic!("{error}: {stdout}{stderr}"))
     };

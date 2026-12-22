@@ -32,7 +32,10 @@ pub use options::{Graphs, Options, options};
 pub use pipeline::{Databases, Pipeline, STAGE_DECLARATIONS, STAGE_GRAPHS, Stage, declarations, defaults, graphs_stage};
 
 use anyhow::{Context as _, Result, anyhow, bail};
-use projections_extractor_sdk::{Context, Failure, Scratch, ToolCommand, canonical, parse_json, path, read_file, slashed};
+use projections_extractor_sdk::{
+    Context, Diagnostic, Failure, Scratch, ToolCommand, canonical, fail, parse_json, path, read_file, slashed,
+};
+use projections_extractor_swift_support::failure::{UNREAD_DUMP, failing};
 use projections_extractor_swift_support::manifest::dump;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -110,11 +113,13 @@ impl<'c> Database<'c> {
             });
             (graphs, modules, None)
         } else {
-            let directory = canonical(&path(root, package, false, false)?)?;
+            let directory = path(root, package, false, false)
+                .and_then(|directory| Ok(canonical(&directory)?))
+                .map_err(|error| failing(options::PACKAGE_PATH, None, error))?;
             let Graphs::Dumped { swift, scratch } = graphs else {
                 unreachable!("imported graphs are read above")
             };
-            let (graphs, libraries) = dumped(cx, swift, scratch.as_deref(), &directory, requested.as_ref())?;
+            let (graphs, libraries) = dumped(cx, swift, scratch.as_deref(), &directory, &manifest, requested.as_ref())?;
             (graphs, requested.unwrap_or(libraries), Some(slashed(&directory)))
         };
         let base = if imported { "." } else { package };
@@ -222,12 +227,12 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// Runs `swift package dump-symbol-graph` for the package in `directory` and
 /// reads every graph it wrote, with the targets of the package's library
-/// products (from `swift package dump-package`). A run that fails after writing
+/// products (from `swift package dump-package` of its project-relative `manifest_path`). A run that fails after writing
 /// the graphs of every module the extraction reads (`requested`, else the library
 /// targets) still counts, with the failure as a warning: on Linux SwiftPM can't
 /// emit graphs for the test modules it synthesizes, and exits 1 for that alone.
@@ -236,12 +241,19 @@ fn dumped(
     swift: &str,
     scratch: Option<&str>,
     directory: &Path,
+    manifest_path: &str,
     requested: Option<&BTreeSet<String>>,
 ) -> Result<(Vec<Value>, BTreeSet<String>)> {
-    cx.require_trust()?;
+    cx.require_trust().map_err(|error| {
+        failing(
+            "Building the package's symbol graphs runs the project's code, so it needs trust: review the projection, then pass --trust",
+            None,
+            error,
+        )
+    })?;
     let mut private = None;
     let scratch = match scratch {
-        Some(scratch) => path(directory, scratch, false, true)?,
+        Some(scratch) => path(directory, scratch, false, true).map_err(|error| failing(options::SCRATCH_PATH, None, error))?,
         None => private.insert(Scratch::temporary("symbolgraph")?).0.clone(),
     };
     let package = |command: &[&str]| -> ToolCommand<'_> {
@@ -259,7 +271,9 @@ fn dumped(
         &package(&["dump-package"])
             .purpose("Evaluating the Swift package's manifest")
             .run_json()?,
-    )?;
+    )
+    .context("Not the `swift package dump-package` output this extractor reads")
+    .map_err(|error| failing(UNREAD_DUMP, Some(manifest_path), error))?;
     let libraries: BTreeSet<String> = manifest
         .products
         .iter()
@@ -294,7 +308,14 @@ fn dumped(
         .ok_or_else(|| anyhow!("`swift package dump-symbol-graph` wrote no symbol graphs"))
         .and_then(|folder| graphs(&folder));
     let Some(failure) = failure else {
-        return Ok((read?, libraries));
+        let graphs = read.map_err(|error| {
+            failing(
+                "swift package dump-symbol-graph wrote no symbol graphs this extractor reads: check that swift build builds the package, or import symbol graphs with inputs.symbolGraphPath",
+                None,
+                error,
+            )
+        })?;
+        return Ok((graphs, libraries));
     };
     let Ok(graphs) = read else {
         return Err(failure);
@@ -331,13 +352,27 @@ fn revision_graphs(cx: &Context, folder: &str) -> Result<Vec<Value>> {
         .filter(|file| file.ends_with(".symbols.json") && file.strip_prefix(&prefix).is_some_and(|name| !name.contains('/')))
         .collect();
     if files.is_empty() {
-        bail!("{folder} holds no *.symbols.json symbol graphs in the revision");
+        return Err(fail(
+            "inputs.symbolGraphPath holds no symbol graphs: generate the *.symbols.json files there, or set it to the directory that holds them",
+            Some(Diagnostic::new(format!(
+                "{folder} holds no *.symbols.json symbol graphs in the revision"
+            ))),
+        ));
     }
     files
         .into_iter()
         .map(|file| {
-            let text = String::from_utf8(cx.read_bytes(file, MAX_GRAPH_BYTES)?).context("A symbol graph isn't UTF-8")?;
-            parse_json(&text).with_context(|| format!("{file} isn't a symbol graph"))
+            let bytes = cx.read_bytes(file, MAX_GRAPH_BYTES)?;
+            String::from_utf8(bytes)
+                .context("Not UTF-8")
+                .and_then(|text| parse_json(&text).context("Not a symbol graph"))
+                .map_err(|error| {
+                    failing(
+                        "An imported symbol graph doesn't parse: generate the symbol graphs again",
+                        Some(file),
+                        error,
+                    )
+                })
         })
         .collect()
 }

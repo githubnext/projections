@@ -71,6 +71,7 @@ import {
   motionFrames,
   motionStill,
   stillControls,
+  watchClickListeners,
 } from './measure.js'
 import type {EntityLabels, ProbeCall, ProbeLayoutAnswer, ProbeLayoutRequest, SharedLayouts} from './types.js'
 import {alertLength} from './constants.js'
@@ -200,6 +201,8 @@ function shareLayouts(port: MessagePort): (answer: ProbeLayoutAnswer) => void {
   }
 }
 
+// Before the renderer's own scripts run, so every click listener it adds is seen (`still-controls`).
+watchClickListeners()
 watchHostSelection()
 
 addEventListener('message', event => {

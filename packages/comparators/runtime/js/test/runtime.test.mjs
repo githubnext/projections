@@ -293,6 +293,12 @@ test('a cancelled check fails only its own caller: others keep their check, and 
 test('a signal aborted while hashing rules rejects without starting a check or returning a cached result', async () => {
   const {cachedChecks} = await import('../dist/rules.js')
   const originalDigest = crypto.subtle.digest.bind(crypto.subtle)
+  // `digest` normally lives on SubtleCrypto.prototype: drop the override rather than leave a bound copy behind.
+  const ownDigest = Object.getOwnPropertyDescriptor(crypto.subtle, 'digest')
+  const restoreDigest = () => {
+    if (ownDigest) Object.defineProperty(crypto.subtle, 'digest', ownDigest)
+    else delete crypto.subtle.digest
+  }
   let releaseDigest = () => undefined
   const pauseDigest = () => {
     const pending = new Promise(resolve => {
@@ -314,21 +320,20 @@ test('a signal aborted while hashing rules rejects without starting a check or r
     const uncachedController = new AbortController()
     const uncached = check(rules, {signal: uncachedController.signal})
     let rejectedBeforeDigest = false
-    const observed = uncached.catch(() => {
+    uncached.catch(() => {
       rejectedBeforeDigest = true
     })
     uncachedController.abort(new Error('timed out while hashing'))
     await new Promise(resolve => {
       setImmediate(resolve)
     })
-    releaseDigest()
-    await observed
-    await rejects(uncached, 'cancelled', /^the comparator run was cancelled: timed out while hashing$/u)
     assert.equal(rejectedBeforeDigest, true)
+    releaseDigest()
+    await rejects(uncached, 'cancelled', /^the comparator run was cancelled: timed out while hashing$/u)
     assert.equal(starts, 0)
 
     // Populate the cache normally, then abort another caller while hashing the same rules.
-    crypto.subtle.digest = originalDigest
+    restoreDigest()
     assert.equal((await check(rules)).digest, 'sha256:d')
     assert.equal(starts, 1)
 
@@ -336,21 +341,20 @@ test('a signal aborted while hashing rules rejects without starting a check or r
     const cachedController = new AbortController()
     const cached = check(rules, {signal: cachedController.signal})
     let cachedRejectedBeforeDigest = false
-    const observedCached = cached.catch(() => {
+    cached.catch(() => {
       cachedRejectedBeforeDigest = true
     })
     cachedController.abort()
     await new Promise(resolve => {
       setImmediate(resolve)
     })
-    releaseDigest()
-    await observedCached
-    await rejects(cached, 'cancelled')
     assert.equal(cachedRejectedBeforeDigest, true)
+    releaseDigest()
+    await rejects(cached, 'cancelled')
     assert.equal(starts, 1)
   } finally {
     releaseDigest()
-    crypto.subtle.digest = originalDigest
+    restoreDigest()
   }
 })
 

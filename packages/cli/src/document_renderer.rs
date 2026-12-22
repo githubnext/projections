@@ -231,7 +231,7 @@ fn unbuilt_revision(repo: &Path, definition: &Value, revision: &str) -> Option<S
     let (package, source) = runner.renderer_source(definition["id"].as_str()?, revision).ok()??;
     let build = source.build?;
     Some(format!(
-        "The custom renderer {package} is built by `{}`, and only the working tree's is built here, not {revision}'s; view it with --ci to draw with its CI artifact's renderer",
+        "The custom renderer {package} is built by `{}`, and only the working tree's is built here, not {revision}'s; view it with --remote to draw with its CI artifact's renderer",
         build.display()
     ))
 }

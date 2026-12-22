@@ -18,6 +18,7 @@ import {
   ValueChange,
   type RendererProps,
   useSelectControl,
+  useSelectable,
   Interactive,
 } from '@githubnext/projections-renderer-kit/react'
 import {Breakable, RowText} from './measure.js'
@@ -27,6 +28,7 @@ import {baseType, columnType, declaredType, typeFont} from './types.js'
 import type {FrameColumn, SchemaFrame} from './frame.js'
 import {ChangeLines, describeColumn, GlyphStatus, oneLine, type Wrap} from './row-parts.js'
 import {placeAttributes, rowPlaces, runAttributes, type RowPlace} from './row-edges.js'
+import {presentsChange} from './drawn.js'
 import {FoldIcon, isOpenFold, useFoldAttributes} from './mass-folds.js'
 import {pixelTolerance} from './constants.js'
 
@@ -108,11 +110,13 @@ function ValueRow({card, row}: {card: Card; row: FrameColumn}) {
   const fits = oneLine(row.slots?.[0] ?? height)
   const valueEmphasis = valueEmphasisOf(card, column)
   const marked = mark(card, column, undefined, valueEmphasis)
+  // Where nothing can be selected (a read-only view, a still image), it is only the value, with no click to take.
+  const selectable = useSelectable()
   return (
     // A row is a click target as wide as the card; the keyboard reaches its card's or its own button.
     <div
       role="presentation"
-      onClick={select(props, change.id)}
+      {...(selectable ? {onClick: select(props, change.id)} : {})}
       className={`database-column database-row database-value${marked.className}`}
       style={{top, height, opacity, ...marked.style}}
       {...marked.attributes}
@@ -345,7 +349,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
     classifyChange(markerChange) === classifyChange(column)
   // A column that stays while its key changes, or it gains or loses a key role, is modified: the row never claims the
   // key's own arrival or departure (that is the marker's), and its lines say what changed (`Now a foreign key to Order`).
-  const keyed = !isChanged(column) && (markerChanged || roleSource !== undefined)
+  const keyed = !isChanged(column) && presentsChange(row)
   const shown: EntityChange<Entity> = keyed ? {...column, status: 'modified'} : column
   // In the step of the key that changed: its marker's, else the change that gives or takes the role.
   const keyEmphasis = () => (markerChanged ? markerEmphasis : props.emphasis(shown, roleSource))

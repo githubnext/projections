@@ -57,6 +57,15 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     named_or(inputs, &["assetsPaths"], hints)
 }
 
+/// What its tools reach over the network with `inputs`: NuGet feeds, for `dotnet restore`, unless it reads restored
+/// assets.
+pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
+    requires_trust(inputs).then_some(
+        projections_extractor_sdk::Network::registry("NuGet feeds (dotnet restore)")
+            .without_offline_mode(Some("read restored assets with assetsPaths")),
+    )
+}
+
 /// The default pipeline of the `nuget` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults)

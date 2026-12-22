@@ -11,6 +11,30 @@ for (const key of scenarioKeys(renderer)) {
   })
 }
 
+test("the starter renderer folds a card's unchanged fields past six behind a control, and a still says how many", async ({
+  page,
+  inspector,
+}) => {
+  const fields = (frame: Awaited<ReturnType<typeof openStage>>['frame']) => frame.locator('[data-entity-id="service:gateway"]')
+  const live = await openStage(page, inspector, {scenario: 'renderer/fields', comparisonMode: 'diff'})
+  // The first six and the changed zone, in order; tier, unchanged and past six, is folded.
+  await expect(fields(live.frame).locator('.pk-field dt')).toHaveText([
+    'language',
+    'owner',
+    'port',
+    'protocol',
+    'replicas',
+    'runtime',
+    'zone',
+  ])
+  await fields(live.frame).getByRole('button', {name: 'Show 1 more field'}).click()
+  await expect(fields(live.frame).locator('.pk-field')).toHaveCount(8)
+  await expect(fields(live.frame).getByRole('button', {name: 'Show fewer fields'})).toBeVisible()
+  const still = await openStage(page, inspector, {scenario: 'renderer/fields', comparisonMode: 'diff', medium: 'static'})
+  await expect(fields(still.frame).getByRole('button', {name: /field/u})).toHaveCount(0)
+  await expect(fields(still.frame)).toContainText('1 more field')
+})
+
 test('the starter renderer states change status in words, only while changes are highlighted', async ({page, inspector}) => {
   const stage = await openStage(page, inspector, {scenario: 'renderer/split', progress: 0})
   const payments = stage.frame.locator('[data-entity-id="service:payments"] [data-change-footer]')

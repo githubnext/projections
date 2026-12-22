@@ -3,6 +3,7 @@ package publicapi
 // Running a composition: as the go-public-api built-in does, and as an extension (a custom extractor) does.
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -144,9 +145,19 @@ func Extract(request *extractor.Request, compose func(Options) Pipeline, visitor
 	directory := filepath.Join(root, filepath.FromSlash(options.Module))
 	analysis, err := Analyze(directory, present, visitors...)
 	if err != nil {
-		return extractor.Extraction{}, err
+		return extractor.Extraction{}, failing("Go can't load the packages inputs.patterns names: fix the patterns, or the problem the first error names", err)
 	}
 	return Run(analysis, directory, composed, stages)
+}
+
+// failing is err reported as failing for summary, its message the first error's, unless it already reports a failure,
+// whose summary is the more precise.
+func failing(summary string, err error) error {
+	var failed *extractor.Failed
+	if errors.As(err, &failed) {
+		return err
+	}
+	return extractor.Fail(summary, &extractor.Diagnostic{Message: err.Error()})
 }
 
 // presentPatterns are the patterns whose directories the revision has, as written. `./pkg/...` and `./pkg` name a
@@ -182,7 +193,7 @@ func presentPatterns(request *extractor.Request, options Options) ([]string, err
 // (see extractor.Main). The go-public-api built-in is Main(Default); an extension passes Default with stages of its
 // own, and visitors for syntax facts of its own.
 func Main(compose func(Options) Pipeline, visitors ...goprogram.Visitor) {
-	extractor.MainWith(extractor.SummariesMessages, func(request *extractor.Request) (extractor.Extraction, error) {
+	extractor.Main(func(request *extractor.Request) (extractor.Extraction, error) {
 		return Extract(request, compose, visitors...)
 	})
 }

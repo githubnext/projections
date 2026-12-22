@@ -162,6 +162,12 @@ to it. A changed `EntityCard` acting as a change region colors its own border,
 and a pill containing a `ValueChange` draws no outer frame around its two inner
 pills.
 
+Where three lines meet and two share a hue, that hue takes the junction pixel:
+the run that draws the line between two runs owns both its ends. Mark a run
+under another run's bottom edge `data-run-under`, so its sides start under that
+line; edges that cross another run's side, as text diff's After line's do, go on
+`--pk-layer-change-crossing` ([frames](renderer-kit-frames.md)).
+
 ## Frames
 
 `Group` is the kit's frame. Its border is drawn over everything it holds, and a
@@ -287,9 +293,11 @@ what they say and the layout reflows into their room: `Fold` and grid folds draw
 their count as text with no glyph or Hide, `DataTable` draws plain headings with
 no sort arrow, graph cards keep a fold's label with no expander (and no room for
 one), and the graph footer's Inspect button and generated views' toggles are
-left out. Wrap a control of your own in `Interactive`, with a `still` form where
-its words still matter; the `still-controls` check finds any that remains.
-[Still images](still-images.md) has an example.
+left out. For a control of your own, use `Control`, the kit's content button
+(`.pk-button`), which draws its `still` form, or nothing, in a still image; wrap
+one `Control` can't draw, such as an SVG group, in `Interactive`. The
+`still-controls` check finds any that remains. [Still images](still-images.md)
+has an example.
 
 ## Layout components
 

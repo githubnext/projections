@@ -1,10 +1,10 @@
 //! The network need detector: a proposal whose extraction downloads something no cache on this machine is sure to
 //! hold needs the network, and fails offline. Each source of such downloads is one rule in [`RULES`]:
 //!
-//! - [`libman`]: building a .NET project that restores its client-side libraries with LibMan from a CDN.
-//!
-//! Package restores (NuGet, npm, Cargo) aren't among them: they come from caches and lockfiles a machine set up to
-//! extract already has, and the toolchain detector and `projections doctor` cover those.
+//! - [`declared`]: what the extractor declares its tools reach, given its inputs: a registry, a live service or the
+//!   application's services ([`crate::network::declared`]).
+//! - [`libman`]: building a .NET project that restores its client-side libraries with LibMan from a CDN, which the
+//!   .NET extractors' declaration (NuGet feeds) doesn't name.
 
 use serde_json::Value;
 use std::path::Path;
@@ -14,7 +14,13 @@ use std::path::Path;
 type Rule = fn(&Path, &Path, &Value) -> Option<String>;
 
 /// The rules [`detect`] applies, as the module documentation lists them.
-const RULES: &[Rule] = &[libman];
+const RULES: &[Rule] = &[declared, libman];
+
+/// The declared rule: what the extractor declares its tools reach with the candidate's inputs, and what `--offline`
+/// does about it.
+fn declared(_root: &Path, _project: &Path, definition: &Value) -> Option<String> {
+    crate::network::declared::summary(definition)
+}
 
 /// The network detector: a `network` need for each of [`RULES`] the candidate meets.
 pub(super) fn detect(root: &Path, _files: &[String], candidate: &Value) -> Vec<super::Need> {
@@ -211,9 +217,15 @@ mod tests {
         ]);
         let candidate = json!({"definition": di("Web.csproj")});
         let found = detect(root.path(), &[], &candidate);
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].kind, super::super::Kind::Network);
-        assert!(found[0].message.starts_with(
+        assert_eq!(found.len(), 2);
+        assert!(found.iter().all(|need| need.kind == super::super::Kind::Network));
+        // What the extractor declares, then what only its project says.
+        assert!(
+            found[0].message.starts_with("Its extractor reaches NuGet feeds"),
+            "{}",
+            found[0].message
+        );
+        assert!(found[1].message.starts_with(
             "building Web.csproj restores the client-side libraries in libman.json with LibMan, downloading them from jsdelivr"
         ));
     }

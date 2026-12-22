@@ -1,1 +1,1 @@
-a/scenarios.json: scenario a: extraction must be a relative path, never absolute or a URL: https://example.com/a.json
+A scenarios document doesn't follow the projections.scenarios format: fix what the first error names. First: a/scenarios.json: scenario a: extraction must be a relative path, never absolute or a URL: https://example.com/a.json

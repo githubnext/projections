@@ -65,7 +65,7 @@ applies:
 | Source | When | Cost |
 |---|---|---|
 | **Cache** | The same definition digest, Git tree and environment fingerprint were extracted before, on this machine | A file read |
-| **CI artifact** | A commit CI already extracted with the same definition digest, and artifacts are enabled (`--ci`, `--artifact DIR`) | A verified download, once |
+| **CI artifact** | A commit CI already extracted with the same definition digest, and artifacts are enabled (`--remote`, `--artifact DIR`) | A verified download, once |
 | **In place** | The working tree; or a commit that is `HEAD` of a clean checkout (always in CI, with `--in-place` for a checkout with untracked build output) | None |
 | **Git objects** | A built-in extractor that declares it only reads files (`access: files`), on any commit | Reading the blobs it asks for |
 | **Workspace** | A toolchain or custom extractor on a commit that isn't checked out | Switching a reused workspace (see [strategies](#workspace-strategies)) |
@@ -233,13 +233,13 @@ In CI, the Action projects only the commit the job checked out: on a pull
 request, GitHub's merge commit. It extracts that commit in place on CI's
 checkout with zero copying, runs no Git command of its own, never looks up other
 runs, and has no base side: it never compares. Comparing is left to consumers of
-the saved extractions (`projections compare --ci`, VS Code, the viewer, hosted
-views), which join the extractions that separate runs produced for each side and
-say when CI hasn't produced one yet. A pull request run's outcome therefore
-depends only on its own commit, and rerunning it gives the same result whether
-or not the base's run has finished. Values that vary between runs or machines
-are declared `volatile` with tolerances, so comparing two separately produced
-extractions doesn't report noise as change.
+the saved extractions (`projections compare --remote`, VS Code, the viewer,
+hosted views), which join the extractions that separate runs produced for each
+side and say when CI hasn't produced one yet. A pull request run's outcome
+therefore depends only on its own commit, and rerunning it gives the same result
+whether or not the base's run has finished. Values that vary between runs or
+machines are declared `volatile` with tolerances, so comparing two separately
+produced extractions doesn't report noise as change.
 
 This is one of the repository's [invariants](../../AGENTS.md#invariants):
 [`own-commit.test.mjs`](../../packages/integrations/github-action/test/own-commit.test.mjs)

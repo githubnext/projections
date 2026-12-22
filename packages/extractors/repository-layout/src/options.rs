@@ -1,9 +1,9 @@
 //! The built-in's inputs, read once from the definition ([`options`]) into the typed [`Options`] the stages are made
 //! with: the only module that reads `inputs`, so no stage reads them while it runs.
 
-use crate::{DEFAULT_MAX_ENTITIES, in_git_directory};
-use anyhow::{Result, bail};
-use projections_extractor_sdk::globs;
+use crate::{DEFAULT_MAX_ENTITIES, failure, in_git_directory};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail, globs};
 use regex::Regex;
 use serde_json::Value;
 
@@ -49,12 +49,17 @@ impl Options {
     /// and its entity limit.
     pub fn read(definition: &Value) -> Result<Self> {
         let inputs = &definition["inputs"];
-        let include = globs(inputs.get("include"), "inputs.include")?;
-        let exclude = globs(inputs.get("exclude"), "inputs.exclude")?;
+        let include = patterns(inputs.get("include"), "inputs.include")?;
+        let exclude = patterns(inputs.get("exclude"), "inputs.exclude")?;
         let lines = match inputs.get("lines") {
             None | Some(Value::Null) => false,
             Some(Value::Bool(value)) => *value,
-            Some(_) => bail!("inputs.lines must be a boolean"),
+            Some(_) => {
+                return Err(fail(
+                    "inputs.lines isn't a boolean: set it to true or false",
+                    Some(Diagnostic::new("inputs.lines must be a boolean")),
+                ));
+            }
         };
         let limit = definition["execution"]["maxEntities"]
             .as_u64()
@@ -72,4 +77,15 @@ impl Options {
     pub fn selects(&self, path: &str) -> bool {
         selects(&self.include, &self.exclude, path)
     }
+}
+
+/// The patterns the input `label` (`inputs.include`) lists, failing as the built-in does when it doesn't.
+fn patterns(value: Option<&Value>, label: &str) -> Result<Vec<Regex>> {
+    globs(value, label).map_err(|error| {
+        failure::failing(
+            &format!("{label} isn't a list of path patterns: set it to an array of globs, such as \"src/**\""),
+            None,
+            error,
+        )
+    })
 }

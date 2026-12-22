@@ -18,7 +18,7 @@ import {
   type RowChange,
 } from './registrations.js'
 import {collectionNotes} from './collection.js'
-import {listingNote, registrationsText, type RegistrationRowText, type RegistrationsText} from './registration-text.js'
+import {listingNote, registrationsText, type RegistrationRowText, type RegistrationsText, type RevisionText} from './registration-text.js'
 import {foldCard, foldCount} from './fold-card.js'
 import type {DiFold} from './modules.js'
 
@@ -59,6 +59,20 @@ export interface DiDiffUnit {
   listing?: DiListing | undefined
   /** What a one-registration card folds in that no part of its own draws, by the part that presents it (see `presentedParts`). */
   presents: DiPresented
+  /**
+   * While a scope switch moves a listing card whose service part differs between the two layouts (a collection line
+   * only one draws), that part as drawn: where it ends, between the two, and the collection line, fading in or out
+   * (`scopeSplit`). Its rows sit under it.
+   */
+  scopeSplit?: ScopeSplit | undefined
+}
+
+/** A listing card's service part partway through a scope switch's move (`DiDiffUnit.scopeSplit`). */
+export interface ScopeSplit {
+  /** Where the service part ends and the rows begin, card units: between the two layouts' splits. */
+  split: number
+  /** The collection line drawn, if either layout draws one, and how present it is: faded in or out if only one does. */
+  collection?: {lines: RevisionText; presence: number} | undefined
 }
 
 /** The entities a diff card's registration and implementation parts present besides their own (`data-entity-aliases`). */

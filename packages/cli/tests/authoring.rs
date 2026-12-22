@@ -815,7 +815,9 @@ fn doctor_and_explore_report_an_sdk_global_json_pins_that_isnt_installed() {
         .iter()
         .find(|item| item["extractor"] == "dotnet-public-api")
         .unwrap();
-    assert!(api.get("needs").is_none(), "{api}");
+    // Only what its build reaches over the network, which it declares whatever is installed.
+    let needs = api["needs"].as_array().unwrap();
+    assert!(needs.iter().all(|need| need["kind"] == "network"), "{api}");
 }
 
 #[test]
@@ -3366,7 +3368,7 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     let guide = succeed(cli(root, &["help", "agents", "ci"]));
     assert!(guide.starts_with("# Add Projections to CI"), "{guide}");
     // CI produces the commit's extractions; consumers compare them.
-    assert!(guide.contains("projections compare --ci"), "{guide}");
+    assert!(guide.contains("projections compare --remote"), "{guide}");
 }
 
 #[test]

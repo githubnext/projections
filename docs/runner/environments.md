@@ -130,14 +130,21 @@ run that borrows them is never read from or written to the extraction cache,
 whatever its `execution.determinism`, and its limitations say "Not cached". The
 linked packages are your working tree's own, not copies, so an extractor must
 not install or write there. Nothing is lent where the copy has a `node_modules`
-already (one a commit's own install put there), nor from a `node_modules`
-outside the repository, and a workspace keeps none after the run: no prepare
-step, install or checkout runs while one is there. Cleanup removes only the
-`node_modules` directories lending made, reached through real directories, never
-following a link; when one can't be removed, or isn't the one it made, the next
-run refuses that workspace until `projections workspace clean` removes it. Where
-links can't be made (Windows without Developer Mode or the privilege to create
-them), the run says so in its limitations.
+of an install already (one a commit's own install put there), nor from a
+`node_modules` outside the repository, and a workspace keeps none after the run:
+no prepare step, install or checkout runs while one is there. Where the commit
+tracks files in a `node_modules` (a vendored `node_modules/x.js`, a
+`node_modules/.gitkeep`) and it holds nothing else, your working tree's packages
+are lent beside them, one link each, and never in place of an entry the commit
+tracks; the run's limitations say so, and name any entry of the commit's that
+your working tree also installs. Cleanup removes only what lending made (the
+`node_modules` and `@scope` directories it made, and each link it added beside
+tracked files, while it still points where it was made to), reached through real
+directories, never following a link and never past another file system mounted
+inside (a bind mount); when one can't be removed, or isn't the one it made, the
+next run refuses that workspace until `projections workspace clean` removes it.
+Where links can't be made (Windows without Developer Mode or the privilege to
+create them), the run says so in its limitations.
 
 Extractors that read the project's Node packages install a commit's own instead,
 when you pass `--trust` (see
@@ -152,7 +159,7 @@ when you pass `--trust` (see
 | `worktree` | Maintains a persistent linked Git worktree under the per-user cache (`workspaces/<repository>/`). Switching commits rewrites only changed files, preserves ignored files (installed dependencies, build caches), and removes untracked ones |
 | `clone` | Creates a worktree seeded with a copy-on-write clone of your checkout (APFS `clonefile`, or btrfs/XFS reflink) so installed dependencies come along nearly for free; falls back to a regular worktree with a note if the filesystem doesn't support cloning |
 | `sparse` | Creates a worktree containing only the definition's `execution.scope` (using Git's sparse checkout, which sets `extensions.worktreeConfig` in the repository); falls back to a regular worktree with a note if no scope is declared |
-| `none` | Never creates copies; extractions of other commits fail and suggest `--ci`, checking out the commit, or every other strategy that applies: `sparse` when the definition has a scope, `clone` where the filesystem clones copy-on-write, and `worktree` |
+| `none` | Never creates copies; extractions of other commits fail and suggest `--remote`, checking out the commit, or every other strategy that applies: `sparse` when the definition has a scope, `clone` where the filesystem clones copy-on-write, and `worktree` |
 
 Projections picks the workspace strategy in this precedence order:
 
@@ -165,7 +172,7 @@ Projections picks the workspace strategy in this precedence order:
    `%APPDATA%\projections` on Windows):
 
 ```json
-{"workspace": "clone", "ci": true, "repositories": {"/Users/me/src/monorepo": {"workspace": "none"}}}
+{"workspace": "clone", "remote": true, "repositories": {"/Users/me/src/monorepo": {"workspace": "none"}}}
 ```
 
 3. The environment file's `workspace.strategy`.
@@ -174,9 +181,13 @@ Projections picks the workspace strategy in this precedence order:
    times the tracked size; otherwise `clone` if the filesystem supports it;
    otherwise `none`.
 
-In `config.json`, `"ci": true` enables `--ci` by default, and
+In `config.json`, `"remote": true` turns on `--remote` by default, and
+`"network": "off"` turns every network access off, as `--offline` does
+([network use](network.md)). `"ci": true` is the deprecated name for
+`"remote": true`, which it still turns on for one more minor release. And
 `"ciWorkflows": [".github/workflows/ci.yml"]` restricts which workflow runs
-`--ci` accepts, just like [`--ci-workflow`](caches.md#ci-artifacts-as-a-source).
+`--remote` accepts, just like
+[`--ci-workflow`](caches.md#ci-artifacts-as-a-source).
 `"toolchainCaches": {"go": {"budgetBytes": 4294967296}}` sets the budget of the
 Go build cache Projections keeps, `"goModules"` that of its Go module cache,
 `"cargoTarget"` that of its Cargo target directories and `"extractor"` that of
@@ -274,10 +285,14 @@ prepare step runs there. When a later run there borrows your installation
 instead, it keeps the `node_modules` in an install's own directory only if that
 lockfile is the same in the commit and your working tree (and says so in a
 limitation). It removes any other `node_modules` where the extractor's imports
-would resolve (another commit's, a workspace package's, one no install explains)
-before lending yours, without following links, so the extractor loads the
-packages its provenance names. From a `node_modules` the commit tracks files in,
-it removes only what earlier runs left beside them, and lends nothing into it.
+would resolve (another commit's, a workspace package's, one no install explains,
+or one in a directory the commit tracks nothing in, such as generated output in
+`dist/node_modules` that a generated module beside it would load first) before
+lending yours, without following links, so the extractor loads the packages its
+provenance names. When another file system is mounted in one, or another
+repository is checked out inside it, it removes nothing there and the run fails
+instead. From a `node_modules` the commit tracks files in, it removes only what
+earlier runs left beside them, then lends yours beside the commit's files.
 Everything prepared in that workspace is then due again: the next commit that
 needs its own packages installs them. Installs use the package manager's own
 cache in your home directory, and also receive the registry, cache and

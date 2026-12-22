@@ -6,7 +6,7 @@ import {useScopeKept} from './shell/scope.js'
 import {surfaceMark} from '../surfaces.js'
 import {kindCountText, listedMark} from '../counts.js'
 import {useDrawnItem} from './drawn-report.js'
-import {useMedium} from './shell/frame.js'
+import {Interactive, useMedium} from './shell/frame.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
@@ -106,22 +106,26 @@ export function Fold({
   const hides = open && !still
   const action = still ? {} : {'data-projections-action': ''}
   const label = said === undefined ? foldWords(count, hides, noun, kind, singular) : `${hides ? 'Hide ' : ''}${said}`
-  const button = still ? (
-    <span className="pk-fold-button" data-still="">
-      <span className="pk-fold-label">{label}</span>
-    </span>
-  ) : (
-    <button
-      type="button"
-      className="pk-fold-button"
-      onClick={onToggle}
-      aria-expanded={open}
-      title={open ? label : `Show ${label}`}
-      data-projections-control=""
+  const button = (
+    <Interactive
+      still={
+        <span className="pk-fold-button" data-still="">
+          <span className="pk-fold-label">{label}</span>
+        </span>
+      }
     >
-      <FoldGlyph open={open} />
-      <span className="pk-fold-label">{label}</span>
-    </button>
+      <button
+        type="button"
+        className="pk-fold-button"
+        onClick={onToggle}
+        aria-expanded={open}
+        title={open ? label : `Show ${label}`}
+        data-projections-control=""
+      >
+        <FoldGlyph open={open} />
+        <span className="pk-fold-label">{label}</span>
+      </button>
+    </Interactive>
   )
   return (
     <Element

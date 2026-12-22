@@ -258,7 +258,7 @@ async fn fixtures_mode_reloads_changed_files_and_wakes_long_polls() {
     let document = fixture.request("GET", url, vec![], b"").await;
     assert_eq!(
         document.text(),
-        format!("<script>{PROBE}</script><!doctype html><body>edited</body>")
+        format!("<!doctype html><script>{PROBE}</script><body>edited</body>")
     );
 
     // Shutdown ends a pending long poll promptly.

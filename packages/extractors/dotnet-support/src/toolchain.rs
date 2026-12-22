@@ -2,9 +2,11 @@
 //! with: shared by the helper-based extractors and `nuget-dependencies`'
 //! restores.
 
+use crate::failure::failing;
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, input, path, strings, text};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, fail, input, path, strings, text};
 use std::collections::BTreeMap;
+use std::fmt;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
@@ -24,6 +26,15 @@ pub const FIRST_RUN: [(&str, &str); 3] = [
     ("DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK", "true"),
 ];
 
+/// The failure of an `inputs.dotnet` that isn't a `dotnet` to run, for `error`: how a value given by hand fails too.
+pub fn invalid_dotnet(error: anyhow::Error) -> anyhow::Error {
+    failing(
+        "inputs.dotnet isn't a dotnet to run: set it to its executable, or leave it out to use dotnet on PATH",
+        None,
+        error,
+    )
+}
+
 /// The `dotnet` an extraction runs and the environment it runs it with.
 pub struct Dotnet {
     pub executable: String,
@@ -36,15 +47,18 @@ impl Dotnet {
     /// `inputs.dotnet` (default `dotnet` on `PATH`); a relative path with a
     /// separator is the revision's own file.
     pub fn executable(cx: &Context) -> Result<String> {
-        Self::resolve(cx, input(cx.definition(), "dotnet", Some("dotnet"))?)
+        Self::resolve(cx, input(cx.definition(), "dotnet", Some("dotnet")).map_err(invalid_dotnet)?)
     }
 
     /// The `dotnet` `configured` names (as `inputs.dotnet` does, and checked as it is), for the revision `cx` examines:
     /// one written with a separator and not absolute is a path in the checkout.
     pub fn resolve(cx: &Context, configured: &str) -> Result<String> {
-        text(&serde_json::json!(configured), "inputs.dotnet")?;
+        text(&serde_json::json!(configured), "inputs.dotnet").map_err(invalid_dotnet)?;
         Ok(if configured.contains(['/', '\\']) && !Path::new(configured).is_absolute() {
-            path(cx.root(), configured, false, false)?.to_string_lossy().into_owned()
+            path(cx.root(), configured, false, false)
+                .map_err(invalid_dotnet)?
+                .to_string_lossy()
+                .into_owned()
         } else {
             configured.to_owned()
         })
@@ -292,11 +306,14 @@ pub(crate) fn sdk_not_found(error: anyhow::Error) -> anyhow::Error {
         .find_map(|line| line.trim().strip_prefix("Requested SDK version:"))
         .map(str::trim)
         .filter(|version| !version.is_empty());
-    error.context(match requested {
-        Some(version) => format!(
-            "A compatible .NET SDK was not found: the repository's global.json requests SDK {version}. Install it where extraction runs (for example with actions/setup-dotnet and global-json-file), or set inputs.dotnet to a dotnet that has it"
-        ),
-        None => "A compatible .NET SDK was not found. Install the repository's .NET SDK where extraction runs (for example with actions/setup-dotnet), or set inputs.dotnet to a dotnet that has it".to_owned(),
+    error.context(Requirement {
+        summary: SDK_NOT_FOUND,
+        message: match requested {
+            Some(version) => format!(
+                "A compatible .NET SDK was not found: the repository's global.json requests SDK {version}. Install it where extraction runs (for example with actions/setup-dotnet and global-json-file), or set inputs.dotnet to a dotnet that has it"
+            ),
+            None => "A compatible .NET SDK was not found. Install the repository's .NET SDK where extraction runs (for example with actions/setup-dotnet), or set inputs.dotnet to a dotnet that has it".to_owned(),
+        },
     })
 }
 
@@ -308,10 +325,48 @@ pub(crate) fn unavailable(error: anyhow::Error, executable: &str) -> anyhow::Err
             .is_some_and(|e| matches!(e.kind(), ErrorKind::NotFound | ErrorKind::PermissionDenied))
     });
     if missing {
-        error.context(format!(
-            ".NET extraction requires the repository's .NET SDK (8.0 or newer); `{executable}` could not be run. Install it in CI (for example with actions/setup-dotnet) or set inputs.dotnet to its executable"
-        ))
+        error.context(Requirement {
+            summary: DOTNET_MISSING,
+            message: format!(
+                ".NET extraction requires the repository's .NET SDK (8.0 or newer); `{executable}` could not be run. Install it in CI (for example with actions/setup-dotnet) or set inputs.dotnet to its executable"
+            ),
+        })
     } else {
         error
+    }
+}
+
+/// The summary of a `dotnet` that can't be run.
+pub(crate) const DOTNET_MISSING: &str =
+    "The repository's .NET SDK (8.0 or newer) can't be run: install it where extraction runs, or set inputs.dotnet to its executable";
+
+/// The summary of a `dotnet` without the SDK the repository selects.
+pub(crate) const SDK_NOT_FOUND: &str =
+    "The .NET SDK the repository selects isn't installed: install it where extraction runs, or set inputs.dotnet to a dotnet that has it";
+
+/// A requirement of .NET extraction's that this machine doesn't meet ([`unavailable`], [`sdk_not_found`]), as context
+/// on the error that says so: it reads as its message, and [`reported`] reports it for its summary.
+#[derive(Debug)]
+struct Requirement {
+    summary: &'static str,
+    message: String,
+}
+
+impl fmt::Display for Requirement {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+
+/// `error`, reported as the requirement of .NET extraction's it says this machine doesn't meet (a `dotnet` that can't
+/// be run, or without the SDK the repository selects), when it says one and holds no failure of its own: the
+/// requirement's summary, with the error as its first error's message.
+pub fn reported(error: anyhow::Error) -> anyhow::Error {
+    if error.downcast_ref::<Failed>().is_some() || error.chain().any(|cause| cause.is::<Failed>()) {
+        return error;
+    }
+    match error.downcast_ref::<Requirement>() {
+        Some(requirement) => fail(requirement.summary, Some(Diagnostic::new(format!("{error:#}")))),
+        None => error,
     }
 }

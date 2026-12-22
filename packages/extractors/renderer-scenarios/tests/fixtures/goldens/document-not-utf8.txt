@@ -1,1 +1,1 @@
-a/scenarios.json is not UTF-8: invalid utf-8 sequence of 1 bytes from index 0
+A scenarios document doesn't parse as JSON: fix it, or leave it out with inputs.exclude. First: a/scenarios.json: The document is not UTF-8: invalid utf-8 sequence of 1 bytes from index 0

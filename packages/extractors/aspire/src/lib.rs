@@ -17,6 +17,7 @@
 //! extractor.
 
 mod constants;
+mod failure;
 mod graph;
 mod kinds;
 mod lexer;
@@ -85,8 +86,8 @@ impl<'c> AppModel<'c> {
     /// be, and its helper files.
     pub fn find_hosts(&mut self, include: &[String], exclude: &[String], tests: bool) -> Result<()> {
         let cx = self.cx;
-        let include = globs(Some(&json!(include)), "inputs.include")?;
-        let mut exclude = globs(Some(&json!(exclude)), "inputs.exclude")?;
+        let include = globs(Some(&json!(include)), "inputs.include").map_err(|error| options::invalid_globs("include", error))?;
+        let mut exclude = globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| options::invalid_globs("exclude", error))?;
         exclude.extend(globs(Some(&json!(DEFAULT_EXCLUDES)), "default excludes")?);
         let files = cx.files()?;
         let excluded = |file: &str| exclude.iter().any(|glob| glob.is_match(file));
@@ -102,7 +103,13 @@ impl<'c> AppModel<'c> {
         let mut known_tests = BTreeMap::new();
         let mut apps: BTreeMap<String, (AppHost, Vec<(String, String)>)> = BTreeMap::new();
         for file in sources {
-            let source = cx.read_source(file)?;
+            let source = cx.read_source(file).map_err(|error| {
+                failure::failing(
+                    "A C# file can't be read: fix it, or leave it out with inputs.exclude",
+                    Some(file),
+                    error,
+                )
+            })?;
             if !declares_app_host(&source) {
                 continue;
             }
@@ -208,7 +215,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// The other C# files of an AppHost's project (none for a file-based AppHost, which is one file), whose helper methods
@@ -296,7 +303,9 @@ fn app_host(cx: &Context, files: &[String], projects: &BTreeMap<String, Vec<Stri
         ..AppHost::default()
     };
     if let Some(project) = project {
-        let text = cx.read_source(&project)?;
+        let text = cx
+            .read_source(&project)
+            .map_err(|error| failure::failing("An AppHost's project file can't be read: fix it", Some(&project), error))?;
         // The symbols its `#if`s read: what the project file, and the `Directory.Build.props` and `.targets` imported
         // around it, define.
         let read = |file: &str| cx.read_source(file).ok();

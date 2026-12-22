@@ -1,1 +1,1 @@
-inputs.dialect is db2; it can be postgresql, mysql, sqlite, sqlserver or oracle
+inputs.dialect isn't a dialect this extractor reads: set it to postgresql, mysql, sqlite, sqlserver or oracle, or leave it out to detect it. First: inputs.dialect is db2; it can be postgresql, mysql, sqlite, sqlserver or oracle

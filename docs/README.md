@@ -140,6 +140,7 @@ single renderer and comparator can work for all of them:
   [schema publishing](maintainers/schema-publishing.md),
   [runner coverage](maintainers/runner-coverage.md),
   [file standards](maintainers/file-standards.md),
+  [how the CI planner decides](maintainers/ci-rules.md),
   [what CI runs for what](maintainers/ci-plan.md),
   [flaky tests](maintainers/flaky-tests.md),
   [test coverage](maintainers/test-coverage.md),

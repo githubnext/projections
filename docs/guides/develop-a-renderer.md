@@ -388,9 +388,9 @@ what broke and where), or skipped:
 - **No controls in a still image** — A still image (the CLI's `--png`, a pull
   request's comment images) can't be pressed, so it draws no control that only
   acts: no expand, fold or sort glyph, no Show or Hide, no standalone `…`
-  button. Wrap each in the SDK's `Interactive`, as
-  [Still images](still-images.md) shows. For now it runs only when named
-  (`--only still-controls`), not with **Run checks**.
+  button, nothing with a click handler or pointer cursor of its own. Draw each
+  with the kit's `Control`, or wrap one of your own in the SDK's `Interactive`,
+  as [Still images](still-images.md) shows.
 - **Edges, bands and labels drawn by checked primitives** — The checks find
   routes, cards, status bands, chips and labels by the markers the kit's
   primitives carry (`data-projections-surface`, `data-projections-route`,

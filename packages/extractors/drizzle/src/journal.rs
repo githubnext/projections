@@ -2,7 +2,7 @@
 
 use crate::model::{At, DEFAULT_SCHEMA, Dialect, Row};
 use anyhow::{Context as _, Result, bail};
-use projections_extractor_sdk::{KeyLines, json_pointer};
+use projections_extractor_sdk::{Diagnostic, KeyLines, fail, json_pointer};
 use serde_json::{Value, json};
 
 pub const JOURNAL: &str = "meta/_journal.json";
@@ -35,15 +35,29 @@ pub fn latest(journal: &Value) -> Result<Option<&str>> {
 pub fn dialect(snapshot: &Value, path: &str) -> Result<Dialect> {
     let named = snapshot["dialect"].as_str().unwrap_or_default();
     let Some(dialect) = Dialect::named(named) else {
-        bail!("{path} is a drizzle-kit snapshot for {named:?}, which isn't read: only PostgreSQL, MySQL and SQLite are");
+        return Err(fail(
+            crate::UNSUPPORTED_DIALECT,
+            Some(
+                Diagnostic::new(format!(
+                    "It is a drizzle-kit snapshot for {named:?}, which isn't read: only PostgreSQL, MySQL and SQLite are"
+                ))
+                .at(path, None),
+            ),
+        ));
     };
     let version = snapshot["version"].as_str().unwrap_or_default();
     if version != supported(dialect) {
-        bail!(
-            "{path} is a version {version:?} {} snapshot, and only version {:?}, which drizzle-kit 0.31 writes, is read; run `drizzle-kit up` to upgrade it",
-            dialect.name(),
-            supported(dialect)
-        );
+        return Err(fail(
+            "This extractor doesn't read this version of drizzle-kit's snapshots: run drizzle-kit up to upgrade them",
+            Some(
+                Diagnostic::new(format!(
+                    "It is a version {version:?} {} snapshot, and only version {:?}, which drizzle-kit 0.31 writes, is read; run `drizzle-kit up` to upgrade it",
+                    dialect.name(),
+                    supported(dialect)
+                ))
+                .at(path, None),
+            ),
+        ));
     }
     let tables = snapshot["tables"]
         .as_object()

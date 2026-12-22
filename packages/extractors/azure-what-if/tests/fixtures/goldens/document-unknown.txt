@@ -1,1 +1,1 @@
-Unsupported what-if changeType Explode
+The what-if result lists a change type this extractor doesn't read: upgrade Projections, or report it. First: Unsupported what-if changeType Explode

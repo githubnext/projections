@@ -262,8 +262,9 @@ export async function openWorkbench(page: Page, inspector: FixturesInspector, {s
 }
 
 /**
- * Runs the built-in checks against a scenario in the real host frame and returns every result. Its frames share their
- * layouts, so each picture is laid out once, unless `shareLayouts` is `false` (see `StageApi.runChecks`).
+ * Runs the built-in checks against a scenario in the real host frame and returns every result: those `checks` names,
+ * else `projections check`'s default set. Its frames share their layouts, so each picture is laid out once, unless
+ * `shareLayouts` is `false` (see `StageApi.runChecks`).
  */
 export async function checkScenario(
   page: Page,

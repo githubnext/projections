@@ -27,7 +27,7 @@ pub fn descriptor() -> Descriptor {
         inputs: json!({
             "planJsonPath":"Pre-exported `terraform show -json` of a saved plan (or of the state); read without running Terraform",
             "planPath":"Saved binary plan, read with `terraform show -json` (requires --trust)",
-            "directory":"Terraform working directory to plan when neither file is given (requires --trust; default: the repository root)",
+            "directory":"Terraform working directory to plan when neither file is given, which asks the providers' cloud APIs and the state backend, a live service (requires --trust and execution.network: true; default: the repository root)",
             "planArguments":"Extra `terraform plan` arguments, for example [\"-var-file=prod.tfvars\"]",
             "terraformPath":"Terraform (or OpenTofu) executable; default `terraform`"
         }),
@@ -39,6 +39,17 @@ pub fn descriptor() -> Descriptor {
 
 pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("planJsonPath").is_none()
+}
+
+/// What its tools reach over the network with `inputs`: planning a directory asks the providers' cloud APIs and the
+/// state backend, a live service; reading a plan reaches nothing.
+pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
+    use projections_extractor_sdk::{Network, NetworkKind, Offline};
+    (inputs.get("planJsonPath").is_none() && inputs.get("planPath").is_none()).then_some(Network {
+        reaches: "the providers' cloud APIs and the state backend (terraform plan)",
+        kind: NetworkKind::LiveService,
+        offline: Offline::Unavailable(Some("read a saved plan with planJsonPath or planPath")),
+    })
 }
 
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the

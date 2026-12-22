@@ -1,1 +1,1 @@
-values.yaml: tetragon.enablePolicyFilter must be true or false, not "maybe"
+The Tetragon agent's Helm values aren't as its chart reads them: fix the setting the first error names. First: values.yaml: tetragon.enablePolicyFilter must be true or false, not "maybe"

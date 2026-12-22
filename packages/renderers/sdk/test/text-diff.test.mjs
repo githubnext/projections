@@ -6,8 +6,11 @@ import {
   alignSequences,
   keptShare,
   lineDiff,
+  nlcstSplitter,
   passageDiff,
+  passageText,
   removalsFirst,
+  segmenterSplitter,
   sentenceTokens,
   splitLines,
   wordTokens,
@@ -231,28 +234,18 @@ test('sentenceTokens reads past known abbreviations, dotted acronyms and initial
   assert.deepEqual(sentenceTokens('See Dr.\nsmith later.'), ['See Dr.\n', 'smith later.'])
 })
 
-/** `parse-english` as a `SentenceSplitter`: the example in `SentenceSplitter`'s documentation. */
-const english = new ParseEnglish()
-function* englishSentences(text) {
-  for (const paragraph of english.parse(text).children) {
-    if (paragraph.type !== 'ParagraphNode') continue
-    for (const sentence of paragraph.children) {
-      const end = sentence.position?.end.offset
-      if (sentence.type === 'SentenceNode' && end !== undefined) yield end
-    }
-  }
-}
-
 test('sentenceTokens splits with a sentence splitter of your own, under its code-span and spacing rules', () => {
-  for (const [passage, sentences] of abbreviated) assert.deepEqual(sentenceTokens(passage, englishSentences), sentences)
+  // An nlcst parser, as its class or as a parser, splits with no code of its own.
+  for (const english of [nlcstSplitter(ParseEnglish), nlcstSplitter(new ParseEnglish())]) {
+    for (const [passage, sentences] of abbreviated) assert.deepEqual(sentenceTokens(passage, english), sentences)
+  }
   // Intl.Segmenter gives each sentence's start (0 among them) and splits after "e.g.": the splitter decides.
-  const segmenter = new Intl.Segmenter('en', {granularity: 'sentence'})
-  const starts = text => Array.from(segmenter.segment(text), segment => segment.index)
+  const starts = segmenterSplitter(new Intl.Segmenter('en', {granularity: 'sentence'}))
   assert.deepEqual(sentenceTokens('Use a queue, e.g. Redis. Then retry.', starts), ['Use a queue, e.g. ', 'Redis. ', 'Then retry.'])
   // A boundary inside inline code is dropped, even where the splitter cuts there.
   const coded = 'Call `a. B` now. Done.'
   assert.ok(
-    starts(coded).some(offset => offset > 5 && offset < 10),
+    [...starts(coded)].some(offset => offset > 5 && offset < 10),
     'Intl.Segmenter cuts inside the code span',
   )
   assert.deepEqual(sentenceTokens(coded, starts), ['Call `a. B` now. ', 'Done.'])
@@ -266,12 +259,117 @@ test('sentenceTokens splits with a sentence splitter of your own, under its code
     sentenceTokens('One. Two.', () => []),
     ['One. Two.'],
   )
-  assert.deepEqual(sentenceTokens('', englishSentences), [])
+  assert.deepEqual(sentenceTokens('', nlcstSplitter(ParseEnglish)), [])
   // A boundary at the start, or in the space the passage starts with, marks no sentence.
   assert.deepEqual(
     sentenceTokens('  One. Two.', () => [0, 1, 7]),
     ['  One. ', 'Two.'],
   )
+})
+
+test('nlcstSplitter and segmenterSplitter give one splitter per library, constructing a parser class once', () => {
+  let constructed = 0
+  class CountedEnglish extends ParseEnglish {
+    constructor() {
+      super()
+      constructed++
+    }
+  }
+  const english = nlcstSplitter(CountedEnglish)
+  // The same argument gives the same function, so `sentenceSplitter={nlcstSplitter(ParseEnglish)}` inline is stable.
+  assert.equal(nlcstSplitter(CountedEnglish), english)
+  sentenceTokens('One. Two.', english)
+  passageDiff('One. Two.', 'One. Three.', {sentenceSplitter: nlcstSplitter(CountedEnglish)})
+  assert.equal(constructed, 1)
+  const parser = new ParseEnglish()
+  assert.equal(nlcstSplitter(parser), nlcstSplitter(parser))
+  assert.notEqual(nlcstSplitter(parser), nlcstSplitter(ParseEnglish))
+  const segmenter = new Intl.Segmenter('en', {granularity: 'sentence'})
+  assert.equal(segmenterSplitter(segmenter), segmenterSplitter(segmenter))
+})
+
+test('nlcstSplitter keeps a code span whole where the parser cuts inside it', () => {
+  const english = nlcstSplitter(ParseEnglish)
+  const coded = 'Run `npm ci. Then` build. Done.'
+  assert.ok(
+    [...english(coded)].some(offset => offset > 4 && offset < 17),
+    'parse-english cuts inside the code span',
+  )
+  assert.deepEqual(sentenceTokens(coded, english), ['Run `npm ci. Then` build. ', 'Done.'])
+})
+
+test('nlcstSplitter and segmenterSplitter throw a TypeError for anything else, rather than guess', () => {
+  // Neither a plain function nor a generator function is a parser's class: neither parses.
+  for (const notParser of [
+    text => [text.length],
+    function* () {
+      yield 0
+    },
+    {},
+    {segment: () => []},
+    null,
+    'english',
+  ]) {
+    assert.throws(() => nlcstSplitter(notParser), {name: 'TypeError', message: /^nlcstSplitter takes an nlcst parser's class/u})
+  }
+  // A class's parse may be a field rather than a method; a class without one is refused once constructed.
+  class FieldParser {
+    english = new ParseEnglish()
+    parse = text => this.english.parse(text)
+  }
+  assert.deepEqual(sentenceTokens('One. Two.', nlcstSplitter(FieldParser)), ['One. ', 'Two.'])
+  class NoParse {
+    language = 'English'
+  }
+  assert.throws(() => nlcstSplitter(NoParse), {name: 'TypeError', message: /not a class whose instances have no parse method$/u})
+  assert.throws(() => nlcstSplitter(text => [text.length]), {name: 'TypeError', message: /not a function that isn't a class$/u})
+  // A parse method that doesn't return nlcst, or sentences without their positions, isn't read by a guess.
+  const notNlcst = nlcstSplitter({parse: text => ({type: 'Program', body: [text]})})
+  assert.throws(() => sentenceTokens('One. Two.', notNlcst), {name: 'TypeError', message: /must return an nlcst tree/u})
+  // A node nlcst doesn't put where it is isn't skipped, so a tree of another shape never reads as one sentence.
+  const tree = children => ({type: 'RootNode', children})
+  const sentence = offset => ({type: 'SentenceNode', children: [], position: {end: {offset}}})
+  for (const strange of [tree([{type: 'Program'}]), tree([{type: 'ParagraphNode', children: [{type: 'WordNode'}]}]), tree([null])]) {
+    assert.throws(() => sentenceTokens('One. Two.', nlcstSplitter({parse: () => strange})), {
+      name: 'TypeError',
+      message: /which nlcst doesn't put there$/u,
+    })
+  }
+  // Sentences directly in the root are read, and what else nlcst puts in a root or a paragraph is passed over.
+  const loose = tree([
+    sentence(5),
+    {type: 'WhiteSpaceNode', value: ' '},
+    {type: 'ParagraphNode', children: [{type: 'SourceNode', value: ''}, sentence(9)]},
+  ])
+  assert.deepEqual(sentenceTokens('One. Two.', nlcstSplitter({parse: () => loose})), ['One. ', 'Two.'])
+  const unpositioned = nlcstSplitter({
+    parse: () => ({type: 'RootNode', children: [{type: 'ParagraphNode', children: [{type: 'SentenceNode', children: []}]}]}),
+  })
+  assert.throws(() => sentenceTokens('One. Two.', unpositioned), {name: 'TypeError', message: /position\.end\.offset/u})
+  // A segmenter of words or letters would split a passage into words: it's refused.
+  for (const granularity of ['word', 'grapheme']) {
+    assert.throws(() => segmenterSplitter(new Intl.Segmenter('en', {granularity})), {
+      name: 'TypeError',
+      message: `segmenterSplitter takes a segmenter of sentences (granularity 'sentence'), not of '${granularity}'`,
+    })
+  }
+  for (const notSegmenter of [Intl.Segmenter, new ParseEnglish(), null]) {
+    assert.throws(() => segmenterSplitter(notSegmenter), {name: 'TypeError', message: /^segmenterSplitter takes a sentence segmenter/u})
+  }
+})
+
+test("passageText binds a renderer's passage options once, and options given to a call win", () => {
+  const passages = passageText({sentenceSplitter: nlcstSplitter(ParseEnglish), context: 0})
+  assert.deepEqual(passages.sentenceTokens('Use a queue, e.g. Redis. Then retry.'), ['Use a queue, e.g. Redis. ', 'Then retry.'])
+  const before = 'One stays. Two goes. Three stays.'
+  const after = 'One stays. Two went. Three stays.'
+  assert.deepEqual(
+    passages.passageDiff(before, after),
+    passageDiff(before, after, {sentenceSplitter: nlcstSplitter(ParseEnglish), context: 0}),
+  )
+  assert.equal(passages.passageDiff(before, after).hunks[0].earlier, 1)
+  assert.equal(passages.passageDiff(before, after, {context: 1}).hunks[0].earlier, 0)
+  assert.deepEqual(passageText({}).sentenceTokens('See Dr. Smith. Done.'), sentenceTokens('See Dr. Smith. Done.'))
 })
 
 test('sentenceTokens throws on a sentence splitter that breaks its contract, naming the offset', () => {

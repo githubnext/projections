@@ -1,1 +1,1 @@
-a/scenarios.json: scenario a: <root>/a/huge.json exceeds 33554432 bytes
+a/scenarios.json: scenario a: A scenario's extraction file can't be read as JSON: fix the file, or the path to it. First: a/huge.json: <root>/a/huge.json exceeds 33554432 bytes

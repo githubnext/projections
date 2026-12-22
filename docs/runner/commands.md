@@ -283,7 +283,7 @@ subdirectories even without the flag. Commands that run extractors also accept
 records the commit it is based on, the repository must have at least one commit.
 
 Commands that extract also share `--no-cache` (bypass the
-[extraction cache](caches.md#extraction-cache)), `--ci` and `--artifact DIR`
+[extraction cache](caches.md#extraction-cache)), `--remote` and `--artifact DIR`
 (reuse [CI artifacts](caches.md#ci-artifacts-as-a-source)), `--in-place`
 (extract a commit matching the checkout's `HEAD` in place even when untracked
 files exist, as in CI), `--workspace STRATEGY` (see

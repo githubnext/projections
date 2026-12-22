@@ -57,9 +57,9 @@ pub use paths::{MANIFEST, ignored};
 pub use pipeline::{Databases, Pipeline, STAGE_GRAPH, STAGE_LOCKFILES, STAGE_PROJECTS, Stage, defaults, graph_stage, lockfiles, projects};
 pub use resolve::Lock;
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use paths::join;
-use projections_extractor_sdk::{Context, basename, extraction, globs};
+use projections_extractor_sdk::{Context, Diagnostic, basename, extraction, fail, globs};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -124,7 +124,7 @@ impl<'c> Database<'c> {
     pub fn read_projects(&mut self, root: &str, exclude: &[String]) -> Result<()> {
         let cx = self.cx;
         let root = options::projects_root(root)?;
-        let exclude = globs(Some(&json!(exclude)), "inputs.exclude")?;
+        let exclude = globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| options::invalid_exclude(&error))?;
         let files = cx.files()?;
         let base = if root.is_empty() { String::new() } else { format!("{root}/") };
         let candidates: Vec<(String, String)> = files
@@ -144,7 +144,12 @@ impl<'c> Database<'c> {
         let mut projects = vec![];
         for (file, relative) in &candidates {
             let directory = relative.strip_suffix(MANIFEST).unwrap_or_default().trim_end_matches('/');
-            match Manifest::parse(file, directory, &cx.read_source(file)?) {
+            let source = read(
+                cx,
+                file,
+                "A composer.json can't be read: save it as UTF-8, at most 32 MiB, or leave it out with inputs.exclude",
+            )?;
+            match Manifest::parse(file, directory, &source) {
                 Ok(manifest) => projects.push(manifest),
                 // One unreadable manifest (a template's, with placeholders) doesn't hide the rest.
                 Err(error) => self.skipped.push(json!({"path": file, "reason": format!("{error:#}")})),
@@ -169,7 +174,8 @@ impl<'c> Database<'c> {
         for (index, project) in self.projects.iter().enumerate() {
             let path = format!("{}{LOCKFILE}", project.path.strip_suffix(MANIFEST).unwrap_or_default());
             if files.binary_search(&path).is_ok() {
-                let lockfile = Lockfile::parse(&path, &self.cx.read_source(&path)?).with_context(|| format!("Cannot read {path}"))?;
+                let summary = "A composer.lock can't be read: save it as UTF-8, at most 32 MiB, or run composer update to rewrite it";
+                let lockfile = Lockfile::parse(&path, &read(self.cx, &path, summary)?)?;
                 self.locks.push(Lock::new(index, lockfile, &self.projects));
             }
         }
@@ -230,6 +236,12 @@ impl<'c> Database<'c> {
     }
 }
 
+/// The source at `path`, failing with `summary` when it can't be read as one.
+fn read(cx: &Context, path: &str, summary: &str) -> Result<String> {
+    cx.read_source(path)
+        .map_err(|error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None))))
+}
+
 /// A manifest a project's root `composer.json` doesn't let Composer install into: its `config.vendor-dir`.
 fn in_vendor_dir(root: Option<&Manifest>, relative: &str) -> bool {
     root.and_then(|root| root.vendor_dir.as_deref())
@@ -255,5 +267,5 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

@@ -1,1 +1,1 @@
-a/scenarios.json: scenario a: extraction a/binary.json is not UTF-8: invalid utf-8 sequence of 1 bytes from index 0
+a/scenarios.json: scenario a: A scenario's extraction file can't be read as JSON: fix the file, or the path to it. First: a/binary.json: extraction is not UTF-8: invalid utf-8 sequence of 1 bytes from index 0

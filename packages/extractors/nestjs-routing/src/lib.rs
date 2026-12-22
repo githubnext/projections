@@ -42,6 +42,7 @@ mod build;
 mod configuration;
 pub mod constants;
 pub mod controllers;
+mod failure;
 mod inheritance;
 pub mod lexer;
 pub mod modules;
@@ -154,7 +155,13 @@ impl<'c> Routing<'c> {
             self.cx.warn(Diagnostic::new(message).at(&path, None));
         }
         for path in paths {
-            let source = self.cx.read_source(&path)?;
+            let source = self.cx.read_source(&path).map_err(|error| {
+                failure::failing(
+                    "A TypeScript source file can't be read as text: save it as UTF-8",
+                    Some(&path),
+                    error,
+                )
+            })?;
             self.files.push(SourceFile {
                 path,
                 source,

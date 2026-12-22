@@ -1,1 +1,1 @@
-`inputs.manifestJsonPath` imports dump-package output; it can't be combined with `inputs.manifest: "dump-package"`
+inputs.manifestJsonPath can't be combined with inputs.manifest set to dump-package: leave one of them out. First: `inputs.manifestJsonPath` imports dump-package output; it can't be combined with `inputs.manifest: "dump-package"`

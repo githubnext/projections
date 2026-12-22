@@ -49,6 +49,21 @@ this extractor…"), and its stderr ends with the same warning. To run an
 extractor by hand with the bundled copy, put its directory on `PYTHONPATH`:
 `PYTHONPATH="$(projections __python-path)" python3 extract.py`.
 
+## Read the revision's files
+
+`request.files()` lists the project's files in the examined revision.
+`request.read_text()` and `request.read_bytes()` read one of them by its path in
+the project, only when it is one of the revision's own files (within the
+declared scope, and not one Git ignores), and never through a symlink, even one
+swapped in after the path was checked. `request.resolve_path()` gives where a
+path is on disk, a directory to run a tool in, reached through directories
+alone, and `request.repository_path()` names it from the repository's root. A
+path may leave the project with `..`, but never the repository; a refused one
+raises `ExtractorInputError`, saying why. `request.run()` runs a tool with an
+argument list, never through a shell: trust checked first, the runner's
+environment, stdout bounded, and a failure the summary names in the SDK's words,
+led by the `purpose` you give it.
+
 ## Build it from stages
 
 An extractor that others extend with their own conventions, or that grows past

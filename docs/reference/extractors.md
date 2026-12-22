@@ -697,7 +697,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
-| `directory` | Terraform working directory to plan when neither file is given (requires --trust; default: the repository root). |
+| `directory` | Terraform working directory to plan when neither file is given, which asks the providers' cloud APIs and the state backend, a live service (requires --trust and execution.network: true; default: the repository root). |
 | `planArguments` | Extra `terraform plan` arguments, for example ["-var-file=prod.tfvars"]. |
 | `planJsonPath` | Pre-exported `terraform show -json` of a saved plan (or of the state); read without running Terraform. |
 | `planPath` | Saved binary plan, read with `terraform show -json` (requires --trust). |
@@ -761,7 +761,7 @@ A definition to start from:
 | `resourceGroup` | Resource group (scope group). |
 | `scope` | Deployment scope for templateFile: group (default), sub, mg or tenant. |
 | `subscription` | Subscription name or ID; default the CLI's current subscription. |
-| `templateFile` | Bicep or ARM template to run what-if for (requires --trust and an Azure CLI login). |
+| `templateFile` | Bicep or ARM template to run what-if for, which asks Azure Resource Manager, a live service (requires --trust, execution.network: true and an Azure CLI login). |
 | `templateJsonPath` | Optional compiled ARM template (`bicep build` output) whose dependsOn adds dependencies. |
 | `whatIfJsonPath` | Pre-exported `az deployment … what-if --no-pretty-print` result; read without running Azure CLI. |
 

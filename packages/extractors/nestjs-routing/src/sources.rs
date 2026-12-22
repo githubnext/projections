@@ -1,8 +1,8 @@
 //! The TypeScript files an extraction reads: those `inputs.sources` selects (files, folders or globs), or every
 //! TypeScript file outside tests, dependencies and build output.
 
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::Context;
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, fail};
 
 /// The files read without `inputs.sources`, as globs, outside [`IGNORED`] folders and test files.
 pub const DISCOVERED: [&str; 3] = ["**/*.ts", "**/*.mts", "**/*.cts"];
@@ -88,7 +88,12 @@ fn selected(cx: &Context, files: &[String], selection: &str) -> Result<(Vec<Stri
         let skipped = files.iter().filter(within).filter(|f| unsupported(f)).cloned().collect();
         return Ok((read, skipped));
     }
-    ensure!(source_file(trimmed), "{trimmed} is not a TypeScript file (.ts, .mts or .cts)");
+    if !source_file(trimmed) {
+        return Err(fail(
+            "inputs.sources names a file that isn't TypeScript: name TypeScript files (.ts, .mts or .cts), their folders or globs",
+            Some(Diagnostic::new("It is not a TypeScript file (.ts, .mts or .cts)").at(trimmed, None)),
+        ));
+    }
     Ok((vec![trimmed.to_owned()], Vec::new()))
 }
 
@@ -109,7 +114,13 @@ pub fn select(cx: &Context, sources: Option<&[String]>) -> Result<(Vec<String>, 
         Some(selections) => {
             let mut chosen = Vec::new();
             for selection in selections {
-                let (read, unread) = selected(cx, files, selection)?;
+                let (read, unread) = selected(cx, files, selection).map_err(|error| {
+                    crate::failure::failing(
+                        "A source inputs.sources names can't be read: name a file, folder or glob within the project",
+                        None,
+                        error,
+                    )
+                })?;
                 chosen.extend(read);
                 skipped.extend(unread);
             }

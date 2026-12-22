@@ -1,1 +1,1 @@
-Invalid Prisma schema at schema.prisma:3: onDelete must be one of Cascade, Restrict, NoAction, SetNull, SetDefault
+The Prisma schema isn't valid: fix the declaration the first error names. First: schema.prisma:3: onDelete must be one of Cascade, Restrict, NoAction, SetNull, SetDefault

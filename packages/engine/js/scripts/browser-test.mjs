@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {createNativeEngine} from '../dist/native.js'
-import {browserHarness, graph} from './harness.mjs'
+import {browserHarness, graph, testedBrowsers} from './harness.mjs'
 import {comparatorCases, engineCall, engineCases} from '../test/vectors.mjs'
 
 const native = createNativeEngine()
 const corpus = JSON.parse(await readFile(new URL('../../../schemas/fixtures/conformance.json', import.meta.url), 'utf8'))
 corpus.cases.push(...engineCases)
-for (const browserName of ['chromium', 'webkit']) {
+for (const browserName of testedBrowsers(['chromium', 'webkit'])) {
   const harness = await browserHarness(browserName)
   try {
     for (const test of corpus.cases) {

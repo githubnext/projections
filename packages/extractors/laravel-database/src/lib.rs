@@ -48,9 +48,9 @@ pub use pipeline::{Pipeline, STAGE_APPLY, STAGE_FILES, STAGE_TABLES, Schemas, St
 pub use projections_extractor_php_support::{Literal, Macro, MacroCall, Macros};
 pub use state::{Column, ForeignKey, Index, Origin, State, Table, Unresolved};
 
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use projections_extractor_php_support::{ExprKind, StmtKind, laravel, parse};
-use projections_extractor_sdk::{Context, database_extraction};
+use projections_extractor_sdk::{Context, Diagnostic, database_extraction, fail};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -170,6 +170,12 @@ pub fn default_connection(config: &str) -> Option<String> {
     }
 }
 
+/// The source at `path`, failing with `summary` when it can't be read as one.
+fn read(cx: &Context, path: &str, summary: &str) -> Result<String> {
+    cx.read_source(path)
+        .map_err(|error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None))))
+}
+
 /// The schema dump an application starts from: its only `database/schema/*-schema.sql`, or, when it has several, the
 /// default connection's.
 fn dump_file(cx: &Context, files: &[String], root: &str) -> Result<Option<String>> {
@@ -187,16 +193,23 @@ fn dump_file(cx: &Context, files: &[String], root: &str) -> Result<Option<String
         several => {
             let config = format!("{root}config/database.php");
             let connection = match files.contains(&config) {
-                true => default_connection(&cx.read_source(&config)?),
+                true => default_connection(&read(
+                    cx,
+                    &config,
+                    "An application's config/database.php can't be read: save it as UTF-8, at most 32 MiB, or select a schema dump with inputs.dump",
+                )?),
                 false => None,
             };
             let chosen = connection.map(|c| format!("{directory}{c}-schema.sql"));
             match chosen.filter(|c| several.contains(&c)) {
                 Some(chosen) => Ok(Some(chosen)),
-                None => anyhow::bail!(
-                    "{root}database/schema holds dumps of several connections ({}); select one with inputs.dump",
-                    several.iter().map(|f| f.as_str()).collect::<Vec<_>>().join(", ")
-                ),
+                None => Err(fail(
+                    "An application's database/schema holds dumps of several connections: select one with inputs.dump",
+                    Some(Diagnostic::new(format!(
+                        "The dumps are {}",
+                        several.iter().map(|f| f.as_str()).collect::<Vec<_>>().join(", ")
+                    ))),
+                )),
             }
         }
     }
@@ -258,14 +271,29 @@ impl<'c> Schema<'c> {
             .iter()
             .map(|p| format!("{}/", p.trim_matches('/').trim_start_matches("./")))
             .collect();
-        ensure!(
-            roots.len() <= 1 || extra.is_empty(),
-            "inputs.paths names migrations of one application; select it with inputs.application"
-        );
-        ensure!(
-            roots.len() <= 1 || dump.is_none(),
-            "inputs.dump names the schema dump of one application; select it with inputs.application"
-        );
+        let several = |summary: &str| {
+            fail(
+                summary,
+                Some(Diagnostic::new(format!(
+                    "The repository's Laravel applications are {}",
+                    roots
+                        .iter()
+                        .map(|root| if root.is_empty() { "." } else { root.trim_end_matches('/') })
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ))),
+            )
+        };
+        if roots.len() > 1 && !extra.is_empty() {
+            return Err(several(
+                "inputs.paths names one application's migrations, but the repository has several: select it with inputs.application",
+            ));
+        }
+        if roots.len() > 1 && dump.is_some() {
+            return Err(several(
+                "inputs.dump names one application's schema dump, but the repository has several: select it with inputs.application",
+            ));
+        }
         let mut applications = Vec::new();
         let mut listed = Vec::new();
         for root in &roots {
@@ -283,10 +311,19 @@ impl<'c> Schema<'c> {
             listed.extend(dump.iter().cloned());
             let migrations = paths
                 .into_iter()
-                .map(|path| Ok((path.clone(), cx.read_source(path)?)))
+                .map(|path| {
+                    Ok((
+                        path.clone(),
+                        read(cx, path, "A migration can't be read: save it as UTF-8, at most 32 MiB")?,
+                    ))
+                })
                 .collect::<Result<Vec<_>>>()?;
             let dump = match dump {
-                Some(path) => Some((path.clone(), cx.read_source(&path)?)),
+                Some(path) => {
+                    let summary =
+                        "A schema dump can't be read: save it as UTF-8, at most 32 MiB, or dump it again with php artisan schema:dump";
+                    Some((path.clone(), read(cx, &path, summary)?))
+                }
                 None => None,
             };
             if dump.is_some() || !migrations.is_empty() {
@@ -406,7 +443,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

@@ -1,1 +1,1 @@
-command.command must be an array
+inputs.commands[0].command isn't a program and its arguments: set it to an array of them, such as ["node", "--version"]. First: command.command must be an array

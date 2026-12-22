@@ -1,6 +1,7 @@
 use super::{Migration, ROOT};
 use crate::model::{At, Dialect, Row};
 use anyhow::{Context as _, Result, bail};
+use projections_extractor_sdk::{Diagnostic, fail};
 use serde_json::Value;
 
 fn valid_row(value: &Value) -> bool {
@@ -28,18 +29,29 @@ pub fn is_snapshot(snapshot: &Value) -> bool {
 
 fn validate(snapshot: &Value, path: &str) -> Result<Dialect> {
     let name = snapshot["dialect"].as_str().unwrap_or_default();
-    let dialect = Dialect::named(name).with_context(|| format!("{path} has an unsupported drizzle-kit dialect {name:?}"))?;
+    let dialect = Dialect::named(name).ok_or_else(|| {
+        fail(
+            crate::UNSUPPORTED_DIALECT,
+            Some(Diagnostic::new(format!("It has an unsupported drizzle-kit dialect {name:?}")).at(path, None)),
+        )
+    })?;
     let supported = match dialect {
         Dialect::Postgresql => "10",
         Dialect::Mysql => "6",
         Dialect::Sqlite => "7",
     };
     if snapshot["version"] != supported {
-        bail!(
-            "{path} has {} snapshot version {}, expected {supported} for drizzle-kit 1.0",
-            dialect.name(),
-            snapshot["version"]
-        );
+        return Err(fail(
+            "This extractor doesn't read this version of drizzle-kit's snapshots: it reads those drizzle-kit 1.0 writes",
+            Some(
+                Diagnostic::new(format!(
+                    "It has {} snapshot version {}, expected {supported} for drizzle-kit 1.0",
+                    dialect.name(),
+                    snapshot["version"]
+                ))
+                .at(path, None),
+            ),
+        ));
     }
     if snapshot["id"].as_str().is_none_or(|id| id.is_empty() || id == ROOT) {
         bail!("{path} has an invalid snapshot id");

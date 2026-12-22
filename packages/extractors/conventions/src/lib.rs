@@ -17,6 +17,7 @@ pub mod tags;
 pub use projections_extractor_sdk::hooks::{DEFAULT_BUDGET, Environment, Hook, Meter, Scope, Ty, list, map};
 
 use constants::INPUT;
+use projections_extractor_sdk::{Diagnostic, Failed};
 use serde_json::{Map, Value};
 use std::fmt;
 
@@ -54,7 +55,36 @@ impl Problems {
     pub fn or<T>(self, value: T) -> Result<T, Problems> {
         if self.is_empty() { Ok(value) } else { Err(self) }
     }
+
+    /// The failure a built-in reports for conventions with these problems, the definition's or those given to its
+    /// stages by hand: a summary in the built-in's words ([`INVALID`]), the problems the first error's message, which
+    /// stays in the run's log.
+    pub fn invalid(&self) -> Failed {
+        Failed {
+            summary: INVALID.to_owned(),
+            first: Some(Diagnostic::new(self.to_string())),
+        }
+    }
+
+    /// The failure a built-in reports for a convention that failed while it drew it on an item (`on`, such as
+    /// ``column `User.email` ``) declared at `path`, line `line`: a hook that ran out of budget or failed.
+    pub fn failed_on(&self, on: &str, path: &str, line: usize) -> Failed {
+        let mut first = Diagnostic::new(format!("{self} (on {on})"));
+        if !path.is_empty() {
+            first = first.at(path, Some(line as u64));
+        }
+        Failed {
+            summary: FAILED.to_owned(),
+            first: Some(first),
+        }
+    }
 }
+
+/// The summary of a definition whose conventions aren't valid ([`Problems::invalid`]).
+pub const INVALID: &str = "inputs.conventions isn't valid: fix the convention the first error names";
+
+/// The summary of a convention that failed while it was drawn ([`Problems::failed_on`]).
+pub const FAILED: &str = "A convention failed on an item it draws on: fix its hook, as the first error says";
 
 impl fmt::Display for Problems {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {

@@ -36,8 +36,9 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   `namespace` of objects that name none. No stage reads the inputs while it
   runs.
 - `extract(manifests, namespace, pipeline)` runs the pipeline over manifests'
-  text, and `collect(cx, compose)` over those the definition selects at the
-  examined revision, as the built-in does.
+  text (the namespace checked as `inputs.namespace` is, first), and
+  `collect(cx, compose)` over those the definition selects at the examined
+  revision, as the built-in does.
 
 ## Stages
 

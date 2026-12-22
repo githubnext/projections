@@ -1,1 +1,1 @@
-Invalid Prisma schema at schema.prisma:3: field b has unknown type Missing
+The Prisma schema isn't valid: fix the declaration the first error names. First: schema.prisma:3: field b has unknown type Missing

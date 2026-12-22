@@ -26,6 +26,7 @@ import {
   maxChangeText,
   maxCliOutput,
   maxDrawn,
+  indexTitles,
   notable,
   planFile,
   projectionPlan,
@@ -117,6 +118,11 @@ function savedDocument(file) {
   } catch (error) {
     return {problem: error instanceof Error ? error.message : String(error)}
   }
+}
+
+/** One side's projection title: its saved document's (`file`, when it was extracted), or else its definition's. */
+function sideTitle(file, side) {
+  return (file && savedDocument(file).document?.projection?.title) ?? side?.title
 }
 
 /**
@@ -220,7 +226,7 @@ async function exportHtml(id, document) {
 }
 
 /**
- * Writes `document`'s page for the pull request's Artifacts tab (`writePrArtifact`); the CLI draws its stills itself.
+ * Writes `document`'s page for the pull request's Artifacts tab (`writePrArtifact`).
  * Without pr-artifact-art, a CLI from before `--no-pr-artifact-art` writes the page without it: its pages have no mark.
  */
 function exportPrArtifact(id, document) {
@@ -274,7 +280,9 @@ for (const id of ids) {
   const saved = titled ? savedDocument(titled) : {}
   if (saved.problem) console.log(annotation('warning', `Projection ${id}`, `Its saved document isn't JSON: ${saved.problem}`))
   const title = saved.document?.projection?.title ?? (head ?? base)?.title
-  if (typeof title === 'string' && title) projection.title = title.slice(0, 200)
+  // The base's own title too, for a projection the pull request renames: its artifact was named after it.
+  const baseTitle = sideTitle(baseDocument, base)
+  Object.assign(projection, indexTitles(title, baseTitle))
   if (decision.status === 'failed') projection.message = failureText(head.diagnostics)
   let drawing = decision.draw === 'head' ? headDocument : undefined
   const sides = decision.status === 'compare' ? [documentFile('base', base), headDocument].map(file => savedDocument(file).document) : []

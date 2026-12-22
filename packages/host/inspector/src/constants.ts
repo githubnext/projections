@@ -187,11 +187,9 @@ export const viewerRefreshMs = 400
 export const pageIdBytes = 16
 export const hexRadix = 16
 
-// An exported page's still (export/still.ts).
-/** How long the still fades into the drawing under it, once the renderer has drawn. */
-export const stillFadeMs = 180
-/** The longest the still covers the stage: past this the view's own status (loading, a failure) shows. */
-export const stillHoldMs = 8000
+// A pull request artifact's loading indicator (export/loading.ts).
+/** How long the indicator fades out over the drawing, once the renderer has drawn: the CLI's `LOADING_FADE`. */
+export const loadingFadeMs = 180
 
 // An exported page's load hold (export/load-hold.ts).
 /** The longest an exported page holds its `load` event while the view starts: past this it fires, drawn or not. */

@@ -1,1 +1,1 @@
-The anchor "../schema.prisma" isn't within the project; name it relative to the project
+A schema inputs.schemas names can't be read: name a schema file or folder within the project. First: The anchor "../schema.prisma" isn't within the project; name it relative to the project

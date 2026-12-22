@@ -30,6 +30,7 @@
 
 mod configuration;
 mod expressions;
+mod failure;
 mod graph;
 mod options;
 mod pipeline;
@@ -97,8 +98,8 @@ impl<'c> Database<'c> {
     /// The files stage: the `.tf` files `include` selects (every one when it names none) but those `exclude` and
     /// `.terraform` directories hold ([`Options`]).
     pub fn select_files(&mut self, include: &[String], exclude: &[String]) -> Result<()> {
-        let include = globs(Some(&json!(include)), "inputs.include")?;
-        let mut exclude = globs(Some(&json!(exclude)), "inputs.exclude")?;
+        let include = globs(Some(&json!(include)), "inputs.include").map_err(|error| options::invalid("include", &error))?;
+        let mut exclude = globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| options::invalid("exclude", &error))?;
         exclude.extend(globs(Some(&json!(DEFAULT_EXCLUDES)), "default excludes")?);
         self.files = self
             .cx
@@ -158,7 +159,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

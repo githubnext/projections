@@ -9,8 +9,7 @@ use crate::modules::{module_paths, registers};
 use crate::routes::Unresolved;
 use crate::scan::Call;
 use crate::{Routing, SourceFile};
-use anyhow::{Result, bail};
-use serde_json::Value;
+use anyhow::Result;
 
 /// A call that configures an application, and the file it is in.
 type Located<'f> = (&'f SourceFile, &'f Call);
@@ -63,16 +62,6 @@ fn agreed<T: PartialEq>(
         (Some(failure), _) => Setting::Unknown(failure),
         (None, Some(value)) => Setting::Known(value),
         (None, None) => Setting::Absent,
-    }
-}
-
-/// The global prefix `inputs.globalPrefix` sets in place of the code's, when it is set: `Some(None)` for `""`.
-fn prefix_input(inputs: &Value) -> Result<Option<Option<String>>> {
-    match inputs.get("globalPrefix") {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::String(prefix)) if prefix.trim_matches('/').is_empty() => Ok(Some(None)),
-        Some(Value::String(prefix)) => Ok(Some(Some(prefix.clone()))),
-        Some(_) => bail!("inputs.globalPrefix must be a string"),
     }
 }
 
@@ -146,10 +135,12 @@ fn prefix(
 
 impl Routing<'_> {
     /// The applications stage: each application the files bootstrap (one at the project's root when none does), the
-    /// global prefix and versioning the calls in its directory set, and the paths `RouterModule.register` gives modules.
-    pub fn configure(&mut self) -> Result<()> {
-        let overridden = prefix_input(&self.cx.definition()["inputs"])?;
-        let mut packages = self.packages.clone();
+    /// global prefix and versioning the calls in its directory set (the prefix `global_prefix` sets in place of the
+    /// code's, as [`crate::global_prefix`] reads it), and the paths `RouterModule.register` gives modules, NestJS's
+    /// calls read from `packages` ([`crate::nest_packages`] and a team's own) and [`NEST_CORE`].
+    pub fn configure(&mut self, global_prefix: Option<&str>, packages: &[String]) -> Result<()> {
+        let overridden = crate::options::global_prefix(global_prefix);
+        let mut packages = packages.to_vec();
         packages.push(NEST_CORE.to_owned());
         let core: Vec<Nest> = self.files.iter().map(|file| Nest::of(&file.scanned.imports, &packages)).collect();
         let mut applications = bootstrapped(&self.files, &core);

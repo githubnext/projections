@@ -9,13 +9,15 @@
 //!
 //! The packages are the working tree's own, not copies. No step the runner manages (a prepare step, an install, a
 //! workspace's checkout, copying build outputs) runs while they're lent: nothing is lent where the copy already has a
-//! `node_modules` (one a commit's own install put there, which wins; a leased workspace keeps another run's only when
-//! it was installed from the same lockfile, [`retained`]), only inside the copy's own directories and only
-//! from a `node_modules` inside the repository; and a leased workspace, which keeps ignored files between runs and
-//! may later install a commit's own packages, never keeps one. The directories lent are recorded, removed when the run
-//! ends ([`Lent`]'s drop) only once established as the ones lending made and reached through real directories, never
-//! following a link ([`cleanup`]), and those that remain are removed when the slot is next leased, which fails rather
-//! than go ahead when one can't be ([`reclaim`]).
+//! `node_modules` of an install (one a commit's own install put there, which wins; a leased workspace keeps another
+//! run's only when it was installed from the same lockfile, [`retained`]), only inside the copy's own directories and
+//! only from a `node_modules` inside the repository; and a leased workspace, which keeps ignored files between runs
+//! and may later install a commit's own packages, never keeps one. Where the commit tracks files in a `node_modules`
+//! and it holds nothing else, the working tree's entries are lent beside them, one link each, never in place of an
+//! entry the commit tracks. What was lent (the directories made, and each link added beside tracked files) is recorded,
+//! removed when the run ends ([`Lent`]'s drop) only once established as what lending made and reached through real
+//! directories, never following a link ([`cleanup`]), and what remains is removed when the slot is next leased, which
+//! fails rather than go ahead when it can't be ([`reclaim`]).
 
 use std::{
     collections::BTreeSet,
@@ -29,12 +31,19 @@ use anyhow::{Context, Result};
 /// How many links that couldn't be made a limitation names.
 const NAMED_FAILURES: usize = 3;
 
-/// What one run lent a copy: the `node_modules` directories it made there, removed when it is dropped, before the copy
-/// or workspace that holds them is released; the record a leased workspace keeps of them until then; the links that
-/// couldn't be made; and the workspace packages that may load the working tree's source.
+/// What one run lent a copy: the `node_modules` directories it made there and the links it added beside a commit's
+/// tracked files, removed when it is dropped, before the copy or workspace that holds them is released; the record a
+/// leased workspace keeps of them until then; the links that couldn't be made; and the workspace packages that may load
+/// the working tree's source.
 #[must_use = "what was lent is removed when it is dropped"]
 pub(super) struct Lent {
-    made: Vec<Made>,
+    made: Vec<Lending>,
+    /// Each `node_modules` the commit tracks files in that the working tree's packages were lent beside,
+    /// repository-relative.
+    beside: Vec<String>,
+    /// Each entry the working tree installs that the commit tracks in such a `node_modules`, repository-relative: the
+    /// commit's own is kept.
+    shadowed: Vec<String>,
     /// Each link that couldn't be made, repository-relative, and why.
     failed: Vec<String>,
     /// Each package linked to the repository's own source that the copy doesn't hold: `(name, path)`.
@@ -61,12 +70,21 @@ impl Lent {
         if self.lent() {
             limitations.push("Not cached: it borrowed the working tree's installed packages, which its cache key doesn't hold.".to_owned());
         }
-        if !self.failed.is_empty() {
-            let more = self.failed.len().saturating_sub(NAMED_FAILURES);
-            let mut named = self.failed[..self.failed.len().min(NAMED_FAILURES)].join(", ");
-            if more > 0 {
-                named.push_str(&format!(" and {more} more"));
+        if !self.beside.is_empty() {
+            let mut said = format!(
+                "This commit tracks files in {}, so the working tree's installed packages were lent beside them.",
+                self.beside.join(", ")
+            );
+            if !self.shadowed.is_empty() {
+                said.push_str(&format!(
+                    " Where it tracks an entry the working tree also installs ({}), the commit's own is used.",
+                    some(&self.shadowed)
+                ));
             }
+            limitations.push(said);
+        }
+        if !self.failed.is_empty() {
+            let named = some(&self.failed);
             limitations.push(format!(
                 "The working tree's installed packages couldn't all be linked into the copy ({named}), so a Node extractor's imports of those don't resolve. On Windows, turn on Developer Mode or grant the privilege to create symbolic links."
             ));
@@ -112,38 +130,29 @@ impl Lent {
         found
     }
 
-    /// Links the entries of the working tree's `node_modules` at `source` (canonical, inside `repository`) into
-    /// `directory`, the copy's, `relative` to the repository: each `@scope` directory's one level deeper. Returns the
-    /// workspace packages it linked to the copy's source, `(name, path)`, and whether it linked a `.bin`.
-    fn fill(&mut self, repository: &Path, copy: &Path, relative: &str, source: &Path, directory: &Path) -> (Vec<(String, String)>, bool) {
-        let (mut remapped, mut bin) = (Vec::new(), false);
-        for (name, from) in entries(source) {
-            let to = directory.join(&name);
-            if let Some((scope, _)) = name.split_once('/')
+    /// Links `entries`, the working tree's `node_modules` `relative` to the repository, into `directory`, the copy's
+    /// at the same path, which lending just made: each `@scope` directory's one level deeper. Returns the workspace
+    /// packages it linked to the copy's source, `(name, path)`, and whether it linked a `.bin`.
+    fn fill(&mut self, relative: &str, entries: Vec<Entry>, directory: &Path) -> (Vec<(String, String)>, bool) {
+        let (mut linked, mut missed) = (Vec::new(), Vec::new());
+        for entry in entries {
+            if let Some((scope, _)) = entry.name.split_once('/')
                 && fs::symlink_metadata(directory.join(scope)).is_err()
                 && let Err(error) = fs::create_dir(directory.join(scope))
             {
                 self.failed.push(format!("{relative}/{scope} ({error})"));
+                missed.push(entry);
                 continue;
             }
-            bin |= name == ".bin";
-            let target = match workspace_source(repository, &from) {
-                Some(path) if within(copy, Path::new(&path)) => {
-                    let target = copy.join(&path);
-                    remapped.push((name.clone(), path));
-                    target
+            match link_entry(&entry.target, &directory.join(&entry.name)) {
+                Ok(()) => linked.push(entry),
+                Err(error) => {
+                    self.failed.push(format!("{relative}/{} ({error})", entry.name));
+                    missed.push(entry);
                 }
-                Some(path) => {
-                    self.unheld.push((name.clone(), path));
-                    from
-                }
-                None => from,
-            };
-            if let Err(error) = link_entry(&target, &to) {
-                self.failed.push(format!("{relative}/{name} ({error})"));
             }
         }
-        (remapped, bin)
+        self.linked(linked, missed)
     }
 }
 
@@ -151,7 +160,7 @@ impl Drop for Lent {
     fn drop(&mut self) {
         // One whose ownership can't be established is left alone: in a temporary copy it goes with the copy, which is
         // removed without following links; a leased workspace keeps it recorded, and isn't used until it's gone.
-        let remaining: Vec<&Made> = self.made.iter().filter(|made| !made.remove()).collect();
+        let remaining: Vec<&Lending> = self.made.iter().filter(|lending| !lending.remove()).collect();
         if let Some(record) = &self.record {
             if remaining.is_empty() {
                 let _ = fs::remove_file(record);
@@ -170,6 +179,16 @@ pub(super) fn say(lent: &[Lent], limitations: &mut Vec<String>) {
             limitations.push(limitation);
         }
     }
+}
+
+/// The first of `named` a limitation names, then how many more.
+fn some(named: &[String]) -> String {
+    let more = named.len().saturating_sub(NAMED_FAILURES);
+    let mut said = named[..named.len().min(NAMED_FAILURES)].join(", ");
+    if more > 0 {
+        said.push_str(&format!(" and {more} more"));
+    }
+    said
 }
 
 /// A workspace package, `(name, path)`, as `name → path`.
@@ -207,42 +226,69 @@ pub(super) fn installed(repository: &Path, files: &[String]) -> Result<Vec<(Stri
     Ok(found)
 }
 
-/// Lends the copy at `copy` the working tree's installed packages ([`installed`]): a `node_modules` of the copy's own
-/// at the same path, its entries linked ([`Lent::fill`]), where every directory on the way is one of the copy's own
-/// (not a link) and it has no `node_modules` already. `record`, for a leased workspace, is where the directories made
-/// are recorded before they are made, so [`reclaim`] removes any the run leaves.
+/// Lends the copy at `copy` the working tree's installed packages ([`installed`]), where every directory on the way is
+/// one of the copy's own (not a link): a `node_modules` of the copy's own at the same path, its entries linked
+/// ([`Lent::fill`]), where it has none; and where it has one that holds only files `files` (the revision's) tracks,
+/// the working tree's entries it lacks, linked one by one beside them ([`Lent::add`]). One that holds anything else is
+/// an install's, which wins. `record`, for a leased workspace, is where what is made is recorded before it is made,
+/// so [`reclaim`] removes any the run leaves.
 pub(super) fn lend(repository: &Path, copy: &Path, files: &[String], record: Option<&Path>) -> Result<Lent> {
     let canonical = fs::canonicalize(repository).with_context(|| format!("Cannot resolve {}", repository.display()))?;
+    let listed = retained::Tracked::of(files);
     let mut planned = Vec::new();
     for (relative, source) in installed(repository, files)? {
         let directory = copy.join(&relative);
         let parent = Path::new(&relative).parent().unwrap_or(Path::new(""));
         let free = fs::symlink_metadata(&directory).is_err_and(|error| error.kind() == ErrorKind::NotFound);
-        if free && within(copy, parent) {
-            planned.push((relative, source, Made::planned(copy, directory)));
+        let entries = || targets(&canonical, copy, &source);
+        // Never into another file system mounted in the copy: what is lent there couldn't be cleaned up.
+        if free && within(copy, parent) && mounts::mounted_on_the_way(copy, &directory).is_none() {
+            planned.push((relative, Plan::Whole(Made::planned(copy, directory), entries())));
+        } else if within(copy, Path::new(&relative))
+            && !mounts::mounted_at(copy, &directory)
+            && retained::only_tracked(copy, &directory, &relative, &listed)
+        {
+            let beside = Beside::planned(copy, &relative, &directory, entries());
+            planned.push((relative, Plan::Beside(beside)));
         }
     }
-    if let Some(record) = record.filter(|_| !planned.is_empty()) {
-        cleanup::write_record(record, &planned.iter().map(|(_, _, made)| made).collect::<Vec<_>>())?;
+    let recorded: Vec<Lending> = planned
+        .iter()
+        .flat_map(|(_, plan)| -> Vec<Lending> {
+            match plan {
+                Plan::Whole(made, _) => vec![Lending::Directory(made.clone())],
+                Plan::Beside(beside) => beside.recorded().collect(),
+            }
+        })
+        .collect();
+    if let Some(record) = record.filter(|_| !recorded.is_empty()) {
+        cleanup::write_record(record, &recorded.iter().collect::<Vec<_>>())?;
     }
     let mut lent = Lent {
         made: Vec::new(),
+        beside: Vec::new(),
+        shadowed: Vec::new(),
         failed: Vec::new(),
         unheld: Vec::new(),
         transitive: Vec::new(),
         executables: Vec::new(),
         record: record.map(Path::to_path_buf),
     };
-    for (relative, source, mut made) in planned {
-        if let Err(error) = fs::create_dir(&made.directory) {
-            lent.failed.push(format!("{relative} ({error})"));
-            continue;
-        }
-        made.made();
-        let directory = made.directory.clone();
-        lent.made.push(made);
+    for (relative, plan) in planned {
         let unheld = lent.unheld.len();
-        let (remapped, bin) = lent.fill(&canonical, copy, &relative, &source, &directory);
+        let (remapped, bin) = match plan {
+            Plan::Whole(mut made, entries) => {
+                if let Err(error) = fs::create_dir(&made.directory) {
+                    lent.failed.push(format!("{relative} ({error})"));
+                    continue;
+                }
+                made.made();
+                let directory = made.directory.clone();
+                lent.made.push(Lending::Directory(made));
+                lent.fill(&relative, entries, &directory)
+            }
+            Plan::Beside(beside) => lent.add(&relative, beside),
+        };
         if bin {
             let workspaces: Vec<(String, String)> = remapped.iter().chain(&lent.unheld[unheld..]).cloned().collect();
             lent.executables.extend(workspaces);
@@ -252,11 +298,18 @@ pub(super) fn lend(repository: &Path, copy: &Path, files: &[String], record: Opt
             lent.transitive.extend(remapped);
         }
     }
-    // The directories' identities, now they're made, so cleanup removes only those.
+    // What was made, with the directories' identities now they're made, so cleanup removes only those.
     if let Some(record) = record.filter(|_| lent.lent()) {
         cleanup::write_record(record, &lent.made.iter().collect::<Vec<_>>())?;
     }
     Ok(lent)
+}
+
+/// How lending fills one of the copy's `node_modules`: one it makes, with all the working tree's entries, or one the
+/// commit tracks files in, beside them.
+enum Plan {
+    Whole(Made, Vec<Entry>),
+    Beside(Beside),
 }
 
 /// The entries of the working tree's `node_modules` at `source`, by name: each `@scope` directory's one level deeper,
@@ -333,13 +386,16 @@ fn link_entry(target: &Path, link: &Path) -> std::io::Result<()> {
     }
 }
 
+mod beside;
 mod cleanup;
 mod lockfile;
+mod mounts;
 mod predict;
 pub(super) mod retained;
 
-use cleanup::Made;
+use beside::{Beside, Entry, targets};
 pub(crate) use cleanup::reclaim;
+use cleanup::{Lending, Linked, Made};
 pub(crate) use retained::forget as forget_installs;
 
 #[cfg(all(test, unix))]

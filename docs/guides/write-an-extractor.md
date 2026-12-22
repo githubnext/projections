@@ -72,10 +72,11 @@ For [early access](../setup/early-access.md), use
 CLI. To commit the install, copy the tarball into the repository (for example,
 `vendor/`) and install from that copy in place of the release URL.
 
-Only a bare `node` command gets the CLI's
-`@githubnext/projections-sdk/extractor`. An absolute Node path uses the
-installed SDK, as do `/extractor/options` and `/extractor/testing` with either
-form.
+The extractor runs with the SDK you installed, the version your lockfile pins.
+Only when none is installed does a bare `node` command fall back to the CLI's
+own `@githubnext/projections-sdk/extractor`, and the extraction's limitations
+say so; an absolute Node path, `/extractor/options` and `/extractor/testing`
+always need the installed SDK.
 
 Node runs TypeScript by removing its types, so the code uses only syntax that
 can be removed (no `enum`, no parameter properties) and imports its own files

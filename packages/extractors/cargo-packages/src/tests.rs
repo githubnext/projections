@@ -252,8 +252,12 @@ fn cargo_never_installs_a_toolchain_and_a_missing_one_says_how_to_install_it() {
             anyhow::bail!("error: toolchain '1.90.0-x86_64-unknown-linux-gnu' is not installed")
         },
     );
-    let error = format!("{:#}", extract(&cx, defaults).unwrap_err());
+    let error = extract(&cx, defaults).unwrap_err();
     assert_eq!(seen.lock().unwrap().as_deref(), Some("0"));
-    assert!(error.contains("never installs one"), "{error}");
+    // The summary is the built-in's own words; what Cargo said is its first error.
+    let failed = projections_extractor_sdk::Failed::summarized(&error, projections_extractor_sdk::Summaries::Sdk);
+    assert_eq!(failed.summary, crate::constants::TOOLCHAIN_ADVICE);
+    let first = failed.first.unwrap().message;
+    assert!(first.contains("is not installed"), "{first}");
     let _ = std::fs::remove_dir_all(&root);
 }

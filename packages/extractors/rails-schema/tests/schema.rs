@@ -4,7 +4,7 @@
 
 use projections_extractor_active_record::{Inflections, extract_sources as extract};
 use projections_extractor_rails_schema::collect;
-use projections_extractor_sdk::testing;
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -260,17 +260,34 @@ fn lists_statements_it_does_not_read() {
 
 #[test]
 fn rejects_files_that_are_not_schemas() {
-    let error = |source: &str| {
-        format!(
-            "{:#}",
-            extract(&[("db/schema.rb".into(), source.into())], &Inflections::default()).unwrap_err()
+    // Each fails in the built-in's own words, its first error at the schema file.
+    let failed = |source: &str| {
+        Failed::summarized(
+            &extract(&[("db/schema.rb".into(), source.into())], &Inflections::default()).unwrap_err(),
+            Summaries::Sdk,
         )
     };
-    assert!(error("puts 1\n").contains("has no ActiveRecord::Schema.define block"));
-    assert!(
-        error("ActiveRecord::Schema.define do\n  add_foreign_key \"a\", \"b\"\nend\n").contains("db/schema.rb:2 adds a foreign key to a")
+    assert_eq!(
+        failed("puts 1\n"),
+        Failed {
+            summary: "A schema file has no ActiveRecord::Schema.define block: name the schema files to read with inputs.schemas".into(),
+            first: Some(Diagnostic::new("it isn't a Rails schema file").at("db/schema.rb", None)),
+        }
     );
-    assert!(error("ActiveRecord::Schema.define do\n  create_table \"a\" do |t|\nend\n").starts_with("db/schema.rb:"));
+    assert_eq!(
+        failed("ActiveRecord::Schema.define do\n  add_foreign_key \"a\", \"b\"\nend\n"),
+        Failed {
+            summary: "A schema file adds a foreign key to a table it doesn't create: fix the schema, or dump it again".into(),
+            first: Some(Diagnostic::new("adds a foreign key to a, which the schema doesn't create").at("db/schema.rb", Some(2))),
+        }
+    );
+    assert_eq!(
+        failed("ActiveRecord::Schema.define do\n  create_table \"a\" do |t|\nend\n"),
+        Failed {
+            summary: "A schema file doesn't parse as Ruby: fix it, or dump the schema again".into(),
+            first: Some(Diagnostic::new("this block is never closed").at("db/schema.rb", Some(1))),
+        }
+    );
 }
 
 #[test]
@@ -314,11 +331,14 @@ fn discovers_an_applications_databases_and_inflections() {
     files.push("api/db/schema.rb".into());
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {}});
     let error = collect(&testing::context(root.path(), definition).with_files(files.clone())).unwrap_err();
-    assert!(
-        error
-            .to_string()
-            .contains("more than one Rails application (api/db/schema.rb, web/db/schema.rb)"),
-        "{error}"
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "The repository has more than one Rails application: select one's schema with inputs.schema"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("The applications' schemas are api/db/schema.rb, web/db/schema.rb"))
     );
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {"schema": "api/db/schema.rb"}});
     let extraction = collect(&testing::context(root.path(), definition).with_files(files)).unwrap();
@@ -660,4 +680,42 @@ fn follows_the_applications_schema_format_when_it_keeps_both_files() {
     assert_eq!(sources(&both), json!(["db/structure.sql"]));
     // An application with only db/structure.sql.
     assert_eq!(sources(&["db/structure.sql"]), json!(["db/structure.sql"]));
+}
+
+#[test]
+fn a_schema_qualified_name_puts_its_item_in_that_namespace() {
+    // With several PostgreSQL schemas, Rails dumps each name qualified by its schema.
+    let entities = entities(&from_source(
+        r#"ActiveRecord::Schema[8.1].define(version: 2026_01_05_090000) do
+  create_schema "billing"
+  create_enum "billing.invoice_state", ["draft", "sent"]
+  create_table "billing.invoices", force: :cascade do |t|
+    t.bigint "customer_id", null: false
+  end
+  create_table "customers", force: :cascade do |t|
+    t.string "name"
+  end
+  add_foreign_key "billing.invoices", "customers"
+end
+"#,
+    ));
+    let namespace = |id: &str| entities[id]["data"].get("namespace").cloned();
+    assert_eq!(namespace("table:/billing.invoices"), Some(json!("billing")));
+    assert_eq!(namespace("enum:billing.invoice_state"), Some(json!("billing")));
+    assert_eq!(namespace("table:/customers"), None);
+}
+
+#[test]
+fn a_structure_sql_enum_is_in_the_schema_its_identifiers_name() {
+    let extraction = extract(
+        &[(
+            "db/structure.sql".to_owned(),
+            "CREATE SCHEMA billing;\nCREATE TYPE billing.\"invoice.state\" AS ENUM ('open');\n".to_owned(),
+        )],
+        &Inflections::default(),
+    )
+    .unwrap();
+    let entities = entities(&extraction);
+    let item = entities.values().find(|entity| entity["kind"] == "enum").unwrap();
+    assert_eq!(item["data"]["namespace"], json!("billing"));
 }

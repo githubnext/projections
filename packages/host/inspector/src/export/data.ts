@@ -24,6 +24,16 @@ export interface ExportFile {
   /** The document's custom renderer's document, when it draws with one the CLI could serve. */
   custom?: Packed
   /**
+   * Why the page draws with the built-in renderer for its schema though its definition names a custom renderer (left
+   * out of a pull request artifact page too large with it, say), in the CLI's words.
+   */
+  withheld?: string
+  /**
+   * Where the custom renderer comes from, in the CLI's words, which About this projection shows: on a pull request
+   * artifact page, the repository's renderer as merged on the base branch, at the comparison's base commit.
+   */
+  origin?: string
+  /**
    * The look the page takes instead of Projections' own, for a surface it is shown in: `github`, GitHub's (a pull
    * request artifact on GitHub).
    */
@@ -44,6 +54,8 @@ export interface ExportData {
   engine: {worker: string; wasm: Uint8Array<ArrayBuffer>; comparator: Uint8Array<ArrayBuffer>} | {script: string}
   renderers: {catalog: unknown; documents: Record<string, string>}
   custom?: string
+  withheld?: string
+  origin?: string
   theme?: ExportTheme
   frames?: 'srcdoc'
   details?: 'panel'
@@ -72,6 +84,8 @@ function isExport(value: unknown): value is ExportFile {
     isRecord(value.renderers) &&
     strings(value.renderers.documents) &&
     (value.custom === undefined || typeof value.custom === 'string') &&
+    (value.withheld === undefined || typeof value.withheld === 'string') &&
+    (value.origin === undefined || typeof value.origin === 'string') &&
     (value.theme === undefined || (exportThemes as readonly unknown[]).includes(value.theme)) &&
     (value.frames === undefined || value.frames === 'srcdoc') &&
     (value.details === undefined || value.details === 'panel')
@@ -134,6 +148,8 @@ export async function unpackExport(file: ExportFile): Promise<ExportData> {
     engine: unpackedEngine,
     renderers: {catalog: file.renderers.catalog, documents: Object.fromEntries(documents)},
     ...(custom === undefined ? {} : {custom}),
+    ...(file.withheld === undefined ? {} : {withheld: file.withheld}),
+    ...(file.origin === undefined ? {} : {origin: file.origin}),
     ...(file.theme === undefined ? {} : {theme: file.theme}),
     ...(file.frames === undefined ? {} : {frames: file.frames}),
     ...(file.details === undefined ? {} : {details: file.details}),

@@ -27,6 +27,13 @@ export interface InspectorAppProps {
   rules?: RulesRuntime
   /** Same-origin prefix of custom renderer bundles, `<prefix><projection>/index.html?ref=<definition revision>`. */
   customRendererBase?: string
+  /**
+   * Why the document's custom renderer isn't served (a pull request artifact page too large with it): the built-in
+   * renderer for its schema draws instead, with this notice.
+   */
+  customRendererWithheld?: string
+  /** Where the document's custom renderer comes from, in the host's words, which About this projection shows. */
+  customRendererOrigin?: string
   /** Opens a repository file; the embedding host's `openFile` by default. */
   onOpen?: (path: string, line?: number) => void
   /** Receives the handle a host drives this Inspector with (`null` when it unmounts). */

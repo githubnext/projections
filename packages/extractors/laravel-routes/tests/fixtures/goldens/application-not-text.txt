@@ -1,1 +1,1 @@
-inputs.application must be a nonempty string
+inputs.application isn't a directory: set it to the Laravel application's directory, relative to the repository's root. First: inputs.application must be a nonempty string

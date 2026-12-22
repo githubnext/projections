@@ -9,9 +9,10 @@
 //! [`Table`]s the built-in knows, [`table_paths`] finds them (the latest run's, when runs pile up), and [`uses`] and
 //! [`dependencies`] draw them into a [`Graph`].
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_TABLES`] finds and reads
-//! the tables, keeping the other CSV files beside them in [`Database::beside`], [`STAGE_USES`] draws each source file's
-//! uses and [`STAGE_DEPENDENCIES`] each build project's dependencies. A team's conventions are stages of its own: one
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory, the
+//! definition's inputs read once into [`Options`] ([`options`]): [`STAGE_TABLES`] ([`tables`]) finds and reads the
+//! tables, keeping the other CSV files beside them in [`Database::beside`], [`STAGE_USES`] ([`uses_stage`]) draws each
+//! source file's uses and [`STAGE_DEPENDENCIES`] ([`dependencies_stage`]) each build project's dependencies. A team's conventions are stages of its own: one
 //! after [`STAGE_USES`] can read the data table its own recipe exports and draw what it says about each source file.
 //! [`main`] runs a composition as an extractor.
 //!
@@ -29,29 +30,35 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_openrewrite::main(defaults().after(STAGE_USES, [platform]))
+//!     projections_extractor_openrewrite::main(|options| defaults(options).after(STAGE_USES, [platform]))
 //! }
 //! ```
 
 mod csv;
+mod failure;
 mod graph;
+mod options;
 mod pipeline;
 mod runs;
 mod tables;
 
 pub use csv::{Csv, comments, parse};
 pub use graph::{
-    Detail, Graph, Options, build, dependencies, kept, module_of, package_of, project_source, simple_name, source_id, source_set,
+    Detail, Drawing, Graph, build, dependencies, kept, module_of, package_of, project_source, simple_name, source_id, source_set,
     type_name, uses,
 };
-pub use pipeline::{Databases, Pipeline, STAGE_DEPENDENCIES, STAGE_TABLES, STAGE_USES, Stage, defaults};
+pub use options::{Options, options, source_root};
+pub use pipeline::{
+    Databases, Pipeline, STAGE_DEPENDENCIES, STAGE_TABLES, STAGE_USES, Stage, defaults, dependencies_stage, tables, uses_stage,
+};
 pub use runs::{newest_run, one_run_per_build, parent};
 pub use tables::{Read, Table, identify, read};
 
 pub(crate) use projections_extractor_sdk::basename;
 
-use anyhow::{Result, bail, ensure};
-use projections_extractor_sdk::{Context, extraction, object, strings, text};
+use anyhow::{Result, anyhow};
+use failure::failing;
+use projections_extractor_sdk::{Context, Diagnostic, extraction, fail};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
@@ -70,13 +77,16 @@ pub fn table_file(path: &str) -> bool {
     path.ends_with(".csv")
 }
 
-/// The CSV files to read: those `inputs.tables` names (directories' CSV files,
-/// not their subdirectories'), or those named after a table this extractor
-/// reads in the one directory that holds them. `None` when none of the declared
-/// paths exists at this revision.
-pub fn table_paths(cx: &Context, inputs: &Value, options: &Options) -> Result<Option<Vec<String>>> {
+/// The CSV files to read: those the directories and files `declared` name ([`Options::tables`], checked as
+/// `inputs.tables` is; directories' CSV files, not their subdirectories'), or those named after a table this extractor
+/// reads in the one directory that holds them, the latest run's when runs pile up (by where `drawing` places the
+/// tables' source files). `None` when none of the declared paths exists at this revision.
+pub fn table_paths(cx: &Context, declared: Option<&[String]>, drawing: &Drawing) -> Result<Option<Vec<String>>> {
+    if let Some(declared) = declared {
+        options::check_tables(declared)?;
+    }
     let files = cx.files()?;
-    let Some(declared) = inputs.get("tables") else {
+    let Some(declared) = declared else {
         // A table's file is named after its class or its simple name, as `tables::identify` accepts.
         let named: BTreeSet<&str> = Table::ALL.iter().flat_map(|table| [table.name(), table.simple_name()]).collect();
         let mut found: Vec<&String> = files
@@ -88,35 +98,36 @@ pub fn table_paths(cx: &Context, inputs: &Value, options: &Options) -> Result<Op
             // Each recipe run adds a timestamped directory, and they pile up
             // until the build directory is cleaned: the newest is the latest run's.
             let Some(newest) = runs::newest_run(&directories) else {
-                bail!(
-                    "OpenRewrite data tables are in more than one directory ({}), and they aren't timestamped runs in the same directory: set inputs.tables to the one to read",
-                    directories
-                        .iter()
-                        .map(|dir| if dir.is_empty() { "." } else { dir })
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                );
+                return Err(fail(
+                    "OpenRewrite data tables are in more than one directory, and they aren't timestamped runs in the same directory: set inputs.tables to the one to read",
+                    Some(Diagnostic::new(format!(
+                        "OpenRewrite data tables are in more than one directory ({})",
+                        directories
+                            .iter()
+                            .map(|dir| if dir.is_empty() { "." } else { dir })
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ))),
+                ));
             };
-            runs::one_run_per_build(cx, &found, newest, options)?;
+            runs::one_run_per_build(cx, &found, newest, drawing)?;
             found.retain(|file| runs::parent(file) == newest);
         }
         if found.is_empty() {
-            bail!(
-                "No OpenRewrite data tables were found. Declare where your build writes them in execution.buildOutputs (such as target/rewrite/datatables/**/*.csv), or commit the CSV files your OpenRewrite run exported ({}) and set inputs.tables to their directory",
-                Table::ALL
-                    .iter()
-                    .map(|table| format!("{}.csv", table.name()))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            );
+            return Err(fail(
+                "No OpenRewrite data tables were found: declare where the build writes them in execution.buildOutputs, or commit them and set inputs.tables to their directory",
+                Some(Diagnostic::new(format!(
+                    "No OpenRewrite data tables were found. Declare where your build writes them in execution.buildOutputs (such as target/rewrite/datatables/**/*.csv), or commit the CSV files your OpenRewrite run exported ({}) and set inputs.tables to their directory",
+                    Table::ALL
+                        .iter()
+                        .map(|table| format!("{}.csv", table.name()))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ))),
+            ));
         }
         return Ok(Some(found.into_iter().cloned().collect()));
     };
-    let declared = match declared {
-        Value::String(_) => vec![text(declared, "inputs.tables")?.to_owned()],
-        _ => strings(declared, "inputs.tables")?,
-    };
-    ensure!(!declared.is_empty(), "inputs.tables must name at least one directory or .csv file");
     let mut paths = BTreeSet::new();
     let mut any = false;
     for path in declared {
@@ -153,49 +164,6 @@ pub fn table_paths(cx: &Context, inputs: &Value, options: &Options) -> Result<Op
     Ok(any.then(|| paths.into_iter().collect()))
 }
 
-/// The drawing options `inputs` declare (`detail`, `packages` and `projects`), for the repository's root.
-pub fn options(inputs: &Value) -> Result<Options> {
-    let detail = match inputs.get("detail").map(|value| text(value, "inputs.detail")).transpose()? {
-        None | Some("package") => Detail::Package,
-        Some("type") => Detail::Type,
-        Some(other) => bail!("inputs.detail must be package or type, not {other}"),
-    };
-    let packages = match inputs.get("packages") {
-        None => Vec::new(),
-        Some(value) => strings(value, "inputs.packages")?
-            .into_iter()
-            .map(|prefix| prefix.trim_end_matches(".*").trim_end_matches('.').to_owned())
-            .collect(),
-    };
-    let mut projects = BTreeMap::new();
-    if let Some(value) = inputs.get("projects") {
-        for (name, directory) in object(value, "inputs.projects")? {
-            projects.insert(name.clone(), text(directory, &format!("inputs.projects.{name}"))?.to_owned());
-        }
-    }
-    Ok(Options {
-        detail,
-        packages,
-        projects,
-        project: String::new(),
-        root: String::new(),
-    })
-}
-
-/// Where the tables' `sourceFile` paths start, repository-relative (empty for
-/// the repository's root): `inputs.root`, relative to the project, else the
-/// repository's root. OpenRewrite's Maven and Gradle plugins write each source
-/// file's path relative to the Git repository's root, wherever the build
-/// started, and Moderne's exports do too, so a definition in a subdirectory
-/// reads them as they are; `root` is for tables whose paths start elsewhere.
-pub fn source_root(cx: &Context, inputs: &Value) -> Result<String> {
-    let Some(root) = inputs.get("root") else {
-        return Ok(String::new());
-    };
-    cx.repository_path(text(root, "inputs.root")?)
-        .map_err(|error| anyhow::anyhow!("inputs.root must stay within the repository: {error}"))
-}
-
 /// The CSV files in the directories of `paths` (the tables' files, project-relative) but the tables `read`, sorted
 /// and project-relative. Directories are compared repository-relative, so one outside the project (`../tables`), or
 /// a path written with Windows separators, lists the same files.
@@ -218,13 +186,10 @@ fn beside(cx: &Context, paths: &[String], read: &[Read]) -> Result<Vec<String>> 
         .collect())
 }
 
-/// What stages share: the revision they read and the drawing options, the tables read and the other CSV files, and the
-/// graph they draw.
+/// What stages share: the revision they read, the tables read and the other CSV files, and the graph they draw.
 pub struct Database<'c> {
-    /// The extractor's context: the revision's files and the definition's inputs.
+    /// The extractor's context: the revision's files.
     pub cx: &'c Context,
-    /// How the tables are drawn: the definition's inputs, its project and where the tables' source paths start.
-    pub options: Options,
     /// Whether the tables are present at the revision, by [`STAGE_TABLES`]: `false` when none of the declared paths
     /// exists (before they were added), which extracts nothing.
     pub present: bool,
@@ -243,64 +208,84 @@ pub struct Database<'c> {
 }
 
 impl<'c> Database<'c> {
-    /// What stages start from for the revision `cx` examines. Inputs that aren't valid fail.
-    pub fn new(cx: &'c Context) -> Result<Self> {
-        let inputs = &cx.definition()["inputs"];
-        let options = Options {
-            project: cx.project().to_owned(),
-            root: source_root(cx, inputs)?,
-            ..options(inputs)?
-        };
-        Ok(Database {
+    /// What stages start from for the revision `cx` examines.
+    pub fn new(cx: &'c Context) -> Self {
+        Database {
             cx,
-            options,
             present: true,
             tables: vec![],
             ignored: vec![],
             beside: vec![],
             graph: Graph::default(),
             metadata: Map::new(),
-        })
+        }
     }
 
-    /// The tables stage: the tables `inputs.tables` names, or the latest run's, read. Files that aren't a table the
-    /// built-in knows are ignored; when none is, it fails.
-    pub fn read_tables(&mut self) -> Result<()> {
+    /// The tables stage: the tables `declared` names ([`Options::tables`]), or the latest run's, read, the tables'
+    /// source paths read from `root` ([`Options::root`], [`source_root`]). Files that aren't a table the built-in knows
+    /// are ignored; when none is, it fails.
+    pub fn read_tables(&mut self, declared: Option<&[String]>, root: Option<&str>) -> Result<()> {
         let cx = self.cx;
-        let Some(paths) = table_paths(cx, &cx.definition()["inputs"], &self.options)? else {
+        let drawing = drawing(cx, root)?;
+        let Some(paths) = table_paths(cx, declared, &drawing)? else {
             self.present = false;
             return Ok(());
         };
         for path in &paths {
-            match read(path, &cx.read_source(path)?)? {
+            let text = cx.read_source(path).map_err(|error| {
+                failing(
+                    "A data table can't be read: save it as UTF-8, at most 32 MiB, or leave it out of inputs.tables",
+                    Some(path),
+                    error,
+                )
+            })?;
+            match read(path, &text)? {
                 Some(table) => self.tables.push(table),
                 None => self.ignored.push(path.clone()),
             }
         }
         self.beside = beside(cx, &paths, &self.tables)?;
         if self.tables.is_empty() {
-            bail!(
-                "None of {} is an OpenRewrite data table this extractor reads. It reads {}, identified by the `# @name` line OpenRewrite writes above the header, else by the file name",
-                if paths.is_empty() {
-                    "the declared paths' files".to_owned()
-                } else {
-                    paths.join(", ")
-                },
-                Table::ALL.iter().map(|table| table.name()).collect::<Vec<_>>().join(", ")
-            );
+            return Err(failing(
+                "None of the files is an OpenRewrite data table this extractor reads: set inputs.tables to the tables it reads, as OpenRewrite exports them",
+                None,
+                anyhow!(
+                    "None of {} is an OpenRewrite data table this extractor reads. It reads {}, identified by the `# @name` line OpenRewrite writes above the header, else by the file name",
+                    if paths.is_empty() {
+                        "the declared paths' files".to_owned()
+                    } else {
+                        paths.join(", ")
+                    },
+                    Table::ALL.iter().map(|table| table.name()).collect::<Vec<_>>().join(", ")
+                ),
+            ));
         }
         Ok(())
     }
 
-    /// The uses stage: each source file's uses of packages (or types), inside its build module.
-    pub fn draw_uses(&mut self) -> Result<()> {
-        uses(&mut self.graph, &self.tables, &self.options);
+    /// The uses stage: each source file's uses of packages (or types, by `detail`), inside its build module, but for
+    /// packages the prefixes `packages` don't keep ([`Options::packages`], checked as `inputs.packages` are), the
+    /// tables' source paths read from `root` ([`Options::root`], [`source_root`]).
+    pub fn draw_uses(&mut self, detail: Detail, packages: &[String], root: Option<&str>) -> Result<()> {
+        let packages = options::packages(packages)?;
+        let drawing = Drawing {
+            detail,
+            packages,
+            ..drawing(self.cx, root)?
+        };
+        uses(&mut self.graph, &self.tables, &drawing);
         Ok(())
     }
 
-    /// The dependencies stage: each build project's dependencies, inside its module.
-    pub fn draw_dependencies(&mut self) -> Result<()> {
-        dependencies(&mut self.graph, &self.tables, &self.options);
+    /// The dependencies stage: each build project's dependencies, inside its module, or the one `projects` maps its
+    /// name to ([`Options::projects`], checked as `inputs.projects` is).
+    pub fn draw_dependencies(&mut self, projects: &BTreeMap<String, String>) -> Result<()> {
+        options::check_projects(projects)?;
+        let drawing = Drawing {
+            projects: projects.clone(),
+            ..drawing(self.cx, None)?
+        };
+        dependencies(&mut self.graph, &self.tables, &drawing);
         Ok(())
     }
 
@@ -334,37 +319,33 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// How the tables are drawn from the revision `cx` examines, by default: packages, every one kept, the project `cx`'s,
+/// and the tables' source paths read from `root` ([`Options::root`], checked and resolved by [`source_root`]). A team's
+/// stage that places a table's source files of its own ([`project_source`]) draws them so too.
+pub fn drawing(cx: &Context, root: Option<&str>) -> Result<Drawing> {
+    Ok(Drawing {
+        detail: Detail::Package,
+        packages: Vec::new(),
+        projects: BTreeMap::new(),
+        project: cx.project().to_owned(),
+        root: source_root(cx, root)?,
+    })
+}
+
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
-    let mut database = Database::new(cx)?;
+    let mut database = Database::new(cx);
     for stage in &pipeline.0 {
         stage.run(&mut database)?;
     }
     Ok(database.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reads_inputs_and_rejects_invalid_ones() {
-        let options = options(&json!({"detail": "type", "packages": ["org.junit.*", "org.mockito."],
-            "projects": {"Larkspur Core": "larkspur-core"}}))
-        .unwrap();
-        assert_eq!(options.detail, Detail::Type);
-        assert_eq!(options.packages, ["org.junit", "org.mockito"]);
-        assert_eq!(options.projects["Larkspur Core"], "larkspur-core");
-        assert!(super::options(&json!({"detail": "method"})).is_err());
-        assert!(super::options(&json!({"projects": ["x"]})).is_err());
-    }
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

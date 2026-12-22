@@ -8,9 +8,11 @@
 //! pluralized snake case). Foreign keys are the ones GORM associations declare, and `<table>_id` columns linked to the
 //! table they name, marked inferred.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] reads the Go
-//! sources and modules, [`STAGE_MODELS`] resolves the registered models into tables, [`STAGE_CONVENTIONS`] applies the
-//! definition's [`conventions`] (a table naming rule, as data or a CEL hook) and [`STAGE_ENTITIES`] draws them. Beyond
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory: [`files`]
+//! ([`STAGE_FILES`]) reads the Go sources and modules, [`models_stage`] ([`STAGE_MODELS`]) resolves the registered
+//! models into tables, [`conventions()`] ([`STAGE_CONVENTIONS`]) applies the definition's
+//! [`conventions`](mod@conventions) (a table naming rule, as data or a CEL hook) and [`entities`] ([`STAGE_ENTITIES`])
+//! draws them ([`Options`]). Beyond
 //! what a convention says, a team's conventions are stages of its own: a naming strategy of its own renames the tables
 //! the ORM named ([`Model::named`] says which a `TableName()` named) after [`STAGE_MODELS`], with the ORMs' own naming
 //! ([`gorm_name`], [`plural`], [`Mapper`]) at hand. [`main`] runs a composition as an extractor.
@@ -26,15 +28,17 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_go_orm::main(defaults().after(STAGE_MODELS, [prefix]))
+//!     projections_extractor_go_orm::main(|options| defaults(options).after(STAGE_MODELS, [prefix]))
 //! }
 //! ```
 
 mod build;
 pub mod conventions;
+mod failure;
 mod lex;
 mod model;
 mod naming;
+mod options;
 mod pipeline;
 mod read;
 mod tags;
@@ -42,12 +46,16 @@ mod tags;
 pub use build::extraction;
 pub use model::{Association, Column, Index, Key, Model, Models, Module, Shape, models};
 pub use naming::{Mapper, gorm as gorm_name, plural};
-pub use pipeline::{Databases, Pipeline, STAGE_CONVENTIONS, STAGE_ENTITIES, STAGE_FILES, STAGE_MODELS, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{
+    Databases, Pipeline, STAGE_CONVENTIONS, STAGE_ENTITIES, STAGE_FILES, STAGE_MODELS, Stage, conventions, defaults, entities, files,
+    models_stage,
+};
 pub use read::{Field, File, MapperTarget, Orm, Registration, Struct, declares, read};
 pub use tags::{Spec, orm_of, spec as tag_spec, value as tag_value};
 
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, database_extraction, strings};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, database_extraction};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -104,7 +112,8 @@ pub struct Database<'c> {
     pub registering: Vec<String>,
     /// The Go modules the revision's `go.mod` files declare, by [`STAGE_FILES`].
     pub modules: Vec<Module>,
-    /// Whether `<table>_id` columns are linked to the table they name (`inputs.inferForeignKeys`).
+    /// Whether `<table>_id` columns are linked to the table they name ([`Options::infer_foreign_keys`]), by
+    /// [`STAGE_ENTITIES`].
     pub infer: bool,
     /// The registered models, as tables, by [`STAGE_MODELS`].
     pub models: Vec<Model>,
@@ -137,37 +146,27 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files stage: the Go sources `inputs.paths` selects (every application source by default) but those
-    /// `inputs.exclude` names, and the modules `go.mod` files declare. A revision that registers no models has no
-    /// schema.
-    pub fn read_files(&mut self) -> Result<()> {
-        let (cx, files, definition) = (self.cx, self.cx.files()?, self.cx.definition());
-        let selected = match definition["inputs"].get("paths") {
-            None => None,
-            Some(Value::String(path)) => Some(vec![path.clone()]),
-            Some(value) => Some(strings(value, "inputs.paths")?),
-        };
-        ensure!(
-            selected.as_ref().is_none_or(|paths| !paths.is_empty()),
-            "inputs.paths must name at least one directory or file"
-        );
-        let excluded = match definition["inputs"].get("exclude") {
-            None => Vec::new(),
-            Some(Value::String(path)) => vec![path.clone()],
-            Some(value) => strings(value, "inputs.exclude")?,
-        };
-        self.infer = match definition["inputs"].get("inferForeignKeys") {
-            None => true,
-            Some(Value::Bool(infer)) => *infer,
-            Some(_) => anyhow::bail!("inputs.inferForeignKeys must be true or false"),
-        };
+    /// The files stage: the Go sources `paths` selects (every application source by default) but those `exclude`
+    /// names ([`Options`], each checked as its input is), and the modules `go.mod` files declare. A revision that
+    /// registers no models has no schema.
+    pub fn read_files(&mut self, paths: Option<&[String]>, exclude: &[String]) -> Result<()> {
+        if let Some(paths) = paths {
+            options::check_paths(paths)?;
+        }
+        options::check_exclude(exclude)?;
+        let (cx, files) = (self.cx, self.cx.files()?);
+        let selected = paths;
+        let excluded = exclude;
         let chosen = |file: &str| {
             application_source(file)
                 && selected.as_ref().is_none_or(|paths| paths.iter().any(|path| under(file, path)))
                 && !excluded.iter().any(|path| under(file, path))
         };
+        let unreadable =
+            |path: &str, error| failure::failing("A Go source file can't be read as text: save it as UTF-8", Some(path), error);
         for path in files.iter().filter(|file| chosen(file)) {
-            self.sources.push(read::read(path, &cx.read_source(path)?));
+            let source = cx.read_source(path).map_err(|error| unreadable(path, error))?;
+            self.sources.push(read::read(path, &source));
         }
         let declares = read::declares(&self.sources);
         self.registering = self
@@ -182,13 +181,19 @@ impl<'c> Database<'c> {
                 cx.subject_matches(DISCOVERED, &self.registering)?;
             }
             Some(paths) => {
-                for path in paths {
-                    cx.subject_exists(path)?;
+                for path in *paths {
+                    cx.subject_exists(path).map_err(|error| {
+                        failure::failing(
+                            "A path inputs.paths names can't be read: name a directory or file within the project",
+                            None,
+                            error,
+                        )
+                    })?;
                 }
             }
         }
         for path in files.iter().filter(|file| *file == GO_MOD || file.ends_with(&format!("/{GO_MOD}"))) {
-            if let Some(module) = module_path(&cx.read_source(path)?) {
+            if let Some(module) = module_path(&cx.read_source(path).map_err(|error| unreadable(path, error))?) {
                 let directory = path.strip_suffix(GO_MOD).unwrap_or_default().trim_end_matches('/').to_owned();
                 self.modules.push(Module { directory, path: module });
             }
@@ -205,9 +210,11 @@ impl<'c> Database<'c> {
         Ok(())
     }
 
-    /// The entities stage: each table, its columns, keys and indexes, and the foreign keys between them.
-    pub fn draw(&mut self) -> Result<()> {
-        let (entities, relationships) = build::extraction(&self.models, self.infer);
+    /// The entities stage: each table, its columns, keys and indexes, and the foreign keys between them, with
+    /// `<table>_id` columns linked to the table they name when `infer` ([`Options::infer_foreign_keys`]).
+    pub fn draw(&mut self, infer: bool) -> Result<()> {
+        self.infer = infer;
+        let (entities, relationships) = build::extraction(&self.models, infer);
         self.entities.extend(entities);
         self.relationships.extend(relationships);
         Ok(())
@@ -251,8 +258,10 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -261,12 +270,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     database.extraction()
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// Whether Go `source` registers a model with xorm or GORM, as this extractor reads registrations: explore proposes it

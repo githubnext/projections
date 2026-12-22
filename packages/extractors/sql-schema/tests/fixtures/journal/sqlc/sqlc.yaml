@@ -1,0 +1,9 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "reylo/migrations"
+    queries: "queries"
+    gen:
+      go:
+        package: "journal"
+        out: "internal/journal"

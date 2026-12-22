@@ -91,6 +91,17 @@ export interface Context {
   touched: ReadonlySet<string>
   /** Those, and everything depending on one that contains or builds in a changed file: each with its witness. */
   reached: ReadonlyMap<string, string>
+  /** The changed files whose class is code (a lockfile's included), which `contains` reads. */
+  codePaths: readonly string[]
+  /**
+   * The changed lines of a file, three lines of context around each, before and after (ci-guards.ts's changedText);
+   * a new or deleted file whole; undefined when neither version is known.
+   */
+  read: (path: string) => string | undefined
+  /** Whether a change to a file edits a line an OS guard covers (ci-guards.ts's editsGuarded). */
+  guarded: (path: string) => boolean
+  /** Globs of the module files an OS guard covers from the file that declares them. */
+  osModules: readonly string[]
 }
 
 function group(context: Context, name: string): Set<string> {
@@ -110,6 +121,7 @@ export function holds(when: When, context: Context): boolean {
   if (when === 'always') return true
   if (when === 'never') return false
   if (when === 'docsOnly') return context.docsOnly
+  if (when === 'osGuarded') return context.codePaths.some(path => matches(path, context.osModules) || context.guarded(path))
   if ('any' in when) return when.any.some(item => holds(item, context))
   if ('not' in when) return !holds(when.not, context)
   if ('if' in when) {
@@ -119,6 +131,13 @@ export function holds(when: When, context: Context): boolean {
   }
   if ('changes' in when) {
     return context.paths.some(path => changes(when.changes, context, path))
+  }
+  if ('contains' in when) {
+    const patterns = when.contains.map(pattern => new RegExp(pattern, 'mu'))
+    return context.codePaths.some(path => {
+      const text = context.read(path)
+      return text !== undefined && patterns.some(pattern => pattern.test(text))
+    })
   }
   if ('touches' in when) return [...group(context, when.touches)].some(unit => context.touched.has(unit))
   return [...group(context, when.reaches)].some(unit => context.reached.has(unit))

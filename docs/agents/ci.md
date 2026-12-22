@@ -2,7 +2,7 @@
 
 # Add Projections to CI
 
-This file guides you, a coding agent, to add the Projections GitHub Action to this repository’s CI, so it projects every pull request and push and uploads the extractions as an artifact, which `projections compare --ci` and viewers compare. Where the step belongs depends on the repository’s CI, so no command writes it: you read the workflows, reason about where it fits, and propose the change for the person to approve.
+This file guides you, a coding agent, to add the Projections GitHub Action to this repository’s CI, so it projects every pull request and push and uploads the extractions as an artifact, which `projections compare --remote` and viewers compare. Where the step belongs depends on the repository’s CI, so no command writes it: you read the workflows, reason about where it fits, and propose the change for the person to approve.
 
 ## Your task
 
@@ -14,7 +14,7 @@ This file guides you, a coding agent, to add the Projections GitHub Action to th
 6. Keep the default shallow checkout: the step projects only the commit the job checked out and never compares. Only when the person asks for pull request comments, add the pull request workflow ([Pull request comments](#pull-request-comments)) in a workflow of its own, never on this step.
 7. Add `trust: true` only for projections that need it, in a job with read-only permissions and no secrets. Check what the checkout change affects, such as a later step that pushes with the checkout’s credentials, and pick the narrowest fix.
 8. Show the person the diff and why you chose that place over the alternatives, including what it costs (a step before or after the tests) and what it projects (below). Write it only once they agree; never change CI on your own.
-9. Commit only if they ask. After the change is merged, each push and pull request run uploads its commit’s extractions, which `projections compare --ci` and viewers compare.
+9. Commit only if they ask. After the change is merged, each push and pull request run uploads its commit’s extractions, which `projections compare --remote` and viewers compare.
 
 Once you've [adopted](https://github.com/githubnext/projections/blob/main/docs/setup/quick-start.md#step-3-adopt-the-useful-ones) the
 projections worth keeping, wire them into CI so every pull request and push
@@ -216,8 +216,8 @@ A `paths` filter on `pull_request` decides whether a pull request's merge commit
 has an extraction at all. GitHub starts no run when none of the pull request's
 changed files match (it looks at the whole pull request, not the latest push),
 so CI has nothing of that commit to compare, and
-[`projections compare --ci`](#when-ci-hasnt-projected-a-side) says no run of the
-workflow ran for it. A projection that reads only the commit's files is then
+[`projections compare --remote`](#when-ci-hasnt-projected-a-side) says no run of
+the workflow ran for it. A projection that reads only the commit's files is then
 extracted locally instead. A projection that reads [build output](#not-produced)
 can't be, so a pull request the filter skips has no comparison for it: leave
 `pull_request` unfiltered in the workflow that produces that output if every
@@ -244,7 +244,7 @@ finished. It uploads one document per projection along with a
 (see the [artifact contract](https://github.com/githubnext/projections/blob/main/docs/contracts/saved-documents.md#ci-artifacts)). The
 summary lists each projection of that commit with its status and verification,
 and gives the commands that [compare it](#comparing-a-pull-request) with
-`projections compare --ci`.
+`projections compare --remote`.
 
 Before running anything, the Action downloads the matching CLI binary for the
 runner's OS and architecture from GitHub Releases and verifies its `.sha256`
@@ -287,7 +287,7 @@ failed its own step. So a projection that isn't produced never fails the step
 and doesn't count toward `fail-on-error`, which counts only projections whose
 extractors failed (`error`). The Action's `not-produced` output gives the count,
 and consumers of the artifact see the status in its manifest, so
-[`projections compare --ci`](#when-ci-hasnt-projected-a-side) says that side
+[`projections compare --remote`](#when-ci-hasnt-projected-a-side) says that side
 wasn't produced.
 
 ## Permissions
@@ -306,7 +306,7 @@ to read-only permissions and no secrets (see [Trust](#trust)).
 Turning on `attest: true` uses `actions/attest` to attest
 `projections.artifact.json`, which records the SHA-256 of every document in the
 artifact. Anyone downloading that artifact can then authenticate it: running
-`projections show <commit> --ci --artifact DIR` verifies the manifest with
+`projections show <commit> --remote --artifact DIR` verifies the manifest with
 `gh attestation verify` and treats it as the commit's official extraction only
 if the attestation points to a run of this repository's Projections workflow on
 a push or an in-repo pull request. Without an attestation, an imported directory
@@ -436,11 +436,11 @@ report.
   or a pull request's merge commit) and lists each projection's status
   (extracted, [not produced](#not-produced) or failed) with its verification
   results. Failed projections show diagnostics and appear as workflow
-  annotations. The summary ends with the `projections compare --ci` commands
+  annotations. The summary ends with the `projections compare --remote` commands
   that compare the commit.
-- **On your machine:** `projections compare --ci` compares CI's extractions of
-  two commits, as [Comparing a pull request](#comparing-a-pull-request) shows,
-  and says when CI hasn't produced one of them yet.
+- **On your machine:** `projections compare --remote` compares CI's extractions
+  of two commits, as [Comparing a pull request](#comparing-a-pull-request)
+  shows, and says when CI hasn't produced one of them yet.
 - **In VS Code:** if you use the VS Code extension, download and unzip the
   `projections` artifact, then open `projections/<id>.json` with **Projections:
   Open Artifact…** (or from the Explorer context menu). It displays the saved
@@ -468,9 +468,9 @@ report.
 
 ## Comparing a pull request
 
-`projections compare --ci` reuses CI's extractions for both sides: it downloads
-each commit's `projections` artifact with `gh` from this repository's own
-completed Projections workflow runs and verifies it. A run that failed after
+`projections compare --remote` reuses CI's extractions for both sides: it
+downloads each commit's `projections` artifact with `gh` from this repository's
+own completed Projections workflow runs and verifies it. A run that failed after
 uploading it, because a
 [structural rule](https://github.com/githubnext/projections/blob/main/docs/guides/structural-verification.md#enforce-it-in-ci) failed
 say, counts too: rules judge the extraction, they don't withhold it (see
@@ -478,7 +478,7 @@ say, counts too: rules judge the extraction, they don't withhold it (see
 push, compare the pushed commit with its parent:
 
 ```sh
-projections compare --ci --all <sha>^..<sha>
+projections compare --remote --all <sha>^..<sha>
 ```
 
 A pull request run projected GitHub's merge commit, so review the pull request
@@ -488,7 +488,7 @@ projected):
 
 ```sh
 git fetch origin <merge-commit-sha>
-projections compare --ci --all <merge-commit-sha>^1..<merge-commit-sha>
+projections compare --remote --all <merge-commit-sha>^1..<merge-commit-sha>
 ```
 
 To find a pull request run's extraction of a merge commit, the CLI also looks at
@@ -513,8 +513,8 @@ difference within its tolerance isn't a change.
 
 ### When CI hasn't projected a side
 
-With `--ci` (or `--artifact DIR`), the CLI says when CI hasn't projected a side
-instead of silently extracting it locally. Each affected comparison gets a
+With `--remote` (or `--artifact DIR`), the CLI says when CI hasn't projected a
+side instead of silently extracting it locally. Each affected comparison gets a
 notice such as "CI hasn't projected `files` at `abc1234def567`: run 123 is
 in_progress, so it may not be produced yet. It was extracted here instead.",
 with one of these reasons:
@@ -528,7 +528,7 @@ with one of these reasons:
 - No run of the Projections workflow ran for that commit: its triggers, such as
   a `paths` filter, skipped it.
 - A run of a workflow file that uses the Action at that commit ran for it, but
-  `--ci` didn't count it as the Projections workflow: the file isn't on the
+  `--remote` didn't count it as the Projections workflow: the file isn't on the
   default branch yet, doesn't use the Action there, or `ciWorkflows` doesn't
   name it. The notice names the run and suggests merging the file or naming it
   with `--ci-workflow`.
@@ -580,12 +580,4 @@ Artifact…**, and hosted views only display saved documents.
 ## Migrating from `compare: true`
 
 Earlier versions of the Action could compare a pull request's merge base with
-its head (`compare: true`, with `reuse-base-artifact`). That mode is gone: a
-pull request run whose result depended on whether another run had finished could
-give a different result when rerun. Remove `compare` and `reuse-base-artifact`
-from the step (a workflow that still passes them gets GitHub's usual "Unexpected
-input" warning, and they're ignored) and `fetch-depth: 0` from the checkout,
-which the Action no longer needs. Review pull requests by
-[comparing CI's extractions](#comparing-a-pull-request) with
-`projections compare --ci`, or in a viewer. Before and after snapshots and the
-comparing comment are gone: snapshots and the comment show the projected commit.
+its head: [migrating from `compare: true`](https://github.com/githubnext/projections/blob/main/docs/setup/ci-migrating.md) says what to change.

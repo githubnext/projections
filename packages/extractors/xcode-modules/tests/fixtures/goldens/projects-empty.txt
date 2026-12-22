@@ -1,1 +1,1 @@
-`inputs.projects` must name at least one .xcodeproj directory
+inputs.projects isn't a list of .xcodeproj directories: set it to the projects' paths, or leave it out to read every one. First: `inputs.projects` must name at least one .xcodeproj directory

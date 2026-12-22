@@ -2,7 +2,7 @@
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
 use anyhow::Result;
-use projections_extractor_sdk::{repository_path, text};
+use projections_extractor_sdk::{Diagnostic, fail, repository_path, text};
 use serde_json::{Value, json};
 
 /// The built-in's inputs, the part [`crate::files`] takes. The default reads `Gemfile.lock` (or `gems.locked`) at the
@@ -22,7 +22,7 @@ pub fn options(definition: &Value) -> Result<Options> {
     let named = |name: &str| -> Result<Option<String>> {
         let Some(value) = inputs.get(name) else { return Ok(None) };
         let label = format!("inputs.{name}");
-        let path = text(value, &label)?;
+        let path = text(value, &label).map_err(|error| invalid(&label, &error))?;
         file(path, &label)?;
         Ok(Some(path.to_owned()))
     };
@@ -36,5 +36,17 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// The file `path` names, as a repository path, checked as the input `label` is: a nonempty string without NULs, in
 /// the repository. The files stage reads `gemspec` and `lockfile` so.
 pub(crate) fn file(path: &str, label: &str) -> Result<String> {
-    repository_path(text(&json!(path), label)?)
+    text(&json!(path), label)
+        .and_then(repository_path)
+        .map_err(|error| invalid(label, &error))
+}
+
+/// The failure of the input `label` (`inputs.gemspec`, `inputs.lockfile`) when it doesn't name a file in the
+/// repository, for `error`.
+fn invalid(label: &str, error: &anyhow::Error) -> anyhow::Error {
+    let file = if label == "inputs.gemspec" { "gemspec" } else { "lockfile" };
+    fail(
+        format!("{label} isn't a file in the repository: set it to the {file}'s path, relative to the repository's root"),
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
 }

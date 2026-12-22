@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_ecto::main(|options| defaults(options).before(STAGE_SCHEMAS, [macros()]))
+    projections_extractor_ecto::main(|options| defaults(options).replace(STAGE_SCHEMAS, schemas_stage(macros())))
 }
 ```
 
@@ -61,66 +61,68 @@ one statement as the DSL does; a macro can also push `Column`s and
 ## Stages
 
 A `Stage` is a named step over the `Database` stages share: the extractor's
-context (`cx`), the `dsl`, the parsed `sources`, the `schemas` read, the
-`migrations` applied and their files, what was `skipped`, and the `entities`,
-`relationships` and more `metadata`. `defaults(options)` is, in order:
+context (`cx`), the parsed `sources`, the `schemas` read, the `migrations`
+applied and their files, what was `skipped`, and the `entities`, `relationships`
+and more `metadata`. `defaults(options)` is, in order:
 
 | Stage                    | What it does                                                                                                   |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | `ecto-schema/files`      | Reads the selected sources that declare a schema, and those in `lib` that define a `__using__` macro.          |
-| `ecto-schema/schemas`    | Reads the schema modules they declare, their blocks with `Database::dsl`.                                      |
+| `ecto-schema/schemas`    | Reads the schema modules they declare, their blocks with the schema DSL it was made with.                      |
 | `ecto-schema/migrations` | Applies the migrations (`inputs.migrations`, else every `priv/<repo>/migrations`), in their timestamps' order. |
 | `ecto-schema/entities`   | Draws each table, its columns, keys and indexes, and the foreign keys between them.                            |
 
-Each stage has a factory that makes it: `files(paths)`, `schemas_stage()`,
+Each stage has a factory that makes it: `files(paths)`, `schemas_stage(dsl)`,
 `migrations(directories)` and `entities()`. `defaults(options)` builds the
 pipeline from them, giving the files stage the sources `Options` selects
-(`paths`) and the migrations stage the directories it names (`migrations`),
-which `options(definition)` reads once from the definition's inputs; no stage
-reads the inputs while it runs. A stage rejects an empty list as its input does.
+(`paths`), the schemas stage Ecto's DSL (`Dsl::ecto()`) and the migrations stage
+the directories it names (`migrations`), which `options(definition)` reads once
+from the definition's inputs; no stage reads the inputs while it runs. A stage
+rejects an empty list as its input does.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
-fails, naming the stages it has. Define schema macros before `schemas`; change
-the schemas read after it, or the entities after `entities`.
+fails, naming the stages it has. Make the schemas stage with a DSL that defines
+your schema macros; change the schemas read after it, or the entities after
+`entities`.
 
 ## Extending
 
-A team's field macros are macros of its own in the DSL. This stage teaches the
-reader two: `money :name` stores an amount and its currency in two columns, and
+A team's field macros are macros of its own in the DSL. This DSL, Ecto's own
+with two more, makes the schemas stage that teaches the reader them:
+`money :name` stores an amount and its currency in two columns, and
 `soft_delete()` adds the `deleted_at` column every soft-deleted table has.
 Without them both are listed in the table's `data.unread`:
 
 ```rust
-use projections_extractor_ecto::{Arg, Macro, STAGE_SCHEMAS, Stage, defaults};
+use projections_extractor_ecto::{Arg, Dsl, Macro, STAGE_SCHEMAS, defaults, schemas_stage};
 
-fn macros() -> Stage {
-    Stage::new("macros", |database| {
-        database.dsl.define(
-            "money",
-            Macro::new(|reader, schema, call, within| {
-                let Some(Arg::Positional(name)) = call.args.first() else { return };
-                let Some(name) = name.atom() else { return };
-                let fields = format!("field :{name}_amount, :decimal\nfield :{name}_currency, :string");
-                if reader.expand(schema, call.statement, &fields, within).is_err() {
-                    schema.unread.push((call.statement.line, call.statement.compact()));
-                }
-            }),
-        );
-        database.dsl.define(
-            "soft_delete",
-            Macro::new(|reader, schema, call, within| {
-                if reader.expand(schema, call.statement, "field :deleted_at, :utc_datetime", within).is_err() {
-                    schema.unread.push((call.statement.line, call.statement.compact()));
-                }
-            }),
-        );
-        Ok(())
-    })
+fn macros() -> Dsl {
+    let mut dsl = Dsl::ecto();
+    dsl.define(
+        "money",
+        Macro::new(|reader, schema, call, within| {
+            let Some(Arg::Positional(name)) = call.args.first() else { return };
+            let Some(name) = name.atom() else { return };
+            let fields = format!("field :{name}_amount, :decimal\nfield :{name}_currency, :string");
+            if reader.expand(schema, call.statement, &fields, within).is_err() {
+                schema.unread.push((call.statement.line, call.statement.compact()));
+            }
+        }),
+    );
+    dsl.define(
+        "soft_delete",
+        Macro::new(|reader, schema, call, within| {
+            if reader.expand(schema, call.statement, "field :deleted_at, :utc_datetime", within).is_err() {
+                schema.unread.push((call.statement.line, call.statement.compact()));
+            }
+        }),
+    );
+    dsl
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_ecto::main(|options| defaults(options).before(STAGE_SCHEMAS, [macros()]))
+    projections_extractor_ecto::main(|options| defaults(options).replace(STAGE_SCHEMAS, schemas_stage(macros())))
 }
 ```
 

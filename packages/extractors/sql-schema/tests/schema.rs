@@ -1,7 +1,7 @@
 //! What sql-schema reads: migrations replayed in order, statements it can't read listed and bounded, and each layout
 //! and dialect it knows.
 
-use projections_extractor_sdk::{normalize_extraction, repository_files, testing};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, normalize_extraction, repository_files, testing};
 use projections_extractor_sql_ddl::{self as ddl, Dialect, Rules, Script, apply};
 use projections_extractor_sql_schema::collect;
 use serde_json::{Map, Value, json};
@@ -179,42 +179,111 @@ fn items(extraction: &Value) -> Vec<(String, Value)> {
         .collect()
 }
 
-#[test]
-fn reads_a_reylo_migrate_project_s_schema_sql_or_its_migrations_in_its_lock_s_order() {
-    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/journal/v2");
-    let collect_with = |inputs: Value| {
-        let definition = json!({"id": "schema", "extractor": "sql-schema", "inputs": inputs});
-        let cx = testing::context(&project, definition).with_files(repository_files(&project).unwrap());
-        testing::extract(&cx, collect).unwrap()
-    };
-    // The schema.sql beside its lock is the schema, though its migrations directory is the one directory.
-    let declared = collect_with(json!({}));
-    assert_eq!(declared["metadata"]["sources"], json!(["reylo/schema.sql"]));
-    assert_eq!(declared["metadata"]["layout"], Value::Null);
-    // Its migrations replay in the lock's order, which runs a migration merged second after the one before it, and
-    // reach the tables schema.sql declares.
-    let migrated = collect_with(json!({"migrations": "reylo/migrations"}));
-    assert_eq!(migrated["metadata"]["layout"], "reylo");
-    let order: Vec<&str> = migrated["metadata"]["migrations"]
+/// The extraction of the fixture `tests/fixtures/<name>` with `inputs`, or why it failed.
+fn fixture(name: &str, inputs: Value) -> anyhow::Result<Value> {
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name);
+    let definition = json!({"id": "schema", "extractor": "sql-schema", "inputs": inputs});
+    let cx = testing::context(&project, definition).with_files(repository_files(&project).unwrap());
+    testing::extract(&cx, collect)
+}
+
+/// The file names of an extraction's migrations, in the order they ran.
+fn migration_order(extraction: &Value) -> Vec<&str> {
+    extraction["metadata"]["migrations"]
         .as_array()
         .unwrap()
         .iter()
         .map(|m| m["source"].as_str().unwrap().rsplit('/').next().unwrap())
-        .collect();
-    assert_eq!(
-        order,
-        [
-            "init.sql",
-            "20240305090000_entry_tags.sql",
-            "20240312150000_publications.sql",
-            "20240310120000_publication_slugs.sql"
-        ]
-    );
+        .collect()
+}
+
+/// The journal fixture's migrations in the order its lock lists them: a migration merged second runs after the one
+/// before it, whatever its timestamp.
+const JOURNAL_LOCK_ORDER: [&str; 4] = [
+    "init.sql",
+    "20240305090000_entry_tags.sql",
+    "20240312150000_publications.sql",
+    "20240310120000_publication_slugs.sql",
+];
+
+#[test]
+fn reads_a_reylo_migrate_project_s_schema_sql_or_its_migrations_in_its_lock_s_order() {
+    // The schema.sql beside its lock is the schema, though its migrations directory is the one directory.
+    let declared = fixture("journal/v2", json!({})).unwrap();
+    assert_eq!(declared["metadata"]["sources"], json!(["reylo/schema.sql"]));
+    assert_eq!(declared["metadata"]["layout"], Value::Null);
+    // Its migrations replay in the lock's order, which runs a migration merged second after the one before it, and
+    // reach the tables schema.sql declares.
+    let migrated = fixture("journal/v2", json!({"migrations": "reylo/migrations"})).unwrap();
+    assert_eq!(migrated["metadata"]["layout"], "reylo");
+    assert_eq!(migration_order(&migrated), JOURNAL_LOCK_ORDER);
     let mut from_schema = items(&declared);
     let mut from_migrations = items(&migrated);
     from_schema.sort_by(|a, b| a.0.cmp(&b.0));
     from_migrations.sort_by(|a, b| a.0.cmp(&b.0));
     assert_eq!(from_migrations, from_schema);
+}
+
+#[test]
+fn a_reylo_migrations_directory_sqlc_names_replays_in_the_order_of_the_lock_beside_it() {
+    let extraction = fixture("journal/sqlc", json!({})).unwrap();
+    assert_eq!(extraction["metadata"]["layout"], "reylo");
+    assert_eq!(migration_order(&extraction), JOURNAL_LOCK_ORDER);
+    // The slugs migration finds the publications table it alters, so the migrations reach the declared schema.
+    assert_eq!(extraction["metadata"]["notes"], json!([]));
+    let mut from_migrations = items(&extraction);
+    let mut from_schema = items(&fixture("journal/v2", json!({})).unwrap());
+    from_schema.sort_by(|a, b| a.0.cmp(&b.0));
+    from_migrations.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(from_migrations, from_schema);
+    // Directories with locks of their own each replay in their own lock's order.
+    let two = fixture("journal/sqlc-two-locks", json!({})).unwrap();
+    assert_eq!(two["metadata"]["layout"], "reylo");
+    let billing = ["init.sql", "20240305000000_payments.sql", "20240302000000_payment_methods.sql"];
+    assert_eq!(migration_order(&two), [JOURNAL_LOCK_ORDER.as_slice(), &billing].concat());
+    assert_eq!(two["metadata"]["notes"], json!([]));
+    assert_eq!(columns(&two, "payments"), ["id", "invoice_id", "method"]);
+}
+
+#[test]
+fn only_the_reylo_lock_beside_the_migrations_directory_orders_it() {
+    // A reylo.lock left inside the migrations directory isn't Reylo's lock, as Reylo reads only the one beside it.
+    let extraction = fixture("journal/stray-lock", json!({})).unwrap();
+    assert_eq!(extraction["metadata"]["layout"], "reylo");
+    assert_eq!(migration_order(&extraction), JOURNAL_LOCK_ORDER);
+    assert_eq!(extraction["metadata"]["notes"], json!([]));
+}
+
+#[test]
+fn a_reylo_lock_s_problems_cite_its_entries_by_number_never_its_values() {
+    // A migration listed twice runs once, and its second entry is a duplicate, not a file the directory lacks.
+    let duplicate = fixture("journal/duplicate-entry", json!({})).unwrap();
+    assert_eq!(migration_order(&duplicate), ["init.sql", "20240305090000_entry_tags.sql"]);
+    assert_eq!(
+        duplicate["metadata"]["ignored"],
+        json!([{"source": "reylo/reylo.lock", "reason": "entry 3 of its migrations repeats entry 1"}])
+    );
+    // A lock it can't read fails, saying where without repeating what the file holds.
+    for (name, summary, first, value) in [
+        (
+            "journal/draft-version",
+            "This extractor doesn't read this version of Reylo Migrate's lock: set inputs.schema to read the schema file instead",
+            "a lock of a version Projections doesn't read (it reads 1 to 2)",
+            "draft",
+        ),
+        (
+            "journal/unnamed-entry",
+            "Reylo Migrate's lock can't be read: fix it, or set inputs.schema to read the schema file instead",
+            "entry 2 of its migrations has no name",
+            "sample",
+        ),
+    ] {
+        let error = fixture(name, json!({})).unwrap_err();
+        let failed = Failed::summarized(&error, Summaries::Sdk);
+        assert_eq!(failed.summary, summary, "{name}");
+        assert_eq!(failed.first, Some(Diagnostic::new(first).at("reylo/reylo.lock", None)), "{name}");
+        assert!(!format!("{error:#}").contains(value), "{name}: {error:#}");
+    }
 }
 
 #[test]
@@ -614,6 +683,79 @@ fn reads_only_the_up_sections_of_migrations_sqlc_names_one_by_one() {
         tables.keys()
     );
     assert_eq!(extraction["metadata"]["layout"], "goose");
+}
+
+#[test]
+fn what_sqlc_names_runs_in_its_order_apart_only_from_reylo_directories_with_locks_of_their_own() {
+    // Files of the same name run in the order sqlc names them.
+    let (files, _) = extract(
+        &[
+            (
+                "sqlc.yaml",
+                "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: [\"z/schema.sql\", \"a/schema.sql\"]\n",
+            ),
+            ("z/schema.sql", "CREATE TABLE users (id int PRIMARY KEY);\n"),
+            ("a/schema.sql", "ALTER TABLE users ADD COLUMN email text;\n"),
+        ],
+        json!({}),
+    );
+    assert_eq!(columns(&files, "users"), ["id", "email"]);
+    assert_eq!(files["metadata"]["notes"], json!([]));
+    // A lock beside migrations that aren't Reylo's leaves them with the rest sqlc names, in their layout's order.
+    let (flyway, _) = extract(
+        &[
+            (
+                "sqlc.yaml",
+                "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: [\"db/migrations\", \"common\"]\n",
+            ),
+            ("db/reylo.lock", "version: 1\nmigrations: []\n"),
+            ("db/migrations/V2__email.sql", "ALTER TABLE users ADD COLUMN email text;\n"),
+            ("common/V1__users.sql", "CREATE TABLE users (id int PRIMARY KEY);\n"),
+        ],
+        json!({}),
+    );
+    assert_eq!(flyway["metadata"]["layout"], "flyway");
+    assert_eq!(columns(&flyway, "users"), ["id", "email"]);
+    assert_eq!(flyway["metadata"]["notes"], json!([]));
+    // Atlas's sum names its directory's layout before a lock beside it does, as detection has it.
+    let (atlas, _) = extract(
+        &[
+            (
+                "sqlc.yaml",
+                "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: [\"db/migrations\", \"common\"]\n",
+            ),
+            ("db/reylo.lock", "version: 1\nmigrations: []\n"),
+            ("db/migrations/atlas.sum", "h1:abc=\n"),
+            (
+                "db/migrations/20240102000000_email.sql",
+                "ALTER TABLE users ADD COLUMN email text;\n",
+            ),
+            ("common/20240101000000_users.sql", "CREATE TABLE users (id int PRIMARY KEY);\n"),
+        ],
+        json!({}),
+    );
+    assert_eq!(atlas["metadata"]["layout"], "atlas");
+    assert_eq!(columns(&atlas, "users"), ["id", "email"]);
+    // What sqlc names before and after a Reylo directory runs before and after it.
+    let (around, _) = extract(
+        &[
+            (
+                "sqlc.yaml",
+                "version: \"2\"\nsql:\n  - engine: postgresql\n    schema: [\"common/000_base.sql\", \"reylo/migrations\", \"common/99999999999999_email.sql\"]\n",
+            ),
+            ("common/000_base.sql", "CREATE TABLE base (id int PRIMARY KEY);\n"),
+            (
+                "reylo/reylo.lock",
+                "version: 1\nmigrations:\n  - name: init.sql\n    checksum: 8f2a61c0\n",
+            ),
+            ("reylo/migrations/init.sql", "CREATE TABLE users (id int PRIMARY KEY);\n"),
+            ("common/99999999999999_email.sql", "ALTER TABLE users ADD COLUMN email text;\n"),
+        ],
+        json!({}),
+    );
+    assert_eq!(columns(&around, "users"), ["id", "email"]);
+    assert!(entities(&around).contains_key("table:base"));
+    assert_eq!(around["metadata"]["notes"], json!([]));
 }
 
 #[test]
@@ -1049,5 +1191,50 @@ CREATE TABLE c (x INTEGER, y INTEGER, FOREIGN KEY (x, y) REFERENCES p);\n",
     assert_eq!(
         (&index["expression"], &index["columns"]),
         (&json!("a COLLATE NOCASE, A COLLATE BINARY"), &json!([]))
+    );
+}
+
+#[test]
+fn an_item_s_namespace_is_the_schema_its_identifiers_name() {
+    let (extraction, _) = extract(
+        &[(
+            "db/schema.sql",
+            r#"CREATE SCHEMA billing;
+CREATE TYPE billing."invoice.state" AS ENUM ('open');
+CREATE TYPE "status.values" AS ENUM ('a');
+CREATE TYPE public.mood AS ENUM ('ok');
+CREATE TABLE billing."line.items" (id integer PRIMARY KEY);
+CREATE TABLE public.customers (id integer PRIMARY KEY);
+"#,
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    let entities = entities(&extraction);
+    let namespace = |kind: &str| {
+        entities
+            .values()
+            .filter(|entity| entity["kind"] == kind)
+            .map(|entity| {
+                (
+                    entity["label"].as_str().unwrap().to_owned(),
+                    entity["data"].get("namespace").cloned(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        namespace("enum"),
+        vec![
+            ("billing.invoice.state".to_owned(), Some(json!("billing"))),
+            ("mood".to_owned(), None),
+            ("status.values".to_owned(), None),
+        ]
+    );
+    assert_eq!(
+        namespace("table"),
+        vec![
+            ("billing.\"line.items\"".to_owned(), Some(json!("billing"))),
+            ("customers".to_owned(), None),
+        ]
     );
 }

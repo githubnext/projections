@@ -11,7 +11,7 @@
 //!
 //! It works from the two saved extractions alone, so CI's comparisons say it
 //! too. Not built yet: where the base can be extracted again (a local run, not
-//! `--ci`), extracting it with the head's configuration as well would separate
+//! `--remote`), extracting it with the head's configuration as well would separate
 //! the configuration's changes from the code's rather than only naming them.
 
 use anyhow::{Context, Result, ensure};

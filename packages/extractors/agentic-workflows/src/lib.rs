@@ -5,11 +5,13 @@
 //! current, as `architecture/v0` in the `agentic-workflows/v0` vocabulary (`docs/models/agentic-workflow-model.md`).
 //! The checked-in markdown is the workflow, so reading it runs nothing and needs no trust.
 //!
-//! The built-in is [`defaults`], a composition of named stages over [`Workflows`]: [`STAGE_FILES`] finds the workflow
-//! files the inputs select, [`STAGE_WORKFLOWS`] reads each one's front matter and what it imports ([`Workflow`],
-//! [`Import`]), [`STAGE_LOCKS`] checks its compiled lock file ([`Lock`]), [`STAGE_CAPABILITIES`] derives what it may do
-//! and how it runs ([`Capabilities`], [`Trigger`], [`SafeOutputs`], [`Engine`], [`Budget`]), [`STAGE_GROUPS`] puts it in
-//! its group, and [`STAGE_GRAPH`] draws the workflows, their groups and the workflows each one dispatches. A team's
+//! The built-in is [`defaults`], a composition of named stages over [`Workflows`], each made by its factory from its
+//! part of the [`Options`]: [`files`] ([`STAGE_FILES`]) finds the workflow files the inputs select, [`workflows`]
+//! ([`STAGE_WORKFLOWS`]) reads each one's front matter and what it imports ([`Workflow`], [`Import`]), [`locks`]
+//! ([`STAGE_LOCKS`]) checks its compiled lock file ([`Lock`]), [`capabilities_stage`] ([`STAGE_CAPABILITIES`]) derives
+//! what it may do and how it runs ([`Capabilities`], [`Trigger`], [`SafeOutputs`], [`Engine`], [`Budget`]),
+//! [`groups_stage`] ([`STAGE_GROUPS`]) puts it in its group, and [`graph`] ([`STAGE_GRAPH`]) draws the workflows, their
+//! groups and the workflows each one dispatches. A team's
 //! conventions are stages of its own: one after [`STAGE_CAPABILITIES`] can add to what each workflow shows
 //! ([`Workflow::data`]) or what is said about it ([`Workflow::findings`]). [`main`] runs a composition as an extractor.
 //!
@@ -26,7 +28,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_agentic_workflows::main(defaults().after(STAGE_CAPABILITIES, [open_network]))
+//!     projections_extractor_agentic_workflows::main(|options| defaults(options).after(STAGE_CAPABILITIES, [open_network]))
 //! }
 //! ```
 
@@ -34,11 +36,13 @@ mod capabilities;
 mod diagnostics;
 mod document;
 mod entity;
+mod failure;
 mod fields;
 mod groups;
 mod hash;
 mod imports;
 mod lock;
+mod options;
 mod outputs;
 mod paths;
 mod pipeline;
@@ -52,21 +56,23 @@ pub use document::{Document, normalize, split};
 pub use entity::group_entity;
 pub use fields::unrecognized as unrecognized_fields;
 pub use fields::{connected as connector_outputs, default_max, known, migrate, release, source as gh_aw_source};
-pub use groups::groups as read_groups;
+pub use groups::{Groups, groups as read_groups};
 pub use hash::{Hashes, Read, hashes, imports_of};
 pub use imports::{Classes, Import, Skill, imports as read_imports, skills as read_skills};
 pub use lock::{Lock, LockStatus, finding, lock as check_lock, lock_path};
+pub use options::{Options, options};
 pub use outputs::{Handler, SafeOutputs, outputs as safe_outputs};
 pub use paths::{clean, dir, github_folder, join, resolve_import, runtime_candidates, within};
 pub use pipeline::{
-    Pipeline, STAGE_CAPABILITIES, STAGE_FILES, STAGE_GRAPH, STAGE_GROUPS, STAGE_LOCKS, STAGE_WORKFLOWS, Stage, WorkflowsFamily, defaults,
+    Pipeline, STAGE_CAPABILITIES, STAGE_FILES, STAGE_GRAPH, STAGE_GROUPS, STAGE_LOCKS, STAGE_WORKFLOWS, Stage, WorkflowsFamily,
+    capabilities_stage, defaults, files, graph, groups_stage, locks, workflows,
 };
 pub use settings::{Budget, Engine, concurrency, custom, engine, limits, limits_data, secrets};
 pub use triggers::{Activation, DEFAULT_ROLES, Trigger, activation, triggers};
 pub use workflow::{Kind, Workflow, classify, stem};
 
-use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, extraction, globs, relationship, strings, unique_relationships};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, extraction, globs, relationship, unique_relationships};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
@@ -93,7 +99,7 @@ pub struct Workflows<'c> {
     /// The workflow files `inputs.paths` and `inputs.exclude` select, in path order, by [`STAGE_FILES`]; README.md
     /// files are left out.
     pub files: Vec<String>,
-    /// `inputs.classes`, by [`STAGE_FILES`].
+    /// The classes the workflows were read with ([`Options::classes`]), by [`STAGE_WORKFLOWS`].
     pub classes: Classes,
     /// Each workflow, in path order, by [`STAGE_WORKFLOWS`] (files without `on`, shared components, aren't).
     pub workflows: Vec<Workflow>,
@@ -121,23 +127,25 @@ impl<'c> Workflows<'c> {
         }
     }
 
-    /// [`STAGE_FILES`]: reads `inputs.classes`, and finds the workflow files `inputs.paths` (default
-    /// [`DEFAULT_PATHS`]) and `inputs.exclude` select ([`workflow_files`]).
-    pub fn find_files(&mut self) -> Result<()> {
-        let inputs = &self.cx.definition()["inputs"];
-        self.classes = Classes::read(inputs.get("classes"))?;
-        self.files = workflow_files(self.cx, inputs)?;
+    /// [`STAGE_FILES`]: finds the workflow files `paths` (default [`DEFAULT_PATHS`]) and `exclude` select
+    /// ([`workflow_files`], [`Options`]).
+    pub fn find_files(&mut self, paths: Option<&[String]>, exclude: &[String]) -> Result<()> {
+        self.files = workflow_files(self.cx, paths, exclude)?;
         Ok(())
     }
 
-    /// [`STAGE_WORKFLOWS`]: reads each workflow file ([`Workflow::read`]); a file without `on` isn't a workflow.
-    pub fn read_workflows(&mut self) -> Result<()> {
+    /// [`STAGE_WORKFLOWS`]: reads each workflow file ([`Workflow::read`]) with the classes `classes` declares
+    /// ([`Options::classes`]); a file without `on` isn't a workflow.
+    pub fn read_workflows(&mut self, classes: &Classes) -> Result<()> {
         let cx = self.cx;
         let read = reader(cx);
+        self.classes = classes.clone();
         self.workflows.clear();
         for path in &self.files {
-            let content = cx.read_source(path)?;
-            self.workflows.extend(Workflow::read(path, &content, &self.classes, &read));
+            let content = cx
+                .read_source(path)
+                .map_err(|error| failure::failing("A workflow file can't be read: check that it's a text file", Some(path), error))?;
+            self.workflows.extend(Workflow::read(path, &content, classes, &read));
         }
         Ok(())
     }
@@ -151,22 +159,23 @@ impl<'c> Workflows<'c> {
         Ok(())
     }
 
-    /// [`STAGE_CAPABILITIES`]: derives what each workflow may do and how it runs ([`Workflow::describe`]).
-    pub fn derive_capabilities(&mut self) -> Result<()> {
+    /// [`STAGE_CAPABILITIES`]: derives what each workflow may do and how it runs ([`Workflow::describe`]), with the
+    /// classes `classes` declares ([`Options::classes`]).
+    pub fn derive_capabilities(&mut self, classes: &Classes) -> Result<()> {
         for workflow in &mut self.workflows {
-            workflow.describe(&self.classes);
+            workflow.describe(classes);
         }
         Ok(())
     }
 
-    /// [`STAGE_GROUPS`]: puts each workflow in the group `inputs.groups` gives it ([`read_groups`]).
-    pub fn group(&mut self) -> Result<()> {
+    /// [`STAGE_GROUPS`]: puts each workflow in the group `groups` gives it ([`Groups::assign`], [`Options::groups`]).
+    pub fn group(&mut self, groups: &Groups) -> Result<()> {
         let named: Vec<(String, String)> = self
             .workflows
             .iter()
             .map(|workflow| (workflow.path.clone(), workflow.label().to_owned()))
             .collect();
-        let grouped = groups::groups(self.cx.definition()["inputs"].get("groups"), &named).context("inputs.groups")?;
+        let grouped = groups.assign(&named);
         for workflow in &mut self.workflows {
             workflow.group = grouped.get(&workflow.path).cloned();
         }
@@ -240,16 +249,19 @@ pub fn reader(cx: &Context) -> impl Fn(&str) -> Option<String> + '_ {
     }
 }
 
-/// The workflow files `inputs` select, in path order: `paths` (default [`DEFAULT_PATHS`]) without `exclude`, README.md
-/// files left out. Its globs are the anchors of the extraction's subject: one that selects none of them is missing, and
-/// with every one missing (before the first workflow was added) the workflows are absent.
-pub fn workflow_files(cx: &Context, inputs: &Value) -> Result<Vec<String>> {
-    let patterns = match inputs.get("paths").filter(|paths| !paths.is_null()) {
-        Some(paths) => strings(paths, "inputs.paths")?,
+/// The workflow files `paths` (default [`DEFAULT_PATHS`]) select without those `exclude` matches ([`Options::paths`],
+/// [`Options::exclude`], each checked as its input is), in path order, README.md files left out. Its globs are the
+/// anchors of the extraction's subject: one that selects none of them is missing, and with every one missing (before
+/// the first workflow was added) the workflows are absent.
+pub fn workflow_files(cx: &Context, paths: Option<&[String]>, exclude: &[String]) -> Result<Vec<String>> {
+    let patterns = match paths {
+        Some(paths) => {
+            options::check_paths(paths)?;
+            paths.to_vec()
+        }
         None => DEFAULT_PATHS.iter().map(|pattern| (*pattern).to_owned()).collect(),
     };
-    anyhow::ensure!(!patterns.is_empty(), "inputs.paths must name at least one glob");
-    let exclude = globs(inputs.get("exclude").filter(|exclude| !exclude.is_null()), "inputs.exclude")?;
+    let exclude = globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| options::invalid_exclude(&error))?;
     let candidates: Vec<String> = cx
         .files()?
         .iter()
@@ -260,15 +272,17 @@ pub fn workflow_files(cx: &Context, inputs: &Value) -> Result<Vec<String>> {
     for pattern in &patterns {
         cx.subject_matches(pattern, &candidates)?;
     }
-    let paths = globs(Some(&json!(patterns)), "inputs.paths")?;
+    let paths = globs(Some(&json!(patterns)), "inputs.paths").map_err(|error| options::invalid_paths(&error))?;
     Ok(candidates
         .into_iter()
         .filter(|file| paths.iter().any(|glob| glob.is_match(file)))
         .collect())
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut workflows = Workflows::new(cx);
     for stage in &pipeline.0 {
@@ -277,10 +291,8 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(workflows.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

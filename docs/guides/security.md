@@ -34,11 +34,16 @@ never runs them.
 
 Projections doesn't download things onto your machine. You and your CI jobs
 install your projects' toolchains and dependencies, as you would for a build;
-Projections runs last, after them, and uses what's there. The only things it
-downloads are its own CI artifacts (`--ci`,
-[Layer 5](#layer-5-artifacts-are-verified-before-theyre-shown)). The browser it
-draws images with is one already installed, and a toolchain an extractor runs
-may still fetch what it's configured to, as it would in your own build.
+Projections runs last, after them, and uses what's there. It downloads only what
+you ask for by name, saying so as it does ([network use](../runner/network.md)):
+its own CI artifacts (`--remote`,
+[Layer 5](#layer-5-artifacts-are-verified-before-theyre-shown)), a pull request
+you review (`projections pr`), and, with `--trust` and `--remote`, a commit's
+own Node packages from your registry when its lockfiles differ from the working
+tree's (scripts disabled). The browser it draws images with is one already
+installed. A toolchain an extractor runs is repository code, not Projections: it
+may still fetch what it's configured to, as it would in your own build, and
+`--offline` runs it in its offline mode or refuses it.
 
 Every extractor run is closely supervised. Projections materializes the exact
 Git revision into a disposable directory rather than touching your checkout. It
@@ -134,16 +139,32 @@ Every renderer is a web page loaded inside an iframe with
 and sets `connect-src 'none'`. It receives a single extraction or comparison to
 draw, and it can't read local files, call APIs, or fetch network resources.
 
-Even so, browsers can't stop a sandboxed frame from navigating itself, which
-could leak the extraction data it was handed. That makes choosing which renderer
-to run a trust decision. A custom renderer, a bundle or a package's output, is
-treated as repository code and requires `--trust` (a trusted workspace in VS
-Code, or `trust: true` in the Action), just like a custom extractor. That holds
-for every revision, including a bundle already merged on the default branch: a
-renderer added or modified in a pull request and the one maintainers merged
-follow the same rule. Without trust, viewers fall back to the built-in renderer
-for the extraction's schema with a notice, and `check` reports that the renderer
-checks need `--trust`.
+Even so, the sandbox doesn't close every way out, so a renderer could leak the
+extraction data it was handed. Browser tests
+(`packages/cli/browser/sandbox-gaps.spec.ts`) check each surface's renderer
+frame in Chromium and WebKit:
+
+- **Navigating itself** to another site is refused: a frame's navigation is
+  checked against its embedder's `frame-src`, which admits no remote origin. The
+  viewer and the Inspector admit loopback origins, for a renderer's development
+  server, so a renderer there can navigate to another local server. Navigating
+  the page and opening windows are refused by the sandbox.
+- **WebRTC** reaches the network in both browsers: no content security policy
+  directive browsers ship governs it, and a STUN request leaves the frame.
+- **Connection hints:** a `preconnect` link opens a connection in WebKit, not in
+  Chromium. DNS prefetching isn't measured: a name lookup isn't observable from
+  a browser test. Served renderer responses send `X-DNS-Prefetch-Control: off`
+  for the browsers that honour it; the `--html` and pull request artifact pages'
+  frames (`blob:` and `srcdoc` documents) get no response headers.
+
+That makes choosing which renderer to run a trust decision. A custom renderer, a
+bundle or a package's output, is treated as repository code and requires
+`--trust` (a trusted workspace in VS Code, or `trust: true` in the Action), just
+like a custom extractor. That holds for every revision, including a bundle
+already merged on the default branch: a renderer added or modified in a pull
+request and the one maintainers merged follow the same rule. Without trust,
+viewers fall back to the built-in renderer for the extraction's schema with a
+notice, and `check` reports that the renderer checks need `--trust`.
 
 When the CLI draws images or runs renderer checks, it starts a headless browser
 with the browser's own sandbox on, which also isolates the renderer's process
@@ -180,12 +201,23 @@ only on request. Any mismatch in the manifest or archive rejects the entire
 artifact, while a single document that fails its own checks is withheld and only
 its projection is marked as failing verification.
 
+Since artifact version 3, the producer also packages each projection's custom
+renderer output, stored by digest. A renderer is code, so the pull request
+workflow draws one only from the **base branch's push run**, and only when that
+run had `trust: true`: the grant maintainers made in the base branch's workflow,
+which a pull request can't change. It checks each file against the base
+manifest's digests and sizes, draws in the browser's sandbox (Layer 4), names
+the renderer in the comment, and keeps the built-in renderer one click away.
+Nothing from the pull request's own run draws, a fork's included; a pull request
+that changes the renderer is drawn by the merged one, and the comment says the
+change draws once it's merged.
+
 Locally, the CLI applies the same digest, commit, and definition checks before
 reusing CI extractions, and marks an extraction as official only when it is
-authenticated as the repository's own CI output. Passing `--ci` downloads only
-from a completed run of this repository's Projections workflow for a push or a
-same-repository pull request—never from a fork PR, since a fork runs its own
-workflow files and could upload arbitrary artifacts. Similarly, importing a
+authenticated as the repository's own CI output. Passing `--remote` downloads
+only from a completed run of this repository's Projections workflow for a push
+or a same-repository pull request—never from a fork PR, since a fork runs its
+own workflow files and could upload arbitrary artifacts. Similarly, importing a
 local artifact directory with `--artifact DIR` marks it official only if its
 attestation verifies and points to such a run; otherwise it is labelled
 imported.
@@ -193,15 +225,30 @@ imported.
 Learn more: [CI artifacts](../contracts/saved-documents.md#ci-artifacts) and
 [CI artifacts as a source](../runner/caches.md#ci-artifacts-as-a-source).
 
-## Layer 6: Nothing from your repository runs in a hosted view
+## Layer 6: Nothing from a pull request runs in a hosted view
 
-A hosted view never runs extractors or repository code (remember, comparator
-files from artifacts are data interpreted inside the sandbox above). It never
-collects extractions on demand, accepts no uploads, and never loads custom
-renderers named in an artifact—those projections always use the built-in
-renderer for their schema. Every read uses the viewer's own read-only GitHub
-permissions and re-checks access on each request, so a repository's projections
-are only visible to people who can already read that repository.
+A hosted view never runs extractors, collects extractions on demand or accepts
+uploads, and comparator files from artifacts are data interpreted inside the
+sandbox above. The only code it may draw is a repository's **merged** custom
+renderer, by the same rule as the pull request workflow (Layer 5): its output
+from the base branch's push run in the same repository, never a fork's, and only
+when that run had `trust: true`. A hosted view that draws one:
+
+- checks each renderer file's size and SHA-256 against the verified manifest;
+- runs it in `<iframe sandbox="allow-scripts">`, never with `allow-same-origin`,
+  under the renderer policy (Layer 4), from a page whose `frame-src` admits no
+  remote origin. The renderer's document gets that policy as a response header,
+  or from a sandboxed frame served with it: a `srcdoc` frame inherits its
+  embedder's policy, so the view's own page never embeds the renderer's HTML
+  directly;
+- labels which renderer drew, and from which commit, and keeps the built-in
+  renderer one click away.
+
+Nothing from the pull request's own run draws. Without a trusted base renderer,
+projections draw with the built-in renderer for their schema. Every read uses
+the viewer's own read-only GitHub permissions and re-checks access on each
+request, so a repository's projections are only visible to people who can
+already read that repository.
 
 Hosted views are separate services built on the published
 [CI artifact contract](../contracts/saved-documents.md#ci-artifacts); none is
@@ -236,6 +283,6 @@ projections and run workflows or hosts:
                                    ▼
                         a hosted view
                           ├─ verifies run, commits, digests and comparisons         Layer 5
-                          ├─ runs no repository code                                Layer 6
-                          └─ built-in renderers in sandboxed frames                 Layer 4
+                          ├─ runs nothing from the pull request                     Layer 6
+                          └─ renderers in sandboxed frames: built-in, or merged     Layer 4
 ```

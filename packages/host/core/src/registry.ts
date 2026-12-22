@@ -26,6 +26,11 @@ export interface RendererEntry {
    * fetched from `url`. A host that rewrites documents, as an editor webview adds its script nonce, supplies its own.
    */
   document?: () => Promise<string>
+  /**
+   * Where a custom renderer comes from, in its host's words, which About this projection shows: a pull request
+   * artifact's says it's the repository's renderer as merged on the base branch, and at which commit.
+   */
+  origin?: string
 }
 
 /**
@@ -140,8 +145,11 @@ export async function loadRendererCatalog({
   return catalog.renderers.map(manifest => catalogEntry(parseRendererManifest(manifest), root, 'builtin'))
 }
 
-/** Describes a custom renderer bundle served at `url` (its `index.html`). */
-export function customRenderer(manifest: RendererManifest, url: string | URL): RendererEntry {
+/**
+ * Describes a custom renderer bundle served at `url` (its `index.html`), and where it comes from when its host says
+ * (`RendererEntry.origin`).
+ */
+export function customRenderer(manifest: RendererManifest, url: string | URL, origin?: string): RendererEntry {
   return {
     name: manifest.name,
     title: manifest.title,
@@ -150,6 +158,7 @@ export function customRenderer(manifest: RendererManifest, url: string | URL): R
     source: 'custom',
     ...(manifest.comparisonModes ? {comparisonModes: manifest.comparisonModes} : {}),
     ...(manifest.accepts ? {accepts: manifest.accepts} : {}),
+    ...(origin ? {origin} : {}),
   }
 }
 

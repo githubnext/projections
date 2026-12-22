@@ -12,5 +12,9 @@ export default defineConfig({
   // renderer install and build per run.
   timeout: 60_000,
   workers: 1,
-  projects: [{name: 'chromium', use: {...devices['Desktop Chrome']}}],
+  projects: [
+    {name: 'chromium', use: {...devices['Desktop Chrome']}},
+    // The renderer sandbox's gaps differ by engine: those checks run in WebKit too.
+    {name: 'webkit', use: {...devices['Desktop Safari']}, testMatch: /sandbox-gaps\.spec\.ts$/u},
+  ],
 })

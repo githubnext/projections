@@ -1,6 +1,6 @@
 //! The factories work as their inputs do: a stage made by hand rejects what the definition's inputs reject.
 
-use projections_extractor_cargo_packages::{Metadata, Pipeline, extract, graph, metadata, options, packages};
+use projections_extractor_cargo_packages::{Metadata, Pipeline, extract, graph, metadata, options, packages, resolve};
 use projections_extractor_sdk::testing;
 use serde_json::json;
 use std::path::Path;
@@ -27,5 +27,28 @@ fn the_metadata_stage_rejects_what_the_inputs_reject() {
         let failure = extract(&cx, |_| by_hand).expect_err(&inputs.to_string());
         let input = options(&json!({"inputs": inputs})).unwrap_err();
         assert_eq!(format!("{failure:#}"), format!("{input:#}"), "{inputs}");
+    }
+}
+
+#[test]
+fn resolve_rejects_what_the_inputs_reject_before_it_runs_cargo() {
+    // A program that isn't installed: running it would fail otherwise.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let cx = testing::trusted(root, json!({"id": "deps", "extractor": "cargo-dependencies", "inputs": {}})).with_files(vec![]);
+    for (manifest, cargo) in [
+        ("", "cargo-not-installed"),
+        (" ", "cargo-not-installed"),
+        ("Ca\0rgo.toml", "cargo-not-installed"),
+        ("Cargo.toml", ""),
+        ("Cargo.toml", " "),
+        ("Cargo.toml", "car\0go"),
+    ] {
+        let inputs = json!({"manifestPath": manifest, "cargoPath": cargo});
+        let input = format!("{:#}", options(&json!({"inputs": inputs})).unwrap_err());
+        assert_eq!(
+            format!("{:#}", resolve(&cx, Path::new(manifest), cargo).unwrap_err()),
+            input,
+            "{inputs}"
+        );
     }
 }

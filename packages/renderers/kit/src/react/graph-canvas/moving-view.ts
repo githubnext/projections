@@ -1,5 +1,6 @@
 // How a new view of the same document moves from the old one: the frames between them, and where the activated card was.
-import {useEffect, useState, type RefObject} from 'react'
+import {useEffect, useLayoutEffect, useState, type RefObject} from 'react'
+import {useMachine} from '@githubnext/projections-machine/react'
 import type {GraphFrame, GraphTransition} from '../../graph-transition.js'
 import type {Point} from '../../edge-arrows.js'
 import {farthestTravel, morphFrames, shiftFrame, viewChangeDuration, viewChangeMix} from '../../graph-canvas/view-change.js'
@@ -8,6 +9,8 @@ import type {GraphAnchor} from './props.js'
 import {keptCard, keptThrough} from './kept-cards.js'
 import type {HeldScale} from '../../zoom.js'
 import {noCardsInView, useCardsInView} from './cards-in-view.js'
+import {viewMorphLeastFrames} from '../../constants.js'
+import {relayoutWaitMachine, relayoutWaitStart} from './relayout-wait.js'
 
 /** The scope key while the host hasn't said what it shows. */
 export const provisional = 'provisional'
@@ -82,8 +85,9 @@ interface Morph {
  * reach outside the new view's bounds while they move (`overflow`). A new scope keeps in place the first card in view
  * both scopes draw (see `keptCard`), changed ones first, so what the person was looking at stays where it was
  * while the rest of the scope arrives or leaves around it, rather than the view moving to another part of the drawing.
- * Without either, or for the first view, it returns `target`. `last` is what the previous render drew; `folds` are the
- * cards the new view's folds stand for (see `foldsOf`). The cards in view are read from the drawing once it rests.
+ * Without either, or for the first view, it returns `target`. While it moves, `leaving` is the frame it moves from and `mix` how far along it is. `last` is what the previous render drew; `folds` are the
+ * cards the new view's folds stand for (see `foldsOf`); `stale` says the layout drawn waits for one of newer props (see
+ * `LaidOutGraphProps.stale`). The cards in view are read from the drawing once it rests.
  */
 export function useViewChange(
   scrollerRef: RefObject<HTMLDivElement | null>,
@@ -94,6 +98,7 @@ export function useViewChange(
   reducedMotion: boolean,
   scopeKey: string,
   folds: ReadonlyMap<string, string>,
+  stale: boolean,
 ) {
   // The cards in view as the person last saw it at rest, best first (see `useCardsInView`).
   const [inView, setInView] = useState(noCardsInView)
@@ -102,6 +107,9 @@ export function useViewChange(
   const [change, setChange] = useState<ViewChange>()
   const [scope, setScope] = useState({key: scopeKey, rescoped: false})
   const [morph, setMorph] = useState<Morph>()
+  // Whether a layout of the scope a move heads to was asked for during it (`stale` while it moved): that one moves on
+  // from the frame drawn even when it lands after the move has (see `retargeted`).
+  const [wait, send] = useMachine(relayoutWaitMachine, {state: relayoutWaitStart})
   // The frame drawn last: its target, or a step of the move to it.
   const previous =
     last && (morph?.to === last.transition && morph.mix < 1 ? morphFrames(morph.from, last.target, morph.mix, morph.folds) : last.target)
@@ -156,8 +164,16 @@ export function useViewChange(
   // The scope a move is heading to laid out again mid-move (its cards measured for it, say), with no new move started
   // here (an activation's, above): the move goes on to the new layout from the frame drawn now, so a card the new layout
   // places elsewhere carries on from where it is, and the card kept in place is anchored there again (`change`), rather
-  // than the move ending in a frame with the new layout drawn at rest.
-  const retargeted = relaid && !anchored && !scope.rescoped && scope.key === scopeKey && morph?.to === last.transition && morph.mix < 1
+  // than the move ending in a frame with the new layout drawn at rest. So does a layout asked for mid-move that lands
+  // once the move has (`wait`: laid out more slowly than the rest of the move took, on a busy machine), from where the
+  // move landed, rather than being drawn at once.
+  const retargeted =
+    relaid &&
+    !anchored &&
+    !scope.rescoped &&
+    scope.key === scopeKey &&
+    morph?.to === last.transition &&
+    (morph.mix < 1 || (wait.kind === 'awaiting' && wait.to === last.transition))
   if (retargeted) {
     const drawn = drawnMidMove(last, morph.folds)
     const stays = keptThrough(previous, change, used)
@@ -166,6 +182,15 @@ export function useViewChange(
   }
   if (scoped !== scope) setScope(scoped)
   const moving = morph?.to === transition && morph.mix < 1
+  // A layout landing ends a wait before the move it starts begins one.
+  useLayoutEffect(() => send({type: 'laid'}), [transition, send])
+  useLayoutEffect(() => {
+    if (!moving) send({type: 'landed'})
+    else {
+      send({type: 'moving', to: transition})
+      if (stale) send({type: 'asked'})
+    }
+  }, [moving, stale, transition, send])
   const frame = moving ? morphFrames(morph.from, target, morph.mix, morph.folds) : target
   const moved = morph?.from
   const duration = morph?.ms
@@ -173,16 +198,21 @@ export function useViewChange(
   useEffect(() => {
     const view = scrollerRef.current?.ownerDocument.defaultView
     if (!moved || !view || duration === undefined) return undefined
-    let started: number | undefined
+    // A slow frame advances the move by at most its `viewMorphLeastFrames`th, so it still moves over several painted
+    // frames on a machine that paints few, rather than skipping most of the way in one.
+    const most = duration / viewMorphLeastFrames
+    let previousTick: number | undefined
+    let elapsed = 0
     let request = 0
     const tick = (time: number) => {
-      started ??= time
-      const mix = viewChangeMix(time - started, duration)
+      elapsed += previousTick === undefined ? 0 : Math.min(time - previousTick, most)
+      previousTick = time
+      const mix = viewChangeMix(elapsed, duration)
       setMorph(current => (current?.from === moved ? {...current, mix} : current))
       if (mix < 1) request = view.requestAnimationFrame(tick)
     }
     request = view.requestAnimationFrame(tick)
     return () => view.cancelAnimationFrame(request)
   }, [moved, duration, scrollerRef])
-  return {frame, hold: held, overflow: moving, change}
+  return {frame, hold: held, overflow: moving, change, leaving: moving ? morph.from : undefined, mix: moving ? morph.mix : 1}
 }

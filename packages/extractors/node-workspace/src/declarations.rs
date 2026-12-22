@@ -3,9 +3,9 @@
 use crate::lockfile::{Lockfile, Target};
 use crate::workspace::Workspace;
 use crate::{Graph, Manager};
-use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::object;
+use anyhow::{Context as _, Result, ensure};
 use projections_extractor_sdk::redaction::url_without_credentials;
+use projections_extractor_sdk::{Diagnostic, fail, object};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -95,11 +95,16 @@ impl Declared<'_> {
         let shared = workspace.duplicates.contains_key(&target_name);
         let named = workspace.ids.get(&target_name).copied();
         if range.starts_with("workspace:") && named.is_none() && !shared {
-            bail!(
-                "{}: {kind}.{key} uses the workspace: protocol, but no workspace package is named {target_name}{}",
-                package.manifest_path,
-                unknown_workspace_hint(workspace, manager, key, range)
-            );
+            return Err(fail(
+                "A dependency uses the workspace: protocol, but no workspace package has its name: rename the dependency or the package",
+                Some(
+                    Diagnostic::new(format!(
+                        "{kind}.{key} uses the workspace: protocol, but no workspace package is named {target_name}{}",
+                        unknown_workspace_hint(workspace, manager, key, range)
+                    ))
+                    .at(&package.manifest_path, None),
+                ),
+            ));
         }
         let resolution = lockfile.and_then(|l| l.resolve(&package.directory, key, range, named.is_some() || shared));
         // The version a workspace link asks for, after its protocol and any alias's name.

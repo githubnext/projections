@@ -1,1 +1,1 @@
-Invalid Prisma schema at schema.prisma:1: expected end of line, found `unknown`
+A Prisma schema file doesn't parse: fix the syntax the first error names. First: schema.prisma:1: expected end of line, found `unknown`

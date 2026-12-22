@@ -179,6 +179,9 @@ export const obstacleOpacity = 0.5
 /** The fewest relationship kinds joining two cards one way that leave which arrow is which ambiguous (`kindsAmbiguous`). */
 export const ambiguousKinds = 2
 
+/** How far along its route, as a share of its length, a label a move keeps sits when the route offers no place. */
+export const routeMiddle = 0.5
+
 /**
  * Edge labels (`placeEdgeLabels`): a pill on a relationship's longest straight run, in card units. The pill's text is
  * sans at the theme's extra-small size, so its advance is the kit's prose advance at that size.

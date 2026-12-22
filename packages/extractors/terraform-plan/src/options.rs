@@ -1,8 +1,8 @@
 //! The built-in's inputs, read once from the definition ([`options`]) into the typed [`Options`] a composition is built
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::{input, strings, text};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail, input, strings, text};
 use serde_json::{Value, json};
 
 /// Where the plan document comes from.
@@ -49,18 +49,19 @@ impl Default for Options {
 pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     let plan = if inputs.get("planJsonPath").is_some() {
-        Plan::Json(input(definition, "planJsonPath", None)?.to_owned())
+        Plan::Json(named(definition, "planJsonPath", None)?)
     } else {
-        let terraform = input(definition, "terraformPath", Some("terraform"))?.to_owned();
+        let terraform = named(definition, "terraformPath", Some("terraform"))?;
         let run = if inputs.get("planPath").is_some() {
-            Run::Saved(input(definition, "planPath", None)?.to_owned())
+            Run::Saved(named(definition, "planPath", None)?)
         } else {
             Run::Planned {
-                directory: input(definition, "directory", Some("."))?.to_owned(),
+                directory: named(definition, "directory", Some("."))?,
                 arguments: inputs
                     .get("planArguments")
                     .map(|value| strings(value, "inputs.planArguments"))
-                    .transpose()?
+                    .transpose()
+                    .map_err(|error| invalid("inputs.planArguments", &error))?
                     .unwrap_or_default(),
             }
         };
@@ -91,12 +92,15 @@ pub(crate) fn check_terraform(terraform: &str, run: &Run) -> Result<()> {
             for argument in arguments {
                 nonempty(argument, "inputs.planArguments")?;
             }
-            ensure!(
-                !arguments
-                    .iter()
-                    .any(|a| a.starts_with("-out") || a.starts_with("-chdir") || a == "-destroy"),
-                "inputs.planArguments may not choose the plan file, the directory or a destroy plan"
-            );
+            if arguments
+                .iter()
+                .any(|a| a.starts_with("-out") || a.starts_with("-chdir") || a == "-destroy")
+            {
+                return Err(fail(
+                    "inputs.planArguments may not choose the plan file, the directory or a destroy plan: leave -out, -chdir and -destroy out of it",
+                    None,
+                ));
+            }
             Ok(())
         }
     }
@@ -104,5 +108,28 @@ pub(crate) fn check_terraform(terraform: &str, run: &Run) -> Result<()> {
 
 /// That `value` is what the input `label` must be: a nonempty string without NULs.
 fn nonempty(value: &str, label: &str) -> Result<()> {
-    text(&json!(value), label).map(|_| ())
+    text(&json!(value), label).map(|_| ()).map_err(|error| invalid(label, &error))
+}
+
+/// The input `inputs.<name>` as written, or `fallback` without it, failing as an invalid one does.
+fn named(definition: &Value, name: &str, fallback: Option<&str>) -> Result<String> {
+    input(definition, name, fallback)
+        .map(str::to_owned)
+        .map_err(|error| invalid(&format!("inputs.{name}"), &error))
+}
+
+/// The failure of the input `label` that isn't what it must be, for `error`.
+pub(crate) fn invalid(label: &str, error: &anyhow::Error) -> anyhow::Error {
+    let summary = match label {
+        "inputs.planJsonPath" => {
+            "inputs.planJsonPath isn't a file's path: set it to the plan or state JSON's path, relative to the repository's root"
+        }
+        "inputs.terraformPath" => "inputs.terraformPath isn't a program: set it to Terraform's executable, such as terraform",
+        "inputs.planPath" => "inputs.planPath isn't a file's path: set it to the saved plan's path, relative to the repository's root",
+        "inputs.directory" => {
+            "inputs.directory isn't a directory: set it to the Terraform working directory, relative to the repository's root"
+        }
+        _ => "inputs.planArguments isn't a list of arguments: set it to what terraform plan takes, one string each",
+    };
+    fail(summary, Some(Diagnostic::new(format!("{error:#}"))))
 }

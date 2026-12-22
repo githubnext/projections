@@ -1,10 +1,10 @@
 //! Files: the SQL a revision's schema is in, found and put in the order it runs. Schema files (`schema.sql`, or those
 //! `inputs.schema` names) come first, then each migration directory's migrations as its [`Layout`] runs them.
 
-use crate::layout::{REYLO_LOCK, reylo_project};
-use crate::{Database, Dialect, Layout};
-use anyhow::{Result, bail, ensure};
-use projections_extractor_sdk::{Context, Diagnostic, glob, parse_json, parse_yaml, strings, text};
+use crate::layout::{ATLAS_SUM, REYLO_LOCK, reylo_by_lock, reylo_group, reylo_project};
+use crate::{Database, Dialect, Layout, options};
+use anyhow::{Result, ensure};
+use projections_extractor_sdk::{Context, Diagnostic, fail, glob, parse_json, parse_yaml, strings};
 use serde_json::Value;
 
 /// Tables migration tools keep their own history in, left out of the schema by default.
@@ -74,7 +74,7 @@ const SCHEMA_FILE: &str = "schema.sql";
 
 /// The files a tool keeps among its migrations or beside them, which name its layout: Atlas's sum and Reylo's lock.
 /// Detection finds them by name; only the lock is read, and only to order a Reylo directory.
-const RECORDS: [&str; 2] = ["atlas.sum", REYLO_LOCK];
+const RECORDS: [&str; 2] = [ATLAS_SUM, REYLO_LOCK];
 
 /// An SSDT database project's file: its directory holds one `.sql` file per table, view and other object.
 const SQLPROJ: &str = ".sqlproj";
@@ -144,7 +144,7 @@ fn name(path: &str) -> &str {
 /// `relative` joined to the directory `base` (`""` at the root), without `./`.
 /// `relative` joined to the directory `base` (`""` at the root), its `.` and `..` resolved; a path that leaves the
 /// project fails.
-fn join(base: &str, relative: &str) -> Result<String> {
+pub(crate) fn join(base: &str, relative: &str) -> Result<String> {
     let mut parts: Vec<&str> = base.split('/').filter(|part| !part.is_empty()).collect();
     for part in relative.split('/') {
         match part {
@@ -175,9 +175,8 @@ fn beside(files: &[String], directory: &str, name: &str) -> Option<String> {
 
 /// A migration directory's files, with the Reylo lock beside it that orders them, when there is one.
 fn migration_group(files: &[String], directory: &str) -> Vec<String> {
-    let mut group: Vec<String> = in_directory(files, directory).into_iter().cloned().collect();
-    group.extend(beside(files, directory, REYLO_LOCK));
-    group
+    let found: Vec<String> = in_directory(files, directory).into_iter().cloned().collect();
+    reylo_group(found, beside(files, directory, REYLO_LOCK))
 }
 
 /// The migration directories among `files`: each named as [`MIGRATION_DIRECTORIES`] are, with SQL files directly in it,
@@ -193,88 +192,89 @@ fn migration_directories(files: &[String]) -> Vec<String> {
     found
 }
 
-/// The paths an input names: a string or a list.
-fn listed(value: &Value, label: &str) -> Result<Vec<String>> {
-    let paths = match value {
-        Value::String(path) => vec![path.clone()],
-        other => strings(other, label)?,
-    };
-    ensure!(!paths.is_empty(), "{label} must name at least one path");
-    paths.iter().map(|path| join("", path)).collect()
+/// The source at `path`, failing with `summary` when it can't be read as one.
+fn read(cx: &Context, path: &str, summary: &str) -> Result<String> {
+    cx.read_source(path)
+        .map_err(|error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None))))
 }
 
 /// Where sqlc reads the schema from, and its engine: the first `sql` (version 2) or `packages` (version 1) entry of a
 /// configuration, its `schema` paths relative to the configuration's directory.
 fn sqlc(cx: &Context, path: &str) -> Result<(Vec<String>, Option<Dialect>)> {
-    let source = cx.read_source(path)?;
+    let summary = "sqlc's configuration can't be read: save it as UTF-8, at most 32 MiB, or set inputs.schema or inputs.migrations";
+    let source = read(cx, path, summary)?;
+    // YAML's errors name the file; JSON's don't.
     let config = match path.ends_with(".json") {
-        true => parse_json(&source)?,
-        false => parse_yaml(&source, path)?,
-    };
+        true => parse_json(&source).map_err(|error| Diagnostic::new(format!("{error:#}")).at(path, None)),
+        false => parse_yaml(&source, path).map_err(|error| Diagnostic::new(format!("{error:#}"))),
+    }
+    .map_err(|first| {
+        fail(
+            "sqlc's configuration doesn't parse: fix it, or set inputs.schema or inputs.migrations",
+            Some(first),
+        )
+    })?;
     let entries = config["sql"].as_array().or_else(|| config["packages"].as_array());
     let entry = match entries.map(Vec::as_slice) {
         Some([entry]) => entry,
-        Some([]) | None => bail!("{path} has no sql entry; set inputs.schema or inputs.migrations"),
-        Some(several) => bail!(
-            "{path} has {} sql entries, each its own schema; select one with inputs.schema or inputs.migrations (and inputs.dialect)",
-            several.len()
-        ),
+        Some([]) | None => {
+            return Err(fail(
+                "sqlc's configuration names no schema: set inputs.schema or inputs.migrations",
+                Some(Diagnostic::new("it has no sql entry").at(path, None)),
+            ));
+        }
+        Some(several) => {
+            return Err(fail(
+                "sqlc's configuration names several schemas: select one with inputs.schema or inputs.migrations, and inputs.dialect",
+                Some(Diagnostic::new(format!("it has {} sql entries, each its own schema", several.len())).at(path, None)),
+            ));
+        }
+    };
+    let unreadable = |error: anyhow::Error| {
+        fail(
+            "sqlc's configuration names a schema this extractor can't read: fix it, or set inputs.schema or inputs.migrations",
+            Some(Diagnostic::new(format!("{error:#}")).at(path, None)),
+        )
     };
     let schema = match &entry["schema"] {
         Value::String(one) => vec![one.clone()],
-        other => strings(other, &format!("{path}'s schema"))?,
+        other => strings(other, "its sql entry's schema").map_err(unreadable)?,
     };
     let base = parent(path);
     let dialect = entry["engine"].as_str().and_then(Dialect::named);
     let paths = schema
         .iter()
-        .map(|s| join(base, s).map_err(|error| anyhow::anyhow!("{path}'s schema: {error}")))
+        .map(|s| join(base, s).map_err(|error| unreadable(error.context("its sql entry's schema"))))
         .collect::<Result<Vec<_>>>()?;
     Ok((paths, dialect))
 }
 
 impl Database<'_> {
-    /// The files stage: `inputs.schema` (files or globs) and `inputs.migrations` (directories); else what sqlc's
-    /// configuration names; else an SSDT project's files; else the one migration directory, or the one `schema.sql`,
-    /// outside test and vendored directories. Each group of migrations is ordered by `inputs.layout`, or the layout its
-    /// files show.
-    pub fn read_files(&mut self) -> Result<()> {
+    /// The files stage: `schema` (files or globs) and `migrations` (directories); else what sqlc's configuration
+    /// names; else an SSDT project's files; else the one migration directory, or the one `schema.sql`, outside test and
+    /// vendored directories. Each group of migrations is ordered by `layout`, or the layout its files show
+    /// ([`crate::Options`], each checked and normalized as its input is).
+    pub fn read_files(&mut self, schema: Option<&[String]>, migrations: Option<&[String]>, layout: Option<Layout>) -> Result<()> {
+        let schema = schema.map(|paths| options::check_paths(paths, "inputs.schema")).transpose()?;
+        let migrations = migrations
+            .map(|paths| options::check_paths(paths, "inputs.migrations"))
+            .transpose()?;
         let cx = self.cx;
         let files = cx.files()?;
-        let inputs = &cx.definition()["inputs"];
-        if let Some(exclude) = inputs.get("exclude") {
-            let patterns = strings(exclude, "inputs.exclude")?
-                .iter()
-                .map(|pattern| glob(pattern))
-                .collect::<Result<Vec<_>>>()?;
-            let rules = std::mem::take(&mut self.rules);
-            self.rules = rules.excluding(move |table| patterns.iter().any(|pattern| pattern.is_match(table)));
-        }
-        let layout = match inputs.get("layout") {
-            Some(name) => {
-                let name = text(name, "inputs.layout")?;
-                let names: Vec<&str> = Layout::ALL.iter().map(|l| l.name()).collect();
-                let Some(layout) = Layout::named(name) else {
-                    bail!("inputs.layout is {name}; it can be {}", names.join(", "));
-                };
-                Some(layout)
-            }
-            None => None,
-        };
         // Schema files, and groups of migrations, each a directory's files or the files sqlc names, ordered by layout.
         let (mut schemas, mut groups): (Vec<String>, Vec<Vec<String>>) = (Vec::new(), Vec::new());
         let mut kind = crate::Kind::Schema;
-        match (inputs.get("schema"), inputs.get("migrations")) {
+        match (schema, migrations) {
             (None, None) => {
                 if self.discover(files, layout, &mut schemas, &mut groups)? {
                     kind = crate::Kind::Declarative;
                 }
             }
             (schema, migrations) => {
-                for path in schema.map(|s| listed(s, "inputs.schema")).transpose()?.unwrap_or_default() {
+                for path in schema.unwrap_or_default() {
                     match path.contains(['*', '?']) {
                         true => {
-                            let pattern = glob(&path)?;
+                            let pattern = glob(&path).map_err(|error| options::invalid("inputs.schema", &error))?;
                             if cx.subject_matches(&path, files)? {
                                 schemas.extend(files.iter().filter(|f| pattern.is_match(f)).cloned());
                             }
@@ -287,7 +287,7 @@ impl Database<'_> {
                         }
                     }
                 }
-                for directory in migrations.map(|m| listed(m, "inputs.migrations")).transpose()?.unwrap_or_default() {
+                for directory in migrations.unwrap_or_default() {
                     if cx.subject_matches(&format!("{directory}/*"), files)? {
                         groups.push(migration_group(files, &directory));
                     }
@@ -295,7 +295,11 @@ impl Database<'_> {
             }
         }
         for path in schemas {
-            let sql = cx.read_source(&path)?;
+            let sql = read(
+                cx,
+                &path,
+                "A schema file can't be read: save it as UTF-8, at most 32 MiB, or leave it out with inputs.schema",
+            )?;
             self.files.push(crate::SqlFile {
                 path,
                 sql,
@@ -309,7 +313,10 @@ impl Database<'_> {
                 .filter(|file| file.ends_with(".sql") || file.ends_with(".go") || RECORDS.contains(&name(file)))
                 // Only SQL is read: a Go migration and a tool's record are listed.
                 .map(|file| match file.ends_with(".sql") {
-                    true => Ok((file.clone(), cx.read_source(file)?)),
+                    true => Ok((
+                        file.clone(),
+                        read(cx, file, "A migration can't be read: save it as UTF-8, at most 32 MiB")?,
+                    )),
                     false => Ok((file.clone(), String::new())),
                 })
                 .collect::<Result<Vec<_>>>()?;
@@ -319,7 +326,8 @@ impl Database<'_> {
             self.layout = Some(layout);
             let lock = found.iter_mut().find(|(path, _)| name(path) == REYLO_LOCK);
             if let Some((path, text)) = lock.filter(|_| layout == Layout::Reylo) {
-                *text = cx.read_source(path)?;
+                let summary = "Reylo Migrate's lock can't be read: save it as UTF-8, at most 32 MiB, or set inputs.schema to read the schema file instead";
+                *text = read(cx, path, summary)?;
             }
             let ordered = layout.order(&found)?;
             self.ignored.extend(ordered.ignored);
@@ -348,19 +356,18 @@ impl Database<'_> {
             let (paths, dialect) = sqlc(cx, config)?;
             self.dialect = self.dialect.or(dialect);
             // sqlc reads what it names as one schema: its files, and its directories' files, which are migrations
-            // whose up sections it reads, as their layout orders them.
+            // whose up sections it reads, as their layout orders them. A Reylo directory is ordered by the lock beside
+            // it, apart from directories another lock orders.
             let mut named = Vec::new();
             for path in paths {
                 match files.contains(&path) {
-                    true => named.push(path),
-                    false if files.iter().any(|f| parent(f) == path) => named.extend(in_directory(files, &path).into_iter().cloned()),
+                    true => named.push(vec![path]),
+                    false if files.iter().any(|f| parent(f) == path) => named.push(migration_group(files, &path)),
                     // A path sqlc names that the revision doesn't have yet.
                     false => cx.subject_found(&path, false),
                 }
             }
-            if !named.is_empty() {
-                groups.push(named);
-            }
+            groups.extend(reylo_by_lock(named, layout));
             return Ok(false);
         }
         let projects: Vec<&String> = files.iter().filter(|f| f.ends_with(SQLPROJ) && !ignored(f)).collect();
@@ -396,15 +403,17 @@ impl Database<'_> {
             ([], []) => {}
             ([], several) => {
                 let names: Vec<&str> = several.iter().map(|f| f.as_str()).collect();
-                bail!(
-                    "The repository has more than one schema.sql ({}); select one with inputs.schema",
-                    names.join(", ")
-                );
+                return Err(fail(
+                    "The repository has more than one schema.sql: select one with inputs.schema",
+                    Some(Diagnostic::new(format!("The schema.sql files are {}", names.join(", ")))),
+                ));
             }
-            (several, _) => bail!(
-                "The repository has more than one migration directory ({}); select one with inputs.migrations",
-                several.join(", ")
-            ),
+            (several, _) => {
+                return Err(fail(
+                    "The repository has more than one migration directory: select one with inputs.migrations",
+                    Some(Diagnostic::new(format!("The migration directories are {}", several.join(", ")))),
+                ));
+            }
         }
         Ok(false)
     }

@@ -1,7 +1,7 @@
 //! An OpenAPI 3.x or Swagger 2.0 document, read as JSON, and its local `$ref`s.
 
-use anyhow::{Result, bail};
-use projections_extractor_sdk::KeyLines;
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, KeyLines, fail};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -81,20 +81,34 @@ struct Details {
 impl<'a> Document<'a> {
     /// The document at `path`, failing when it isn't OpenAPI 3.x or Swagger 2.0.
     pub fn new(root: &'a Value, path: &str) -> Result<Self> {
+        let not_openapi = |why: &str| {
+            fail(
+                "The document isn't an OpenAPI or Swagger document: set inputs.document to one",
+                Some(Diagnostic::new(format!("Not an OpenAPI or Swagger document: {why}")).at(path, None)),
+            )
+        };
         if !root.is_object() {
-            bail!("{path} isn't an OpenAPI or Swagger document: its top level isn't an object");
+            return Err(not_openapi("its top level isn't an object"));
         }
         let (specification, version) = match (root.get("openapi"), root.get("swagger")) {
             (Some(version), _) => (Specification::OpenApi3, version_text(version)),
             (None, Some(version)) => (Specification::Swagger2, version_text(version)),
-            (None, None) => bail!("{path} isn't an OpenAPI or Swagger document: it has no top-level `openapi` or `swagger` version"),
+            (None, None) => return Err(not_openapi("it has no top-level `openapi` or `swagger` version")),
         };
         let supported = match specification {
             Specification::OpenApi3 => version.starts_with("3."),
             Specification::Swagger2 => version == "2.0" || version == "2",
         };
         if !supported {
-            bail!("{path} declares version {version}; openapi-spec reads OpenAPI 3.x and Swagger 2.0");
+            return Err(fail(
+                "The document's specification version isn't one this extractor reads: it reads OpenAPI 3.x and Swagger 2.0",
+                Some(
+                    Diagnostic::new(format!(
+                        "Declares version {version}; openapi-spec reads OpenAPI 3.x and Swagger 2.0"
+                    ))
+                    .at(path, None),
+                ),
+            ));
         }
         Ok(Self {
             root,

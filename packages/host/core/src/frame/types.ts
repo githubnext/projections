@@ -105,4 +105,12 @@ export interface RendererFrameOptions {
    * instead, once. By default the page's (`setRendererDocuments`); `null` never does.
    */
   documents?: RendererDocumentOpener | null
+  /**
+   * The channel nonce passed in the frame's URL fragment: 16 to 128 letters, digits, `_` or `-`. By default a fresh
+   * one for each frame. A host that shows one frame at a time and loads many in turn, such as a check run, can give
+   * each the same channel, kept secret like the default: their documents then share one address, so the browser keeps
+   * the renderer's compiled code once rather than once per frame, and starts the next frame from it. Messages are
+   * still admitted only from the frame's own window.
+   */
+  channel?: string
 }

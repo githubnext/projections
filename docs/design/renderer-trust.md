@@ -26,10 +26,10 @@ Two threats remain, both in the threat model (`docs/guides/security.md`, "Threat
 model"):
 
 - **Exfiltration by self-navigation.** A renderer receives the extraction or
-  comparison it draws, which can describe private source code. Browsers don't
-  let a sandbox or a CSP stop a frame navigating itself, so a hostile renderer
-  can put the data in a URL and navigate there (`docs/guides/security.md`, Layer
-  4; `docs/guides/how-it-works.md`, Trust). This is why choosing which renderer
+  comparison it draws, which can describe private source code. The sandbox and
+  CSP don't close every way out, so a hostile renderer can send the data out
+  (`docs/guides/security.md`, Layer 4, lists what browser tests measure;
+  `docs/guides/how-it-works.md`, Trust). This is why choosing which renderer
   runs is a trust decision at all.
 - **Misleading renderers.** The threat model's "manipulate how their changes are
   explained so a reviewer overlooks something important" applies to a renderer

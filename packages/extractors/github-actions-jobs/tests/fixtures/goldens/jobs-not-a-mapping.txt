@@ -1,1 +1,1 @@
-workflow.jobs must be an object
+The workflow's jobs aren't a mapping of job IDs to jobs: fix the workflow. First: .github/workflows/ci.yml: workflow.jobs must be an object

@@ -58,11 +58,15 @@ for name, flag in flags.items():
 result(entities=entities, relationships=relationships)
 ```
 
-When Projections runs a Python extractor, it puts the `projections` helper
-module on `PYTHONPATH` automatically, so there's nothing to install. The
-`request` object wraps the JSON request (it's still a `dict`) and exposes
-convenient attributes: `request.root` points to the examined revision (or the
-project subdirectory for a
+The `projections` module is the Python extractor SDK. When the project has none
+installed, Projections provides its own copy for Python extractors, so there's
+nothing to install to start. Install `githubnext-projections` in the environment
+the extractor runs in to pin the version it runs with (see
+[the SDK's README](../../packages/cli/python/README.md#pin-it)): an installed
+SDK always comes first, and an extraction made with Projections' copy says so
+among its limitations. The `request` object wraps the JSON request (it's still a
+`dict`) and exposes convenient attributes: `request.root` points to the examined
+revision (or the project subdirectory for a
 [nested project](../runner/execution.md#nested-projects)), `request.checkout`
 points to where dependencies are installed, `request.inputs` holds the
 definition's `inputs`, and `request.files()` lists the project's files in the
@@ -75,17 +79,19 @@ accepts optional `metadata`, `volatile`, and `missing_inputs`. Before writing
 output, it sorts items by ID, checks required fields, and fails with a clear
 error if anything is missing.
 
-If you want to run the script directly from your shell while debugging, put the
-helper module on `PYTHONPATH` and pipe in a request:
+If you want to run the script directly from your shell while debugging, pipe in
+a request, with Projections' copy of the module on `PYTHONPATH` unless the
+environment installs the SDK:
 `PYTHONPATH="$(projections __python-path)" python3 tools/extract-flags.py < request.json`
 (or in PowerShell,
 `$env:PYTHONPATH = projections __python-path; Get-Content request.json | python tools/extract-flags.py`).
 
 In JavaScript or TypeScript, `@githubnext/projections-sdk/extractor` gives you
-the same helpers, and Projections injects it automatically for extractors run
-with `node`—so there's nothing to install here either. Its accessors use
-camelCase (`request.root`, `request.repositoryRoot`), and `result()` takes a
-single object. With the flags stored in JSON, which Node reads natively:
+the same helpers, and Projections provides its own copy for extractors run with
+`node` when the project has none installed—so there's nothing to install here
+either. Its accessors use camelCase (`request.root`, `request.repositoryRoot`),
+and `result()` takes a single object. With the flags stored in JSON, which Node
+reads natively:
 
 ```js
 // tools/extract-flags.mjs
@@ -104,12 +110,14 @@ result({
 })
 ```
 
-You only need to install `@githubnext/projections-sdk` as a development
-dependency if you want its TypeScript types. For an extractor that others extend
-with their own conventions, or that grows past one script, build it as a
-pipeline of named stages: see
-[write an extractor in TypeScript](write-an-extractor.md). To run the extractor
-by hand while debugging, preload the module the same way Projections does:
+Install `@githubnext/projections-sdk` as a development dependency to pin the
+version the extractor runs with and get its TypeScript types: an installed SDK
+always comes first. Until then, the extraction's limitations say it ran with the
+copy bundled with Projections. For an extractor that others extend with their
+own conventions, or that grows past one script, build it as a pipeline of named
+stages: see [write an extractor in TypeScript](write-an-extractor.md). To run
+the extractor by hand while debugging, preload the module the same way
+Projections does:
 `node --require "$(projections __node-require)" tools/extract-flags.mjs < request.json`.
 
 Under the hood, the request and extraction are plain JSON over stdin and stdout

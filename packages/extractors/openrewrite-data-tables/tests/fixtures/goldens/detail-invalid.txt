@@ -1,1 +1,1 @@
-inputs.detail must be package or type, not method
+inputs.detail isn't a level of detail: set it to package or type. First: inputs.detail must be package or type, not method

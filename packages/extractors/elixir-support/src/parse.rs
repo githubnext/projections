@@ -4,7 +4,7 @@
 
 use crate::ast::{Expr, Kind};
 use crate::lex::{Tok, Token, tokens};
-use anyhow::{Result, bail};
+use anyhow::Result;
 
 /// Words that end a block or begin one of its sections.
 const TERMINATORS: [&str; 5] = ["end", "else", "rescue", "catch", "after"];
@@ -101,7 +101,7 @@ impl<'a> Parser<'a> {
             Tok::Newline => "the end of the line".to_owned(),
             _ => format!("`{}`", &self.text[token.start..token.end]),
         };
-        anyhow::anyhow!("{}:{}: {message}, found {found}", self.path, token.line)
+        crate::SyntaxError::at(self.path, token.line, format!("{message}, found {found}"))
     }
 
     fn expect_punct(&mut self, punct: &str) -> Result<()> {
@@ -249,7 +249,7 @@ pub fn parse(text: &str, path: &str) -> Result<Vec<Expr>> {
     };
     let body = parser.body(true)?;
     if parser.peek().tok != Tok::Eof {
-        bail!("{path}:{}: unexpected text", parser.peek().line);
+        return Err(crate::SyntaxError::at(path, parser.peek().line, "unexpected text"));
     }
     Ok(body)
 }

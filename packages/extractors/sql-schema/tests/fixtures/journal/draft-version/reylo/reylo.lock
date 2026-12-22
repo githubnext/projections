@@ -1,0 +1,4 @@
+version: draft
+migrations:
+  - name: init.sql
+    checksum: 8f2a61c0

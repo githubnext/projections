@@ -10,25 +10,25 @@
 //! are applied, as `php artisan migrate` does. A statement it can't follow statically is listed as unresolved, never
 //! guessed.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Schema`]: [`STAGE_FILES`] reads each
-//! application's schema dump and migrations, [`STAGE_APPLY`] applies them with the team's [`Macros`] and
-//! [`STAGE_TABLES`] draws the tables. A team's `Blueprint::macro`s are macros of its own ([`Macros::define`]), each the
-//! PHP a call to it stands for with the Blueprint as `$table`, defined by a stage before [`STAGE_APPLY`]; a stage after it
-//! can change the tables applied. [`main`] runs a composition as an extractor.
+//! The built-in is [`defaults`], a composition of named stages over a [`Schema`], each made by its factory from the
+//! definition's inputs, read once into [`Options`] ([`options`]): [`STAGE_FILES`] ([`files`]) reads each application's
+//! schema dump and migrations, [`STAGE_APPLY`] ([`apply_stage`]) applies them with the team's [`Macros`] and
+//! [`STAGE_TABLES`] ([`tables`]) draws the tables. A team's `Blueprint::macro`s are macros of its own
+//! ([`Macros::define`]), each the PHP a call to it stands for with the Blueprint as `$table`, given to the apply stage it
+//! makes in place of the built-in's; a stage after it can change the tables applied. [`main`] runs a composition as an
+//! extractor.
 //!
 //! ```no_run
-//! use projections_extractor_laravel_database::{Macro, STAGE_APPLY, Stage, defaults};
+//! use projections_extractor_laravel_database::{Macro, Macros, STAGE_APPLY, apply_stage, defaults};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `$table->auditColumns()` is the team's macro for who created and last changed a row.
-//!     let macros = Stage::new("macros", |schema| {
-//!         schema.macros.define(
-//!             "auditColumns",
-//!             Macro::new(|_| Ok("$table->foreignId('created_by')->nullable()->constrained('users');\n$table->foreignId('updated_by')->nullable()->constrained('users');".into())),
-//!         );
-//!         Ok(())
-//!     });
-//!     projections_extractor_laravel_database::main(defaults().before(STAGE_APPLY, [macros]))
+//!     let mut macros = Macros::default();
+//!     macros.define(
+//!         "auditColumns",
+//!         Macro::new(|_| Ok("$table->foreignId('created_by')->nullable()->constrained('users');\n$table->foreignId('updated_by')->nullable()->constrained('users');".into())),
+//!     );
+//!     projections_extractor_laravel_database::main(|options| defaults(options).replace(STAGE_APPLY, apply_stage(macros)))
 //! }
 //! ```
 
@@ -37,18 +37,20 @@ mod build;
 mod columns;
 mod dump;
 mod migration;
+mod options;
 mod pipeline;
 mod state;
 
 pub use build::table_id;
 pub use columns::shown_type;
-pub use pipeline::{Pipeline, STAGE_APPLY, STAGE_FILES, STAGE_TABLES, Schemas, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{Pipeline, STAGE_APPLY, STAGE_FILES, STAGE_TABLES, Schemas, Stage, apply_stage, defaults, files, tables};
 pub use projections_extractor_php_support::{Literal, Macro, MacroCall, Macros};
 pub use state::{Column, ForeignKey, Index, Origin, State, Table, Unresolved};
 
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use projections_extractor_php_support::{ExprKind, StmtKind, laravel, parse};
-use projections_extractor_sdk::{Context, database_extraction, strings, text};
+use projections_extractor_sdk::{Context, Diagnostic, database_extraction, fail};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -168,6 +170,12 @@ pub fn default_connection(config: &str) -> Option<String> {
     }
 }
 
+/// The source at `path`, failing with `summary` when it can't be read as one.
+fn read(cx: &Context, path: &str, summary: &str) -> Result<String> {
+    cx.read_source(path)
+        .map_err(|error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None))))
+}
+
 /// The schema dump an application starts from: its only `database/schema/*-schema.sql`, or, when it has several, the
 /// default connection's.
 fn dump_file(cx: &Context, files: &[String], root: &str) -> Result<Option<String>> {
@@ -185,28 +193,33 @@ fn dump_file(cx: &Context, files: &[String], root: &str) -> Result<Option<String
         several => {
             let config = format!("{root}config/database.php");
             let connection = match files.contains(&config) {
-                true => default_connection(&cx.read_source(&config)?),
+                true => default_connection(&read(
+                    cx,
+                    &config,
+                    "An application's config/database.php can't be read: save it as UTF-8, at most 32 MiB, or select a schema dump with inputs.dump",
+                )?),
                 false => None,
             };
             let chosen = connection.map(|c| format!("{directory}{c}-schema.sql"));
             match chosen.filter(|c| several.contains(&c)) {
                 Some(chosen) => Ok(Some(chosen)),
-                None => anyhow::bail!(
-                    "{root}database/schema holds dumps of several connections ({}); select one with inputs.dump",
-                    several.iter().map(|f| f.as_str()).collect::<Vec<_>>().join(", ")
-                ),
+                None => Err(fail(
+                    "An application's database/schema holds dumps of several connections: select one with inputs.dump",
+                    Some(Diagnostic::new(format!(
+                        "The dumps are {}",
+                        several.iter().map(|f| f.as_str()).collect::<Vec<_>>().join(", ")
+                    ))),
+                )),
             }
         }
     }
 }
 
-/// What stages share: the revision they read, the team's macros, the applications read, the state each one's dump and
-/// migrations build, and the entities, relationships and metadata they draw.
+/// What stages share: the revision they read, the applications read, the state each one's dump and migrations build,
+/// and the entities, relationships and metadata they draw.
 pub struct Schema<'c> {
-    /// The extractor's context: the revision's files and the definition's inputs.
+    /// The extractor's context: the revision's files.
     pub cx: &'c Context,
-    /// The team's `Blueprint::macro`s, by name: none until a stage defines them.
-    pub macros: Macros,
     /// Each application's schema dump and migrations, by [`STAGE_FILES`].
     pub applications: Vec<Application>,
     /// Each application's state and the migrations it read, by [`STAGE_APPLY`]: what [`STAGE_TABLES`] draws and the
@@ -225,7 +238,6 @@ impl<'c> Schema<'c> {
     pub fn new(cx: &'c Context) -> Self {
         Schema {
             cx,
-            macros: Macros::default(),
             applications: vec![],
             states: vec![],
             entities: vec![],
@@ -234,15 +246,16 @@ impl<'c> Schema<'c> {
         }
     }
 
-    /// The files stage: `inputs.application`, or each application whose composer.json requires laravel/framework, with
-    /// its schema dump and migrations (and those in `inputs.paths`).
-    pub fn read_files(&mut self) -> Result<()> {
+    /// The files stage: the `application` directory, or each application whose composer.json requires
+    /// laravel/framework, with its schema dump (`dump`, or the one in `database/schema`) and migrations (and those in
+    /// the directories `paths`), each checked as its input is ([`Options`]) before anything is read.
+    pub fn read_files(&mut self, application: Option<&str>, paths: &[String], dump: Option<&str>) -> Result<()> {
+        options::check(application, paths, dump)?;
         let cx = self.cx;
-        let (files, definition) = (cx.files()?, cx.definition());
-        let inputs = &definition["inputs"];
-        let roots: Vec<String> = match inputs.get("application") {
+        let files = cx.files()?;
+        let roots: Vec<String> = match application {
             Some(value) => {
-                let root = text(value, "inputs.application")?.trim_matches('/').trim_start_matches("./");
+                let root = value.trim_matches('/').trim_start_matches("./");
                 vec![if root.is_empty() || root == "." {
                     String::new()
                 } else {
@@ -254,23 +267,33 @@ impl<'c> Schema<'c> {
                 laravel::applications(files, &read)
             }
         };
-        let extra: Vec<String> = match inputs.get("paths") {
-            Some(Value::String(path)) => vec![path.clone()],
-            Some(value) => strings(value, "inputs.paths")?,
-            None => Vec::new(),
-        };
-        let extra: Vec<String> = extra
+        let extra: Vec<String> = paths
             .iter()
             .map(|p| format!("{}/", p.trim_matches('/').trim_start_matches("./")))
             .collect();
-        ensure!(
-            roots.len() <= 1 || extra.is_empty(),
-            "inputs.paths names migrations of one application; select it with inputs.application"
-        );
-        ensure!(
-            roots.len() <= 1 || inputs.get("dump").is_none(),
-            "inputs.dump names the schema dump of one application; select it with inputs.application"
-        );
+        let several = |summary: &str| {
+            fail(
+                summary,
+                Some(Diagnostic::new(format!(
+                    "The repository's Laravel applications are {}",
+                    roots
+                        .iter()
+                        .map(|root| if root.is_empty() { "." } else { root.trim_end_matches('/') })
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ))),
+            )
+        };
+        if roots.len() > 1 && !extra.is_empty() {
+            return Err(several(
+                "inputs.paths names one application's migrations, but the repository has several: select it with inputs.application",
+            ));
+        }
+        if roots.len() > 1 && dump.is_some() {
+            return Err(several(
+                "inputs.dump names one application's schema dump, but the repository has several: select it with inputs.application",
+            ));
+        }
         let mut applications = Vec::new();
         let mut listed = Vec::new();
         for root in &roots {
@@ -280,21 +303,27 @@ impl<'c> Schema<'c> {
                 .iter()
                 .filter(|f| directories.iter().any(|d| in_directory(f, d)) && !laravel::ignored(f.strip_prefix(root.as_str()).unwrap_or(f)))
                 .collect();
-            let dump = match inputs.get("dump") {
-                Some(value) => {
-                    let path = text(value, "inputs.dump")?.to_owned();
-                    cx.subject_exists(&path)?.then_some(path)
-                }
+            let dump = match dump {
+                Some(path) => cx.subject_exists(path)?.then(|| path.to_owned()),
                 None => dump_file(cx, files, root)?,
             };
             listed.extend(paths.iter().map(|p| (*p).clone()));
             listed.extend(dump.iter().cloned());
             let migrations = paths
                 .into_iter()
-                .map(|path| Ok((path.clone(), cx.read_source(path)?)))
+                .map(|path| {
+                    Ok((
+                        path.clone(),
+                        read(cx, path, "A migration can't be read: save it as UTF-8, at most 32 MiB")?,
+                    ))
+                })
                 .collect::<Result<Vec<_>>>()?;
             let dump = match dump {
-                Some(path) => Some((path.clone(), cx.read_source(&path)?)),
+                Some(path) => {
+                    let summary =
+                        "A schema dump can't be read: save it as UTF-8, at most 32 MiB, or dump it again with php artisan schema:dump";
+                    Some((path.clone(), read(cx, &path, summary)?))
+                }
                 None => None,
             };
             if dump.is_some() || !migrations.is_empty() {
@@ -306,7 +335,7 @@ impl<'c> Schema<'c> {
             }
         }
         // A revision before the application had migrations has no tables.
-        let mut anchors: Vec<String> = match inputs.get("application") {
+        let mut anchors: Vec<String> = match application {
             Some(_) => {
                 let root = roots.first().map_or("", String::as_str);
                 vec![
@@ -323,10 +352,10 @@ impl<'c> Schema<'c> {
         Ok(())
     }
 
-    /// The apply stage: each application's dump and migrations applied, with the team's macros.
-    pub fn apply(&mut self) -> Result<()> {
+    /// The apply stage: each application's dump and migrations applied, with the team's `macros`.
+    pub fn apply(&mut self, macros: &Macros) -> Result<()> {
         for application in &self.applications {
-            self.states.push(apply(application, &self.macros));
+            self.states.push(apply(application, macros));
         }
         Ok(())
     }
@@ -399,8 +428,10 @@ impl<'c> Schema<'c> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut schema = Schema::new(cx);
     for stage in &pipeline.0 {
@@ -409,12 +440,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     schema.extraction()
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
+/// [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

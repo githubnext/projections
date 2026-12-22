@@ -85,7 +85,10 @@ the interpreter it installs:
   **type metadata only**, never connects.
 - `--trust` is mandatory for native Django, even when network is disabled.
   Missing settings, missing packages, import/setup errors, unsupported metadata,
-  and database access attempted during startup are explicit errors.
+  and database access attempted during startup are explicit errors. The helper
+  reports a Python without Django, an `inputs.apps` label no installed app has
+  and database access during startup itself, as a failure report whose summary
+  says what to do; any other error it raises is summarized as the failed Python.
 
 `projections explore` proposes these inputs: `settings` is the module the
 project's `manage.py`, `wsgi.py` or `asgi.py` names, imported from the project's
@@ -219,7 +222,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_django_models::main(defaults().after(STAGE_TABLES, [conventions]))
+    projections_extractor_django_models::main(|options| defaults(options).after(STAGE_TABLES, [conventions]))
 }
 ```
 

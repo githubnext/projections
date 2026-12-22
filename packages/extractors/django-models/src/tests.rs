@@ -9,7 +9,7 @@ fn a_revision_without_the_settings_module_is_absent_and_runs_nothing() {
     let root = root.path().canonicalize().unwrap();
     let definition = json!({"id": "schema", "extractor": EXTRACTOR, "inputs": {"settings": "shop.settings"}});
     // The context's tools are missing, so reaching Python would fail.
-    let extraction = testing::extract(&testing::trusted(&root, definition.clone()), |cx| collect(cx, defaults())).unwrap();
+    let extraction = testing::extract(&testing::trusted(&root, definition.clone()), |cx| collect(cx, defaults)).unwrap();
     assert_eq!(extraction["presence"], "absent");
     assert_eq!(
         extraction["missingInputs"],
@@ -67,15 +67,24 @@ fn ids_are_the_parts_percent_encoded_as_python_quotes_them() {
 fn two_models_with_one_table_fail_naming_it() {
     let error = build(
         facts(json!([model("shop.Order", "orders"), model("shop.Copy", "orders")])),
-        &defaults(),
+        &defaults(&Options::default()),
     )
     .unwrap_err();
-    assert_eq!(format!("{error:#}"), "Ambiguous database identity table:orders");
+    // Its summary is the built-in's own words; the table is the first error.
+    let failed = projections_extractor_sdk::Failed::summarized(&error, projections_extractor_sdk::Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "Two models declare one table, column or key: give each its own name, or keep one's app out with inputs.apps"
+    );
+    assert_eq!(
+        failed.first.map(|first| first.message),
+        Some("shop.Copy: Ambiguous database identity table:orders".to_owned())
+    );
 }
 
 #[test]
 fn a_composition_naming_a_missing_stage_fails_listing_its_stages() {
-    let pipeline = defaults().after("views", [Stage::new("noop", |_| Ok(()))]);
+    let pipeline = defaults(&Options::default()).after("views", [Stage::new("noop", |_| Ok(()))]);
     let error = build(facts(json!([model("shop.Order", "orders")])), &pipeline).unwrap_err();
     assert_eq!(
         format!("{error:#}"),
@@ -89,11 +98,11 @@ fn a_missing_stage_fails_before_the_snapshot_loads() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let definition = json!({"id": "schema", "extractor": EXTRACTOR, "inputs": {"snapshot": "Cargo.toml"}});
     let cx = || testing::context(root, definition.clone());
-    let loaded = format!("{:#}", collect(&cx(), defaults()).unwrap_err());
+    let loaded = format!("{:#}", collect(&cx(), defaults).unwrap_err());
     assert!(!loaded.contains("which it doesn't have"), "{loaded}");
     let error = format!(
         "{:#}",
-        collect(&cx(), defaults().after("views", [Stage::new("noop", |_| Ok(()))])).unwrap_err()
+        collect(&cx(), |options| defaults(options).after("views", [Stage::new("noop", |_| Ok(()))])).unwrap_err()
     );
     assert!(error.contains("a stage after `views`, which it doesn't have"), "{error}");
 }

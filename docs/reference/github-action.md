@@ -2,7 +2,7 @@
 
 # GitHub Action reference
 
-Project the commit the job checked out in CI, and only that commit, report each projection in the job summary and upload them as an artifact, for viewers, projections compare --ci and the compare command to compare. The Action is `githubnext/projections`, a composite action; see
+Project the commit the job checked out in CI, and only that commit, report each projection in the job summary and upload them as an artifact, for viewers, projections compare --remote and the compare command to compare. The Action is `githubnext/projections`, a composite action; see
 [Add Projections to CI](../setup/ci.md) for how to set it up. That is the project command; each other
 command is an action in a directory of its own: [`publish`](#publish), [`compare`](#compare), [`comment`](#comment), [`artifact`](#artifact).
 
@@ -26,7 +26,7 @@ Every input is optional.
 | `artifact-name` | `projections` | Actions artifact name. |
 | `retention-days` | `0` | Days to keep the artifact (0 uses the repository default). |
 | `artifact-profile` |  | Path, relative to the workspace, of a JSON file of the limits a destination of the artifact accepts (an artifact profile: projections, files, manifestBytes, documentBytes.extraction and documentBytes.verification, and optionally totalBytes). The artifact is checked against it before it is uploaded, and the step fails, naming what exceeds which limit, rather than publish one that destination would reject. Empty checks only the Action's own limits, which are what the CLI imports. |
-| `attest` | `false` | Attest the artifact's manifest (GitHub artifact attestations), so `projections --ci --artifact DIR` can authenticate a downloaded copy as this repository's official CI output. Needs id-token: write and attestations: write, and attestations available to the repository (public, or GitHub Enterprise Cloud). Skipped on pull requests from forks, which can't attest. |
+| `attest` | `false` | Attest the artifact's manifest (GitHub artifact attestations), so `projections --remote --artifact DIR` can authenticate a downloaded copy as this repository's official CI output. Needs id-token: write and attestations: write, and attestations available to the repository (public, or GitHub Enterprise Cloud). Skipped on pull requests from forks, which can't attest. |
 | `summary` | `true` | Write what the run projected, each projection's result and how to compare them to the job summary. |
 | `hosted-url` |  | Origin of a hosted view of the uploaded artifact, such as https://projections.example, to link from the summary. Empty links none. |
 | `snapshots` |  | Projection IDs (separated by commas, spaces or newlines) to render as PNG snapshots, light and dark, with the real renderer in the runner's installed Chrome, Chromium or Edge (GitHub-hosted runners have Chrome), of the projected commit. The images are uploaded as the <artifact-name>-snapshots artifact. Empty renders none. |
@@ -110,6 +110,7 @@ Every input is optional.
 | `apng` | `false` | Also record each projection the pull request changes as it plays, from before to after and back, as a looping animated PNG, light and dark (<id>.<theme>.animated.png), drawn as the images are, into the comparison: the publish command commits them and the comment shows them in place of the still images. Off by default: recording takes about a second a frame, a few minutes a projection, and none starts after 15 minutes; each is typically tens to hundreds of KB, a very wide diagram's several MB. 'true' records them; it needs Projections 0.7.0 or later. |
 | `pr-artifacts` | `false` | Also write each projection the pull request changes as a page for the pull request's Artifacts tab, in GitHub's look and with its images and change list first, into the comparison (pr-artifacts/<id>.html) for the artifact command to publish. 'true' writes them. Needs a CLI that has --pr-artifact. |
 | `pr-artifact-art` | `true` | With pr-artifacts, open each page's source, which GitHub's Code view shows, with the Projections mark drawn in text. 'false' leaves it out (--no-pr-artifact-art); the source still opens on a comment saying what the file is. |
+| `custom-renderers` | `true` | Draw each projection with the repository's custom renderer, as the base branch's push run packaged it, when that run had trust (trust: true): only renderer code a maintainer already merged draws, never the pull request's. 'false' always draws with the built-in renderer for each schema. |
 | `max-width` |  | The most each image's width is, in CSS pixels; wider content is scaled down to fit. Empty hugs the content, up to the CLI's limit of 4000. The CLI checks the range. |
 | `retention-days` | `0` | Days to keep the comparison artifact (0 uses the repository default). |
 | `token` | `${{ github.token }}` | Token that reads the runs, their artifacts and the pull request (actions read); installing the CLI takes none. |
@@ -162,7 +163,7 @@ Every input is optional.
 
 ## artifact
 
-Publish each projection the compare command's comparison changes as a pull request artifact, in the pull request's Artifacts tab: its pr-artifacts page (compare with pr-artifacts), named <prefix>.<id> and tied to the compared head, updated on each run, and removed once the pull request no longer changes that projection. Skips a run the pull request has moved on from. Needs pull-requests: write, and nothing else. See [Pull request artifacts](../setup/pull-request-artifacts.md).
+Publish each projection the compare command's comparison changes as a pull request artifact, in the pull request's Artifacts tab: its pr-artifacts page (compare with pr-artifacts), named after the projection's title (Code breakdown projection) and tied to the compared head, updated on each run, and removed once the pull request no longer changes that projection. Skips a run the pull request has moved on from. Needs pull-requests: write, and nothing else. See [Pull request artifacts](../setup/pull-request-artifacts.md).
 
 ```yaml
 - uses: githubnext/projections/artifact@v0
@@ -178,7 +179,8 @@ Every input is optional.
 |---|---|---|
 | `comparison` |  | Directory of the comparison: the compare command's directory output, in the same job. Empty downloads artifact-name from this workflow run instead. |
 | `artifact-name` | `projections-comparison` | The comparison artifact to download when comparison is empty (the compare command's comparison-artifact-name). |
-| `prefix` | `projections` | What each artifact's name starts with, before .<projection id>. Give each Projections workflow that publishes to the same pull requests its own: it only updates and removes artifacts with its prefix. |
+| `suffix` |  | Words to end each artifact's name with, after the projection's title and "projection": with the suffix for docs, an artifact is named Code breakdown projection for docs. When more than one Projections workflow publishes to the same pull requests, give each but one a suffix of its own: each only updates and removes the names it gives. Up to 50 letters, numbers, spaces, ., - and _, without " - " or the word projection. |
+| `prefix` | `projections` | Deprecated: the prefix of the names artifacts had before they were named after their projections, <prefix>.<projection id>. The command removes its own old ones as their projections' new artifacts replace them. |
 | `creator` | `github-actions[bot]` | The account token publishes as, whose artifacts it may update and remove: github-actions[bot] for the workflow's own token. |
 | `token` | `${{ github.token }}` | Token that publishes; it needs pull-requests write, and actions read unless the compared pull request run triggered this one, to read that run. |
 

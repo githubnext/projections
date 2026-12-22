@@ -17,7 +17,7 @@ It covers three problems together because they share one answer:
    projection with the built-in renderer for its schema
    ([pull request comments](../setup/pull-request-comments.md)).
 3. A hosted view of CI artifacts never loads a repository's renderer
-   ([security architecture, Layer 6](../guides/security.md#layer-6-nothing-from-your-repository-runs-in-a-hosted-view)).
+   ([security architecture, Layer 6](../guides/security.md#layer-6-nothing-from-a-pull-request-runs-in-a-hosted-view)).
 
 File references are to this repository at `60dce36a` unless noted.
 
@@ -509,8 +509,8 @@ substituting another judges differently. A built-in renderer draws the same
 comparison, so falling back is safe and only needs saying. It never falls back
 to the head's renderer.
 
-Locally, `projections compare --ci --trust` draws with the renderer the checkout
-builds, as any local comparison does. Given only artifact directories
+Locally, `projections compare --remote --trust` draws with the renderer the
+checkout builds, as any local comparison does. Given only artifact directories
 (`--before-extraction`, `--after-extraction`), it draws with the base artifact's
 renderer under `--trust`.
 
@@ -605,11 +605,11 @@ the renderer:
   renderer, compare writes it with the built-in renderer, rather than skipping
   the projection, and the page says so in its info banner, since the reader is
   looking at a degraded result. The banner names the renderer and gives its size
-  against the limit, and says what to do, for example: "Drawn with the built-in
-  graph renderer: with the custom renderer Service map (5.2 MiB), this page
-  would be 17.1 MiB, over GitHub's 16 MiB limit for an artifact. Keep the
-  renderer's build under 4 MiB, or view this comparison locally with
-  `projections compare --trust`." The comment's images say the same in one line.
+  against the limit, and says what to do, for example: "The custom renderer
+  Service map (5.2 MiB) would make this page 17.1 MiB, over GitHub's 16 MiB
+  limit for an artifact. Keep the renderer's build under 4 MiB, or view this
+  comparison locally with projections compare --trust. Showing the built-in
+  Graph renderer instead." The comment's images say the same in one line.
   Nothing else about the renderer goes in the banner: a page drawn with the
   custom renderer as expected shows only its usual label.
 - **Embedded as `srcdoc`.** The `--html` page loads a custom renderer from a
@@ -710,7 +710,7 @@ running anywhere but its own `pull_request` run. This gives back what
 
 Hosted views are separate services built on the published artifact contract;
 none is part of this repository
-([Layer 6](../guides/security.md#layer-6-nothing-from-your-repository-runs-in-a-hosted-view)).
+([Layer 6](../guides/security.md#layer-6-nothing-from-a-pull-request-runs-in-a-hosted-view)).
 This is what any of them needs to draw a repository's renderer.
 
 ### What the reader trusts
@@ -723,8 +723,9 @@ When a repository's renderer runs in a reader's browser, the reader relies on:
   other ways.
 - **The frame sandbox,** for everything that isn't the repository's: the
   reader's session, cookies and storage, the host page, other origins and their
-  machine. The renderer gets an opaque origin, no network, no forms, no
-  top-level navigation.
+  machine. The renderer gets an opaque origin, no fetches, no forms, no
+  top-level navigation. It can still reach the network through WebRTC (see
+  [Sandbox gaps](#sandbox-gaps)), which is the repository's data again.
 
 What it can't rely on the sandbox for is the renderer's honesty: a renderer can
 draw a change smaller than it is
@@ -763,8 +764,22 @@ Comparator files stay data.
 
 ## Sandbox gaps
 
-Three ways out of a renderer frame aren't covered by tests today: navigating
-itself, WebRTC, and DNS prefetching.
+Three ways out of a renderer frame weren't covered by tests: navigating itself,
+WebRTC, and DNS prefetching. `packages/cli/browser/sandbox-gaps.spec.ts` now
+tries each from a drawn renderer's frame in the viewer, the `--html` page and
+the pull request artifact page (in GitHub's preview policy), in Chromium and
+WebKit. What it measured:
+
+- **Navigating itself** to a remote origin is refused on every surface in both
+  browsers, and so are navigating the page and opening a window. The viewer and
+  the Inspector admit loopback origins in `frame-src`, for a renderer's
+  development server, so a frame there can navigate to another local server.
+- **WebRTC** works in both browsers: a STUN request leaves the frame.
+- **Connection hints:** a `preconnect` link opens a connection in WebKit, not in
+  Chromium. Renderer responses now send `X-DNS-Prefetch-Control: off`. A name
+  lookup itself isn't observable from a browser test.
+
+The spec records what each browser allows, so a change in browsers fails it.
 
 **The design doesn't depend on closing them.** Every renderer it draws was
 merged and granted trust by the repository's maintainers, and the data it could
@@ -776,17 +791,11 @@ They're still worth hardening, as defence in depth, before hosted views draw
 custom renderers:
 
 - **Self-navigation.** A frame's navigation is checked against its embedder's
-  `frame-src`. Hosts that embed renderers should admit no remote origin there,
-  and a browser test should show a renderer's `location` change to a remote URL
-  being blocked in Chromium and WebKit, in the viewer, the `--html` page and a
-  hosted view's frame.
-- **WebRTC.** No content security policy directive browsers ship blocks it. A
-  test should record what a sandboxed, opaque-origin frame can open, so a change
-  in browsers is noticed.
-- **DNS prefetch.** A test should show whether a renderer can trigger a lookup
-  with `<link rel="dns-prefetch">` or `preconnect` under `RENDERER_CSP`, and the
-  renderer response headers should turn prefetching off where browsers honour
-  it.
+  `frame-src`. Hosts that embed renderers should admit no remote origin there. A
+  hosted view's own browser tests should show the same for its frame.
+- **WebRTC.** No content security policy directive browsers ship blocks it.
+- **Connection hints.** Renderer response headers turn DNS prefetching off where
+  browsers honour it. Nothing turns `preconnect` off in WebKit.
 
 ## Migration and `check`
 
@@ -1026,8 +1035,8 @@ The project's owner settled these on 2026-12-16 unless marked.
    messy would look like.
 8. **Projections doesn't download things onto a user's machine** (a standing
    rule, 2026-12-17). Users and their CI jobs install what their projects need;
-   the only things Projections downloads are its own CI artifacts (`--ci`). Any
-   exception needs a very high bar. A renderer's build uses what the team
+   the only things Projections downloads are its own CI artifacts (`--remote`).
+   Any exception needs a very high bar. A renderer's build uses what the team
    installed.
 9. **Size limits** (2026-12-17): see [Limits](#limits-decided).
 10. **`nests`** ([#1316](https://github.com/githubnext/projections/pull/1316)):
@@ -1040,11 +1049,12 @@ The project's owner settled these on 2026-12-16 unless marked.
    place, with the checkout's install. Drawing an older revision's renderer, or
    both sides' in a local comparison, needs that revision built with its own
    dependencies installed, which a checkout of one revision doesn't have. Until
-   then such a side draws with its CI artifact's renderer (`--ci`) when there is
-   one, else with the built-in renderer and a note. It's the same problem as
-   extensions' per-revision installs, the "Local comparisons across installs"
-   question in [#1309](https://github.com/githubnext/projections/pull/1309), and
-   should get one answer for both.
+   then such a side draws with its CI artifact's renderer (`--remote`) when
+   there is one, else with the built-in renderer and a note. It's the same
+   problem as extensions' per-revision installs, the "Local comparisons across
+   installs" question in
+   [#1309](https://github.com/githubnext/projections/pull/1309), and should get
+   one answer for both.
 2. **The other-bundler contract's details:** the global each runtime module is
    read from, and whether the SDK also ships plugins for esbuild and Rollup or
    only documents the contract.

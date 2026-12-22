@@ -9,7 +9,7 @@ use anyhow::Result;
 use projections_extractor_jpa::{Naming, extract_sources};
 use projections_extractor_jpa_schema::collect;
 use projections_extractor_sdk::testing::{self, golden};
-use projections_extractor_sdk::{Context, repository_files};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Summaries, repository_files};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -196,8 +196,13 @@ fn invalid_mapping_sources_fail_with_their_location() {
         "jpa",
     )
     .unwrap_err();
-    let message = format!("{error:#}");
-    assert!(message.contains("Broken.java at line 2: unclosed string"), "{message}");
+    // Its summary is the built-in's own words; the parser's problem is its first error, at its line.
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "A JPA source doesn't parse: fix its syntax, or leave it out with inputs.exclude"
+    );
+    assert_eq!(failed.first, Some(Diagnostic::new("unclosed string").at("Broken.java", Some(2))));
     // A file without a mapping that this reader can't parse is skipped.
     let skipped = extract(&[("Odd.java".to_owned(), "class Odd { String s = \"x;\n}\n".to_owned())], "jpa").unwrap();
     assert!(skipped["entities"].as_array().unwrap().is_empty(), "{skipped}");

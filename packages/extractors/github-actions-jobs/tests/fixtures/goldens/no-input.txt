@@ -1,1 +1,1 @@
-inputs.workflowPath must be a nonempty string
+inputs.workflowPath doesn't name a workflow: set it to the workflow file's path, such as .github/workflows/ci.yml. First: inputs.workflowPath must be a nonempty string

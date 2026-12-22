@@ -43,6 +43,7 @@ export function EdgeLabelLayer({
           className={`pk-edge-label${recedes(label.key) ? ' receded' : ''}`}
           opacity={opacityOf(label.key)}
           data-edge-label-of={label.key}
+          data-projections-label={label.key}
           data-edge-label-centre={`${centre.x},${centre.y}`}
         >
           <title>{labelText(label)}</title>

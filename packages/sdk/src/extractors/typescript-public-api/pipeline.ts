@@ -11,7 +11,9 @@ import {
   extraction,
   ExtractorFailure,
   foundPackage,
+  hasRuntimeSurface,
   id,
+  isTypeOnlyExport,
   MemberNodes,
   native,
   resolve,
@@ -32,7 +34,8 @@ import {
 } from '@githubnext/projections-typescript-support/api'
 import {Context, Pipeline, type Stage, type StageName, stageNames} from '../../extractor/pipeline.ts'
 import {inTurn} from '../turns.ts'
-import {analyzeNow, apiOptions, type Analysis, type Options} from './analysis.ts'
+import {analyzeNow, type Analysis} from './analysis.ts'
+import {options, type Options} from './options.ts'
 import {Api, ENTITY, NAMESPACE, RESERVED, type ApiContext, type Export} from './api.ts'
 
 /** A named step of typescript-public-api's composition. */
@@ -50,7 +53,7 @@ export const TYPESCRIPT_PUBLIC_API = stageNames('typescript-public-api', {
   MEMBERS: 'members',
   /**
    * Records each drawn entity's declaration as TypeScript's declaration emit prints it (`contract.printed`), so a change
-   * the other facts miss still shows. Not in `defaults()` yet: `printed()` composes it.
+   * the other facts miss still shows. Not in `defaults(options)` yet: `printed()` composes it.
    */
   PRINTED: 'printed',
 })
@@ -87,13 +90,22 @@ function own(name: StageName, body: (context: ApiContext) => void): ApiStage {
   }
 }
 
-const entries = own(TYPESCRIPT_PUBLIC_API.ENTRIES, context => {
-  context.analysis.entries = apiEntries(context.analysis.analysis.project)
-})
+/** The entries stage (`TYPESCRIPT_PUBLIC_API.ENTRIES`): each package's entry points, or `inputs.entrypoints`. */
+export function entries(): ApiStage {
+  return own(TYPESCRIPT_PUBLIC_API.ENTRIES, context => {
+    context.analysis.entries = apiEntries(context.analysis.analysis.project)
+  })
+}
 
-const exports = own(TYPESCRIPT_PUBLIC_API.EXPORTS, context => {
-  context.analysis.exports = exportsOf(context.analysis)
-})
+/**
+ * The exports stage (`TYPESCRIPT_PUBLIC_API.EXPORTS`): what each entry point exports (`exportsOf`). Not `exports`,
+ * which CommonJS reserves.
+ */
+export function exportsStage(): ApiStage {
+  return own(TYPESCRIPT_PUBLIC_API.EXPORTS, context => {
+    context.analysis.exports = exportsOf(context.analysis)
+  })
+}
 
 /**
  * Every name the entry points export, in their order, with the symbols spelled by name in signatures (`api.exported`
@@ -106,10 +118,12 @@ export function exportsOf(api: Api): Export[] {
   api.qualified = qualified
   const found = api.entries.flatMap(entry => {
     const {checker} = entrySource(project, entry)
-    const aliases = checker.getExportsOfModule(entryModule(project, entry))
+    const module = entryModule(project, entry)
+    const aliases = checker.getExportsOfModule(module)
     if (aliases.length) api.listed.add(entry)
     return aliases.map((alias): Omit<Export, 'reported'> => {
       const symbol = resolve(checker, alias)
+      const typeOnly = hasRuntimeSurface(symbol) && isTypeOnlyExport(checker, module, alias.name)
       return {
         entry,
         name: alias.name,
@@ -117,6 +131,7 @@ export function exportsOf(api: Api): Export[] {
         checker,
         symbol,
         declaration: symbol?.valueDeclaration ?? symbol?.declarations?.[0],
+        ...(typeOnly ? {typeOnly: true} : {}),
       }
     })
   })
@@ -129,17 +144,23 @@ export function exportsOf(api: Api): Export[] {
  */
 function reporting(found: readonly Omit<Export, 'reported'>[]): Export[] {
   const reports = wildcardReporters(found)
-  return found.map(item => ({...item, reported: item.declaration === undefined || reports(item.entry, item.name, item.declaration)}))
+  return found.map(item => ({
+    ...item,
+    reported: item.declaration === undefined || reports(item.entry, item.name, item.declaration, item.typeOnly),
+  }))
 }
 
-const declarations = own(TYPESCRIPT_PUBLIC_API.DECLARATIONS, context => {
-  // Which entry reports each declaration is decided again among the exports the stages kept.
-  context.analysis.exports = reporting(context.analysis.exports)
-  // Every surface a subpath reaches is compared, including one another subpath reports, so a wildcard subpath's
-  // conflicting conditions still fail.
-  const surfaces = new Map<string, string>()
-  for (const item of context.analysis.exports) declare(context.analysis, item, surfaces)
-})
+/** The declarations stage (`TYPESCRIPT_PUBLIC_API.DECLARATIONS`): each export's declaration, drawn (`declare`). */
+export function declarations(): ApiStage {
+  return own(TYPESCRIPT_PUBLIC_API.DECLARATIONS, context => {
+    // Which entry reports each declaration is decided again among the exports the stages kept.
+    context.analysis.exports = reporting(context.analysis.exports)
+    // Every surface a subpath reaches is compared, including one another subpath reports, so a wildcard subpath's
+    // conflicting conditions still fail.
+    const surfaces = new Map<string, string>()
+    for (const item of context.analysis.exports) declare(context.analysis, item, surfaces)
+  })
+}
 
 /**
  * Read an export's declaration and draw it, unless an export with its ID is drawn or another entry reports it.
@@ -153,7 +174,9 @@ export function declare(api: Api, item: Export, surfaces: Map<string, string>): 
   }
   const render = api.renderer(entry)
   // An unresolved type met while rendering an export is looked for in its declaration.
-  const described = render.within(declaration, () => describeExport(item.checker, render, symbol, item.name, declaration))
+  const described = render.within(declaration, () =>
+    describeExport(item.checker, render, symbol, item.name, declaration, Boolean(item.typeOnly)),
+  )
   const surface = surfaces.get(item.id)
   if (surface !== undefined && surface !== described.surface) {
     throw new Error(
@@ -173,11 +196,14 @@ export function declare(api: Api, item: Export, surfaces: Map<string, string>): 
   api.draw({exported: {...item, symbol, declaration}, description: described, entity})
 }
 
-const members = own(TYPESCRIPT_PUBLIC_API.MEMBERS, context => {
-  for (const declaration of context.analysis.declarations()) {
-    if (declaration.description.structured) drawMembers(context.analysis, declaration.entity.id)
-  }
-})
+/** The members stage (`TYPESCRIPT_PUBLIC_API.MEMBERS`): the public members of each drawn class and interface. */
+export function members(): ApiStage {
+  return own(TYPESCRIPT_PUBLIC_API.MEMBERS, context => {
+    for (const declaration of context.analysis.declarations()) {
+      if (declaration.description.structured) drawMembers(context.analysis, declaration.entity.id)
+    }
+  })
+}
 
 /** Draw the public members of a drawn class or interface: its properties and methods, constructor, indexes and calls. */
 export function drawMembers(api: Api, parent: string): void {
@@ -186,12 +212,17 @@ export function drawMembers(api: Api, parent: string): void {
   const {exported, description} = drawn
   const render = api.renderer(exported.entry)
   const nodes = new MemberNodes(api.analysis.project, exported.checker, render, (from, member, symbol) => api.member(from, member, symbol))
-  render.within(exported.declaration, () => nodes.add(parent, exported.symbol, exported.declaration, description.declared))
+  render.within(exported.declaration, () =>
+    nodes.add(parent, exported.symbol, exported.declaration, description.declared, Boolean(exported.typeOnly)),
+  )
 }
 
-/** typescript-public-api's default composition. No input changes its stages; `options` keeps the shape a composition takes. */
+/**
+ * typescript-public-api's default composition, made of its stages' factories. No option changes its stages: the options
+ * (the configurations and entry points to read) are the analysis's, and `options` keeps the shape a composition takes.
+ */
 export function defaults(_options: Options = {}): Pipeline<Api> {
-  return new Pipeline([entries, exports, declarations, members])
+  return new Pipeline([entries(), exportsStage(), declarations(), members()])
 }
 
 /** A failure of an extension's stage, which names the stage and keeps what it threw as its cause. */
@@ -309,20 +340,22 @@ export function emptyExtraction(): Extraction {
 }
 
 /**
- * Analyze and run: `compose` gets the definition's options and returns the composition, the default one unless given.
+ * Analyze and run: the definition's inputs are read once (`options`), and `compose` gets them and returns the
+ * composition, the default one unless given.
  * A grouped definition's tsconfig read alone (`context.only`) says which packages it read.
  */
 export function extract(context: ExtractorContext, compose: (options: Options) => Pipeline<Api> = defaults): Promise<Warned<Extraction>> {
   return inTurn(async () => {
+    const given = options(context.input.projection.definition)
     let analysis: Analysis
     try {
-      analysis = await analyzeNow(context)
+      analysis = await analyzeNow(context, given)
     } catch (error) {
       // A tsconfig of a group read alone that holds none of its API adds nothing to it.
       if (error instanceof AddsNothingAlone) return emptyExtraction()
       throw error
     }
-    const result = await runNow(analysis, compose(apiOptions(context)))
+    const result = await runNow(analysis, compose(given))
     if (context.only === undefined) return result
     // Read alone, it says which packages it read, so the native CLI can hold the group to one directory per name.
     const packages = analysis.project.packages.filter(foundPackage).map(({name, directory}) => ({name, directory}))

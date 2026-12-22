@@ -3,10 +3,11 @@
 //! its synthetic extraction, or its before and after, their comparison and the Engine's review of it, as `graph/v0`
 //! with the `scenarios/v0` vocabulary. The `gallery` renderer presents them, nested; nothing here runs repository code.
 //!
-//! The built-in is [`defaults`], a composition of named stages over [`Catalog`]: [`STAGE_OPTIONS`] reads the
-//! definition's inputs ([`Options`]), [`STAGE_FILES`] selects the documents to read, [`STAGE_DOCUMENTS`] reads each one
-//! in turn ([`Document`]) with its scenarios ([`Scenario`]), their extractions and comparisons ([`Content`]), and
-//! [`STAGE_ENTITIES`] draws each document and the scenarios it lists. A team's conventions are stages of its own: one
+//! The built-in is [`defaults`], a composition of named stages over [`Catalog`], each made by its factory, the
+//! definition's inputs read once into [`Options`] ([`options`]): [`STAGE_FILES`] ([`files`]) selects the documents to
+//! read, [`STAGE_DOCUMENTS`] ([`documents`]) reads each one in turn ([`Document`]) with its scenarios ([`Scenario`]),
+//! their extractions and comparisons ([`Content`]), and [`STAGE_ENTITIES`] ([`entities`]) draws each document and the
+//! scenarios it lists. A team's conventions are stages of its own: one
 //! after [`STAGE_FILES`] can leave documents out, and one after [`STAGE_DOCUMENTS`] can leave scenarios out or add to what
 //! each scenario's or document's entity shows ([`Scenario::data`], [`Document::data`]). [`main`] runs a composition as
 //! an extractor.
@@ -22,19 +23,21 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_scenario_catalog::main(defaults().after(STAGE_DOCUMENTS, [without_wip]))
+//!     projections_extractor_scenario_catalog::main(|options| defaults(options).after(STAGE_DOCUMENTS, [without_wip]))
 //! }
 //! ```
 
 mod documents;
+mod failure;
+mod options;
 mod pipeline;
 
 pub use documents::{Source, is_comparator_file, is_renderer_identifier, is_renderer_name, is_scenario_id, optional_text, read_document};
-pub use pipeline::{Catalogs, Pipeline, STAGE_DOCUMENTS, STAGE_ENTITIES, STAGE_FILES, STAGE_OPTIONS, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{Catalogs, Pipeline, STAGE_DOCUMENTS, STAGE_ENTITIES, STAGE_FILES, Stage, defaults, documents, entities, files};
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, LabelFormat, extraction, glob, globs, key, label_format, relationship};
-use regex::Regex;
+use projections_extractor_sdk::{Context, LabelFormat, extraction, key, label_format, relationship};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -112,33 +115,6 @@ pub const SCENARIO_FIELDS: &[&str] = &[
 
 /// The fields of a scenario's comparator, when it isn't only a file's path.
 pub const COMPARATOR_FIELDS: &[&str] = &["file", "options"];
-
-/// What the definition's inputs ask for: which documents to read.
-#[derive(Debug, Clone, Default)]
-pub struct Options {
-    /// `inputs.include`, else [`DEFAULT_INCLUDE`]: only matching paths are read.
-    pub include: Vec<Regex>,
-    /// `inputs.exclude`: matching paths are left out.
-    pub exclude: Vec<Regex>,
-}
-
-impl Options {
-    /// Reads `inputs`, in order `include` and `exclude`; the first that isn't valid is the error.
-    pub fn read(inputs: &Value) -> Result<Self> {
-        let mut include = globs(inputs.get("include"), "inputs.include")?;
-        if include.is_empty() {
-            include.push(glob(DEFAULT_INCLUDE)?);
-        }
-        let exclude = globs(inputs.get("exclude"), "inputs.exclude")?;
-        Ok(Options { include, exclude })
-    }
-
-    /// Whether `path` is read: it matches an include and no exclude.
-    pub fn selects(&self, path: &str) -> bool {
-        let matches = |patterns: &[Regex]| patterns.iter().any(|pattern| pattern.is_match(path));
-        matches(&self.include) && !matches(&self.exclude)
-    }
-}
 
 /// The renderer that draws a scenario: a built-in's name, or a custom bundle's.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -276,13 +252,11 @@ impl Document {
     }
 }
 
-/// What stages share: the revision they read, the options, the documents selected and read, and the entities,
-/// relationships and metadata they draw.
+/// What stages share: the revision they read, the documents selected and read, and the entities, relationships and
+/// metadata they draw.
 pub struct Catalog<'c> {
-    /// The extractor's context: the revision's files, the definition's inputs and the comparison service.
+    /// The extractor's context: the revision's files and the comparison service.
     pub cx: &'c Context,
-    /// The definition's inputs, by [`STAGE_OPTIONS`].
-    pub options: Options,
     /// The project-relative paths of the documents to read, in the revision's order, by [`STAGE_FILES`].
     pub files: Vec<String>,
     /// Each document read, in order, by [`STAGE_DOCUMENTS`].
@@ -300,7 +274,6 @@ impl<'c> Catalog<'c> {
     pub fn new(cx: &'c Context) -> Self {
         Catalog {
             cx,
-            options: Options::default(),
             files: vec![],
             documents: vec![],
             entities: vec![],
@@ -309,15 +282,9 @@ impl<'c> Catalog<'c> {
         }
     }
 
-    /// [`STAGE_OPTIONS`]: reads the definition's inputs.
-    pub fn read_options(&mut self) -> Result<()> {
-        self.options = Options::read(&self.cx.definition()["inputs"])?;
-        Ok(())
-    }
-
-    /// [`STAGE_FILES`]: the revision's files the options select, in its order.
-    pub fn select_files(&mut self) -> Result<()> {
-        self.files = self.cx.files()?.iter().filter(|path| self.options.selects(path)).cloned().collect();
+    /// [`STAGE_FILES`]: the revision's files `options` select, in its order.
+    pub fn select_files(&mut self, options: &Options) -> Result<()> {
+        self.files = self.cx.files()?.iter().filter(|path| options.selects(path)).cloned().collect();
         Ok(())
     }
 
@@ -380,8 +347,10 @@ impl<'c> Catalog<'c> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut catalog = Catalog::new(cx);
     for stage in &pipeline.0 {
@@ -390,10 +359,9 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(catalog.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`; an extension's is
+/// `main(|options| defaults(options)…)` with stages of its own.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

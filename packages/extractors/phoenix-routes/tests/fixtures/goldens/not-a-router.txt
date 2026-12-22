@@ -1,1 +1,1 @@
-lib/shop_web/router.ex defines no Phoenix router: no module in it uses Phoenix.Router (or `use MyAppWeb, :router`)
+A router file defines no Phoenix router: name the routers to read with inputs.router. First: lib/shop_web/router.ex: no module in it uses Phoenix.Router (or `use MyAppWeb, :router`)

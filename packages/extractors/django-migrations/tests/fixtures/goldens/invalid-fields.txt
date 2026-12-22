@@ -1,1 +1,1 @@
-inputs.fields.x.Y must be a Django field class, such as ForeignKey, not Money
+inputs.fields doesn't map field classes to Django's: set each to a Django field class, such as DecimalField. First: inputs.fields.x.Y must be a Django field class, such as ForeignKey, not Money

@@ -65,12 +65,7 @@ impl Field {
     pub fn hook(key: &str, on: &[&str], source: &str, spec: &Spec) -> Result<Self, Problems> {
         let at = format!("fields.{key}.value");
         let mut problems = Problems::default();
-        let known = spec
-            .kinds
-            .iter()
-            .map(|kind| format!("`{}`", kind.name))
-            .collect::<Vec<_>>()
-            .join(", ");
+        let known = known(spec);
         if on.is_empty() {
             problems.push(&at, format!("A field is drawn on at least one kind: {known}"));
         }
@@ -134,13 +129,46 @@ pub fn read(value: &Value, at: &str, spec: &Spec, problems: &mut Problems) -> Ve
         .collect()
 }
 
+/// Checks `fields` as [`read`] checks a definition's: each key a data key, given once, drawn on a nonempty list of the
+/// kinds `spec` names that don't already draw it, each listed once, and each tag a tag's name. For fields made by hand,
+/// with [`Field::tag`] or [`Field::hook`], before they're drawn; every problem is named, at each field's pointer.
+pub fn check<'f>(fields: impl IntoIterator<Item = &'f Field>, spec: &Spec) -> Result<(), Problems> {
+    let fields: Vec<&Field> = fields.into_iter().collect();
+    let mut problems = Problems::default();
+    if fields.len() > MAX_FIELDS {
+        problems.push("fields", format!("At most {MAX_FIELDS} fields"));
+        return problems.or(());
+    }
+    for (index, field) in fields.iter().enumerate() {
+        let at = &field.pointer;
+        if let Some(problem) = key_problem(&field.key) {
+            problems.push(at, problem);
+        }
+        if fields[..index].iter().any(|earlier| earlier.key == field.key) {
+            problems.push(at, format!("The field `{}` is given twice", field.key));
+        }
+        let on = pointer(at, ON);
+        if field.on.is_empty() {
+            problems.push(&on, empty_on(spec));
+        }
+        for (index, name) in field.on.iter().enumerate() {
+            if let Some(problem) = kind_problem(name, &field.key, &field.on[..index], spec) {
+                problems.push(&pointer(&on, &index.to_string()), problem);
+            }
+        }
+        if let Source::Tag(tag) = &field.source
+            && let Some(problem) = tag_problem(tag)
+        {
+            problems.push(&pointer(at, TAG), problem);
+        }
+    }
+    problems.or(())
+}
+
 fn field(key: &str, entry: &Value, at: &str, spec: &Spec, problems: &mut Problems) -> Option<Field> {
     let before = problems.0.len();
-    if !identifier(key) {
-        problems.push(
-            at,
-            format!("`{key}` isn't a data key: a letter, then letters, digits, `_`, `-` or `.`"),
-        );
+    if let Some(problem) = key_problem(key) {
+        problems.push(at, problem);
     }
     let Some(entry) = entry.as_object() else {
         problems.push(at, format!("Expected an object with `{ON}` and one of `{TAG}` or `{VALUE}`"));
@@ -188,37 +216,55 @@ fn field(key: &str, entry: &Value, at: &str, spec: &Spec, problems: &mut Problem
 /// The kinds `on` names, each one the built-in draws data on and doesn't already draw `key` on.
 fn kinds(entry: &Map<String, Value>, key: &str, at: &str, spec: &Spec, problems: &mut Problems) -> Vec<String> {
     let at = pointer(at, ON);
-    let known = spec
-        .kinds
-        .iter()
-        .map(|kind| format!("`{}`", kind.name))
-        .collect::<Vec<_>>()
-        .join(", ");
     let Some(on) = entry.get(ON).and_then(Value::as_array).filter(|on| !on.is_empty()) else {
-        problems.push(
-            &at,
-            format!("Expected a nonempty list of the kinds of item it is drawn on: {known}"),
-        );
+        problems.push(&at, empty_on(spec));
         return vec![];
     };
     let mut kinds: Vec<String> = Vec::new();
     for (index, name) in on.iter().enumerate() {
         let at = pointer(&at, &index.to_string());
         let Some(name) = name.as_str() else {
-            problems.push(&at, format!("Expected a kind: {known}"));
+            problems.push(&at, format!("Expected a kind: {}", known(spec)));
             continue;
         };
-        match spec.kind(name) {
-            None => problems.push(&at, format!("No data fields are drawn on `{name}`; the kinds are {known}")),
-            Some(kind) if kind.drawn.contains(&key) => problems.push(
-                &at,
-                format!("A {name} already has data `{key}`, which the built-in draws; name the field something else"),
-            ),
-            Some(_) if kinds.iter().any(|kind| kind == name) => problems.push(&at, format!("`{name}` is listed twice")),
-            Some(_) => kinds.push(name.to_owned()),
+        match kind_problem(name, key, &kinds, spec) {
+            Some(problem) => problems.push(&at, problem),
+            None => kinds.push(name.to_owned()),
         }
     }
     kinds
+}
+
+/// The kinds `spec` names, for messages.
+fn known(spec: &Spec) -> String {
+    spec.kinds
+        .iter()
+        .map(|kind| format!("`{}`", kind.name))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// What's wrong with a field drawn on no kinds.
+fn empty_on(spec: &Spec) -> String {
+    format!("Expected a nonempty list of the kinds of item it is drawn on: {}", known(spec))
+}
+
+/// What's wrong with a data key, if anything: it's a letter, then letters, digits, `_`, `-` or `.`.
+fn key_problem(key: &str) -> Option<String> {
+    (!identifier(key)).then(|| format!("`{key}` isn't a data key: a letter, then letters, digits, `_`, `-` or `.`"))
+}
+
+/// What's wrong with drawing the field `key` on the kind `name` after the kinds `listed`, if anything: the kind is one
+/// `spec` names, doesn't already draw `key` and isn't listed twice.
+fn kind_problem(name: &str, key: &str, listed: &[String], spec: &Spec) -> Option<String> {
+    match spec.kind(name) {
+        None => Some(format!("No data fields are drawn on `{name}`; the kinds are {}", known(spec))),
+        Some(kind) if kind.drawn.contains(&key) => Some(format!(
+            "A {name} already has data `{key}`, which the built-in draws; name the field something else"
+        )),
+        Some(_) if listed.iter().any(|kind| kind == name) => Some(format!("`{name}` is listed twice")),
+        Some(_) => None,
+    }
 }
 
 /// A tag's name: written without its `@`.
@@ -227,15 +273,22 @@ fn tag_name(tag: &Value, at: &str, problems: &mut Problems) -> Option<String> {
         problems.push(at, "Expected a tag's name, such as `pii` for `@pii`");
         return None;
     };
+    match tag_problem(name) {
+        Some(problem) => {
+            problems.push(at, problem);
+            None
+        }
+        None => Some(name.to_owned()),
+    }
+}
+
+/// What's wrong with a tag's name, if anything: it's written without its `@`, and is a letter, then letters, digits,
+/// `_`, `-` or `.`.
+fn tag_problem(name: &str) -> Option<String> {
     if let Some(bare) = name.strip_prefix('@') {
-        problems.push(at, format!("Write the tag without its `@`: `{bare}`"));
-        return None;
+        return Some(format!("Write the tag without its `@`: `{bare}`"));
     }
-    if !identifier(name) {
-        problems.push(at, format!("`{name}` isn't a tag: a letter, then letters, digits, `_`, `-` or `.`"));
-        return None;
-    }
-    Some(name.to_owned())
+    (!identifier(name)).then(|| format!("`{name}` isn't a tag: a letter, then letters, digits, `_`, `-` or `.`"))
 }
 
 #[cfg(test)]
@@ -306,5 +359,35 @@ mod tests {
         assert!(problems.is_empty(), "{problems}");
         read(&hook(MAX_HOOK_LENGTH + 1), "/fields", &spec(&environment), &mut problems);
         assert!(problems.0[0].message.contains("characters"), "{problems}");
+    }
+
+    #[test]
+    fn check_rejects_fields_made_by_hand_as_read_rejects_the_definition_s() {
+        let environment = Environment::new();
+        let spec = spec(&environment);
+        for (field, written) in [
+            (
+                Field::tag("type", &["column"], "type"),
+                json!({"type": {"on": ["column"], "tag": "type"}}),
+            ),
+            (Field::tag("x", &["colum"], "x"), json!({"x": {"on": ["colum"], "tag": "x"}})),
+            (Field::tag("x", &[], "x"), json!({"x": {"on": [], "tag": "x"}})),
+            (
+                Field::tag("x", &["table", "table"], "x"),
+                json!({"x": {"on": ["table", "table"], "tag": "x"}}),
+            ),
+            (Field::tag("x", &["table"], "@x"), json!({"x": {"on": ["table"], "tag": "@x"}})),
+            (Field::tag("x", &["table"], "1x"), json!({"x": {"on": ["table"], "tag": "1x"}})),
+            (Field::tag("1x", &["table"], "x"), json!({"1x": {"on": ["table"], "tag": "x"}})),
+        ] {
+            let mut read_problems = Problems::default();
+            read(&written, "/fields", &spec, &mut read_problems);
+            let checked = check([&field], &spec).expect_err(&written.to_string());
+            let messages = |problems: &Problems| problems.0.iter().map(|problem| problem.message.clone()).collect::<Vec<_>>();
+            assert_eq!(messages(&checked), messages(&read_problems), "{written}");
+        }
+        let fields = [Field::tag("x", &["table"], "x"), Field::tag("x", &["column"], "y")];
+        assert!(check(&fields, &spec).unwrap_err().0[0].message.contains("given twice"));
+        assert!(check(&fields[..1], &spec).is_ok());
     }
 }

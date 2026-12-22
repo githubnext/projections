@@ -253,7 +253,8 @@ export function cachedChecks(
   return async (rules, options) => {
     const signal = options?.signal
     if (signal?.aborted) throw cancelled(signal)
-    const key = await sha256(rules)
+    const key = await abortable(sha256(rules), signal)
+    if (signal?.aborted) throw cancelled(signal)
     const cached = cache.get(key)
     if (cached && (!signal || succeeded.has(cached))) {
       remember(key, cached)

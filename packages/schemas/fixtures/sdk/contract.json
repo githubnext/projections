@@ -522,7 +522,7 @@
       "concept": "A generated value's basis",
       "cells": {
         "typescript": ["basis()"],
-        "python": {"gap":"not yet: the module has no generated-value helpers"},
+        "python": ["basis()"],
         "rust": ["Basis"],
         "go": ["NewBasis"],
         "dotnet": ["Basis.Of()"]
@@ -532,7 +532,7 @@
       "concept": "Its digest",
       "cells": {
         "typescript": ["basisDigest()"],
-        "python": {"gap":"not yet"},
+        "python": ["basis_digest()"],
         "rust": ["basis_digest"],
         "go": ["BasisDigest"],
         "dotnet": ["Basis.Digest()"]
@@ -542,7 +542,7 @@
       "concept": "The generation store",
       "cells": {
         "typescript": ["generations()"],
-        "python": {"gap":"not yet"},
+        "python": ["generations()"],
         "rust": ["Context::generations"],
         "go": ["LoadGenerations"],
         "dotnet": ["Generations.Read()"]
@@ -552,7 +552,7 @@
       "concept": "Reuse or generate a value",
       "cells": {
         "typescript": ["Generations.generate"],
-        "python": {"gap":"not yet"},
+        "python": ["Generations.generate"],
         "rust": ["Generations::generate"],
         "go": ["Generate"],
         "dotnet": ["Generations.Generate()"]
@@ -568,16 +568,12 @@
         "dotnet": ["CanonicalJson.Write()"]
       }
     },
-    {
-      "concept": "The basis limits",
-      "constants": ["maxBasisParts","maxBasisPartBytes"],
-      "gaps": {"python":"not yet"}
-    },
+    {"concept":"The basis limits","constants":["maxBasisParts","maxBasisPartBytes"]},
     {
       "concept": "Compose a pipeline of stages",
       "cells": {
         "typescript": ["Pipeline"],
-        "python": {"gap":"not yet"},
+        "python": ["Pipeline"],
         "rust": ["pipeline::Pipeline"],
         "go": ["pipeline.Pipeline"],
         "dotnet": ["Pipeline"]
@@ -587,7 +583,7 @@
       "concept": "Check an extension preserves the built-in's items",
       "cells": {
         "typescript": ["compose()"],
-        "python": {"gap":"not yet"},
+        "python": ["compose()"],
         "rust": ["testing::compose"],
         "go": ["pipeline.Preserve"],
         "dotnet": ["Preservation.Compose()"]

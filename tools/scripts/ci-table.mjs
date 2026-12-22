@@ -11,6 +11,7 @@ import {fileURLToPath} from 'node:url'
 import {repoFacts} from '../cli/src/lib/ci-facts.ts'
 import {ciPlan, executions} from '../cli/src/lib/ci-plan.ts'
 import {loadCiRules} from '../cli/src/lib/ci-rules.ts'
+import {readText} from '../cli/src/lib/repo.ts'
 import {formatMarkdown} from './reference-docs/shared.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -18,6 +19,8 @@ const output = 'docs/maintainers/ci-plan.md'
 const facts = repoFacts(root)
 const rules = loadCiRules(root)
 const {cases} = JSON.parse(readFileSync(join(root, 'tools/cli/test/ci-plan.cases.json'), 'utf8'))
+// As the cases' tests plan them: the working tree's files, which `contains` reads, and no earlier version.
+const contents = {before: () => undefined, after: path => readText(root, path)}
 
 const short = suite => suite.replace(/^packages\//u, '').replace(/^tools\//u, '')
 const counted = (name, count) => (count > 1 ? `${name} ×${count}` : name)
@@ -41,18 +44,21 @@ function runs(plan) {
   })
   const macos = checks.filter(check => check.job === 'browser-macos').length
   const narrowed = plan.renderers.length ? `; the harness for ${plan.renderers.join(', ')} only` : ''
+  const chromium = plan.platforms.length ? '' : ' in Chromium'
   return [
     jobs.map(job => `\`${job}\``).join(', ') || 'nothing',
-    ...(suites.length ? [`browser: ${suites.join(', ')}${macos ? `, ${macos} on macOS` : ''}${narrowed}`] : []),
+    ...(suites.length ? [`browser${chromium}: ${suites.join(', ')}${macos ? `, ${macos} on macOS` : ''}${narrowed}`] : []),
   ].join('; ')
 }
 
 const rows = cases.map(item => {
   const paths = item.each ? item.files.slice(0, 1) : item.files
-  const plan = ciPlan(facts, rules, {paths, event: item.events?.[0] ?? 'pull_request', labels: item.labels ?? []})
+  const event = item.events?.[0] ?? 'pull_request'
+  const plan = ciPlan(facts, rules, {paths, event, labels: item.labels ?? [], draft: item.draft ?? false, contents})
   const example = [
     paths.length ? paths.map(path => `\`${path}\``).join(', ') : 'no files',
     ...(item.events ? [`(${item.events[0]})`] : []),
+    ...(item.draft ? ['(a draft)'] : []),
     ...(item.labels ? [`(labels ${item.labels.join(', ')})`] : []),
   ].join(' ')
   return `| ${item.name} | ${example}${item.each && item.files.length > 1 ? ', and each of the others' : ''} | ${runs(plan)} |`
@@ -63,10 +69,11 @@ const text = [
   '',
   '# What CI runs for what',
   '',
-  "Each case of the CI planner's table (`tools/cli/test/ci-plan.cases.json`), with what a pull request of that change runs.",
-  'A case of several files planned one at a time shows its first. [What CI runs](../../CONTRIBUTING.md#what-ci-runs) explains',
-  'the rules, and `npm run tools -- ci explain <files>` explains any change. Every pull request also runs `changes`,',
-  '`dollarlint`, `release-fragments`, `dependency-review` and `ci-ok`.',
+  "Each case of the CI planner's table (`tools/cli/test/ci-plan.cases.json`), with what a pull request of that change runs",
+  '(or the event or draft it names). A case of several files planned one at a time shows its first.',
+  '[How the CI planner decides](ci-rules.md) explains the rules, and `npm run tools -- ci explain <files>` explains',
+  'any change. Every pull request also runs `changes`, `dollarlint`, `release-fragments`, `dependency-review` and `ci-ok`.',
+  "Without macOS, Windows and WebKit (the rules' `platforms`), the browser suites run in Chromium alone.",
   '',
   '## Pull requests',
   '',

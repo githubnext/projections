@@ -67,7 +67,9 @@ internal static class DotnetOutput
     /// never its message (<see cref="HelperFailed(string)" />), with the first line of its summary as the first error,
     /// once what it said, its summary first and without credentials, is written to <paramref name="diagnostics" /> for the
     /// run's log; when that leaves lines out, all it said goes there first, so the whole error is where it says.
-    /// <paramref name="error" />, without credentials, when the helper wrote no summary.
+    /// When the helper wrote no summary, the requirement <paramref name="error" /> says this machine doesn't meet
+    /// (<see cref="Dotnet.Reported" />), else that the helper failed, its first error <paramref name="error" />'s message
+    /// without credentials.
     /// </summary>
     internal static Exception HelperFailure(Exception error, TextWriter diagnostics)
     {
@@ -77,7 +79,10 @@ internal static class DotnetOutput
             : null;
         if (first is null)
         {
-            return Redacted(error);
+            var redacted = Redacted(error);
+            return Chains.Requirement(redacted) is not null
+                ? Dotnet.Reported(redacted)
+                : Extractor.Extractor.Fail(HelperStopped, redacted.Message);
         }
 
         if (Chains.Failure(error) is { } helper && Summarized(StderrOf(helper)) is { Omitted: > 0 })
@@ -88,6 +93,9 @@ internal static class DotnetOutput
         DotnetHelper.Diagnose(diagnostics, Redacted(HelperSummaryFirst(error)).Message);
         return Extractor.Extractor.Fail(HelperFailed(first), new Diagnostic { Message = first });
     }
+
+    /// <summary>The summary of a helper that failed without writing the summary of an exception.</summary>
+    internal const string HelperStopped = "The .NET helper failed before it could say why: the run's log says how";
 
     /// <summary>
     /// What a helper that failed with an exception whose summary's first line is <paramref name="first" /> reports: the

@@ -18,6 +18,7 @@ The engine checks every typed field, and reports a violation at its path. Other 
 
 | Kind | Field | Type | Required | Description |
 |---|---|---|---|---|
+| `table`, `view`, `enum` | `data.namespace` | string or null |  | The database namespace the item is in: its schema, such as PostgreSQL's `billing`, or what the database calls it (a catalog-qualified `sales.billing`, a MySQL database). Null or absent when the item is in the default one, or it's unknown. |
 | `column` | `data.type` | [`text`](extraction.md#text) | Yes | The column's type as the framework or source declares it, such as Prisma's `String` or Django's `CharField`. |
 | `column` | `data.databaseType` | string or null |  | The column's native database type with its arguments, such as `varchar(200)`; null or absent when unknown. |
 | `column` | `data.nullable` | boolean |  | Whether the column accepts null. |

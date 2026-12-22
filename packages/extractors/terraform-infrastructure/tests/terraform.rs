@@ -10,6 +10,7 @@
 //! renderer's Terraform scenario.
 
 use projections_extractor_sdk::testing::{self, Process, golden};
+use projections_extractor_sdk::{Failed, Summaries};
 use projections_extractor_terraform_infrastructure::collect;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -225,7 +226,11 @@ fn plans_and_tools_are_not_run_without_trust() {
     ] {
         let definition = json!({"id":"infrastructure","extractor":"terraform-infrastructure","inputs":inputs});
         let error = collect(&Process::new(&root).context(&root, Value::clone(&definition)).with_files(vec![])).unwrap_err();
-        assert!(format!("{error:#}").contains("--trust"), "{error:#}");
+        let failed = Failed::summarized(&error, Summaries::Sdk);
+        assert_eq!(
+            failed.summary,
+            "Running Terraform needs trust: review the projection, then pass --trust"
+        );
     }
     let definition = json!({"id":"infrastructure","extractor":"terraform-infrastructure","inputs":{"planJsonPath":"aws/base.plan.json"}});
     assert!(!projections_extractor_terraform_infrastructure::requires_trust(

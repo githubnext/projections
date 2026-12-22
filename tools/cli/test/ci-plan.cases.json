@@ -21,7 +21,8 @@
           "renderer-coverage": false,
           "mutants-diff": false,
           "advisories": false,
-          "actions-lock": false
+          "actions-lock": false,
+          "quick": false
         },
         "browser": [],
         "macos": []
@@ -32,7 +33,10 @@
       "files": ["packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/Say.cs"],
       "expect": {
         "docsOnly": false,
-        "jobs": {"dotnet": true, "verus": false},
+        "jobs": {
+          "dotnet": true,
+          "verus": false
+        },
         "changedInclude": ["packages/extractors/sdk-dotnet"]
       }
     },
@@ -62,7 +66,7 @@
       }
     },
     {
-      "name": "One renderer's change runs that renderer's harness tests, the suites that bundle every renderer and the package check, on Linux",
+      "name": "One renderer's change runs that renderer's harness tests, the suites that bundle every renderer and the package check, on Linux in Chromium",
       "files": ["packages/renderers/database/src/styles.css"],
       "expect": {
         "renderers": ["database"],
@@ -76,22 +80,17 @@
           "package": true
         },
         "browser": [
-          "packages/host/core, 1/3",
-          "packages/host/core, 2/3",
-          "packages/host/core, 3/3",
-          "tools/storybook, 1/3",
-          "tools/storybook, 2/3",
-          "tools/storybook, 3/3",
+          "packages/host/core, 1/2",
+          "packages/host/core, 2/2",
+          "tools/storybook, 1/2",
+          "tools/storybook, 2/2",
           "packages/renderers/harness, chromium-desktop (database)",
-          "packages/renderers/harness, webkit-desktop (database)",
           "packages/renderers/harness, chromium-mobile (database)",
-          "packages/renderers/harness, webkit-mobile (database)",
           "packages/renderers/harness, performance (database)",
-          "packages/host/inspector, 1/2",
-          "packages/host/inspector, 2/2",
+          "packages/host/inspector",
           "rest"
         ],
-        "macos": ["packages/renderers/harness, webkit-desktop (database)"]
+        "macos": []
       }
     },
     {
@@ -100,7 +99,7 @@
       "expect": {
         "renderers": ["graph"],
         "suitesInclude": ["packages/renderers/harness"],
-        "harnessJobs": 22
+        "harnessJobs": 12
       }
     },
     {
@@ -109,7 +108,7 @@
       "expect": {
         "renderers": ["runtime-policy"],
         "suitesInclude": ["packages/renderers/harness"],
-        "harnessJobs": 4
+        "harnessJobs": 2
       }
     },
     {
@@ -118,31 +117,37 @@
       "expect": {
         "renderers": [],
         "suitesInclude": ["packages/renderers/harness"],
-        "harnessJobs": 22
+        "harnessJobs": 12
       }
     },
     {
-      "name": "An Engine change runs the Rust, Windows, Verus, coverage and mutation jobs and every browser suite",
+      "name": "An Engine change runs the Rust, Verus, coverage and mutation jobs and every browser suite, on Linux in Chromium",
       "files": ["packages/engine/src/lib.rs"],
       "expect": {
         "full": false,
         "jobs": {
-          "public-product": [
-            "ubuntu-latest, checks",
-            "ubuntu-latest, Node",
-            "ubuntu-latest, Rust",
-            "macos-latest, Rust 1/2",
-            "macos-latest, Rust 2/2",
-            "macos-latest, Node"
-          ],
-          "windows": true,
-          "windows-node": true,
+          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"],
+          "windows": false,
+          "windows-node": false,
+          "windows-integration": [],
           "verus": true,
           "coverage": true,
           "mutants-diff": true,
-          "release-config": false
+          "release-config": false,
+          "quick": false
         },
-        "allBrowserJobs": true
+        "platforms": false,
+        "harnessJobs": 12,
+        "suitesInclude": [
+          "packages/host/core",
+          "tools/storybook",
+          "packages/renderers/harness",
+          "packages/host/inspector",
+          "packages/cli",
+          "examples/renderers/minimal",
+          "packages/engine/js"
+        ],
+        "macos": []
       }
     },
     {
@@ -150,27 +155,28 @@
       "files": ["packages/extractors/django-schema/src/lib.rs"],
       "expect": {
         "jobs": {
-          "windows": true,
+          "windows": false,
           "advisories": false,
           "mutants-diff": false,
           "verus": false,
           "coverage": false
         },
-        "browser": ["packages/host/inspector, 1/2", "packages/host/inspector, 2/2", "rest"],
+        "browser": ["packages/host/inspector", "rest"],
         "suitesInclude": ["packages/cli", "examples/renderers/minimal"],
         "suitesExclude": ["packages/renderers/harness"]
       }
     },
     {
-      "name": "CI, toolchain, lockfile, tooling and rules changes, and unrecognised files, run every job",
+      "name": "CI itself (the planner and the scripts browser jobs run included), toolchain, lockfile and rules changes, and unrecognised files, run every job on every platform",
       "each": true,
       "files": [
         ".github/workflows/ci.yml",
         ".github/actions/browser/action.yml",
         ".github/ci-rules.json",
         "Cargo.lock",
-        "tools/cli/src/cli.ts",
-        "tools/cli/README.md",
+        "tools/cli/src/lib/ci-plan.ts",
+        "tools/scripts/ci-plan.mjs",
+        "tools/scripts/workspaces.mjs",
         "brand/x.svg"
       ],
       "expect": {
@@ -182,7 +188,8 @@
           "release-config": true,
           "mutants-diff": true,
           "docs": true
-        }
+        },
+        "platforms": true
       }
     },
     {
@@ -213,15 +220,245 @@
       }
     },
     {
-      "name": "Pushes, the nightly run and manual runs run everything",
+      "name": "The nightly run and manual runs run everything, on every platform",
       "files": [],
-      "events": ["push", "schedule", "workflow_dispatch"],
+      "events": ["schedule", "workflow_dispatch"],
       "expect": {
         "full": true,
         "allBrowserJobs": true,
         "jobs": {
           "actions-lock": true
+        },
+        "platforms": true
+      }
+    },
+    {
+      "name": "A push to main runs the Linux smoke set: the checks and suites, and the CLI's browser suites in Chromium",
+      "files": ["packages/renderers/kit/src/index.ts"],
+      "events": ["push"],
+      "expect": {
+        "full": false,
+        "mode": "smoke",
+        "platforms": false,
+        "jobs": {
+          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"],
+          "windows": false,
+          "windows-node": false,
+          "package": false,
+          "renderer-coverage": false,
+          "advisories": true,
+          "actions-lock": true,
+          "quick": false
+        },
+        "browser": ["rest"],
+        "macos": [],
+        "suitesInclude": ["packages/cli", "examples/renderers/minimal"],
+        "suitesExclude": ["packages/renderers/harness"]
+      }
+    },
+    {
+      "name": "A push of a CI change runs the smoke set: its pull request ran everything",
+      "files": [".github/workflows/ci.yml"],
+      "events": ["push"],
+      "expect": {
+        "full": false,
+        "mode": "smoke",
+        "jobs": {
+          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"]
         }
+      }
+    },
+    {
+      "name": "A push of documentation alone runs the docs job",
+      "files": ["README.md"],
+      "events": ["push"],
+      "expect": {
+        "full": false,
+        "mode": "change",
+        "jobs": {
+          "docs": true,
+          "public-product": []
+        },
+        "browser": []
+      }
+    },
+    {
+      "name": "The push of a release's version bump runs everything: the release commit's own full run",
+      "files": ["Cargo.toml", "CHANGELOG.md"],
+      "events": ["push"],
+      "expect": {
+        "full": true,
+        "platforms": true,
+        "allBrowserJobs": true
+      }
+    },
+    {
+      "name": "A draft runs its cheap checks alone",
+      "files": ["packages/engine/src/lib.rs"],
+      "draft": true,
+      "expect": {
+        "mode": "draft",
+        "full": false,
+        "platforms": false,
+        "jobs": {
+          "quick": true,
+          "docs": false,
+          "public-product": [],
+          "verus": false,
+          "windows": false,
+          "mutants-diff": false,
+          "actions-lock": false
+        },
+        "browser": [],
+        "macos": []
+      }
+    },
+    {
+      "name": "A draft that changes CI runs its cheap checks and the workflow lockfile, not everything",
+      "files": [".github/workflows/ci.yml"],
+      "draft": true,
+      "expect": {
+        "mode": "draft",
+        "full": false,
+        "jobs": {
+          "quick": true,
+          "actions-lock": true,
+          "public-product": []
+        },
+        "browser": []
+      }
+    },
+    {
+      "name": "A draft of documentation alone runs the docs job",
+      "files": ["README.md"],
+      "draft": true,
+      "expect": {
+        "mode": "draft",
+        "jobs": {
+          "docs": true,
+          "quick": false
+        }
+      }
+    },
+    {
+      "name": "A draft with the ci:full label runs everything",
+      "files": ["README.md"],
+      "draft": true,
+      "labels": ["ci:full"],
+      "expect": {
+        "mode": "change",
+        "full": true,
+        "platforms": true,
+        "allBrowserJobs": true,
+        "jobs": {
+          "quick": false
+        }
+      }
+    },
+    {
+      "name": "Platform-dependent code runs macOS, Windows and WebKit: the CLI's OS layer, packaging and what windows-integration tests",
+      "each": true,
+      "files": [
+        "packages/cli/src/supervision.rs",
+        "packages/extractors/sdk/src/process.rs",
+        "packages/cli/scripts/build.mjs",
+        "compare/action.yml",
+        "packages/integrations/vscode/src/agent-tools.ts"
+      ],
+      "expect": {
+        "full": false,
+        "platforms": true,
+        "jobs": {
+          "windows-node": true,
+          "windows-integration": ["browser", "VS Code"]
+        }
+      }
+    },
+    {
+      "name": "A changed code file with OS-conditional code runs the platforms",
+      "each": true,
+      "files": ["packages/cli/src/footprint.rs", "packages/cli/test/binary.mjs"],
+      "expect": {
+        "full": false,
+        "platforms": true,
+        "jobs": {
+          "windows-node": true
+        }
+      }
+    },
+    {
+      "name": "Code without OS-conditional code runs neither macOS, Windows nor WebKit",
+      "each": true,
+      "files": ["packages/cli/src/main.rs", "packages/cli/src/doctor.rs", "packages/engine/src/lib.rs"],
+      "expect": {
+        "platforms": false,
+        "jobs": {
+          "windows": false,
+          "windows-node": false,
+          "windows-integration": []
+        },
+        "macos": []
+      }
+    },
+    {
+      "name": "The ci:platforms label runs macOS, Windows and WebKit for what the change reaches",
+      "files": ["packages/renderers/kit/src/index.ts"],
+      "labels": ["ci:platforms"],
+      "expect": {
+        "full": false,
+        "platforms": true,
+        "harnessJobs": 22,
+        "macos": [
+          "packages/renderers/harness, webkit-desktop, 1/7",
+          "packages/renderers/harness, webkit-desktop, 2/7",
+          "packages/renderers/harness, webkit-desktop, 3/7",
+          "packages/renderers/harness, webkit-desktop, 4/7",
+          "packages/renderers/harness, webkit-desktop, 5/7",
+          "packages/renderers/harness, webkit-desktop, 6/7",
+          "packages/renderers/harness, webkit-desktop, 7/7"
+        ]
+      }
+    },
+    {
+      "name": "The repository's other tooling and the data its checks read run the Linux checks alone",
+      "each": true,
+      "files": [
+        "tools/scripts/sdk-conformance.mjs",
+        "tools/sdkgen/contract.mjs",
+        ".sdks/python.yaml",
+        ".built-ins/stages-pending.json",
+        ".dollarlint.toml",
+        "packages/comparators/api-compatibility/snapshots/new.json"
+      ],
+      "expect": {
+        "classes": ["code"],
+        "full": false,
+        "jobs": {
+          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"],
+          "windows": false,
+          "package": false
+        },
+        "browser": []
+      }
+    },
+    {
+      "name": "The repository's own tool is its workspace's change, not everything",
+      "files": ["tools/cli/src/cli.ts"],
+      "expect": {
+        "full": false,
+        "changedInclude": ["tools/cli"],
+        "jobs": {
+          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"]
+        }
+      }
+    },
+    {
+      "name": "The embedding example runs the CLI's browser suite, whose spec loads it",
+      "files": ["examples/embedding/embedder.html"],
+      "expect": {
+        "full": false,
+        "suitesInclude": ["packages/cli"],
+        "browser": ["rest"]
       }
     },
     {
@@ -232,7 +469,7 @@
         "changedInclude": ["packages/engine"],
         "jobs": {
           "coverage": true,
-          "windows": true
+          "windows": false
         }
       }
     },
@@ -254,7 +491,7 @@
       "expect": {
         "docsOnly": false,
         "jobs": {
-          "windows": true,
+          "windows": false,
           "package": true
         }
       }
@@ -339,13 +576,14 @@
       "files": ["packages/cli/templates/SKILL.md"],
       "expect": {
         "jobs": {
-          "windows": true
+          "package": true,
+          "windows": false
         },
         "changedInclude": ["packages/cli"]
       }
     },
     {
-      "name": "macOS runs for Rust, the GitHub Action and the CLI's packaging scripts",
+      "name": "With the platforms, macOS runs for Rust, the GitHub Action and the CLI's packaging scripts",
       "each": true,
       "files": [
         "packages/engine/src/lib.rs",
@@ -356,10 +594,11 @@
       ],
       "expect": {
         "productIncludes": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, Node"]
-      }
+      },
+      "labels": ["ci:platforms"]
     },
     {
-      "name": "macOS doesn't run for other code, though Windows does",
+      "name": "With the platforms, macOS doesn't run for other code, though Windows does",
       "each": true,
       "files": [
         "packages/sdk/src/extractor.ts",
@@ -371,7 +610,8 @@
           "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"],
           "windows-node": true
         }
-      }
+      },
+      "labels": ["ci:platforms"]
     },
     {
       "name": "A CLI change runs the Inspector, which explores through it, but not the renderer harness",
@@ -397,7 +637,7 @@
       "files": ["packages/renderers/sdk/src/protocol.ts", "packages/schemas/src/domains.ts", "packages/engine/js/src/index.ts"],
       "expect": {
         "renderers": [],
-        "harnessJobs": 22
+        "harnessJobs": 12
       }
     },
     {
@@ -452,7 +692,7 @@
         "classes": ["code"],
         "changedInclude": ["packages/cli"],
         "jobs": {
-          "windows": true,
+          "windows": false,
           "package": true
         },
         "suitesInclude": ["packages/host/inspector"]

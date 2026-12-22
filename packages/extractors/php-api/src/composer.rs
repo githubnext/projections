@@ -8,8 +8,8 @@ use serde_json::Value;
 
 /// The parts of `composer.json` this extractor reads.
 pub fn manifest(text: &str) -> Result<Value> {
-    let value: Value = serde_json::from_str(projections_extractor_sdk::without_bom(text)).context("composer.json is not valid JSON")?;
-    anyhow::ensure!(value.is_object(), "composer.json is not a JSON object");
+    let value: Value = serde_json::from_str(projections_extractor_sdk::without_bom(text)).context("not valid JSON")?;
+    anyhow::ensure!(value.is_object(), "not a JSON object");
     Ok(value)
 }
 

@@ -2646,6 +2646,575 @@ test('contract facts record checker-resolved types for API compatibility', async
   assert.equal(contract('Queue').declaration, 'class')
   assert.equal(contract('VERSION').declaration, 'variable')
 })
+test('merged interface and const exports preserve both instance type members and value members', async t => {
+  const before = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': [
+          'export interface Companion { readonly id: string }',
+          'export const Companion = { create(id: string): Companion { return { id }; }, tag: "v1" as const };',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const after = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': ['export interface Companion { readonly id: string }', 'export const Companion = { tag: "v1" as const };'].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const companion = before.entities.find(node => node.label === 'Companion')
+  assert.equal(companion?.kind, 'export')
+  assert.equal(stringData(companion, 'signature'), 'interface Companion')
+  assert.equal(
+    stringData(
+      before.entities.find(node => node.id.endsWith(':Companion:instance:id')),
+      'signature',
+    ),
+    'readonly id: string',
+  )
+  assert.equal(
+    stringData(
+      before.entities.find(node => node.id.endsWith(':Companion:static:create')),
+      'signature',
+    ),
+    'static create(id: string): Companion',
+  )
+  assert.equal(
+    stringData(
+      before.entities.find(node => node.id.endsWith(':Companion:static:tag')),
+      'signature',
+    ),
+    'static tag: "v1"',
+  )
+  const comparison = await compareExtractions(before, after)
+  assert.equal(comparison.changed, true)
+  const removed = comparison.changes
+    .filter(change => change.collection === 'entities' && change.status === 'removed')
+    .flatMap(change => change.before)
+  assert.ok(removed.some(entityId => entityId.endsWith(':Companion:static:create')))
+  assert.ok(after.entities.some(node => node.id.endsWith(':Companion:instance:id')))
+})
+test('merged function and namespace exports preserve both callable signatures and namespace value members', async t => {
+  const before = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': [
+          'export function run(input: string): string { return input; }',
+          'export namespace run {',
+          '  export const version = 1;',
+          '  export function reset(): void {}',
+          '}',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const after = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': [
+          'export function run(input: string): string { return input; }',
+          'export namespace run {',
+          '  export function reset(): void {}',
+          '}',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const fn = before.entities.find(node => node.label === 'run')
+  assert.equal(fn?.kind, 'export')
+  assert.equal(stringData(fn, 'signature'), 'run(input: string): string')
+  assert.equal(
+    stringData(
+      before.entities.find(node => node.id.endsWith(':run:static:version')),
+      'signature',
+    ),
+    'static readonly version: 1',
+  )
+  assert.equal(
+    stringData(
+      before.entities.find(node => node.id.endsWith(':run:static:reset')),
+      'signature',
+    ),
+    'static reset: () => void',
+  )
+  // The function's own call signature stays on `run` itself, not duplicated as a child `call` member.
+  assert.ok(!before.entities.some(node => node.id.endsWith(':run:call')))
+  const comparison = await compareExtractions(before, after)
+  assert.equal(comparison.changed, true)
+  const removed = comparison.changes
+    .filter(change => change.collection === 'entities' && change.status === 'removed')
+    .flatMap(change => change.before)
+  assert.ok(removed.some(entityId => entityId.endsWith(':run:static:version')))
+  assert.ok(after.entities.some(node => node.id.endsWith(':run:static:reset')))
+})
+test('callable const values with properties do not synthesize static namespace members', async t => {
+  const state = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': [
+          'export interface Context<T> {',
+          '  (props: { value: T }): string;',
+          '  readonly $$typeof: symbol;',
+          '  Provider: { (props: { value: T }): string };',
+          '  Consumer: { (props: { children: (value: T) => string }): string };',
+          '  displayName?: string;',
+          '}',
+          'export declare const ThemeContext: Context<"light" | "dark">;',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const contextExport = state.entities.find(node => node.label === 'ThemeContext')
+  assert.equal(contextExport?.kind, 'export')
+  assert.equal(stringData(contextExport, 'signature'), 'ThemeContext(props: { value: "dark" | "light" }): string')
+  assert.deepEqual(
+    state.entities.filter(node => node.kind === 'member' && node.id.includes(':ThemeContext:')),
+    [],
+  )
+})
+test('callable companion objects with a call property do not collide on member IDs', async t => {
+  const extraction = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': [
+          'export interface Companion { readonly id: string }',
+          'export const Companion: { (): Companion; call: string } = Object.assign(() => ({ id: "1" }), { call: "ok" });',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const ids = extraction.entities.map(node => node.id)
+  assert.equal(new Set(ids).size, ids.length)
+  assert.equal(
+    stringData(
+      extraction.entities.find(node => node.id.endsWith(':Companion:static:call')),
+      'signature',
+    ),
+    'static call: string',
+  )
+  assert.equal(
+    stringData(
+      extraction.entities.find(node => node.id.endsWith(':Companion:static-call')),
+      'signature',
+    ),
+    'static (): Companion',
+  )
+})
+test('primitive and non-object companions record value types instead of prototype members', async t => {
+  const before = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': [
+          'export interface Companion { readonly id: string }',
+          'export const Companion = 1;',
+          'export interface Tagged { readonly name: string }',
+          'export const Tagged = "v1";',
+          'export interface Items { readonly count: number }',
+          'export const Items = [1, 2];',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const after = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': [
+          'export interface Companion { readonly id: string }',
+          'export const Companion = 2;',
+          'export interface Tagged { readonly name: string }',
+          'export const Tagged = "v2";',
+          'export interface Items { readonly count: number }',
+          'export const Items = [1, 2];',
+        ].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const companionMembers = before.entities.filter(node => node.kind === 'member' && node.id.includes(':Companion:'))
+  assert.ok(!companionMembers.some(node => node.label === 'toFixed' || node.label === 'valueOf'))
+  const companionValue = before.entities.find(node => node.id.endsWith(':Companion:value'))
+  assert.equal(stringData(companionValue, 'signature'), 'static value: 1')
+  const itemsMembers = before.entities.filter(node => node.kind === 'member' && node.id.includes(':Items:'))
+  assert.ok(!itemsMembers.some(node => node.label === 'push' || node.label === 'map'))
+  assert.equal(
+    stringData(
+      before.entities.find(node => node.id.endsWith(':Items:value')),
+      'signature',
+    ),
+    'static value: Array<number>',
+  )
+  const comparison = await compareExtractions(before, after)
+  assert.equal(comparison.changed, true)
+  const modified = comparison.changes
+    .filter(change => change.collection === 'entities' && change.status === 'modified')
+    .flatMap(change => change.after)
+  assert.ok(modified.some(entityId => entityId.endsWith(':Companion:value')))
+  assert.ok(modified.some(entityId => entityId.endsWith(':Tagged:value')))
+})
+test('merged function namespace members distinguish let from const when explicitly annotated', async t => {
+  const before = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': ['export function run(): void {}', 'export namespace run {', '  export let version: number = 1;', '}'].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const after = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'index.ts': ['export function run(): void {}', 'export namespace run {', '  export const version: number = 1;', '}'].join('\n'),
+      },
+      'typescript-public-api',
+    ),
+  )
+  const letMember = before.entities.find(node => node.id.endsWith(':run:static:version'))
+  const constMember = after.entities.find(node => node.id.endsWith(':run:static:version'))
+  assert.equal(stringData(letMember, 'signature'), 'static version: number')
+  assert.equal(stringData(constMember, 'signature'), 'static readonly version: number')
+  const letContract = letMember?.data?.contract
+  const constContract = constMember?.data?.contract
+  assert.equal(typeof letContract === 'object' && letContract !== null && 'readonly' in letContract, false)
+  assert.equal(typeof constContract === 'object' && constContract !== null && Reflect.get(constContract, 'readonly'), true)
+  const comparison = await compareExtractions(before, after)
+  assert.equal(comparison.changed, true)
+})
+test('type-only class re-exports omit runtime construction and static members while keeping instance shape', async t => {
+  const widget = [
+    'export interface WidgetOptions { label: string }',
+    'export class Widget {',
+    '  private secret = 1;',
+    '  static create(id: string): Widget { return new Widget(id); }',
+    '  constructor(public readonly id: string) {}',
+    '  render(): string { return this.id; }',
+    '}',
+  ].join('\n')
+  const extract = async (files: Record<string, string>) =>
+    collectTypeScript(await fixture(t, {'widget.ts': widget, ...files}, 'typescript-public-api'))
+  const valueNamed = await extract({'index.ts': `export { Widget, WidgetOptions } from './widget.js';`})
+  const valueStar = await extract({'index.ts': `export * from './widget.js';`})
+  // Value re-exports keep runtime construction and static members.
+  for (const state of [valueNamed, valueStar]) {
+    const cls = state.entities.find(node => node.label === 'Widget')
+    assert.ok(cls)
+    assert.equal(cls.kind, 'export')
+    assert.equal(stringData(cls, 'signature'), 'class Widget')
+    assert.deepEqual(cls.data?.contract, {
+      declaration: 'class',
+      term: 'class',
+      visibility: 'public',
+      native: {nominalBrand: true},
+    })
+    assert.ok(state.entities.some(node => node.id.endsWith(':Widget:constructor')))
+    assert.ok(state.entities.some(node => node.id.endsWith(':Widget:static:create')))
+    assert.ok(state.entities.some(node => node.id.endsWith(':Widget:instance:id')))
+    assert.ok(state.entities.some(node => node.id.endsWith(':Widget:instance:render')))
+  }
+  const typeOnlyForms: Record<string, Record<string, string>> = {
+    'export type { Widget }': {'index.ts': `export type { Widget, WidgetOptions } from './widget.js';`},
+    'export { type Widget }': {'index.ts': `export { type Widget, type WidgetOptions } from './widget.js';`},
+    'export type *': {'index.ts': `export type * from './widget.js';`},
+    'chained export type *': {
+      'mid.ts': `export type * from './widget.js';`,
+      'index.ts': `export * from './mid.js';`,
+    },
+    'chained export type named': {
+      'mid.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+      'index.ts': `export { Widget, WidgetOptions } from './mid.js';`,
+    },
+    'import type then export': {
+      'index.ts': `import type { Widget, WidgetOptions } from './widget.js'; export { Widget, WidgetOptions };`,
+    },
+  }
+  const valueOptions = valueNamed.entities.find(node => node.label === 'WidgetOptions')
+  for (const [label, files] of Object.entries(typeOnlyForms)) {
+    const state = await extract(files)
+    const cls = state.entities.find(node => node.label === 'Widget')
+    assert.ok(cls, `${label}: Widget should exist`)
+    assert.equal(cls.kind, 'type', `${label}: Widget should be a type entity`)
+    assert.equal(stringData(cls, 'signature'), 'type class Widget', `${label}: signature`)
+    assert.deepEqual(
+      cls.data?.contract,
+      {declaration: 'class', term: 'type-only class', visibility: 'public', native: {nominalBrand: true}},
+      `${label}: contract`,
+    )
+    assert.ok(!state.entities.some(node => node.id.endsWith(':Widget:constructor')), `${label}: constructor omitted`)
+    assert.ok(!state.entities.some(node => node.id.endsWith(':Widget:static:create')), `${label}: static omitted`)
+    assert.ok(
+      state.entities.some(node => node.id.endsWith(':Widget:instance:id')),
+      `${label}: instance property kept`,
+    )
+    assert.ok(
+      state.entities.some(node => node.id.endsWith(':Widget:instance:render')),
+      `${label}: instance method kept`,
+    )
+    // A pure interface is unchanged by export type.
+    const options = state.entities.find(node => node.label === 'WidgetOptions')
+    assert.deepEqual(options, valueOptions, `${label}: interface unchanged`)
+    // Switching from a value export to a type-only export reports removed runtime members and modified Widget.
+    const comparison = await compareExtractions(valueNamed, state)
+    assert.equal(comparison.changed, true, `${label}: comparison detects change`)
+    const removed = comparison.changes
+      .filter(change => change.collection === 'entities' && change.status === 'removed')
+      .flatMap(change => change.before)
+    assert.ok(
+      removed.some(entityId => entityId.endsWith(':Widget:constructor')),
+      `${label}: constructor removed`,
+    )
+    assert.ok(
+      removed.some(entityId => entityId.endsWith(':Widget:static:create')),
+      `${label}: static create removed`,
+    )
+    assert.ok(modifiedLabels(comparison, state).has('Widget'), `${label}: Widget modified`)
+  }
+})
+test('diamond, mixed and circular re-exports preserve type-only and runtime class semantics', async t => {
+  const widget = [
+    'export interface WidgetOptions { label: string }',
+    'export class Widget {',
+    '  private secret = 1;',
+    '  static create(id: string): Widget { return new Widget(id); }',
+    '  constructor(public readonly id: string) {}',
+    '  render(): string { return this.id; }',
+    '}',
+  ].join('\n')
+  const extract = async (files: Record<string, string>) =>
+    collectTypeScript(await fixture(t, {'widget.ts': widget, ...files}, 'typescript-public-api'))
+  const assertTypeOnly = (state: Extraction, label: string) => {
+    const cls = state.entities.find(node => node.label === 'Widget')
+    assert.ok(cls, `${label}: Widget should exist`)
+    assert.equal(cls.kind, 'type', `${label}: Widget should be a type entity`)
+    assert.equal(stringData(cls, 'signature'), 'type class Widget', `${label}: signature`)
+    assert.deepEqual(
+      cls.data?.contract,
+      {declaration: 'class', term: 'type-only class', visibility: 'public', native: {nominalBrand: true}},
+      `${label}: contract`,
+    )
+    assert.ok(!state.entities.some(node => node.id.endsWith(':Widget:constructor')), `${label}: constructor omitted`)
+    assert.ok(!state.entities.some(node => node.id.endsWith(':Widget:static:create')), `${label}: static omitted`)
+    assert.ok(
+      state.entities.some(node => node.id.endsWith(':Widget:instance:id')),
+      `${label}: instance property kept`,
+    )
+    assert.ok(
+      state.entities.some(node => node.id.endsWith(':Widget:instance:render')),
+      `${label}: instance method kept`,
+    )
+  }
+  const assertRuntime = (state: Extraction, label: string) => {
+    const cls = state.entities.find(node => node.label === 'Widget')
+    assert.ok(cls, `${label}: Widget should exist`)
+    assert.equal(cls.kind, 'export', `${label}: Widget should be a runtime export`)
+    assert.equal(stringData(cls, 'signature'), 'class Widget', `${label}: signature`)
+    assert.deepEqual(
+      cls.data?.contract,
+      {declaration: 'class', term: 'class', visibility: 'public', native: {nominalBrand: true}},
+      `${label}: contract`,
+    )
+    assert.ok(
+      state.entities.some(node => node.id.endsWith(':Widget:constructor')),
+      `${label}: constructor kept`,
+    )
+    assert.ok(
+      state.entities.some(node => node.id.endsWith(':Widget:static:create')),
+      `${label}: static kept`,
+    )
+    assert.ok(
+      state.entities.some(node => node.id.endsWith(':Widget:instance:id')),
+      `${label}: instance property kept`,
+    )
+    assert.ok(
+      state.entities.some(node => node.id.endsWith(':Widget:instance:render')),
+      `${label}: instance method kept`,
+    )
+  }
+  const typeOnlyCases: Record<string, Record<string, string>> = {
+    'diamond export * converging on export type named': {
+      'types.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+      'barrelA.ts': `export * from './types.js';`,
+      'barrelB.ts': `export * from './types.js';`,
+      'index.ts': `export * from './barrelA.js';\nexport * from './barrelB.js';`,
+    },
+    'diamond export * converging on export type *': {
+      'types.ts': `export type * from './widget.js';`,
+      'barrelA.ts': `export * from './types.js';`,
+      'barrelB.ts': `export * from './types.js';`,
+      'index.ts': `export * from './barrelA.js';\nexport * from './barrelB.js';`,
+    },
+    'circular export * with type-only source from cycle entry': {
+      'types.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+      'a.ts': `export * from './b.js';\nexport * from './types.js';`,
+      'b.ts': `export * from './a.js';`,
+      'index.ts': `export * from './a.js';`,
+    },
+    'circular export * with type-only source from peer': {
+      'types.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+      'a.ts': `export * from './b.js';\nexport * from './types.js';`,
+      'b.ts': `export * from './a.js';`,
+      'index.ts': `export * from './b.js';`,
+    },
+  }
+  for (const [label, files] of Object.entries(typeOnlyCases)) {
+    assertTypeOnly(await extract(files), label)
+  }
+  const runtimeCases: Record<string, Record<string, string>> = {
+    'mixed diamond (type-only then runtime)': {
+      'types.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+      'barrelA.ts': `export * from './types.js';`,
+      'barrelB.ts': `export * from './widget.js';`,
+      'index.ts': `export * from './barrelA.js';\nexport * from './barrelB.js';`,
+    },
+    'mixed diamond (runtime then type-only)': {
+      'types.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+      'barrelA.ts': `export * from './types.js';`,
+      'barrelB.ts': `export * from './widget.js';`,
+      'index.ts': `export * from './barrelB.js';\nexport * from './barrelA.js';`,
+    },
+    'mixed export type * and export * on shared barrel': {
+      'mid.ts': `export * from './widget.js';`,
+      'index.ts': `export type * from './mid.js';\nexport * from './mid.js';`,
+    },
+    'circular export * with runtime source': {
+      'a.ts': `export * from './b.js';\nexport * from './widget.js';`,
+      'b.ts': `export * from './a.js';`,
+      'index.ts': `export * from './b.js';`,
+    },
+    'circular export * mixing type-only and runtime branches': {
+      'types.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+      'a.ts': `export * from './b.js';\nexport * from './types.js';`,
+      'b.ts': `export * from './a.js';\nexport * from './widget.js';`,
+      'index.ts': `export * from './a.js';`,
+    },
+  }
+  for (const [label, files] of Object.entries(runtimeCases)) {
+    assertRuntime(await extract(files), label)
+  }
+})
+test('wildcard subpaths preserve distinct type-only and runtime export surfaces without duplicate declarations', async t => {
+  const widget = [
+    'export interface WidgetOptions { label: string }',
+    'export class Widget {',
+    '  private secret = 1;',
+    '  static create(id: string): Widget { return new Widget(id); }',
+    '  constructor(public readonly id: string) {}',
+    '  render(): string { return this.id; }',
+    '}',
+  ].join('\n')
+  const pkg = JSON.stringify({name: 'library', exports: {'.': './src/index.ts', './*': './src/*.ts'}})
+  const topLevel = (state: Extraction): string[] =>
+    state.entities
+      .filter(node => node.kind !== 'member')
+      .map(node => `${stringData(node, 'subpath')} ${node.kind} ${node.label}`)
+      .toSorted()
+  // Fixed `.` exports Widget type-only while `./*` exposes the runtime class file and duplicate re-exports.
+  const typeOnlyRoot = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'package.json': pkg,
+        'src/widget.ts': widget,
+        'src/index.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+        'src/reexport.ts': `export { Widget } from './widget.js';`,
+        'src/types.ts': `export type { Widget } from './widget.js';`,
+      },
+      'typescript-public-api',
+    ),
+  )
+  assert.deepEqual(topLevel(typeOnlyRoot), ['. type Widget', '. type WidgetOptions', './widget export Widget'])
+  const entityAt = (state: Extraction, subpath: string, label: string): Entity | undefined =>
+    state.entities.find(node => node.kind !== 'member' && node.label === label && stringData(node, 'subpath') === subpath)
+  const rootWidget = entityAt(typeOnlyRoot, '.', 'Widget')
+  assert.ok(rootWidget)
+  assert.equal(stringData(rootWidget, 'signature'), 'type class Widget')
+  assert.ok(!typeOnlyRoot.entities.some(node => node.id === `${rootWidget.id}:constructor`))
+  assert.ok(!typeOnlyRoot.entities.some(node => node.id === `${rootWidget.id}:static:create`))
+  assert.ok(typeOnlyRoot.entities.some(node => node.id === `${rootWidget.id}:instance:id`))
+  const wildcardWidget = entityAt(typeOnlyRoot, './widget', 'Widget')
+  assert.ok(wildcardWidget)
+  assert.equal(stringData(wildcardWidget, 'signature'), 'class Widget')
+  assert.ok(typeOnlyRoot.entities.some(node => node.id === `${wildcardWidget.id}:constructor`))
+  assert.ok(typeOnlyRoot.entities.some(node => node.id === `${wildcardWidget.id}:static:create`))
+  assert.ok(typeOnlyRoot.entities.some(node => node.id === `${wildcardWidget.id}:instance:id`))
+  // Fixed `.` exports runtime Widget while wildcard `./types` exposes a distinct type-only surface (deduplicated across wildcards).
+  const runtimeRoot = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'package.json': pkg,
+        'src/widget.ts': widget,
+        'src/index.ts': `export { Widget } from './widget.js';\nexport type { WidgetOptions } from './widget.js';`,
+        'src/types-a.ts': `export type { Widget, WidgetOptions } from './widget.js';`,
+        'src/types-b.ts': `export type { Widget } from './widget.js';`,
+      },
+      'typescript-public-api',
+    ),
+  )
+  assert.deepEqual(topLevel(runtimeRoot), ['. export Widget', '. type WidgetOptions', './types-a type Widget'])
+  const runtimeRootWidget = entityAt(runtimeRoot, '.', 'Widget')
+  const wildcardTypesWidget = entityAt(runtimeRoot, './types-a', 'Widget')
+  assert.ok(runtimeRootWidget && wildcardTypesWidget)
+  assert.ok(runtimeRoot.entities.some(node => node.id === `${runtimeRootWidget.id}:constructor`))
+  assert.ok(!runtimeRoot.entities.some(node => node.id === `${wildcardTypesWidget.id}:constructor`))
+  assert.ok(runtimeRoot.entities.some(node => node.id === `${wildcardTypesWidget.id}:instance:id`))
+  // When both `.` and `./*` expose only the runtime surface, Widget is reported once under `.`.
+  const runtimeOnly = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'package.json': pkg,
+        'src/widget.ts': widget,
+        'src/index.ts': `export { Widget, WidgetOptions } from './widget.js';`,
+      },
+      'typescript-public-api',
+    ),
+  )
+  assert.deepEqual(topLevel(runtimeOnly), ['. export Widget', '. type WidgetOptions'])
+})
+test('type-only re-exports of an interface merged with a value omit its static and constructor members', async t => {
+  const companion = [
+    'export interface Companion { readonly id: string }',
+    'export declare const Companion: { new (id: string): Companion; create(id: string): Companion; readonly tag: "v1" };',
+  ].join('\n')
+  const extract = async (index: string) =>
+    collectTypeScript(await fixture(t, {'companion.ts': companion, 'index.ts': index}, 'typescript-public-api'))
+  const runtime = await extract(`export { Companion } from './companion.js';`)
+  const typeOnly = await extract(`export type { Companion } from './companion.js';`)
+  const members = (state: Extraction): string[] =>
+    state.entities
+      .filter(node => node.kind === 'member' && node.id.includes(':Companion:'))
+      .map(node => node.id.slice(node.id.indexOf(':Companion:') + ':Companion:'.length))
+      .toSorted()
+  assert.equal(runtime.entities.find(node => node.label === 'Companion')?.kind, 'export')
+  assert.deepEqual(members(runtime), ['constructor', 'instance:id', 'static:create', 'static:tag'])
+  assert.equal(typeOnly.entities.find(node => node.label === 'Companion')?.kind, 'type')
+  assert.deepEqual(members(typeOnly), ['instance:id'])
+  const comparison = await compareExtractions(runtime, typeOnly)
+  const removed = comparison.changes
+    .filter(change => change.collection === 'entities' && change.status === 'removed')
+    .flatMap(change => change.before)
+  for (const member of ['constructor', 'static:create', 'static:tag']) {
+    assert.ok(removed.some(entityId => entityId.endsWith(`:Companion:${member}`)))
+  }
+})
 test('shadowed generic type parameters preserve outer versus inner binding identity in inferred return types', async t => {
   const source = (shadowBody: string) =>
     [

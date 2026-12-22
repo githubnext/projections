@@ -2,7 +2,7 @@
 //! a stand-in indexer process.
 
 use projections_extractor_scip_file_references::{collect, document_root, requires_trust};
-use projections_extractor_sdk::{Context, Output, testing};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Output, Summaries, testing};
 use protobuf::Message;
 use scip::types::{Document, Index, Metadata, Occurrence, SymbolRole, ToolInfo};
 use serde_json::{Value, json};
@@ -217,8 +217,16 @@ fn an_existing_index_is_read_without_trust_and_must_match_the_revision() {
     let inputs = json!({"index":"index.scip"});
     assert!(!requires_trust(&inputs));
     fs::write(repository.0.join("index.scip"), index("1.0.0")).unwrap();
-    let error = repository.collect(inputs.clone(), &host).unwrap_err();
-    assert!(error.to_string().contains("generated/out.ts is absent"), "{error}");
+    // Its summary is the built-in's own words; the stale document is its first error, at the index.
+    let failed = Failed::summarized(&repository.collect(inputs.clone(), &host).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "The SCIP index names files this revision doesn't have: generate it again for this revision"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("SCIP document generated/out.ts is absent from the revision").at("index.scip", None))
+    );
 
     let mut current = Index::parse_from_bytes(&index("1.0.0")).unwrap();
     current.documents.pop();

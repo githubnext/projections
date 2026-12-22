@@ -1,1 +1,1 @@
-The repository has more than one schema.sql (api/schema.sql, worker/schema.sql); select one with inputs.schema
+The repository has more than one schema.sql: select one with inputs.schema. First: The schema.sql files are api/schema.sql, worker/schema.sql

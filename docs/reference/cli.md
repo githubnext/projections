@@ -13,6 +13,7 @@ These apply to every command.
 |---|---|
 | `-C, --directory <DIR>` | Run as if started in DIR, any directory of the repository. Default: `.`. |
 | `--root <DIR>` | The project: the directory whose .github/projections (or .projections) holds the definitions; outside the -C directory's repository, its own repository. Default: the nearest one from the -C directory up to the repository's root. |
+| `--offline` | Refuse every network access Projections would start: CI's extractions, pull requests, a commit's package installs and a partial clone's fetches; PROJECTIONS_OFFLINE=1 does the same. |
 
 ## Commands
 
@@ -76,6 +77,7 @@ projections explore [OPTIONS]
 | `--json` | With --list or --sweep, print JSON. |
 | `--json-lines` | With --sweep, print JSON Lines as the sweep goes: a line per candidate and per change as each finishes, each flushed at once, then the --json document as the last line. |
 | `--trust` | With --sweep, let candidates and projections that run repository code run. |
+| `--remote` | With --sweep and --trust, let a commit whose lockfiles differ from the working tree's install its own Node packages, which may download from your registry. Default: the configuration's remote. |
 
 ## `projections adopt`
 
@@ -93,6 +95,7 @@ projections adopt [OPTIONS] <ID>...
 | `--since <DATE\|DURATION>` | Spread those changes evenly across every change since this date or duration, as `explore --sweep --since` does; the latest sweep's own, while HEAD hasn't moved, means the very changes it swept. Default: the latest sweep's. |
 | `--dry-run` | Print what would be written, writing nothing. |
 | `--trust` | Let candidates that run repository code extract, to find their bookmarks. |
+| `--remote` | With --trust, let a commit whose lockfiles differ from the working tree's install its own Node packages, which may download from your registry. Default: the configuration's remote. |
 | `--json` | Print the result as JSON. |
 
 ## `projections init`
@@ -139,16 +142,16 @@ projections check [OPTIONS]
 | `--timeout <SECONDS>` | Seconds the renderer checks may take on each scenario. Default: for each check the scenario runs, 3 seconds and 3 times its first render, at least 120 and at most 900. When it runs out, the checks that finished keep their results and the running one fails. |
 | `--update` | Write or rewrite the snapshots of comparator tests (never their expectations). |
 | `--coverage` | Also report comparator tests' rule coverage: which of the comparator file's functions, expressions and branches the cases run, and where the rest are. |
-| `--parity <REVISION>` | Also extract this commit here and compare it with CI's artifact for it (with --ci or --artifact), to find environment drift. |
+| `--parity <REVISION>` | Also extract this commit here and compare it with CI's artifact for it (with --remote or --artifact), to find environment drift. |
 | `--strict-determinism` | Fail, rather than warn, when a rerun of the working tree gives a different extraction (CI uses it for built-in extractors). |
 | `--json` | Print the projections.check document. |
 | `--trust` | Run repository code: the projection's extractor, on every selected revision, and its custom renderer. Review it first. |
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
 | `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--ci` | Reuse extractions of commits from this repository's own CI runs (their projections artifact), downloaded with gh: push and same-repository pull request runs of the Projections workflow, never a fork's. |
-| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --ci; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
-| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --ci verifies its attestation; repeatable. Repeatable. |
+| `--remote` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh from push and same-repository pull request runs, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ. Default: the configuration's remote. |
+| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
+| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
 | `--workspace <STRATEGY>` | Where a toolchain extractor examines a commit that isn't checked out. Default: the user configuration, the environment file's, else automatic. One of: `fresh` — A temporary full copy per run; `worktree` — A persistent linked Git worktree Projections owns, reused and kept prepared; `clone` — A worktree seeded with a copy-on-write clone of the checkout; `sparse` — A worktree holding only the definition's scope; `none` — No copies: only the cache, CI artifacts and in-place extraction. |
 | `--regenerate` | Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis. |
@@ -176,9 +179,9 @@ projections enforce [OPTIONS] [REVISION]
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
 | `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--ci` | Reuse extractions of commits from this repository's own CI runs (their projections artifact), downloaded with gh: push and same-repository pull request runs of the Projections workflow, never a fork's. |
-| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --ci; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
-| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --ci verifies its attestation; repeatable. Repeatable. |
+| `--remote` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh from push and same-repository pull request runs, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ. Default: the configuration's remote. |
+| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
+| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
 | `--workspace <STRATEGY>` | Where a toolchain extractor examines a commit that isn't checked out. Default: the user configuration, the environment file's, else automatic. One of: `fresh` — A temporary full copy per run; `worktree` — A persistent linked Git worktree Projections owns, reused and kept prepared; `clone` — A worktree seeded with a copy-on-write clone of the checkout; `sparse` — A worktree holding only the definition's scope; `none` — No copies: only the cache, CI artifacts and in-place extraction. |
 | `--regenerate` | Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis. |
@@ -227,9 +230,9 @@ projections prepare [OPTIONS]
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
 | `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--ci` | Reuse extractions of commits from this repository's own CI runs (their projections artifact), downloaded with gh: push and same-repository pull request runs of the Projections workflow, never a fork's. |
-| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --ci; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
-| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --ci verifies its attestation; repeatable. Repeatable. |
+| `--remote` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh from push and same-repository pull request runs, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ. Default: the configuration's remote. |
+| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
+| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
 | `--workspace <STRATEGY>` | Where a toolchain extractor examines a commit that isn't checked out. Default: the user configuration, the environment file's, else automatic. One of: `fresh` — A temporary full copy per run; `worktree` — A persistent linked Git worktree Projections owns, reused and kept prepared; `clone` — A worktree seeded with a copy-on-write clone of the checkout; `sparse` — A worktree holding only the definition's scope; `none` — No copies: only the cache, CI artifacts and in-place extraction. |
 | `--regenerate` | Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis. |
@@ -309,6 +312,7 @@ projections show [OPTIONS] [REVISION]
 | `--sarif <FILE>` | With --all, also write the structural verification of every projection with rules to a new FILE as SARIF 2.1.0, as projections enforce --sarif does. |
 | `--from <FILE>` | Present a saved extraction or comparison document instead of running extractors; with -p, which it must be of, also an extractor's raw output (or a saved extraction edited by hand), which the working tree's definition of that projection normalizes, digests and validates. A file that is none of these is an input error (exit status 2). |
 | `--projections <DIR>` | With --from and --png, --apng, --frames or --html, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json). Default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder. |
+| `--renderer-bundle <DIR>` | With --from, draw the saved document with the custom renderer bundle in DIR (index.html, renderer.json and optional THIRD_PARTY_NOTICES.txt) when its definition names a custom renderer, whichever it names: as a pull request's comparison draws with the base branch's renderer from its push run's artifact. Only its files are served, into the sandboxed renderer frame. With --pr-artifact, the page's About this projection says it is the repository's renderer as merged on the base branch, at the comparison's base commit. |
 | `--json` | Print the JSON document instead of text. |
 | `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
 | `--png <FILE>` | Also draw it with its real renderer in a headless browser, to a new PNG FILE. |
@@ -339,9 +343,9 @@ projections show [OPTIONS] [REVISION]
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
 | `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--ci` | Reuse extractions of commits from this repository's own CI runs (their projections artifact), downloaded with gh: push and same-repository pull request runs of the Projections workflow, never a fork's. |
-| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --ci; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
-| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --ci verifies its attestation; repeatable. Repeatable. |
+| `--remote` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh from push and same-repository pull request runs, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ. Default: the configuration's remote. |
+| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
+| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
 | `--workspace <STRATEGY>` | Where a toolchain extractor examines a commit that isn't checked out. Default: the user configuration, the environment file's, else automatic. One of: `fresh` — A temporary full copy per run; `worktree` — A persistent linked Git worktree Projections owns, reused and kept prepared; `clone` — A worktree seeded with a copy-on-write clone of the checkout; `sparse` — A worktree holding only the definition's scope; `none` — No copies: only the cache, CI artifacts and in-place extraction. |
 | `--regenerate` | Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis. |
@@ -362,9 +366,9 @@ projections serve [OPTIONS]
 | `--fixtures <PATH>` | Serve projections.scenarios documents (or directories holding scenarios.json) for developing a renderer or comparator, instead of a repository; runs no extractors. Repeatable. |
 | `--renderer <DIR>` | With --fixtures, renderer bundle directories (index.html and renderer.json), or packages whose package.json names one in projections.renderer. Repeatable. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--ci` | Reuse extractions of commits from this repository's own CI runs (their projections artifact), downloaded with gh: push and same-repository pull request runs of the Projections workflow, never a fork's. |
-| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --ci; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
-| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --ci verifies its attestation; repeatable. Repeatable. |
+| `--remote` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh from push and same-repository pull request runs, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ. Default: the configuration's remote. |
+| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
+| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
 | `--workspace <STRATEGY>` | Where a toolchain extractor examines a commit that isn't checked out. Default: the user configuration, the environment file's, else automatic. One of: `fresh` — A temporary full copy per run; `worktree` — A persistent linked Git worktree Projections owns, reused and kept prepared; `clone` — A worktree seeded with a copy-on-write clone of the checkout; `sparse` — A worktree holding only the definition's scope; `none` — No copies: only the cache, CI artifacts and in-place extraction. |
 | `--regenerate` | Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis. |
@@ -381,9 +385,9 @@ projections mcp [OPTIONS]
 |---|---|
 | `--trust` | Let the tools run repository code (custom extractors) and write repository files outside an explore session. Review the projections' code first. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--ci` | Reuse extractions of commits from this repository's own CI runs (their projections artifact), downloaded with gh: push and same-repository pull request runs of the Projections workflow, never a fork's. |
-| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --ci; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
-| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --ci verifies its attestation; repeatable. Repeatable. |
+| `--remote` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh from push and same-repository pull request runs, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ. Default: the configuration's remote. |
+| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
+| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
 | `--workspace <STRATEGY>` | Where a toolchain extractor examines a commit that isn't checked out. Default: the user configuration, the environment file's, else automatic. One of: `fresh` — A temporary full copy per run; `worktree` — A persistent linked Git worktree Projections owns, reused and kept prepared; `clone` — A worktree seeded with a copy-on-write clone of the checkout; `sparse` — A worktree holding only the definition's scope; `none` — No copies: only the cache, CI artifacts and in-place extraction. |
 | `--regenerate` | Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis. |
@@ -415,9 +419,9 @@ projections view [OPTIONS]
 | `--trust` | Let it run repository code (custom extractors and renderers). Review the projections' code first. A viewer already running without trust is replaced, at the same URL. |
 | `--definition-revision <REVISION>` | The revision whose definition and projection code extract both sides, as compare --definition-revision. Default: working-tree. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--ci` | Reuse extractions of commits from this repository's own CI runs (their projections artifact), downloaded with gh: push and same-repository pull request runs of the Projections workflow, never a fork's. |
-| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --ci; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
-| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --ci verifies its attestation; repeatable. Repeatable. |
+| `--remote` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh from push and same-repository pull request runs, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ. Default: the configuration's remote. |
+| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
+| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
 | `--workspace <STRATEGY>` | Where a toolchain extractor examines a commit that isn't checked out. Default: the user configuration, the environment file's, else automatic. One of: `fresh` — A temporary full copy per run; `worktree` — A persistent linked Git worktree Projections owns, reused and kept prepared; `clone` — A worktree seeded with a copy-on-write clone of the checkout; `sparse` — A worktree holding only the definition's scope; `none` — No copies: only the cache, CI artifacts and in-place extraction. |
 | `--regenerate` | Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis. |
@@ -602,9 +606,9 @@ projections compare [OPTIONS] <BASE>[..<HEAD>]
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
 | `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--ci` | Reuse extractions of commits from this repository's own CI runs (their projections artifact), downloaded with gh: push and same-repository pull request runs of the Projections workflow, never a fork's. |
-| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --ci; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
-| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --ci verifies its attestation; repeatable. Repeatable. |
+| `--remote` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh from push and same-repository pull request runs, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ. Default: the configuration's remote. |
+| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
+| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
 | `--workspace <STRATEGY>` | Where a toolchain extractor examines a commit that isn't checked out. Default: the user configuration, the environment file's, else automatic. One of: `fresh` — A temporary full copy per run; `worktree` — A persistent linked Git worktree Projections owns, reused and kept prepared; `clone` — A worktree seeded with a copy-on-write clone of the checkout; `sparse` — A worktree holding only the definition's scope; `none` — No copies: only the cache, CI artifacts and in-place extraction. |
 | `--regenerate` | Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis. |
@@ -651,9 +655,9 @@ projections bookmark run [OPTIONS] [IDS]...
 | `--container-image <IMAGE>` | Run extractors in this locally prepared container image@sha256; never pulled. |
 | `--container-engine <CONTAINER_ENGINE>` | One of `docker`, `podman`. |
 | `--no-cache` | Don't read or write the persistent extraction cache. |
-| `--ci` | Reuse extractions of commits from this repository's own CI runs (their projections artifact), downloaded with gh: push and same-repository pull request runs of the Projections workflow, never a fork's. |
-| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --ci; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
-| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --ci verifies its attestation; repeatable. Repeatable. |
+| `--remote` | Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh from push and same-repository pull request runs, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ. Default: the configuration's remote. |
+| `--ci-workflow <FILE>` | A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable. Default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch. Repeatable. |
+| `--artifact <DIR>` | Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --remote verifies its attestation; repeatable. Repeatable. |
 | `--in-place` | Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified. |
 | `--workspace <STRATEGY>` | Where a toolchain extractor examines a commit that isn't checked out. Default: the user configuration, the environment file's, else automatic. One of: `fresh` — A temporary full copy per run; `worktree` — A persistent linked Git worktree Projections owns, reused and kept prepared; `clone` — A worktree seeded with a copy-on-write clone of the checkout; `sparse` — A worktree holding only the definition's scope; `none` — No copies: only the cache, CI artifacts and in-place extraction. |
 | `--regenerate` | Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis. |

@@ -4,7 +4,9 @@
 // extraction from stdout: the entities and relationships that matter in this
 // codebase, as data. `projections help authoring` explains the whole loop.
 //
-// The starter describes each top-level directory and how many files it holds.
+// The starter describes each top-level directory and the kinds of file it holds
+// (their extensions): facts about the directory itself, so adding a file of a
+// kind it already holds leaves it unchanged.
 // Replace it with the facts this projection is about.
 //
 // Rules: read the examined revision only through request.Repository.Root, never
@@ -120,28 +122,41 @@ func main() {
 	if req.Repository.Project != "" {
 		prefix = req.Repository.Project + "/"
 	}
-	counts := map[string]int{}
+	kinds := map[string]map[string]bool{}
 	for _, path := range listed {
 		file, inProject := strings.CutPrefix(path, prefix)
 		if !inProject {
 			continue
 		}
-		if directory, _, nested := strings.Cut(file, "/"); nested && !strings.HasPrefix(directory, ".") {
-			counts[directory]++
+		directory, rest, nested := strings.Cut(file, "/")
+		if !nested || strings.HasPrefix(directory, ".") {
+			continue
+		}
+		if kinds[directory] == nil {
+			kinds[directory] = map[string]bool{}
+		}
+		name := rest[strings.LastIndex(rest, "/")+1:]
+		if dot := strings.LastIndex(name, "."); dot > 0 {
+			kinds[directory][name[dot:]] = true
 		}
 	}
 	var names []string
-	for name := range counts {
+	for name := range kinds {
 		names = append(names, name)
 	}
 	sort.Strings(names)
 	result := extraction{ProtocolVersion: 0, Schema: "graph/v0", Entities: []entity{}, Relationships: []relationship{}}
 	for _, name := range names {
+		extensions := []string{}
+		for extension := range kinds[name] {
+			extensions = append(extensions, extension)
+		}
+		sort.Strings(extensions)
 		result.Entities = append(result.Entities, entity{
 			ID:       "directory:" + name,
 			Kind:     "directory",
 			Label:    name,
-			Data:     map[string]any{"files": counts[name]},
+			Data:     map[string]any{"extensions": extensions},
 			Evidence: []evidence{{Kind: "file", Source: name}},
 		})
 	}

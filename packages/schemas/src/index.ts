@@ -22,6 +22,7 @@ import type {
   ArtifactManifestSchema,
   ArtifactManifestV0Schema,
   ArtifactManifestV1Schema,
+  ArtifactManifestV2Schema,
   ArtifactProjectionSchema,
   ArtifactSubjectSchema,
   AttributionDifferenceSchema,
@@ -56,12 +57,15 @@ export {
   artifactPathPattern,
   artifactProfiles,
   artifactProjectionIdPattern,
+  artifactRenderer,
+  artifactRendererPath,
   artifactRoles,
   artifactVersion,
   artifactVersions,
   type ArtifactLocation,
   type ArtifactProfile,
   type ArtifactProfileName,
+  type ArtifactRendererFile,
   type ArtifactRole,
   type ArtifactVersion,
 } from './artifact.js'
@@ -440,6 +444,7 @@ export type ArtifactProjection = Static<typeof ArtifactProjectionSchema>
  */
 export type ArtifactManifest =
   | Static<typeof ArtifactManifestSchema>
+  | Static<typeof ArtifactManifestV2Schema>
   | Static<typeof ArtifactManifestV1Schema>
   | Static<typeof ArtifactManifestV0Schema>
 /**

@@ -10,7 +10,7 @@ encode its own conventions on top of it rather than fork it. The built-in is
 this crate's default composition:
 
 ```rust
-projections_extractor_xcode_project::extract(cx, projections_extractor_xcode_project::defaults())
+projections_extractor_xcode_project::extract(cx, projections_extractor_xcode_project::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_xcode_project::main(defaults().after(STAGE_TARGETS, [without_tests()]))
+    projections_extractor_xcode_project::main(|options| defaults(options).after(STAGE_TARGETS, [without_tests()]))
 }
 ```
 
@@ -64,18 +64,26 @@ serde_json = "1"
 ## Stages
 
 A `Stage` is a named step over the `Xcode` stages share: the extractor's context
-(`cx`), the `options` (configuration and imports), the `projects`, their
-`targets`, each project's `resolved` file, the merged `pins` and their
-`conflicts`, the `graph`, the `limitations` and more `metadata`. `defaults()`
-is, in order:
+(`cx`), the `projects`, their `targets`, each project's `resolved` file, the
+merged `pins` and their `conflicts`, the `graph`, the `limitations` and more
+`metadata`. `defaults(options)` is, in order:
 
 | Stage                       | What it does                                                                                                                                       |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `xcode-modules/projects`    | Reads `inputs.imports` and `inputs.configuration`, and each `.xcodeproj` `inputs.projects` names that the revision has (default every one in it).  |
+| `xcode-modules/projects`    | Reads each `.xcodeproj` `inputs.projects` names that the revision has (default every one in it).                                                   |
 | `xcode-modules/targets`     | Finds every target of the projects with its module, the targets it depends on and links, the package products it uses and what its sources import. |
 | `xcode-modules/pins`        | Reads each project's `Package.resolved` and merges their pins.                                                                                     |
 | `xcode-modules/graph`       | Draws the targets and packages; a package the projects pin differently shows each project's pin.                                                   |
 | `xcode-modules/limitations` | Says what the extraction couldn't read: imports read from text, listed sources the revision lacks, and local packages outside the repository.      |
+
+Each stage has a factory that makes it: `projects(paths)`,
+`targets(configuration, imports)`, `pins()`, `graph(imports)` and
+`limitations(imports)`. `defaults(options)` builds the pipeline from them,
+giving each stage its part of `Options` (the projects, the configuration and
+whether to read imports), which `options(definition)` reads once from the
+definition's inputs; no stage reads the inputs while it runs. The projects and
+targets stages check what they're given as the inputs are checked, before they
+read anything.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -133,11 +141,11 @@ fn ours() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_xcode_project::main(
-        defaults()
+    projections_extractor_xcode_project::main(|options| {
+        defaults(options)
             .after(STAGE_TARGETS, [without_tests(), features()])
-            .after(STAGE_GRAPH, [ours()]),
-    )
+            .after(STAGE_GRAPH, [ours()])
+    })
 }
 ```
 

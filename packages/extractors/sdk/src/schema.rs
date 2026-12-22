@@ -793,6 +793,24 @@ pub mod database {
     use serde::{Deserialize, Serialize};
     use serde_json::{Map, Value};
 
+    /// What an entity's `data` holds when its kind is `table`, `view`, `enum`.
+    #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+    pub struct TableData {
+        /// The database namespace the item is in: its schema, such as PostgreSQL's `billing`, or what the database
+        /// calls it (a catalog-qualified `sales.billing`, a MySQL database). Null or absent when the item is in the
+        /// default one, or it's unknown.
+        #[serde(
+            rename = "namespace",
+            default,
+            skip_serializing_if = "Option::is_none",
+            with = "crate::schema::nullable"
+        )]
+        pub namespace: Option<Option<String>>,
+        /// Fields this release doesn't know, kept so that what is read is written back unchanged.
+        #[serde(flatten)]
+        pub unknown: Map<String, Value>,
+    }
+
     /// What an entity's `data` holds when its kind is `column`.
     #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
     pub struct ColumnData {
@@ -864,6 +882,51 @@ pub mod database {
         /// Fields this release doesn't know, kept so that what is read is written back unchanged.
         #[serde(flatten)]
         pub unknown: Map<String, Value>,
+    }
+
+    /// A `table` entity, its `data` the record given.
+    pub fn table(id: &str, label: &str, data: &TableData) -> super::Entity {
+        super::Entity {
+            id: id.to_owned(),
+            kind: "table".to_owned(),
+            label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
+            data: Some(data_of(data)),
+            previous_ids: None,
+            evidence: None,
+            confidence: None,
+        }
+    }
+
+    /// A `view` entity, its `data` the record given.
+    pub fn view(id: &str, label: &str, data: &TableData) -> super::Entity {
+        super::Entity {
+            id: id.to_owned(),
+            kind: "view".to_owned(),
+            label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
+            data: Some(data_of(data)),
+            previous_ids: None,
+            evidence: None,
+            confidence: None,
+        }
+    }
+
+    /// A `enum` entity, its `data` the record given.
+    pub fn r#enum(id: &str, label: &str, data: &TableData) -> super::Entity {
+        super::Entity {
+            id: id.to_owned(),
+            kind: "enum".to_owned(),
+            label: label.to_owned(),
+            label_format: None,
+            label_parts: None,
+            data: Some(data_of(data)),
+            previous_ids: None,
+            evidence: None,
+            confidence: None,
+        }
     }
 
     /// A `column` entity, its `data` the record given.

@@ -17,21 +17,23 @@ use flate2::{Compression, write::GzEncoder};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+mod custom;
 mod fonts;
 mod pr_artifact;
 
+use custom::custom_renderer;
+#[cfg(test)]
+use custom::declared_nests;
+pub use custom::{carries_custom, oversize_notice};
 pub use pr_artifact::{PrArtifact, STILL_SCALE, STILL_WIDTH, still_height};
 
-use crate::{
-    artifact, assets,
-    document_renderer::{self, definition},
-    runtime::{DefinitionSource, Runner},
-    snapshot::definition_revision,
-};
+use crate::{artifact, assets, document_renderer, runtime::DefinitionSource};
 
 /// Larger than this, `--html` still writes the file, with a warning: a browser opens it slowly.
 pub const LARGE_BYTES: usize = 32 * 1024 * 1024;
-
+/// The largest page GitHub takes as a pull request artifact (an `embedded_html` artifact's body): 16 MiB. A page that
+/// would be larger with its custom renderer is written without it, saying so.
+pub const MAX_PR_ARTIFACT_BYTES: usize = 16 * 1024 * 1024;
 /// What to export.
 pub struct Request {
     /// A `projections.extraction` or `projections.comparison` document.
@@ -46,6 +48,9 @@ pub struct Request {
     pub definition_revision: Option<String>,
     /// A saved document's custom renderer as a built bundle directory, used instead of the repository's.
     pub renderer_bundle: Option<PathBuf>,
+    /// Why the page leaves its custom renderer out, when the caller decided it does (a pull request artifact page too
+    /// large with it): the page draws with the built-in renderer for its schema and says this.
+    pub withhold: Option<String>,
     /// Where the page is shown.
     pub target: Target,
 }
@@ -83,14 +88,6 @@ fn text_asset(name: &str) -> Result<String> {
     String::from_utf8(asset(name)?).with_context(|| format!("The Inspector's {name} isn't UTF-8"))
 }
 
-/// A custom renderer the page draws with: its document, the license notices its build wrote beside it, and the
-/// built-in renderers its manifest declares it nests.
-struct Custom {
-    html: String,
-    notices: Option<Vec<u8>>,
-    nests: Vec<String>,
-}
-
 /// Which built-in renderers a page carries besides those that can draw its document, for a custom renderer that nests
 /// them (`document-request`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,60 +99,6 @@ enum Nested {
     /// Only those the custom renderer's manifest declares (`nests`), by name or a name one handles: a pull request
     /// artifact page keeps within GitHub's size limit this way.
     Declared(Vec<String>),
-}
-
-/// The built-in renderers `manifest` (a bundle's `renderer.json`) declares it nests; none when it has no manifest.
-fn declared_nests(manifest: Option<Vec<u8>>) -> Result<Vec<String>> {
-    let Some(bytes) = manifest else { return Ok(Vec::new()) };
-    let manifest =
-        crate::fixtures::renderer_manifest(&serde_json::from_slice(&bytes).context("The custom renderer's renderer.json isn't JSON")?)?;
-    Ok(manifest["nests"]
-        .as_array()
-        .map(|names| names.iter().filter_map(Value::as_str).map(str::to_owned).collect())
-        .unwrap_or_default())
-}
-
-/// The custom renderer the page draws with, and why it doesn't when it is withheld.
-fn custom_renderer(request: &Request) -> Result<(Option<Custom>, Option<String>)> {
-    let Some(bundle) = document_renderer::bundle(&request.document) else {
-        return Ok((None, None));
-    };
-    let (html, notices, manifest) = if let Some(directory) = &request.renderer_bundle {
-        let notices = directory.join("THIRD_PARTY_NOTICES.txt");
-        let notices = std::fs::symlink_metadata(&notices)
-            .is_ok_and(|metadata| metadata.is_file())
-            .then(|| std::fs::read(&notices))
-            .transpose()
-            .with_context(|| format!("Cannot read {}", notices.display()))?;
-        let html = std::fs::read(directory.join("index.html"))
-            .with_context(|| format!("Cannot read {}", directory.join("index.html").display()))?;
-        let manifest = std::fs::read(directory.join("renderer.json")).ok();
-        (html, notices, manifest)
-    } else {
-        let revision = request
-            .definition_revision
-            .clone()
-            .or_else(|| definition_revision(&request.document, request.definition))
-            .context("The document does not name the revision of its custom renderer")?;
-        let found = document_renderer::from_repository(&request.repo, request.trust, definition(&request.document), &revision)
-            .with_context(|| format!("Cannot export the custom renderer {bundle}"))?;
-        if let Some(withheld) = found.withheld {
-            return Ok((
-                None,
-                Some(format!("{withheld}; the page uses the built-in renderer for its schema instead")),
-            ));
-        }
-        let runner = Runner::new(request.repo.clone(), request.trust);
-        let id = document_renderer::projection(&request.document);
-        (
-            runner.renderer_file(id, &found.revision, "index.html")?,
-            runner.renderer_notices(id, &found.revision)?,
-            runner.renderer_file(id, &found.revision, "renderer.json").ok(),
-        )
-    };
-    let html = String::from_utf8(html).with_context(|| format!("The custom renderer {bundle} isn't UTF-8"))?;
-    let nests = declared_nests(manifest)?;
-    Ok((Some(Custom { html, notices, nests }), None))
 }
 
 /// The licenses of everything the page bundles: Projections' own (MIT), the Inspector build's third-party notices
@@ -357,14 +300,8 @@ pub fn export(request: &Request) -> Result<Exported> {
         Target::PrArtifact(artifact) => Some(artifact),
         Target::File => None,
     };
-    let (custom, withheld) = match artifact {
-        // Repository code isn't published into a pull request's artifacts.
-        Some(_) => (
-            None,
-            document_renderer::bundle(&request.document).map(|bundle| {
-                format!("The custom renderer {bundle} isn't put in a pull request artifact; the page uses the built-in renderer for its schema instead")
-            }),
-        ),
+    let (custom, withheld) = match &request.withhold {
+        Some(reason) => (None, Some(reason.clone())),
         None => custom_renderer(request)?,
     };
     let nested = match (&custom, artifact) {
@@ -392,7 +329,16 @@ pub fn export(request: &Request) -> Result<Exported> {
         "renderers": {"catalog": catalog, "documents": documents},
     });
     if let Some(custom) = custom {
+        // A pull request artifact's supplied bundle is the base branch's renderer, which the page's About says.
+        if artifact.is_some() && request.renderer_bundle.is_some() {
+            data["origin"] = json!(custom.merged_origin(&request.document));
+        }
         data["custom"] = json!(packed(custom.html.as_bytes())?);
+    } else if let Some(reason) = &withheld
+        && document_renderer::bundle(&request.document).is_some()
+    {
+        // The page says why its renderer is the built-in one, in its own words rather than a generic notice.
+        data["withheld"] = json!(reason);
     }
     if artifact.is_some() {
         data["theme"] = json!("github");
@@ -408,9 +354,14 @@ pub fn export(request: &Request) -> Result<Exported> {
             file_html(&request.document, &data, &notices, &script, &style)
         }
     };
+    // The page adds what it shows instead (the host's notice); the command's note says it.
+    let notices = match (&request.withhold, withheld) {
+        (Some(_), Some(reason)) => vec![format!("{reason} The page uses the built-in renderer for its schema instead.")],
+        (_, withheld) => withheld.into_iter().collect(),
+    };
     Ok(Exported {
         html: html.into_bytes(),
-        notices: withheld.into_iter().collect(),
+        notices,
     })
 }
 

@@ -10,6 +10,27 @@ namespace GitHubNext.Projections.Extractor.Domains;
 public static class Database
 {
     /// <summary>
+    /// What an entity's <c>data</c> holds when its kind is <c>table</c>, <c>view</c>, <c>enum</c>.
+    /// </summary>
+    public sealed partial class TableData
+    {
+        /// <summary>
+        /// The database namespace the item is in: its schema, such as PostgreSQL's <c>billing</c>, or what the database
+        /// calls it (a catalog-qualified <c>sales.billing</c>, a MySQL database). Null or absent when the item is in
+        /// the default one, or it's unknown.
+        /// </summary>
+        [JsonPropertyName("namespace")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public Maybe<string?> Namespace { get; set; }
+
+        /// <summary>
+        /// Fields this release doesn't know, kept so that what is read is written back unchanged.
+        /// </summary>
+        [JsonExtensionData]
+        public Dictionary<string, JsonElement>? Unknown { get; set; }
+    }
+
+    /// <summary>
     /// What an entity's <c>data</c> holds when its kind is <c>column</c>.
     /// </summary>
     public sealed partial class ColumnData
@@ -141,6 +162,39 @@ public static class Database
         [JsonExtensionData]
         public Dictionary<string, JsonElement>? Unknown { get; set; }
     }
+
+    /// <summary>
+    /// A <c>table</c> entity, its <c>data</c> the record given.
+    /// </summary>
+    public static Entity Table(string id, string label, TableData data) => new()
+    {
+        Id = id,
+        Kind = "table",
+        Label = label,
+        Data = DomainData.Of(data),
+    };
+
+    /// <summary>
+    /// A <c>view</c> entity, its <c>data</c> the record given.
+    /// </summary>
+    public static Entity View(string id, string label, TableData data) => new()
+    {
+        Id = id,
+        Kind = "view",
+        Label = label,
+        Data = DomainData.Of(data),
+    };
+
+    /// <summary>
+    /// A <c>enum</c> entity, its <c>data</c> the record given.
+    /// </summary>
+    public static Entity Enum(string id, string label, TableData data) => new()
+    {
+        Id = id,
+        Kind = "enum",
+        Label = label,
+        Data = DomainData.Of(data),
+    };
 
     /// <summary>
     /// A <c>column</c> entity, its <c>data</c> the record given.

@@ -41,6 +41,8 @@ export function rendererResponseHeaders(path) {
     'content-type': types[extension] ?? 'application/octet-stream',
     'content-security-policy': rendererContentSecurityPolicy,
     'x-content-type-options': 'nosniff',
+    // Browsers that honour it don't resolve names a renderer's links or `dns-prefetch` hints point at.
+    'x-dns-prefetch-control': 'off',
     'referrer-policy': 'no-referrer',
     'cross-origin-resource-policy': 'cross-origin',
     'cache-control': 'no-store',

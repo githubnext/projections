@@ -43,6 +43,28 @@ export const maxCliOutput = 4 * 1024 * 1024
 export const maxChangeText = 4000
 /** The most characters of why a projection failed the comment shows: its first diagnostic, `shortened`. */
 export const maxFailureText = 500
+/** The most characters of a projection's title the comparison's index keeps. */
+export const maxTitle = 200
+
+/**
+ * The titles the comparison's index lists for a projection, each cut to maxTitle: its `title`, and its base's as
+ * `baseTitle` when the pull request renames it, which its pull request artifact was named after until then.
+ */
+export function indexTitles(title, baseTitle) {
+  const capped = value => (typeof value === 'string' ? value.slice(0, maxTitle) : '')
+  const titles = {}
+  if (capped(title)) titles.title = capped(title)
+  if (capped(baseTitle) && capped(baseTitle) !== titles.title) titles.baseTitle = capped(baseTitle)
+  return titles
+}
+/** The most characters GitHub allows in a pull request artifact's name. */
+export const maxArtifactName = 231
+/** The most characters of the artifact command's `suffix`, so a long title still shows in an artifact's name. */
+export const maxArtifactSuffix = 50
+/** The word each artifact's name ends with, after the projection's title: `Code breakdown projection`. */
+export const artifactNoun = 'projection'
+/** What comes between an artifact's name and its projection's ID when two projections' titles give the same name. */
+export const artifactIdSeparator = ' - '
 
 /**
  * Why a projection failed, as the comment says it: its first diagnostic's message, cut to `maxFailureText` keeping its

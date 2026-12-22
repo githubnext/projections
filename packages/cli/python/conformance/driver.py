@@ -84,9 +84,50 @@ def _tokens(case):
     return {"value": {"expected": expected, "pieces": _token_pieces(case["text"], case["estimator"])}}
 
 
+def _composition(case):
+    """A composition case: its stages, each recording its name in the context's analysis (one named `fails` fails),
+    composed."""
+    from projections import Context, Pipeline, Stage
+
+    def stage(name):
+        def run(context):
+            if name == "fails":
+                raise RuntimeError("the stage `fails` ran")
+            context.analysis.append(name)
+
+        return Stage(name, run)
+
+    pipeline = Pipeline(stage(name) for name in case["stages"])
+    for operation, name, *argument in case["operations"]:
+        if operation == "replace":
+            pipeline = pipeline.replace(name, stage(argument[0]))
+        elif operation == "without":
+            pipeline = pipeline.without(name)
+        else:
+            pipeline = getattr(pipeline, operation)(name, *(stage(each) for each in argument[0]))
+    if not case.get("run"):
+        return {"value": [each.name for each in pipeline.stages]}
+    context = Context([])
+    pipeline.run(context)
+    return {"value": context.analysis}
+
+
+def _preservation(case):
+    """A preservation case: the harness over the built-in's extraction and the extension's (`again` the second time)."""
+    from projections.testing import compose
+
+    runs = []
+
+    def extend():
+        runs.append(True)
+        drawn = case["again"] if len(runs) > 1 and "again" in case else case["extended"]
+        return json.loads(json.dumps(drawn))
+
+    composed = compose(lambda: json.loads(json.dumps(case["builtIn"])), extend)
+    return {"value": {"added": composed.added}}
+
+
 def _failures(case):
-    if any("stage" in wrap for wrap in case.get("wrap", [])):
-        return {"error": "the Python SDK has no pipeline"}
     run = subprocess.run(
         [sys.executable, __file__, "--failure"],
         input=json.dumps(case["stdin"]).encode("utf-8"),
@@ -145,7 +186,16 @@ def _wrapped(case):
             error = group("\n".join(str(each) for each in held), held)
             continue
         if "stage" in wrap:
-            raise AssertionError("the Python SDK has no pipeline")
+            from projections import Context, Pipeline, Stage
+
+            def fail(_context, raised=error):
+                raise raised
+
+            try:
+                Pipeline([Stage(wrap["stage"], fail)]).run(Context([]))
+            except Exception as failed:  # noqa: BLE001 - the pipeline's failure is the case's error
+                error = failed
+            continue
         words = wrap.get("cause") or wrap.get("dashed") or wrap.get("repeat") or wrap.get("embed") or wrap.get("quote")
         # What the first tool wrote, wherever its error now is.
         quoted = str(getattr(errors[0], "stderr", ""))[:_QUOTED_CHARS]
@@ -185,6 +235,8 @@ FAMILIES = {
     "failures": _failures,
     "contract": _contract,
     "tokens": _tokens,
+    "composition": _composition,
+    "preservation": _preservation,
 }
 
 if __name__ == "__main__":

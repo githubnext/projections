@@ -10,7 +10,7 @@ encode its own conventions on top of it rather than fork it. The built-in is
 this crate's default composition:
 
 ```rust
-projections_extractor_django_models::collect(cx, projections_extractor_django_models::defaults())
+projections_extractor_django_models::collect(cx, projections_extractor_django_models::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_django_models::main(defaults().after(STAGE_TABLES, [encrypted()]))
+    projections_extractor_django_models::main(|options| defaults(options).after(STAGE_TABLES, [encrypted()]))
 }
 ```
 
@@ -81,18 +81,18 @@ built-in draws is serialized as it always has been: defaults are never
 evaluated, a callable is named by its import path, and a value with no stable
 form is null.
 
-`read(cx)` runs the helper for the definition `cx` runs: it returns
+`read(cx, options)` runs the helper for the definition `cx` runs: it returns
 `Read::Facts`, or `Read::Extraction` for a pre-exported `inputs.snapshot` and
 for a revision without the settings module, which need no drawing.
 `Facts::from_value` reads facts, `build(facts, &pipeline)` draws an extraction
-from them, `collect(cx, pipeline)` does both as the built-in does, and
-`main(pipeline)` runs the pipeline as an extractor process.
+from them, `collect(cx, compose)` does both as the built-in does, and
+`main(compose)` runs the composition as an extractor process.
 
 ## Stages
 
 A `Stage` is a named step over the `Schema` stages share: the `facts`, the
 `graph` drawn so far (`entities` and `relationships`, by ID) and the `metadata`.
-`defaults()` is, in order:
+`defaults(options)` is, in order:
 
 | Stage                                             | What it does                                                                                                     |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -100,6 +100,14 @@ A `Stage` is a named step over the `Schema` stages share: the `facts`, the
 | `django-schema/constraints` (`STAGE_CONSTRAINTS`) | Draws each model's composite primary key, `unique_together` and `index_together` groups, indexes and constraints |
 | `django-schema/relations` (`STAGE_RELATIONS`)     | Draws each foreign key (`foreign-key`, or `relation` without `db_constraint`) and what it references             |
 | `django-schema/metadata` (`STAGE_METADATA`)       | Writes the framework, its versions, the settings, the backend and the limitations                                |
+
+Each stage has a factory that makes it: `tables_stage()`, `constraints_stage()`,
+`relations_stage()` and `metadata_stage()`; none takes a setting.
+`options(definition)` reads the definition's inputs once into `Options`, which
+say how `read(cx, options)` runs the helper (checking them as the inputs are,
+before anything runs): it reads the snapshot they name, and gives the helper the
+settings, root, apps and database they say in place of the definition's. And
+`defaults(options)` builds the pipeline from the factories.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -178,11 +186,11 @@ fn naming() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_django_models::main(
-        defaults()
+    projections_extractor_django_models::main(|options| {
+        defaults(options)
             .after(STAGE_TABLES, [encrypted(), soft_delete()])
-            .after(STAGE_METADATA, [naming()]),
-    )
+            .after(STAGE_METADATA, [naming()])
+    })
 }
 ```
 

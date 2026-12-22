@@ -48,17 +48,25 @@ public static class EfCoreSchema
     /// <summary>The ID namespaces of the built-in's own items: an extension draws in a namespace of its own.</summary>
     public static IReadOnlyList<string> Reserved { get; } = ["table", "edge"];
 
-    /// <summary>Draws each table of the model: labelled <c>schema.name</c>, or its name without a schema.</summary>
+    /// <summary>
+    /// Draws each table of the model: labelled <c>schema.name</c>, or its name without a schema, and with a schema in
+    /// it as its <c>namespace</c>.
+    /// </summary>
     public static Stage<SchemaContext> Tables() => new(StageTables, context =>
     {
         foreach (var table in context.Model.Tables)
         {
-            context.Add(table.Id, "table", table.Schema is null ? table.Name : $"{table.Schema}.{table.Name}", new JsonObject
+            var data = new JsonObject
             {
                 ["name"] = table.Name,
                 ["schema"] = table.Schema,
                 ["comment"] = table.Comment,
-            });
+            };
+            if (table.Schema is not null)
+            {
+                data["namespace"] = table.Schema;
+            }
+            context.Add(table.Id, "table", table.Schema is null ? table.Name : $"{table.Schema}.{table.Name}", data);
         }
     });
 
@@ -178,13 +186,14 @@ public static class EfCoreSchema
     /// <summary>
     /// Runs the extractor as a process, with <paramref name="stages"/> (by default <see cref="Defaults()"/>):
     /// <c>return EfCoreSchema.Main(EfCoreSchema.Defaults().After(EfCoreSchema.StageKeys, conventions));</c>. It reads the
-    /// model (<see cref="ReadModel"/>), runs the stages over it and writes the extraction. Its errors' messages
-    /// are shared in its failure summaries (<see cref="Summaries.Messages"/>): a built-in's messages are its own words.
+    /// model (<see cref="ReadModel"/>), runs the stages over it and writes the extraction. It reports its user-facing
+    /// failures with <see cref="global::GitHubNext.Projections.Extractor.Extractor.Fail"/>; any other error's summary is
+    /// the SDK's own words.
     /// </summary>
     /// <param name="stages">The stages to run; <see cref="Defaults()"/> when null.</param>
     /// <returns>The process's exit code.</returns>
     public static int Main(Pipeline<SchemaContext>? stages = null) =>
-        global::GitHubNext.Projections.Extractor.Extractor.Main(request => Extract(request, stages), keepReceivedJson: true, summaries: Summaries.Messages);
+        global::GitHubNext.Projections.Extractor.Extractor.Main(request => Extract(request, stages), keepReceivedJson: true);
 
     /// <summary>
     /// The extraction of the request's definition, as <see cref="Main"/> writes it: what <paramref name="stages"/> draw

@@ -2,7 +2,9 @@ name: Projections
 on:
   push:
     branches: [main]
+  # ready_for_review: a draft runs its cheap checks alone, and marking it ready runs its plan.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
   # Nightly, everything: what a pull request's plan left out still runs every day.
   schedule:
@@ -27,11 +29,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# What runs (CONTRIBUTING.md#what-ci-runs): a pull request runs the jobs its change reaches, which `changes` works out
-# by applying the rules in .github/ci-rules.json to the workspace and crate graph (tools/scripts/ci-plan.mjs). Pushes to
-# main, the nightly run, a manual run, the `ci:full` label and any change to CI itself, a toolchain, a lockfile, a root
-# manifest or the repository's tooling run everything. `ci-ok` is the one required check: it passes when every job
-# passed or was left out.
+# What runs (CONTRIBUTING.md#what-ci-runs, decision 0051): a pull request runs the jobs its change reaches, on Linux and
+# in Chromium, which `changes` works out by applying the rules in .github/ci-rules.json to the workspace and crate graph
+# (tools/scripts/ci-plan.mjs). macOS, Windows and WebKit run for platform-dependent code and with the `ci:platforms`
+# label. A draft runs its cheap checks alone. A push to main runs a Linux smoke set. The nightly run, a manual run, the
+# `ci:full` label and a change to CI itself, a toolchain or a root manifest run everything, on every platform, as does
+# the push of a release's version bump. `ci-ok` is the one required check: it passes when every job passed or was left
+# out.
 jobs:
   changes:
     timeout-minutes: 10
@@ -42,6 +46,8 @@ jobs:
     # By job ID, the rules' decision for each job (.github/ci-rules.json); public-product's is its matrix of runners.
     outputs:
       docs: ${{ steps.plan.outputs.docs }}
+      quick: ${{ steps.plan.outputs.quick }}
+      mode: ${{ steps.plan.outputs.mode }}
       public-product: ${{ steps.plan.outputs.public-product }}
       verus: ${{ steps.plan.outputs.verus }}
       dotnet: ${{ steps.plan.outputs.dotnet }}
@@ -58,30 +64,38 @@ jobs:
       browser: ${{ steps.plan.outputs.browser }}
       browser-macos: ${{ steps.plan.outputs.browser-macos }}
     steps:
-      # A pull request checks out its merge commit: its first parent is the base branch, so the change is HEAD^1..HEAD.
+      # A pull request checks out its merge commit: its first parent is the base branch, so the change is HEAD^1..HEAD. A
+      # push fetches the branch's commit before it, below.
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
-          fetch-depth: 2
+        with: {persist-credentials: false, fetch-depth: 2}
       # The plan needs Node alone: no install or build.
       - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: .node-version
+        with: {node-version-file: .node-version}
       - id: plan
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-          REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+          FORCED: ${{ github.event.forced }}
         run: |
-          if [ "$EVENT" != pull_request ]; then
-            node tools/scripts/ci-plan.mjs --base HEAD --event "$EVENT" --plan "$RUNNER_TEMP/ci-plan.json"
-            exit
+          # The nightly and manual runs run everything.
+          args=(--base HEAD^1 --event "$EVENT" --plan "$RUNNER_TEMP/ci-plan.json")
+          # A push's change is everything since the branch's commit before it, however many commits it holds; with none
+          # to compare (a new branch's zeros, a force-push, a commit that can't be fetched), everything runs.
+          if [ "$EVENT" = push ]; then
+            git fetch -q --no-tags --depth=1 origin "$BEFORE" || true
+            args+=(--before "$BEFORE")
+            if [ "$FORCED" = true ]; then args+=(--forced); fi
           fi
-          # Read now, not from the event, so that adding a label and re-running the workflow takes effect.
-          labels=$(gh api "repos/$REPO/issues/$PR/labels" --jq 'map(.name) | join(",")')
-          node tools/scripts/ci-plan.mjs --base HEAD^1 --labels "$labels" --plan "$RUNNER_TEMP/ci-plan.json"
+          # Read now, not from the event, so that adding a label, or marking the draft ready, and re-running the
+          # workflow takes effect.
+          if [ "$EVENT" = pull_request ]; then
+            args+=(--labels "$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq 'map(.name) | join(",")')")
+            if [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .draft)" = true ]; then args+=(--draft); fi
+          fi
+          node tools/scripts/ci-plan.mjs "${args[@]}"
       # The plan and the checks it runs, with each file's class and rule: what this run decided and why, after the fact.
       - uses: actions/upload-artifact@v7.0.2
         with:
@@ -96,8 +110,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: .node-version
@@ -116,6 +129,18 @@ jobs:
           npm run --silent check:casing
           npm run --silent tools -- check --only readmes,links,decisions
           npm run --silent check:changelog
+  # A draft pull request's cheap checks (the rules' `draft`), with no build: `tools check --fast` over what the merge
+  # commit changes (format, lint, cargo check, the typecheck of changed workspaces whose dependencies need no build, the
+  # repository rules) and the changelog check. Marking the pull request ready runs its plan, which runs these and more.
+  quick:
+    needs: changes
+    if: needs.changes.outputs.quick == 'true'
+    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with: {persist-credentials: false, fetch-depth: 2}
+      - uses: $/.github/actions/quick
   public-product:
     needs: changes
     if: needs.changes.outputs.public-product != '[]'
@@ -132,8 +157,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: $/.github/actions/check
         with:
           native: ${{ runner.os == 'Linux' && contains(matrix.part, 'rust') }}
@@ -207,14 +231,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/dependency-review-action@v5.0.0
         with:
           fail-on-severity: high
   # The workflow dependency lockfile, .github/workflows/actions.lock (CONTRIBUTING.md#workflow-dependency-lockfile):
   # every action the workflows use, directly or through another action, is locked, and every locked commit still
-  # verifies upstream. Nightly too, so a release tag that moves upstream is noticed.
+  # verifies upstream. It runs when a workflow or action changes, on main's pushes and nightly, so a release tag that
+  # moves upstream is noticed.
   actions-lock:
     needs: changes
     if: needs.changes.outputs.actions-lock == 'true'
@@ -261,8 +285,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: $/.github/actions/verus
   # The .NET solutions (the .NET extractor SDK): built with warnings as errors, held to dotnet format and tested.
   dotnet:
@@ -272,11 +295,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: $/.github/actions/dotnet
-  # The browser suites: native Chromium and WebKit, desktop and mobile. The jobs, and how the large suites are sharded,
-  # are the plan's (tools/cli/src/lib/ci-browser.ts): each affected suite, and `rest` for every other affected browser
+  # The browser suites: native Chromium and WebKit, desktop and mobile; a plan without the platforms (most pull requests,
+  # and main's pushes) runs them in Chromium alone (`browsers`), its suites' chromiumShards. The jobs, and how the large
+  # suites are sharded, are the plan's (tools/cli/src/lib/ci-browser.ts): each affected suite, and `rest` for every other affected browser
   # suite. A change to renderers alone leaves the other renderers' tests out of the renderer harness. The harness's shards
   # deal each file's tests in turn (tools/cli/src/lib/ci-shard.ts): Playwright's own, contiguous runs in file order,
   # gave each project's first shard the renderers' specs, which run in every project, and its last the harness's, which
@@ -296,8 +319,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: $/.github/actions/browser
         with:
           suite: ${{ matrix.suite }}
@@ -305,6 +327,7 @@ jobs:
           shard: ${{ matrix.shard }}
           grep-invert: ${{ matrix.grepInvert }}
           sharded: ${{ matrix.except }}
+          browsers: ${{ matrix.browsers }}
   # @githubnext/projections-sdk, the one npm package, as it would be published (docs/contracts/packages.md).
   package:
     needs: changes
@@ -313,8 +336,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: $/.github/actions/package
   # The release workflow is generated by dist; it must match dist-workspace.toml. Pull requests don't run it
   # (pr-run-mode), so this also plans the release, as its first job would, and, until the version is tagged, checks its
@@ -326,8 +348,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: .node-version
@@ -342,7 +363,7 @@ jobs:
       - name: Plan the release
         shell: bash
         run: dist plan && node tools/scripts/release-notes.mjs check
-  # Native Windows: Job Object supervision, no-follow artifact I/O and the Rust suites
+  # Native Windows (with the platforms: the rules' `platforms`, as for every Windows and macOS job): Job Object supervision, no-follow artifact I/O and the Rust suites
   # that don't run POSIX shell scripts (those are ignored on Windows with their reason). The suites run in two jobs, the
   # rules' `shards` for windows in .github/ci-rules.json, each one nextest slice (.github/actions/rust-suites), the
   # doctests with the first: the suites alone took 28 minutes after a 24-minute build. ci-plan.test.ts keeps the matrix
@@ -358,8 +379,7 @@ jobs:
       - shell: bash
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: $/.github/actions/windows-build
         with: {cache-key: windows-test, build: 'build:rust-suites'}
       - uses: $/.github/actions/rust-suites
@@ -442,7 +462,7 @@ jobs:
         shell: bash
         run: |
           tools/scripts/install-browsers.sh chromium
-          npm run test:browser --workspace @githubnext/projections-cli
+          npm run test:browser --workspace @githubnext/projections-cli -- --project=chromium
           npm run test:browser --workspace @githubnext/projections-renderer-harness -- --project=chromium-desktop code-statistics/
       - name: VS Code extension smoke test
         if: matrix.part == 'vscode'
@@ -469,7 +489,7 @@ jobs:
             packages/renderers/harness/test-results/
           if-no-files-found: ignore
           retention-days: 7
-  # WebKit on macOS, the platform Safari runs on: the renderer harness's desktop WebKit project, which runs on Linux
+  # WebKit on macOS, the platform Safari runs on (with the platforms): the renderer harness's desktop WebKit project, which runs on Linux
   # WebKit in `browser`. A macOS runner's speed varies: on most (3 workers) its tests take 105-125 minutes after a
   # 9-20-minute build, on a few (5 workers) 36 after 6. Three shards ran 50 minutes at the median and up to 59, against
   # the hour `browser` jobs get, so a slow runner timed out with every test passing. Seven shards are dealt the same
@@ -490,8 +510,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: $/.github/actions/browser-build
         with:
           name: browser-macos-build
@@ -507,8 +526,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: $/.github/actions/browser
         with:
           suite: ${{ matrix.suite }}
@@ -527,8 +545,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: $/.github/actions/rust-quality
         with:
           task: coverage
@@ -541,8 +558,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: $/.github/actions/renderer-coverage
   # Mutation testing of the pull request's diff, when it changes a file a cargo-mutants configuration (.cargo/mutants*.toml)
   # examines, every configuration in each of 6 round-robin shards; the plan runs it on pull requests alone and lists its
@@ -579,28 +595,8 @@ jobs:
   # warning, and never fails, files an issue or re-runs anything.
   ci-miss:
     if: always() && github.event_name == 'push'
-    needs:
-      - changes
-      - docs
-      - public-product
-      - dollarlint
-      - dependency-review
-      - actions-lock
-      - advisories
-      - verus
-      - dotnet
-      - browser
-      - package
-      - release-config
-      - release-fragments
-      - windows
-      - windows-node
-      - windows-integration
-      - browser-macos-build
-      - browser-macos
-      - coverage
-      - renderer-coverage
-      - mutants-diff
+    # After ci-ok, which runs once every other job has finished.
+    needs: ci-ok
     continue-on-error: true
     timeout-minutes: 10
     runs-on: ubuntu-24.04
@@ -610,8 +606,7 @@ jobs:
       pull-requests: read
     steps:
       - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: .node-version
@@ -620,7 +615,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node tools/scripts/ci-miss.mjs
   # The one required check. It fails unless `changes` succeeded and every other job passed or was left out by the plan:
-  # a failed, cancelled or timed-out job fails it, and a skipped one doesn't.
+  # a failed, cancelled or timed-out job fails it, and a skipped one doesn't. A draft's run passes on its cheap checks,
+  # so it fails if the pull request is no longer a draft when it finishes: marking it ready started the run that decides.
   ci-ok:
     if: always()
     needs:
@@ -645,12 +641,18 @@ jobs:
       - coverage
       - renderer-coverage
       - mutants-diff
+      - quick
     timeout-minutes: 5
     runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: read
     steps:
       - shell: bash
         env:
           NEEDS: ${{ toJson(needs) }}
+          MODE: ${{ needs.changes.outputs.mode }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           # renderer-coverage only reports: whatever its result, it never fails ci-ok.
@@ -659,3 +661,5 @@ jobs:
             echo "::error::Failed, cancelled or not run: $failed"
             exit 1
           fi
+          [ "$MODE" != draft ] || [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .draft)" = true ] ||
+            { echo "::error::This run checked a draft, which is now ready for review: the run marking it ready decides."; exit 1; }

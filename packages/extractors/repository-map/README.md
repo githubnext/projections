@@ -39,7 +39,7 @@ fn main() -> std::process::ExitCode {
         layout.files.retain(|file| !file.path.split('/').any(|segment| segment == "generated"));
         Ok(())
     });
-    projections_extractor_repository_layout::main(defaults().after(STAGE_FILES, [without_generated]))
+    projections_extractor_repository_layout::main(|options| defaults(options).after(STAGE_FILES, [without_generated]))
 }
 ```
 

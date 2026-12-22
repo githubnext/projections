@@ -190,6 +190,7 @@ async fn comparators_revisions_renderers_and_definition_selection() {
         "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; worker-src blob:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts"
     );
     assert_eq!(builtin_frame.headers["x-content-type-options"], "nosniff");
+    assert_eq!(builtin_frame.headers["x-dns-prefetch-control"], "off");
     let base = renderers["customRendererBase"].as_str().unwrap().to_owned();
     assert!(base.starts_with("/custom-renderers/") && base.len() > 80);
     let frame = fixture

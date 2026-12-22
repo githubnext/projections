@@ -587,6 +587,21 @@
       "extraction": "fixtures/service-platform-after.json"
     },
     {
+      "id": "empty",
+      "title": "No entities, one revision",
+      "description": "What a new projection's starter extractor gives in a repository with no directories yet: the empty state, opened fitted at every width.",
+      "renderer": "graph",
+      "extraction": {"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []}
+    },
+    {
+      "id": "empty-comparison",
+      "title": "No entities on either side",
+      "description": "A new projection compared with HEAD before the repository has directories: the empty state on both sides, opened fitted at every width.",
+      "renderer": "graph",
+      "before": {"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []},
+      "after": {"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []}
+    },
+    {
       "renderer": "dag",
       "id": "ci-pipeline",
       "title": "CI pipeline restructure",

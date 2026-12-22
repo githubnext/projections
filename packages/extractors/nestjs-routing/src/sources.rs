@@ -1,9 +1,8 @@
 //! The TypeScript files an extraction reads: those `inputs.sources` selects (files, folders or globs), or every
 //! TypeScript file outside tests, dependencies and build output.
 
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, strings};
-use serde_json::Value;
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, fail};
 
 /// The files read without `inputs.sources`, as globs, outside [`IGNORED`] folders and test files.
 pub const DISCOVERED: [&str; 3] = ["**/*.ts", "**/*.mts", "**/*.cts"];
@@ -89,29 +88,39 @@ fn selected(cx: &Context, files: &[String], selection: &str) -> Result<(Vec<Stri
         let skipped = files.iter().filter(within).filter(|f| unsupported(f)).cloned().collect();
         return Ok((read, skipped));
     }
-    ensure!(source_file(trimmed), "{trimmed} is not a TypeScript file (.ts, .mts or .cts)");
+    if !source_file(trimmed) {
+        return Err(fail(
+            "inputs.sources names a file that isn't TypeScript: name TypeScript files (.ts, .mts or .cts), their folders or globs",
+            Some(Diagnostic::new("It is not a TypeScript file (.ts, .mts or .cts)").at(trimmed, None)),
+        ));
+    }
     Ok((vec![trimmed.to_owned()], Vec::new()))
 }
 
-/// The files to read, sorted, and the controllers in a language the scanner doesn't read, to report.
-pub fn select(cx: &Context, inputs: &Value) -> Result<(Vec<String>, Vec<String>)> {
+/// The files to read, sorted, and the controllers in a language the scanner doesn't read, to report: those the
+/// selections `sources` name ([`crate::Options::sources`], checked as `inputs.sources` is), else those discovery finds.
+pub fn select(cx: &Context, sources: Option<&[String]>) -> Result<(Vec<String>, Vec<String>)> {
+    if let Some(sources) = sources {
+        crate::options::check_sources(sources)?;
+    }
     let files = cx.files()?;
     let mut skipped = Vec::new();
-    let mut chosen = match inputs.get("sources") {
+    let mut chosen = match sources {
         None => {
             let outside = |f: &&String| !test_file(f) && !ignored(f);
             skipped = files.iter().filter(outside).filter(|f| unsupported(f)).cloned().collect();
             files.iter().filter(|f| discovered(f)).cloned().collect()
         }
-        Some(value) => {
-            let selections = match value {
-                Value::String(selection) => vec![selection.clone()],
-                other => strings(other, "inputs.sources")?,
-            };
-            ensure!(!selections.is_empty(), "inputs.sources must name at least one file, folder or glob");
+        Some(selections) => {
             let mut chosen = Vec::new();
-            for selection in &selections {
-                let (read, unread) = selected(cx, files, selection)?;
+            for selection in selections {
+                let (read, unread) = selected(cx, files, selection).map_err(|error| {
+                    crate::failure::failing(
+                        "A source inputs.sources names can't be read: name a file, folder or glob within the project",
+                        None,
+                        error,
+                    )
+                })?;
                 chosen.extend(read);
                 skipped.extend(unread);
             }

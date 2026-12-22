@@ -1,2 +1,1 @@
-Extractor tool <python-path> failed: Loading the project's Django models failed: <python-path> exited with exit code 1: ValueError: inputs.apps names shop, which no installed app is labelled (installed: extras, schemaapp)
-
+Extractor tool <python-path> failed: Loading the project's Django models failed: inputs.apps names an app that isn't installed: set it to labels of the project's INSTALLED_APPS. First: inputs.apps names shop, which no installed app is labelled (installed: extras, schemaapp)

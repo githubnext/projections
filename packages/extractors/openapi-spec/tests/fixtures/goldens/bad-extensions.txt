@@ -1,1 +1,1 @@
-inputs.extensions names x- extensions, each exact or a prefix ending in *; "acme-*" doesn't start with x-
+inputs.extensions isn't a list of x- extensions: name each in full, or by a prefix ending in *, such as x-acme-*. First: inputs.extensions names x- extensions, each exact or a prefix ending in *; "acme-*" doesn't start with x-

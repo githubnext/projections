@@ -1,1 +1,1 @@
-Cannot read indent/Gemfile.lock: line 4: unexpected indentation in a source
+The lockfile isn't one Bundler writes: fix it, or run bundle install to rewrite it. First: indent/Gemfile.lock:4: unexpected indentation in a source

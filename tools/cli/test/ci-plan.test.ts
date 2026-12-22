@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
+import {posix} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import test from 'node:test'
 import {Value} from 'typebox/value'
+import {pushBase} from '../src/lib/ci-change.ts'
 import {repoFacts, tomlStrings} from '../src/lib/ci-facts.ts'
 import {rendererGrep} from '../src/lib/ci-browser.ts'
 import {ciPlan, executions, planOutputs, type CiPlan} from '../src/lib/ci-plan.ts'
@@ -11,7 +13,8 @@ import {ruleProblems, sliceProblems} from '../src/lib/ci-rules-check.ts'
 import {FULL, loadCiRules, reach, type CiRules} from '../src/lib/ci-rules.ts'
 import {CiRules as Schema} from '../src/lib/ci-rules.schema.ts'
 import {CiPlanCases, type CiPlanCase} from '../src/lib/ci-plan-cases.schema.ts'
-import {firstGroups, isRecord, parseJson, present, recordOf, shape} from '../src/lib/guards.ts'
+import {matches, readText} from '../src/lib/repo.ts'
+import {arrayOf, firstGroups, isRecord, isString, parseJson, present, recordOf, shape} from '../src/lib/guards.ts'
 
 // The plan is checked against this repository's own graph and rules, which it exists to read.
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -21,10 +24,17 @@ const suites = facts.browserSuites.map(suite => suite.path)
 const names = (jobs: {name: string}[]) => jobs.map(job => job.name)
 
 const everything = ciPlan(facts, rules, {paths: [], event: 'schedule'})
+const pushBaseFull = (base: ReturnType<typeof pushBase>) => ('full' in base ? base.full : undefined)
+// The working tree's files, which `contains` reads; with no earlier version, a lockfile still runs everything.
+const contents = {before: () => undefined, after: (path: string) => readText(root, path)}
 
 function check(plan: CiPlan, expect: CiPlanCase['expect'], label: string) {
   if (expect.full !== undefined) assert.equal(plan.full.length > 0, expect.full, `${label}: full (${plan.full.join('; ')})`)
   if (expect.docsOnly !== undefined) assert.equal(plan.docsOnly, expect.docsOnly, `${label}: docsOnly`)
+  if (expect.mode !== undefined) assert.equal(plan.mode, expect.mode, `${label}: mode`)
+  if (expect.platforms !== undefined) {
+    assert.equal(plan.platforms.length > 0, expect.platforms, `${label}: platforms (${plan.platforms.join('; ')})`)
+  }
   for (const [job, value] of Object.entries(expect.jobs ?? {})) assert.deepEqual(plan.jobs[job], value, `${label}: ${job}`)
   const products = plan.jobs['public-product']
   for (const os of expect.productIncludes ?? []) assert.ok(Array.isArray(products) && products.includes(os), `${label}: ${os}`)
@@ -71,7 +81,8 @@ for (const item of cases) {
     for (const events of item.events ?? ['pull_request']) {
       for (const paths of changes) {
         const label = `${paths.join(', ') || 'no files'} (${events})`
-        check(ciPlan(facts, rules, {paths, event: events, labels: item.labels ?? []}), item.expect, label)
+        const draft = item.draft ?? false
+        check(ciPlan(facts, rules, {paths, event: events, labels: item.labels ?? [], draft, contents}), item.expect, label)
       }
     }
   })
@@ -112,7 +123,8 @@ test("a job's nextest slices are exactly 1/n to n/n of one n, so no slice's test
   const product = broken.jobs['public-product']
   assert.ok(product && 'matrix' in product)
   product.matrix = product.matrix.filter(entry => entry.with.partition !== 'slice:2/2')
-  assert.equal(ruleProblems(broken, suites).length, 1)
+  const slices = (problems: string[]) => problems.filter(problem => problem.includes('slices'))
+  assert.equal(slices(ruleProblems(broken, suites)).length, 1)
   // Slices chosen under different conditions aren't one set: a pull request could run one without the other.
   const split = structuredClone<CiRules>(rules)
   const splitProduct = split.jobs['public-product']
@@ -120,7 +132,7 @@ test("a job's nextest slices are exactly 1/n to n/n of one n, so no slice's test
   const second = splitProduct.matrix.find(entry => entry.with.partition === 'slice:2/2')
   assert.ok(second)
   second.when = 'never'
-  assert.equal(ruleProblems(split, suites).length, 2)
+  assert.equal(slices(ruleProblems(split, suites)).length, 2)
 })
 
 test('the workflow gates each job on the rules decision of the same name', () => {
@@ -129,15 +141,16 @@ test('the workflow gates each job on the rules decision of the same name', () =>
   const mapped = new Set(
     [...workflow.matchAll(/^ {6}([\w-]+): \$\{\{ steps\.plan\.outputs\.([\w-]+) \}\}$/gmu)].filter(m => m[1] === m[2]).map(m => m[1] ?? ''),
   )
-  const outputs = [...Object.keys(rules.jobs), 'browser', 'browser-macos']
+  // Besides the jobs' decisions, the plan's mode, which ci-ok reads.
+  const outputs = [...Object.keys(rules.jobs), 'browser', 'browser-macos', 'mode']
   assert.deepEqual([...gated].toSorted(), outputs.toSorted())
   assert.deepEqual([...mapped].toSorted(), outputs.toSorted())
   for (const job of Object.keys(rules.jobs)) assert.match(workflow, new RegExp(`^  ${job}:$`, 'm'), job)
 })
 
 test("public-product's output is the workflow's matrix.include: each chosen entry's name, runner and part", () => {
-  const include = (paths: string[], event = 'pull_request') =>
-    JSON.parse(present(planOutputs(ciPlan(facts, rules, {paths, event}))['public-product'], 'The public-product output')) as unknown
+  const include = (paths: string[], event = 'pull_request', labels: string[] = []) =>
+    JSON.parse(present(planOutputs(ciPlan(facts, rules, {paths, event, labels}))['public-product'], 'The public-product output')) as unknown
   const linux = [
     {name: 'ubuntu-latest, checks', os: 'ubuntu-latest', part: 'checks'},
     {name: 'ubuntu-latest, Node', os: 'ubuntu-latest', part: 'node'},
@@ -150,7 +163,8 @@ test("public-product's output is the workflow's matrix.include: each chosen entr
   ]
   assert.deepEqual(include(['README.md']), [])
   assert.deepEqual(include(['packages/renderers/database/src/styles.css']), linux)
-  assert.deepEqual(include(['packages/engine/src/lib.rs']), [...linux, ...macos])
+  assert.deepEqual(include(['packages/engine/src/lib.rs']), linux)
+  assert.deepEqual(include(['packages/engine/src/lib.rs'], 'pull_request', ['ci:platforms']), [...linux, ...macos])
   assert.deepEqual(include([], 'schedule'), [...linux, ...macos])
   // A job's decision is a string GitHub Actions compares with 'true'.
   assert.equal(planOutputs(ciPlan(facts, rules, {paths: ['README.md']})).docs, 'true')
@@ -202,7 +216,8 @@ test('a full run says why, and a run following the change gives each job its rea
   const labelled = ciPlan(facts, rules, {paths: ['README.md'], labels: ['ci:full']})
   assert.deepEqual(labelled.full, ['the ci:full label'])
   assert.deepEqual(labelled.why.verus, [FULL])
-  const plan = ciPlan(facts, rules, {paths: ['packages/engine/src/lib.rs']})
+  const plan = ciPlan(facts, rules, {paths: ['packages/engine/src/lib.rs'], labels: ['ci:platforms']})
+  assert.deepEqual(plan.platforms, ['the ci:platforms label'])
   assert.deepEqual(plan.why.windows, [rules.conditions.rust?.description])
   // A predicate on files or units, with no condition to name: the job's own description.
   assert.deepEqual(plan.why['mutants-diff'], [rules.jobs['mutants-diff']?.description])
@@ -286,4 +301,104 @@ test("a job the workflow shards is one check per shard, and a job limited to som
   )
   assert.equal(ciPlan(facts, rules, {paths: [], event: 'push'}).jobs['mutants-diff'], false)
   assert.equal(ciPlan(facts, rules, {paths: ['README.md'], labels: ['ci:full']}).jobs['mutants-diff'], true)
+})
+
+test('every file guarded whole for one OS is a platform-dependent path, whatever its contents say', () => {
+  const condition = rules.conditions['platform-dependent']?.when
+  const items = typeof condition === 'object' && 'any' in condition ? condition.any : []
+  const globs = items.flatMap(item => (typeof item === 'object' && 'changes' in item && Array.isArray(item.changes) ? item.changes : []))
+  const guarded = spawnSync('git', ['grep', '-lE', String.raw`^#!\[cfg\([^]]*(windows|unix|target_os|target_family)`, '--', '*.rs'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+    .stdout.split('\n')
+    .filter(Boolean)
+  assert.ok(guarded.includes('packages/cli/tests/windows.rs'))
+  assert.deepEqual(
+    guarded.filter(path => !matches(path, globs)),
+    [],
+  )
+})
+
+test("platform-dependent's patterns find OS-conditional code as Git's hunks show it, and nothing else", () => {
+  const condition = rules.conditions['platform-dependent']?.when
+  const items = typeof condition === 'object' && 'any' in condition ? condition.any : []
+  const patterns = items.flatMap(item => (typeof item === 'object' && 'contains' in item ? item.contains : []))
+  assert.ok(patterns.length > 0)
+  const compiled = patterns.map(pattern => new RegExp(pattern, 'mu'))
+  const found = (hunk: string) => compiled.some(pattern => pattern.test(hunk))
+  for (const hunk of [
+    '+#[cfg(windows)]',
+    ' #[cfg(any(\n+    target_os = "linux",\n     target_os = "macos",\n ))]',
+    '+    target_os = "linux",',
+    "+if (os.platform() === 'win32') {",
+    '+if platform.system() == "Windows":',
+    '+//go:build windows',
+    "+const exe = process.platform === 'win32' ? '.exe' : ''",
+  ]) {
+    assert.ok(found(hunk), hunk)
+  }
+  for (const hunk of ['+#[cfg(test)]', '+#[cfg(feature = "unix-sockets")]\n+fn windows_title() {}', '+const platform = "linux"']) {
+    assert.ok(!found(hunk), hunk)
+  }
+})
+
+test('the scripts CI runs, and every module they import, run everything when changed', () => {
+  const scripts = ['ci-plan.mjs', 'ci-shard.mjs', 'ci-miss.mjs', 'browser-diagnostics.mjs', 'workspaces.mjs'].map(
+    name => `tools/scripts/${name}`,
+  )
+  const seen = new Set<string>()
+  for (let queue = [...scripts], file = queue.shift(); file !== undefined; file = queue.shift()) {
+    if (seen.has(file)) continue
+    seen.add(file)
+    const text = present(readText(root, file), file)
+    for (const [, relative = ''] of text.matchAll(/(?:from|import)\s*(?:\(\s*)?'(\.[^']+)'/gu)) {
+      queue.push(posix.normalize(posix.join(posix.dirname(file), relative)))
+    }
+  }
+  assert.ok(seen.has('tools/cli/src/lib/git.ts') && seen.has('tools/cli/src/lib/packages.ts'))
+  const plan = ciPlan(facts, rules, {paths: [...seen].toSorted()})
+  assert.deepEqual(
+    plan.files.filter(file => file.class !== 'full').map(file => file.path),
+    [],
+  )
+})
+
+test("a push is compared with the branch's commit before it, or runs everything when there's none", () => {
+  const sha = 'a'.repeat(40)
+  const known = () => true
+  assert.deepEqual(pushBase(sha, false, known), {since: sha})
+  assert.match(present(pushBaseFull(pushBase('0'.repeat(40), false, known)), 'zeros'), /new branch/u)
+  assert.match(present(pushBaseFull(pushBase('', false, known)), 'missing'), /new branch/u)
+  assert.match(present(pushBaseFull(pushBase(sha, true, known)), 'forced'), /force-push/u)
+  assert.match(present(pushBaseFull(pushBase(sha, false, () => false)), 'unfetched'), /couldn't be fetched/u)
+  // A push of a code commit then a documentation commit: the plan sees both, not just the last.
+  const commits = ['packages/engine/src/lib.rs', 'README.md']
+  assert.equal(ciPlan(facts, rules, {paths: commits, event: 'push'}).mode, 'smoke')
+  assert.equal(ciPlan(facts, rules, {paths: commits.slice(1), event: 'push'}).mode, 'change')
+  // With no commit to compare, everything runs, though the push holds documentation alone.
+  const unknown = ciPlan(facts, rules, {paths: ['README.md'], event: 'push', reasons: ['a force-push']})
+  assert.deepEqual(unknown.full, ['a force-push'])
+  assert.ok(unknown.platforms.length > 0)
+})
+
+test('ci-plan.mjs plans a push from --before, across every commit since it', () => {
+  // This checkout's last two first-parent commits, as one push: the diff runs from HEAD~2, not HEAD^1.
+  const run = (args: string[]) =>
+    spawnSync(process.execPath, ['tools/scripts/ci-plan.mjs', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+      env: {...process.env, GITHUB_OUTPUT: ''},
+    })
+  const before = spawnSync('git', ['rev-parse', 'HEAD~2'], {cwd: root, encoding: 'utf8'}).stdout.trim()
+  if (!before) return
+  const files = (output: string) =>
+    parseJson(output, shape({files: arrayOf(shape({path: isString}))}), 'The plan').files.map(file => file.path)
+  const twoCommits = files(run(['--event', 'push', '--before', before]).stdout)
+  const changed = spawnSync('git', ['diff', '--name-only', '--no-renames', before, 'HEAD'], {cwd: root, encoding: 'utf8'})
+    .stdout.split('\n')
+    .filter(Boolean)
+  assert.deepEqual(twoCommits.toSorted(), changed.toSorted())
+  const zeros = parseJson(run(['--event', 'push', '--before', '0'.repeat(40)]).stdout, shape({full: arrayOf(isString)}), 'The plan')
+  assert.equal(zeros.full.length > 0, true)
 })

@@ -131,6 +131,12 @@ public class DefaultsTests
         Assert.Contains("Retries must be a string", Error(new JsonObject { ["Retries"] = 3 }), StringComparison.Ordinal);
         Assert.Contains("is a host setting", Error(new JsonObject { ["ENVIRONMENT"] = "Production" }), StringComparison.Ordinal);
         Assert.Contains("empty key", Error(new JsonObject { [""] = "x" }), StringComparison.Ordinal);
+        // The shared summary is the built-in's own words; the key, which the definition chose, is the first error's.
+        var hosted = Assert.Throws<ExtractorFailedException>(() => DotnetDi.CheckAppConfiguration(new JsonObject { ["ENVIRONMENT"] = "Production" }));
+        Assert.Equal(
+            "inputs.appConfiguration sets a host setting, not the application's configuration: leave it out, and set the environment with inputs.environment",
+            hosted.Summary);
+        Assert.Contains("ENVIRONMENT", hosted.First?.Message, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -27,7 +27,7 @@ mod report;
 mod say;
 pub mod schema;
 mod source;
-#[cfg(feature = "testing")]
+#[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod tools;
 mod values;
@@ -55,6 +55,6 @@ pub use source::{FileEntry, within};
 pub use tools::{ToolCommand, execute, execute_reporting, run};
 pub use values::{
     LabelFormat, array, database_extraction, exported, extraction, input, key, label_format, label_parts, normalize_extraction, object,
-    parse_json, percent, pre_exported_schema, relationship, review, stable, strings, text, unique_relationships,
+    parse_json, percent, pre_exported_schema, pre_exported_snapshot, relationship, review, stable, strings, text, unique_relationships,
 };
 pub use yaml::{parse_yaml, parse_yaml_documents};

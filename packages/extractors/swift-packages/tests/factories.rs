@@ -2,7 +2,9 @@
 //! and rejects what they reject.
 
 use projections_extractor_sdk::{repository_files, testing};
-use projections_extractor_swift_packages::{Mode, Options, Pipeline, defaults, extract, graph, limitations_stage, options, packages, pins};
+use projections_extractor_swift_packages::{
+    Mode, Options, Pipeline, defaults, extract, graph, limitations_stage, options, packages, pins, read,
+};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -57,5 +59,51 @@ fn the_packages_stage_rejects_what_the_inputs_reject() {
         let failure = run(by_hand(root, mode)).expect_err(&inputs.to_string());
         let input = options(&json!({"inputs": inputs})).unwrap_err();
         assert_eq!(format!("{failure:#}"), format!("{input:#}"), "{inputs}");
+    }
+}
+
+fn context() -> projections_extractor_sdk::Context {
+    let root = fixtures();
+    let definition = json!({"id": "swift", "extractor": "swift-package-dependencies", "inputs": {}});
+    testing::context(&root, definition).with_files(repository_files(&root).unwrap())
+}
+
+#[test]
+fn read_rejects_what_the_inputs_reject_before_it_reads_anything() {
+    let cx = context();
+    for (root, mode, inputs) in [
+        ("", Mode::Static, json!({"root": ""})),
+        (" ", Mode::Static, json!({"root": " "})),
+        ("../elsewhere", Mode::Static, json!({"root": "../elsewhere"})),
+        (
+            "harbor",
+            Mode::Imported(" ".into()),
+            json!({"root": "harbor", "manifestJsonPath": " "}),
+        ),
+        (
+            "nope",
+            Mode::DumpPackage { swift: String::new() },
+            json!({"root": "nope", "manifest": "dump-package", "swiftPath": ""}),
+        ),
+    ] {
+        let input = format!("{:#}", options(&json!({"inputs": inputs})).unwrap_err());
+        assert_eq!(format!("{:#}", read(&cx, root, &mode).unwrap_err()), input, "{inputs}");
+    }
+}
+
+#[test]
+fn read_normalizes_its_root_as_inputs_root_is() {
+    let cx = context();
+    let described = |root: &str| -> Vec<(String, Value)> {
+        let packages = read(&cx, root, &Mode::Static).unwrap();
+        packages
+            .iter()
+            .map(|package| (package.place().to_owned(), package.describe()))
+            .collect()
+    };
+    let built_in = described("harbor");
+    assert!(!built_in.is_empty());
+    for root in ["./harbor", "harbor/", "./harbor/.", "harbor//"] {
+        assert_eq!(described(root), built_in, "{root}");
     }
 }

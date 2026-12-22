@@ -348,7 +348,7 @@ adopt.
    of its own is the fallback. The step projects only the commit the job
    checked out (a pull request's merge commit) and uploads its extractions;
    it never compares. Reviewers compare saved extractions with
-   `projections compare --ci <before>..<after>` or a viewer.
+   `projections compare --remote <before>..<after>` or a viewer.
    Adapt triggers, branch, runner, matrix and permissions to theirs, explain
    `trust: true` for projections that run repository code, show the diff and
    why it goes there, and write it only when they agree.
@@ -605,8 +605,10 @@ field is an error; put extensions in `data`), and each schema below says which
 `data` fields the engine checks, which of those are required and which objects
 are closed, with a link to every field.
 
-**In Python, don't write this JSON yourself.** Projections puts its
-`projections` module on the extractor's `PYTHONPATH` (nothing to install):
+**In Python, don't write this JSON yourself.** Projections provides the
+`projections` module when the extractor's environment has none installed
+(nothing to install; installing the `githubnext-projections` package pins its
+version, which then comes first):
 `request` is the request (a `dict`; `request.root` is the project's directory
 in the examined revision, `request.checkout` where its dependencies are,
 `request.inputs` the definition's inputs, `request.files()` the project's
@@ -625,8 +627,10 @@ result(entities={"service:payments": {"kind": "service", "label": "Payments"}},
 ```
 
 **In JavaScript or TypeScript, don't either.** For an extractor it runs with
-`node`, Projections provides `@githubnext/projections-sdk/extractor` (nothing to
-install; install the `@githubnext/projections-sdk` package only for its types):
+`node`, Projections provides `@githubnext/projections-sdk/extractor` when the
+project has none installed (nothing to install; installing the
+`@githubnext/projections-sdk` package pins its version, which then comes first,
+and adds its types):
 the same `request`, with camelCase accessors (`request.root`,
 `request.checkout`, `request.inputs`, `request.files()`), and
 `result({entities, relationships})`, with `schema`, `metadata`, `volatile` and
@@ -1024,6 +1028,13 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
   anything drawn over an item instead of inside it with `pk-holds-changes`.
   The `nested-accents` check fails any change or accent color drawn directly
   on a background of another.
+- Where three lines meet and two of them share a hue, that hue paints the
+  junction pixel and the third line stops short of it. Where two changed rows
+  of different hues meet, the row that draws the line between them owns both
+  ends of that line: an amber line between a modified row and the added row
+  under it keeps its corners amber, with the green side starting under it. The
+  kit's change runs do this (`data-run-under` marks a run under another run's
+  bottom edge).
 
 ### Visual craft
 

@@ -9,14 +9,14 @@ import type {BadgeCell} from './badge-page.js'
  * A bare `+` or `−`, an inline status mark before what it marks, is as crisp as a hinted text sign: each of its straight
  * bars covers whole pixel rows or columns, one device pixel per CSS pixel thick, with no half-inked row or column beside
  * it, and the `+`'s arms are even about its center. So it is drawn by the kit's `Icon` (a CSS mask, icons.css's bare
- * variant), its `SvgIcon` (an SVG mask) and the SDK's `ChangeMark` (a summary bar's mark, `iconMaskStyle`), at the
+ * variant), its `SvgIcon` (an SVG mask, each in an SVG of its own and every size together in one) and the SDK's `ChangeMark` (a summary bar's mark, `iconMaskStyle`), at the
  * sizes inline marks are set at, wherever a fractional layout puts them, at 1x and 2x.
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
 const tokens = defaultThemeTokens('light')
 const densities = [1, 2]
 /** At most this much of a pixel inked is clear of the mark; at least `1 - partial`, inked whole. */
-const partial = 0.1
+const partial = 0.02
 /** How much more one arm of a `+` may ink than the other, in device pixels: its round ends antialiased. */
 const evenArms = 0.25
 /** A row or column inked at least this many CSS px of its length is a bar, not a cross-section of the other bar. */
@@ -61,7 +61,7 @@ function strokePage() {
 const key = (cell: BadgeCell) => `${cell.kind}-${cell.name}-${cell.size}-${cell.variant ?? ''}-${cell.x}-${cell.y}`
 
 /** Every mark, at each size an inline mark is set at, each a fraction of a pixel further along and down. */
-const cells: BadgeCell[] = (['icon', 'svg-icon', 'change-mark'] as const).flatMap((kind, row) =>
+const cells: BadgeCell[] = (['icon', 'svg-icon', 'svg-icons', 'change-mark'] as const).flatMap((kind, row) =>
   (['added', 'removed'] as const).flatMap((name, pair) =>
     (kind === 'change-mark' ? [12] : [12, 13, 14, 16]).flatMap((size, column) =>
       [0, 0.25, 0.5, 0.75].map((fraction, step) => ({
@@ -96,7 +96,7 @@ async function strokes(target: Page, density: number): Promise<Strokes[]> {
       keys.map(cell => {
         const element = document.querySelector(`[data-cell="${cell}"]`)
         // A `ChangeMark` draws in its own box, inside the one it marks with `data-icon`.
-        const drawn = element?.matches('svg')
+        const drawn = element?.matches('svg, g')
           ? element
           : (element?.querySelector('[data-change-mark] > span') ?? element?.querySelector('[data-icon]'))
         const {x, y, width, height} = (drawn ?? document.body).getBoundingClientRect()
@@ -170,7 +170,7 @@ async function strokes(target: Page, density: number): Promise<Strokes[]> {
 
 for (const density of densities) {
   test.describe(`at ${density}x`, () => {
-    test.use({deviceScaleFactor: density, viewport: {width: 600, height: 240}})
+    test.use({deviceScaleFactor: density, viewport: {width: 600, height: 300}})
     test(`a bare + and − cover whole pixel rows and columns, as crisp as a hinted text sign (${density}x)`, async ({page: target}) => {
       await target.setContent(await strokePage())
       const measured = await strokes(target, density)

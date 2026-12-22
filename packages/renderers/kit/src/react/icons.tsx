@@ -139,10 +139,13 @@ export function SvgIcon({
   const [layer = '', frame = ''] = layers
   const drawn = resolveIconVariant(name, variant)
   const cut = drawn === 'filled' && frame !== ''
-  // Definitions in the icon's own box units, so every icon of a name and variant shares one id and frames stay deterministic.
-  const id = `pk-icon-${name}-${drawn}`
+  // Definitions in the icon's own box units, so every icon of a name and variant (and a bare one's size) shares one id and
+  // frames stay deterministic.
   // A drawn icon's bare glyph, as icons.css draws one; an icon of one form keeps its box, its glyph centered in it.
-  const square = isVariantIconName(name) && drawn === 'bare' ? bareSquare(x, y, size) : {x, y, width: size, height: size}
+  const bare = isVariantIconName(name) && drawn === 'bare'
+  const square = bare ? bareSquare(x, y, size) : {x, y, width: size, height: size}
+  // A bare glyph's straight strokes are drawn for its size (`strokesAt`), so its mask is one per size.
+  const id = bare ? `pk-icon-${name}-${drawn}-${square.width}` : `pk-icon-${name}-${drawn}`
   const glyph = useMemo(() => strokesAt(layer, square.width), [layer, square.width])
   // Every layer is the icon's size, an outline glyph drawn smaller in its own image (the SDK's `outlineIconValues`).
   const image = (href: string, white: boolean) => (

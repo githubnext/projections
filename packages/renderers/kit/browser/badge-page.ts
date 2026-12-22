@@ -11,7 +11,8 @@ import {Icon, SvgIcon} from '../src/react/icons.js'
 
 export interface BadgeCell {
   name: IconName
-  kind: 'icon' | 'svg-icon' | 'change-mark'
+  /** `svg-icons` cells are drawn together, in one SVG, as a graph's icons are. */
+  kind: 'icon' | 'svg-icon' | 'svg-icons' | 'change-mark'
   size: number
   x: number
   y: number
@@ -72,6 +73,29 @@ globalThis.showBadges = cells =>
               h(SvgIcon, {name: cell.name, ...(cell.variant ? {variant: cell.variant} : {}), x: 0, y: 0, size: cell.size}),
             ),
           ),
+        ...(cells.some(cell => cell.kind === 'svg-icons')
+          ? [
+              h(
+                'svg',
+                {key: 'svg-icons', style: {position: 'absolute', left: 0, top: 0, overflow: 'visible'}, width: 1, height: 1},
+                ...cells
+                  .filter(cell => cell.kind === 'svg-icons')
+                  .map(cell =>
+                    h(
+                      'g',
+                      {key: key(cell), 'data-cell': key(cell)},
+                      h(SvgIcon, {
+                        name: cell.name,
+                        ...(cell.variant ? {variant: cell.variant} : {}),
+                        x: cell.x,
+                        y: cell.y,
+                        size: cell.size,
+                      }),
+                    ),
+                  ),
+              ),
+            ]
+          : []),
         ...cells.flatMap(cell => {
           const change = cell.name
           if (cell.kind !== 'change-mark' || (change !== 'added' && change !== 'removed' && change !== 'modified')) return []

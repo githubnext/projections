@@ -7768,6 +7768,18 @@ A list whose items arrive, leave or change, as chips (`Chip`): added ones with t
 ones with the removed icon struck through in the removed hue, modified ones with the modified icon in its hue, and unchanged ones plain, for
 context. Each says its change to assistive technology. Pills with an `entityId` are buttons that select it.
 
+### `ChangeSign`
+
+```ts
+ChangeSign({ change, className, attributes, joined }: { attributes?: Record<string, string>; change: ChangeClassification; className: string; joined?: boolean }): Element | null
+```
+
+A change's sign: its icon (`signIcons`), bare, not encircled (the filled badge is for status beside its word), in a box of its own, hidden from assistive technology (the change is said in
+words beside it). Never a text `+`, `−` or `~` (decision 0044, the `status-glyphs` check). `attributes` mark how it is
+painted (`data-change-hue`, `data-paint`). In running text it is joined to what follows it (`joined`, the default): an
+icon is a box a line may break after, and a sign never ends a line apart from what it marks. A chip's sign, an item of
+its flex row, is not (`joined={false}`): text there would be an item of its own.
+
 ### `ChangeStatus`
 
 ```ts
@@ -9123,6 +9135,14 @@ SentenceSplitterProvider({ splitter, children }: { children?: ReactNode; splitte
 Splits the passages drawn inside it (`PassageDiff`, and any component that reads `useSentenceSplitter`) with
 `splitter`, such as `nlcstSplitter(ParseEnglish)`, unless a component is given its own. For the whole renderer, pass
 it to `mountRenderer` as `sentenceSplitter` instead. Without a `splitter`, the splitter around it holds.
+
+### `signIcons`
+
+```ts
+signIcons: Partial<Record<ChangeClassification, "added" | "additive" | "agent" | "application" | "blocked" | "breaking" | "bytecode" | "changed" | "check" | "collapse" | "command" | "comparator" | "compatible" | "credential" | "downgraded" | "enforced" | "error" | "event" | "exclude" | "expand" | "extractor" | "file" | "generated" | "hidden" | "host" | "import" | "include" | "info" | "job" | "modified" | "module" | "moved" | "namespace" | "network" | "other" | "package" | "page" | "plugin" | "policy" | "process" | "read" | "redeploy" | "removed" | "renamed" | "renderer" | "replace" | "rescoped" | "route" | "rules" | "schema" | "search" | "setting" | "settings" | "symbol" | "table" | "unenforced" | "unknown" | "upgraded" | "varied" | "visible" | "warning" | "workload" | "x">>
+```
+
+The icon each change's sign draws: its status icon (`statusIcons`), in its bare variant, not encircled.
 
 ### `SlantedHeading`
 

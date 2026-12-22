@@ -56,6 +56,7 @@ export {SentenceSplitterProvider, useSentenceSplitter} from './react/sentence-sp
 export * from './react/fields.js'
 export * from './react/matrix-grid.js'
 export * from './react/icons.js'
+export {ChangeSign, signIcons} from './react/change-sign.js'
 export {CardIconGlyph} from './react/graph-canvas/card-icon.js'
 export {SvgHttpMethod, SvgHttpMethodChange} from './react/graph-canvas/svg-http-method.js'
 export {Fold, useFolds, type FoldWords} from './react/fold.js'

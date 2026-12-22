@@ -8,6 +8,7 @@ import {join} from 'node:path'
 import {mock, test} from 'node:test'
 import {runInNewContext} from 'node:vm'
 import {basis, basisDigest, canonicalJson, extraction, generations} from '../src/extractor.ts'
+import type {Presentation} from '../src/extractor.ts'
 import {Context, Pipeline} from '../src/extractor/pipeline.ts'
 import {failureSummary} from '../src/extractor/report.ts'
 import {writeAll} from '../src/extractor/stdout.ts'
@@ -112,6 +113,12 @@ test('an extraction fills in the protocol and sorts its items by ID, as the Engi
   )
   // An extraction it built is fields it takes as they are, so an extractor can return one for result() to write.
   assert.deepEqual(extraction(document), document)
+})
+
+test('an extraction keeps its presentation declarations, and leaves out an unset one', () => {
+  const presentation: Presentation[] = [{field: 'display'}, {collection: 'relationships', kinds: ['calls'], field: 'caption'}]
+  assert.deepEqual(extraction({presentation}).presentation, presentation)
+  assert.ok(!('presentation' in extraction({presentation: undefined as never})))
 })
 
 test('an extraction explains what is wrong with its items', () => {

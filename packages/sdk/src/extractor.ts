@@ -11,6 +11,7 @@
 // needs nothing installed (packages/cli/node); installing the package adds its types.
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
+import type {Presentation as PresentationDeclaration} from '@githubnext/projections-schemas'
 import {MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS} from './extractor/constants/contract.generated.ts'
 import {say} from './extractor/messages.ts'
 
@@ -28,6 +29,12 @@ export type {Extraction, ExtractorRequest} from '@githubnext/projections-schemas
 export type {Data} from './extractor/json.ts'
 export {Context, Graph, Namespace, Pipeline, relationshipId, stageNames} from './extractor/pipeline.ts'
 export type {Edge, Entry, Node, Relationship, Stage, StageName, StageNames} from './extractor/pipeline.ts'
+
+/**
+ * A presentation declaration, one of an extraction's `presentation`: a top-level `data` field that only shows facts its
+ * item holds elsewhere, so a difference in it on a matched item is never a change when both extractions declare it.
+ */
+export type Presentation = PresentationDeclaration
 
 /** A generated value's basis: named parts, each a nonempty string of at most 256 UTF-8 bytes. */
 export type Basis = Readonly<Record<string, string>>

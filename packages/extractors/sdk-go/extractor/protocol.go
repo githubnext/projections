@@ -242,3 +242,16 @@ type Tolerance struct {
 	// Factor scales the spread bound; defaults to 1. Requires `spread`.
 	Factor *float64 `json:"factor,omitempty"`
 }
+
+// Presentation is a `data` field that only shows facts the item holds elsewhere, such as text formatted from them. A
+// difference in it on a matched item is never a change, but only when both extractions of a comparison declare it. It
+// is still validated, part of the digest and checked by reruns.
+type Presentation struct {
+	// Collection is defaults to `entities`.
+	Collection string `json:"collection,omitempty"`
+	// Kinds is the kinds it applies to; absent for every kind.
+	Kinds []string `json:"kinds,omitempty"`
+	// Field is a top-level `data` key, whole: not a pointer. A field the extraction's schema defines for these kinds is
+	// the schema's to declare, and a field can't also be volatile, a generated value's basis or a tolerance's spread.
+	Field string `json:"field"`
+}

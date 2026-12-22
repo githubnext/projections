@@ -10,13 +10,14 @@ pub(super) const EXTRACTOR: &str = "kubernetes-resources";
 /// What a definition with `inputs` reads, as adoption compares it: a file of rendered manifests, which it reads
 /// instead of anything else; a Helm chart, unless `paths` is set too, which reads the plain manifests as well; else
 /// the plain manifests, whichever globs select them. Explore proposes only plain manifests, so a definition rendering
-/// a chart doesn't adopt them.
+/// a chart doesn't adopt them. An input set to null is unset, as the extractor reads it.
 pub(super) fn target(inputs: &Value) -> Value {
-    if let Some(rendered) = inputs.get("renderedManifestsPath") {
+    let given = |name: &str| inputs.get(name).filter(|value| !value.is_null());
+    if let Some(rendered) = given("renderedManifestsPath") {
         return json!({"renderedManifestsPath": rendered});
     }
-    match inputs.get("helm") {
-        Some(helm) if inputs.get("paths").is_none() => json!({"helm": helm["chart"]}),
+    match given("helm") {
+        Some(helm) if given("paths").is_none() => json!({"helm": helm["chart"]}),
         _ => json!("manifests"),
     }
 }

@@ -163,6 +163,8 @@ mod tests {
             (json!({"renderedManifestsPath": "build/rendered.yaml"}), Value::Null),
             (json!({"paths": ["deploy/**/*.yaml"]}), json!("k8s")),
             (json!({"helm": {"chart": "charts/app"}, "paths": ["crds/*.yaml"]}), json!("k8s")),
+            (json!({"helm": {"chart": "charts/app"}, "paths": null}), Value::Null),
+            (json!({"helm": null, "renderedManifestsPath": null}), json!("k8s")),
         ] {
             let mut candidates = [candidate()];
             recount(&mut candidates, &[definition(inputs.clone())]);

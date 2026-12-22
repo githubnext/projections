@@ -1,0 +1,52 @@
+// Namespaces' boxes (`groups.ts`): a dotted outline round each named namespace's tables, drawn under the relationships,
+// and its heading, drawn over them on a halo of the stage, so a key that crosses the outline passes behind the words.
+// Neither takes a change color: a box holds changes, it never is one (decision 0025).
+import type {FrameGroup} from './frame.js'
+import {groupMetrics} from './constants.js'
+
+interface GroupsProps {
+  groups: readonly FrameGroup[]
+  width: number
+  height: number
+}
+
+export function GroupOutlines({groups, width, height}: GroupsProps) {
+  if (!groups.length) return null
+  return (
+    <svg className="database-groups" width={width} height={height} aria-hidden="true">
+      {groups.map(group => (
+        <rect
+          key={group.name}
+          className="database-group-edge"
+          data-namespace={group.name}
+          opacity={group.opacity}
+          x={group.box.x}
+          y={group.box.y}
+          width={group.box.width}
+          height={group.box.height}
+        />
+      ))}
+    </svg>
+  )
+}
+
+export function GroupHeadings({groups, width, height}: GroupsProps) {
+  if (!groups.length) return null
+  return (
+    <svg className="database-groups database-group-headings" width={width} height={height} aria-hidden="true">
+      {groups.map(group => (
+        <text
+          key={group.name}
+          className="database-group-heading"
+          data-namespace={group.name}
+          opacity={group.opacity}
+          x={group.box.x + groupMetrics.pad}
+          y={group.box.y + groupMetrics.headingBaseline}
+        >
+          <tspan className="database-group-name">{group.name}</tspan>
+          <tspan className="database-group-kind">{' schema'}</tspan>
+        </text>
+      ))}
+    </svg>
+  )
+}

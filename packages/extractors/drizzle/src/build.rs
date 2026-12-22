@@ -50,6 +50,11 @@ impl database::Table for Card<'_> {
     }
 }
 
+/// The namespace an item in `schema` is in: none in PostgreSQL's default `public`, as `database/v0` writes the default.
+fn namespace(schema: Option<&str>) -> Option<&str> {
+    schema.filter(|schema| *schema != crate::model::DEFAULT_SCHEMA)
+}
+
 fn data(entries: impl IntoIterator<Item = (&'static str, Value)>) -> Map<String, Value> {
     entries.into_iter().map(|(key, value)| (key.to_owned(), value)).collect()
 }
@@ -60,7 +65,7 @@ pub fn extraction(schema: &Schema, sources: &[String]) -> (Vec<Value>, Vec<Value
     let mut emitter = Emitter::new();
     for item in &schema.enums {
         let mut fields = data([("values", json!(item.values))]);
-        if let Some(schema) = &item.schema {
+        if let Some(schema) = namespace(item.schema.as_deref()) {
             fields.insert("namespace".into(), json!(schema));
         }
         emitter.entity(
@@ -82,7 +87,7 @@ pub fn extraction(schema: &Schema, sources: &[String]) -> (Vec<Value>, Vec<Value
     for card in &cards {
         let table = card.table;
         let mut fields = Map::new();
-        if let Some(schema) = &table.schema {
+        if let Some(schema) = namespace(table.schema.as_deref()) {
             fields.insert("namespace".into(), json!(schema));
         }
         if table.row_level_security {
@@ -208,7 +213,7 @@ pub fn extraction(schema: &Schema, sources: &[String]) -> (Vec<Value>, Vec<Value
     }
     for view in &schema.views {
         let mut fields = data([("materialized", json!(view.materialized)), ("definition", json!(view.definition))]);
-        if let Some(schema) = &view.schema {
+        if let Some(schema) = namespace(view.schema.as_deref()) {
             fields.insert("namespace".into(), json!(schema));
         }
         emitter.entity(

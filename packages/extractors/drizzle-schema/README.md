@@ -27,6 +27,9 @@ The `id` column of `public.books` has the ID `column:table%3Apublic%2Fbooks/id`.
 | `enum` | PostgreSQL `namespace` and `values` |
 | `view` | `definition`, `materialized` and PostgreSQL `namespace` |
 
+A PostgreSQL item's `namespace` is its schema, left out for the default
+`public`, as `database/v0` writes the default schema.
+
 Primary keys and unique constraints use their columns as part of the ID. Foreign
 keys also include the target table, so changing `onDelete` or `onUpdate`
 preserves the ID. The `target` and `references` fields identify the referenced

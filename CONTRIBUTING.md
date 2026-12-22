@@ -204,7 +204,7 @@ intentional exception in `.portability.yaml` with its justification.
 #### What CI runs
 
 What runs where
-([decision 0050](.decisions/0050-ci-scope-linux-chromium-on-pull-requests.md)):
+([decision 0051](.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)):
 
 | Run                                                                    | What runs                                                                                                                                                                                                                     |
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

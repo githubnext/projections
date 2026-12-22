@@ -40,7 +40,7 @@ export function changeSince(root: string, base: string): ChangeSince {
 const objectId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
 
 /**
- * What a push is compared with (decision 0050): the commit the branch was at before it (`github.event.before`), however
+ * What a push is compared with (decision 0051): the commit the branch was at before it (`github.event.before`), however
  * many commits the push holds, or, when there's none to compare with (a new branch's all-zero ID, a force-push, a
  * commit Git doesn't have), a reason to run everything.
  */

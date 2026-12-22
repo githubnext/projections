@@ -1,5 +1,5 @@
 ---
-id: '0050'
+id: '0051'
 title: 'CI scope: pull requests run on Linux and Chromium; macOS, Windows and WebKit nightly'
 status: accepted
 date: 2026-12-21

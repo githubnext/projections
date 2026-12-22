@@ -1,5 +1,5 @@
 // How a CI plan (ci-plan.ts) is made, by three sections of .github/ci-rules.json (CONTRIBUTING.md#what-ci-runs,
-// decision 0050):
+// decision 0051):
 //
 // - `draft`: a draft pull request without a `full` label runs only the draft's cheap jobs.
 // - `smoke`: its events (a push to main) run only the smoke set, unless the pushed change holds its `full`, or is

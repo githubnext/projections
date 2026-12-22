@@ -212,7 +212,7 @@ first release:
    fragment for the next release.
 2. Wait for `main`'s own CI to pass at the release's commit: a release is tagged
    only from a commit whose own full run passed
-   ([decision 0050](../../.decisions/0050-ci-scope-linux-chromium-on-pull-requests.md)).
+   ([decision 0051](../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)).
    A push to `main` usually runs only a smoke set, but the version bump changes
    the root `Cargo.toml`, so its push runs everything, on every platform. The
    release approval checks for that run and refuses to publish without one: if

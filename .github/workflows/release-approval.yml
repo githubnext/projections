@@ -63,7 +63,7 @@ jobs:
             "$scratch/policies.json" > /dev/null \
             || fail "Only $TAGS tags may deploy to the $ENVIRONMENT environment, but its deployment policies are $(jq -c '[.branch_policies[]? | {name, type}]' "$scratch/policies.json")."
           echo "$ENVIRONMENT requires a reviewer, and only $TAGS tags may deploy to it."
-      # A release is tagged only from a commit whose own full CI run passed (decisions 0027 and 0050): the nightly run, a
+      # A release is tagged only from a commit whose own full CI run passed (decisions 0027 and 0051): the nightly run, a
       # manual run, or the push of the release's version bump, which changes the root Cargo.toml. A push's smoke set or
       # a pull request's plan doesn't count. The run's `ci-plan` artifact says whether it ran everything; its `ci-ok`,
       # the required check, whether it passed.

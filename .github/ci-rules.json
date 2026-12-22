@@ -21,7 +21,7 @@
     "suites": ["packages/cli", "examples/renderers/minimal"]
   },
   "platforms": {
-    "description": "macOS, Windows and WebKit run in full runs (nightly included), with the ci:platforms label, and for platform-dependent code; a break on them alone is caught nightly (decision 0050)",
+    "description": "macOS, Windows and WebKit run in full runs (nightly included), with the ci:platforms label, and for platform-dependent code; a break on them alone is caught nightly (decision 0051)",
     "labels": ["ci:platforms"],
     "when": {"if": "platform-dependent"},
     "jobs": {

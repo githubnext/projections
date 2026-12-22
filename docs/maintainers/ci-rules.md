@@ -4,7 +4,7 @@ The Projections workflow (`.github/workflows/ci.yml`) runs what
 [`.github/ci-rules.json`](../../.github/ci-rules.json) decides for a change.
 [What CI runs](../../CONTRIBUTING.md#what-ci-runs) says what runs for a draft, a
 pull request, a push to `main` and the nightly run, and
-[decision 0050](../../.decisions/0050-ci-scope-linux-chromium-on-pull-requests.md)
+[decision 0051](../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)
 why. Every rule carries a description, and the rules' schema is generated from
 `tools/cli/src/lib/ci-rules.schema.ts` (`node tools/scripts/ci-schemas.mjs`).
 

@@ -164,8 +164,8 @@ function TimelineView(props: RendererProps) {
                     </RelationshipList>
                   )}
                   <CardFields
-                    // Folded by place alone, never by what changed: at either end the card is the same as in a
-                    // comparison where nothing did (the diff view keeps every changed field in sight).
+                    // Every field: the animation shows what changes as it plays, and must not fold a change away.
+                    folds={false}
                     fields={data.map(([key, value]) => ({
                       key,
                       value: typeof value === 'string' ? value : JSON.stringify(value),

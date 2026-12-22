@@ -203,6 +203,9 @@
 }
 .di-row-hit {
   fill: transparent;
+}
+/* A row's hit area takes a click where something can be selected; in a read-only view or a still image it is still. */
+:where(:root:not([data-selectable='false'])) .di-row-hit {
   cursor: pointer;
 }
 .di-row-registration[data-change] > .di-lifetime-pill-surface {

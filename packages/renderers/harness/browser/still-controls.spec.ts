@@ -30,6 +30,9 @@ const document = `<!doctype html><html><body><div id="root"></div><script type="
     <div class="readded">Readded</div>
     <div class="nulled">Nulled</div>
     <div class="react-left">React left</div>
+    <div class="pointing" style="cursor: pointer"><div data-entity-id="d">D</div><span class="beside" style="cursor: pointer">More</span></div>
+    <svg width="40" height="20"><g role="button" data-entity-id="e" style="cursor: pointer"><rect width="20" height="20"></rect><rect class="expand" x="20" width="20" height="20" style="cursor: pointer"></rect></g></svg>
+    <div class="svelte">Svelte</div>
   \`
   const listen = selector => root.querySelector(selector).addEventListener('click', () => {})
   listen('.listened')
@@ -81,6 +84,8 @@ const document = `<!doctype html><html><body><div id="root"></div><script type="
   // The empty onclick React leaves when an element's onClick goes, which its props no longer have.
   root.querySelector('.react-left')['__reactProps$test'] = {}
   root.querySelector('.react-left').onclick = () => {}
+  // Svelte 5 keeps an element's delegated handlers in a map under a symbol described 'events'.
+  root.querySelector('.svelte')[Symbol('events')] = {click: () => {}}
   const channel = new MessageChannel()
   channel.port1.onmessage = ({data}) => {
     if (data.id === 1) window.found = data.result
@@ -118,6 +123,9 @@ test('a still finds controls by their markup and by what they do, and passes ite
     'div.captured "Captured" (a click listener)',
     'div.readded "Readded" (a click listener)',
     'div.nulled "Nulled" (a click listener)',
+    'span.beside "More" (a pointer cursor)',
+    'rect.expand (a pointer cursor)',
+    'div.svelte "Svelte" (a click listener)',
   ])
   expect(await target.evaluate(() => globalThis.ranOnce), 'the once listener still ran').toBe(true)
 })

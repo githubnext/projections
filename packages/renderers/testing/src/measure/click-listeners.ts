@@ -117,10 +117,19 @@ function reactHandler(element: Element, name: 'onClick' | 'onClickCapture'): unk
   return Reflect.get(props, name)
 }
 
+/** Svelte 5's delegated handlers: a map of them by event type, under a symbol described `events`. */
+function delegatedSvelteClick(element: Element): boolean {
+  return Object.getOwnPropertySymbols(element).some(symbol => {
+    if (symbol.description !== 'events') return false
+    const handlers: unknown = Reflect.get(element, symbol)
+    return typeof handlers === 'object' && handlers !== null && typeof Reflect.get(handlers, 'click') === 'function'
+  })
+}
+
 /**
  * Whether the element itself handles a click: a listener added to it (`watchClickListeners`), an `onclick` handler, a
  * React `onClick` (React listens at its root and calls the element's own handler), or Solid's or Svelte's delegated
- * `$$click` and `__click`. What React adds to the root it renders into (marked `_reactListening…`), its listeners and
+ * `$$click`, `__click` or Svelte 5's `events` map. What React adds to the root it renders into (marked `_reactListening…`), its listeners and
  * an empty `onclick`, is its delegation, not a handler of the root's own; and on an element React renders, its
  * current props say whether it handles a click, not the empty `onclick` React leaves there.
  */
@@ -132,5 +141,6 @@ export function listensForClicks(element: HTMLElement | SVGElement): boolean {
   const reactOwned = reactRoot || keyed(element, '__reactProps$') !== undefined
   if (!reactOwned && typeof element.onclick === 'function') return true
   if (typeof reactHandler(element, 'onClick') === 'function' || typeof reactHandler(element, 'onClickCapture') === 'function') return true
-  return ['$$click', '__click'].some(key => typeof Reflect.get(element, key) === 'function')
+  if (['$$click', '__click'].some(key => typeof Reflect.get(element, key) === 'function')) return true
+  return delegatedSvelteClick(element)
 }

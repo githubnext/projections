@@ -43,7 +43,8 @@ function declaresPointer(element: HTMLElement | SVGElement, parent: HTMLElement)
 
 /**
  * The element's own pointer cursor, rather than one it inherits from its parent: it says the element can be pressed.
- * Inside an item, whose own pointer its parts inherit, one a part sets itself counts too, such as an expander's.
+ * Inside a parent whose pointer it would inherit (an item, or what holds items), one it sets itself counts too, such as
+ * an expander's.
  */
 function ownPointer(element: HTMLElement | SVGElement, cursors: Map<Element, string>): boolean {
   const cursor = (of: Element) => {
@@ -57,27 +58,28 @@ function ownPointer(element: HTMLElement | SVGElement, cursors: Map<Element, str
   if (cursor(element) !== 'pointer') return false
   const parent = element.parentElement
   if (parent === null || cursor(parent) !== 'pointer') return true
-  return !element.matches(item) && element.closest(item) !== null && declaresPointer(element, parent)
+  return declaresPointer(element, parent)
 }
 
 /**
  * Elements that behave as a control though nothing marks them one: a click listener of their own, or a pointer cursor
  * they don't inherit. An item, and an element that holds items (a background whose click clears the selection), is
- * passed by, and so is anything inert, unseen, or inside a control already found by its markup or behaviour.
+ * passed by, and so is anything inert, unseen, or inside a control already found (`marked` by its markup, or by its
+ * behaviour). What an item drawn as its own button holds is looked at like the rest, so an expander in it is found.
  */
-function behavingControls(): [HTMLElement | SVGElement, Behaviour][] {
+function behavingControls(marked: ReadonlySet<Element>): [HTMLElement | SVGElement, Behaviour][] {
   const cursors = new Map<Element, string>()
   const found: [HTMLElement | SVGElement, Behaviour][] = []
   const kept = new Set<Element>()
   for (const element of document.body.querySelectorAll<HTMLElement | SVGElement>('*')) {
-    if (element.matches(item) || element.closest(controls) !== null) continue
+    if (element.matches(item) || element.matches(controls)) continue
+    // Document order: an ancestor found already stands for what is inside it.
+    let ancestor = element.parentElement
+    while (ancestor !== null && !kept.has(ancestor) && !marked.has(ancestor)) ancestor = ancestor.parentElement
+    if (ancestor !== null) continue
     const behaviour = behaviourOf(element, cursors)
     if (behaviour === undefined || element.querySelector(item) !== null) continue
     if (element.closest('[inert]') || !visible(element)) continue
-    // Document order: an ancestor found already stands for what is inside it.
-    let ancestor = element.parentElement
-    while (ancestor !== null && !kept.has(ancestor)) ancestor = ancestor.parentElement
-    if (ancestor !== null) continue
     kept.add(element)
     found.push([element, behaviour])
   }
@@ -109,13 +111,11 @@ function named(element: Element): string {
  * be none.
  */
 export function stillControls(): string[] {
-  const marked = [...document.querySelectorAll<HTMLElement | SVGElement>(controls)]
-    .filter(element => {
-      if (element.closest('[inert]') || !visible(element)) return false
-      const opens = element.matches('[data-projections-control], [data-projections-action], [aria-expanded], [aria-haspopup]')
-      return opens || !element.matches(item)
-    })
-    .map(named)
-  const behaving = behavingControls().map(([element, behaviour]) => `${named(element)} (a ${behaviour})`)
-  return [...marked, ...behaving]
+  const marked = [...document.querySelectorAll<HTMLElement | SVGElement>(controls)].filter(element => {
+    if (element.closest('[inert]') || !visible(element)) return false
+    const opens = element.matches('[data-projections-control], [data-projections-action], [aria-expanded], [aria-haspopup]')
+    return opens || !element.matches(item)
+  })
+  const behaving = behavingControls(new Set(marked)).map(([element, behaviour]) => `${named(element)} (a ${behaviour})`)
+  return [...marked.map(named), ...behaving]
 }

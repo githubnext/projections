@@ -129,13 +129,9 @@ async fn fixture_renderer(fixtures: &FixturesState, rest: &str) -> Result<Respon
 
 /// Inserts the check probe before the document's first script, so it sees every listener the renderer adds (the
 /// `still-controls` check), and before `</head>` where that comes first, so the head's `<meta charset>` stays at its
-/// start; at the start of a document with neither.
+/// start; at the start of a document with neither (`probe_position`).
 pub(super) fn inject_probe(html: Vec<u8>, probe: &str) -> Vec<u8> {
-    let at = [b"<script".as_slice(), b"</head>".as_slice()]
-        .into_iter()
-        .filter_map(|tag| html.windows(tag.len()).position(|window| window.eq_ignore_ascii_case(tag)))
-        .min()
-        .unwrap_or(0);
+    let at = probe_position(&html);
     let mut result = Vec::with_capacity(html.len() + probe.len() + 17);
     result.extend_from_slice(&html[..at]);
     result.extend_from_slice(b"<script>");
@@ -143,6 +139,45 @@ pub(super) fn inject_probe(html: Vec<u8>, probe: &str) -> Vec<u8> {
     result.extend_from_slice(b"</script>");
     result.extend_from_slice(&html[at..]);
     result
+}
+
+/// Elements whose content is text, not markup, so a `<script` inside one isn't a script: skipped whole.
+const RAW_TEXT: [&[u8]; 4] = [b"style", b"title", b"textarea", b"noscript"];
+
+/// Where the probe goes: the first `<script` start tag or `</head>`, outside comments and raw-text elements; else 0.
+fn probe_position(html: &[u8]) -> usize {
+    let mut index = 0;
+    while index < html.len() {
+        let rest = &html[index..];
+        if rest.starts_with(b"<!--") {
+            index += find(rest, b"-->").map_or(rest.len(), |end| end + 3);
+        } else if is_tag(rest, b"<script") || is_tag(rest, b"</head") {
+            return index;
+        } else if let Some(name) = RAW_TEXT.iter().find(|name| is_tag(rest, &[b"<", **name].concat())) {
+            let close = [b"</", *name].concat();
+            index += find_ignoring_case(rest, &close).map_or(rest.len(), |end| end + close.len());
+        } else {
+            index += 1;
+        }
+    }
+    0
+}
+
+/// Whether `rest` starts with the tag opening `tag` (any case), followed by the end of its name.
+fn is_tag(rest: &[u8], tag: &[u8]) -> bool {
+    rest.len() > tag.len()
+        && rest[..tag.len()].eq_ignore_ascii_case(tag)
+        && matches!(rest[tag.len()], b'>' | b'/' | b' ' | b'\t' | b'\n' | b'\r' | b'\x0c')
+}
+
+fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack.windows(needle.len()).position(|window| window == needle)
+}
+
+fn find_ignoring_case(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    haystack
+        .windows(needle.len())
+        .position(|window| window.eq_ignore_ascii_case(needle))
 }
 
 #[cfg(test)]
@@ -167,5 +202,20 @@ mod tests {
             "<HEAD><title>t</title><script>probe()</script></HEAD><body><SCRIPT>late()</SCRIPT></body>",
         );
         assert_eq!(injected("<body>x</body>"), "<script>probe()</script><body>x</body>");
+    }
+
+    #[test]
+    fn a_script_in_a_comment_or_raw_text_is_not_one() {
+        assert_eq!(
+            injected(
+                "<head><!-- <script>x</script> --><style>a::after{content:'<script>'}</style><title><script></title><script src=a.js></script></head>"
+            ),
+            "<head><!-- <script>x</script> --><style>a::after{content:'<script>'}</style><title><script></title><script>probe()</script><script src=a.js></script></head>",
+        );
+        // Not a script tag: a longer name.
+        assert_eq!(
+            injected("<head><scripts></scripts></head>"),
+            "<head><scripts></scripts><script>probe()</script></head>"
+        );
     }
 }

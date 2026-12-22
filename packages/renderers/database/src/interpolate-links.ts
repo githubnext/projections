@@ -125,8 +125,9 @@ export function frameLinks(staged: Staged, t: number, stage: Stage, tables: read
     const start = {x: sideX(source, sides[0]), y: fromY + drawing.ports.from}
     const end = {x: sideX(target, sides[1]), y: toY + drawing.ports.to}
     const {route, tracks, growing} = drawing.at(start, end)
-    const points = [start, ...drawnRoute(route, mode, self, start, end), end]
-    if (!self && mode === 'columns') {
+    const loop = self || (mode === 'columns' && sides[0] === sides[1])
+    const points = [start, ...drawnRoute(route, mode, loop, start, end), end]
+    if (!loop && mode === 'columns') {
       const fit = turnFit(points, sides, growing)
       if (linkOpacity * fit <= VISIBLE) continue
       linkOpacity *= fit
@@ -135,7 +136,7 @@ export function frameLinks(staged: Staged, t: number, stage: Stage, tables: read
       final = models[last]!.links.some(item => item.key === key)
     links.push({
       ...link,
-      shape: mode === 'stack' || self ? 'orthogonal' : 'curved',
+      shape: mode === 'stack' || loop ? 'orthogonal' : 'curved',
       points,
       sides,
       tracks,

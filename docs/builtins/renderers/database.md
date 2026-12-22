@@ -69,6 +69,17 @@ Built-in extractors that use it by default:
   link the two table headers without arrowheads. Referenced tables sit on the
   left and dependent tables on the right; if the frame is too narrow, cards
   stack in a single column with links routed along the left edge.
+- **Namespaces.** When tables are in two or more namespaces (their schemas, such
+  as PostgreSQL's `billing`, from `data.namespace`), each namespace's tables are
+  drawn together in a dotted box headed with its name. Tables with no namespace
+  (the default schema) come first, in no box, then the namespace the most other
+  namespaces' keys reference, and so on, then by name. Each namespace is laid
+  out by its own keys, so its box is a small diagram of its own; a key between
+  two namespaces runs between their boxes, and one between two cards in the same
+  column loops out to their right. When the frame is too narrow, each namespace
+  is one run of the stacked column, in its box. A schema with one namespace, or
+  none, draws as it would without them. The boxes are never colored by the
+  changes inside them.
 - **Other entities** from the extraction appear as tags beneath the cards.
 
 Names, types, keys, and enum values use a monospace font. Long entries wrap onto
@@ -87,7 +98,9 @@ schema checks the typed fields it lists, such as a column's `data.type` and a
 key's `data.columns`; an enum's `data.values` isn't one of them, and is what
 this renderer reads as open `data`:
 
-- **A `table` (or `view`) entity:** A card.
+- **A `table` (or `view`) entity:** A card. Its optional `data.namespace` (a
+  string, or null for the default schema) puts it in its namespace's box, as
+  does an `enum`'s.
 - **A `column` entity:** A row of the table with a relationship to it, any kind
   (`contains`). `data.type` is required; `databaseType`, `nullable` and
   `primaryKey` are optional.
@@ -234,9 +247,9 @@ it into view.
   appear.
 - Unrecognized key kinds fall back to tags, and foreign keys must use
   `foreign-key` or `relation` relationships to render as links.
-- Layout is fully automatic; you can't pin tables or group them by database
-  schema or module. Built-in renderers lay items out from the extraction's
-  meaning, never from placement
+- Layout is fully automatic; you can't pin tables, or group them by anything but
+  their namespace (`data.namespace`), such as by module. Built-in renderers lay
+  items out from the extraction's meaning, never from placement
   ([0046](../../../.decisions/0046-layout-from-meaning.md)).
 - Large schemas open at the 8 px minimum text size rather than fitted to the
   viewport, so you scroll to inspect the rest.

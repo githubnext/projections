@@ -7,6 +7,8 @@ import {laneAssignments, stackLayout, type LaneSharing} from './stack-layout.js'
 import {layoutPlan, stackGutter} from './layout-plan.js'
 import {gapGrowth, widenGaps} from './links.js'
 import {wrapRanks} from './wrapped-ranks.js'
+import {bandsOf, crossesNamespaces, sharedOrder, withGroups} from './groups.js'
+import {groupMetrics} from './constants.js'
 
 /**
  * Relationship-aware layout for `database/v0`: tables become ERD cards, ranked
@@ -21,13 +23,17 @@ function rankCount(model: SchemaModel): number {
 
 /**
  * One ranking over every stage: a card's depth among the links of every stage (`layerDepths`), so cards keep their
- * relative columns across the comparison.
+ * relative columns across the comparison. With namespaces (`order`), a key between two of them ranks neither table, so
+ * each namespace is ranked by its own keys.
  */
-function sharedDepths(models: readonly SchemaModel[]): Map<string, number> {
+function sharedDepths(models: readonly SchemaModel[], order?: readonly string[]): Map<string, number> {
   const tables = [...new Set(models.flatMap(model => model.tables))]
   const edges = new Map<string, {from: string; to: string}>()
   for (const model of models) {
-    for (const link of model.links) edges.set(`${link.principal}\u0000${link.dependent}`, {from: link.principal, to: link.dependent})
+    for (const link of model.links) {
+      if (order && crossesNamespaces(model, link)) continue
+      edges.set(`${link.principal}\u0000${link.dependent}`, {from: link.principal, to: link.dependent})
+    }
   }
   return layerDepths(tables, [...edges.values()])
 }
@@ -70,7 +76,8 @@ export function layoutStates(
 ): SchemaLayout[] {
   const sizer = stageSizer(source, measure, chrome, extra)
   const {maxStackedCard} = schemaMetrics
-  const depth = sharedDepths(source)
+  const order = sharedOrder(source)
+  const depth = sharedDepths(source, order)
   const models = stageRanks(source, depth)
   // What the widest card needs to show its text on one line; `layoutPlan` gives cards that where the frame has room, and
   // with less, text wraps and rows grow.
@@ -94,7 +101,8 @@ export function layoutStates(
     }
     return result
   }
-  const plan = layoutPlan(available, {
+  // Namespaces' boxes take their padding on both sides of the cards (`withGroups`).
+  const plan = layoutPlan(order ? available - 2 * groupMetrics.pad : available, {
     ranks,
     need,
     floor: openingFloorPx / (chrome ?? defaultChrome).smallestText,
@@ -105,24 +113,31 @@ export function layoutStates(
         : Math.max(
             0,
             ...models.flatMap(model =>
-              [...laneAssignments(model, maxStackedCard, sizer, undefined, sharing).values()].map(index => index + 1),
+              [...laneAssignments(model, maxStackedCard, sizer, undefined, sharing, bandsOf(model, order)).values()].map(
+                index => index + 1,
+              ),
             ),
           ),
   })
+  const grouped = (layouts: SchemaLayout[]) =>
+    layouts.map((layout, index) => {
+      const model = source[index]
+      return model ? withGroups(layout, bandsOf(model, order)) : layout
+    })
   if (plan.mode === 'columns') {
-    const placed = backwards(models, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later))
-    if (!links) return placed
+    const placed = backwards(models, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later, 'nearest', bandsOf(model, order)))
+    if (!links) return grouped(placed)
     const growth = sharedGrowth(models, placed)
-    return placed.map(layout => widenGaps(layout, growth))
+    return grouped(placed.map(layout => widenGaps(layout, growth)))
   }
   if (plan.mode === 'stack') {
     const {cardWidth, sharing} = plan
     // Without links drawn, a stack has no gutter.
-    const gutter = links ? Math.max(plan.gutter, stackGutter(placedLanes(models, cardWidth, sizer, sharing))) : plan.gutter
-    return backwards(models, (model, later) => stackLayout(model, cardWidth, gutter, sizer, later, sharing))
+    const gutter = links ? Math.max(plan.gutter, stackGutter(placedLanes(models, cardWidth, sizer, sharing, order))) : plan.gutter
+    return grouped(backwards(models, (model, later) => stackLayout(model, cardWidth, gutter, sizer, later, sharing, bandsOf(model, order))))
   }
   const wrapped = fixedColumns(source, wrapRanks(models, depth, plan.cardWidth, plan.room, sizer))
-  return backwards(wrapped, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later, 'above'))
+  return grouped(backwards(wrapped, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later, 'above', bandsOf(model, order))))
 }
 
 /**
@@ -144,12 +159,24 @@ function sharedGrowth(models: readonly SchemaModel[], layouts: readonly SchemaLa
  * order at the widest stacked card, which a stage kept in the next one's order can outgrow; a gutter this wide holds
  * every stage's lanes, so no trunk runs outside the frame.
  */
-function placedLanes(models: readonly SchemaModel[], cardWidth: number, sizer: TextSizer, sharing: LaneSharing): number {
+function placedLanes(
+  models: readonly SchemaModel[],
+  cardWidth: number,
+  sizer: TextSizer,
+  sharing: LaneSharing,
+  order?: readonly string[],
+): number {
   let most = 0
   let later: Map<string, number> | undefined
   for (const model of models.toReversed()) {
-    most = Math.max(most, 0, ...[...laneAssignments(model, cardWidth, sizer, later, sharing).values()].map(lane => lane + 1))
-    later = new Map([...stackLayout(model, cardWidth, 0, sizer, later, sharing).tables].map(([id, box]) => [id, box.y]))
+    most = Math.max(
+      most,
+      0,
+      ...[...laneAssignments(model, cardWidth, sizer, later, sharing, bandsOf(model, order)).values()].map(lane => lane + 1),
+    )
+    later = new Map(
+      [...stackLayout(model, cardWidth, 0, sizer, later, sharing, bandsOf(model, order)).tables].map(([id, box]) => [id, box.y]),
+    )
   }
   return most
 }

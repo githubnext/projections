@@ -2,6 +2,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {compareIds, statusParts, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {layoutStates} from './layout.js'
+import {frameGroups} from './groups.js'
 import {schemaMetrics, type SchemaLayout} from './schema.js'
 import {selfLoopRoom} from './links.js'
 import type {MeasureText, TextChrome, TextRole, TextArea} from './text.js'
@@ -147,7 +148,8 @@ export function createDatabaseDiff(
   const tables = diffTables(analysis, layout)
   const links = diffLinks(model, analysis, layout, showLinks)
   const {label, tagIds, tags} = diffTags(analysis)
-  const selfLinks = links.some(link => link.dependent === link.principal)
+  // A self link loops out right of its card, and so may a key between two namespaces' cards in one column.
+  const selfLinks = layout.groups !== undefined || links.some(link => link.dependent === link.principal)
   return {
     frame: {
       mode,
@@ -157,6 +159,7 @@ export function createDatabaseDiff(
       links,
       tags,
       stage: {from: 0, to: 0, mix: 0},
+      groups: frameGroups([layout], {from: 0, to: 0, mix: 0}, tables),
     },
     layout,
     tagStages: [

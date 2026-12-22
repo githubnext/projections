@@ -219,3 +219,14 @@ export const moveFrames = 8
 export const moveEasePower = 3
 /** The least opacity at which a card counts toward where a view opens. */
 export const openingOpacity = 0.01
+
+// groups.ts, groups-view.tsx
+
+/**
+ * A namespace's box round its tables (`withGroups`), CSS px: the room inside its edge round its cards, above them for its
+ * heading, and between two namespaces' boxes. `headingBaseline` is the heading's baseline below the box's top.
+ */
+export const groupMetrics = {pad: 14, heading: 28, gap: 22, headingBaseline: 22} as const
+
+/** How far, CSS px, a namespace's band may still move before `columnsLayout` counts its bands settled. */
+export const bandTolerance = 0.5

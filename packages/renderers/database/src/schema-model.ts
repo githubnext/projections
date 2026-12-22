@@ -5,6 +5,7 @@ import type {SchemaKeyRow, SchemaModel, SchemaRowKind, SchemaState} from './sche
 import {enumValueId, enumValues, isCard, isColumn, isEnum, isTable, keyOrder, keyType} from './vocabulary.js'
 import {keyRowsOf, keysOf, primaryColumns} from './schema-keys.js'
 import {columnMarkers, linksOf} from './schema-links.js'
+import {namespaceOf} from './groups.js'
 /**
  * Longest-path depth from the roots. Where edges close a cycle (tables that reference each other), the edge a
  * depth-first walk closes it with counts reversed, so every edge joins nodes of different depths: no relationship ever
@@ -162,5 +163,6 @@ export function buildModel(state: SchemaState): SchemaModel {
     .filter(([id, entity]) => !isCard(entity) && !isColumn(entity) && !tableOf.has(id) && !held.has(id))
     .map(([id]) => id)
   const texts = cardTexts(cards, columns, keyRows, values)
-  return {tables, columns, kinds, roles, markers, keyRows, values, links, rank, others, texts}
+  const namespaces = new Map(tables.flatMap(id => (namespaceOf(nodes.get(id)) ? [[id, namespaceOf(nodes.get(id))] as const] : [])))
+  return {tables, columns, kinds, roles, markers, keyRows, values, links, rank, others, texts, namespaces}
 }

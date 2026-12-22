@@ -26,6 +26,7 @@ import {changesStart, focusStart, tablesStart} from './diff-start.js'
 import {Link, LinkHead, linkCrossings, RaisedLink, raisedLinks} from './links-view.js'
 import {linkNamer} from './link-names.js'
 import {Table} from './table.js'
+import {GroupHeadings, GroupOutlines} from './groups-view.js'
 import {schemaDrawn} from './drawn.js'
 import type {SchemaFrame} from './frame.js'
 import type {SchemaBox} from './schema.js'
@@ -224,6 +225,7 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
           {/* Kept while a step has no tables, so the framing never changes while scrubbing. */}
           {frame.height > 0 && (
             <div className="database-canvas" style={{width: frame.width, height: frame.height}}>
+              <GroupOutlines groups={frame.groups ?? []} width={frame.width} height={frame.height} />
               <svg className="database-links" width={frame.width} height={frame.height} role="group" aria-label="Relationships">
                 {frame.links.map((link, index) => (
                   <Link
@@ -242,6 +244,7 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
                   ))}
                 </g>
               </svg>
+              <GroupHeadings groups={frame.groups ?? []} width={frame.width} height={frame.height} />
               {frame.tables.map(table => (
                 <Table key={table.change.id} table={table} props={props} diff={diff} wrap={(union ?? transition!).lines} />
               ))}

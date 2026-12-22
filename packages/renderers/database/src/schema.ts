@@ -81,6 +81,8 @@ export interface SchemaModel {
   rank: Map<string, number>
   /** Entities no card holds (keys of no table, other kinds), shown as tags. */
   others: string[]
+  /** Each card's namespace (`data.namespace`), when it names one. */
+  namespaces: Map<string, string>
   /** What each card and row shows in this stage, for sizing them (see text.ts). */
   texts: {cards: Map<string, CardText>; rows: Map<string, RowText>}
 }
@@ -104,4 +106,6 @@ export interface SchemaLayout {
   sizer: TextSizer
   /** Interior waypoints of each link, ordered from the dependent to the principal. */
   routes: Map<string, SchemaPoint[]>
+  /** Each namespace's box round its cards, when the schema groups them (`withGroups`). */
+  groups?: Map<string, SchemaBox>
 }

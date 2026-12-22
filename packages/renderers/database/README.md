@@ -13,10 +13,10 @@ renderer names `database` and `schema` (the prototype's name).
 <!-- prettier-ignore -->
 | Entity kind | Presented as | Data |
 |---|---|---|
-| `table` | A card, its name led by the `table` icon | |
-| `view` | A card with a dashed border, labeled *view*, its name led by the `table` icon (a view is queried as one) | |
+| `table` | A card, its name led by the `table` icon | `namespace` (below) |
+| `view` | A card with a dashed border, labeled *view*, its name led by the `table` icon (a view is queried as one) | `namespace` |
 | `column` | A row of the table that `contains` it (any relationship from a table to a column) | `type` (required), `databaseType`, `nullable`, `list` |
-| `enum` | A card, labeled *enum*, its name led by the `symbol` icon (an enum is a type), with a row per value; a column typed by it (any relationship from the column to the enum) links to it with a dotted line | `values` (strings or `{name}`) |
+| `enum` | A card, labeled *enum*, its name led by the `symbol` icon (an enum is a type), with a row per value; a column typed by it (any relationship from the column to the enum) links to it with a dotted line | `values` (strings or `{name}`), `namespace` |
 | `primary-key`, `index`, EF Core's `unique-key` and `check-constraint`, or `constraint` with `data.type` (`primary-key`, `foreign-key`, `unique`, `index`, `check`) | Part of its table (below) | `columns` or Prisma's `fields` (column names), optional `table` |
 | anything else | A tag under the cards | |
 
@@ -61,6 +61,23 @@ up to 440px, where the frame has room. Where it doesn't, text wraps: first after
 characters; a row's second part (a column's type, a key's name) goes under the
 first, a header's kind and status go under its name, and the row or header grows
 to fit. The view draws exactly the lines the layout counted.
+
+A schema whose tables, views and enums are in two or more namespaces
+(`data.namespace`, their schema) draws each named namespace's cards together, in
+a dotted box with the namespace's name at its top left (`src/groups.ts`,
+`src/groups-view.tsx`). Cards with no namespace come first, in no box; then the
+namespaces, the one the most keys from other namespaces reference first, then by
+name. Each namespace is ranked by its own keys alone: a key between two
+namespaces ranks neither table and pulls neither toward the other, so each box
+is a small diagram of its own and the schema is no wider than its deepest
+namespace. Such a key runs between the boxes, crossing their outlines and
+passing behind their headings, which stand on a halo of the stage; one between
+two cards in the same column loops out right of them, as a self key does. Each
+box starts below the one above it, room for its heading between them, and in a
+stack each namespace is one run of the column. Every stage of a comparison
+shares the namespaces' order, and a box moves and fades with its cards. A schema
+with one namespace, or none, draws exactly as it would without them. A box is a
+container: it never takes a change color (decision 0025).
 
 Tables rank from referenced (principal) tables on the left to dependent tables
 on the right, and each foreign key links its dependent row to the principal row,

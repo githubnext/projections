@@ -193,15 +193,6 @@ const knownIssues: Record<string, Partial<Record<CheckId, string | ScopedIssue>>
       waives: wrapsAtBefore,
     },
   },
-  'database/sql-circulation': {
-    'neutral-endpoints': {
-      cause:
-        'Every stage shares one card width, from the ranks of all of them: the arriving circulation.renewals table adds a rank, so at Before the cards are narrower than Before alone draws them and the longest types (timestamp without time zone, circulation.checkout_state) wrap.',
-      waives: wrapsAtBefore,
-      // Linux's fonts still fit them on one line in the narrower cards; macOS's don't.
-      platforms: ['darwin'],
-    },
-  },
 }
 
 for (const [key, cause] of Object.entries(scopeJumps)) {

@@ -45,8 +45,9 @@ export function linkEnds(
   const edge = (box: SchemaBox, side: 'left' | 'right') => (side === 'left' ? box.x : box.x + box.width)
   const start = {x: edge(source, sides[0]), y: fromY}
   const end = {x: edge(target, sides[1]), y: toY}
-  const shape = mode === 'stack' || self ? 'orthogonal' : 'curved'
-  if (!self || mode !== 'columns') return {start, end, sides, shape}
+  const loop = self || sides[0] === sides[1]
+  const shape = mode === 'stack' || loop ? 'orthogonal' : 'curved'
+  if (!loop || mode !== 'columns') return {start, end, sides, shape}
   return {
     start,
     end,
@@ -194,7 +195,8 @@ export interface LinkShape {
  */
 function sidesOf(source: SchemaBox, target: SchemaBox, self: boolean, layoutMode: SchemaLayoutMode): Sides {
   if (layoutMode === 'stack') return ['left', 'left']
-  if (self) return ['right', 'right']
+  // A key between two cards of one column (two namespaces' tables, each ranked by its own keys) loops out as a self link does.
+  if (self || Math.abs(source.x - target.x) < 1) return ['right', 'right']
   return target.x + target.width / 2 <= source.x + source.width / 2 ? ['left', 'right'] : ['right', 'left']
 }
 export const sideX = (box: SchemaBox, side: 'left' | 'right') => (side === 'left' ? box.x : box.x + box.width)
@@ -213,7 +215,7 @@ function drawnLinks(links: readonly SchemaLink[], layout: SchemaLayout) {
     const toY = anchor(target, link.principal, link.principalColumn)
     const start = {x: sideX(source, sides[0]), y: fromY}
     const route =
-      self && layout.mode === 'columns'
+      (self || sides[0] === sides[1]) && layout.mode === 'columns'
         ? [
             {x: start.x + selfLoop, y: fromY},
             {x: start.x + selfLoop, y: toY},
@@ -263,7 +265,7 @@ function portedLinks(links: readonly SchemaLink[], layout: SchemaLayout) {
 function rankedLinks(ported: ReturnType<typeof portedLinks>, mode: SchemaLayoutMode): RankedLink[] {
   if (mode !== 'columns') return []
   return ported
-    .filter(({self}) => !self)
+    .filter(({self, sides}) => !self && sides[0] !== sides[1])
     .map(({link, sides, route, from, to}) => ({key: link.key, points: [from, ...route, to], axis: {x: sides[0] === 'left' ? -1 : 1, y: 0}}))
 }
 

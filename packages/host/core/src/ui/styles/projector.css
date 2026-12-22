@@ -81,6 +81,10 @@
   .pj-root .ph-summary-figure:has(> [data-summary-delta]:last-child) + .ph-summary-figure > .ph-summary-separator {
     margin-inline-start: 8px;
   }
+  /* A pixel more between change counts, so each icon is 2px from its own count and 8px from the count before it. */
+  .pj-root .ph-summary-bar [data-summary-delta] ~ [data-summary-delta] {
+    margin-inline-start: 1px;
+  }
   @media (forced-colors: active) {
     .pj-root .ph-summary-separator {
       forced-color-adjust: none;

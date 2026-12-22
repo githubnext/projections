@@ -204,10 +204,10 @@ variances:
         max: 530
   packages/renderers/sdk/icons.css:
     kind: declarative
-    reason: "Each drawn icon's bare glyph default is one percent-encoded SVG data URL (the SDK's bareIconValues, which icons.test.mjs holds it equal to). CSS can't split a url() token, and oxfmt can't wrap one."
+    reason: "Each drawn icon's bare glyph default is one percent-encoded SVG data URL (the SDK's bareIconValues, which icons.test.mjs holds it equal to), each straight stroke in it carrying its own one-pixel, non-scaling width. CSS can't split a url() token, and oxfmt can't wrap one."
     metrics:
       filesystem.longest_line:
-        max: 535
+        max: 599
   packages/renderers/testing/src/checks/catalog.ts:
     kind: declarative
     reason: "The renderer check catalog: each check's explanation is one string, shown verbatim in check reports and the docs. A catalog reads best as one list; oxfmt can't wrap a string."

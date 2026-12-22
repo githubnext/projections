@@ -15,11 +15,9 @@ import {captionBaseline} from '../../constants/react.js'
 import {isDrawn} from '../../policy/emphasis.js'
 import {SvgIcon} from '../icons.js'
 import {statusIconTop, svgIcon} from '../../svg-status.js'
+import {trayCountSpacing} from '../../constants.js'
 
 const changeOrder: readonly Exclude<ChangeClassification, 'unchanged'>[] = ['added', 'removed', 'modified', 'renamed']
-
-/** The room a count keeps before it for its change's icon: an em and a thin space, about an icon and its gap. */
-const iconRoom = '\u2003\u2009'
 
 /** Cards of several kinds, as a tray counts them. */
 const entities: SummaryNoun = {singular: 'entity', plural: 'entities'}
@@ -84,24 +82,28 @@ interface TrayChange {
 }
 
 /**
- * A tray's caption: its words, then each change's count after the room it keeps for its change's icon, the icons drawn
- * where the caption as laid out puts that room (`getStartPositionOfChar`).
+ * A tray's caption: its words, then each change's count, set after the words or the count before it far enough to draw
+ * its change's icon in front of it (`trayCountSpacing`): the icon's ink 2 units from its count and 8 from what comes
+ * before, as a summary bar's are. The icons are drawn where the caption as laid out puts each count
+ * (`getStartPositionOfChar`).
  */
 function TrayCaption({words, changes, x, baseline}: {words: string; changes: readonly TrayChange[]; x: number; baseline: number}) {
   const caption = useRef<SVGTextElement | null>(null)
   const [iconsAt, setIconsAt] = useState<readonly number[]>([])
+  // The room a count keeps before it for its icon, and how far it is set after what comes before it.
+  const room = trayCountSpacing.inkEnd + trayCountSpacing.markGap
+  const before = trayCountSpacing.pairGap - trayCountSpacing.inkStart + room
   // Read after every layout, and kept when it reads the same: the caption's font is known only once it is drawn.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- no dependencies: it reads the caption this render committed
   useLayoutEffect(() => {
     const element = caption.current
     if (!element) return
     const at: number[] = []
-    // Each change's text is a space, the icon's room, then its count.
     let index = words.length
     try {
       for (const {count} of changes) {
-        at.push(element.getStartPositionOfChar(index + 1).x)
-        index += 1 + iconRoom.length + count.length
+        at.push(element.getStartPositionOfChar(index).x - room)
+        index += count.length
       }
     } catch {
       // Not laid out (an undrawn frame has no glyph positions): no icons until it is.
@@ -115,8 +117,8 @@ function TrayCaption({words, changes, x, baseline}: {words: string; changes: rea
       <text ref={caption} className="graph-block-caption" x={x} y={baseline} aria-hidden="true">
         {words}
         {changes.map(({change, count}) => (
-          <tspan key={change} className={`graph-block-change ${change}`}>
-            {` ${iconRoom}${count}`}
+          <tspan key={change} className={`graph-block-change ${change}`} dx={before}>
+            {count}
           </tspan>
         ))}
       </text>

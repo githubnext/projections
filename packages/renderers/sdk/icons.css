@@ -85,6 +85,44 @@
   --projections-icon-variant-composite: add;
   --projections-icon-variant-webkit-composite: source-over;
 }
+/*
+ * A bare glyph has no frame to centre on, so its image is the largest odd number of whole pixels its box holds, set on
+ * whole pixels (the SDK's `bareIconMaskSize` and `bareIconMaskPosition`): the glyph's centre is a pixel's, and its
+ * straight strokes, one CSS pixel wide (`bareIconValues`), cover whole rows and columns, never half of two. Longhands
+ * after the shorthand above, so an engine without `round()` keeps drawing it the size of its box.
+ */
+:is(
+  [data-icon='added'],
+  [data-icon='removed'],
+  [data-icon='modified'],
+  [data-icon='renamed'],
+  [data-icon='moved'],
+  [data-icon='upgraded'],
+  [data-icon='downgraded'],
+  [data-icon='changed'],
+  [data-icon='replace'],
+  [data-icon='redeploy'],
+  [data-icon='import'],
+  [data-icon='read'],
+  [data-icon='blocked'],
+  [data-icon='breaking'],
+  [data-icon='check'],
+  [data-icon='search'],
+  [data-icon='x']
+)[data-icon-variant='bare'] {
+  -webkit-mask-size:
+    calc(round(down, 100% - 1px, 2px) + 1px) auto,
+    contain;
+  mask-size:
+    calc(round(down, 100% - 1px, 2px) + 1px) auto,
+    contain;
+  -webkit-mask-position:
+    round(down, 50%, 1px) round(down, 50%, 1px),
+    center;
+  mask-position:
+    round(down, 50%, 1px) round(down, 50%, 1px),
+    center;
+}
 [data-icon='added'] {
   --projections-icon: var(--projections-icon-added);
   --projections-icon-outline: var(
@@ -93,7 +131,7 @@
   );
   --projections-icon-bare: var(
     --projections-icon-added-bare,
-    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h14%22%2F%3E%3Cpath%20d%3D%22M12%205v14%22%2F%3E%3C%2Fsvg%3E')
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h14%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221%22%2F%3E%3Cpath%20d%3D%22M12%205v14%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E')
   );
 }
 [data-icon='removed'] {
@@ -104,7 +142,7 @@
   );
   --projections-icon-bare: var(
     --projections-icon-removed-bare,
-    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h14%22%2F%3E%3C%2Fsvg%3E')
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h14%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E')
   );
 }
 [data-icon='modified'] {
@@ -126,7 +164,7 @@
   );
   --projections-icon-bare: var(
     --projections-icon-renamed-bare,
-    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%202h10%22%2F%3E%3Cpath%20d%3D%22M12%202v20%22%2F%3E%3Cpath%20d%3D%22M7%2022h10%22%2F%3E%3C%2Fsvg%3E')
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M7%202h10%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221%22%2F%3E%3Cpath%20d%3D%22M12%202v20%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221%22%2F%3E%3Cpath%20d%3D%22M7%2022h10%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E')
   );
 }
 [data-icon='moved'] {
@@ -137,7 +175,7 @@
   );
   --projections-icon-bare: var(
     --projections-icon-moved-bare,
-    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h14%22%2F%3E%3Cpath%20d%3D%22m12%205%207%207-7%207%22%2F%3E%3C%2Fsvg%3E')
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2012h14%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221%22%2F%3E%3Cpath%20d%3D%22m12%205%207%207-7%207%22%2F%3E%3C%2Fsvg%3E')
   );
 }
 [data-icon='warning'] {
@@ -177,7 +215,7 @@
   );
   --projections-icon-bare: var(
     --projections-icon-upgraded-bare,
-    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m5%2012%207-7%207%207%22%2F%3E%3Cpath%20d%3D%22M12%2019V5%22%2F%3E%3C%2Fsvg%3E')
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m5%2012%207-7%207%207%22%2F%3E%3Cpath%20d%3D%22M12%2019V5%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E')
   );
 }
 [data-icon='downgraded'] {
@@ -188,7 +226,7 @@
   );
   --projections-icon-bare: var(
     --projections-icon-downgraded-bare,
-    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%205v14%22%2F%3E%3Cpath%20d%3D%22m19%2012-7%207-7-7%22%2F%3E%3C%2Fsvg%3E')
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%205v14%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221%22%2F%3E%3Cpath%20d%3D%22m19%2012-7%207-7-7%22%2F%3E%3C%2Fsvg%3E')
   );
 }
 [data-icon='changed'] {
@@ -199,7 +237,7 @@
   );
   --projections-icon-bare: var(
     --projections-icon-changed-bare,
-    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%202v20%22%2F%3E%3Cpath%20d%3D%22m8%2018%204%204%204-4%22%2F%3E%3Cpath%20d%3D%22m8%206%204-4%204%204%22%2F%3E%3C%2Fsvg%3E')
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%202v20%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221%22%2F%3E%3Cpath%20d%3D%22m8%2018%204%204%204-4%22%2F%3E%3Cpath%20d%3D%22m8%206%204-4%204%204%22%2F%3E%3C%2Fsvg%3E')
   );
 }
 [data-icon='enforced'] {
@@ -243,7 +281,7 @@
   );
   --projections-icon-bare: var(
     --projections-icon-replace-bare,
-    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203.75v2.5%22%2F%3E%3Cpath%20d%3D%22M12%2010.75v2.5%22%2F%3E%3Cpath%20d%3D%22M12%2017.75v2.5%22%2F%3E%3C%2Fsvg%3E')
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203.75v2.5%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221%22%2F%3E%3Cpath%20d%3D%22M12%2010.75v2.5%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221%22%2F%3E%3Cpath%20d%3D%22M12%2017.75v2.5%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E')
   );
 }
 [data-icon='redeploy'] {
@@ -254,7 +292,7 @@
   );
   --projections-icon-bare: var(
     --projections-icon-redeploy-bare,
-    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21%2012a9%209%200%201%201-9-9c2.52%200%204.93%201%206.74%202.74L21%208%22%2F%3E%3Cpath%20d%3D%22M21%203v5h-5%22%2F%3E%3C%2Fsvg%3E')
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21%2012a9%209%200%201%201-9-9c2.52%200%204.93%201%206.74%202.74L21%208%22%2F%3E%3Cpath%20d%3D%22M21%203v5h-5%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E')
   );
 }
 [data-icon='import'] {
@@ -265,7 +303,7 @@
   );
   --projections-icon-bare: var(
     --projections-icon-import-bare,
-    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%2017V3%22%2F%3E%3Cpath%20d%3D%22m6%2011%206%206%206-6%22%2F%3E%3Cpath%20d%3D%22M19%2021H5%22%2F%3E%3C%2Fsvg%3E')
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%222.25%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%2017V3%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221%22%2F%3E%3Cpath%20d%3D%22m6%2011%206%206%206-6%22%2F%3E%3Cpath%20d%3D%22M19%2021H5%22%20vector-effect%3D%22non-scaling-stroke%22%20stroke-width%3D%221%22%2F%3E%3C%2Fsvg%3E')
   );
 }
 [data-icon='read'] {

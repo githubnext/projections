@@ -29,6 +29,9 @@ keywords:
   - bare icon
   - not encircled
   - inline mark
+  - inline gap
+  - pixel snapping
+  - crisp
   - badge
   - icon only
   - icon-only
@@ -48,6 +51,8 @@ paths:
   - packages/renderers/sdk/src/change-mark.ts
   - packages/host/core/src/ui/summary-bar.tsx
   - packages/host/vscode-ui/src/summary-bar.tsx
+  - packages/renderers/sdk/icons.css
+  - packages/host/core/src/stage/whole-pixels.ts
   - packages/cli/templates/SKILL.md
   - docs/agents/create-projection.md
 links:
@@ -96,6 +101,17 @@ a status badge of its own in the middle of the text.
 - The hosts' summary bars draw each change count after its change's bare icon
   (`ChangeMark`), on whole pixels, as 0026 drew its marks; this supersedes
   0026's pixel-snapped `+`, `−` and `~`.
+- An inline mark is nearer what it marks than anything else: its ink is 2px from
+  its count or value, and a count's pair is 8px from the pair before it (a
+  summary bar, a tray, a value's sign). Review picked 2px over 1px, where `−14`
+  reads as a negative number, and 3px.
+- A bare mark is as crisp as a hinted text sign: its image is the largest odd
+  number of whole pixels its box holds, on whole pixels, and its straight
+  strokes are one CSS pixel wide at any size, so each covers whole rows or
+  columns rather than two at half ink (icons.css's bare variant,
+  `iconMaskStyle`, `SvgIcon`; the kit's `bare-strokes` browser test). A host
+  keeps whatever holds a mark on whole pixels without a fractional transform,
+  which would move every mark inside it half a pixel off.
 
 ## Rejected alternatives
 

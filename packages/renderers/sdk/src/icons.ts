@@ -46,6 +46,9 @@ import {
   badgeStrokeWidth,
   arrowRight,
   badgeBox,
+  bareIconMaskPosition,
+  bareIconMaskSize,
+  bareStraightStrokeWidth,
   badgeDiscRadius,
   hexRadix,
   outlineIconStrokeWidth,
@@ -373,10 +376,22 @@ const bareGlyphs: Record<VariantIconName, readonly string[]> = {
   x: ['M5.625 5.625L18.375 18.375', 'M18.375 5.625L5.625 18.375'],
 }
 
-/** A bare glyph's paths as an icon image, drawn as the outline icons are. */
+/** A path that is one move and then straight strokes across or down only, which can lie on the pixel grid. */
+const axisAlignedPath = /^M[\d.]+ [\d.]+(?:[HhVv]-?[\d.]+)+$/u
+
+/**
+ * A bare glyph's paths as an icon image, drawn as the outline icons are. A stroke straight across or down is one CSS
+ * pixel wide at any size (`bareStraightStrokeWidth`, not scaled with the image): in an odd image on whole pixels (icons.css's bare
+ * variant, `iconMaskStyle`) its centre is a pixel's, so it covers whole rows or columns, as a hinted text `+` does,
+ * rather than smearing over two at half ink. Curves and diagonals keep the outline icons' stroke and antialiasing.
+ */
 function bareIconValue(name: VariantIconName): string {
+  const path = (d: string) =>
+    axisAlignedPath.test(d)
+      ? `<path d="${d}" vector-effect="non-scaling-stroke" stroke-width="${bareStraightStrokeWidth}"/>`
+      : `<path d="${d}"/>`
   return svgIconValue(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${badgeBox} ${badgeBox}" fill="none" stroke="#000" stroke-width="${outlineIconStrokeWidth}" stroke-linecap="round" stroke-linejoin="round">${bareGlyphs[name].map(d => `<path d="${d}"/>`).join('')}</svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${badgeBox} ${badgeBox}" fill="none" stroke="#000" stroke-width="${outlineIconStrokeWidth}" stroke-linecap="round" stroke-linejoin="round">${bareGlyphs[name].map(path).join('')}</svg>`,
   )
 }
 
@@ -542,7 +557,11 @@ export function iconMaskStyle(name: string, variant?: IconVariant): Record<strin
       },
     )
   }
-  return maskStyle(`var(--projections-icon-${name}-bare, ${bareIconValues[name]})`, 'contain')
+  return {
+    ...maskStyle(`var(--projections-icon-${name}-bare, ${bareIconValues[name]})`, bareIconMaskSize),
+    WebkitMaskPosition: bareIconMaskPosition,
+    maskPosition: bareIconMaskPosition,
+  }
 }
 
 /**

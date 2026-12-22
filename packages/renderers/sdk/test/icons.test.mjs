@@ -197,8 +197,16 @@ test('outside a frame, each variant of a drawn icon masks as icons.css draws it'
   assert.deepEqual(tokenDefaults('outline'), {...outlineIconValues})
   assert.equal(variable(rules.bare, 'glyph'), 'var(--projections-icon-bare)')
   assert.equal(variable(rules.outline, 'glyph'), 'var(--projections-icon-outline)')
-  // Every layer is the icon's size: a smaller mask is snapped to whole pixels, off centre.
+  // Every layer of a framed icon is the icon's size: a smaller mask is snapped to whole pixels, off its frame's centre.
   assert.doesNotMatch(css, /variant-size|calc\(100%/u)
+  // A bare glyph's image is the largest odd number of pixels its box holds, on whole pixels, after the shorthand.
+  const bareRule = /\)\[data-icon-variant='bare'\] \{[^}]*\}/u.exec(css)?.[0] ?? ''
+  const layer = property => new RegExp(`\\n  ${property}:\\s*([^;]+?),\\s*(?:contain|center);`, 'u').exec(bareRule)?.[1]
+  const bareMask = {size: layer('mask-size'), position: layer('mask-position')}
+  assert.equal(bareMask.size, 'calc(round(down, 100% - 1px, 2px) + 1px) auto')
+  assert.equal(bareMask.position, 'round(down, 50%, 1px) round(down, 50%, 1px)')
+  assert.equal(layer('-webkit-mask-size'), bareMask.size)
+  assert.equal(layer('-webkit-mask-position'), bareMask.position)
   for (const name of variantIconNames) {
     for (const variant of iconVariants) {
       const style = iconMaskStyle(name, variant)
@@ -211,9 +219,11 @@ test('outside a frame, each variant of a drawn icon masks as icons.css draws it'
       const frame = frames[variant]
       assert.equal(style.maskImage, frame ? `${glyph}, ${frame}` : glyph, `${name} ${variant}`)
       assert.equal(style.WebkitMaskImage, style.maskImage, `${name} ${variant}`)
-      // Every layer the icon's size, and the composition icons.css's for the variant.
-      assert.equal(style.maskSize, 'contain', `${name} ${variant}`)
+      // Every layer of a framed icon the icon's size; a bare glyph, unframed, icons.css's odd image on whole pixels.
+      assert.equal(style.maskSize, variant === 'bare' ? bareMask.size : 'contain', `${name} ${variant}`)
       assert.equal(style.WebkitMaskSize, style.maskSize, `${name} ${variant}`)
+      assert.equal(style.maskPosition, variant === 'bare' ? bareMask.position : 'center', `${name} ${variant}`)
+      assert.equal(style.WebkitMaskPosition, style.maskPosition, `${name} ${variant}`)
       if (frame) {
         assert.equal(style.maskComposite, variable(rules[variant], 'composite'), `${name} ${variant}`)
         assert.equal(style.WebkitMaskComposite, variable(rules[variant], 'webkit-composite'), `${name} ${variant}`)
@@ -238,7 +248,11 @@ test("each drawn icon's bare glyph is drawn on the outline icons' grid, at their
     assert.ok(isIconValue(bareIconValues[name]), name)
     // The same box, stroke, caps and joins as a Lucide icon's, and nothing filled or transformed.
     assert.equal(head(svg), head(lucide), name)
-    assert.doesNotMatch(svg, /transform|fill="#000"/u, name)
+    assert.doesNotMatch(svg, /transform|fill="#000"|shape-rendering/u, name)
+    // Its straight strokes, and only those, are one CSS pixel wide at any size, to cover whole pixel rows and columns.
+    for (const [, d, straight] of svg.matchAll(/<path d="([^"]+)"( vector-effect="non-scaling-stroke" stroke-width="1")?\/>/gu)) {
+      assert.equal(Boolean(straight), /^M[\d.]+ [\d.]+(?:[HhVv]-?[\d.]+)+$/u.test(d), `${name} ${d}`)
+    }
     // Its points stay on Lucide's live area, 2 in from the 24-unit box's edges, as Lucide's own do.
     const absolute = [...svg.matchAll(/ d="([^"]+)"/gu)].flatMap(([, d]) =>
       [...d.matchAll(/([MLC])([^MLCSAHVZmlcsahvz]*)/gu)].flatMap(([, , values]) =>

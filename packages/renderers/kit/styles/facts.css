@@ -171,7 +171,7 @@
  */
 .pk .pk-value-item[data-projections-grows] {
   --pk-value-sign-width: round(nearest, 1em, 2px);
-  --pk-value-sign-gap: 2px;
+  --pk-value-sign-gap: -1px;
   padding-inline-end: calc((1 - var(--projections-grow)) * (var(--pk-value-sign-width) + var(--pk-value-sign-gap)));
 }
 .pk .pk-value-item[data-projections-grows] .pk-value-sign {
@@ -216,7 +216,11 @@
  * does, so a change never rests on its hue and strike alone.
  */
 .pk .pk-value-sign {
-  margin-inline-end: 2px;
+  /*
+   * Its glyph, in its box's odd image at the box's start (icons.css's bare variant), inks to 3px short of the box's
+   * end: -1px sets what it marks 2px from its ink, as a summary bar's count is from its mark (decision 0044).
+   */
+  margin-inline-end: -1px;
   /*
    * A box one line of the code font tall, as a text sign was (its blank `::before`), its icon centred in it: a 1em box
    * of its own would change its line's height by a fraction of a pixel, moving everything after it.

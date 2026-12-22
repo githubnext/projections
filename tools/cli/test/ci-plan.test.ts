@@ -395,7 +395,7 @@ test('ci-plan.mjs plans a push from --before, across every commit since it', () 
   const files = (output: string) =>
     parseJson(output, shape({files: arrayOf(shape({path: isString}))}), 'The plan').files.map(file => file.path)
   const twoCommits = files(run(['--event', 'push', '--before', before]).stdout)
-  const changed = spawnSync('git', ['diff', '--name-only', before, 'HEAD'], {cwd: root, encoding: 'utf8'})
+  const changed = spawnSync('git', ['diff', '--name-only', '--no-renames', before, 'HEAD'], {cwd: root, encoding: 'utf8'})
     .stdout.split('\n')
     .filter(Boolean)
   assert.deepEqual(twoCommits.toSorted(), changed.toSorted())

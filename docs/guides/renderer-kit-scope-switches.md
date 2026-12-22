@@ -54,8 +54,9 @@ route) that turns diagonal while it moves. Move routes with the kit, never by
 blending their points:
 
 - `morphRoute(from, to, mix)` moves a square route corner by corner, a jog only
-  one route has widening out of its run, and draws each frame with standard
-  quarter turns.
+  one route has widening out of its run, and draws each frame as a route at rest
+  is drawn: standard quarter turns, and a brief S for a jog under two turns, so
+  a jog grows from nothing and shrinks back without a jump.
 - `followEndpoints(route, source, target)` carries a route with its cards, run
   by run, so it stays square and attached to both.
 - Where `routesMorph(from, to)` is false (say, one route leaves its card

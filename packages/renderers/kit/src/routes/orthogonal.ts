@@ -123,7 +123,7 @@ export function turnRadii(points: readonly Point[], lead = 0): number[] {
 }
 
 /** How an orthogonal route draws one jog as a brief S (see `briefJog`): where it starts and ends, and its shape. */
-interface Jog {
+export interface Jog {
   from: Point
   to: Point
   axis: Point
@@ -142,9 +142,10 @@ function unit(a: Point, b: Point): Point {
  * route runs one way into the first corner and on the same way out of the second, having shifted sideways by less
  * than two full turns need (`isBriefShift`). It is centred on the jog where the room each side allows (from `cursor`,
  * where the route's drawing has reached, to where the turn after the jog, or the lead-in, begins; and at most `room`
- * long), shifted along it where one side is short, its bends tightening only where both together are.
+ * long), shifted along it where one side is short, its bends tightening only where both together are. `radii` holds
+ * each point's turn radius (as `turnRadii` returns them).
  */
-function briefJog(
+export function briefJog(
   points: readonly Point[],
   index: number,
   radii: readonly number[],

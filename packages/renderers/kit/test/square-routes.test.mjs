@@ -163,3 +163,74 @@ test('a square morph that widens a detour into quarter turns is no wiggle; one t
   assert.ok(squareRoute(back))
   assert.ok(morphWiggles(detour, left, () => back, [0.5], {kinks: false}))
 })
+
+/** Points along a chain of cubics, about every half unit. */
+const sampled = spline => {
+  const points = [spline[0]]
+  for (let index = 0; index + 3 < spline.length; index += 3) {
+    const [p, c1, c2, q] = spline.slice(index, index + 4)
+    const hull = [p, c1, c2, q]
+      .slice(1)
+      .reduce((sum, point, at) => sum + Math.hypot(point.x - spline[index + at].x, point.y - spline[index + at].y), 0)
+    const steps = Math.max(4, Math.ceil(hull * 2))
+    for (let step = 1; step <= steps; step++) {
+      const t = step / steps,
+        u = 1 - t
+      const mix = key => u * u * u * p[key] + 3 * u * u * t * c1[key] + 3 * u * t * t * c2[key] + t * t * t * q[key]
+      points.push({x: mix('x'), y: mix('y')})
+    }
+  }
+  return points
+}
+/**
+ * How far apart two drawn routes are at most, up to `limit`: the farthest any point of either lies from the other, or
+ * `limit` once some point has none of the other within it.
+ */
+const apart = (a, b, limit = 1) => {
+  const cell = point => `${Math.floor(point.x / limit)},${Math.floor(point.y / limit)}`
+  const farthest = (from, to) => {
+    const grid = new Map()
+    for (const point of to) grid.set(cell(point), [...(grid.get(cell(point)) ?? []), point])
+    let most = 0
+    for (const point of from) {
+      const [column, row] = cell(point).split(',').map(Number)
+      let nearest = limit
+      for (const dx of [-1, 0, 1]) {
+        for (const dy of [-1, 0, 1]) {
+          for (const other of grid.get(`${column + dx},${row + dy}`) ?? []) {
+            nearest = Math.min(nearest, Math.hypot(point.x - other.x, point.y - other.y))
+          }
+        }
+      }
+      most = Math.max(most, nearest)
+    }
+    return most
+  }
+  const [pa, pb] = [sampled(a), sampled(b)]
+  return Math.max(farthest(pa, pb), farthest(pb, pa))
+}
+
+test('a jog grows out of a run and shrinks back into it continuously: no frame of a move jumps, either way', () => {
+  const straight = course([0, 0], [0, 300])
+  const jog = shift => course([0, 0], [0, 150], [shift, 150], [shift, 300])
+  for (const [from, to] of [
+    [straight, jog(6)],
+    [jog(5.6), course([0, 0], [0, 160], [2.8, 160], [2.8, 300])],
+    [straight, jog(30)],
+    [jog(30), jog(50)],
+  ]) {
+    for (const [a, b] of [
+      [from, to],
+      [to, from],
+    ]) {
+      assert.ok(routesMorph(a, b))
+      let previous = a
+      for (let step = 1; step <= 100; step++) {
+        const frame = morphRoute(a, b, step / 100)
+        const gap = apart(previous, frame)
+        assert.ok(gap < 1, `from ${splinePath(a)} to ${splinePath(b)}, ${step}% moves ${gap.toFixed(2)} from the frame before`)
+        previous = frame
+      }
+    }
+  }
+})

@@ -71,7 +71,7 @@ function dataField(key: string): string | undefined {
  */
 export function relationshipFieldLines(
   model: Pick<ComparisonModel, 'entities' | 'relationships' | 'entityRow'> & Partial<Pick<ComparisonModel, 'before' | 'after'>>,
-  pick: (row: EntityChange<Relationship>) => readonly FieldLine[] | undefined = relationshipLines,
+  pick?: (row: EntityChange<Relationship>) => readonly FieldLine[] | undefined,
   phrase: (kind: string, field: string) => string | undefined = () => undefined,
 ): Map<string, FieldLine[]> {
   const rows = new Map<string, EntityChange<Entity>>(model.entities.map(row => [row.id, row]))
@@ -89,7 +89,9 @@ export function relationshipFieldLines(
     if (model.entityRow.before.get(before.from) !== source || model.entityRow.before.get(before.to) !== target) continue
     if (target === undefined || !rows.has(target)) continue
     const skipped = presentation?.of('relationships', before, after)
-    const found = pick(row)?.filter(line => {
+    // The default lines leave presentation out before a label repeating a field's change gives way to it.
+    const picked = pick ? pick(row) : relationshipLines(row, skipped ? {presentation: skipped} : {})
+    const found = picked?.filter(line => {
       const field = dataField(line.key)
       return field === undefined || !skipped?.has(field)
     })

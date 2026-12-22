@@ -156,7 +156,8 @@ test("a modified relationship's changes show on the card it points to, a label r
       ?.map(line => line.of),
     [['renamed']],
   )
-  // A field both extractions declare presentation is never a line, whatever lines the renderer picks.
+  // A field both extractions declare presentation is never a line, whatever lines the renderer picks; a label that
+  // repeated it is a change of its own.
   const declaring = {
     protocolVersion: 0,
     schema: 'graph/v0',
@@ -164,7 +165,11 @@ test("a modified relationship's changes show on the card it points to, a label r
     relationships: [],
     presentation: [{field: 'version', collection: 'relationships'}],
   }
-  assert.equal(relationshipFieldLines({...model, before: declaring, after: declaring}).size, 0)
+  const presented = {...model, before: declaring, after: declaring}
+  assert.deepEqual(relationshipFieldLines(presented).get('ledger'), [
+    {key: '← checkout label', before: '2.3.1', after: '2.4.0', of: ['checkout->ledger']},
+  ])
+  assert.equal(relationshipFieldLines(presented, () => [{key: 'version', before: '2.3.1', after: '2.4.0'}]).size, 0)
 })
 
 test('relationships of different kinds between the same two cards name their kind', () => {

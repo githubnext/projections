@@ -11,6 +11,7 @@
 use crate::data_rules::{DATA_RULES, DataRule};
 use crate::model::{Collection, Extraction, ItemRef};
 use projections_engine_verified::content::Skip;
+use std::collections::BTreeSet;
 
 /// One normalized `presentation` declaration of an extraction.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -101,7 +102,7 @@ impl Side {
     }
 
     /// The presentation fields of `item`: marked or declared.
-    fn fields(&self, rules: &[DataRule], item: &ItemRef) -> Vec<String> {
+    fn fields(&self, rules: &[DataRule], item: &ItemRef) -> BTreeSet<String> {
         let marked = self.marked(rules, item).map(str::to_owned);
         marked.chain(self.declared(item).map(str::to_owned)).collect()
     }
@@ -132,8 +133,8 @@ impl Fields {
 
     pub(crate) fn skip_with(&self, rules: &[DataRule], skip: &mut Skip, before: &ItemRef, after: &ItemRef) {
         let old = self.before.fields(rules, before);
-        for field in self.after.fields(rules, after).into_iter().filter(|field| old.contains(field)) {
-            skip.insert(&[field]);
+        for field in self.after.fields(rules, after).intersection(&old) {
+            skip.insert(std::slice::from_ref(field));
         }
     }
 }

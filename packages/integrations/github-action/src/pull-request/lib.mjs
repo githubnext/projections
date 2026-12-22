@@ -257,13 +257,12 @@ export const maxNotes = 10
  * A saved comparison's notices, in the CLI's words and order: what qualifies its changes, such as a changed extractor
  * configuration, which the CLI's attribution leads with (docs/contracts/comparisons.md), and anything else the
  * comparison says besides its changes. At most `maxNotes`, each at most `maxNoteText` characters: the lead is first.
+ * Undefined when it has none, so the index leaves them out. The CLI that wrote the comparison holds each to a nonempty
+ * string; the comment escapes them.
  */
 export function comparisonNotices(comparison) {
-  const notices = Array.isArray(comparison?.notices) ? comparison.notices : []
-  return notices
-    .filter(notice => typeof notice === 'string' && notice.trim())
-    .slice(0, maxNotes)
-    .map(notice => notice.slice(0, maxNoteText))
+  const notices = Array.isArray(comparison?.notices) ? comparison.notices.slice(0, maxNotes) : []
+  return notices.length ? notices.map(notice => String(notice).slice(0, maxNoteText)) : undefined
 }
 
 /** Whether a comparison failed because the two sides were extracted with different definitions. */

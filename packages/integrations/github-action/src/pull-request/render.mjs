@@ -334,8 +334,7 @@ for (const id of ids) {
       const changed = counts.added + counts.removed + counts.modified > 0
       Object.assign(projection, changed ? {status: 'changed', notable: true, counts} : {status: 'unchanged'})
       // What qualifies the changes, such as a changed extractor configuration, leads them, as the CLI's text does.
-      const notices = comparisonNotices(compared)
-      if (notices.length) projection.notices = notices
+      projection.notices = comparisonNotices(compared)
       if (changed) drawing = comparison
       else rmSync(comparison)
     }

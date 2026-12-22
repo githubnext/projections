@@ -1505,7 +1505,7 @@ test(
       })
     const recipe = await render(
       'recipe',
-      {comparison: {changes}, notices: [lead, '', 7, unrecorded]},
+      {comparison: {changes}, notices: [lead, unrecorded]},
       [
         'Recipes (projection recipes)',
         'Comparing aaaaaaa with ccccccc.',
@@ -1522,7 +1522,7 @@ test(
     const index = checkIndex(JSON.parse(readFileSync(path.join(recipe.outputs.directory, comparisonIndex), 'utf8')))
     const [projection] = index.projections
     assert.deepEqual(projection.counts, {added: 0, removed: 35, modified: 16})
-    // From the saved comparison, in its order, whatever its text says; anything but a nonempty string is dropped.
+    // From the saved comparison, in its order, whatever its text says.
     assert.deepEqual(projection.notices, [lead, unrecorded])
     assert.ok(projection.text.startsWith('51 changes in 2 steps: 35 removed, 16 modified.'), projection.text)
     assert.doesNotMatch(projection.text, /Note:/u)

@@ -221,3 +221,33 @@ test('a view change that reveals or hides tables keeps each visible one inside i
     }
   }
 })
+
+test('the frame holds every link, brackets on their tracks included, in every frame and in the diff', async () => {
+  const drizzle = step =>
+    JSON.parse(
+      readFileSync(
+        new URL(`../../../extractors/drizzle-schema/tests/fixtures/expected/postgresql-1.0-step-${step}.json`, import.meta.url),
+        'utf8',
+      ),
+    )
+  const pairs = [
+    ...['sql-commerce', 'sql-circulation', 'ecto-storefront'].map(name => [name, fixture(`${name}-before`), fixture(`${name}-after`)]),
+    ['drizzle-library', drizzle(1), drizzle(2)],
+  ]
+  for (const [name, a, b] of pairs) {
+    for (const available of [1100, 1600]) {
+      const transition = await transitionOf(a, b, available)
+      for (let index = 0; index <= 100; index++) {
+        const frame = transition(index / 100)
+        for (const link of frame.links) {
+          for (const point of link.points) assert.ok(point.x <= frame.width + 1e-6, `${name} ${link.key} past the frame at ${index / 100}`)
+        }
+      }
+      const model = comparisonModel(a, b, await engine.compare(a, b))
+      const {frame} = createDatabaseDiff(model, {available})
+      for (const link of frame.links) {
+        for (const point of link.points) assert.ok(point.x <= frame.width + 1e-6, `${name} ${link.key} past the diff's frame`)
+      }
+    }
+  }
+})

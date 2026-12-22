@@ -34,9 +34,30 @@ export function gapRight(layout: Pick<SchemaLayout, 'tables'>, x: number): numbe
   return Number.isFinite(next) ? next - x : schemaMetrics.rankGap
 }
 
-/** Extra width right of the cards a schema's loops take in columns: a bracket's, in the last column, up to a gap's. */
-export function loopRoom(selfLinks: boolean, grouped: boolean): number {
-  if (grouped) return schemaMetrics.rankGap
-  if (selfLinks) return selfLoop + selfLoopClearance
-  return 0
+/** Extra width right of the cards a self link's loop takes in columns. */
+export const loopRoom = (selfLinks: boolean) => (selfLinks ? selfLoop + selfLoopClearance : 0)
+
+/** A bracket as a stage draws it: its sides, its ports, its route (its gap's far side) and its track there. */
+interface DrawnBracket {
+  sides: FrameLink['sides']
+  start: SchemaPoint
+  end: SchemaPoint
+  route: readonly SchemaPoint[]
+  tracks: readonly number[]
+}
+
+/**
+ * How far right the frame must reach for every bracket's upright, on the track it is given (`bracketX`), with a self
+ * loop's clearance past it: several brackets beside the last column take a track each, farther right in turn.
+ */
+export function bracketReach(brackets: readonly DrawnBracket[]): number {
+  return Math.max(
+    0,
+    ...brackets
+      .filter(bracket => bracket.sides[0] === bracket.sides[1] && bracket.sides[0] === 'right')
+      .map(({start, end, route, tracks}) => {
+        const gap = route[0] ? route[0].x - start.x : schemaMetrics.rankGap
+        return bracketX(start, end, tracks[0] ?? 0, gap) + selfLoopClearance
+      }),
+  )
 }

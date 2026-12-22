@@ -14,7 +14,7 @@ import type {SchemaLayout, SchemaModel} from './schema.js'
 import {fader} from './fading.js'
 import type {SchemaFrame} from './frame.js'
 import {stageLinkShapes} from './links.js'
-import {loopRoom} from './brackets.js'
+import {bracketReach, isBracket, loopRoom} from './brackets.js'
 import {drawnParts, fades, stagedModels, tagOrder} from './stages.js'
 import {frameTables, frameTags, type Placed, type Staged} from './interpolate.js'
 import {frameGroups} from './groups.js'
@@ -85,8 +85,15 @@ export function createDatabaseTransition(
     const link = models.map(stage => stage.links.find(item => item.key === key)).find(Boolean)!
     return link.dependent === link.principal
   })
-  const grouped = layouts.some(layout => layout.groups)
-  const width = Math.max(...layouts.map(layout => layout.width)) + (mode === 'columns' ? loopRoom(selfLinks, grouped) : 0)
+  // Every bracket's upright, in each stage, on its track (`bracketReach`).
+  const brackets = [...shapes].flatMap(([key, stages]) => {
+    const link = models.map(stage => stage.links.find(item => item.key === key)).find(Boolean)
+    return link ? stages.flatMap(shape => (shape && isBracket(link, shape.sides, shape.mode) ? [shape] : [])) : []
+  })
+  const width = Math.max(
+    Math.max(...layouts.map(layout => layout.width)) + (mode === 'columns' ? loopRoom(selfLinks) : 0),
+    bracketReach(brackets),
+  )
   const height = Math.max(...layouts.map(layout => layout.height))
 
   const transition = ((progress: number): SchemaFrame => {

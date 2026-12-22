@@ -4,10 +4,14 @@ import {columnsLayout} from './columns-layout.js'
 import {schemaMetrics, type SchemaLayout, type SchemaModel} from './schema.js'
 import {layerDepths} from './schema-model.js'
 import {laneAssignments, stackLayout, type LaneSharing} from './stack-layout.js'
-import {layoutPlan, stackGutter} from './layout-plan.js'
+import {columnCardWidth, layoutPlan, stackGutter} from './layout-plan.js'
 import {gapGrowth, widenGaps} from './links.js'
 import {wrapRanks} from './wrapped-ranks.js'
 import {bandsOf, crossesNamespaces, sharedOrder, withGroups} from './groups.js'
+import {groupMetrics} from './constants.js'
+
+/** The width a grouped schema's frame adds to its columns of cards: its boxes' padding each side. */
+const groupRoom = 2 * groupMetrics.pad
 
 /**
  * Relationship-aware layout for `database/v0`: tables become ERD cards, ranked
@@ -125,7 +129,10 @@ export function layoutStates(
       return model ? withGroups(layout, bandsOf(model, order)) : layout
     })
   if (plan.mode === 'columns') {
-    const placed = backwards(models, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later, 'nearest', bandsOf(model, order)))
+    // Namespaces' boxes add their padding round the cards (`withGroups`): where the frame has room, the cards leave it,
+    // so the schema is drawn at its size rather than scaled to fit.
+    const cardWidth = order ? columnCardWidth(available - groupRoom, ranks, need) : plan.cardWidth
+    const placed = backwards(models, (model, later) => columnsLayout(model, cardWidth, sizer, later, 'nearest', bandsOf(model, order)))
     if (!links) return grouped(placed)
     const growth = sharedGrowth(models, placed)
     return grouped(placed.map(layout => widenGaps(layout, growth)))

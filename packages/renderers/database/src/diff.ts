@@ -4,7 +4,8 @@ import {compareIds, statusParts, type ComparisonModel} from '@githubnext/project
 import {layoutStates} from './layout.js'
 import {frameGroups} from './groups.js'
 import {schemaMetrics, type SchemaLayout} from './schema.js'
-import {loopRoom} from './brackets.js'
+import {isBracket, loopRoom} from './brackets.js'
+import {selfLoopClearance} from './constants.js'
 import type {MeasureText, TextChrome, TextRole, TextArea} from './text.js'
 import type {FrameColumn, FrameTable, FrameTag, SchemaFrame} from './frame.js'
 import {baseType} from './types.js'
@@ -152,7 +153,13 @@ export function createDatabaseDiff(
   return {
     frame: {
       mode,
-      width: layout.width + (mode === 'columns' ? loopRoom(selfLinks, layout.groups !== undefined) : 0),
+      // A bracket's upright, on its track, past the cards (`bracketReach`).
+      width: Math.max(
+        layout.width + (mode === 'columns' ? loopRoom(selfLinks) : 0),
+        ...links
+          .filter(link => isBracket(link, link.sides, mode))
+          .map(link => Math.max(...link.points.map(point => point.x)) + selfLoopClearance),
+      ),
       height: layout.height,
       tables,
       links,

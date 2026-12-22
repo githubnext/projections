@@ -4,6 +4,7 @@ import {
   carrySquare,
   followEndpoints,
   morphRoute,
+  orthogonalSpline,
   pathSpline,
   routesMorph,
   sBend,
@@ -155,7 +156,6 @@ test('a square route whose last stub ran into its lead-in as one segment keeps t
 
 test('a square morph that widens a detour into quarter turns is no wiggle; one that doubles back is', async () => {
   const {morphWiggles} = await import('../dist/graph-transition/quality.js')
-  const {orthogonalSpline} = await import('../dist/index.js')
   // Out right and back left in brief S's, into one S left: every frame two clean jogs, never turning back up.
   const detour = course([0, 0], [0, 60], [28, 60], [28, 260], [0, 260], [0, 300])
   const left = course([160, 0], [160, 265], [111, 265], [111, 300])
@@ -278,4 +278,19 @@ test('a route that rests with quarter turns for a small jog is read back as squa
   assert.ok(squareRoute(route), `read back as square: ${splinePath(route)}`)
   const carried = followEndpoints(route, {x: 0, y: 0}, {x: 0, y: 10})
   assert.ok(squareRoute(carried), `carried, still square: ${splinePath(carried)}`)
+})
+
+test('a route that rests with quarter turns for a small jog, with room for a brief S, keeps its turns while it moves', () => {
+  const route = orthogonalSpline(
+    [
+      {x: 0, y: 0},
+      {x: 0, y: 150},
+      {x: 12, y: 150},
+      {x: 12, y: 300},
+    ],
+    {lead: 17, briefRoom: 0},
+  )
+  assert.equal(squareRoute(route)?.brief, false, `read back as quarter turns: ${splinePath(route)}`)
+  const carried = followEndpoints(route, {x: 0, y: 0}, {x: 0, y: 20})
+  assert.equal(squareRoute(carried)?.brief, false, `carried with its quarter turns: ${splinePath(carried)}`)
 })

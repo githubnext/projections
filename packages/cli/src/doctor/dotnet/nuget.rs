@@ -183,8 +183,8 @@ fn answered(dotnet: &Path, directory: &Path, environment: &BTreeMap<String, Stri
 }
 
 /// Runs `dotnet nuget locals global-packages --list` in `directory`, away from any checkout so no `global.json` or
-/// `nuget.config` of its own is in the way, for at most `timeout`: `None` when it couldn't start, or when its output
-/// didn't end within `timeout`.
+/// `nuget.config` of its own is in the way, for at most `timeout`: unanswered when it, or its output, didn't end within
+/// `timeout`, and `None` when it couldn't start.
 fn probe(dotnet: &Path, directory: &Path, environment: &BTreeMap<String, String>, timeout: Duration) -> Option<Probed> {
     let mut child = Command::new(dotnet)
         .args(["nuget", "locals", "global-packages", "--list"])
@@ -214,13 +214,16 @@ fn probe(dotnet: &Path, directory: &Path, environment: &BTreeMap<String, String>
         let _ = child.wait();
         return waited.is_ok().then_some(Probed::Unanswered);
     };
-    // Within the same deadline: a process `dotnet` started may still hold its output open after it exits.
-    let remaining = |now: Instant| deadline.saturating_duration_since(now);
-    let said = [
-        stderr.recv_timeout(remaining(Instant::now())).ok()?,
-        stdout.recv_timeout(remaining(Instant::now())).ok()?,
-    ]
-    .concat();
+    // Within the same deadline: a process `dotnet` started may still hold its output open after it exits, which is as
+    // unanswered as a `dotnet` that hasn't exited.
+    let mut said = String::new();
+    for output in [stderr, stdout] {
+        match output.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            Ok(text) => said.push_str(&text),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => return Some(Probed::Unanswered),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return None,
+        }
+    }
     if status.success() {
         return Some(Probed::Works);
     }
@@ -228,7 +231,7 @@ fn probe(dotnet: &Path, directory: &Path, environment: &BTreeMap<String, String>
 }
 
 /// Reads `pipe` to its end on a thread of its own, keeping its first [`PROBE_OUTPUT`] bytes, and sends them once it
-/// ends. A pipe a lingering process holds open never ends: its reader is left behind, and the probe tells nothing.
+/// ends. A pipe a lingering process holds open never ends: its reader is left behind, and the probe counts it unanswered.
 fn drain(mut pipe: impl Read + Send + 'static) -> std::sync::mpsc::Receiver<String> {
     let (send, receive) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -310,9 +313,12 @@ mod tests {
             &format!("[ -e '{0}' ] && exit 0; : > '{0}'; exec sleep 5", warmed.display()),
         );
         let stuck = fake("stuck", "exec sleep 5");
+        // It exits, but what it started keeps its output open.
+        let lingering = fake("lingering", "sleep 5 & exit 0");
         let environment = BTreeMap::from([("PATH".to_owned(), "/bin:/usr/bin".to_owned())]);
         let timeout = Duration::from_millis(500);
         assert_eq!(probe(&stuck, scratch.path(), &environment, timeout), Some(Probed::Unanswered));
+        assert_eq!(probe(&lingering, scratch.path(), &environment, timeout), Some(Probed::Unanswered));
         assert_eq!(answered(&cold, scratch.path(), &environment, timeout), Some(Probed::Works));
         assert_eq!(answered(&stuck, scratch.path(), &environment, timeout), Some(Probed::Unanswered));
     }

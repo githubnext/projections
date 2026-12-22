@@ -7,8 +7,10 @@
 //! hundreds of times. Here a grow adds at least as much as the memory already
 //! holds, up to [`MAX_STEP_BYTES`]: the memory doubles until then, and a large
 //! comparison grows it a few times. `memory.size` is still the memory's real
-//! size. If the host refuses the larger step, the grow asks for exactly what
-//! dlmalloc needs.
+//! size. If WebAssembly refuses the larger step, the grow asks for exactly what
+//! dlmalloc needs. wasm2js doesn't catch a failure to allocate the new buffer,
+//! so in the JavaScript Engine a step that can't be allocated throws, as any
+//! failed grow did before.
 //!
 //! Only the Engine module installs it. A comparator host bounds a module's
 //! memory and fails the run whose grow passes the bound, even one the module

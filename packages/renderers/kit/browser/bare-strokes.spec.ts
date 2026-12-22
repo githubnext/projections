@@ -52,7 +52,9 @@ function strokePage() {
       .filter(([name]) => name.startsWith('icon-'))
       .map(([name, value]) => `--projections-${name}: ${value};`)
       .join('\n')
-    return `<!doctype html><html><head><style>:root{${variables}} ${css} html,body{margin:0;background:#fff;color:#000;font-family:sans-serif} [data-change-mark]{-webkit-mask:none;mask:none}</style></head><body><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
+    // As a renderer's document is (the SDK's Vite plugin): without it a phone lays the page out 980 px wide and zooms it
+    // out, so no CSS pixel is a whole device pixel.
+    return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>:root{${variables}} ${css} html,body{margin:0;background:#fff;color:#000;font-family:sans-serif} [data-change-mark]{-webkit-mask:none;mask:none}</style></head><body><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
   })()
   return page
 }
@@ -173,6 +175,8 @@ for (const density of densities) {
     test.use({deviceScaleFactor: density, viewport: {width: 600, height: 300}})
     test(`a bare + and − cover whole pixel rows and columns, as crisp as a hinted text sign (${density}x)`, async ({page: target}) => {
       await target.setContent(await strokePage())
+      // Each CSS pixel is `density` whole device pixels, or no stroke could cover whole rows.
+      expect(await target.evaluate(() => [devicePixelRatio, visualViewport?.scale ?? 1])).toEqual([density, 1])
       const measured = await strokes(target, density)
       expect(measured).toHaveLength(cells.length)
       for (const {cell, across, down, arms} of measured) {

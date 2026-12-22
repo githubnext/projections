@@ -284,6 +284,45 @@ fn run(cx: &Context, contract: &Contract, facts: bool) -> Result<Read> {
         if d["inputs"].get("framework").is_some() {
             let framework = input(d, "framework", None).map_err(|error| invalid_input("framework", error))?;
             argv.extend(["--framework".into(), framework.into()]);
+        } else {
+            let properties = dotnet
+                .run_unabridged(
+                    cx,
+                    root,
+                    vec![
+                        "msbuild".into(),
+                        project.to_string_lossy().into_owned(),
+                        "-nologo".into(),
+                        "-nodeReuse:false".into(),
+                        format!("-p:Configuration={configuration}"),
+                        format!("-p:ArtifactsPath={}", artifacts.display()),
+                        "-p:CopyLocalLockFileAssemblies=true".into(),
+                        "-p:UseSharedCompilation=false".into(),
+                        NO_AUDIT.into(),
+                        "-getProperty:TargetFramework,TargetFrameworks".into(),
+                    ],
+                    None,
+                )
+                .map_err(|error| failure::build(cx, &project_name, error))?;
+            let start = if properties.starts_with('{') {
+                0
+            } else {
+                properties
+                    .find("\n{")
+                    .map(|index| index + 1)
+                    .context("MSBuild did not report target framework properties")?
+            };
+            let properties = parse_json(&properties[start..])?;
+            let single = properties["Properties"]["TargetFramework"]
+                .as_str()
+                .context("MSBuild did not report TargetFramework")?;
+            let plural = properties["Properties"]["TargetFrameworks"]
+                .as_str()
+                .context("MSBuild did not report TargetFrameworks")?;
+            let frameworks: Vec<_> = plural.split(';').map(str::trim).filter(|name| !name.is_empty()).collect();
+            if single.is_empty() && frameworks.len() == 1 {
+                argv.extend(["--framework".into(), frameworks[0].into()]);
+            }
         }
         // The successful build reports what the helper needs as JSON: for the public
         // API, its exact csc arguments and compiler location, which the helper replays

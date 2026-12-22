@@ -262,4 +262,130 @@ mod tests {
         let environment = extraction_environment(base, scratch.path(), cfg!(windows));
         assert_eq!(probe(&dotnet, scratch.path(), &environment), Some(Ok(())));
     }
+
+    // TEMPORARY diagnostic for #1605: runs only in the offline job and always fails with what it saw.
+    #[test]
+    fn diagnose_the_offline_probe() {
+        if std::env::var_os(concat!("PROJECTIONS_TEST_", "WITHOUT_NETWORK")).is_none() {
+            return;
+        }
+        let mut report = Vec::new();
+        let sh = |command: &str| {
+            let output = Command::new("sh").args(["-c", command]).output().unwrap();
+            format!(
+                "$ {command}\n{}{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            )
+        };
+        for command in [
+            "id; echo PATH=$PATH; echo TMPDIR=$TMPDIR; which -a dotnet; readlink -f $(which dotnet)",
+            "ls -la /tmp/.dotnet /tmp/.dotnet/shm /tmp/.dotnet/lockfiles 2>&1 | head -40",
+            "cat /etc/resolv.conf; ip -o addr; ip route",
+            "which strace timeout",
+        ] {
+            report.push(sh(command));
+        }
+        let Some(dotnet) = crate::runtime::which("dotnet") else {
+            panic!("no dotnet\n{}", report.join("\n"))
+        };
+        report.push(format!("which(dotnet) = {}", dotnet.display()));
+        for (label, extra, trace) in [
+            ("first", vec![], false),
+            ("second", vec![], false),
+            (
+                "host trace",
+                vec![("COREHOST_TRACE", "1"), ("COREHOST_TRACE_VERBOSITY", "3")],
+                false,
+            ),
+            ("strace", vec![], true),
+        ] {
+            let scratch = tempfile::tempdir().unwrap();
+            let base = crate::runtime::Runner::new(scratch.path().to_owned(), false)
+                .environment(&[])
+                .unwrap();
+            let mut environment = extraction_environment(base, scratch.path(), false);
+            environment.extend(extra.into_iter().map(|(k, v)| (k.to_owned(), v.to_owned())));
+            let log = scratch.path().join("strace.log");
+            let mut command = if trace {
+                let mut c = Command::new("strace");
+                c.args(["-f", "-tt", "-o"]).arg(&log).arg(&dotnet);
+                c
+            } else {
+                Command::new(&dotnet)
+            };
+            let start = Instant::now();
+            let mut child = command
+                .args(["nuget", "locals", "global-packages", "--list"])
+                .current_dir(scratch.path())
+                .env_clear()
+                .envs(&environment)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn();
+            let Ok(ref mut running) = child else {
+                report.push(format!("[{label}] couldn't start: {:?}", child.err()));
+                continue;
+            };
+            let stderr = drain(running.stderr.take().unwrap());
+            let stdout = drain(running.stdout.take().unwrap());
+            let mut finished = None;
+            while start.elapsed() < Duration::from_secs(45) {
+                if let Ok(Some(status)) = running.try_wait() {
+                    finished = Some(status);
+                    break;
+                }
+                std::thread::sleep(PROBE_POLL);
+            }
+            if finished.is_none() {
+                report.push(sh(&format!(
+                    "ps -o pid,ppid,stat,wchan:32,etime,args --ppid {} --pid {}",
+                    running.id(),
+                    running.id()
+                )));
+                let _ = running.kill();
+                let _ = running.wait();
+            }
+            let said =
+                |r: std::sync::mpsc::Receiver<String>| r.recv_timeout(Duration::from_secs(2)).unwrap_or_else(|error| format!("<{error}>"));
+            let (err, out) = (said(stderr), said(stdout));
+            let tail = |text: &str, n: usize| {
+                text.lines()
+                    .rev()
+                    .take(n)
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            report.push(format!(
+                "[{label}] {:?} after {:?}\nstdout: {}\nstderr tail:\n{}",
+                finished,
+                start.elapsed(),
+                tail(&out, 5),
+                tail(&err, 60)
+            ));
+            if trace {
+                let text = std::fs::read_to_string(&log).unwrap_or_else(|error| format!("<{error}>"));
+                let slow: Vec<&str> = text
+                    .lines()
+                    .filter(|line| {
+                        ["connect(", "ETIMEDOUT", "poll(", "sendto(", "socket(", "resumed>"]
+                            .iter()
+                            .any(|needle| line.contains(needle))
+                            || (line.contains("/tmp") && !line.contains("ENOENT"))
+                    })
+                    .collect();
+                report.push(format!(
+                    "[strace] {} lines; notable:\n{}\nlast 80:\n{}",
+                    text.lines().count(),
+                    tail(&slow.join("\n"), 80),
+                    tail(&text, 80)
+                ));
+            }
+        }
+        panic!("#1605 diagnostic\n{}", report.join("\n\n"));
+    }
 }

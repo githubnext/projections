@@ -232,7 +232,10 @@ test('a block closing into its fold is clipped where what held it clipped it, ho
   expect(frames[0], 'where it was').toEqual(['0px', '0px 0px'])
   // The box that held it glides with the page; the ghost moves with it and 20 px further, into its fold. Its mask goes
   // 20 px up on it, so the clip moves as the box does, not as the ghost does.
-  expect(frames.at(-1)?.[1], 'the clip moving with what made it').toBe('0px -20px')
+  // Read as numbers: an engine may draw a hair off a whole pixel.
+  const [maskX = Number.NaN, maskY = Number.NaN] = (frames.at(-1)?.[1] ?? '').split(' ').map(Number.parseFloat)
+  expect(maskX, 'the clip moving with what made it, across').toBeCloseTo(0, 2)
+  expect(maskY, 'the clip moving with what made it, down').toBeCloseTo(-20, 2)
   expect(frames.at(-1)?.[0], 'into its fold').not.toBe('0px')
 })
 

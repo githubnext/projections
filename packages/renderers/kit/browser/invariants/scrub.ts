@@ -1,8 +1,11 @@
-import type {EdgeMeasurement} from './edges.js'
+import type {CardBox, EdgeMeasurement} from './edges.js'
 import type {FrameMeasurement} from './frame.js'
 
 /** An edge drawn at least this opaque is drawn in full. */
 const fullyDrawn = 0.999
+
+/** A scrubbed frame this near a step (or either end) is drawn as that step's layout holds it. */
+export const heldWithin = 0.005
 
 /**
  * Relationships a scenario is known to drop mid-move, by scenario name then edge key, each with its reason
@@ -13,18 +16,79 @@ const fullyDrawn = 0.999
 export type KnownFades = Readonly<Record<string, string>>
 
 /**
+ * A scrubbed frame's progress and the relationships it draws (`measureEdges`); at progress 0 and 1 and where the
+ * renderer holds still between, their courses and the cards drawn (`measureCardBoxes`), for the exception
+ * `passesRoundCard` names.
+ */
+export interface EdgeFrame {
+  progress: number
+  edges: readonly EdgeMeasurement[]
+  cardBoxes?: readonly CardBox[]
+}
+
+interface Point {
+  x: number
+  y: number
+}
+
+const oppositeSides = new Map([
+  ['left', 'right'],
+  ['right', 'left'],
+  ['above', 'below'],
+  ['below', 'above'],
+])
+
+/**
+ * Which side of `card` a course passes: run from beyond one end of the card to beyond the other, every point level with
+ * the card lying to one side of it. Undefined when it doesn't pass the card that way.
+ */
+function sideOf(course: readonly Point[], card: CardBox): string | undefined {
+  const along = (axis: 'x' | 'y', low: number, high: number, across: 'x' | 'y', before: number, after: number, names: [string, string]) => {
+    if (!course.some(point => point[axis] < low) || !course.some(point => point[axis] > high)) return undefined
+    const level = course.filter(point => point[axis] >= low && point[axis] <= high)
+    if (level.every(point => point[across] < before)) return names[0]
+    if (level.every(point => point[across] > after)) return names[1]
+    return undefined
+  }
+  return (
+    along('y', card.top, card.bottom, 'x', card.left, card.right, ['left', 'right']) ??
+    along('x', card.left, card.right, 'y', card.top, card.bottom, ['above', 'below'])
+  )
+}
+
+/**
+ * The deliberate exception to a relationship staying drawn while it moves (decision 0054): where the two layouts a move
+ * runs between route it past a card both draw, but on opposite sides, any route between would cross the card, so it
+ * fades out on one course and in on the other instead. True when, of the frames holding courses and cards (at progress
+ * 0 and 1, and where the renderer holds still between), the nearest either side of `progress` that draw it in full
+ * both run it past such a card, end to end, on opposite sides of it.
+ */
+export function passesRoundCard(id: string, frames: readonly EdgeFrame[], progress: number): boolean {
+  const course = (frame: EdgeFrame) =>
+    frame.edges.find(edge => edge.id === id && edge.opacity >= fullyDrawn && (edge.course?.length ?? 0) > 0)
+  const held = frames.filter(frame => frame.cardBoxes !== undefined && course(frame) !== undefined)
+  const start = held.filter(frame => frame.progress < progress).toSorted((a, b) => b.progress - a.progress)[0]
+  const end = held.filter(frame => frame.progress > progress).toSorted((a, b) => a.progress - b.progress)[0]
+  const [before, after] = [start && course(start), end && course(end)]
+  if (!before?.course || !after?.course) return false
+  const later = new Map((end?.cardBoxes ?? []).map(card => [card.id, card]))
+  return (start?.cardBoxes ?? []).some(card => {
+    const moved = later.get(card.id)
+    if (!moved || card.id === before.from || card.id === before.to) return false
+    const [was, now] = [sideOf(before.course ?? [], card), sideOf(after.course ?? [], moved)]
+    return was !== undefined && now !== undefined && oppositeSides.get(was) === now
+  })
+}
+
+/**
  * A relationship drawn in full between the same two cards at progress 0 and 1 is drawn in full in every frame in
  * between, however its route changes as the cards move: it never fades out on one route and in on another. One whose
  * cards or presence change is exempt. Edges are matched by their key (`data-edge-key`, or a database's
  * `data-link-key`) and their two cards. An edge in `known` may drop; one that no longer does is reported, so the list
- * only shrinks.
+ * only shrinks. So may one whose courses either side of the drop pass a card both draw on opposite sides
+ * (`passesRoundCard`), where frames hold courses and cards; a listed edge every drop of which that covers is reported
+ * too.
  */
-/** A scrubbed frame's progress and the relationships it draws (`measureEdges`). */
-export interface EdgeFrame {
-  progress: number
-  edges: readonly EdgeMeasurement[]
-}
-
 export function droppedEdges(frames: readonly EdgeFrame[], known: KnownFades = {}): string[] {
   const identity = (edge: EdgeMeasurement) => JSON.stringify([edge.id, edge.from, edge.to])
   const full = (frame: EdgeFrame | undefined) => new Set((frame?.edges ?? []).filter(edge => edge.opacity >= fullyDrawn).map(identity))
@@ -37,12 +101,16 @@ export function droppedEdges(frames: readonly EdgeFrame[], known: KnownFades = {
   })
   const failures: string[] = []
   const dropping = new Set<string>()
+  // Edges with a drop the round-card exception doesn't cover.
+  const uncovered = new Set<string>()
   for (const frame of frames) {
     const drawn = new Map(frame.edges.map(edge => [identity(edge), edge.opacity]))
     for (const {key, edge} of kept) {
       const opacity = drawn.get(key) ?? 0
       if (opacity >= fullyDrawn) continue
       dropping.add(edge.id)
+      if (passesRoundCard(edge.id, frames, frame.progress)) continue
+      uncovered.add(edge.id)
       if (!Object.hasOwn(known, edge.id)) {
         failures.push(`${frame.progress}: dropped edge ${edge.id} (${edge.from} → ${edge.to}) at opacity ${opacity.toFixed(3)}`)
       }
@@ -50,6 +118,9 @@ export function droppedEdges(frames: readonly EdgeFrame[], known: KnownFades = {
   }
   for (const id of Object.keys(known)) {
     if (!dropping.has(id)) failures.push(`known drop ${id} is drawn in full throughout: take it off known-fades.json`)
+    else if (!uncovered.has(id)) {
+      failures.push(`known drop ${id} passes a card on opposite sides (decision 0054): take it off known-fades.json`)
+    }
   }
   return failures
 }

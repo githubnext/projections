@@ -16,7 +16,7 @@ export interface PresentationFields {
    * version, and those both extractions' `presentation` lists declare for it. An item on one side only has none: its
    * addition or removal is the change.
    */
-  of(collection: 'entities' | 'relationships', before: Kinded | undefined, after: Kinded | undefined): ReadonlySet<string>
+  of: (collection: 'entities' | 'relationships', before: Kinded | undefined, after: Kinded | undefined) => ReadonlySet<string>
 }
 
 const rules = dataRules as readonly DataRule[]

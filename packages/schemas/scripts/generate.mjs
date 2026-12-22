@@ -70,7 +70,8 @@ function fieldsOf(fields, top = false) {
   return Object.entries(fields).map(([name, field]) => {
     if (field.presentation && !top) throw new Error(`Only a top-level data field can be presentation, not ${name}`)
     const rule = {name, type: shape(field), required: field.required === true}
-    return field.presentation ? {...rule, presentation: true} : rule
+    if (!field.presentation) return rule
+    return {...rule, presentation: true}
   })
 }
 const rules = dataRules.map(({schema, vocabulary, collection, kinds, fields}) => ({

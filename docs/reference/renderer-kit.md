@@ -1995,7 +1995,7 @@ One entity of a diff view: its row, its change and, when it is on both sides, wh
 | `before` | `before?: Entity` | The Before version; absent for an added entity. |
 | `change` | `change: ChangeClassification` | The row's change, from `classifyChange`. |
 | `entity` | `entity: Entity` | The version to draw: After when it exists, otherwise Before (a removed entity stays as it was). |
-| `fields` | `fields: Array<FieldChange>` | What differs between the two versions, label first, then `data` fields by name; empty unless both exist. |
+| `fields` | `fields: Array<FieldChange>` | What differs between the two versions, label first, then `data` fields by name; empty unless both exist. Presentation fields (`presentationFields`) are left out: a difference in one is never a change. |
 | `id` | `id: string` | The comparison's entity row ID, which the host selects by (`data-entity-id`). |
 | `row` | `row: EntityChange<Entity>` | The comparison's row, both versions included. |
 
@@ -2502,7 +2502,7 @@ that starts where the two differ), which `wrap-before-cut` passes by.
 ### `Extraction`
 
 ```ts
-interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
+interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; presentation?: { collection?: "entities" | "relationships"; field: string; kinds?: string[]; }[]; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
 ```
 
 One aspect of the code at one revision, as an extractor writes it to stdout.
@@ -2513,6 +2513,7 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 | `metadata` | `metadata?: Record<string, Json>` |  |
 | `missingInputs` | `missingInputs?: Array<string>` |  |
 | `presence` | `presence?: "absent" \| "present"` |  |
+| `presentation` | `presentation?: Array<{ collection?: "entities" \| "relationships"; field: string; kinds?: string[]; }>` |  |
 | `protocolVersion` | `protocolVersion: 0` |  |
 | `relationships` | `relationships: Array<Relationship>` |  |
 | `schema` | `schema: "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"` |  |
@@ -2588,7 +2589,7 @@ One field that differs between two versions of an entity (see `fieldChanges`); v
 ### `fieldChanges`
 
 ```ts
-fieldChanges(before: Entity | undefined, after: Entity | undefined, options?: { data?: ReadonlyArray<string>; fields?: ReadonlyArray<string> }): Array<FieldChange>
+fieldChanges(before: Entity | undefined, after: Entity | undefined, options?: { data?: ReadonlyArray<string>; fields?: ReadonlyArray<string>; presentation?: ReadonlySet<string> }): Array<FieldChange>
 ```
 
 What differs between two versions of an entity: its label, kind and
@@ -2596,7 +2597,9 @@ confidence, then each `data` field (by name, so the order is stable), each
 with its `source`. Pass `fields` to compare only those, in that order: the
 entity's own fields by name, the rest `data` fields. Pass `data` instead to
 compare only those `data` fields, whatever their names, so a `data.label`
-is never read as the entity's label.
+is never read as the entity's label. Pass `presentation` (the pair's
+fields from `presentationFields`) to leave out `data` fields whose
+differences are never a change.
 
 ### `fieldLine`
 
@@ -2635,7 +2638,7 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 ### `fieldLines`
 
 ```ts
-fieldLines(row: EntityChange<Entity>, options?: { exclude?: ReadonlyArray<string>; fields?: ReadonlyArray<string>; object?: string }): Array<FieldLine>
+fieldLines(row: EntityChange<Entity>, options?: { exclude?: ReadonlyArray<string>; fields?: ReadonlyArray<string>; object?: string; presentation?: ReadonlySet<string> }): Array<FieldLine>
 ```
 
 Field changes between two versions as text lines (see `fieldChanges`),
@@ -2646,6 +2649,8 @@ strings, numbers or booleans with the members it gained and lost
 `data` field instead, such as a resource's `values`, down to the leaves
 that changed (see `leafChanges`), so a nested setting reads as its own path
 (`properties.hardwareProfile.vmSize`) rather than the whole object twice.
+Pass `presentation` (the row's fields from `presentationFields`) to leave
+out `data` fields whose differences are never a change.
 
 ### `fieldLineValues`
 
@@ -5436,14 +5441,15 @@ has none.
 ### `relationshipLines`
 
 ```ts
-relationshipLines(row: { after?: Relationship | undefined; before?: Relationship | undefined }, options?: { exclude?: ReadonlyArray<string>; fields?: ReadonlyArray<string> }): Array<FieldLine>
+relationshipLines(row: { after?: Relationship | undefined; before?: Relationship | undefined }, options?: { exclude?: ReadonlyArray<string>; fields?: ReadonlyArray<string>; presentation?: ReadonlySet<string> }): Array<FieldLine>
 ```
 
 A relationship's changes between two versions as text lines, as `fieldLines` gives an entity's: its label, its kind,
 then each `data` field by name (`data.kind` for one named like either of those; or only `fields`, in that order), each one added, removed or modified (`fieldLine`): values verbatim (`formatChange`: as JSON where two would read alike), and a list of
 strings, numbers or booleans with the members it gained and lost (`listMembers`). A relationship that only moved
 between items (its ends changed) has none: the diff draws its old and new routes instead. A label that only repeats
-a data field's change (a dependency labelled with its version range) is left to that field.
+a data field's change (a dependency labelled with its version range) is left to that field. Pass `presentation` (the
+row's fields from `presentationFields`) to leave out `data` fields whose differences are never a change.
 
 ### `RendererLegend`
 

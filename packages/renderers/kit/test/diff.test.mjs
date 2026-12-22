@@ -355,14 +355,14 @@ test('presentation fields are left out of field changes: a difference in one is 
     ['rate'],
   )
   // The diff model reads both extractions' declarations.
-  const extraction = entity => ({
+  const declaring = item => ({
     protocolVersion: 0,
     schema: 'graph/v0',
-    entities: [entity],
+    entities: [item],
     relationships: [],
     presentation: [{field: 'display'}],
   })
-  const model = comparisonModel(extraction(row.before), extraction(row.after), {
+  const model = comparisonModel(declaring(row.before), declaring(row.after), {
     protocolVersion: 0,
     changes: [{id: 'e', collection: 'entities', before: ['e'], after: ['e'], status: 'modified', correspondence: 'exact'}],
     steps: [{changes: ['e']}],

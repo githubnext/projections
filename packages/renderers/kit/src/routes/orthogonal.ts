@@ -150,8 +150,7 @@ export function briefJog(
   index: number,
   radii: readonly number[],
   cursor: Point,
-  lead: number,
-  room: number,
+  {lead = 0, room = Infinity, centered = false}: {lead?: number; room?: number; centered?: boolean} = {},
 ): Jog | undefined {
   const last = points.length - 1
   const previous = points[index - 1],
@@ -165,10 +164,12 @@ export function briefJog(
   if (!isBriefShift(shift) || axis.x * onward.x + axis.y * onward.y < 1 - positionTolerance) return undefined
   const before = distance(cursor, corner),
     beyond = distance(next, after) - (index + 2 === last ? lead : (radii[index + 2] ?? 0))
-  const shape = briefFitting(shift, Math.min(room, before + beyond))
+  // Centered, it fits in twice the shorter side's room: at its limit two quarter turns meeting on the jog, as the turns
+  // drawn once it no longer fits.
+  const shape = briefFitting(shift, Math.min(room, centered ? 2 * Math.min(before, beyond) : before + beyond))
   if (!shape) return undefined
   // Centred on the jog, moved along it only as far as one side's room needs.
-  const back = Math.max(shape.extent - beyond, Math.min(before, shape.extent / 2))
+  const back = centered ? shape.extent / 2 : Math.max(shape.extent - beyond, Math.min(before, shape.extent / 2))
   return {from: toward(corner, previous, back), to: add(next, axis, shape.extent - back), axis, side: unit(corner, next), shape}
 }
 
@@ -195,7 +196,7 @@ export function orthogonalSpline(
     if (distance(cursor, point) > positionTolerance) spline = joinSplines(spline, lineSpline(cursor, point))
   }
   for (let index = 1; index < points.length - 1; index++) {
-    const jog = briefJog(points, index, radii, cursor, lead, briefRoom)
+    const jog = briefJog(points, index, radii, cursor, {lead, room: briefRoom})
     if (jog) {
       runTo(jog.from)
       spline = joinSplines(spline, briefSpline(jog.from, jog.axis, jog.side, jog.shape))

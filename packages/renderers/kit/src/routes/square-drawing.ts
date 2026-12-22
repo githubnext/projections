@@ -103,8 +103,10 @@ function turnRadii(legs: readonly number[], reach: number): number[] {
  * kit's `arrowHeadReach`, none, or between while a move blends the two), drawn as a segment of its own (none, in a
  * frame whose last run is too short to hold it). A jog shifting the course sideways by less than two full turns need is
  * a brief S, as `orthogonalSpline` draws it at rest (decision 0047), so a jog that grows from nothing or shrinks to it
- * during a move widens and narrows as one S rather than as two cramped quarter turns. So every frame of a moving route
- * keeps the shape a route has at rest: no turn bulges or kinks, however short its runs grow.
+ * during a move widens and narrows as one S rather than as two cramped quarter turns. The S is centered on the jog and
+ * fits in twice the shorter side's room, so as it outgrows that room it becomes the two meeting quarter turns drawn
+ * past it, without a jump. So every frame of a moving route keeps the shape a route has at rest: no turn bulges or
+ * kinks, however short its runs grow.
  */
 export function squareSpline(corners: readonly Point[], lead: number): Spline {
   const points = snapped(corners)
@@ -121,7 +123,7 @@ export function squareSpline(corners: readonly Point[], lead: number): Spline {
   let spline: Spline = [start]
   let cursor = start
   for (let index = 1; index < points.length - 1; index++) {
-    const jog = briefJog(points, index, atPoints, cursor, reach, Infinity)
+    const jog = briefJog(points, index, atPoints, cursor, {lead: reach, centered: true})
     if (jog) {
       if (length(cursor, jog.from) > positionTolerance) spline = joinSplines(spline, lineSpline(cursor, jog.from))
       spline = joinSplines(spline, briefSpline(jog.from, jog.axis, jog.side, jog.shape))

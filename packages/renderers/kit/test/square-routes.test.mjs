@@ -1,8 +1,19 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {carrySquare, followEndpoints, morphRoute, pathSpline, routesMorph, smoothRoute, splinePath, squareRoute} from '../dist/index.js'
+import {
+  carrySquare,
+  followEndpoints,
+  morphRoute,
+  pathSpline,
+  routesMorph,
+  sBend,
+  smoothRoute,
+  splinePath,
+  squareRoute,
+} from '../dist/index.js'
 
 const {cornerMorphs} = await import('../dist/graph-transition/corner-morph.js')
+const {squareSpline} = await import('../dist/routes/square-drawing.js')
 
 const down = {x: 0, y: 1}
 const course = (...points) =>
@@ -233,4 +244,38 @@ test('a jog grows out of a run and shrinks back into it continuously: no frame o
       }
     }
   }
+})
+
+test('a jog widens through two turns without a jump, however short the run beside it', () => {
+  // A first or last run shorter than a turn: the S stays centered on the jog and meets the turns drawn past it.
+  for (const corners of [
+    shift => [
+      {x: 0, y: 0},
+      {x: 0, y: 8},
+      {x: shift, y: 8},
+      {x: shift, y: 300},
+    ],
+    shift => [
+      {x: 0, y: 0},
+      {x: 0, y: 260},
+      {x: shift, y: 260},
+      {x: shift, y: 290},
+    ],
+  ]) {
+    let previous = squareSpline(corners(0), 17)
+    for (let shift = 0.05; shift <= 60; shift += 0.05) {
+      const frame = squareSpline(corners(shift), 17)
+      const gap = apart(previous, frame)
+      assert.ok(gap < 1, `at a shift of ${shift.toFixed(2)}: ${gap.toFixed(2)} from the shift before`)
+      previous = frame
+    }
+  }
+})
+
+test('a route that rests with quarter turns for a small jog is read back as square, and carried square', () => {
+  // A band too short beside the jog for a brief S keeps two quarter turns.
+  const route = sBend({x: 0, y: 0}, {x: 10, y: 120}, down, {track: 100})
+  assert.ok(squareRoute(route), `read back as square: ${splinePath(route)}`)
+  const carried = followEndpoints(route, {x: 0, y: 0}, {x: 0, y: 10})
+  assert.ok(squareRoute(carried), `carried, still square: ${splinePath(carried)}`)
 })

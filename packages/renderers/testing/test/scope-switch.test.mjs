@@ -223,6 +223,16 @@ test('an item drawn another way the next frame, a link between other rows of its
   // Drawn another way, then gone at once in turn, it vanishes.
   const thenGone = [...frames, {ms: 32, items: {}}]
   assert.deepEqual(vanishedItems(thenGone, viewport), [{item: 'rel→table', ms: 16}])
+  // Drawn two ways, one of which stays to the end, it is still drawn.
+  const oneStays = [
+    {ms: 0, items: {'rel→table': [10, 100, 200, 30]}, drawings: {'rel→table': 'rel'}},
+    {ms: 16, items: {'rel→column': [10, 120, 200, 30], 'rel→row': [10, 160, 200, 30]}, drawings: {'rel→column': 'rel', 'rel→row': 'rel'}},
+    {ms: 32, items: {'rel→row': [10, 160, 200, 30]}, drawings: {'rel→row': 'rel'}},
+  ]
+  assert.deepEqual(vanishedItems(oneStays, viewport), [])
+  // Both going at once in turn, it vanishes when the last does.
+  const bothGo = [...oneStays, {ms: 48, items: {}}]
+  assert.deepEqual(vanishedItems(bothGo, viewport), [{item: 'rel→table', ms: 32}])
   // Another item's new drawing doesn't keep it.
   const other = [frames[0], {ms: 16, items: {'fk→column': [10, 120, 200, 30]}, drawings: {'fk→column': 'fk'}}]
   assert.deepEqual(vanishedItems(other, viewport), [{item: 'rel→table', ms: 0}])

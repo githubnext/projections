@@ -528,8 +528,14 @@ test("a leaving folder's name, which the new scope's document has no arc for, is
     ground: 'stage',
     holdsChanges: false,
   }
-  const markup = renderToStaticMarkup(createElement(Circles, {drawn: [drawn], selectedId: null, arcIds: new Map()}))
-  const arc = /<path id="([^"]+)"/u.exec(markup)?.[1]
-  assert.ok(arc && arc !== 'undefined', markup)
-  assert.ok(markup.includes(`href="#${arc}"`), 'its name follows that arc')
+  const circles = () => createElement(Circles, {drawn: [drawn], selectedId: null, arcIds: new Map()})
+  // Two packings in one page.
+  const markup = renderToStaticMarkup(createElement('svg', null, circles(), circles()))
+  const arcs = [...markup.matchAll(/<path id="([^"]+)"/gu)].map(match => match[1])
+  assert.equal(arcs.length, 2, markup)
+  for (const arc of arcs) {
+    assert.ok(arc && arc !== 'undefined', markup)
+    assert.ok(markup.includes(`href="#${arc}"`), 'its name follows that arc')
+  }
+  assert.notEqual(arcs[0], arcs[1], 'each packing names its own arc')
 })

@@ -1772,6 +1772,18 @@ fn a_package_manager_missing_from_path_is_named_once_with_how_to_get_it() {
     assert!(stdout.contains("couldn't install their own Node packages"), "{stdout}");
     assert!(!stderr.contains("preparing node-install"), "{stderr}");
 
+    // Without --remote too: a missing package manager is said as such, and borrows, rather than ask for the network.
+    let (stdout, stderr) = run(&["compare", "HEAD~2..HEAD~1", "-p", "probe", "--trust", "--no-cache"]);
+    assert_eq!(
+        stdout.matches(missing).count() + stderr.matches(missing).count(),
+        1,
+        "{stdout}{stderr}"
+    );
+    assert!(
+        !stdout.contains("only --remote allows") && !stderr.contains("only --remote allows"),
+        "{stdout}{stderr}"
+    );
+
     let (stdout, stderr) = run(&["explore", "--sweep", "-p", "probe", "--trust", "--remote", "--last", "2"]);
     assert_eq!(
         stdout.matches(missing).count() + stderr.matches(missing).count(),

@@ -62,9 +62,13 @@ impl Runner {
             let path = self.environment(&[])?.get("PATH").map(std::ffi::OsString::from);
             let keys = self.prepare_keys(examined, &install.environment)?;
             let due = install.due(&keys, records);
+            // A missing package manager is said as such, whatever the network allows.
+            let unavailable = install.unavailable(path.as_deref(), &keys, records);
             // Installing may download from the registry, so it needs remote use; a workspace that holds the
             // commit's install already needs nothing.
-            refused = due.then(|| crate::network::refusal(self, crate::network::Basis::Remote)).flatten();
+            refused = (due && unavailable.is_none())
+                .then(|| crate::network::refusal(self, crate::network::Basis::Remote))
+                .flatten();
             // Offline, it installs from the package manager's cache, if it has an offline install.
             if refused == Some(crate::network::Refusal::Offline) {
                 refused = None;
@@ -75,7 +79,7 @@ impl Runner {
             }
             if refused.is_some() || blocked.is_some() {
                 // Refused, or no offline install: the side fails, below.
-            } else if let Some(unavailable) = install.unavailable(path.as_deref(), &keys, records) {
+            } else if let Some(unavailable) = unavailable {
                 // Nothing to run: say which tool is missing, once, rather than fail the same way each time.
                 self.install_failed(super::InstallFailure {
                     commit: commit.to_owned(),

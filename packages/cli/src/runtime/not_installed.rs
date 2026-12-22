@@ -136,6 +136,8 @@ pub(super) fn offline(
     {
         return Err("bun");
     }
+    // npm, pnpm and Yarn 1 prefer their cache (`--prefer-offline`), and take `--offline` in its place. Yarn Berry's
+    // command has no such flag, and is left as it is.
     for step in &mut install.environment.prepare {
         for argument in &mut step.run {
             if argument == "--prefer-offline" {

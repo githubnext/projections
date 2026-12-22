@@ -1,5 +1,0 @@
----
-section: authoring
----
-
-- **Customize `openapi-spec` with a Starlark script (experimental)** (#PR). A definition can name `"extractor": {"builtin": "openapi-spec", "script": "<path>.star"}`: the script's `pipeline(options, inputs)` composes the built-in's stages with stages of its own (`before`, `after`, `replace`, `without`), and the CLI runs it itself, with no toolchain or build. A script reads no files, network, clock or environment, runs under an execution budget, and reports failures at its own line. Like any custom extractor it runs only with `--trust`, and what it can call may change in any release while it's experimental. See [customize a built-in with a Starlark script](docs/guides/starlark-scripts.md) and the worked example in `examples/extractors/openapi-house-rules`.

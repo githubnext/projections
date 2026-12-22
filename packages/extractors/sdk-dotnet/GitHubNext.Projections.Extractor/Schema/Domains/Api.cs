@@ -32,8 +32,8 @@ public static class Api
         /// <summary>
         /// The declaration as its language writes it, as ordered fragments joined to exactly its <c>signature</c> when
         /// it has one, each pointing into <c>contract</c> at the structure it writes: each structure's fragments are
-        /// contiguous, and a parameter list's run holds one for each parameter. Presentation: a change only it shows is
-        /// no change.
+        /// contiguous, and a parameter list's run holds one for each parameter. Presentation: a difference in it is
+        /// never a change.
         /// </summary>
         [JsonPropertyName("written")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

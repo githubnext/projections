@@ -456,8 +456,8 @@ pub mod api {
         pub contract: Option<Contract>,
         /// The declaration as its language writes it, as ordered fragments joined to exactly its `signature` when it
         /// has one, each pointing into `contract` at the structure it writes: each structure's fragments are
-        /// contiguous, and a parameter list's run holds one for each parameter. Presentation: a change only it shows is
-        /// no change.
+        /// contiguous, and a parameter list's run holds one for each parameter. Presentation: a difference in it is
+        /// never a change.
         #[serde(rename = "written", default, skip_serializing_if = "Option::is_none")]
         pub written: Option<Vec<WrittenFragment>>,
         /// Fields this release doesn't know, kept so that what is read is written back unchanged.

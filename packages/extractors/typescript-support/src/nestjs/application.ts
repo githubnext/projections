@@ -1,11 +1,11 @@
-import {realpathSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import path from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import type {ResolvedPackage} from '../toolchain.js'
 import type {Format} from './loader.js'
-import {ExtractorFailure, type Diagnostic} from '../report.js'
-import {describe, slash, sourceFile, within, type Graph, type NestModule, type SerializedGraph} from './model.js'
+import {ExtractorFailure} from '../report.js'
+import {describe, slash, type Graph, type NestModule, type SerializedGraph} from './model.js'
+import {thrownAt, withRealPaths, type Place} from './thrown.js'
 
 const LIMITATIONS = 'https://github.com/githubnext/projections/blob/main/docs/builtins/extractors/nestjs-di.md#limitations'
 
@@ -78,60 +78,6 @@ function typeImport(error: unknown): string {
   return error instanceof SyntaxError && error.message.includes('does not provide an export named')
     ? ". If that export is a type (an interface or type alias) that a decorated constructor or property names, import it with `import type`: compiled one file at a time, as Nest's own isolatedModules builds are, TypeScript can't tell it isn't a value"
     : ''
-}
-
-/** A stack frame's place, `at name (file:line:column)` or `at file:line:column`, its file a path or a `file:` URL. */
-const FRAME = /^\s*at (?:.*? \()?(.+?):(\d+):(\d+)\)?$/u
-/** The helper's own directory: its frames are Projections', never the repository's. */
-const HELPER = path.dirname(fileURLToPath(import.meta.url))
-
-type Place = Pick<Diagnostic, 'path' | 'line' | 'column'>
-
-/** The file a stack frame names, when it names one by an absolute path or a `file:` URL (not `node:` or an eval). */
-function frameFile(location: string): string | undefined {
-  if (!location.startsWith('file:')) {
-    return path.isAbsolute(location) ? location : undefined
-  }
-  // A URL that names another host's file names none here.
-  const url = URL.parse(location)
-  if (url?.protocol === 'file:' && !url.host) return fileURLToPath(url)
-  return undefined
-}
-
-/**
- * Where in the repository `error` was thrown: the first frame of its stack in a file under one of `directories` (the
- * revision and the checkout its packages are installed in), relative to it, skipping Node's own frames and the helper's.
- * A TypeScript source is named without a line: Node ran it compiled, without a source map, so the stack's line is the
- * compiled code's.
- */
-function thrownAt(error: unknown, directories: readonly string[]): Place {
-  if (!(error instanceof Error) || typeof error.stack !== 'string') return {}
-  // The frames follow the message, which can hold text shaped like one.
-  const start = error.message ? error.stack.indexOf(error.message) : -1
-  const frames = start === -1 ? error.stack : error.stack.slice(start + error.message.length)
-  for (const frame of frames.split('\n')) {
-    const [, location = '', line, column] = FRAME.exec(frame) ?? []
-    const file = frameFile(location)
-    if (!file || within(HELPER, file)) continue
-    const directory = directories.find(candidate => within(candidate, file))
-    if (directory === undefined) continue
-    const relative = slash(path.relative(directory, file))
-    if (sourceFile.test(file)) return {path: relative}
-    return {path: relative, line: Number(line), column: Number(column)}
-  }
-  return {}
-}
-
-/** `directories` as given and as their real paths, which Node names the files it loads by. */
-function withRealPaths(directories: readonly string[]): string[] {
-  const real = (directory: string): string => {
-    try {
-      return realpathSync(directory)
-    } catch {
-      return directory
-    }
-  }
-  return [...new Set(directories.flatMap(directory => [directory, real(directory)]))]
 }
 
 /**

@@ -112,10 +112,7 @@ jobs:
       - uses: actions/checkout@v6.1.0
         with: {persist-credentials: false}
       - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
+        with: {node-version-file: .node-version, cache: npm, cache-dependency-path: package-lock.json}
       - shell: bash
         run: |
           npm ci --no-audit --no-fund
@@ -192,10 +189,7 @@ jobs:
           persist-credentials: false
       # .oxfmtrc.json's schema is the one in the installed oxfmt package.
       - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-          cache-dependency-path: package-lock.json
+        with: {node-version-file: .node-version, cache: npm, cache-dependency-path: package-lock.json}
       - run: npm ci --ignore-scripts --no-audit --no-fund
       # Remote schemas (SchemaStore and the others .dollarlint.toml allows), fetched at most once a day.
       - id: day
@@ -307,15 +301,26 @@ jobs:
   # 14 minutes before its tests, so the rules' shard counts give each project's slowest shard about 26 minutes of tests
   # (December 2026: chromium-desktop's four shards held 138 minutes of tests, webkit-desktop's 125, webkit-mobile's 86,
   # chromium-mobile's 74), keeping these jobs off the run's critical path.
-  browser:
+  #
+  # The jobs build nothing: `browser-build` builds the workspace once on Linux and each job tests that build (the browser
+  # action's `prebuilt`), as browser-macos-build does for macOS. A job that built spent 14.7 minutes before its first
+  # test, one that unpacks the build about 2 (December 2026), so a run of a dozen jobs saves about two hours.
+  browser-build:
     needs: changes
     if: needs.changes.outputs.browser != '[]'
+    timeout-minutes: 40
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with: {persist-credentials: false}
+      - uses: $/.github/actions/browser-build
+        with: {name: browser-build}
+  browser:
+    needs: [changes, browser-build]
+    if: needs.changes.outputs.browser != '[]' && needs.browser-build.result == 'success'
     name: browser (${{ matrix.name }})
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJson(needs.changes.outputs.browser) }}
+    strategy: {fail-fast: false, matrix: {include: '${{ fromJson(needs.changes.outputs.browser) }}'}}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6.1.0
@@ -328,6 +333,7 @@ jobs:
           grep-invert: ${{ matrix.grepInvert }}
           sharded: ${{ matrix.except }}
           browsers: ${{ matrix.browsers }}
+          prebuilt: browser-build
   # @githubnext/projections-sdk, the one npm package, as it would be published (docs/contracts/packages.md).
   package:
     needs: changes
@@ -350,8 +356,7 @@ jobs:
       - uses: actions/checkout@v6.1.0
         with: {persist-credentials: false}
       - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: .node-version
+        with: {node-version-file: .node-version}
       - name: Install the dist version dist-workspace.toml pins
         shell: bash
         run: |
@@ -519,10 +524,7 @@ jobs:
     if: needs.changes.outputs.browser-macos != '[]' && needs.browser-macos-build.result == 'success'
     name: browser-macos (${{ matrix.name }})
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJson(needs.changes.outputs.browser-macos) }}
+    strategy: {fail-fast: false, matrix: {include: '${{ fromJson(needs.changes.outputs.browser-macos) }}'}}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6.1.0
@@ -608,8 +610,7 @@ jobs:
       - uses: actions/checkout@v6.1.0
         with: {persist-credentials: false}
       - uses: actions/setup-node@v6.5.0
-        with:
-          node-version-file: .node-version
+        with: {node-version-file: .node-version}
       - shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -636,6 +637,7 @@ jobs:
       - windows
       - windows-node
       - windows-integration
+      - browser-build
       - browser-macos-build
       - browser-macos
       - coverage

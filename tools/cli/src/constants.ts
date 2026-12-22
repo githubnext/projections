@@ -295,6 +295,12 @@ export const ciPrices = {
   // no browser-macos-build) built in each shard: a full job is one of seven shards, the median of 80 three-shard jobs on
   // 2026-12-13, as their build plus three sevenths of their tests.
   macos: {build: 18, full: 16.5, narrowed: 4.6, perShard: {full: 30.5, narrowed: 18.6}},
+  /**
+   * Linux browser jobs that test one build a run (browser-build): every price above is of a job that builds, which
+   * reached its first test 14.7 minutes in (main's run 50920139375, 2026-12-21); a macOS shard that unpacks the shared
+   * build reached it in 1.7. So a job saves 12 minutes, down to `floor` for the shortest; the build is one job of its own.
+   */
+  linux: {build: 15, saved: 12, floor: 3},
   rest: {
     setup: 12.4,
     suites: {

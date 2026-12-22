@@ -12,6 +12,14 @@ runs:
       run: |
         echo CARGO_INCREMENTAL=0 >> "$GITHUB_ENV"
         echo CARGO_PROFILE_DEV_DEBUG=line-tables-only >> "$GITHUB_ENV"
+    # As the browser action does: the build outgrows a hosted Linux runner's free disk without it.
+    - if: runner.os == 'Linux' && runner.environment == 'github-hosted'
+      name: Free disk space (in the background)
+      shell: bash
+      run: |
+        df -h /
+        nohup sudo rm -rf /usr/local/lib/android /usr/local/.ghcup /opt/ghc /usr/share/swift \
+          /usr/local/julia* /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/CodeQL >/dev/null 2>&1 &
     - uses: actions/setup-node@v6.5.0
       with:
         node-version-file: .node-version

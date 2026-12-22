@@ -153,30 +153,39 @@ test("a renamed projection's old artifact, and one named the way they were befor
   ]
   const plan = artifactPlan(index, existing, {prefix: 'projections', creator: bot})
   assert.deepEqual(
-    plan.publish.map(({id, name, replaces}) => ({id, name, replaces})),
-    [
-      {id: 'sdk', name: 'SDK API projection', replaces: [{name: 'Public API projection', number: 1}]},
-      {id: 'teams', name: 'Teams projection', replaces: [{name: 'projections.teams', number: 2}]},
-    ],
+    plan.publish.map(item => item.name),
+    ['SDK API projection', 'Teams projection'],
   )
+  assert.deepEqual(plan.retire, [
+    {id: 'sdk', name: 'Public API projection', number: 1, after: ['sdk']},
+    {id: 'teams', name: 'projections.teams', number: 2, after: ['teams']},
+  ])
   assert.deepEqual(plan.prune, [{id: 'stable', name: 'projections.stable', number: 3}])
 })
 
-test('a name two projections could have is removed only when neither still changes without a new one', () => {
+test('a name two projections could have is removed only once neither still changes without a new artifact', () => {
   const index = comparison([
-    // Both were named Shared before one was renamed: the old name could be either's.
+    // Both were named Shared before one was renamed: the old name could be either's, in any case.
     {id: 'one', title: 'Renamed', baseTitle: 'Shared', status: 'redefined', notable: true, prArtifact: page('one')},
-    {id: 'two', title: 'Shared', status: 'changed', notable: true},
+    {id: 'two', title: 'shared', status: 'changed', notable: true},
     {id: 'three', title: 'Kept', baseTitle: 'Old', status: 'redefined', notable: true, prArtifact: page('three')},
     {id: 'four', title: 'Old', status: 'unchanged', notable: false},
   ])
   const existing = [artifact('Shared projection', 1), artifact('Old projection', 2)]
   const plan = artifactPlan(index, existing, {prefix: 'projections', creator: bot})
-  assert.deepEqual(
-    plan.publish.map(item => item.replaces),
-    [[], [{name: 'Old projection', number: 2}]],
-  )
+  assert.deepEqual(plan.retire, [{id: 'four', name: 'Old projection', number: 2, after: ['three']}])
   assert.deepEqual(plan.prune, [])
+  // Both publishing, the old name goes once both have: the caller checks each projection in after.
+  const both = comparison([
+    {id: 'one', title: 'Renamed', baseTitle: 'Shared', status: 'redefined', notable: true, prArtifact: page('one')},
+    {id: 'two', title: 'Shared', status: 'added', notable: true, prArtifact: page('two')},
+  ])
+  const retired = artifactPlan(both, existing, {prefix: 'projections', creator: bot})
+  assert.deepEqual(
+    retired.publish.map(item => item.name),
+    ['Renamed projection', 'Shared projection - two'],
+  )
+  assert.deepEqual(retired.retire, [{id: 'one', name: 'Shared projection', number: 1, after: ['one', 'two']}])
 })
 
 test('a page is never published over an artifact another projection could keep, and nothing is claimed for a title no side had', () => {
@@ -190,9 +199,10 @@ test('a page is never published over an artifact another projection could keep, 
   const existing = [artifact('Shared projection', 1), artifact('sdk projection', 2), artifact('Public API projection', 3)]
   const plan = artifactPlan(index, existing, {prefix: 'projections', creator: bot})
   assert.deepEqual(
-    plan.publish.map(({name, replaces}) => ({name, replaces})),
-    [{name: 'Shared projection - shared', replaces: []}],
+    plan.publish.map(item => item.name),
+    ['Shared projection - shared'],
   )
+  assert.deepEqual(plan.retire, [])
   assert.deepEqual(plan.prune, [{id: 'sdk', name: 'Public API projection', number: 3}])
 })
 
@@ -204,9 +214,10 @@ test("each configuration's suffix keeps its artifacts apart from another's", () 
   const existing = [artifact('Stable projection', 1), artifact('Stable projection for docs', 2), artifact('Teams projection', 3)]
   const plan = artifactPlan(index, existing, {prefix: 'projections', suffix: 'for docs', creator: bot})
   assert.deepEqual(
-    plan.publish.map(item => [item.name, item.replaces]),
-    [['Teams projection for docs', []]],
+    plan.publish.map(item => item.name),
+    ['Teams projection for docs'],
   )
+  assert.deepEqual(plan.retire, [])
   assert.deepEqual(plan.prune, [{id: 'stable', name: 'Stable projection for docs', number: 2}])
 })
 

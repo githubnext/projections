@@ -73,9 +73,10 @@ function fitted(label, room) {
  *   the index lists: from its head's title or its base's (`baseTitle`), with its ID or without, or the name it had
  *   before, `<prefix>.<id>`. Every other artifact, a person's, another workflow's, another configuration's or one for a
  *   projection the index doesn't list, is never touched.
- * - Ours is removed when every projection whose name it is was compared and is unchanged (`prune`), or, once its
- *   projection's artifact is published under its new name, when it's that projection's old name: a renamed title or
- *   the name it had before (`replaces`, which the caller removes only after publishing). Any other projection keeps its
+ * - Ours is removed when every projection whose name it could be was compared and is unchanged (`prune`), or when
+ *   it's an old name of those that still change (a renamed title, or the name they had before) and each of them is
+ *   published under its new name (`retire`, which the caller removes only once every projection in its `after` is
+ *   published). Any other projection keeps its
  *   artifact: one that still affects the pull request but has no page this time (its page failed, or it wasn't
  *   drawn), and one that wasn't compared (it failed, or either side wasn't extracted). A failed or partial comparison
  *   is never taken for one that found nothing. A name any projection is published under is never removed.
@@ -119,22 +120,23 @@ export function artifactPlan(index, existing, {prefix, suffix = '', creator}) {
     }
     taken.add(fold(name))
     const {path, sha256} = projection.prArtifact
-    publish.push({id: projection.id, name, path, sha256, replaces: []})
+    publish.push({id: projection.id, name, path, sha256})
   }
 
   const unchanged = new Set(index.projections.filter(projection => projection.status === 'unchanged').map(projection => projection.id))
-  const published = new Map(publish.map(item => [item.id, item]))
+  const publishing = new Set(publish.map(item => item.id))
   const prune = []
+  const retire = []
   for (const artifact of existing) {
-    if (artifact.creator?.login !== creator || taken.has(fold(artifact.name))) continue
-    const ids = [...(claims.get(artifact.name) ?? [])].toSorted()
-    if (!ids.length) continue
-    const changing = ids.filter(id => !unchanged.has(id))
-    const stale = {name: artifact.name, number: artifact.number}
-    if (!changing.length) prune.push({id: ids[0], ...stale})
-    else if (changing.length === 1 && published.has(changing[0])) published.get(changing[0]).replaces.push(stale)
+    // Ours by its exact name; whose it could be, ignoring case, as GitHub may match it.
+    if (artifact.creator?.login !== creator || taken.has(fold(artifact.name)) || !claims.has(artifact.name)) continue
+    const owners = [...claimed.get(fold(artifact.name))].toSorted()
+    const changing = owners.filter(id => !unchanged.has(id))
+    const stale = {id: owners[0], name: artifact.name, number: artifact.number}
+    if (!changing.length) prune.push(stale)
+    else if (changing.every(id => publishing.has(id))) retire.push({...stale, after: changing})
   }
-  return {publish, prune, skipped}
+  return {publish, prune, retire, skipped}
 }
 
 /** Whether a projection of the compare command's index lists a pull request artifact page that isn't well formed. */

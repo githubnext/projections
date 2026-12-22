@@ -84,15 +84,18 @@ try {
       url: `${server}/${repository}/pull/${index.number}/artifacts/${artifact.number}`,
     })
     console.log(`Published ${item.name} as artifact ${artifact.number} of pull request #${index.number}.`)
-    // Its old names go once it's published under its new one; never the artifact just published, whatever its case.
-    for (const old of item.replaces.filter(replaced => replaced.number !== artifact.number)) {
-      await artifacts.request(`${route}/${old.number}`, {method: 'DELETE'})
-      console.log(`Removed ${old.name} (artifact ${old.number}): ${item.id} is now ${item.name}.`)
-    }
   }
   for (const stale of plan.prune) {
     await artifacts.request(`${route}/${stale.number}`, {method: 'DELETE'})
     console.log(`Removed ${stale.name} (artifact ${stale.number}): the pull request no longer changes ${stale.id}.`)
+  }
+  // An old name goes once every projection it could be is published under its new one; never an artifact just
+  // published, whatever its name's case.
+  const done = new Set(published.map(item => item.id))
+  const numbers = new Set(published.map(item => item.number))
+  for (const old of plan.retire.filter(item => item.after.every(id => done.has(id)) && !numbers.has(item.number))) {
+    await artifacts.request(`${route}/${old.number}`, {method: 'DELETE'})
+    console.log(`Removed ${old.name} (artifact ${old.number}): replaced by the new artifacts of ${old.after.join(', ')}.`)
   }
   output('artifacts', JSON.stringify(published))
 } catch (error) {

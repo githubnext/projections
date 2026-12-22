@@ -56,6 +56,6 @@ against them (`labelLinks`); a note under the drawing counts it, and each
 arrow's tooltip names its kind. While animated, a label with no room at either
 end of the transition is left out throughout, and one hung at either end hangs
 throughout, so it doesn't appear and vanish, or flip between centred and hung,
-as cards reflow. A move between views carries each pill along its arrow, and
-how far it hangs, from where it was to where it lands. Placement is in layout
-units, so a phone-width frame draws the same labels, scaled with the drawing.
+as cards reflow. A move between views carries each pill along its arrow, and how
+far it hangs, from where it was to where it lands. Placement is in layout units,
+so a phone-width frame draws the same labels, scaled with the drawing.

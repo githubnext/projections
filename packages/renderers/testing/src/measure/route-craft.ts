@@ -22,8 +22,15 @@ function unpainted(style: CSSStyleDeclaration): boolean {
 /** SVG containers that define shapes rather than draw them. */
 const definitions = 'defs, marker, symbol, clipPath, mask, pattern'
 
-/** The visible stroke a routed link draws: itself, or the longest stroked path, line or polyline inside it. */
-export function strokeOf(element: Element, cache: OpacityCache): SVGGeometryElement | undefined {
+/**
+ * The visible stroke a routed link draws: itself, or the longest stroked path, line or polyline inside it, outside any
+ * subtree off the design system (`exempt`), whose geometry is its own.
+ */
+export function strokeOf(
+  element: Element,
+  cache: OpacityCache,
+  exempt: (node: Node) => boolean = () => false,
+): SVGGeometryElement | undefined {
   // A path, line or polyline: any shape that draws a stroke along its length.
   const shapes = 'path, line, polyline'
   const paths =
@@ -33,7 +40,7 @@ export function strokeOf(element: Element, cache: OpacityCache): SVGGeometryElem
   for (const path of paths) {
     // Not a definition (an arrowhead marker's outline) or an arrowhead's fill (`data-projections-edge="fill"`), however
     // long its outline beside a short shaft, and drawn: a hidden or transparent shape isn't the route.
-    if (path.closest(definitions) || path.matches('[data-projections-edge="fill"]')) continue
+    if (path.closest(definitions) || path.matches('[data-projections-edge="fill"]') || exempt(path)) continue
     const style = getComputedStyle(path)
     if (unpainted(style) || style.visibility === 'hidden' || effectiveOpacity(path, cache) <= shownOpacity) continue
     const total = path.getTotalLength()
@@ -87,7 +94,7 @@ export function routeCraft(root: Element = document.body): RouteCraft[] {
   const found: RouteCraft[] = []
   for (const link of root.querySelectorAll('[data-projections-route]')) {
     if (exempt(link) || effectiveOpacity(link, cache) <= shownOpacity) continue
-    const path = strokeOf(link, cache)
+    const path = strokeOf(link, cache, exempt)
     if (!path) continue
     const id =
       link.getAttribute('data-entity-id') ?? link.getAttribute('data-edge-key') ?? link.getAttribute('data-graph-synthetic') ?? 'a link'

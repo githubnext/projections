@@ -64,8 +64,10 @@ const fixture = `
   <div class="osf-wide" style="width: 1200px; height: 4px"></div>`
 
 /**
- * A kit card and a rounded frame, neither marked, each holding a subtree (`mark`, its marker or none) that would break
- * their insets: content with more room below it than above, and text set against the frame's side.
+ * Subtrees (`mark`, their marker or none) in what isn't marked: in a kit card and a rounded frame, content that would
+ * break their insets (more room below it than above, text set against the frame's side); a hard-coded color under a
+ * root that draws no box of its own (`display: contents`); a diagonal line drawn inside a link the renderer routes; and
+ * words in a line of prose, between two sentences that, read without them, would join into code (`output.You`).
  */
 const holdingFixture = (mark: string) => `
   <div class="pk-entity-card osf-holding-card" style="display: flex; flex-direction: column; width: 160px; padding: 8px; border: 1px solid var(--projections-color-border)">
@@ -73,6 +75,15 @@ const holdingFixture = (mark: string) => `
   </div>
   <div class="osf-holding-frame" style="width: 160px; margin-top: 8px; padding: 8px; border: 1px solid var(--projections-color-border); border-radius: 12px">
     <div class="osf-flush" ${mark} style="margin: 0 -8px">Text against the frame</div>
+  </div>
+  <div class="osf-contents" ${mark} style="display: contents"><span class="osf-holding-swatch" style="color: #d32f2f">Aa</span></div>
+  <svg width="240" height="80" style="display: block">
+    <g data-projections-route="" data-edge-key="osf-holding-route">
+      <path ${mark} d="M 10 10 L 230 70" style="fill: none; stroke: var(--projections-color-fg-muted)" />
+    </g>
+  </svg>
+  <div class="osf-holding-unit" data-projections-unit="osf-holding" style="width: 600px">
+    <p>The output.<span ${mark}> Done. </span>You can continue.</p>
   </div>`
 
 /** Adds `html` to every renderer frame (a frame inside the stage page), in a root marked with `marker` or not marked. */
@@ -138,7 +149,7 @@ test.describe('a subtree marked off the design system', () => {
 
   const holding = (results: Map<string, CheckResult>, id: CheckId) =>
     findings(results.get(id)).filter(detail => detail.includes('osf-holding'))
-  const held = ['card-insets', 'frame-edges'] as const satisfies readonly CheckId[]
+  const held = ['card-insets', 'frame-edges', 'palette', 'link-shape'] as const satisfies readonly CheckId[]
 
   test('a card or frame that is not marked finds what it holds unmarked', async ({page}) => {
     const results = await run(page, holdingFixture(''), held)
@@ -146,10 +157,12 @@ test.describe('a subtree marked off the design system', () => {
   })
 
   test('inside a card or frame that is not marked, a marked subtree is one box, measured only from outside', async ({page}) => {
-    const results = await run(page, holdingFixture(`data-projections-off-system="${reason}"`), held)
-    for (const id of held) {
-      expect(holding(results, id), id).toEqual([])
-      expect(results.get(id)?.details, id).toContain(`Exempt (data-projections-off-system): div.osf-held: ${reason}`)
+    const results = await run(page, holdingFixture(`data-projections-off-system="${reason}"`), [...held, 'code-font'])
+    for (const id of [...held, 'code-font'] as const) {
+      expect.soft(holding(results, id), id).toEqual([])
+      expect.soft(results.get(id)?.details, id).toContain(`Exempt (data-projections-off-system): div.osf-held: ${reason}`)
     }
+    // A root that draws no box of its own is listed for what it holds.
+    expect.soft(results.get('palette')?.details).toContain(`Exempt (data-projections-off-system): div.osf-contents: ${reason}`)
   })
 })

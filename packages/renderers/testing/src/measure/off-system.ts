@@ -14,7 +14,9 @@ const marked = `[${offSystemAttribute}]`
  * measurement for the document it reads, it answers `false` at once when nothing there is marked.
  */
 export function offSystem(root: ParentNode = document): (node: Node) => boolean {
-  if (!root.querySelector(marked)) return () => false
+  // A document's search covers its root element; an element's covers only what it holds, so it may itself be marked.
+  const markedRoot = root instanceof Element && root.closest(marked) !== null
+  if (!markedRoot && !root.querySelector(marked)) return () => false
   return node => {
     const element = node instanceof Element ? node : node.parentElement
     return element ? element.closest(marked) !== null : false
@@ -26,12 +28,15 @@ export function offSystemRoots(root: ParentNode = document): Element[] {
   return [...root.querySelectorAll(marked)].filter(element => !element.parentElement?.closest(marked))
 }
 
+/** Whether a subtree draws anything: its root, or what it holds (a `display: contents` root has no box of its own). */
+const drawsAnything = (element: Element) => visible(element) || [...element.querySelectorAll('*')].some(part => visible(part))
+
 /**
  * The outermost marked subtrees the document draws (outside host chrome), each with the reason it gives, as the runner
  * lists them for a look check.
  */
 export function offSystemSubtrees(root: ParentNode = document): OffSystemSubtree[] {
   return offSystemRoots(root)
-    .filter(element => !element.closest('[data-projections-host-overlay]') && visible(element))
+    .filter(element => !element.closest('[data-projections-host-overlay]') && drawsAnything(element))
     .map(element => ({element: describe(element), reason: element.getAttribute(offSystemAttribute)?.trim() ?? ''}))
 }

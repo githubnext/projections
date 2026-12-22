@@ -18,7 +18,7 @@ export function shownRoutes(root: Element = document.body): {key: string; id: st
   const exempt = offSystem(root)
   for (const link of root.querySelectorAll('[data-projections-route]')) {
     if (exempt(link) || effectiveOpacity(link, cache) <= shownOpacity) continue
-    const path = strokeOf(link, cache)
+    const path = strokeOf(link, cache, exempt)
     const d = path?.getAttribute('d') ?? pointsPath(path)
     if (!d) continue
     const id =

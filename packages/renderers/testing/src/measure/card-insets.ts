@@ -184,7 +184,7 @@ function paintedBoxes(card: Element, foot: Element | null, exempt: (node: Node) 
   return [
     ...painted,
     ...offSystemRoots(card)
-      .filter(element => visible(element))
+      .filter(element => !foot?.contains(element) && visible(element))
       .flatMap(wholeBox),
   ]
 }

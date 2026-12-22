@@ -103,12 +103,13 @@ export function codeFonts(root: Element = document.body): FontFinding[] {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement
     const text = node.textContent ?? ''
-    if (!parent || !text || parent.closest('script, style, title, desc') || exempt(parent)) continue
+    if (!parent || !text || parent.closest('script, style, title, desc')) continue
     // Text marked with its whole text (`wholeTextAttribute`) is a run of its own, inline or not, judged by that text.
     const container = parent.closest(`[${wholeTextAttribute}]`) ?? containerOf(parent)
     // A font the renderer declared says what its text is: a message in words that quotes `v0.32.0` is still words.
     // It ends the run before it, as quoted text does, so the text on either side never joins into a token across it.
-    if (parent.closest(`[${declaredFontAttribute}]`)) {
+    // So does text in a subtree off the design system, which isn't read at all.
+    if (parent.closest(`[${declaredFontAttribute}]`) || exempt(parent)) {
       runs.push({container, mono: false, quoted: true, text: '', label: null})
       continue
     }

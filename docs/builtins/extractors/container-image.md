@@ -1,0 +1,136 @@
+# Container images
+
+This extractor reads the Containerfiles and Dockerfiles in a repository and
+draws each build stage with what it is made from: the base image it starts from
+and how that image is pinned, the files it downloads and whether a checksum
+checks each one, and the packages it installs and whether they are pinned.
+Compared across a pull request, it shows the supply-chain changes a one-line
+Dockerfile diff hides: a base image that loses its digest, a tool whose version
+moves (or whose checksum changes while its version doesn't), a check that
+disappears, and a package added without a pin.
+
+**It shows what the files declare, not a built image.** Nothing is built,
+pulled or fetched, and it needs no `--trust`.
+
+<!-- generated: facts -->
+
+- ID: `container-image`
+- Extraction schema:
+  [`architecture/v0`](../../reference/schemas/architecture.md)
+- Drawn by default with: [`architecture`](../renderers/graph.md)
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+- Suggested when the repository has: `**/Dockerfile`, `**/Dockerfile.*`,
+  `**/*.Dockerfile`, `**/*.dockerfile`, `**/Containerfile`,
+  `**/Containerfile.*`
+
+<!-- end generated: facts -->
+
+## When to use it
+
+Use it in a repository that builds container images from Containerfiles or
+Dockerfiles, especially where dependency bots update base images and tool
+versions. It answers what a reviewer asks of such a change: is the base image
+still pinned by digest, which tool moved and is it still checked, did anything
+start coming in unpinned.
+
+It doesn't describe what runs in a cluster (see
+[`kubernetes-resources`](kubernetes-resources.md)) or what an image contains
+once built.
+
+## What it reads
+
+Every file the default globs (or `paths`) select, parsed with the
+[`tree-sitter-containerfile`](https://crates.io/crates/tree-sitter-containerfile)
+grammar, with each `RUN` read by a shell parser. Variables expand from the
+defaults `ARG` and `ENV` declare in the file.
+
+<!-- prettier-ignore -->
+| Entity | ID | What it says |
+|---|---|---|
+| `stage` | `stage:<file>#<name or index>` | A build stage: its file, position, name and platform, and whether it is the final one |
+| `base-image` | `base-image:<file>#<stage>` | The image a stage starts from: reference as written, name, tag, digest, registry, and `pin` (`digest`, `tag` or `none`) |
+| `download` | `download:<file>#<stage>/<name>` | A file downloaded with `curl`, `wget` or `ADD`: URL, version, whether a checksum is `checked`, and the `checksum` when the file states it |
+| `package` | `package:<file>#<stage>/<manager>/<name>` | A package installed with `apt-get install` or `apk add`, and its `version` when pinned |
+
+A stage `builds-on` its base image (or an earlier stage), `copies-from` the
+stages its `COPY --from` names, `downloads` its files and `installs` its
+packages.
+
+## Options
+
+<!-- generated: inputs -->
+<!-- prettier-ignore -->
+| Input | Meaning |
+|---|---|
+| `approvedRegistries` | Array of registry hosts base images may come from (docker.io for images that name none); default none, which marks nothing. With it, each base image's data.approvedRegistry says whether its registry is one of them. |
+| `exclude` | Array of globs to skip. |
+| `paths` | Array of globs selecting the Containerfiles to read; default every Dockerfile, Dockerfile.*, *.Dockerfile, *.dockerfile, Containerfile and Containerfile.*. |
+
+<!-- end generated: inputs -->
+
+## What a comparison shows
+
+- A base image whose tag or digest changes, or whose `pin` drops from `digest`
+  to `tag` or `none`.
+- A download whose version changes, whose checksum changes under the same
+  version, or whose check is removed (`checked` turns false).
+- Packages added or removed, and a pin added or dropped.
+- Stages added, removed or renamed (a rename shows as one removed and one
+  added).
+
+## Start from this definition
+
+<!-- generated: definition -->
+
+```json
+{
+  "extractor": "container-image",
+  "id": "container-image",
+  "renderer": "architecture",
+  "title": "Container images"
+}
+```
+
+<!-- end generated: definition -->
+
+## Limitations
+
+- It reads the files itself rather than asking a builder, because no builder
+  reports what a Containerfile pins without building it. What BuildKit would
+  resolve at build time doesn't show: build arguments passed with
+  `--build-arg`, `ONBUILD` triggers of a base image, and what a base image
+  already contains.
+- Variables expand only from the defaults the file declares. One without a
+  default reads as written (`${BASE}`) and is listed in `unresolved`.
+- `RUN` commands inside `if`, `for`, `while` and `case` aren't read, and only
+  the idioms the recognizers know are shown: `curl` and `wget` followed by
+  `sha256sum -c` (or `sha512sum`, `shasum`), `ADD` of a URL, `apt-get install`
+  and `apk add`. A team's own install script needs a recognizer of its own (see
+  [Build your own](#build-your-own)).
+- A checksum check is matched to a download by the file it names, or to the
+  only download in the same `RUN`.
+- A download is named by its file's name without version and extension, so
+  renaming the file shows as one download removed and another added.
+- Layers and sizes aren't shown: they need the registry.
+
+## Related
+
+- [`graph`](../renderers/graph.md) — draws this graph using its `architecture`
+  presentation.
+- [`kubernetes-resources`](kubernetes-resources.md) — the workloads that run
+  these images.
+
+## How it works
+
+See the [package README](../../../packages/extractors/container-image/README.md)
+and the
+[library's README](../../../packages/extractors/containerfile/README.md).
+
+## Build your own
+
+Check the built-in options first: `paths` and `exclude` select files, and
+`approvedRegistries` marks base images from other registries. To recognize your
+own idiom, such as an install script that takes a tool's name, version and
+checksum, or to add a rule of your own, compose a stage on top of this built-in
+([Extending](../../../packages/extractors/containerfile/README.md#extending)).

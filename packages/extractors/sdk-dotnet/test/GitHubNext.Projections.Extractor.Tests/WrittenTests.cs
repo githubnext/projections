@@ -9,7 +9,7 @@ public class WrittenTests
     private static Written Method() =>
         new Written()
             .Push("void ", "/signatures/0/returns", "type")
-            .Push("M", kind: "name")
+            .Push("M", "/signatures/0", "name")
             .Push("(", Parameters)
             .Push("string", First + "/type", "type")
             .Push(" ", First)
@@ -35,7 +35,7 @@ public class WrittenTests
     [InlineData(null, "void M(string a, int b)")]
     [InlineData(Second, "int b")]
     [InlineData(Parameters, "(string a, int b)")]
-    [InlineData("/signatures/0", "void (string a, int b)")]
+    [InlineData("/signatures/0", "void M(string a, int b)")]
     // A pointer belongs to a structure segment by segment, never by a prefix of a segment.
     [InlineData("/signatures/0/param", "")]
     public void AStructuresTextIsItsFragments(string? of, string expected) =>

@@ -94,6 +94,27 @@ export function linkPortOffsets(ends: readonly LinkEnd[]): Map<string, {from: nu
   return result
 }
 
+/**
+ * A bracket: a key between two cards of one column (two namespaces' tables, each ranked by its own keys), which loops out
+ * right of them. Its upright runs in the gap right of the column among the S's that cross it, so it takes a track there
+ * as they do: it is drawn as one of them, from the gap's far side at its dependent row to its principal row
+ * (`bracketRun`), and its upright stands where that S's would (`bracketX`). A self link isn't one: it keeps its loop.
+ */
+export const isBracket = (link: Pick<SchemaLink, 'dependent' | 'principal'>, sides: Sides, mode: SchemaLayoutMode) =>
+  mode === 'columns' && link.dependent !== link.principal && sides[0] === sides[1]
+
+/** The S a bracket's upright shares its gap's tracks as, from its dependent port `start` to its principal port `end`. */
+export function bracketRun(start: SchemaPoint, end: SchemaPoint) {
+  return {start: {x: start.x + schemaMetrics.rankGap, y: start.y}, end, axis: {x: -1, y: 0}}
+}
+
+/** Where a bracket's upright stands, on `track` (`linkTracks`): where its S's run would. */
+export function bracketX(start: SchemaPoint, end: SchemaPoint, track: number): number {
+  const run = bracketRun(start, end)
+  const turn = sTurn(run.start, run.end, run.axis, {lead: true, radius: linkRadius, track})
+  return turn ? run.start.x - turn.middle : start.x + selfLoop
+}
+
 /** A link drawn between ranks: its anchors and interior waypoints in `points`, travelling along `axis`. */
 interface RankedLink {
   key: string
@@ -164,6 +185,13 @@ export function widenGaps(layout: SchemaLayout, growth: ReadonlyMap<number, numb
 /** Extra width a self-link's loop takes to the right of its card, in columns. */
 export const selfLoopRoom = selfLoop + selfLoopClearance
 
+/** Extra width right of the cards a schema's loops take in columns: a bracket's, in the last column, up to a gap's. */
+export function loopRoom(selfLinks: boolean, grouped: boolean): number {
+  if (grouped) return schemaMetrics.rankGap
+  if (selfLinks) return selfLoopRoom
+  return 0
+}
+
 /*
  * Each stage's own drawing of each link, from its own layout: the sides it
  * leaves and enters, the waypoints where it crosses ranks between, and each
@@ -197,7 +225,8 @@ function sidesOf(source: SchemaBox, target: SchemaBox, self: boolean, layoutMode
   if (layoutMode === 'stack') return ['left', 'left']
   // A key between two cards of one column (two namespaces' tables, each ranked by its own keys) loops out as a self link does.
   if (self || Math.abs(source.x - target.x) < 1) return ['right', 'right']
-  return target.x + target.width / 2 <= source.x + source.width / 2 ? ['left', 'right'] : ['right', 'left']
+  if (target.x + target.width / 2 <= source.x + source.width / 2) return ['left', 'right']
+  return ['right', 'left']
 }
 export const sideX = (box: SchemaBox, side: 'left' | 'right') => (side === 'left' ? box.x : box.x + box.width)
 
@@ -261,12 +290,18 @@ function portedLinks(links: readonly SchemaLink[], layout: SchemaLayout) {
   })
 }
 
-/** The links a stage draws between ranks, as `linkTracks` takes them: in columns, every link but a self link's loop. */
+/** The links a stage draws between ranks, as `linkTracks` takes them: in columns, every link but a self link's loop, a bracket as its S (`bracketRun`). */
 function rankedLinks(ported: ReturnType<typeof portedLinks>, mode: SchemaLayoutMode): RankedLink[] {
   if (mode !== 'columns') return []
   return ported
-    .filter(({self, sides}) => !self && sides[0] !== sides[1])
-    .map(({link, sides, route, from, to}) => ({key: link.key, points: [from, ...route, to], axis: {x: sides[0] === 'left' ? -1 : 1, y: 0}}))
+    .filter(({self}) => !self)
+    .map(({link, sides, route, from, to}) => {
+      if (isBracket(link, sides, mode)) {
+        const run = bracketRun(from, to)
+        return {key: link.key, points: [run.start, run.end], axis: run.axis}
+      }
+      return {key: link.key, points: [from, ...route, to], axis: {x: sides[0] === 'left' ? -1 : 1, y: 0}}
+    })
 }
 
 /** Every link's drawing in each stage (undefined where a stage doesn't draw it). */

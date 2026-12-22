@@ -2645,9 +2645,6 @@
   "packages/renderers/database/src/links.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 8
-    },
-    "ternaries/no-returned-after-if": {
-      "count": 1
     }
   },
   "packages/renderers/database/src/measure.tsx": {

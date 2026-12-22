@@ -16,7 +16,7 @@
 import {arrowHeadReach, grownPoint, isGrown, lerpPoint, padSlots, type MorphSlot} from '@githubnext/projections-renderer-kit'
 import {lerp} from './fading.js'
 import type {FrameLink} from './frame.js'
-import type {LinkShape} from './links.js'
+import {bracketX, type LinkShape} from './links.js'
 import type {SchemaLayoutMode, SchemaPoint} from './schema.js'
 import {growingBendRoom, selfLoop} from './constants.js'
 
@@ -172,15 +172,23 @@ export function blendAt(morph: LinkMorph, mix: number, start: SchemaPoint, end: 
 }
 
 /**
- * The waypoints a link is drawn through between its ports `start` and `end`: a link that loops (a self link, or a key
- * between two namespaces' cards in one column) loops out in columns from its cards' side by a fixed distance wherever
- * they are, and a gutter lane runs between its rows; any other link takes its route.
+ * The waypoints a link is drawn through between its ports `start` and `end`: a link that loops in columns loops out from
+ * its cards' side, a self link by a fixed distance and a bracket (`isBracket`) at its track in the gap (`bracketX`),
+ * wherever its cards are; a gutter lane runs between its rows; any other link takes its route.
  */
-export function drawnRoute(route: readonly SchemaPoint[], mode: SchemaLayoutMode, loop: boolean, start: SchemaPoint, end: SchemaPoint) {
+export function drawnRoute(
+  route: readonly SchemaPoint[],
+  mode: SchemaLayoutMode,
+  loop: boolean,
+  start: SchemaPoint,
+  end: SchemaPoint,
+  bracketTrack?: number,
+) {
   if (loop && mode === 'columns') {
+    const x = bracketTrack === undefined ? start.x + selfLoop : bracketX(start, end, bracketTrack)
     return [
-      {x: start.x + selfLoop, y: start.y},
-      {x: start.x + selfLoop, y: end.y},
+      {x, y: start.y},
+      {x, y: end.y},
     ]
   }
   const lane = route[0]

@@ -13,7 +13,7 @@ import type {MeasureText, TextArea, TextChrome, TextRole} from './text.js'
 import type {SchemaLayout, SchemaModel} from './schema.js'
 import {fader} from './fading.js'
 import type {SchemaFrame} from './frame.js'
-import {selfLoopRoom, stageLinkShapes} from './links.js'
+import {loopRoom, stageLinkShapes} from './links.js'
 import {drawnParts, fades, stagedModels, tagOrder} from './stages.js'
 import {frameTables, frameTags, type Placed, type Staged} from './interpolate.js'
 import {frameGroups} from './groups.js'
@@ -80,14 +80,12 @@ export function createDatabaseTransition(
   )
   const staged: Staged = {...faded, timeline, rows, states, models, layouts, owner, last, mode, shapes, morphs: new Map(), tagIds, tagFade}
 
-  // A self link loops out right of its card, and so may a key between two namespaces' cards in one column.
-  const selfLinks =
-    layouts.some(layout => layout.groups) ||
-    faded.linkKeys.some(key => {
-      const link = models.map(stage => stage.links.find(item => item.key === key)).find(Boolean)!
-      return link.dependent === link.principal
-    })
-  const width = Math.max(...layouts.map(layout => layout.width)) + (selfLinks && mode === 'columns' ? selfLoopRoom : 0)
+  const selfLinks = faded.linkKeys.some(key => {
+    const link = models.map(stage => stage.links.find(item => item.key === key)).find(Boolean)!
+    return link.dependent === link.principal
+  })
+  const grouped = layouts.some(layout => layout.groups)
+  const width = Math.max(...layouts.map(layout => layout.width)) + (mode === 'columns' ? loopRoom(selfLinks, grouped) : 0)
   const height = Math.max(...layouts.map(layout => layout.height))
 
   const transition = ((progress: number): SchemaFrame => {

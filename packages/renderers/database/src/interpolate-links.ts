@@ -2,7 +2,7 @@ import {arrowHeadReach, redrawPresence} from '@githubnext/projections-renderer-k
 import {anchorY} from './geometry.js'
 import {lerp, smooth, VISIBLE} from './fading.js'
 import type {FrameLink, FrameTable} from './frame.js'
-import {sideX, turnRoom, type LinkShape} from './links.js'
+import {isBracket, sideX, turnRoom, type LinkShape} from './links.js'
 import {drawnRoute, linkMorph, morphAt, type LinkMorph} from './link-morph.js'
 import {linkMorphStaysClear} from './link-clearance.js'
 import type {SchemaPoint} from './schema.js'
@@ -125,8 +125,9 @@ export function frameLinks(staged: Staged, t: number, stage: Stage, tables: read
     const start = {x: sideX(source, sides[0]), y: fromY + drawing.ports.from}
     const end = {x: sideX(target, sides[1]), y: toY + drawing.ports.to}
     const {route, tracks, growing} = drawing.at(start, end)
-    const loop = self || (mode === 'columns' && sides[0] === sides[1])
-    const points = [start, ...drawnRoute(route, mode, loop, start, end), end]
+    const bracket = isBracket(link, sides, mode)
+    const loop = self || bracket
+    const points = [start, ...drawnRoute(route, mode, loop, start, end, bracket ? (tracks[0] ?? 0) : undefined), end]
     if (!loop && mode === 'columns') {
       const fit = turnFit(points, sides, growing)
       if (linkOpacity * fit <= VISIBLE) continue

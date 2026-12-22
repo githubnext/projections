@@ -1,7 +1,7 @@
 // Diff mode's links: every relationship of either revision, linked on the union's layout with its change status.
 import {classifyChange, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import type {SchemaLayout} from './schema.js'
-import {linkEnds, linkPortOffsets, linkTracks} from './links.js'
+import {bracketRun, bracketX, isBracket, linkEnds, linkPortOffsets, linkTracks} from './links.js'
 import type {FrameLink} from './frame.js'
 import type {Analysis} from './diff-states.js'
 import {presenceStatus} from '@githubnext/projections-renderer-kit/policy'
@@ -77,12 +77,26 @@ export function diffLinks(model: ComparisonModel, {before, after, union}: Analys
       return point
     })
   }
-  // The union's links between ranks share gaps as a revision's do: the same drafted S's, on separate tracks.
-  const tracks = linkTracks(
-    links
+  // The union's links between ranks share gaps as a revision's do: the same drafted S's, on separate tracks, a bracket's
+  // upright on one of its gap's (`isBracket`).
+  const brackets = links.filter(link => isBracket(link, link.sides, mode))
+  const tracks = linkTracks([
+    ...links
       .filter(link => link.shape === 'curved')
       .map(link => ({key: link.key, points: link.points, axis: {x: link.sides[0] === 'left' ? -1 : 1, y: 0}})),
-  )
+    ...brackets.flatMap(link => {
+      const [start, end] = [link.points[0], link.points.at(-1)]
+      if (!start || !end) return []
+      const run = bracketRun(start, end)
+      return [{key: link.key, points: [run.start, run.end], axis: run.axis}]
+    }),
+  ])
   for (const link of links) link.tracks = tracks.get(link.key) ?? []
+  for (const link of brackets) {
+    const [start, end] = [link.points[0], link.points.at(-1)]
+    if (!start || !end) continue
+    const x = bracketX(start, end, link.tracks[0] ?? 0)
+    link.points = [start, {x, y: start.y}, {x, y: end.y}, end]
+  }
   return links
 }

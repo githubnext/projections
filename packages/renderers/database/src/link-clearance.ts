@@ -31,20 +31,22 @@ export function linkMorphStaysClear(
       : []
   })
   const {mode, sides} = morph.from
-  // A self link, or a key between two namespaces' cards in one column, loops out right of its cards.
-  const loop = self || (mode === 'columns' && sides[0] === sides[1])
+  // A self link, or a bracket (`isBracket`), loops out right of its cards.
+  const bracket = !self && mode === 'columns' && sides[0] === sides[1]
+  const loop = self || bracket
   const portsAt = (mix: number) => [lerpPoint(morph.from.start, morph.to.start, mix), lerpPoint(morph.from.end, morph.to.end, mix)] as const
   const routeAt = (mix: number) => {
     const [start, end] = portsAt(mix)
     const {route, tracks} = morphAt(morph, mix, start, end)
-    const points = [start, ...drawnRoute(route, mode, loop, start, end), end]
+    const points = [start, ...drawnRoute(route, mode, loop, start, end, bracket ? (tracks[0] ?? 0) : undefined), end]
     return linkRoute({points, sides, tracks, shape: mode === 'stack' || loop ? 'orthogonal' : 'curved'})
   }
   // Every point of the padded drawing moves monotonically between its two stages (a lerp, or a growing crossing's
   // clamped rise), so its whole path is no longer than the distance between its two ends along both axes.
   const paddedAt = (mix: number) => {
     const [start, end] = portsAt(mix)
-    return [start, ...drawnRoute(blendAt(morph, mix, start, end).route, mode, loop, start, end), end]
+    const blend = blendAt(morph, mix, start, end)
+    return [start, ...drawnRoute(blend.route, mode, loop, start, end, bracket ? (blend.tracks[0] ?? 0) : undefined), end]
   }
   const [first, last] = [paddedAt(0), paddedAt(1)]
   const travel = Math.max(

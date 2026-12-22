@@ -4,7 +4,7 @@ import {compareIds, statusParts, type ComparisonModel} from '@githubnext/project
 import {layoutStates} from './layout.js'
 import {frameGroups} from './groups.js'
 import {schemaMetrics, type SchemaLayout} from './schema.js'
-import {selfLoopRoom} from './links.js'
+import {loopRoom} from './links.js'
 import type {MeasureText, TextChrome, TextRole, TextArea} from './text.js'
 import type {FrameColumn, FrameTable, FrameTag, SchemaFrame} from './frame.js'
 import {baseType} from './types.js'
@@ -148,12 +148,11 @@ export function createDatabaseDiff(
   const tables = diffTables(analysis, layout)
   const links = diffLinks(model, analysis, layout, showLinks)
   const {label, tagIds, tags} = diffTags(analysis)
-  // A self link loops out right of its card, and so may a key between two namespaces' cards in one column.
-  const selfLinks = layout.groups !== undefined || links.some(link => link.dependent === link.principal)
+  const selfLinks = links.some(link => link.dependent === link.principal)
   return {
     frame: {
       mode,
-      width: layout.width + (selfLinks && mode === 'columns' ? selfLoopRoom : 0),
+      width: layout.width + (mode === 'columns' ? loopRoom(selfLinks, layout.groups !== undefined) : 0),
       height: layout.height,
       tables,
       links,

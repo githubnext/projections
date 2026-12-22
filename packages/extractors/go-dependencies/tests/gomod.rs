@@ -10,7 +10,7 @@
 
 use projections_extractor_go_dependencies::collect;
 use projections_extractor_sdk::testing::{self, golden};
-use projections_extractor_sdk::{Context, repository_files};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Summaries, repository_files};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -143,4 +143,21 @@ fn a_revision_without_the_module_is_absent() {
     let extraction = testing::extract(&cx, collect).unwrap();
     assert_eq!(extraction["presence"], "absent");
     assert_eq!(extraction["missingInputs"], json!(["go-cli/v3/go.mod"]));
+}
+
+#[test]
+fn a_go_mod_that_doesnt_parse_names_the_directive_and_what_to_do() {
+    let root = tempfile::tempdir().unwrap();
+    fs::write(root.path().join("go.mod"), "module example.com/broken\nrequire example.com/a\n").unwrap();
+    let error = testing::extract(&context(root.path(), json!({})), collect).unwrap_err();
+    // Its summary is the built-in's own words; the directive is its first error, at its line.
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "go.mod doesn't parse as the go command reads it: fix the directive the first error names"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("malformed require directive").at("go.mod", Some(2)))
+    );
 }

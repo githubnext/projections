@@ -3,8 +3,8 @@
 //! golden extractions with
 //! `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-workspace-dependencies`.
 
-use projections_extractor_sdk::repository_files;
 use projections_extractor_sdk::testing::{self, golden};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, repository_files};
 use projections_extractor_workspace_dependencies::{collect, unsupported_lockfile};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -239,13 +239,21 @@ fn a_bun_lockfile_newer_than_the_extractor_reads_is_named_with_what_to_do() {
             ),
         ],
     );
-    let error = format!("{:#}", extract(&root.0, json!({})).unwrap_err());
-    let expected = "Cannot read bun.lock: lockfileVersion 4 is newer than this extractor reads (bun.lock versions 0 to 3). Upgrade Projections; if the newest release still can't read it, report it at https://github.com/githubnext/projections/issues with the Bun version that wrote it";
-    assert_eq!(error, expected);
+    let problem = "lockfileVersion 4 is newer than this extractor reads (bun.lock versions 0 to 3). Upgrade Projections; if the newest release still can't read it, report it at https://github.com/githubnext/projections/issues with the Bun version that wrote it";
+    // Its summary is the built-in's own words; the lockfile's problem is its first error, at the lockfile.
+    let failed = Failed::summarized(&extract(&root.0, json!({})).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "This extractor doesn't read this version of bun's lockfile: the first error says which it reads"
+    );
+    assert_eq!(failed.first, Some(Diagnostic::new(problem).at("bun.lock", None)));
     // Doctor and explore say so before it runs, from the same files.
     let read = |path: &str| fs::read_to_string(root.0.join(path)).ok();
     let definition = json!({"extractor": "workspace-dependencies"});
-    assert_eq!(unsupported_lockfile(&definition, &read).as_deref(), Some(expected));
+    assert_eq!(
+        unsupported_lockfile(&definition, &read),
+        Some(format!("Cannot read bun.lock: {problem}"))
+    );
     // A version it reads, or a lockfile that fails for another reason, is no finding of theirs.
     fs::write(
         root.0.join("bun.lock"),

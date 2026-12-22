@@ -1,9 +1,11 @@
 //! The core of the `command-output` built-in, public so a team composes its own conventions on top of it rather than
 //! fork it: the stdout of the commands a definition names, each run in the revision's checkout, as `graph/v0`.
 //!
-//! The built-in is [`defaults`], a composition of named stages over [`Results`]: [`STAGE_COMMANDS`] reads the commands
-//! the definition names ([`Command`]), [`STAGE_RUN`] runs each in order, once the invocation is trusted, and checks what
-//! it prints ([`Captured`]), and [`STAGE_ENTITIES`] draws an entity for each output. A team's conventions are stages of
+//! The built-in is [`defaults`], a composition of named stages over [`Results`], each made by its factory: [`commands`]
+//! ([`STAGE_COMMANDS`]) takes the commands [`Options::commands`] names ([`Command`]), [`run_stage`] ([`STAGE_RUN`]) runs
+//! each in order, once the invocation is trusted, and checks what it prints ([`Captured`]), and [`entities`]
+//! ([`STAGE_ENTITIES`]) draws an entity for each output. The definition's inputs are read once, into [`Options`]
+//! ([`options`]), and a stage gets its part when it's made. A team's conventions are stages of
 //! its own: one after [`STAGE_COMMANDS`] can add, leave out or change commands, and one after [`STAGE_RUN`] can change
 //! what an output's text is ([`Captured::text`]) or add to what its entity shows ([`Captured::data`]). [`main`] runs a
 //! composition as an extractor.
@@ -19,19 +21,21 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_command_results::main(defaults().after(STAGE_RUN, [trimmed]))
+//!     projections_extractor_command_results::main(|options| defaults(options).after(STAGE_RUN, [trimmed]))
 //! }
 //! ```
 
+mod failure;
+mod options;
 mod pipeline;
 
-pub use pipeline::{Pipeline, ResultsFamily, STAGE_COMMANDS, STAGE_ENTITIES, STAGE_RUN, Stage, defaults};
+pub use options::{Options, options, read_commands};
+pub use pipeline::{Pipeline, ResultsFamily, STAGE_COMMANDS, STAGE_ENTITIES, STAGE_RUN, Stage, commands, defaults, entities, run_stage};
 
-use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{Context, LabelFormat, array, extraction, label_format, object, text};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, LabelFormat, extraction, fail, label_format};
 use regex::Regex;
 use serde_json::{Map, Value, json};
-use std::collections::BTreeSet;
 use std::process::ExitCode;
 use std::sync::LazyLock;
 
@@ -107,35 +111,20 @@ pub struct Command {
 impl Command {
     /// The ID of `value`, the command at `index`: [`Command::read`]'s first check.
     pub fn read_id(value: &Value, index: usize) -> Result<&str> {
-        object(value, &format!("inputs.commands[{index}]"))?;
-        let id = text(&value["id"], "command.id")?;
-        ensure!(is_stable_id(id), "inputs.commands[{index}].id must be a stable name");
-        Ok(id)
+        options::command_object(value, index)?;
+        options::command_id(&value["id"], index)
     }
 
     /// Reads `value`, the command at `index`: its `id`, `label`, `presentation` and `command`, in that order; the first
     /// that isn't valid is the error.
     pub fn read(value: &Value, index: usize) -> Result<Self> {
         let id = Command::read_id(value, index)?.to_owned();
-        let label = text(&value["label"], "command.label")?.to_owned();
+        let label = options::command_label(&value["label"], index)?.to_owned();
         let presentation = match value.get("presentation") {
             None => Presentation::default(),
-            Some(name) => {
-                let name = name.as_str().context("command.presentation must be prose or formatted")?;
-                Presentation::parse(name).with_context(|| format!("inputs.commands[{index}].presentation must be prose or formatted"))?
-            }
+            Some(name) => options::command_presentation(name, index)?,
         };
-        let argv = array(&value["command"], "command.command")?
-            .iter()
-            .map(|argument| {
-                argument
-                    .as_str()
-                    .filter(|argument| !argument.is_empty() && !argument.contains('\0'))
-                    .map(str::to_owned)
-                    .context("command must be a nonempty argv array without NULs")
-            })
-            .collect::<Result<Vec<_>>>()?;
-        ensure!(!argv.is_empty(), "command must be a nonempty argv array without NULs");
+        let argv = options::command_argv(&value["command"], index)?;
         Ok(Command {
             id,
             label,
@@ -151,26 +140,6 @@ pub fn is_stable_id(id: &str) -> bool {
     STABLE.is_match(id)
 }
 
-/// Reads `inputs.commands`: 1 to [`MAX_COMMANDS`] commands with distinct IDs, each read in order ([`Command::read`],
-/// with a duplicate ID the error before the rest of its command). The first that isn't valid is the error.
-pub fn read_commands(inputs: &Value) -> Result<Vec<Command>> {
-    let commands = array(&inputs["commands"], "inputs.commands")?;
-    ensure!(
-        !commands.is_empty() && commands.len() <= MAX_COMMANDS,
-        "inputs.commands must contain 1–{MAX_COMMANDS} commands"
-    );
-    let mut seen = BTreeSet::new();
-    commands
-        .iter()
-        .enumerate()
-        .map(|(index, value)| {
-            let id = Command::read_id(value, index)?;
-            ensure!(seen.insert(id), "Duplicate command-output command ID: {id}");
-            Command::read(value, index)
-        })
-        .collect()
-}
-
 /// Whether `c` is a control character that isn't text: a C0 control other than a tab or line break, DEL or a C1
 /// control.
 pub fn is_control(c: char) -> bool {
@@ -180,11 +149,18 @@ pub fn is_control(c: char) -> bool {
 
 /// Fails unless `output`, what the command `id` printed, is at most [`MAX_OUTPUT_BYTES`] of text ([`is_control`]).
 pub fn check_output(id: &str, output: &str) -> Result<()> {
-    ensure!(output.len() <= MAX_OUTPUT_BYTES, "Output for \"{id}\" exceeds 256 KiB");
-    ensure!(
-        !output.chars().any(is_control),
-        "Output for \"{id}\" contains non-text control characters"
-    );
+    if output.len() > MAX_OUTPUT_BYTES {
+        return Err(fail(
+            "A command printed more than 256 KiB: have it print less, or split its output between commands",
+            Some(Diagnostic::new(format!("Output for \"{id}\" exceeds 256 KiB"))),
+        ));
+    }
+    if output.chars().any(is_control) {
+        return Err(fail(
+            "A command printed control characters, which an extraction can't hold: have it print plain text, without terminal formatting",
+            Some(Diagnostic::new(format!("Output for \"{id}\" contains non-text control characters"))),
+        ));
+    }
     Ok(())
 }
 
@@ -196,7 +172,13 @@ pub fn run(cx: &Context, command: &Command) -> Result<String> {
         .argv
         .split_first()
         .map_or(("", &[][..]), |(program, args)| (program.as_str(), args));
-    let output = cx.tool(program).args(args.iter().cloned()).envs(ENVIRONMENT).run()?.stdout;
+    let output = cx
+        .tool(program)
+        .args(args.iter().cloned())
+        .envs(ENVIRONMENT)
+        .purpose("Running a command in inputs.commands")
+        .run()?
+        .stdout;
     check_output(&command.id, &output)?;
     Ok(output)
 }
@@ -241,9 +223,11 @@ impl<'c> Results<'c> {
         }
     }
 
-    /// [`STAGE_COMMANDS`]: reads `inputs.commands` ([`read_commands`]).
-    pub fn read_commands(&mut self) -> Result<()> {
-        self.commands = read_commands(&self.cx.definition()["inputs"])?;
+    /// [`STAGE_COMMANDS`]: takes `commands` ([`Options::commands`]), checked as `inputs.commands` is
+    /// ([`read_commands`]).
+    pub fn read_commands(&mut self, commands: &[Command]) -> Result<()> {
+        options::check_commands(commands)?;
+        self.commands = commands.to_vec();
         Ok(())
     }
 
@@ -292,8 +276,10 @@ impl<'c> Results<'c> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut results = Results::new(cx);
     for stage in &pipeline.0 {
@@ -302,10 +288,8 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(results.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

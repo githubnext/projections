@@ -125,7 +125,7 @@ fn main() -> std::process::ExitCode {
         database.secret = Rc::new(|name| sensitive_name(name) || name.ends_with("_dsn"));
         Ok(())
     });
-    projections_extractor_terraform_configuration::main(defaults().before(STAGE_CONFIGURATION, [dsn]))
+    projections_extractor_terraform_configuration::main(|options| defaults(options).before(STAGE_CONFIGURATION, [dsn]))
 }
 ```
 

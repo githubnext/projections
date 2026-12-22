@@ -26,6 +26,9 @@ the rule is automatic and needs no manual allowlist:
   the VS Code extension (whose `.vsix` is named
   `projections-vscode-<version>-<target>.vsix` and bundles the matching CLI),
   and the GitHub Action's scripts.
+- The `[project] version` of the Python extractor SDK, `githubnext-projections`
+  (`packages/cli/python/pyproject.toml`): each `pyproject.toml` in `packages/`
+  that `.sdks/` names as an SDK's manifest.
 - Every internal dependency between those packages. Workspaces pin each other to
   the exact release version (`"@githubnext/projections-schemas": "0.1.0"`), as
   do versioned Cargo path dependencies.

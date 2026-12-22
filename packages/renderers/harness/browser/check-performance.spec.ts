@@ -1,6 +1,6 @@
 import {rmSync} from 'node:fs'
 import {dirname} from 'node:path'
-import {expect, test, type Page} from '@playwright/test'
+import {devices, expect, test, type Page} from '@playwright/test'
 import {selectedChecks} from '@githubnext/projections-renderer-testing'
 import {
   checkScenario,
@@ -93,6 +93,38 @@ const unsettledScopeJumps: Record<string, string> = {
 const movingShapeOnly = (result: {id: string; details: readonly string[]}) =>
   result.id === 'link-shape' && result.details.every(detail => detail.startsWith('Switching '))
 
+/**
+ * That a document's run ran every check and found exactly its known issues (`knownIssues`), its machine-dependent
+ * findings waived. With `conclusive`, no check may be inconclusive either: a check whose frame never answered did less
+ * than it should have.
+ */
+function expectKnownFindings(key: string, found: readonly CheckResult[], {conclusive = false} = {}): void {
+  expect(
+    found.map(result => result.id),
+    `${key}: every check ran`,
+  ).toEqual(selectedChecks({}))
+  const known = knownIssues[key] ?? {}
+  expect(
+    found
+      .filter(result => result.status === 'fail' && !known[result.id])
+      // Waived when read, never required, and only for its jumps: a switch that never lands still fails.
+      .filter(result => !(result.id === 'scope-switch' && key in unsettledScopeJumps && result.details.every(scopeJumpDetail)))
+      .filter(result => !movingShapeOnly(result))
+      .map(result => `${result.title}: ${result.details[0] ?? ''}`),
+    `${key}: the checks find only the known issues`,
+  ).toEqual([])
+  expect(
+    Object.keys(known).filter(id => !found.some(result => result.id === id && result.status === 'fail')),
+    `${key}: known issues that no longer fail; remove them`,
+  ).toEqual([])
+  if (conclusive) {
+    expect(
+      found.filter(result => result.status === 'inconclusive').map(result => `${result.title}: ${result.details[0] ?? ''}`),
+      `${key}: every check concluded`,
+    ).toEqual([])
+  }
+}
+
 let inspector: FixturesInspector | undefined
 let scenarios: string | undefined
 /** On CI, this runner's speed against a typical one, which scales CI's budgets. */
@@ -155,26 +187,61 @@ for (const budget of budgets) {
     info.annotations.push({type: 'timing', description: timing})
     // In the output of every run, before anything is asserted, so CI's logs record how long each took, passing or not.
     console.log(timing)
-    for (const [key, found] of large.results) {
-      expect(
-        found.map(result => result.id),
-        `${key}: every check ran`,
-      ).toEqual(selectedChecks({}))
-      const known = knownIssues[key] ?? {}
-      expect(
-        found
-          .filter(result => result.status === 'fail' && !known[result.id])
-          // Waived when read, never required, and only for its jumps: a switch that never lands still fails.
-          .filter(result => !(result.id === 'scope-switch' && key in unsettledScopeJumps && result.details.every(scopeJumpDetail)))
-          .filter(result => !movingShapeOnly(result))
-          .map(result => `${result.title}: ${result.details[0] ?? ''}`),
-        `${key}: the checks find only the known issues`,
-      ).toEqual([])
-      expect(
-        Object.keys(known).filter(id => !found.some(result => result.id === id && result.status === 'fail')),
-        `${key}: known issues that no longer fail; remove them`,
-      ).toEqual([])
-    }
+    for (const [key, found] of large.results) expectKnownFindings(key, found)
     expect(large.elapsed, `The checks took ${timing}`).toBeLessThan(limit)
   })
 }
+
+/**
+ * What the page keeps of a check run, after each document, below which a late worker still starts. Checking several
+ * large graphs in one page once kept a compiled copy of its renderer for each of the run's hundreds of frames, as each
+ * had an address of its own (a fresh channel in its fragment), until V8 next reduced its memory: about 230 MB after the
+ * large architecture and 290 MB after its one-revision document, measured so, and up to 490 MB of code and bytecode
+ * between collections. A worker started then, a fresh graph layout's, couldn't compile and took the page down
+ * (githubnext/projections#1474). The stage now gives its frames one channel, and the page keeps about 25 MB.
+ */
+const retainedLimitMb = 100
+const mib = 1024 * 1024
+
+// `gc()`: an ordinary full collection, which keeps what the page's own collections keep. The DevTools protocol's
+// collections reduce memory, emptying V8's caches as well, so they would hide what the page holds between them.
+const exposedGc = {args: ['--js-flags=--expose-gc']}
+
+test(`graph: several large graphs checked in one page keep under ${retainedLimitMb} MB after each`, async ({playwright}, info) => {
+  test.setTimeout(process.env.CI ? 900_000 : 400_000)
+  if (!inspector) throw new Error('The large scenarios are not served')
+  const browser = await playwright.chromium.launch(exposedGc)
+  try {
+    const page = await browser.newPage({...devices['Desktop Chrome']})
+    const session = await page.context().newCDPSession(page)
+    const retainedMb = async () => {
+      await page.evaluate(() => {
+        if (!globalThis.gc) throw new Error('gc() is not exposed: launch with --js-flags=--expose-gc')
+        globalThis.gc()
+      })
+      const {usedSize} = await session.send('Runtime.getHeapUsage')
+      return usedSize / mib
+    }
+    // As the issue found it: the architectures and the dependency comparison laid out once each, then a dependency
+    // graph laid out afresh in every frame, with a worker of its own for each layout.
+    const documents = [
+      {key: 'large/architecture'},
+      {key: 'large/architecture-now'},
+      {key: 'large/dependencies'},
+      {key: 'large/dependencies-now', shareLayouts: false},
+    ]
+    const kept: [string, number][] = []
+    for (const {key, shareLayouts} of documents) {
+      // A check that failed to load or measure did less than it should have, and would keep less: only the known
+      // issues may fail, and every check must conclude.
+      expectKnownFindings(key, await checkScenario(page, inspector, key, shareLayouts === false ? {shareLayouts} : {}), {conclusive: true})
+      kept.push([key, await retainedMb()])
+    }
+    const description = kept.map(([key, mb]) => `${key} ${mb.toFixed(0)} MB`).join(', ')
+    info.annotations.push({type: 'memory', description})
+    console.log(`Kept after each document: ${description}`)
+    for (const [key, mb] of kept) expect(mb, `${key}: what the page keeps after its checks`).toBeLessThan(retainedLimitMb)
+  } finally {
+    await browser.close()
+  }
+})

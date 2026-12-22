@@ -51,8 +51,11 @@ boundary:
   set, the renderer runs in an opaque origin with no access to the host's DOM,
   storage, or cookies.
 - Each frame receives a fresh 192-bit channel nonce in its URL fragment along
-  with the host origin and color mode. Incoming messages are silently dropped
-  unless every check passes:
+  with the host origin and color mode. A host that shows one frame at a time and
+  loads many in turn (a check run) may give them all one secret channel
+  (`channel`), so their documents share an address and the browser keeps the
+  renderer's compiled code once rather than once per frame. Incoming messages
+  are silently dropped unless every check passes:
   - `event.source` matches the frame's window and `event.origin` is `"null"`.
   - The message includes the expected protocol tag and channel.
   - The payload validates strictly—known type, no unknown fields, and all values
@@ -82,10 +85,15 @@ object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; sandbo
 ```
 
 This policy denies all network and origin sources, including `'self'`, so a
-renderer cannot fetch, load, or prefetch anything—not even other files in its
-own bundle. Avoid sending `X-Frame-Options: DENY` or `frame-ancestors 'none'` on
-renderer documents, and give the host page itself `frame-src 'self'` (or the
-origin serving the renderers).
+renderer cannot fetch or load anything—not even other files in its own bundle.
+`rendererResponseHeaders` also sends `X-DNS-Prefetch-Control: off`, which covers
+only documents served with it. Avoid sending `X-Frame-Options: DENY` or
+`frame-ancestors 'none'` on renderer documents, and give the host page itself
+`frame-src 'self'` (or the origin serving the renderers) and no remote origin: a
+frame's navigation of itself is checked against it, so that stops a renderer
+from loading another site. WebRTC and, in WebKit, `preconnect` links still reach
+the network
+([security, Layer 4](security.md#layer-4-renderers-run-in-sandboxed-frames)).
 
 To package bundles at build time, call
 `collectRenderers({packages, outDir, from})` from
@@ -153,7 +161,7 @@ network listener—for the VS Code extension via the `request` method of
 | `GET /api/revisions[?limit=N]` | `{"revisions":[{"ref","commit","title","kind":"working-tree|commit","dirty"?,"date"?}]}` (working tree first) |
 | `POST /api/jobs {projectionId, before, definitionRevision?, rulesProjectionId?}` | One extraction per job (`job.extraction`), with its structural `verification` when the projection (or `rulesProjectionId`) has rules. The Inspector applies one `definitionRevision` to every extraction so their digests match. |
 | `GET /api/comparator?projection=<id>[&ref=<definition revision>]` | `{"default": true}` or `{"rules": "<base64>", "digest": "sha256:<hex>"}` for `loadComparator`; `?rules=<path>` returns any comparator file (`comparator.yaml` or `*.comparator.yaml`) the same way |
-| `GET /api/renderers` | Optional: `{"renderers": [names], "customRendererBase"?: "<prefix>"}`. A custom renderer for projection P is at `<prefix><P>/index.html?ref=<definition revision>`. |
+| `GET /api/renderers` | Optional: `{"renderers": [names], "customRendererBase"?: "<prefix>", "customRendererOrigin"?: "<text>"}`. A custom renderer for projection P is at `<prefix><P>/index.html?ref=<definition revision>`. `customRendererOrigin` says where it comes from, such as the commit it was merged at, and About this projection shows it. |
 | `GET /renderers/<name>/index.html`, `renderer.json`, `index.json` | Built-in bundles from the Inspector's embedded assets, sent with the renderer policy |
 
 The Inspector's embedded assets also ship `engine/` (the engine and default

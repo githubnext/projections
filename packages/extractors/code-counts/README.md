@@ -10,7 +10,7 @@ encode its own conventions on top of it rather than fork it. The built-in is
 this crate's default composition:
 
 ```rust
-projections_extractor_code_counts::extract(cx, projections_extractor_code_counts::defaults())
+projections_extractor_code_counts::extract(cx, projections_extractor_code_counts::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_code_counts::main(defaults().after(STAGE_FILES, [without_third_party()]))
+    projections_extractor_code_counts::main(|options| defaults(options).after(STAGE_FILES, [without_third_party()]))
 }
 ```
 
@@ -33,12 +33,13 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 
 ## The core
 
-- `Options::read(inputs)` reads the definition's inputs (`languages`,
-  `defaultExcludes`, `exclude`, `include` and `tests`, in that order; the first
-  that isn't valid is the error). `selects(path)` says whether a path is
-  counted, `language(path)` gives its language (its extension's in
-  `inputs.languages`, else tokei's) and `is_test(path)` whether it's a test.
-  `DEFAULT_EXCLUDES` and `DEFAULT_TESTS` are the defaults.
+- `options(definition)` (or `Options::read(inputs)`) reads the definition's
+  inputs once into `Options` (`languages`, `defaultExcludes`, `exclude`,
+  `include` and `tests`, in that order; the first that isn't valid is the
+  error). `selects(path)` says whether a path is counted, `language(path)` gives
+  its language (its extension's in `inputs.languages`, else tokei's) and
+  `is_test(path)` whether it's a test. `DEFAULT_EXCLUDES` and `DEFAULT_TESTS`
+  are the defaults.
 - `detect(path)` is the language tokei assigns a path by filename or extension,
   never by opening it, and `language(name, label)` the tokei language a name
   names (`LanguageType` is tokei's, re-exported).
@@ -55,19 +56,23 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 ## Stages
 
 A `Stage` is a named step over the `Statistics` stages share: the extractor's
-context (`cx`), the `options`, the `files` selected (each a `File`: its path,
-language and whether it's a `test`), the files `counted` (each a `Counted`: its
-path, the `language` group it counts toward, whether it's a test, its `lines`
-and `bytes`), each language's `Tally` in `languages`, the files `skipped`, the
-`entities` and more `metadata`. `defaults()` is, in order:
+context (`cx`), the `files` selected (each a `File`: its path, language and
+whether it's a `test`), the files `counted` (each a `Counted`: its path, the
+`language` group it counts toward, whether it's a test, its `lines` and
+`bytes`), each language's `Tally` in `languages`, the files `skipped`, the
+`entities` and more `metadata`. `defaults(options)` is, in order:
 
 | Stage                       | What it does                                                                                                |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `code-statistics/options`   | Reads the definition's inputs.                                                                              |
 | `code-statistics/files`     | Selects the files to count, in UTF-16 order, each with its language and whether it's a test.                |
 | `code-statistics/counts`    | Reads and counts each file, skipping binary, oversize and unreadable ones.                                  |
 | `code-statistics/languages` | Adds each counted file to its language's tally.                                                             |
 | `code-statistics/entities`  | Draws an entity for each language with its counts, its tests' and its data, and up to 25 paths of evidence. |
+
+Each stage has a factory that makes it: `files(options)`, `counts()`,
+`languages()` and `entities()`. `defaults(options)` builds the pipeline from
+them, giving the files stage the `Options`, which `options(definition)` reads
+once from the definition's inputs; no stage reads the inputs while it runs.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -118,11 +123,11 @@ fn generated_code() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_code_counts::main(
-        defaults()
+    projections_extractor_code_counts::main(|options| {
+        defaults(options)
             .after(STAGE_FILES, [without_third_party()])
-            .after(STAGE_LANGUAGES, [generated_code()]),
-    )
+            .after(STAGE_LANGUAGES, [generated_code()])
+    })
 }
 ```
 

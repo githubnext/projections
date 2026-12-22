@@ -10,7 +10,7 @@ can encode its own API conventions on top of it rather than fork it. The
 built-in is this crate's default composition:
 
 ```rust
-projections_extractor_swift_api::extract(cx, projections_extractor_swift_api::defaults())
+projections_extractor_swift_api::extract(cx, projections_extractor_swift_api::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_swift_api::main(defaults().before(STAGE_DECLARATIONS, [underscored()]))
+    projections_extractor_swift_api::main(|options| defaults(options).before(STAGE_DECLARATIONS, [underscored()]))
 }
 ```
 
@@ -57,12 +57,20 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the symbol `graphs`, the `modules` whose declarations are the
 API, the `sources`, and the `entities`, `relationships` and more `metadata`.
-`defaults()` is, in order:
+`defaults(options)` is, in order:
 
 | Stage                           | What it does                                                                                                          |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `swift-public-api/graphs`       | Reads `inputs.symbolGraphPath`'s graphs, or runs `swift package dump-symbol-graph` (with trust); chooses the modules. |
 | `swift-public-api/declarations` | Converts the modules' public symbols into declarations with their contract facts.                                     |
+
+Each stage has a factory that makes it: `graphs_stage(package, graphs, modules)`
+and `declarations()`. `defaults(options)` builds the pipeline from them, giving
+the graphs stage its part of `Options`, the package's directory (`package`),
+where the symbol graphs come from (`graphs`, a `Graphs`: imported, or dumped
+with a Swift executable and scratch directory) and the modules (`modules`),
+which `options(definition)` reads once from the definition's inputs; no stage
+reads the inputs while it runs. The graphs stage checks them as the inputs are.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -88,7 +96,7 @@ fn underscored() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_swift_api::main(defaults().before(STAGE_DECLARATIONS, [underscored()]))
+    projections_extractor_swift_api::main(|options| defaults(options).before(STAGE_DECLARATIONS, [underscored()]))
 }
 ```
 

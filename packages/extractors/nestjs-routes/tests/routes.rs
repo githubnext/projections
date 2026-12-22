@@ -366,7 +366,12 @@ fn inheriting_many_handlers_takes_linear_time() {
     let (sender, receiver) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         // Only reading the controllers, whose stage inherits handlers: building routes and entities isn't measured.
-        let pipeline = defaults().without(STAGE_APPLICATIONS).without(STAGE_ROUTES).without(STAGE_ENTITIES);
+        let pipeline = |options: &_| {
+            defaults(options)
+                .without(STAGE_APPLICATIONS)
+                .without(STAGE_ROUTES)
+                .without(STAGE_ENTITIES)
+        };
         let definition = json!({"id": "routes", "extractor": "nestjs-routes", "inputs": {}});
         let cx = testing::context(&path, definition).with_files(repository_files(&path).unwrap());
         let extraction = testing::extract(&cx, |cx| compose(cx, pipeline)).unwrap();

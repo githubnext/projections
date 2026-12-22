@@ -3,8 +3,8 @@
 use super::{Resource, Resources};
 use crate::payload::{Secrets, remove_path};
 use crate::resource_id::{ResourceId, parse_id};
-use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{array, text};
+use anyhow::{Context as _, Result};
+use projections_extractor_sdk::{Diagnostic, array, fail, text};
 use serde_json::{Map, Value, json};
 
 /// The entity kind of a resource.
@@ -21,7 +21,12 @@ pub fn action(change_type: &str) -> Result<Option<&'static str>> {
         "Deploy" => Some("deploy"),
         "Delete" => Some("delete"),
         "NoChange" | "Ignore" | "Unsupported" => None,
-        other => bail!("Unsupported what-if changeType {other}"),
+        other => {
+            return Err(fail(
+                "The what-if result lists a change type this extractor doesn't read: upgrade Projections, or report it",
+                Some(Diagnostic::new(format!("Unsupported what-if changeType {other}"))),
+            ));
+        }
     })
 }
 
@@ -44,7 +49,12 @@ pub fn listed(result: &Value, secrets: &Secrets, back_references: &[String]) -> 
             after => after.clone(),
         };
         let entity = resource_entity(&id, raw_id, action, change, &payload, secrets, back_references);
-        ensure!(!resources.contains_key(&id.key), "What-if lists {raw_id} twice");
+        if resources.contains_key(&id.key) {
+            return Err(fail(
+                "The what-if result lists one resource twice: save it again from az deployment what-if",
+                Some(Diagnostic::new(format!("What-if lists {raw_id} twice"))),
+            ));
+        }
         resources.insert(id.key.clone(), Resource { id, entity, payload });
     }
     Ok((resources, destroyed))

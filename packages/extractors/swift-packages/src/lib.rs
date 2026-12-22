@@ -4,11 +4,11 @@
 //! ([`statically`]); SwiftPM's own evaluation (`swift package dump-package`, with trust) is opt-in, and dump-package
 //! output generated elsewhere can be imported.
 //!
-//! The built-in is [`defaults`], a composition of named stages over [`Dependencies`]: [`STAGE_PACKAGES`] reads the root
-//! package and every local package it depends on inside the project ([`read`]), [`STAGE_PINS`] reads its
-//! `Package.resolved`, [`STAGE_GRAPH`] draws each package's targets and products, what each target depends on and the
-//! external packages they come from, and [`STAGE_LIMITATIONS`] says which version-specific manifests a static read left
-//! out. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can change the manifests it draws
+//! The built-in is [`defaults`], a composition of named stages over [`Dependencies`], each made by its factory:
+//! [`packages`] ([`STAGE_PACKAGES`]) reads the root package and every local package it depends on inside the project
+//! ([`read`]), [`pins`] ([`STAGE_PINS`]) reads its `Package.resolved`, [`graph`] ([`STAGE_GRAPH`]) draws each package's
+//! targets and products, what each target depends on and the external packages they come from, and
+//! [`limitations_stage`] ([`STAGE_LIMITATIONS`]) says which version-specific manifests a static read left out. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can change the manifests it draws
 //! (leave out its test targets, say); one after it can draw what its conventions mean (which team owns a target, a
 //! layer its directories encode) with IDs of its own. [`main`] runs a composition as an extractor.
 //!
@@ -23,12 +23,13 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_swift_packages::main(defaults().before(STAGE_GRAPH, [shipped]))
+//!     projections_extractor_swift_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
 //! }
 //! ```
 
 mod constants;
 mod graph;
+mod options;
 mod packages;
 mod pipeline;
 
@@ -37,8 +38,9 @@ pub use constants::{
     STAGE_LIMITATIONS, STAGE_PACKAGES, STAGE_PINS, TARGET, VARIANT_EXTENSION, VARIANT_PREFIX,
 };
 pub use graph::{product_id, target_id};
-pub use packages::{Mode, Package, Read, dumped, join, limitations, local_dir, mode, read, statically};
-pub use pipeline::{DependenciesFamily, Pipeline, Stage, defaults};
+pub use options::{Options, mode, options, requires_trust};
+pub use packages::{Mode, Package, Read, dumped, join, limitations, local_dir, read, statically};
+pub use pipeline::{DependenciesFamily, Pipeline, Stage, defaults, graph, limitations_stage, packages, pins};
 pub use projections_extractor_swift_support::Pin;
 pub use projections_extractor_swift_support::manifest::{
     Condition, Dependency, DependencyKind, Manifest, Product, Requirement, Source, Target, TargetDependency,
@@ -46,15 +48,9 @@ pub use projections_extractor_swift_support::manifest::{
 pub use projections_extractor_swift_support::packages::id as external_id;
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, extraction, input, repository_path};
+use projections_extractor_sdk::{Context, extraction};
 use serde_json::{Value, json};
 use std::process::ExitCode;
-
-/// Whether a definition with `inputs` requires `--trust`: only `swift package dump-package` runs anything, as it
-/// compiles and runs the manifest.
-pub fn requires_trust(inputs: &Value) -> bool {
-    inputs.get("manifest").and_then(Value::as_str) == Some("dump-package")
-}
 
 /// What stages share: the revision they read, its packages and pins, and the entities, relationships, unresolved
 /// dependencies and limitations they draw.
@@ -104,12 +100,12 @@ impl<'c> Dependencies<'c> {
         }
     }
 
-    /// The packages stage: the root directory and how to read its manifests ([`mode`]), whether the revision has the
-    /// package, and the packages [`read`] finds.
-    pub fn read_packages(&mut self) -> Result<()> {
-        let definition = self.cx.definition();
-        self.root = repository_path(input(definition, "root", Some("."))?)?;
-        self.mode = mode(definition)?;
+    /// The packages stage: the root directory `root` and how to read its manifests, `mode` ([`Options`], each checked
+    /// and normalized as its input is), whether the revision has the package, and the packages [`read`] finds.
+    pub fn read_packages(&mut self, root: &str, mode: &Mode) -> Result<()> {
+        self.root = options::package_root(root)?;
+        options::check_mode(mode)?;
+        self.mode = mode.clone();
         let declared = match &self.mode {
             Mode::Imported(path) => path.clone(),
             _ => join(&self.root, MANIFEST),
@@ -121,11 +117,12 @@ impl<'c> Dependencies<'c> {
         Ok(())
     }
 
-    /// The pins stage: the versions the root package's `Package.resolved` pins, when the revision has one.
-    pub fn read_pins(&mut self) -> Result<()> {
-        let resolved = join(&self.root, RESOLVED);
+    /// The pins stage: the versions the `Package.resolved` of the root package in `root` ([`Options::root`], checked and
+    /// normalized as `inputs.root` is) pins, when the revision has one.
+    pub fn read_pins(&mut self, root: &str) -> Result<()> {
+        let resolved = join(&options::package_root(root)?, RESOLVED);
         if self.present && self.cx.exists(&resolved)? {
-            self.pins = projections_extractor_swift_support::resolved::read(&self.cx.read_json(&resolved)?)?;
+            self.pins = projections_extractor_swift_support::resolved::read_file(self.cx, &resolved)?;
             self.resolved = Some(resolved);
         }
         Ok(())
@@ -191,8 +188,10 @@ impl<'c> Dependencies<'c> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut dependencies = Dependencies::new(cx);
     for stage in &pipeline.0 {
@@ -201,12 +200,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(dependencies.into_extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]). The built-in is `main(defaults())`.
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

@@ -1,14 +1,16 @@
 # yaml-language-server: $schema=../packages/schemas/internal/sdks.json
-# The Python module the runner provides (docs/contracts/extractors.md#conformance). It publishes no package: the runner
-# puts it on PYTHONPATH.
+# The Python extractor SDK (docs/contracts/extractors.md#conformance), the `projections` module, which the CLI also
+# bundles as a fallback for an extractor whose project installs none (packages/cli/src/python.rs).
 language: python
 title: Python
-root: packages/cli/python/projections
+root: packages/cli/python
 packages: [packages/cli/python/projections]
+published: githubnext-projections
+manifest: packages/cli/python/pyproject.toml
 driver:
   run:
     {
       argv: ['{python}', packages/cli/python/conformance/driver.py],
       env: {PYTHONPATH: packages/cli/python, PYTHONDONTWRITEBYTECODE: '1', PYTHONIOENCODING: utf-8},
     }
-tiers: [core, tokens]
+tiers: [core, paths-and-processes, generated-values, tokens, pipeline]

@@ -1,1 +1,1 @@
-Duplicate Cargo package ID
+The cargo metadata isn't cargo metadata's output as this extractor reads it: export it again with cargo metadata --format-version 1. First: Duplicate Cargo package ID

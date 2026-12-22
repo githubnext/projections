@@ -1,13 +1,14 @@
 //! Stages: the steps that draw the extraction from the facts. [`defaults`] is the `django-schema` built-in; an
 //! extension is the defaults with stages of its own put before or after a named one, or one replaced.
 
+use crate::Options;
 use crate::constants::{
     AUTHORITY, CONTAINS, FOREIGN_KEY, FRAMEWORK, LIMITATIONS, REFERENCES, RELATION, STAGE_CONSTRAINTS, STAGE_METADATA, STAGE_RELATIONS,
     STAGE_TABLES,
 };
 use crate::facts::{Field, Model};
 use crate::schema::{Graph, Schema, column_id, table_id};
-use anyhow::{Result, bail};
+use anyhow::Result;
 use projections_extractor_sdk::pipeline;
 use serde_json::{Map, Value, json};
 
@@ -17,14 +18,31 @@ pub type Stage = pipeline::Stage<pipeline::Plain<Schema>>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<pipeline::Plain<Schema>>;
 
-/// The `django-schema` built-in: its stages, in order.
-pub fn defaults() -> Pipeline {
-    Pipeline::from(vec![
-        Stage::new(STAGE_TABLES, tables),
-        Stage::new(STAGE_CONSTRAINTS, constraints),
-        Stage::new(STAGE_RELATIONS, relations),
-        Stage::new(STAGE_METADATA, metadata),
-    ])
+/// The tables stage ([`STAGE_TABLES`]): each model's table, its columns and their own keys ([`tables`]).
+pub fn tables_stage() -> Stage {
+    Stage::new(STAGE_TABLES, tables)
+}
+
+/// The constraints stage ([`STAGE_CONSTRAINTS`]): the keys, indexes and constraints each model declares
+/// ([`constraints`]).
+pub fn constraints_stage() -> Stage {
+    Stage::new(STAGE_CONSTRAINTS, constraints)
+}
+
+/// The relations stage ([`STAGE_RELATIONS`]): each model's foreign keys and relations ([`relations`]).
+pub fn relations_stage() -> Stage {
+    Stage::new(STAGE_RELATIONS, relations)
+}
+
+/// The metadata stage ([`STAGE_METADATA`]): the extraction's metadata ([`metadata`]).
+pub fn metadata_stage() -> Stage {
+    Stage::new(STAGE_METADATA, metadata)
+}
+
+/// The `django-schema` built-in: its stages, in order. None takes a part of the [`Options`], which say how
+/// [`crate::read`] runs the helper.
+pub fn defaults(_options: &Options) -> Pipeline {
+    Pipeline::from(vec![tables_stage(), constraints_stage(), relations_stage(), metadata_stage()])
 }
 
 /// Draws each model's table, its columns, and each column's own key: its primary key, its unique key, or its index.
@@ -73,9 +91,7 @@ pub fn column(graph: &mut Graph, model: &Model, field: &Field) -> Result<()> {
 /// A failure names the model.
 pub fn constraints(schema: &mut Schema) -> Result<()> {
     for model in &schema.facts.models {
-        if let Err(error) = declared(&mut schema.graph, model) {
-            bail!("{}: {error:#}", model.label);
-        }
+        declared(&mut schema.graph, model)?;
     }
     Ok(())
 }

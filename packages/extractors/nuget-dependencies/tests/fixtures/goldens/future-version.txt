@@ -1,1 +1,1 @@
-Unsupported NuGet assets version 5; expected version 3 or 4
+This extractor doesn't read this version of NuGet's assets file: it reads versions 3 and 4. First: Web/obj/future.assets.json: Unsupported NuGet assets version 5; expected version 3 or 4

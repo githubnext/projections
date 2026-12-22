@@ -1,4 +1,5 @@
 use super::*;
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries};
 use serde_json::json;
 
 fn source(file: &str, text: &str) -> Source {
@@ -10,7 +11,7 @@ fn source(file: &str, text: &str) -> Source {
 
 /// The extraction of `sources` by the built-in: its entities by ID, and its notes.
 fn entities(sources: &[Source]) -> (Map<String, Value>, Vec<String>) {
-    let (extraction, notes) = extract(sources, defaults()).unwrap();
+    let (extraction, notes) = extract(sources, defaults(&Options::default())).unwrap();
     let entities = extraction["entities"]
         .as_array()
         .unwrap()
@@ -207,10 +208,20 @@ fn what_doesnt_fold_is_noted_and_operations_are_skipped() {
 
 #[test]
 fn a_syntax_error_names_its_file_and_line() {
-    let error = extract(&[source("schema.graphql", "type User {\n  id: ID!\n  name String\n}")], defaults())
-        .unwrap_err()
-        .to_string();
-    assert_eq!(error, "schema.graphql: line 3: expected `:`, found `String`");
+    let error = extract(
+        &[source("schema.graphql", "type User {\n  id: ID!\n  name String\n}")],
+        defaults(&Options::default()),
+    )
+    .unwrap_err();
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "A GraphQL file doesn't parse: fix its syntax, or leave it out with inputs.exclude"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("expected `:`, found `String`").at("schema.graphql", Some(3)))
+    );
 }
 
 #[test]
@@ -223,7 +234,11 @@ fn a_schema_is_declared_by_any_type_system_definition() {
 
 #[test]
 fn the_extraction_declares_its_files_and_ecosystem() {
-    let (extraction, _) = extract(&[source("schema.graphqls", "type Query { ok: Boolean }")], defaults()).unwrap();
+    let (extraction, _) = extract(
+        &[source("schema.graphqls", "type Query { ok: Boolean }")],
+        defaults(&Options::default()),
+    )
+    .unwrap();
     assert_eq!(extraction["metadata"]["files"], json!(["schema.graphqls"]));
     assert_eq!(extraction["metadata"]["ecosystem"], "graphql");
     assert_eq!(
@@ -314,7 +329,7 @@ fn a_directive_definition_keeps_its_description_for_stages() {
             "schema.graphql",
             "\"Who may read it.\"\ndirective @auth on FIELD_DEFINITION",
         )],
-        defaults().after(
+        defaults(&Options::default()).after(
             STAGE_DIRECTIVES,
             [Stage::new("check", |api| {
                 let declaration = api.declaration("directive:auth").unwrap();

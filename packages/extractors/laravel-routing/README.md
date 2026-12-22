@@ -10,7 +10,7 @@ encode its own routing conventions on top of it rather than fork it. The
 built-in is this crate's default composition:
 
 ```rust
-projections_extractor_laravel_routing::extract(cx, projections_extractor_laravel_routing::defaults())
+projections_extractor_laravel_routing::extract(cx, projections_extractor_laravel_routing::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_laravel_routing::main(defaults().before(STAGE_READ, [macros()]))
+    projections_extractor_laravel_routing::main(|options| defaults(options).before(STAGE_READ, [macros()]))
 }
 ```
 
@@ -63,52 +63,58 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 ## Stages
 
 A `Stage` is a named step over the `Routing` stages share: the extractor's
-context (`cx`), the team's `macros`, each application's directory (`roots`), the
-`applications` read, the `entities` and more `metadata`. `defaults()` is, in
-order:
+context (`cx`), each application's directory (`roots`), the `applications` read,
+the `entities` and more `metadata`. `defaults(options)` is, in order:
 
 | Stage                         | What it does                                                                                                 |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `laravel-routes/applications` | Finds the applications with route files (`inputs.application`, else each one requiring `laravel/framework`). |
-| `laravel-routes/read`         | Reads each application's registration and route files with `Routing::macros`.                                |
+| `laravel-routes/read`         | Reads each application's registration and route files with the macros it was made with.                      |
 | `laravel-routes/entities`     | Draws each application's routes, middleware and unresolved declarations.                                     |
+
+Each stage has a factory that makes it: `applications(application)`,
+`read(macros)` and `entities_stage()`. `defaults(options)` builds the pipeline
+from them, giving the applications stage its part of `Options`, the
+application's directory (`application`), which `options(definition)` reads once
+from the definition's inputs, and the read stage no macros
+(`Macros::default()`); no stage reads the inputs while it runs. The applications
+stage checks and normalizes the directory as `inputs.application`'s is.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
-fails, naming the stages it has. Define macros before `read`; change the routes
-read after `read`; change or add to entities after `entities`. Items an
-extension adds use an ID prefix of its own, never the built-in's (`route:`,
+fails, naming the stages it has. Make the read stage with your macros; change
+the routes read after `read`; change or add to entities after `entities`. Items
+an extension adds use an ID prefix of its own, never the built-in's (`route:`,
 `middleware:`, `unresolved:`).
 
 ## Extending
 
-A team's `Route::macro`s are macros of its own. This stage teaches the reader
-two: `Route::healthCheck()` is the health route every service has, and
-`Route::tenantResource($name, $controller)` an API resource under the tenant's
-prefix, through its middleware. A second stage leaves out the team's `/_debug`
-tooling routes. Without them both macro calls are unresolved and the debug
-routes are listed:
+A team's `Route::macro`s are macros of its own. These two make the read stage
+that teaches the reader them: `Route::healthCheck()` is the health route every
+service has, and `Route::tenantResource($name, $controller)` an API resource
+under the tenant's prefix, through its middleware. A second stage leaves out the
+team's `/_debug` tooling routes. Without them both macro calls are unresolved
+and the debug routes are listed:
 
 ```rust
-use projections_extractor_laravel_routing::{Macro, STAGE_READ, Stage, defaults};
+use projections_extractor_laravel_routing::{Macro, Macros, STAGE_READ, Stage, defaults, read};
 
-fn macros() -> Stage {
-    Stage::new("macros", |routing| {
-        routing.macros.define(
-            "healthCheck",
-            Macro::new(|_| Ok("Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');".into())),
-        );
-        routing.macros.define(
-            "tenantResource",
-            Macro::new(|call| match (call.argument(0, "name"), call.argument(1, "controller")) {
-                (Some(name), Some(controller)) => Ok(format!(
-                    "Route::prefix('t/{{tenant}}')->middleware('tenant')->apiResource({name}, {controller})->only(['index', 'show']);"
-                )),
-                _ => Err("tenantResource takes a name and a controller".into()),
-            }),
-        );
-        Ok(())
-    })
+fn macros() -> Macros {
+    let mut macros = Macros::default();
+    macros.define(
+        "healthCheck",
+        Macro::new(|_| Ok("Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');".into())),
+    );
+    macros.define(
+        "tenantResource",
+        Macro::new(|call| match (call.argument(0, "name"), call.argument(1, "controller")) {
+            (Some(name), Some(controller)) => Ok(format!(
+                "Route::prefix('t/{{tenant}}')->middleware('tenant')->apiResource({name}, {controller})->only(['index', 'show']);"
+            )),
+            _ => Err("tenantResource takes a name and a controller".into()),
+        }),
+    );
+    macros
 }
 
 fn without_debug() -> Stage {
@@ -121,8 +127,9 @@ fn without_debug() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    let pipeline = defaults().before(STAGE_READ, [macros()]).after(STAGE_READ, [without_debug()]);
-    projections_extractor_laravel_routing::main(pipeline)
+    projections_extractor_laravel_routing::main(|options| {
+        defaults(options).replace(STAGE_READ, read(macros())).after(STAGE_READ, [without_debug()])
+    })
 }
 ```
 

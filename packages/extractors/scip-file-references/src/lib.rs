@@ -3,7 +3,7 @@
 //!
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
 //! `projections-extractor-scip` library, and its extraction is that library's default composition,
-//! `extract(cx, defaults())`, as a custom extractor that composes its own conventions on top runs it. This crate only
+//! `extract(cx, defaults)`, as a custom extractor that composes its own conventions on top runs it. This crate only
 //! describes it.
 
 use anyhow::Result;
@@ -72,5 +72,5 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
 
 /// The default pipeline of the `scip` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
-    extract(cx, defaults())
+    extract(cx, defaults)
 }

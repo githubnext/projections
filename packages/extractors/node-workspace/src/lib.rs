@@ -2,16 +2,21 @@
 //! rather than fork it: a Node workspace's package graph with declared ranges and lockfile resolutions, read the way
 //! npm, pnpm, Yarn and Bun read them.
 //!
-//! The built-in is [`defaults`], a composition of named stages over [`Dependencies`]: [`STAGE_WORKSPACE`] reads the
-//! root manifest, finds the package manager and the workspace's packages, [`STAGE_LOCKFILE`] parses the lockfile, and
-//! [`STAGE_GRAPH`] draws the packages, what each declares and what the lockfile installs. A team's conventions are
+//! The built-in is [`defaults`], a composition of named stages over [`Dependencies`], each made by its factory:
+//! [`workspace`] ([`STAGE_WORKSPACE`]) reads the root manifest in [`Options::root`], finds the package manager (or takes
+//! [`Options::package_manager`]) and the workspace's packages, [`lockfile`] ([`STAGE_LOCKFILE`]) parses the lockfile,
+//! and [`graph`] ([`STAGE_GRAPH`]) draws the packages, what each declares and what the lockfile installs. The
+//! definition's inputs are read once, into [`Options`], and a stage gets its part when it's made. A team's conventions
+//! are
 //! stages of its own after it: [`Dependencies::package`] is the workspace package an entity is drawn from, its
 //! manifest included. [`main`] runs a composition as an extractor.
 
 mod declarations;
+mod failure;
 mod installed;
 mod lockfile;
 mod manager;
+mod options;
 mod patterns;
 mod pipeline;
 mod registries;
@@ -19,12 +24,15 @@ mod source;
 mod workspace;
 
 pub use manager::Manager;
-pub use pipeline::{DependenciesFamily, Pipeline, STAGE_GRAPH, STAGE_LOCKFILE, STAGE_WORKSPACE, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{
+    DependenciesFamily, Pipeline, STAGE_GRAPH, STAGE_LOCKFILE, STAGE_WORKSPACE, Stage, defaults, graph, lockfile, workspace,
+};
 pub use workspace::{Package, Workspace};
 
 use anyhow::{Context as _, Result};
 use lockfile::Lockfile;
-use projections_extractor_sdk::{Context, extraction, input, repository_path, without_bom};
+use projections_extractor_sdk::{Context, extraction, repository_path, without_bom};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
@@ -48,7 +56,7 @@ struct Graph {
 pub struct Dependencies<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The workspace root's directory with a trailing `/`, or empty for the repository root (`inputs.root`), by
+    /// The workspace root's directory with a trailing `/`, or empty for the repository root ([`Options::root`]), by
     /// [`STAGE_WORKSPACE`].
     pub base: String,
     /// Whether the revision lacks the workspace's `package.json` (before it was added): later stages do nothing, and
@@ -96,19 +104,27 @@ impl<'c> Dependencies<'c> {
     fn read_text(&self, name: &str) -> Result<Option<String>> {
         let file = format!("{}{name}", self.base);
         if self.cx.files()?.contains(&file) {
-            Ok(Some(without_bom(&self.cx.read_source(&file)?).to_owned()))
+            let text = self.cx.read_source(&file).map_err(|error| {
+                failure::failing(
+                    "A package manager's file can't be read: save it as UTF-8, at most 32 MiB, or install again to rewrite a lockfile",
+                    Some(&file),
+                    error,
+                )
+            })?;
+            Ok(Some(without_bom(&text).to_owned()))
         } else {
             Ok(None)
         }
     }
 
-    /// [`STAGE_WORKSPACE`]: reads `inputs.root` and the root `package.json`, finds the package manager
-    /// ([`Manager`]) and the lockfile it reads, and reads the workspace's packages as it selects them.
-    pub fn read_workspace(&mut self) -> Result<()> {
+    /// [`STAGE_WORKSPACE`]: reads the root `package.json` in `root` (checked and normalized as `inputs.root` is),
+    /// finds the package manager `package_manager` names, else the one it declares or its lockfile shows ([`Manager`]),
+    /// and the lockfile it reads, and reads the workspace's packages as it selects them.
+    pub fn read_workspace(&mut self, root: &str, package_manager: Option<&str>) -> Result<()> {
         let cx = self.cx;
-        let (files, definition) = (cx.files()?, cx.definition());
-        let requested = input(definition, "root", Some("."))?;
-        let prefix = repository_path(requested)?;
+        let prefix = options::workspace_root(root)?;
+        let package_manager = package_manager.map(options::package_manager).transpose()?;
+        let files = cx.files()?;
         self.base = if prefix.is_empty() { String::new() } else { format!("{prefix}/") };
         let present: BTreeSet<&str> = files.iter().map(String::as_str).collect();
         let root_file = format!("{}package.json", self.base);
@@ -123,9 +139,15 @@ impl<'c> Dependencies<'c> {
             .filter(|name| present.contains(format!("{}{name}", self.base).as_str()))
             .collect();
         let read_text = |name: &str| self.read_text(name);
-        let manager = manager::detect(definition, &root.manifest, &lockfiles, &read_text)?;
+        let manager = manager::detect(package_manager, &root.manifest, &lockfiles, &read_text)?;
         let lockfile_name = manager.lockfile(&lockfiles);
-        let selection = workspace::selection(manager, &root.manifest, &read_text)?;
+        let selection = workspace::selection(manager, &root.manifest, &read_text).map_err(|error| {
+            failure::failing(
+                "The workspace's package patterns can't be read: fix the pattern the first error names",
+                None,
+                error,
+            )
+        })?;
         let workspace = Workspace::read(cx, files, &self.base, manager, &selection, root)?;
         self.lockfiles = lockfiles;
         self.lockfile_name = lockfile_name;
@@ -141,9 +163,35 @@ impl<'c> Dependencies<'c> {
             return Ok(());
         };
         let read_text = |name: &str| self.read_text(name);
-        let registries = registries::Registries::read(manager, &read_text)?;
+        let registries = registries::Registries::read(manager, &read_text).map_err(|error| {
+            failure::failing(
+                "The package manager's configuration doesn't parse: fix the file the first error names",
+                None,
+                error,
+            )
+        })?;
         let text = read_text(name)?.context("lockfile disappeared")?;
-        self.lockfile = Some(Lockfile::parse(manager, name, &text, &registries)?);
+        let path = format!("{}{name}", self.base);
+        if let Some(problem) = Lockfile::unsupported_version(manager, without_bom(&text)) {
+            return Err(projections_extractor_sdk::fail(
+                format!(
+                    "This extractor doesn't read this version of {}'s lockfile: the first error says which it reads",
+                    manager.program()
+                ),
+                Some(projections_extractor_sdk::Diagnostic::new(problem).at(path, None)),
+            ));
+        }
+        let lockfile = Lockfile::parse(manager, name, &text, &registries).map_err(|error| {
+            failure::failing(
+                &format!(
+                    "The lockfile doesn't parse as {0}'s: fix it, or install again with {0} to rewrite it",
+                    manager.program()
+                ),
+                Some(&path),
+                error,
+            )
+        })?;
+        self.lockfile = Some(lockfile);
         Ok(())
     }
 
@@ -157,7 +205,13 @@ impl<'c> Dependencies<'c> {
         let lockfile_path = self.lockfile_name.map(|n| format!("{}{n}", self.base));
         let mut entities = workspace.entities();
         let mut graph = Graph::default();
-        let declarations = declarations::declare(workspace, manager, lockfile, &mut graph.unresolved)?;
+        let declarations = declarations::declare(workspace, manager, lockfile, &mut graph.unresolved).map_err(|error| {
+            failure::failing(
+                "A package.json declares a dependency this extractor can't read: fix the entry the first error names",
+                None,
+                error,
+            )
+        })?;
         let installed: &[lockfile::Installed] = lockfile.map_or(&[], |l| &l.packages);
         let reached = installed::reached(installed, &declarations);
         let installed_ids = installed::identities(installed, &reached, &declarations::installed_targets(&declarations));
@@ -220,8 +274,10 @@ impl<'c> Dependencies<'c> {
     }
 }
 
-/// The extraction `pipeline` build from the revision `cx` examines.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut dependencies = Dependencies::new(cx);
     for stage in &pipeline.0 {
@@ -230,12 +286,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(dependencies.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// Why the lockfile `definition` reads can't be read because of its version
@@ -245,7 +299,7 @@ pub fn main(pipeline: Pipeline) -> ExitCode {
 /// `None` when the lockfile is read, or the workspace fails for another reason
 /// (extracting says why).
 pub fn unsupported_lockfile(definition: &Value, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
-    let requested = definition["inputs"]["root"].as_str().unwrap_or(".");
+    let (requested, package_manager) = options::before_extracting(definition);
     let prefix = repository_path(requested).ok()?;
     let base = if prefix.is_empty() { String::new() } else { format!("{prefix}/") };
     let manifest = projections_extractor_sdk::parse_json(without_bom(&read(&format!("{base}package.json"))?)).ok()?;
@@ -260,7 +314,7 @@ pub fn unsupported_lockfile(definition: &Value, read: &dyn Fn(&str) -> Option<St
             None => read(&format!("{base}{name}")),
         })
     };
-    let manager = manager::detect(definition, &manifest, &lockfiles, &read_text).ok()?;
+    let manager = manager::detect(package_manager.ok()?, &manifest, &lockfiles, &read_text).ok()?;
     let name = manager.lockfile(&lockfiles)?;
     let problem = Lockfile::unsupported_version(manager, without_bom(&texts[name]))?;
     Some(format!("Cannot read {base}{name}: {problem}"))

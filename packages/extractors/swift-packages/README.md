@@ -10,7 +10,7 @@ built-in, public so a team can encode its own package conventions on top of it
 rather than fork it. The built-in is this crate's default composition:
 
 ```rust
-projections_extractor_swift_packages::extract(cx, projections_extractor_swift_packages::defaults())
+projections_extractor_swift_packages::extract(cx, projections_extractor_swift_packages::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_swift_packages::main(defaults().before(STAGE_GRAPH, [shipped()]))
+    projections_extractor_swift_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped()]))
 }
 ```
 
@@ -37,10 +37,11 @@ serde_json = "1"
 
 ## The core
 
-- `mode(definition)` says how the definition's inputs read the manifests: a
-  `Mode` that is `Static` (`Package.swift` without running it), `DumpPackage`
-  (SwiftPM's own evaluation, with trust) or `Imported` (dump-package output the
-  revision holds). `requires_trust(inputs)` is the built-in's trust rule.
+- `mode(definition)` says how the definition's inputs read the manifests (part
+  of `options(definition)`): a `Mode` that is `Static` (`Package.swift` without
+  running it), `DumpPackage` (SwiftPM's own evaluation, with trust) or
+  `Imported` (dump-package output the revision holds). `requires_trust(inputs)`
+  is the built-in's trust rule.
 - `read(cx, root, mode)` reads the package in `root` and, breadth first, every
   local package it depends on inside the project: a `Package` each, with its
   directory (`dir`), its directory relative to the root package's (`place`), its
@@ -61,7 +62,7 @@ context (`cx`), the `root` directory and its `mode`, whether the revision has
 the package (`present`), the `packages`, the `resolved` file and its `pins`, and
 the `entities`, `relationships`, `unresolved` dependencies and `limitations` it
 draws. `add_entity`, `link` and `entity` add and change items as the built-in
-draws them. `defaults()` is, in order:
+draws them. `defaults(options)` is, in order:
 
 | Stage                                    | What it does                                                                                                     |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -69,6 +70,14 @@ draws them. `defaults()` is, in order:
 | `swift-package-dependencies/pins`        | Reads the versions the root package's `Package.resolved` pins, when the revision has one.                        |
 | `swift-package-dependencies/graph`       | Draws each package's targets and products, what each target depends on and the external packages they come from. |
 | `swift-package-dependencies/limitations` | Names the version-specific manifests a static read left out.                                                     |
+
+Each stage has a factory that makes it: `packages(root, mode)`, `pins(root)`,
+`graph()` and `limitations_stage()`. `defaults(options)` builds the pipeline
+from them, giving the packages stage its part of `Options`, the root package's
+directory (`root`) and how to read the manifests (`mode`), and the pins stage
+the root, which `options(definition)` reads once from the definition's inputs;
+no stage reads the inputs while it runs. Each checks and normalizes the root as
+`inputs.root` is.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -118,7 +127,7 @@ fn layers() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_swift_packages::main(defaults().before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [layers()]))
+    projections_extractor_swift_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [layers()]))
 }
 ```
 

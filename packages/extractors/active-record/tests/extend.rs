@@ -2,7 +2,9 @@
 //! of the built-in's default composition, through the public library alone, without changing the built-in. Its stages
 //! are the examples the README's "Extending" section shows.
 
-use projections_extractor_active_record::{Declaration, ForeignKey, Pipeline, STAGE_SCHEMAS, Stage, defaults, extract};
+use projections_extractor_active_record::{
+    Declaration, Dsl, ForeignKey, Options, Pipeline, STAGE_SCHEMAS, Stage, defaults, extract, schemas,
+};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -33,25 +35,24 @@ end
 
 /// TimescaleDB's statement: `create_hypertable "table", time_column: "column"` makes the table a hypertable, kept in
 /// the table's data.
-fn timescale() -> Stage {
-    Stage::new("timescale", |database| {
-        database.dsl.define(
-            "create_hypertable",
-            Declaration::new(|schema, statement| {
-                let call = statement.call;
-                let name = call.positional().next().and_then(|name| name.name()).map(str::to_owned);
-                let column = call.option("time_column").and_then(|column| column.name()).map(str::to_owned);
-                match (name.and_then(|name| schema.table_mut(&name)), column) {
-                    (Some(table), Some(column)) => {
-                        table.data.insert("hypertable".into(), json!({"timeColumn": column}));
-                    }
-                    _ => schema.skip(statement.expr.line, &statement.expr.text),
+fn timescale() -> Dsl {
+    let mut dsl = Dsl::active_record();
+    dsl.define(
+        "create_hypertable",
+        Declaration::new(|schema, statement| {
+            let call = statement.call;
+            let name = call.positional().next().and_then(|name| name.name()).map(str::to_owned);
+            let column = call.option("time_column").and_then(|column| column.name()).map(str::to_owned);
+            match (name.and_then(|name| schema.table_mut(&name)), column) {
+                (Some(table), Some(column)) => {
+                    table.data.insert("hypertable".into(), json!({"timeColumn": column}));
                 }
-                Ok(())
-            }),
-        );
-        Ok(())
-    })
+                _ => schema.skip(statement.expr.line, &statement.expr.text),
+            }
+            Ok(())
+        }),
+    );
+    dsl
 }
 
 /// The team's convention: `created_by_id` refers to the user who created the row, without a database constraint.
@@ -85,9 +86,11 @@ fn authors() -> Stage {
     })
 }
 
-/// The conventions on top of the built-in.
+/// The conventions on top of the built-in: its schemas stage made with TimescaleDB's statement, and a stage after it.
 fn compose() -> Pipeline {
-    defaults().before(STAGE_SCHEMAS, [timescale()]).after(STAGE_SCHEMAS, [authors()])
+    defaults(&Options::default())
+        .replace(STAGE_SCHEMAS, schemas(timescale()))
+        .after(STAGE_SCHEMAS, [authors()])
 }
 
 /// The extraction `pipeline` make of an application whose schema is `SCHEMA`.
@@ -97,7 +100,7 @@ fn extraction(pipeline: Pipeline) -> Value {
     fs::write(root.path().join("db/schema.rb"), SCHEMA).unwrap();
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, |_| pipeline)).unwrap()
 }
 
 /// The entities by ID.
@@ -112,7 +115,7 @@ fn entities(extraction: &Value) -> Map<String, Value> {
 
 #[test]
 fn a_teams_schema_conventions_compose_on_the_default() {
-    let built_in = extraction(defaults());
+    let built_in = extraction(defaults(&Options::default()));
     let extended = extraction(compose());
 
     // The built-in can't know TimescaleDB's statement: it skips it.
@@ -150,7 +153,9 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, defaults().after("tables", [authors()])).unwrap_err().to_string();
+    let error = extract(&cx, |_| defaults(&Options::default()).after("tables", [authors()]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage after `tables`") && error.contains("rails-schema/files, rails-schema/schemas, rails-schema/entities"),
         "{error}"
@@ -162,15 +167,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(
-        &cx,
-        defaults()
+    let error = extract(&cx, |options| {
+        defaults(options)
             .before(
                 "rails-schema/files",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("tables", [authors()]),
-    )
+            .after("tables", [authors()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage after `tables`, which it doesn't have"), "{error}");
@@ -179,7 +183,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
@@ -188,7 +192,7 @@ fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, composition()).unwrap_err().to_string();
+    let error = extract(&cx, |_| composition()).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
@@ -202,8 +206,11 @@ fn a_missing_stage_fails_before_a_snapshot_is_read() {
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {"snapshot": "snapshot.json"}});
     let cx = || testing::context(root.path(), definition.clone()).with_files(repository_files(root.path()).unwrap());
     // The snapshot isn't JSON, so reading it fails, but the composition's failure comes first.
-    let read = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
+    let read = format!("{:#}", extract(&cx(), defaults).unwrap_err());
     assert!(!read.contains("which it doesn't have"), "{read}");
-    let error = format!("{:#}", extract(&cx(), defaults().after("tables", [authors()])).unwrap_err());
+    let error = format!(
+        "{:#}",
+        extract(&cx(), |options| defaults(options).after("tables", [authors()])).unwrap_err()
+    );
     assert!(error.contains("a stage after `tables`, which it doesn't have"), "{error}");
 }

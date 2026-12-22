@@ -1,1 +1,1 @@
-Invalid Prisma schema at cases/compound.prisma:1: datasource db is already defined at cases/composite.prisma:1; each is probably its own schema: name the one to read with inputs.schema
+Several Prisma schemas are read as one, each with its own datasource: name the one to read with inputs.schema. First: cases/compound.prisma:1: datasource db is already defined at cases/composite.prisma:1

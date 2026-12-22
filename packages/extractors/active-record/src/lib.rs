@@ -9,44 +9,46 @@
 //! with sqlparser into the same declarations. Reading either statically needs no Ruby, Bundler, gems or database, so
 //! any revision can be extracted, however old its dependencies.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] finds the schema
-//! files and the inflections, [`STAGE_SCHEMAS`] reads them with [`Database::dsl`], and [`STAGE_ENTITIES`] draws them. A
-//! team's conventions are stages of its own: a gem's or its own schema statements are declarations it defines before
-//! [`STAGE_SCHEMAS`]; the foreign keys its naming implies are keys it adds after it. [`main`] runs a composition as an
-//! extractor.
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory: [`files`]
+//! ([`STAGE_FILES`]) finds the schema files and the inflections ([`Options`]), [`schemas`] ([`STAGE_SCHEMAS`]) reads
+//! them with the schema [`Dsl`], and [`entities`] ([`STAGE_ENTITIES`]) draws them. A team's conventions are its own:
+//! a gem's or its own schema statements are declarations of the DSL the schemas stage is made with, in place of the
+//! built-in's ([`STAGE_SCHEMAS`]); the foreign keys its naming implies are keys a stage of its own adds after it.
+//! [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_active_record::{Declaration, STAGE_SCHEMAS, Stage, defaults};
+//! use projections_extractor_active_record::{Declaration, Dsl, STAGE_SCHEMAS, defaults, schemas};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // TimescaleDB's `create_hypertable "metrics", time_column: "recorded_at"`, kept as the table's data.
-//!     let timescale = Stage::new("timescale", |database| {
-//!         database.dsl.define(
-//!             "create_hypertable",
-//!             Declaration::new(|schema, statement| {
-//!                 let table = statement.call.positional().next().and_then(|name| name.name()).map(str::to_owned);
-//!                 match table.and_then(|name| schema.table_mut(&name)) {
-//!                     Some(table) => {
-//!                         table.data.insert("hypertable".into(), true.into());
-//!                     }
-//!                     None => schema.skip(statement.expr.line, &statement.expr.text),
+//!     let mut dsl = Dsl::active_record();
+//!     dsl.define(
+//!         "create_hypertable",
+//!         Declaration::new(|schema, statement| {
+//!             let table = statement.call.positional().next().and_then(|name| name.name()).map(str::to_owned);
+//!             match table.and_then(|name| schema.table_mut(&name)) {
+//!                 Some(table) => {
+//!                     table.data.insert("hypertable".into(), true.into());
 //!                 }
-//!                 Ok(())
-//!             }),
-//!         );
-//!         Ok(())
-//!     });
-//!     projections_extractor_active_record::main(defaults().before(STAGE_SCHEMAS, [timescale]))
+//!                 None => schema.skip(statement.expr.line, &statement.expr.text),
+//!             }
+//!             Ok(())
+//!         }),
+//!     );
+//!     projections_extractor_active_record::main(|options| defaults(options).replace(STAGE_SCHEMAS, schemas(dsl)))
 //! }
 //! ```
 
 mod build;
+mod failure;
+mod options;
 mod pipeline;
 mod read;
 mod sql;
 
 pub use build::{Source, extraction, shown_type};
-pub use pipeline::{Databases, Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_SCHEMAS, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{Databases, Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_SCHEMAS, Stage, defaults, entities, files, schemas};
 pub use projections_extractor_ruby_support::inflect::Inflections;
 pub use projections_extractor_ruby_support::{Arg, Block, Call, Expr, Kind, Stmt, parse};
 pub use read::{
@@ -54,8 +56,8 @@ pub use read::{
     create_enum, create_table, create_view, enable_extension, foreign_key, read,
 };
 
-use anyhow::{Result, bail, ensure};
-use projections_extractor_sdk::{Context, database_extraction, pre_exported_schema, strings};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, database_extraction, fail, pre_exported_schema};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -161,7 +163,13 @@ fn kept(cx: &Context, files: &[String], found: Vec<&String>) -> Result<Vec<Strin
         }
         let application = format!("{root}config/application.rb");
         let sql = match files.contains(&application) {
-            true => sql_format(&cx.read_source(&application)?).unwrap_or(false),
+            true => {
+                let summary = "An application's config/application.rb can't be read: save it as UTF-8, at most 32 MiB, or name the schema files to read with inputs.schemas";
+                let source = cx
+                    .read_source(&application)
+                    .map_err(|error| failure::failing(summary, Some(&application), error))?;
+                sql_format(&source).unwrap_or(false)
+            }
             false => false,
         };
         if is_sql(file) == sql {
@@ -175,12 +183,14 @@ fn ignored(path: &str) -> bool {
     path.split('/').rev().skip(1).any(|segment| IGNORED.contains(&segment))
 }
 
-/// The schema files to read: those selected, or the one application's own.
-pub fn schema_files(cx: &Context, files: &[String], definition: &Value) -> Result<Vec<String>> {
-    let selected = definition["inputs"].get("schemas").or_else(|| definition["inputs"].get("schema"));
+/// The schema files to read: those `selected` names ([`Options::schemas`], checked as `inputs.schemas` is), or the one
+/// application's own.
+pub fn schema_files(cx: &Context, files: &[String], selected: Option<&[String]>) -> Result<Vec<String>> {
     let selected = match selected {
-        Some(Value::String(s)) => vec![s.clone()],
-        Some(v) => strings(v, "Rails schemas")?,
+        Some(selected) => {
+            options::check_schemas(selected)?;
+            selected.to_vec()
+        }
         None => {
             let found: Vec<&String> = files.iter().filter(|f| !ignored(f) && schema_file(f).is_some()).collect();
             // A revision without any (before the application was added) has no tables.
@@ -200,15 +210,14 @@ pub fn schema_files(cx: &Context, files: &[String], definition: &Value) -> Resul
                         }
                     })
                     .collect();
-                bail!(
-                    "The repository has more than one Rails application ({}); select one with inputs.schema",
-                    roots.join(", ")
-                );
+                return Err(fail(
+                    "The repository has more than one Rails application: select one's schema with inputs.schema",
+                    Some(Diagnostic::new(format!("The applications' schemas are {}", roots.join(", ")))),
+                ));
             }
             return kept(cx, files, found);
         }
     };
-    ensure!(!selected.is_empty(), "inputs.schemas must name at least one schema file");
     let mut present = Vec::new();
     for file in selected {
         // A revision before the schema existed has no tables.
@@ -219,11 +228,15 @@ pub fn schema_files(cx: &Context, files: &[String], definition: &Value) -> Resul
     Ok(present)
 }
 
-/// The inflections a schema file's application declares, if its initializer exists.
-pub fn inflections(cx: &Context, files: &[String], schemas: &[String], definition: &Value) -> Result<(Inflections, Option<String>)> {
+/// The inflections a schema file's application declares, if its initializer exists: the one `named` names
+/// ([`Options::inflections`], checked as `inputs.inflections` is), else the first schema's application's own.
+pub fn inflections(cx: &Context, files: &[String], schemas: &[String], named: Option<&str>) -> Result<(Inflections, Option<String>)> {
     let mut inflections = Inflections::default();
-    let path = match definition["inputs"].get("inflections") {
-        Some(path) => Some(projections_extractor_sdk::text(path, "inputs.inflections")?.to_owned()),
+    let path = match named {
+        Some(path) => {
+            options::check_inflections(path)?;
+            Some(path.to_owned())
+        }
         None => schemas
             .first()
             .and_then(|s| schema_file(s))
@@ -233,15 +246,39 @@ pub fn inflections(cx: &Context, files: &[String], schemas: &[String], definitio
     let Some(path) = path.filter(|p| cx.input_exists(p).unwrap_or(false)) else {
         return Ok((inflections, None));
     };
-    inflections.read(&parse(&cx.read_source(&path)?, &path)?);
+    let source = cx.read_source(&path).map_err(|error| {
+        failure::failing(
+            "The inflections initializer can't be read: save it as UTF-8, at most 32 MiB, or name another with inputs.inflections",
+            Some(&path),
+            error,
+        )
+    })?;
+    let statements = parse(&source, &path).map_err(|error| {
+        failure::unparsed(
+            "The inflections initializer doesn't parse as Ruby: fix it, or report it if Ruby runs it",
+            &path,
+            error,
+        )
+    })?;
+    inflections.read(&statements);
     Ok((inflections, Some(path)))
 }
 
 /// Reads a schema file's `source`, by its `path`'s format: SQL with sqlparser, Ruby with `dsl`.
 pub fn read_schema(path: &str, source: &str, inflections: &Inflections, dsl: &Dsl) -> Result<Schema> {
     match is_sql(path) {
-        true => sql::read(source, path),
-        false => read::read(&parse(source, path)?, path, inflections, dsl),
+        true => sql::read(source, path).map_err(|error| {
+            failure::unparsed(
+                "A structure.sql doesn't parse as SQL: fix it, or dump the schema again",
+                path,
+                error,
+            )
+        }),
+        false => {
+            let statements = parse(source, path)
+                .map_err(|error| failure::unparsed("A schema file doesn't parse as Ruby: fix it, or dump the schema again", path, error))?;
+            read::read(&statements, path, inflections, dsl)
+        }
     }
 }
 
@@ -255,8 +292,6 @@ pub struct Database<'c> {
     /// The application's inflections, and the initializer they were read from, by [`STAGE_FILES`].
     pub inflections: Inflections,
     pub inflections_path: Option<String>,
-    /// The schema DSL `db/schema.rb` files are read with: Active Record's, unless a stage changes it.
-    pub dsl: Dsl,
     /// Each schema file's declarations, in the order of [`Database::sources`], by [`STAGE_SCHEMAS`].
     pub schemas: Vec<Schema>,
     /// The extraction's entities and relationships, by [`STAGE_ENTITIES`].
@@ -275,7 +310,6 @@ impl<'c> Database<'c> {
             sources: vec![],
             inflections: Inflections::default(),
             inflections_path: None,
-            dsl: Dsl::active_record(),
             schemas: vec![],
             entities: vec![],
             relationships: vec![],
@@ -283,27 +317,42 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The files stage: the schema files `inputs.schema` or `inputs.schemas` names, or the one application's own, and
-    /// the inflections its initializer (or `inputs.inflections`) declares.
-    pub fn read_files(&mut self) -> Result<()> {
-        let (cx, files, definition) = (self.cx, self.cx.files()?, self.cx.definition());
-        let paths = schema_files(cx, files, definition)?;
-        let (inflections, path) = inflections(cx, files, &paths, definition)?;
+    /// The files stage: the schema files `schemas` names, or the one application's own, and the inflections its
+    /// initializer (or the one `inflections` names) declares ([`Options`], each checked as its input is).
+    pub fn read_files(&mut self, schemas: Option<&[String]>, inflections: Option<&str>) -> Result<()> {
+        if let Some(schemas) = schemas {
+            options::check_schemas(schemas)?;
+        }
+        if let Some(inflections) = inflections {
+            options::check_inflections(inflections)?;
+        }
+        let (cx, files) = (self.cx, self.cx.files()?);
+        let paths = schema_files(cx, files, schemas)?;
+        let (inflections, path) = crate::inflections(cx, files, &paths, inflections)?;
         for rule in &inflections.unread {
             cx.diagnose(&format!("Inflection rule not read: {rule}"));
         }
         (self.inflections, self.inflections_path) = (inflections, path);
         self.sources = paths
             .into_iter()
-            .map(|file| Ok((file.clone(), cx.read_source(&file)?)))
+            .map(|file| {
+                let source = cx.read_source(&file).map_err(|error| {
+                    failure::failing(
+                        "A schema file can't be read: save it as UTF-8, at most 32 MiB, or dump the schema again",
+                        Some(&file),
+                        error,
+                    )
+                })?;
+                Ok((file, source))
+            })
             .collect::<Result<Vec<_>>>()?;
         Ok(())
     }
 
-    /// The schemas stage: each schema file's declarations, `db/schema.rb`'s read with [`Database::dsl`].
-    pub fn read_schemas(&mut self) -> Result<()> {
+    /// The schemas stage: each schema file's declarations, `db/schema.rb`'s read with `dsl`.
+    pub fn read_schemas(&mut self, dsl: &Dsl) -> Result<()> {
         for (path, source) in &self.sources {
-            self.schemas.push(read_schema(path, source, &self.inflections, &self.dsl)?);
+            self.schemas.push(read_schema(path, source, &self.inflections, dsl)?);
         }
         Ok(())
     }
@@ -422,13 +471,21 @@ pub fn extract_sources(files: &[(String, String)], inflections: &Inflections) ->
     Ok(assemble(files, &schemas, entities, relationships, Map::new()))
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`]. With
-/// `inputs.snapshot`, it is the pre-exported schema, read without parsing.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`]. With a snapshot ([`Options::snapshot`]), it is the pre-exported schema, read
+/// without parsing.
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let options = options(cx.definition())?;
+    let pipeline = compose(&options);
     pipeline.check()?;
-    let definition = cx.definition();
-    if definition["inputs"].get("snapshot").is_some() {
-        return pre_exported_schema(cx, definition);
+    if options.snapshot.is_some() {
+        return pre_exported_schema(cx, cx.definition()).map_err(|error| {
+            failure::failing(
+                "The snapshot inputs.snapshot names isn't a database extraction: export it again",
+                None,
+                error,
+            )
+        });
     }
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -437,10 +494,8 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     database.extraction()
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

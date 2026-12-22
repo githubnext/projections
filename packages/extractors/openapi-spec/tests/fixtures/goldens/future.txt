@@ -1,1 +1,1 @@
-future.yaml declares version 4.0.0; openapi-spec reads OpenAPI 3.x and Swagger 2.0
+The document's specification version isn't one this extractor reads: it reads OpenAPI 3.x and Swagger 2.0. First: future.yaml: Declares version 4.0.0; openapi-spec reads OpenAPI 3.x and Swagger 2.0

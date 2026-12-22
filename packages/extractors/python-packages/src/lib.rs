@@ -2,10 +2,11 @@
 //! rather than fork it: Python projects and the packages their lockfile resolves (`uv.lock`, `poetry.lock`, `pdm.lock`
 //! or pinned requirements files), read from the revision's files without Python and without installing anything.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_PROJECTS`] reads
-//! `pyproject.toml` (a uv workspace's members too) and chooses the [`Manager`], [`STAGE_LOCKFILE`] reads its lockfile
-//! (or requirements files) and applies what it records the projects declaring, and [`STAGE_GRAPH`] draws the projects,
-//! the packages and what depends on what. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory:
+//! [`projects_stage`] ([`STAGE_PROJECTS`]) reads `pyproject.toml` (a uv workspace's members too) and chooses the [`Manager`]
+//! ([`Options`]), [`lockfile()`] ([`STAGE_LOCKFILE`]) reads its lockfile (or requirements files) and applies what it
+//! records the projects declaring, and [`graph_stage`] ([`STAGE_GRAPH`]) draws the projects, the packages and what
+//! depends on what. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can
 //! change what was read; one after it can annotate what was drawn, with [`Database::project`] and [`Database::locked`]
 //! saying which project or locked package each entity is drawn from. [`main`] runs a composition as an extractor.
 //!
@@ -34,13 +35,15 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_python_packages::main(defaults().after(STAGE_GRAPH, [internal]))
+//!     projections_extractor_python_packages::main(|options| defaults(options).after(STAGE_GRAPH, [internal]))
 //! }
 //! ```
 
+mod failure;
 mod graph;
 mod lockfile;
 mod model;
+mod options;
 mod pipeline;
 mod pyproject;
 mod requirement;
@@ -51,13 +54,16 @@ pub use lockfile::{
     pdm::parse as parse_pdm, poetry::parse as parse_poetry, requirements::parse as parse_requirements, toml, uv::parse as parse_uv,
 };
 pub use model::{DEPENDENCIES, DEV, Declaration, Dependency, Locked, Lockfile, OPTIONAL};
-pub use pipeline::{Databases, Pipeline, STAGE_GRAPH, STAGE_LOCKFILE, STAGE_PROJECTS, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{
+    Databases, Pipeline, STAGE_GRAPH, STAGE_LOCKFILE, STAGE_PROJECTS, Stage, defaults, graph_stage, lockfile, projects_stage,
+};
 pub use pyproject::{Manifest, poetry_dependency};
 pub use requirement::{Requirement, marker_extra, normalize, parse as parse_requirement};
 pub use version::{compare_versions, compatible_line};
 
-use anyhow::{Result, bail};
-use projections_extractor_sdk::{Context, extraction, glob, input, repository_path, strings};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, extraction, fail, glob, repository_path};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
@@ -120,22 +126,30 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The revision's file `path`, when it has it.
-    fn read(&self, path: &str) -> Result<Option<String>> {
+    /// The revision's file `path`, when it has it, failing with `summary` when it can't be read.
+    fn read(&self, path: &str, summary: &str) -> Result<Option<String>> {
         // The revision's files are in byte order.
         if self.cx.files()?.binary_search_by(|file| file.as_str().cmp(path)).is_ok() {
-            Ok(Some(self.cx.read_source(path)?))
+            Ok(Some(
+                self.cx
+                    .read_source(path)
+                    .map_err(|error| failure::failing(summary, Some(path), error))?,
+            ))
         } else {
             Ok(None)
         }
     }
 
-    /// The projects stage: the root's `pyproject.toml` in `inputs.root`, the [`manager`] whose files are read, the
-    /// requirements files, and the [`projects`] (a uv workspace's members too).
-    pub fn read_projects(&mut self) -> Result<()> {
+    /// The projects stage: the root's `pyproject.toml` in `root`, the [`manager`] whose files are read (`manager`, else
+    /// the one its files show), the requirements files (`requirements`, else the root's), and the [`projects`] (a
+    /// uv workspace's members too) ([`Options`], each checked and normalized as its input is).
+    pub fn read_projects(&mut self, root: &str, manager: Option<Manager>, requirements: Option<&[String]>) -> Result<()> {
         let cx = self.cx;
-        let (files, definition) = (cx.files()?, cx.definition());
-        let prefix = repository_path(input(definition, "root", Some("."))?)?;
+        let prefix = options::project_root(root)?;
+        if let Some(requirements) = requirements {
+            options::check_requirements(requirements)?;
+        }
+        let files = cx.files()?;
         let base = if prefix.is_empty() { String::new() } else { format!("{prefix}/") };
         let present: BTreeSet<&str> = files.iter().map(String::as_str).collect();
         let manifest_path = format!("{base}pyproject.toml");
@@ -143,7 +157,7 @@ impl<'c> Database<'c> {
             .into_iter()
             .filter(|name| present.contains(format!("{base}{name}").as_str()))
             .collect();
-        let requirement_files = requirement_files(definition, files, &base)?;
+        let requirement_files = requirement_files(requirements, files, &base)?;
         // The subject is the project: its manifest, a lockfile or its requirements files. Its anchor is whichever of
         // them this revision has, else the manifest, so a revision without the project (before it was added) is absent
         // and has no packages, and one lockfile's absence beside another's isn't a missing input.
@@ -158,14 +172,14 @@ impl<'c> Database<'c> {
             return Ok(());
         }
         self.present = true;
-        let manifest = match self.read(&manifest_path)? {
+        let manifest = match self.read(&manifest_path, UNREADABLE_MANIFEST)? {
             Some(text) => Some(Manifest {
-                document: lockfile::toml(&text, &manifest_path)?,
+                document: lockfile::toml(&text, &manifest_path).map_err(|error| failure::toml(NOT_TOML, &manifest_path, &text, error))?,
                 path: manifest_path,
             }),
             None => None,
         };
-        self.manager = manager(definition, manifest.as_ref(), &lockfiles, !requirement_files.is_empty())?;
+        self.manager = crate::manager(manager, manifest.as_ref(), &lockfiles, !requirement_files.is_empty())?;
         self.projects = projects(cx, files, &base, manifest.as_ref())?;
         (self.base, self.manifest, self.requirement_files) = (base, manifest, requirement_files);
         Ok(())
@@ -175,16 +189,36 @@ impl<'c> Database<'c> {
     /// declaring [`apply`]d to them. A lockfile its manager can't have written fails, naming it.
     pub fn read_lockfile(&mut self) -> Result<()> {
         let lockfile = match self.manager {
-            Some(Manager::Requirements) => Some(lockfile::requirements::parse(&self.requirement_files, &|file| self.read(file))?),
+            Some(Manager::Requirements) => {
+                let read = |file: &str| {
+                    let summary =
+                        "A requirements file can't be read: save it as UTF-8, at most 32 MiB, or leave it out with inputs.requirements";
+                    self.read(file, summary)
+                };
+                Some(lockfile::requirements::parse(&self.requirement_files, &read)?)
+            }
             Some(manager) => {
                 let name = manager.lockfile().unwrap_or_default();
                 let path = format!("{}{name}", self.base);
-                match self.read(&path)? {
-                    Some(text) => Some(match manager {
-                        Manager::Uv => lockfile::uv::parse(&path, &text)?,
-                        Manager::Poetry => lockfile::poetry::parse(&path, &text)?,
-                        _ => lockfile::pdm::parse(&path, &text)?,
-                    }),
+                let summary = format!(
+                    "The lockfile can't be read: save it as UTF-8, at most 32 MiB, or lock again with {} to rewrite it",
+                    manager.name()
+                );
+                match self.read(&path, &summary)? {
+                    Some(text) => Some(
+                        match manager {
+                            Manager::Uv => lockfile::uv::parse(&path, &text),
+                            Manager::Poetry => lockfile::poetry::parse(&path, &text),
+                            _ => lockfile::pdm::parse(&path, &text),
+                        }
+                        .map_err(|error| {
+                            let summary = format!(
+                                "The lockfile isn't one {0} writes: fix it, or lock again with {0} to rewrite it",
+                                manager.name()
+                            );
+                            failure::toml(&summary, &path, &text, error)
+                        })?,
+                    ),
                     None => None,
                 }
             }
@@ -267,9 +301,11 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`]. Its entities and
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first: the built-in's, for [`defaults`]. Its entities and
 /// relationships are sorted by ID.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -281,12 +317,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(extraction("graph/v0", database.entities, database.relationships, metadata))
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// The package manager whose files are read.
@@ -323,17 +357,13 @@ impl Manager {
     }
 }
 
-/// The manager whose files are read: `inputs.manager`; the one lockfile
+/// The manager whose files are read: `requested` ([`Options::manager`]); the one lockfile
 /// present; of several, the one whose `[tool.<manager>]` table the root
 /// manifest has; requirements files; else, without a lockfile, the manager the
 /// manifest configures, if any.
-pub fn manager(definition: &Value, manifest: Option<&Manifest>, lockfiles: &[&str], requirements: bool) -> Result<Option<Manager>> {
-    if definition["inputs"].get("manager").is_some() {
-        let name = input(definition, "manager", None)?;
-        return match Manager::ALL.into_iter().find(|m| m.name() == name) {
-            Some(manager) => Ok(Some(manager)),
-            None => bail!("inputs.manager must be uv, poetry, pdm or requirements, not {name}"),
-        };
+pub fn manager(requested: Option<Manager>, manifest: Option<&Manifest>, lockfiles: &[&str], requirements: bool) -> Result<Option<Manager>> {
+    if let Some(manager) = requested {
+        return Ok(Some(manager));
     }
     let configured = |manager: Manager| manifest.is_some_and(|m| m.document["tool"].get(manager.name()).is_some());
     let locked: Vec<Manager> = Manager::ALL
@@ -348,10 +378,10 @@ pub fn manager(definition: &Value, manifest: Option<&Manifest>, lockfiles: &[&st
             if let [one] = hinted.as_slice() {
                 return Ok(Some(*one));
             }
-            bail!(
-                "Several lockfiles ({}): set inputs.manager to the one to read",
-                lockfiles.join(", ")
-            );
+            return Err(fail(
+                "Lockfiles of several package managers are present: set inputs.manager to the one to read",
+                Some(Diagnostic::new(format!("Several lockfiles ({})", lockfiles.join(", ")))),
+            ));
         }
     }
     if requirements {
@@ -360,13 +390,16 @@ pub fn manager(definition: &Value, manifest: Option<&Manifest>, lockfiles: &[&st
     Ok([Manager::Uv, Manager::Poetry, Manager::Pdm].into_iter().find(|m| configured(*m)))
 }
 
-/// `inputs.requirements` (relative to the root), else the root's
+/// The requirements files `requested` names ([`Options::requirements`], globs relative to the root), else the root's
 /// `requirements*.txt` and `requirements/*.txt`, `requirements.txt` first.
-pub fn requirement_files(definition: &Value, files: &[String], base: &str) -> Result<Vec<String>> {
-    if let Some(value) = definition["inputs"].get("requirements") {
+pub fn requirement_files(requested: Option<&[String]>, files: &[String], base: &str) -> Result<Vec<String>> {
+    if let Some(requested) = requested {
+        options::check_requirements(requested)?;
         let mut selected = vec![];
-        for name in strings(value, "inputs.requirements")? {
-            let pattern = glob(&format!("{base}{}", repository_path(&name)?))?;
+        for name in requested {
+            let pattern = repository_path(name)
+                .and_then(|name| glob(&format!("{base}{name}")))
+                .map_err(|error| options::invalid_requirements(&error))?;
             selected.extend(files.iter().filter(|file| pattern.is_match(file)).cloned());
         }
         selected.dedup();
@@ -396,8 +429,20 @@ pub fn projects(cx: &Context, files: &[String], base: &str, manifest: Option<&Ma
     };
     let mut projects = vec![project(manifest, "")?];
     if let Some((members, exclude)) = manifest.workspace() {
-        let members = members.iter().map(|g| glob(g.trim_end_matches('/'))).collect::<Result<Vec<_>>>()?;
-        let exclude = exclude.iter().map(|g| glob(g.trim_end_matches('/'))).collect::<Result<Vec<_>>>()?;
+        let globs = |patterns: &[String]| {
+            patterns
+                .iter()
+                .map(|g| glob(g.trim_end_matches('/')))
+                .collect::<Result<Vec<_>>>()
+                .map_err(|error| {
+                    failure::failing(
+                        "A uv workspace's members aren't globs this extractor reads: fix the pattern the first error names",
+                        Some(&manifest.path),
+                        error,
+                    )
+                })
+        };
+        let (members, exclude) = (globs(&members)?, globs(&exclude)?);
         let mut directories: Vec<&str> = files
             .iter()
             .filter_map(|file| file.strip_prefix(base)?.strip_suffix("/pyproject.toml"))
@@ -406,8 +451,11 @@ pub fn projects(cx: &Context, files: &[String], base: &str, manifest: Option<&Ma
         directories.sort();
         for directory in directories {
             let path = format!("{base}{directory}/pyproject.toml");
+            let text = cx
+                .read_source(&path)
+                .map_err(|error| failure::failing(UNREADABLE_MANIFEST, Some(&path), error))?;
             let member = Manifest {
-                document: lockfile::toml(&cx.read_source(&path)?, &path)?,
+                document: lockfile::toml(&text, &path).map_err(|error| failure::toml(NOT_TOML, &path, &text, error))?,
                 path,
             };
             projects.push(project(&member, directory)?);
@@ -420,8 +468,25 @@ pub fn projects(cx: &Context, files: &[String], base: &str, manifest: Option<&Ma
     Ok(projects)
 }
 
-/// A project read from its manifest, in `directory` (empty for the root).
+/// A project read from its manifest, in `directory` (empty for the root). A manifest whose entries aren't as the
+/// packaging standards define them fails, naming the entry.
 pub fn project(manifest: &Manifest, directory: &str) -> Result<Project> {
+    read_project(manifest, directory).map_err(|error| {
+        failure::in_file(
+            "A pyproject.toml has an entry this extractor can't read: fix the one the first error names",
+            &manifest.path,
+            error,
+        )
+    })
+}
+
+/// The summary of a `pyproject.toml` that isn't TOML.
+const NOT_TOML: &str = "A pyproject.toml doesn't parse as TOML: fix it";
+
+/// The summary of a `pyproject.toml` that can't be read.
+const UNREADABLE_MANIFEST: &str = "A pyproject.toml can't be read: save it as UTF-8, at most 32 MiB";
+
+fn read_project(manifest: &Manifest, directory: &str) -> Result<Project> {
     Ok(Project {
         name: manifest.name().map(requirement::normalize),
         label: manifest.name().map(str::to_owned),

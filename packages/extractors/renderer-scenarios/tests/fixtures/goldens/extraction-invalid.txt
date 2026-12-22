@@ -1,1 +1,1 @@
-a/scenarios.json: scenario a: extraction is not a valid extraction: Invalid extraction: invalid-type at /schema: Expected a nonempty string
+a/scenarios.json: scenario a: A scenario's extraction isn't a valid extraction: fix it, or extract it again. First: a/scenarios.json: extraction is not a valid extraction: Invalid extraction: invalid-type at /schema: Expected a nonempty string

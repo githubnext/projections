@@ -1,1 +1,1 @@
-Duplicate command-output command ID: same
+Two commands in inputs.commands have one id: give each its own. First: Duplicate command-output command ID: same

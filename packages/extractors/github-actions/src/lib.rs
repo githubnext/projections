@@ -2,20 +2,27 @@
 //! its jobs and their `needs`, and what each job runs on, how long it may take, the actions it uses and the runs its
 //! matrix expands to).
 //!
-//! Each step is a named [`Stage`] over a [`Workflow`]; [`defaults`] composes the built-in, and a team puts its own
-//! stages before or after them ([`Pipeline`]). Reading a workflow runs nothing.
+//! Each step is a named [`Stage`] over a [`Workflow`], made by its factory: [`workflow`] ([`STAGE_WORKFLOW`]), given
+//! [`Options::workflow_path`], [`jobs`] ([`STAGE_JOBS`]) and [`graph`] ([`STAGE_GRAPH`]). [`defaults`] composes the
+//! built-in from them, and a team puts its own stages before or after them ([`Pipeline`]). The definition's inputs are
+//! read once, into [`Options`]. Reading a workflow runs nothing.
 
 pub mod constants;
 pub mod expression;
+mod failure;
 pub mod job;
 pub mod matrix;
+mod options;
 mod pipeline;
 
-pub use pipeline::{Pipeline, STAGE_GRAPH, STAGE_JOBS, STAGE_WORKFLOW, Stage, Workflows, defaults};
+pub use options::{Options, options};
+pub use pipeline::{Pipeline, STAGE_GRAPH, STAGE_JOBS, STAGE_WORKFLOW, Stage, Workflows, defaults, graph, jobs, workflow};
 
-use anyhow::{Result, bail, ensure};
+use anyhow::Result;
 use constants::*;
-use projections_extractor_sdk::{Context, LabelFormat, extraction, input, key, label_format, object, parse_yaml, relationship, strings};
+use projections_extractor_sdk::{
+    Context, Diagnostic, LabelFormat, extraction, fail, key, label_format, object, parse_yaml, relationship, strings,
+};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
@@ -56,7 +63,7 @@ impl Job {
 pub struct Workflow<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The workflow file, relative to the repository (`inputs.workflowPath`), by [`STAGE_WORKFLOW`].
+    /// The workflow file, relative to the repository ([`Options::workflow_path`]), by [`STAGE_WORKFLOW`].
     pub path: String,
     /// Whether the revision lacks the workflow (before it was added): later stages do nothing, and the extraction is
     /// absent.
@@ -90,11 +97,11 @@ impl<'c> Workflow<'c> {
         }
     }
 
-    /// [`STAGE_WORKFLOW`]: reads `inputs.workflowPath`, parses the workflow and reads its events. Malformed YAML and
-    /// duplicate keys fail.
-    pub fn read(&mut self) -> Result<()> {
+    /// [`STAGE_WORKFLOW`]: parses the workflow at `path` ([`Options::workflow_path`]) and reads its events. Malformed
+    /// YAML and duplicate keys fail.
+    pub fn read(&mut self, path: &str) -> Result<()> {
         let cx = self.cx;
-        self.path = input(cx.definition(), WORKFLOW_PATH, None)?.to_owned();
+        self.path = options::workflow_path(path)?.to_owned();
         self.metadata.insert("source".to_owned(), json!(SOURCE));
         self.metadata.insert("workflow".to_owned(), json!(self.path));
         self.metadata.insert("limitations".to_owned(), json!([LIMITATION]));
@@ -103,8 +110,15 @@ impl<'c> Workflow<'c> {
             self.absent = true;
             return Ok(());
         }
-        let yaml = cx.read_source(&self.path)?;
-        self.document = parse_yaml(&yaml, &self.path)?;
+        let yaml = cx.read_source(&self.path).map_err(|error| {
+            failure::failing(
+                "The workflow file can't be read: check that it's a text file",
+                Some(&self.path),
+                error,
+            )
+        })?;
+        self.document = parse_yaml(&yaml, &self.path)
+            .map_err(|error| failure::failing("The workflow isn't valid YAML: fix it", Some(&self.path), error))?;
         self.events = job::events(self.document.get("on").unwrap_or(&Value::Null));
         Ok(())
     }
@@ -115,30 +129,54 @@ impl<'c> Workflow<'c> {
         if self.absent {
             return Ok(());
         }
-        let jobs = object(&self.document["jobs"], "workflow.jobs")?;
-        ensure!(!jobs.is_empty(), "Workflow {} declares no jobs", self.path);
+        // A workflow Actions can't run, failing at the workflow file.
+        let invalid = |summary: &str, message: String| fail(summary, Some(Diagnostic::new(message).at(&self.path, None)));
+        let jobs = object(&self.document["jobs"], "workflow.jobs").map_err(|error| {
+            invalid(
+                "The workflow's jobs aren't a mapping of job IDs to jobs: fix the workflow",
+                format!("{error:#}"),
+            )
+        })?;
+        if jobs.is_empty() {
+            return Err(invalid(
+                "The workflow declares no jobs: add one, or set inputs.workflowPath to another workflow",
+                "workflow.jobs is empty".to_owned(),
+            ));
+        }
         let mut needs = BTreeMap::new();
         for (id, job) in jobs {
-            object(job, &format!("jobs.{id}"))?;
+            object(job, &format!("jobs.{id}")).map_err(|error| invalid("A job isn't a mapping: fix the workflow", format!("{error:#}")))?;
             let declared = match job.get("needs") {
                 None => vec![],
                 Some(Value::String(s)) => vec![s.clone()],
-                Some(v) => strings(v, &format!("jobs.{id}.needs"))?,
+                Some(v) => strings(v, &format!("jobs.{id}.needs")).map_err(|error| {
+                    invalid(
+                        "A job's needs isn't a job ID or a list of them: fix the workflow",
+                        format!("{error:#}"),
+                    )
+                })?,
             };
             for dependency in &declared {
-                ensure!(
-                    !dependency.contains("${{"),
-                    "jobs.{id}.needs uses an expression, which a declared job graph cannot represent"
-                );
-                ensure!(
-                    jobs.contains_key(dependency),
-                    "jobs.{id}.needs names {dependency}, which the workflow does not declare"
-                );
+                if dependency.contains("${{") {
+                    return Err(invalid(
+                        "A job's needs uses an expression, which a declared job graph can't show: name the jobs instead",
+                        format!("jobs.{id}.needs uses an expression, which a declared job graph cannot represent"),
+                    ));
+                }
+                if !jobs.contains_key(dependency) {
+                    return Err(invalid(
+                        "A job needs a job the workflow doesn't declare: fix its needs",
+                        format!("jobs.{id}.needs names {dependency}, which the workflow does not declare"),
+                    ));
+                }
             }
             needs.insert(id.as_str(), declared);
         }
         if let Some(cycle) = cycle(&needs) {
-            bail!("Workflow jobs form a needs cycle: {}", cycle.join(" → "));
+            return Err(invalid(
+                "The workflow's jobs need each other in a cycle: fix their needs",
+                format!("Workflow jobs form a needs cycle: {}", cycle.join(" → ")),
+            ));
         }
         let mut read = Vec::new();
         for (id, job) in jobs {
@@ -217,8 +255,10 @@ impl<'c> Workflow<'c> {
     }
 }
 
-/// The extraction `pipeline` build from the revision `cx` examines.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` builds from the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first.
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut workflow = Workflow::new(cx);
     for stage in &pipeline.0 {
@@ -227,12 +267,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(workflow.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// One cycle among the jobs' `needs`, as job IDs from its first job back to it.

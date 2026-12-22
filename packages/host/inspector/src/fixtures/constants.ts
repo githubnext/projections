@@ -10,3 +10,6 @@ export const FRAME_STALL_MS = 3000
 
 /** How long the stage keeps a frame hidden, once the page has rendered it hidden, before showing it again, ms. */
 export const FRAME_HIDDEN_MS = 200
+
+/** How many random bytes the channel a stage gives its frames has (`Stage.channel`), as the host's own nonces have. */
+export const STAGE_CHANNEL_BYTES = 24

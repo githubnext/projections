@@ -3,9 +3,12 @@
 //! packages too) and the `composer.lock` beside it, read from the revision's files with no PHP, no Composer and no
 //! network.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_PROJECTS`] finds and reads
-//! the projects' manifests, [`STAGE_LOCKFILES`] reads their lockfiles, and [`STAGE_GRAPH`] resolves every requirement and
-//! draws the projects, the packages and what depends on what. A team's conventions are stages of its own: one before
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory:
+//! [`projects`] ([`STAGE_PROJECTS`]) finds and reads the projects' manifests under [`Options::root`] but those
+//! [`Options::exclude`] matches, [`lockfiles`] ([`STAGE_LOCKFILES`]) reads their lockfiles, and [`graph_stage`]
+//! ([`STAGE_GRAPH`]) resolves every requirement and draws the projects, the packages and what depends on what. The
+//! definition's inputs are read once, into [`Options`], and a stage gets its part when it's made. A team's conventions
+//! are stages of its own: one before
 //! [`STAGE_GRAPH`] can change the projects or lockfiles read; one after it can annotate what was drawn, with
 //! [`Database::project`] and [`Database::locked`] saying which manifest or locked package each entity is drawn from.
 //! [`main`] runs a composition as an extractor.
@@ -30,7 +33,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_composer::main(defaults().after(STAGE_GRAPH, [owners]))
+//!     projections_extractor_composer::main(|options| defaults(options).after(STAGE_GRAPH, [owners]))
 //! }
 //! ```
 
@@ -40,6 +43,7 @@ mod graph;
 mod identity;
 mod lockfile;
 mod manifest;
+mod options;
 mod paths;
 mod pipeline;
 mod resolve;
@@ -48,13 +52,14 @@ pub use graph::{Graph, graph};
 pub use identity::project as project_id;
 pub use lockfile::{LOCKFILE, Locked, Lockfile};
 pub use manifest::{Manifest, PHP, REQUIRE, REQUIRE_DEV, Requirement, is_platform, requirements};
+pub use options::{Options, options};
 pub use paths::{MANIFEST, ignored};
-pub use pipeline::{Databases, Pipeline, STAGE_GRAPH, STAGE_LOCKFILES, STAGE_PROJECTS, Stage, defaults};
+pub use pipeline::{Databases, Pipeline, STAGE_GRAPH, STAGE_LOCKFILES, STAGE_PROJECTS, Stage, defaults, graph_stage, lockfiles, projects};
 pub use resolve::Lock;
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use paths::join;
-use projections_extractor_sdk::{Context, basename, extraction, globs, input, repository_path};
+use projections_extractor_sdk::{Context, Diagnostic, basename, extraction, fail, globs};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -113,15 +118,15 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The projects stage: every `composer.json` under `inputs.root`, except those `inputs.exclude` matches, those under
-    /// vendor, node_modules and test fixture directories ([`ignored`]), and those in the root project's
-    /// `config.vendor-dir`. One that can't be read is skipped, not a failure.
-    pub fn read_projects(&mut self) -> Result<()> {
+    /// The projects stage: every `composer.json` under `root`, except those `exclude` matches ([`Options`], normalized
+    /// and compiled as their inputs are), those under vendor, node_modules and test fixture directories ([`ignored`]),
+    /// and those in the root project's `config.vendor-dir`. One that can't be read is skipped, not a failure.
+    pub fn read_projects(&mut self, root: &str, exclude: &[String]) -> Result<()> {
         let cx = self.cx;
-        let (files, definition) = (cx.files()?, cx.definition());
-        let root = repository_path(input(definition, "root", Some("."))?)?;
+        let root = options::projects_root(root)?;
+        let exclude = globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| options::invalid_exclude(&error))?;
+        let files = cx.files()?;
         let base = if root.is_empty() { String::new() } else { format!("{root}/") };
-        let exclude = globs(definition["inputs"].get("exclude"), "inputs.exclude")?;
         let candidates: Vec<(String, String)> = files
             .iter()
             .filter(|file| basename(file) == MANIFEST)
@@ -139,7 +144,12 @@ impl<'c> Database<'c> {
         let mut projects = vec![];
         for (file, relative) in &candidates {
             let directory = relative.strip_suffix(MANIFEST).unwrap_or_default().trim_end_matches('/');
-            match Manifest::parse(file, directory, &cx.read_source(file)?) {
+            let source = read(
+                cx,
+                file,
+                "A composer.json can't be read: save it as UTF-8, at most 32 MiB, or leave it out with inputs.exclude",
+            )?;
+            match Manifest::parse(file, directory, &source) {
                 Ok(manifest) => projects.push(manifest),
                 // One unreadable manifest (a template's, with placeholders) doesn't hide the rest.
                 Err(error) => self.skipped.push(json!({"path": file, "reason": format!("{error:#}")})),
@@ -164,7 +174,8 @@ impl<'c> Database<'c> {
         for (index, project) in self.projects.iter().enumerate() {
             let path = format!("{}{LOCKFILE}", project.path.strip_suffix(MANIFEST).unwrap_or_default());
             if files.binary_search(&path).is_ok() {
-                let lockfile = Lockfile::parse(&path, &self.cx.read_source(&path)?).with_context(|| format!("Cannot read {path}"))?;
+                let summary = "A composer.lock can't be read: save it as UTF-8, at most 32 MiB, or run composer update to rewrite it";
+                let lockfile = Lockfile::parse(&path, &read(self.cx, &path, summary)?)?;
                 self.locks.push(Lock::new(index, lockfile, &self.projects));
             }
         }
@@ -225,6 +236,12 @@ impl<'c> Database<'c> {
     }
 }
 
+/// The source at `path`, failing with `summary` when it can't be read as one.
+fn read(cx: &Context, path: &str, summary: &str) -> Result<String> {
+    cx.read_source(path)
+        .map_err(|error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None))))
+}
+
 /// A manifest a project's root `composer.json` doesn't let Composer install into: its `config.vendor-dir`.
 fn in_vendor_dir(root: Option<&Manifest>, relative: &str) -> bool {
     root.and_then(|root| root.vendor_dir.as_deref())
@@ -232,9 +249,10 @@ fn in_vendor_dir(root: Option<&Manifest>, relative: &str) -> bool {
         .is_some_and(|vendor| !vendor.is_empty() && relative.starts_with(&format!("{vendor}/")))
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`]. Its entities and
-/// relationships are sorted by ID.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first: the built-in's, for [`defaults`]. Its entities and relationships are sorted by ID.
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -246,10 +264,8 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(extraction("graph/v0", database.entities, database.relationships, metadata))
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

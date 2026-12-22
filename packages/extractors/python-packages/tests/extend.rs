@@ -3,7 +3,7 @@
 //! private index. A stage after `graph` draws each member's owner and marks the index's packages as internal, while
 //! every other package, every relationship and the metadata stay as the built-in draws them.
 
-use projections_extractor_python_packages::{Database, Pipeline, STAGE_GRAPH, Stage, defaults, extract};
+use projections_extractor_python_packages::{Database, Options, Pipeline, STAGE_GRAPH, Stage, defaults, extract};
 use projections_extractor_sdk::{Context, repository_files, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -106,7 +106,7 @@ fn context(root: &Path) -> Context {
 }
 
 fn run(root: &Path, pipeline: Pipeline) -> anyhow::Result<Value> {
-    testing::extract(&context(root), |cx| extract(cx, pipeline))
+    testing::extract(&context(root), |cx| extract(cx, |_| pipeline))
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
@@ -124,8 +124,8 @@ fn a_stage_after_graph_draws_owners_and_internal_packages_and_keeps_the_built_in
     let root = directory.path();
     workspace(root);
 
-    let builtin = run(root, defaults()).unwrap();
-    let extended = run(root, defaults().after(STAGE_GRAPH, [ownership()])).unwrap();
+    let builtin = run(root, defaults(&Options::default())).unwrap();
+    let extended = run(root, defaults(&Options::default()).after(STAGE_GRAPH, [ownership()])).unwrap();
 
     assert_eq!(entity(&extended, "project:billing")["data"]["owner"], "payments");
     assert_eq!(entity(&extended, "project:web")["data"]["owner"], "storefront");
@@ -149,7 +149,7 @@ fn a_stage_after_graph_draws_owners_and_internal_packages_and_keeps_the_built_in
 fn a_composition_naming_a_missing_stage_fails() {
     let directory = tempfile::tempdir().unwrap();
     workspace(directory.path());
-    let error = run(directory.path(), defaults().before("resolve", [ownership()])).unwrap_err();
+    let error = run(directory.path(), defaults(&Options::default()).before("resolve", [ownership()])).unwrap_err();
     let message = format!("{error:#}");
     assert!(message.contains("`resolve`"), "{message}");
     assert!(
@@ -164,7 +164,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     workspace(directory.path());
     let error = run(
         directory.path(),
-        defaults()
+        defaults(&Options::default())
             .before(
                 "python-dependencies/projects",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
@@ -181,7 +181,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])

@@ -5,7 +5,7 @@ use projections_extractor_python_api::constants::PYPROJECT;
 use projections_extractor_python_public_api::{ID, collect, programs, relevance, requires_trust};
 use projections_extractor_sdk::Context;
 use projections_extractor_sdk::testing::{self, golden};
-use projections_extractor_sdk::{normalize_extraction, repository_files, spawn_bounded};
+use projections_extractor_sdk::{Failed, Summaries, normalize_extraction, repository_files, spawn_bounded};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -250,6 +250,14 @@ fn a_module_python_cannot_parse_fails_naming_its_line() {
     fs::write(root.join("broken.py"), "def ok():\n    pass\n\ndef broken(:\n").unwrap();
     let error = extract(&root, json!({})).unwrap_err();
     assert!(format!("{error:#}").contains("broken.py:4"), "{error:#}");
+    // Its summary is the built-in's own words; Python's message is the first error, at the line.
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "A module doesn't parse as Python: fix its syntax, or set inputs.python to the Python the project targets"
+    );
+    let first = failed.first.unwrap();
+    assert_eq!((first.path.as_deref(), first.line), (Some("broken.py"), Some(4)));
     fs::remove_dir_all(&root).unwrap();
 }
 
@@ -288,6 +296,66 @@ fn a_computed_all_is_reported_and_the_naming_rule_applies() {
     );
     assert_eq!((warnings[0].path.as_deref(), warnings[0].line), (Some("dyn.py"), Some(7)));
     fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_change_to_all_the_extractor_doesnt_read_makes_it_unknown() {
+    let declared = "def a():\n    pass\n\ndef b():\n    pass\n\ndef _c():\n    pass\n\n__all__ = ['a', 'b', '_c']\n";
+    let read = |change: &str| {
+        let root = scratch();
+        fs::write(root.join(PYPROJECT), "[project]\nname = \"mut\"\n").unwrap();
+        fs::write(root.join("mut.py"), format!("{declared}{change}\n")).unwrap();
+        let cx = context(&root, json!({}));
+        let extraction = testing::extract(&cx, collect).unwrap();
+        fs::remove_dir_all(&root).unwrap();
+        let names = ids(&extraction).into_iter().map(str::to_owned).collect::<Vec<_>>();
+        (names, cx.warnings())
+    };
+    let changes = [
+        ("__all__.remove('b')", 11),
+        ("__all__.pop()", 11),
+        ("__all__.clear()", 11),
+        ("__all__.insert(0, 'b')", 11),
+        ("__all__.sort()", 11),
+        ("_removed = __all__.pop()", 11),
+        ("_popped = [__all__.pop() for _ in range(1)]", 11),
+        ("_assigned = [None for __all__[:] in [['a', 'b']]]", 11),
+        ("del __all__[1]", 11),
+        ("del __all__[1:]", 11),
+        ("del __all__", 11),
+        ("__all__ *= 2", 11),
+        ("__all__[0] = 'b'", 11),
+        ("if True:\n    __all__.remove('b')", 12),
+    ];
+    for (change, line) in changes {
+        let (names, warnings) = read(change);
+        // `_c` is only public while `__all__` is read; the naming rule leaves it out.
+        assert_eq!(names, ["python:mut", "python:mut.a", "python:mut.b"], "{change}");
+        assert_eq!(warnings.len(), 1, "{change}: {warnings:?}");
+        assert_eq!(
+            warnings[0].message,
+            "`__all__` is computed, so it can't be read without running the module; its public names follow the naming rule instead",
+            "{change}"
+        );
+        assert_eq!(
+            (warnings[0].path.as_deref(), warnings[0].line),
+            (Some("mut.py"), Some(line)),
+            "{change}"
+        );
+    }
+    // Reading `__all__`, or code that doesn't run now or binds its own `__all__`, leaves it read.
+    let unchanged = [
+        "_first = __all__.index('a')",
+        "_later = lambda: __all__.clear()",
+        "_lazy = (__all__.pop() for _ in range(1))",
+        "_own = [__all__ for __all__ in (1, 2)]",
+        "_value: __all__.pop() = 0",
+    ];
+    for change in unchanged {
+        let (names, warnings) = read(change);
+        assert_eq!(names, ["python:mut", "python:mut._c", "python:mut.a", "python:mut.b"], "{change}");
+        assert!(warnings.is_empty(), "{change}: {warnings:?}");
+    }
 }
 
 #[test]
@@ -486,6 +554,271 @@ fn relevance_hints_follow_the_project_root() {
         relevance(&json!({"root": "sdk/python"})),
         ["sdk/python/pyproject.toml", "sdk/python/**/*.py", "sdk/python/**/*.pyi"]
     );
+}
+
+#[test]
+fn inherited_property_setters_produce_read_and_write_properties() {
+    let extraction = extract_package(&[
+        ("pyproject.toml", "[project]\nname = \"props\"\n"),
+        (
+            "props/base.py",
+            concat!(
+                "class Base:\n",
+                "    @property\n",
+                "    def label(self) -> str:\n",
+                "        return 'a'\n\n",
+                "class ReadWriteBase:\n",
+                "    @property\n",
+                "    def item(self) -> int:\n",
+                "        return 1\n",
+                "    @item.setter\n",
+                "    def item(self, value: int) -> None:\n",
+                "        pass\n",
+            ),
+        ),
+        (
+            "props/__init__.py",
+            concat!(
+                "from external_pkg import ExternalBase\n",
+                "from . import base\n",
+                "from .base import Base, ReadWriteBase\n\n",
+                "class A:\n",
+                "    @property\n",
+                "    def value(self) -> int:\n",
+                "        return 1\n\n",
+                "    def regular(self, x: int) -> int:\n",
+                "        return x\n\n",
+                "class B(A):\n",
+                "    @A.value.setter\n",
+                "    def value(self, x: int) -> None:\n",
+                "        pass\n\n",
+                "    @property\n",
+                "    def own(self) -> bool:\n",
+                "        return True\n",
+                "    @own.setter\n",
+                "    def own(self, flag: bool) -> None:\n",
+                "        pass\n\n",
+                "    def compute(self, n: int) -> int:\n",
+                "        return n\n\n",
+                "class C(Base):\n",
+                "    @base.Base.label.setter\n",
+                "    def label(self, text: str) -> None:\n",
+                "        pass\n\n",
+                "class D(A):\n",
+                "    @A.value.deleter\n",
+                "    def value(self) -> None:\n",
+                "        pass\n\n",
+                "class E(ReadWriteBase):\n",
+                "    @ReadWriteBase.item.getter\n",
+                "    def item(self) -> int | None:\n",
+                "        return None\n\n",
+                "class _Hidden:\n",
+                "    @property\n",
+                "    def token(self) -> str:\n",
+                "        return 't'\n\n",
+                "class Public(_Hidden):\n",
+                "    @_Hidden.token.setter\n",
+                "    def token(self, value: str) -> None:\n",
+                "        pass\n\n",
+                "class Unresolved(ExternalBase):\n",
+                "    @ExternalBase.flag.setter\n",
+                "    def flag(self, value: bool) -> None:\n",
+                "        pass\n",
+            ),
+        ),
+    ]);
+    // Base property remains read-only.
+    let a_val = entity(&extraction, "python:props.A.value");
+    assert_eq!(a_val["kind"], "property");
+    assert_eq!(a_val["data"]["signature"], "value: int");
+    assert_eq!(a_val["data"]["contract"]["readonly"], true);
+    assert_eq!(a_val["data"]["attributes"], json!([{"name": "access", "value": "read-only"}]));
+
+    // Subclass `@A.value.setter` produces a read and write property inheriting the getter's return type.
+    let b_val = entity(&extraction, "python:props.B.value");
+    assert_eq!(b_val["kind"], "property");
+    assert_eq!(b_val["data"]["signature"], "value: int");
+    assert_eq!(b_val["data"]["contract"]["declaration"], "property");
+    assert_eq!(b_val["data"]["contract"]["access"], json!({"read": "public", "write": "public"}));
+    assert!(b_val["data"]["contract"].get("readonly").is_none());
+    assert_eq!(b_val["data"]["attributes"], json!([{"name": "access", "value": "read and write"}]));
+
+    // Module-qualified cross-module `@base.Base.label.setter` resolves as well.
+    let c_label = entity(&extraction, "python:props.C.label");
+    assert_eq!(c_label["kind"], "property");
+    assert_eq!(c_label["data"]["signature"], "label: str");
+    assert_eq!(c_label["data"]["contract"]["access"], json!({"read": "public", "write": "public"}));
+
+    // Deleter on an inherited read-only property keeps property kind, type, and read-only access.
+    let d_val = entity(&extraction, "python:props.D.value");
+    assert_eq!(d_val["kind"], "property");
+    assert_eq!(d_val["data"]["signature"], "value: int");
+    assert_eq!(d_val["data"]["contract"]["readonly"], true);
+    assert_eq!(d_val["data"]["attributes"], json!([{"name": "access", "value": "read-only"}]));
+
+    // Getter override on an inherited read-write property preserves writability and uses the new return type.
+    let e_item = entity(&extraction, "python:props.E.item");
+    assert_eq!(e_item["kind"], "property");
+    assert_eq!(e_item["data"]["signature"], "item: int | None");
+    assert_eq!(e_item["data"]["contract"]["access"], json!({"read": "public", "write": "public"}));
+
+    // Private-base inherited property with subclass setter is emitted once as read and write.
+    let pub_token = entity(&extraction, "python:props.Public.token");
+    assert_eq!(pub_token["kind"], "property");
+    assert_eq!(pub_token["data"]["signature"], "token: str");
+    assert_eq!(
+        pub_token["data"]["contract"]["access"],
+        json!({"read": "public", "write": "public"})
+    );
+
+    // Controls: ordinary property, ordinary method, and unresolved external decorator.
+    assert_eq!(entity(&extraction, "python:props.B.own")["kind"], "property");
+    assert_eq!(entity(&extraction, "python:props.B.own")["data"]["signature"], "own: bool");
+    assert_eq!(entity(&extraction, "python:props.B.compute")["kind"], "method");
+    assert_eq!(entity(&extraction, "python:props.Unresolved.flag")["kind"], "method");
+}
+
+#[test]
+fn inherited_property_intermediate_getter_overrides_preserve_override_type() {
+    let extraction = extract_package(&[
+        ("pyproject.toml", "[project]\nname = \"props\"\n"),
+        (
+            "props/__init__.py",
+            concat!(
+                "class A:\n",
+                "    @property\n",
+                "    def value(self) -> int:\n",
+                "        return 1\n\n",
+                "class B(A):\n",
+                "    @A.value.getter\n",
+                "    def value(self) -> str:\n",
+                "        return 's'\n\n",
+                "class C(B):\n",
+                "    @B.value.setter\n",
+                "    def value(self, x: str) -> None:\n",
+                "        pass\n\n",
+                "class D(A):\n",
+                "    @property\n",
+                "    def value(self) -> float:\n",
+                "        return 1.0\n\n",
+                "class E(D):\n",
+                "    @D.value.setter\n",
+                "    def value(self, x: float) -> None:\n",
+                "        pass\n",
+            ),
+        ),
+    ]);
+    let b_val = entity(&extraction, "python:props.B.value");
+    assert_eq!(b_val["kind"], "property");
+    assert_eq!(b_val["data"]["signature"], "value: str");
+    assert_eq!(b_val["data"]["contract"]["readonly"], true);
+
+    let c_val = entity(&extraction, "python:props.C.value");
+    assert_eq!(c_val["kind"], "property");
+    assert_eq!(c_val["data"]["signature"], "value: str");
+    assert_eq!(c_val["data"]["contract"]["type"]["text"], "str");
+    assert_eq!(c_val["data"]["contract"]["access"], json!({"read": "public", "write": "public"}));
+    assert!(c_val["data"]["contract"].get("readonly").is_none());
+
+    // Control: intermediate `@property` override also flows through `@D.value.setter`.
+    let e_val = entity(&extraction, "python:props.E.value");
+    assert_eq!(e_val["kind"], "property");
+    assert_eq!(e_val["data"]["signature"], "value: float");
+    assert_eq!(e_val["data"]["contract"]["access"], json!({"read": "public", "write": "public"}));
+}
+
+#[test]
+fn inherited_abstract_property_semantics_are_preserved() {
+    let extraction = extract_package(&[
+        ("pyproject.toml", "[project]\nname = \"absprops\"\n"),
+        (
+            "absprops/__init__.py",
+            concat!(
+                "from abc import ABC, abstractmethod\n\n",
+                "class Base(ABC):\n",
+                "    @property\n",
+                "    @abstractmethod\n",
+                "    def value(self) -> int:\n",
+                "        raise NotImplementedError\n\n",
+                "class SetterOnly(Base):\n",
+                "    @Base.value.setter\n",
+                "    def value(self, x: int) -> None:\n",
+                "        pass\n\n",
+                "class ConcreteGetter(Base):\n",
+                "    @Base.value.getter\n",
+                "    def value(self) -> int:\n",
+                "        return 1\n\n",
+                "class BothAbstract(ABC):\n",
+                "    @property\n",
+                "    @abstractmethod\n",
+                "    def item(self) -> str:\n",
+                "        raise NotImplementedError\n",
+                "    @item.setter\n",
+                "    @abstractmethod\n",
+                "    def item(self, x: str) -> None:\n",
+                "        raise NotImplementedError\n\n",
+                "class GetterOnlyConcrete(BothAbstract):\n",
+                "    @BothAbstract.item.getter\n",
+                "    def item(self) -> str:\n",
+                "        return 'ok'\n\n",
+                "class FullyConcrete(BothAbstract):\n",
+                "    @BothAbstract.item.getter\n",
+                "    def item(self) -> str:\n",
+                "        return 'ok'\n",
+                "    @item.setter\n",
+                "    def item(self, x: str) -> None:\n",
+                "        pass\n\n",
+                "class ConcreteBase:\n",
+                "    @property\n",
+                "    def tag(self) -> str:\n",
+                "        return 'a'\n\n",
+                "class AbstractSetterAdded(ConcreteBase, ABC):\n",
+                "    @ConcreteBase.tag.setter\n",
+                "    @abstractmethod\n",
+                "    def tag(self, x: str) -> None:\n",
+                "        raise NotImplementedError\n",
+            ),
+        ),
+    ]);
+    // Base abstract getter stays abstract.
+    let base_val = entity(&extraction, "python:absprops.Base.value");
+    assert_eq!(base_val["kind"], "property");
+    assert_eq!(base_val["data"]["contract"]["abstract"], true);
+
+    // Adding only a setter leaves the inherited abstract getter abstract.
+    let setter_only = entity(&extraction, "python:absprops.SetterOnly.value");
+    assert_eq!(setter_only["kind"], "property");
+    assert_eq!(setter_only["data"]["signature"], "value: int");
+    assert_eq!(
+        setter_only["data"]["contract"]["access"],
+        json!({"read": "public", "write": "public"})
+    );
+    assert_eq!(setter_only["data"]["contract"]["abstract"], true);
+
+    // Overriding the abstract getter with a concrete getter clears abstract.
+    let concrete_getter = entity(&extraction, "python:absprops.ConcreteGetter.value");
+    assert_eq!(concrete_getter["kind"], "property");
+    assert_eq!(concrete_getter["data"]["signature"], "value: int");
+    assert!(concrete_getter["data"]["contract"].get("abstract").is_none());
+
+    // Overriding only the getter when the base setter is still abstract keeps abstract=true.
+    let getter_only = entity(&extraction, "python:absprops.GetterOnlyConcrete.item");
+    assert_eq!(getter_only["kind"], "property");
+    assert_eq!(getter_only["data"]["contract"]["abstract"], true);
+
+    // Chaining concrete getter + concrete setter clears abstract.
+    let fully_concrete = entity(&extraction, "python:absprops.FullyConcrete.item");
+    assert_eq!(fully_concrete["kind"], "property");
+    assert_eq!(
+        fully_concrete["data"]["contract"]["access"],
+        json!({"read": "public", "write": "public"})
+    );
+    assert!(fully_concrete["data"]["contract"].get("abstract").is_none());
+
+    // Adding an abstract setter to a concrete base getter marks the property abstract.
+    let abs_setter = entity(&extraction, "python:absprops.AbstractSetterAdded.tag");
+    assert_eq!(abs_setter["kind"], "property");
+    assert_eq!(abs_setter["data"]["contract"]["abstract"], true);
 }
 
 fn scratch() -> PathBuf {

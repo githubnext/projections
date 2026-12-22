@@ -1,6 +1,8 @@
 //! The authoring loop: `projections init` scaffolds a projection, or parts of
 //! one, and the skill an agent follows to build it.
 
+mod support;
+
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -39,7 +41,7 @@ fn repository(manifest: Option<&str>) -> tempfile::TempDir {
 }
 
 fn cli(cwd: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_projections"))
+    crate::support::projections()
         .args(args)
         .current_dir(cwd)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -111,7 +113,31 @@ fn init_scaffolds_an_extractor_with_a_built_in_renderer_that_runs_from_a_subdire
     let shown = succeed(cli(&root.join("services/payments"), &["show", "-p", "service-map", "--trust"]));
     assert!(shown.contains("services [directory:services]"), "{shown}");
     let saved: Value = serde_json::from_str(&succeed(cli(root, &["show", "-p", "service-map", "--trust", "--json"]))).unwrap();
-    assert_eq!(saved["extraction"]["entities"][0]["data"]["files"], serde_json::json!(1));
+    assert_eq!(
+        saved["extraction"]["entities"][0]["data"]["extensions"],
+        serde_json::json!([".yaml"])
+    );
+}
+
+#[test]
+fn a_fresh_scaffold_checks_clean_in_a_populated_repository() {
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    fs::create_dir_all(root.join("docs")).unwrap();
+    fs::write(root.join("docs/guide.md"), "# Guide\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    succeed(cli(root, &["init", "layout", "--no-skill"]));
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Scaffold layout"]);
+    // A new projection's first check has nothing to warn about: the starter's data holds only facts about each item.
+    let report: Value = serde_json::from_str(&succeed(cli(root, &["check", "-p", "layout", "--trust", "--no-render", "--json"]))).unwrap();
+    let steps = report["projections"][0]["steps"].as_array().unwrap();
+    let flagged: Vec<&Value> = steps
+        .iter()
+        .filter(|step| !matches!(step["status"].as_str(), Some("pass" | "skip")))
+        .collect();
+    assert!(flagged.is_empty(), "{flagged:#?}");
 }
 
 #[test]
@@ -167,7 +193,11 @@ fn the_swift_starter_runs_as_scaffolded() {
     }
     let saved: Value = serde_json::from_str(&succeed(cli(root, &["show", "-p", "layout", "--trust", "--json"]))).unwrap();
     assert_eq!(saved["extraction"]["entities"][0]["id"], "directory:services", "{saved}");
-    assert_eq!(saved["extraction"]["entities"][0]["data"]["files"], json!(1), "{saved}");
+    assert_eq!(
+        saved["extraction"]["entities"][0]["data"]["extensions"],
+        json!([".yaml"]),
+        "{saved}"
+    );
 }
 
 fn read(root: &Path, path: &str) -> Value {
@@ -377,7 +407,7 @@ fn a_development_build_scaffolds_on_the_sdk_packed_with_its_own_version() {
     let file = |version: &str| format!("githubnext-projections-sdk-{version}.tgz");
     fs::write(packs.path().join(file(env!("CARGO_PKG_VERSION"))), b"package version").unwrap();
     fs::write(packs.path().join(file(&own)), b"own version").unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args([
             "init",
             "flags",
@@ -410,7 +440,7 @@ fn a_renderer_scaffolded_from_a_pack_directory_installs_from_any_clone() {
     let version = env!("CARGO_PKG_VERSION");
     let file = format!("githubnext-projections-sdk-{version}.tgz");
     let init = |id: &str, packages: &Path| {
-        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        let output = crate::support::projections()
             .args(["init", id, "--extractor", "workspace-dependencies", "--renderer", "custom"])
             .current_dir(root)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -744,7 +774,7 @@ fn doctor_and_explore_report_an_sdk_global_json_pins_that_isnt_installed() {
         std::env::join_paths(std::iter::once(tools.path().to_owned()).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())))
             .unwrap();
     let run = |args: &[&str]| -> Value {
-        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        let output = crate::support::projections()
             .args(args)
             .current_dir(root)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -1081,7 +1111,7 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     assert!(!root.join(".github").exists());
 
     // A trial definition runs like an authored one, without its file.
-    let runner = projections_cli::runtime::Runner::new(root.to_path_buf(), false)
+    let runner = crate::support::runner(root.to_path_buf(), false)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_trials(vec![prisma["definition"].clone()])
         .unwrap();
@@ -1141,7 +1171,7 @@ fn explore_proposes_an_mcp_server_its_configuration_starts_and_lists_its_surface
 
     // Untrusted, the trial doesn't start the server; trusted, it lists its tools.
     let trial = |trust: bool| {
-        projections_cli::runtime::Runner::new(root.to_path_buf(), trust)
+        crate::support::runner(root.to_path_buf(), trust)
             .with_executable(env!("CARGO_BIN_EXE_projections"))
             .with_trials(vec![definition.clone()])
             .unwrap()
@@ -1210,7 +1240,7 @@ fn explore_proposes_each_independent_prisma_schema_on_its_own() {
         ]
     );
     // Each trial reads its own schema, and only it.
-    let runner = projections_cli::runtime::Runner::new(root.to_path_buf(), false)
+    let runner = crate::support::runner(root.to_path_buf(), false)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_trials(prisma.iter().map(|item| item["definition"].clone()).collect())
         .unwrap();
@@ -1272,7 +1302,7 @@ fn explore_proposes_jpa_schema_only_where_sources_declare_entities() {
     assert_eq!(jpa["basis"]["examples"], json!(["src/main/java/shop/Order.java"]));
     assert_eq!(jpa["requiresTrust"], false);
     assert_eq!(jpa["definition"]["inputs"], json!({"naming": "spring-boot"}));
-    let runner = projections_cli::runtime::Runner::new(root.to_path_buf(), false)
+    let runner = crate::support::runner(root.to_path_buf(), false)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_trials(vec![jpa["definition"].clone()])
         .unwrap();
@@ -1308,7 +1338,7 @@ fn explore_proposes_the_rails_schema_of_an_application_that_keeps_structure_sql(
         .find(|item| item["id"] == "rails-schema")
         .unwrap_or_else(|| panic!("{listed}"));
     assert_eq!(schema["basis"]["examples"], json!(["db/structure.sql"]));
-    let runner = projections_cli::runtime::Runner::new(root.to_path_buf(), false)
+    let runner = crate::support::runner(root.to_path_buf(), false)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_trials(vec![schema["definition"].clone()])
         .unwrap();
@@ -2185,7 +2215,7 @@ fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
     let root = repo.path();
     let cache = tempfile::tempdir().unwrap();
     let run = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_projections"))
+        crate::support::projections()
             .args(args)
             .current_dir(root)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -2253,7 +2283,7 @@ fn adopt_counts_failed_changes_as_failures_not_as_no_change() {
     )
     .unwrap();
     let cache = tempfile::tempdir().unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args(["adopt", "cargo-dependencies", "--trust", "--dry-run", "--json"])
         .current_dir(root)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -2380,7 +2410,7 @@ fn adopt_after_a_sweep_extracts_an_environmental_projection_from_the_cache() {
     let path = format!("{}:{}", bin.path().display(), std::env::var("PATH").unwrap());
     let runs = || fs::read_to_string(&log).map_or(0, |text| text.lines().count());
     let run = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_projections"))
+        crate::support::projections()
             .args(args)
             .current_dir(root)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -2481,7 +2511,7 @@ fn scripted_repository(projections: &[(&str, &str)], commits: u32, subject: Opti
 /// `explore --sweep --json-lines` in `root`, its stdout piped.
 #[cfg(unix)]
 fn stream(root: &Path, args: &[&str]) -> std::process::Child {
-    Command::new(env!("CARGO_BIN_EXE_projections"))
+    crate::support::projections()
         .args(["explore", "--sweep", "--json-lines", "--trust"])
         .args(args)
         .current_dir(root)
@@ -2899,7 +2929,7 @@ fn a_spring_di_failure_is_summarized_by_its_diagnosis_not_the_builds_warnings() 
         git(root, &["commit", "--quiet", "-m", message]);
     }
     let cache = tempfile::tempdir().unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args(["explore", "--sweep", "--json", "--trust", "-p", "beans"])
         .current_dir(root)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -3179,7 +3209,7 @@ fn adopting_without_a_browser_passes_over_a_change_with_too_many_changed_items()
         fs::write(root.join("prisma/schema.prisma"), format!("{posts}{generated}")).unwrap();
     });
 
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .args(["adopt", "prisma-schema", "--bookmarks", "1", "--json"])
         .current_dir(root)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -3535,7 +3565,7 @@ fn definitions_in_two_projects_with_the_same_paths_do_not_share_cached_extractio
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let cache = root.join(".git/test-cache");
     let show = |project: &str, reference: &str| -> Vec<String> {
-        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        let output = crate::support::projections()
             .args(["show", reference, "-p", "map", "--json"])
             .current_dir(root.join(project))
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -3814,7 +3844,7 @@ fn doctor_and_explore_report_a_program_an_extractor_runs_that_isnt_on_path() {
     let found = String::from_utf8(Command::new("sh").args(["-c", "command -v git"]).output().unwrap().stdout).unwrap();
     std::os::unix::fs::symlink(found.trim(), bin.path().join("git")).unwrap();
     let run = |args: &[&str]| -> (Value, String) {
-        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        let output = crate::support::projections()
             .args(args)
             .current_dir(root)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -4048,7 +4078,7 @@ fn adopt_after_a_window_sweep_reuses_its_very_changes_though_the_window_moved_on
         commit_at(root, now - 3600 * (5 - index as u64), model);
     }
     let run = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_projections"))
+        crate::support::projections()
             .args(args)
             .current_dir(root)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -4286,7 +4316,7 @@ fn an_action_bump_that_unifies_mixed_refs_is_only_a_version() {
 #[cfg(unix)]
 fn signalled_midway(root: &Path, args: &[&str], signal: i32) -> Output {
     use std::io::{BufRead, BufReader, Read};
-    let mut child = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let mut child = crate::support::projections()
         .args(args)
         .current_dir(root)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -4466,7 +4496,7 @@ fn each_candidate_sweeps_a_sample_of_the_changes_that_touch_its_files() {
     let root = repo.path();
     let cache = tempfile::tempdir().unwrap();
     let run = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_projections"))
+        crate::support::projections()
             .args(args)
             .current_dir(root)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -4631,7 +4661,7 @@ fn a_projection_whose_only_change_added_it_is_not_judged() {
     }
     let cache = tempfile::tempdir().unwrap();
     let run = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_projections"))
+        crate::support::projections()
             .args(args)
             .current_dir(root)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")

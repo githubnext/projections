@@ -5,9 +5,11 @@
 //! its declarations without running PHP, and writes the public ones as `api/v0`. No PHP is needed and no code of the
 //! examined repository runs.
 //!
-//! The built-in is [`defaults`], a composition of named stages over an [`Api`]: [`STAGE_MANIFEST`] reads the inputs,
-//! `composer.json` and the sources it autoloads, [`STAGE_PARSE`] reads each source's declarations ([`Declaration`]),
-//! and [`STAGE_DECLARATIONS`] writes the public ones. A team's conventions are stages of its own between them: a
+//! The built-in is [`defaults`], a composition of named stages over an [`Api`], each made by its factory: [`manifest`]
+//! ([`STAGE_MANIFEST`]) reads `composer.json` in [`Options::root`] and the sources it autoloads, [`parse`]
+//! ([`STAGE_PARSE`]) reads each source's declarations ([`Declaration`]), and [`declarations`] ([`STAGE_DECLARATIONS`])
+//! writes the public ones in [`Options::namespaces`]. The definition's inputs are read once, into [`Options`], and a
+//! stage gets its part when it's made. A team's conventions are stages of its own between them: a
 //! declaration's doc comment tags and attributes are in its [`Declared`], and [`Api::retain`] leaves out the ones a
 //! team's markers say aren't API. [`main`] runs a composition as an extractor.
 
@@ -15,19 +17,21 @@ pub mod composer;
 pub mod constants;
 mod emit;
 mod lex;
+mod options;
 mod parse;
 mod pipeline;
 mod print;
 
+pub use options::{Options, options};
 pub use parse::{
     Callable, Case, ClassKind, ClassLike, Constant, Declaration, Declared, Doc, Function, Item, Member, Method, Modifiers,
     NamespaceConstant, Parameter, Property, Visibility,
 };
-pub use pipeline::{Apis, Pipeline, STAGE_DECLARATIONS, STAGE_MANIFEST, STAGE_PARSE, Stage, defaults};
+pub use pipeline::{Apis, Pipeline, STAGE_DECLARATIONS, STAGE_MANIFEST, STAGE_PARSE, Stage, declarations, defaults, manifest, parse};
 
-use anyhow::{Context as _, Result, ensure};
+use anyhow::Result;
 use constants::*;
-use projections_extractor_sdk::{Context, Diagnostic, extraction, repository_path, strings};
+use projections_extractor_sdk::{Context, Diagnostic, extraction, fail};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -47,10 +51,8 @@ pub struct Parsed {
 pub struct Api<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The package's directory, relative to the repository (`inputs.root`), by [`STAGE_MANIFEST`]; empty for its root.
+    /// The package's directory, relative to the repository ([`Options::root`]), by [`STAGE_MANIFEST`]; empty for its root.
     pub root: String,
-    /// The namespaces `inputs.namespaces` scopes the API to, by [`STAGE_MANIFEST`]; empty for every namespace.
-    pub namespaces: Vec<String>,
     /// Whether the revision lacks `composer.json` (before the package was added): later stages do nothing, and the
     /// extraction is absent.
     pub absent: bool,
@@ -75,7 +77,6 @@ impl<'c> Api<'c> {
         Api {
             cx,
             root: String::new(),
-            namespaces: Vec::new(),
             absent: false,
             manifest: Value::Null,
             sources: Vec::new(),
@@ -87,39 +88,42 @@ impl<'c> Api<'c> {
         }
     }
 
-    /// [`STAGE_MANIFEST`]: reads `inputs.root` and `inputs.namespaces`, `composer.json` and the sources its `autoload`
-    /// names. A manifest without an `autoload` fails: there is no API to read.
-    pub fn read_manifest(&mut self) -> Result<()> {
+    /// [`STAGE_MANIFEST`]: reads `composer.json` in `root` ([`Options::root`]), normalized as `inputs.root` is, and the
+    /// sources its `autoload` names. A manifest without an `autoload` fails: there is no API to read.
+    pub fn read_manifest(&mut self, root: &str) -> Result<()> {
         let cx = self.cx;
-        let inputs = &cx.definition()["inputs"];
-        self.root = match inputs.get("root") {
-            Some(value) => repository_path(projections_extractor_sdk::text(value, "inputs.root")?)
-                .context("inputs.root must be a directory relative to the project")?,
-            None => String::new(),
-        };
-        self.namespaces = match inputs.get("namespaces") {
-            Some(value) => strings(value, "inputs.namespaces")?,
-            None => Vec::new(),
-        };
-        for namespace in &self.namespaces {
-            ensure!(
-                !namespace.trim_matches('\\').is_empty() && namespace.trim_matches('\\').split('\\').all(is_identifier),
-                "inputs.namespaces names PHP namespaces such as `Acme\\Ledger`, not {namespace:?}"
-            );
-        }
+        self.root = options::package_root(root)?;
         let manifest_path = composer::join(&self.root, COMPOSER_JSON);
         // The manifest is the subject: a revision without it (before the package was added) has no API.
         if !cx.subject_exists(&manifest_path)? {
             self.absent = true;
             return Ok(());
         }
-        self.manifest = composer::manifest(&cx.read_source(&manifest_path)?).with_context(|| format!("Cannot read {manifest_path}"))?;
+        let source = cx.read_source(&manifest_path).map_err(|error| {
+            fail(
+                "The package's manifest can't be read: save it as UTF-8, at most 32 MiB",
+                Some(Diagnostic::new(format!("{error:#}")).at(&manifest_path, None)),
+            )
+        })?;
+        self.manifest = composer::manifest(&source).map_err(|error| {
+            let line = error
+                .chain()
+                .find_map(|cause| cause.downcast_ref::<serde_json::Error>())
+                .map(|error| error.line() as u64)
+                .filter(|line| *line > 0);
+            fail(
+                "The package's manifest doesn't parse as a JSON object: fix it",
+                Some(Diagnostic::new(format!("{error:#}")).at(&manifest_path, line)),
+            )
+        })?;
         let files = cx.files()?;
         self.sources = composer::sources(&self.manifest, &self.root, files);
-        ensure!(
-            !composer::autoload(&self.manifest, "autoload").is_empty(),
-            "{manifest_path} has no autoload (psr-4, psr-0, classmap or files) naming the package's sources, so there is no API to read"
-        );
+        if composer::autoload(&self.manifest, "autoload").is_empty() {
+            return Err(fail(
+                "The package's manifest names no autoloaded sources, so there is no API to read: add an autoload section, or set inputs.root to the package's directory",
+                Some(Diagnostic::new("no autoload (psr-4, psr-0, classmap or files) names the package's sources").at(&manifest_path, None)),
+            ));
+        }
         Ok(())
     }
 
@@ -171,16 +175,17 @@ impl<'c> Api<'c> {
         }
     }
 
-    /// [`STAGE_DECLARATIONS`]: writes the public declarations of the namespaces read, the protected members of the
+    /// [`STAGE_DECLARATIONS`]: writes the public declarations in `namespaces` (every one when it names none), the protected members of the
     /// classes that can be extended, as `api/v0`, leaving out `@internal` ones. A declaration declared again is
     /// warned of; the first, by path, is shown.
-    pub fn declare(&mut self) -> Result<()> {
+    pub fn declare(&mut self, namespaces: &[String]) -> Result<()> {
+        options::check_namespaces(namespaces)?;
         if self.absent {
             return Ok(());
         }
         let mut api = emit::Api::default();
         for parsed in &self.parsed {
-            api.declarations(&parsed.path, &parsed.declarations, &self.namespaces);
+            api.declarations(&parsed.path, &parsed.declarations, namespaces);
         }
         for (path, line, id) in &api.duplicates {
             let message = format!("{id} is declared again; the first declaration, by path, is shown");
@@ -236,8 +241,10 @@ fn member_declared(member: &Member) -> &Declared {
     }
 }
 
-/// The extraction `pipeline` build from the revision `cx` examines.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` builds from the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first.
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut api = Api::new(cx);
     for stage in &pipeline.0 {
@@ -246,12 +253,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(api.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// Whether `name` is a PHP identifier: a letter or underscore, then letters, digits and underscores.

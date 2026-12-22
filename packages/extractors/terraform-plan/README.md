@@ -10,7 +10,7 @@ public so a team can encode its own conventions on top of it rather than fork
 it. The built-in is this crate's default composition:
 
 ```rust
-projections_extractor_terraform_plan::extract(cx, projections_extractor_terraform_plan::defaults())
+projections_extractor_terraform_plan::extract(cx, projections_extractor_terraform_plan::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_terraform_plan::main(defaults().after(STAGE_GRAPH, [owners()]))
+    projections_extractor_terraform_plan::main(|options| defaults(options).after(STAGE_GRAPH, [owners()]))
 }
 ```
 
@@ -33,7 +33,7 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 
 ## The core
 
-- `native(root, definition, cx)` runs the user's Terraform (with trust):
+- `native(root, terraform, run, cx)` runs the user's Terraform (with trust):
   `terraform show -json` of a saved plan, or `terraform plan` then
   `terraform show -json`.
 - `infrastructure(document)` draws a `terraform show -json` document (a plan's,
@@ -46,12 +46,19 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 
 A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the plan or state `document`, and the `entities`,
-`relationships` and `metadata`. `defaults()` is, in order:
+`relationships` and `metadata`. `defaults(options)` is, in order:
 
 | Stage                            | What it does                                                                                                |
 | -------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `terraform-infrastructure/plan`  | Reads `inputs.planJsonPath`'s document, or runs Terraform with trust; a revision without the plan has none. |
 | `terraform-infrastructure/graph` | Draws each resource after apply, its module and the references between them.                                |
+
+Each stage has a factory that makes it: `plan_stage(plan)` and `graph_stage()`.
+`defaults(options)` builds the pipeline from them, giving the plan stage its
+part of `Options`, where the plan comes from (`plan`, a `Plan`: a JSON document,
+or what Terraform shows of a saved plan or a working directory, a `Run`), which
+`options(definition)` reads once from the definition's inputs; no stage reads
+the inputs while it runs. The plan stage checks it as the inputs are.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -79,7 +86,7 @@ fn owners() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_terraform_plan::main(defaults().after(STAGE_GRAPH, [owners()]))
+    projections_extractor_terraform_plan::main(|options| defaults(options).after(STAGE_GRAPH, [owners()]))
 }
 ```
 

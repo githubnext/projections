@@ -6,48 +6,54 @@
 //! `@timestamps_opts` and `@schema_prefix` (set in the module, or by a used module's `__using__`). Migrations under
 //! `priv/<repo>/migrations` are applied in order for their indexes, unique indexes and check constraints.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_FILES`] reads the sources
-//! that may declare or configure schemas, [`STAGE_SCHEMAS`] reads their schema modules with the schema [`Dsl`],
-//! [`STAGE_MIGRATIONS`] applies the migrations and [`STAGE_ENTITIES`] draws the tables. A team's field macros are macros
-//! of its own in that DSL ([`Dsl::define`], built from [`Reader::expand`] and the others' readings), defined by a stage
-//! before [`STAGE_SCHEMAS`]; [`main`] runs a composition as an extractor.
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory: [`files`]
+//! ([`STAGE_FILES`]) reads the sources [`Options::paths`] selects that may declare or configure schemas,
+//! [`schemas_stage`] ([`STAGE_SCHEMAS`]) reads their schema modules with the schema [`Dsl`], [`migrations`]
+//! ([`STAGE_MIGRATIONS`]) applies the migrations [`Options::migrations`] names and [`entities`] ([`STAGE_ENTITIES`])
+//! draws the tables. The definition's inputs are read once, into [`Options`], and a stage gets its part when it's
+//! made. A team's field macros are macros
+//! of its own in that DSL ([`Dsl::define`], built from [`Reader::expand`] and the others' readings), given to the
+//! schemas stage it makes in place of the built-in's ([`STAGE_SCHEMAS`]); [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_ecto::{Macro, STAGE_SCHEMAS, Stage, defaults};
+//! use projections_extractor_ecto::{Dsl, Macro, STAGE_SCHEMAS, defaults, schemas_stage};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `soft_delete()` is the team's macro for the column every soft-deleted table has.
-//!     let macros = Stage::new("macros", |database| {
-//!         database.dsl.define(
-//!             "soft_delete",
-//!             Macro::new(|reader, schema, call, within| {
-//!                 if reader.expand(schema, call.statement, "field :deleted_at, :utc_datetime", within).is_err() {
-//!                     schema.unread.push((call.statement.line, call.statement.compact()));
-//!                 }
-//!             }),
-//!         );
-//!         Ok(())
-//!     });
-//!     projections_extractor_ecto::main(defaults().before(STAGE_SCHEMAS, [macros]))
+//!     let mut dsl = Dsl::ecto();
+//!     dsl.define(
+//!         "soft_delete",
+//!         Macro::new(|reader, schema, call, within| {
+//!             if reader.expand(schema, call.statement, "field :deleted_at, :utc_datetime", within).is_err() {
+//!                 schema.unread.push((call.statement.line, call.statement.compact()));
+//!             }
+//!         }),
+//!     );
+//!     projections_extractor_ecto::main(|options| defaults(options).replace(STAGE_SCHEMAS, schemas_stage(dsl)))
 //! }
 //! ```
 
 mod build;
 mod migrations;
+mod options;
 mod pipeline;
 mod read;
 
 pub use build::extraction;
 pub use migrations::{Index, Migrations, default_index_name};
-pub use pipeline::{Databases, Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_MIGRATIONS, STAGE_SCHEMAS, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{
+    Databases, Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_MIGRATIONS, STAGE_SCHEMAS, Stage, defaults, entities, files, migrations,
+    schemas_stage,
+};
 pub use projections_extractor_elixir_support::{Arg, Block, Call, Expr, Kind, parse};
 pub use read::{
     Aliases, Association, AssociationKind, Column, Defaults, Dsl, Invocation, Macro, PrimaryKey, Reader, Schema, Within, schemas,
     schemas_with, underscore, using_defaults,
 };
 
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, database_extraction, strings};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, database_extraction};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -119,16 +125,6 @@ fn configures_schemas(text: &str) -> bool {
     text.contains("defmacro __using__")
 }
 
-/// The migration directories to read, from `inputs.migrations`: `None` to discover them, an empty list for none.
-fn migration_inputs(definition: &Value) -> Result<Option<Vec<String>>> {
-    Ok(match definition["inputs"].get("migrations") {
-        None | Some(Value::Bool(true)) => None,
-        Some(Value::Bool(false)) => Some(vec![]),
-        Some(Value::String(directory)) => Some(vec![directory.clone()]),
-        Some(value) => Some(strings(value, "inputs.migrations")?),
-    })
-}
-
 /// A source that may declare or configure schemas, parsed: its path, its statements and whether its schema modules
 /// are read (it is selected and declares one) rather than only the `__using__` macros it defines.
 pub struct Source {
@@ -140,13 +136,11 @@ pub struct Source {
 /// A statement not read, by its file and line (0 for a whole file), and why.
 pub type Skipped = (String, usize, String);
 
-/// What stages share: the revision they read, the schema DSL, the sources, the schemas they declare, the migrations
+/// What stages share: the revision they read, the sources, the schemas they declare, the migrations
 /// applied, and the entities, relationships and metadata they draw.
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The schema DSL schema blocks are read with: Ecto's own, [`Dsl::ecto`], until a stage changes it.
-    pub dsl: Dsl,
     /// The sources that may declare or configure schemas, by [`STAGE_FILES`].
     pub sources: Vec<Source>,
     /// The schemas they declare, by [`STAGE_SCHEMAS`].
@@ -168,7 +162,6 @@ impl<'c> Database<'c> {
     pub fn new(cx: &'c Context) -> Self {
         Database {
             cx,
-            dsl: Dsl::ecto(),
             sources: vec![],
             schemas: vec![],
             migrations: Migrations::default(),
@@ -183,17 +176,11 @@ impl<'c> Database<'c> {
     /// The files stage: the sources `inputs.paths` selects (every `lib` directory's by default) that declare a schema,
     /// and those anywhere in `lib` that define a `__using__` macro, parsed. A revision without schema modules has no
     /// schema.
-    pub fn read_files(&mut self) -> Result<()> {
-        let (cx, files, definition) = (self.cx, self.cx.files()?, self.cx.definition());
-        let selected = match definition["inputs"].get("paths") {
-            None => None,
-            Some(Value::String(path)) => Some(vec![path.clone()]),
-            Some(value) => Some(strings(value, "inputs.paths")?),
-        };
-        ensure!(
-            selected.as_ref().is_none_or(|paths| !paths.is_empty()),
-            "inputs.paths must name at least one directory or file"
-        );
+    pub fn read_files(&mut self, selected: Option<&[String]>) -> Result<()> {
+        if let Some(paths) = selected {
+            options::check_paths(paths)?;
+        }
+        let (cx, files) = (self.cx, self.cx.files()?);
         let chosen = |f: &str| match &selected {
             Some(paths) => f.ends_with(".ex") && paths.iter().any(|p| under(f, p)),
             None => in_lib(f) && !ignored(f),
@@ -201,7 +188,7 @@ impl<'c> Database<'c> {
         // Schemas come from the selected files; the `__using__` macros that configure them may be anywhere in `lib`.
         let candidates: Vec<&String> = files.iter().filter(|f| chosen(f) || (in_lib(f) && !ignored(f))).collect();
         for path in candidates {
-            let text = cx.read_source(path)?;
+            let text = read(cx, path)?;
             let (schema, configuring) = (chosen(path) && declares_schema(&text), configures_schemas(&text));
             if !schema && !configuring {
                 continue;
@@ -216,7 +203,7 @@ impl<'c> Database<'c> {
             }
         }
         // A revision without schema modules (before the application had any) has no schema.
-        match &selected {
+        match selected {
             None => {
                 cx.subject_matches(DISCOVERED, &self.schema_files())?;
             }
@@ -238,25 +225,26 @@ impl<'c> Database<'c> {
             .collect()
     }
 
-    /// The schemas stage: the schema modules the sources declare, their blocks read with the DSL, configured by the
+    /// The schemas stage: the schema modules the sources declare, their blocks read with `dsl`, configured by the
     /// `__using__` macros any source defines.
-    pub fn read_schemas(&mut self) -> Result<()> {
+    pub fn read_schemas(&mut self, dsl: &Dsl) -> Result<()> {
         let mut using = BTreeMap::new();
         for source in &self.sources {
             using_defaults(&source.statements, None, &mut using);
         }
         for source in self.sources.iter().filter(|source| source.schemas) {
-            self.schemas
-                .extend(schemas_with(&source.statements, &source.path, &using, &self.dsl));
+            self.schemas.extend(schemas_with(&source.statements, &source.path, &using, dsl));
         }
         Ok(())
     }
 
-    /// The migrations stage: the migrations `inputs.migrations` names (every `priv/<repo>/migrations` by default),
-    /// applied in their timestamps' order.
-    pub fn apply_migrations(&mut self) -> Result<()> {
+    /// The migrations stage: the migrations in `directories` ([`Options::migrations`]; every `priv/<repo>/migrations`
+    /// when it's `None`, none when it's empty), applied in their timestamps' order.
+    pub fn apply_migrations(&mut self, directories: Option<&[String]>) -> Result<()> {
+        if let Some(directories) = directories {
+            options::check_migrations(directories)?;
+        }
         let (cx, files) = (self.cx, self.cx.files()?);
-        let directories = migration_inputs(cx.definition())?;
         let mut migration_files: Vec<&String> = files
             .iter()
             .filter(|f| match &directories {
@@ -267,7 +255,7 @@ impl<'c> Database<'c> {
         // Migrations run in their timestamps' order, which their names start with.
         migration_files.sort_by(|a, b| a.rsplit('/').next().cmp(&b.rsplit('/').next()).then(a.cmp(b)));
         for path in &migration_files {
-            let text = cx.read_source(path)?;
+            let text = read(cx, path)?;
             match parse(&text, path) {
                 Ok(statements) => self.migrations.apply(path, &statements),
                 Err(error) => self.skipped.push(((*path).clone(), 0, format!("{error:#}"))),
@@ -335,8 +323,10 @@ impl<'c> Database<'c> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -345,12 +335,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     database.extraction()
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// Whether a migration is under a directory that holds other applications' files (a dependency's, a test's).
@@ -359,6 +347,16 @@ fn ignored_outside_priv(path: &str) -> bool {
         .rev()
         .skip(1)
         .any(|segment| segment != "priv" && IGNORED.contains(&segment))
+}
+
+/// The source at `path`, failing with what to do when it can't be read as one.
+fn read(cx: &Context, path: &str) -> Result<String> {
+    cx.read_source(path).map_err(|error| {
+        projections_extractor_sdk::fail(
+            "An Elixir source can't be read: save it as UTF-8, at most 32 MiB, or leave it out with inputs.paths or inputs.migrations",
+            Some(projections_extractor_sdk::Diagnostic::new(format!("{error:#}")).at(path, None)),
+        )
+    })
 }
 
 #[cfg(test)]

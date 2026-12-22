@@ -213,7 +213,7 @@ has the full checklist. In short:
 - Each step that shapes the extraction is a named stage, so an extension can put
   its own before or after it, or replace it.
 - The built-in is the library's default pipeline, for example
-  `collect(cx, defaults())` in `sql-schema/src/lib.rs`.
+  `extract(cx, defaults)` in `sql-schema/src/lib.rs`.
 - Each stage has a public factory that makes it, named for the stage, such as
   `pub fn schemas() -> Stage`. A stage with settings takes its typed part of the
   options, which it keeps from then on (`extensions(options.extensions)`), and
@@ -235,12 +235,23 @@ the stage's exported constant (`STAGE_SCHEMAS`, `PRISMA.TABLES`, `StageTables`)
 in its body. Both count only if a custom extractor can import them: through the
 crate root in Rust (`pub mod`s, or a `pub use` of the item, its module or a
 glob), and through the library's public entry in TypeScript. A read of the
-inputs is code such as `definition["inputs"]`, the SDK's `input(…)`,
-`request.inputs` or `DecodeInputs`; besides the options module, only the
-library's `main` (`Main` in Go and C#), which runs a composition as an
-extractor, may read them. Libraries that don't follow them yet are listed in
-`.built-ins/stages-pending.json`, which only shrinks: a new violation fails, and
-so does a listed library that now follows the rule until you remove it.
+inputs is code such as `["inputs"]`, `.get("inputs")` or `.pointer("/inputs…")`
+on the definition however it's reached (`cx.definition()`, a variable or
+parameter holding it), the SDK's `input(…)`, `request.inputs` or `DecodeInputs`;
+an index into another document by another key (`value["sig"]["inputs"]`) isn't
+one. When another document's `inputs` is read some other way, say so on its line
+or the line above, and the check leaves it out:
+
+```rust
+// projections: not the definition's inputs (rustdoc JSON)
+let inputs = &parenthesized["inputs"];
+```
+
+Besides the options module, only the library's `main` (`Main` in Go and C#),
+which runs a composition as an extractor, may read them. Libraries that don't
+follow them yet are listed in `.built-ins/stages-pending.json`, which only
+shrinks: a new violation fails, and so does a listed library that now follows
+the rule until you remove it.
 
 ### The descriptor
 

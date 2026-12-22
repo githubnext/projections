@@ -2,9 +2,11 @@
 //! rather than fork it: the packages a Mix project locks, from `mix.lock` with the dependencies each `mix.exs` declares
 //! (an umbrella's applications too), read from the revision's files with no Elixir, no Mix and no network.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Database`]: [`STAGE_PROJECTS`] reads the root's
-//! `mix.exs` and an umbrella's applications into [`Project`]s, [`STAGE_LOCKFILE`] reads `mix.lock` into [`Locked`]
-//! packages, and [`STAGE_GRAPH`] draws the projects, the packages and what depends on what. A team's conventions are
+//! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory:
+//! [`projects`] ([`STAGE_PROJECTS`]) reads the `mix.exs` in [`Options::root`] and an umbrella's applications into
+//! [`Project`]s, [`lockfile`] ([`STAGE_LOCKFILE`]) reads `mix.lock` into [`Locked`] packages, and [`graph_stage`]
+//! ([`STAGE_GRAPH`]) draws the projects, the packages and what depends on what. The definition's inputs are read once,
+//! into [`Options`], and a stage gets its part when it's made. A team's conventions are
 //! stages of its own: one before [`STAGE_GRAPH`] can change what was read; one after it can annotate what was drawn,
 //! with [`Database::project`] and [`Database::locked`] saying which project or locked package each entity is drawn
 //! from. [`main`] runs a composition as an extractor.
@@ -30,24 +32,27 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_mix::main(defaults().after(STAGE_GRAPH, [internal]))
+//!     projections_extractor_mix::main(|options| defaults(options).after(STAGE_GRAPH, [internal]))
 //! }
 //! ```
 
 mod entities;
 mod graph;
+mod options;
 mod pipeline;
 mod read;
 mod term;
+mod unreadable;
 
 pub use entities::local;
 pub use graph::{Graph, graph};
-pub use pipeline::{Databases, Pipeline, STAGE_GRAPH, STAGE_LOCKFILE, STAGE_PROJECTS, Stage, defaults};
+pub use options::{Options, options};
+pub use pipeline::{Databases, Pipeline, STAGE_GRAPH, STAGE_LOCKFILE, STAGE_PROJECTS, Stage, defaults, graph_stage, lockfile, projects};
 pub use read::{Dependency, Locked, Manifest, dependency, lockfile as parse_lockfile, manifest as parse_manifest};
 pub use term::Term;
 
-use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, extraction, input, key, repository_path};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, extraction, fail, key};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
@@ -85,7 +90,7 @@ pub struct Database<'c> {
     /// Whether the revision has the project (its `mix.exs`, else its `mix.lock`), by [`STAGE_PROJECTS`]: a revision
     /// without it has no packages, and its extraction is absent.
     pub present: bool,
-    /// The project's directory, `inputs.root`, relative to the repository: empty for its root.
+    /// The project's directory, [`Options::root`], relative to the repository: empty for its root.
     pub root: String,
     /// The projects, the root first, by [`STAGE_PROJECTS`].
     pub projects: Vec<Project>,
@@ -128,11 +133,11 @@ impl<'c> Database<'c> {
         }
     }
 
-    /// The projects stage: the root's `mix.exs` in `inputs.root`, and an umbrella's applications, each
-    /// `<apps_path>/<name>/mix.exs`.
-    pub fn read_projects(&mut self) -> Result<()> {
+    /// The projects stage: the root's `mix.exs` in `root` ([`Options::root`]), normalized as `inputs.root` is, and an
+    /// umbrella's applications, each `<apps_path>/<name>/mix.exs`.
+    pub fn read_projects(&mut self, root: &str) -> Result<()> {
         let cx = self.cx;
-        self.root = repository_path(input(cx.definition(), "root", Some("."))?)?;
+        self.root = options::project_root(root)?;
         let (manifest_path, lock_path) = (self.join("mix.exs"), self.join("mix.lock"));
         self.lock_path = lock_path.clone();
         let files: BTreeSet<&str> = cx.files()?.iter().map(String::as_str).collect();
@@ -149,7 +154,11 @@ impl<'c> Database<'c> {
         self.present = true;
         let read_manifest = |path: &str| -> Result<Option<Manifest>> {
             Ok(if files.contains(path) {
-                Some(read::manifest(&cx.read_source(path)?))
+                Some(read::manifest(&source(
+                    cx,
+                    path,
+                    "A mix.exs can't be read: save it as UTF-8, at most 32 MiB",
+                )?))
             } else {
                 None
             })
@@ -205,7 +214,18 @@ impl<'c> Database<'c> {
         }
         let path = &self.lock_path;
         if self.cx.input_exists(path)? {
-            self.lockfile = Some(read::lockfile(&self.cx.read_source(path)?).with_context(|| format!("Cannot read {path}"))?);
+            let summary = "The lockfile can't be read: save it as UTF-8, at most 32 MiB, or run mix deps.get to rewrite it";
+            let lockfile = read::lockfile(&source(self.cx, path, summary)?).map_err(|error| {
+                let first = match error.downcast_ref::<term::Unreadable>() {
+                    Some(unreadable) => Diagnostic::new(&unreadable.problem).at(path, Some(unreadable.line as u64)),
+                    None => Diagnostic::new(format!("{error:#}")).at(path, None),
+                };
+                fail(
+                    "The lockfile isn't one Mix writes: fix it, or run mix deps.get to rewrite it",
+                    Some(first),
+                )
+            })?;
+            self.lockfile = Some(lockfile);
         }
         Ok(())
     }
@@ -235,6 +255,12 @@ impl<'c> Database<'c> {
     }
 }
 
+/// The source at `path`, failing with `summary` when it can't be read as one.
+fn source(cx: &Context, path: &str, summary: &str) -> Result<String> {
+    cx.read_source(path)
+        .map_err(|error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None))))
+}
+
 /// The object `value` is, or an empty one.
 pub(crate) fn object(value: Value) -> Map<String, Value> {
     match value {
@@ -243,9 +269,10 @@ pub(crate) fn object(value: Value) -> Map<String, Value> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`]. Its entities and
-/// relationships are sorted by ID.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first: the built-in's, for [`defaults`]. Its entities and relationships are sorted by ID.
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -257,10 +284,8 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(extraction("graph/v0", database.entities, database.relationships, metadata))
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

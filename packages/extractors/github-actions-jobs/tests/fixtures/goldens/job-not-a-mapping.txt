@@ -1,1 +1,1 @@
-jobs.build must be an object
+A job isn't a mapping: fix the workflow. First: .github/workflows/ci.yml: jobs.build must be an object

@@ -31,6 +31,7 @@ from python_api_declarations import (
     first_party_bases,
     is_dataclass,
     is_property_accessor,
+    resolve_class_ref,
     value_entity,
     with_decorators,
 )
@@ -227,7 +228,7 @@ class Extraction:
                 if emit:
                     self.members(member_id, module.name, first, nested_flavour)
             elif is_function(first):
-                kind, data, line = self.method(nodes, name)
+                kind, data, line = self.method(nodes, name, module)
                 self.inherit(data, inherited)
                 add(member_id, kind, name, data, module, line, class_id)
             else:
@@ -291,38 +292,37 @@ class Extraction:
         if inherited is not None:
             data["contract"].setdefault("native", {})["inheritedFrom"] = inherited
 
-    def method(self, nodes, name):
+    def method(self, nodes, name, module=None):
         """A method, or a property: its getter's type, and whether a setter makes it writable."""
-        getters = [node for node in nodes if set(decorator_names(node)) & PROPERTY_DECORATORS]
-        if getters:
-            getter = getters[0]
-            returns = text(getter.returns)
-            writable = any(
-                isinstance(decorator, ast.Attribute) and decorator.attr == "setter"
-                for node in nodes
-                for decorator in node.decorator_list
-            )
-            term = sorted(set(decorator_names(getter)) & PROPERTY_DECORATORS)[0]
-            contract = {"declaration": "property", "term": term, "visibility": "public", "access": {"read": "public"}}
-            access = {"name": "access", "value": READ_WRITE if writable else READ_ONLY}
-            if returns is not None:
-                contract["type"] = {"text": returns}
-            if writable:
-                contract["access"]["write"] = "public"
-            else:
-                contract["readonly"] = True
-            if set(decorator_names(getter)) & ABSTRACT_DECORATORS:
-                contract["abstract"] = True
-            written = "{}: {}".format(name, returns) if returns is not None else name
-            data = with_decorators({"signature": written, "contract": contract}, getter)
-            data["attributes"] = [access] + data.get("attributes", [])
-            return "property", data, getter.lineno
+        resolved = resolve_property_nodes(self.package, module, nodes)
+        if resolved is not None:
+            getter, setter, deleter, term, returns = resolved
+            anchor = getter if getter in nodes else nodes[0]
+            abstract = any(is_abstract_function(node) for node in (getter, setter, deleter))
+            return self.property_member(name, anchor, returns, setter is not None, term, anchor, abstract)
         methods = [node for node in nodes if not is_property_accessor(node)] or nodes
         declaration = "constructor" if name == "__init__" else "method"
         decorators = set(decorator_names(methods[-1]))
         bound = "staticmethod" not in decorators
         data, implementation = callable_entity(methods, name, declaration, bound)
         return "method", data, implementation.lineno
+
+    @staticmethod
+    def property_member(name, anchor, returns, writable, term, decorator_source, abstract=False):
+        contract = {"declaration": "property", "term": term, "visibility": "public", "access": {"read": "public"}}
+        access = {"name": "access", "value": READ_WRITE if writable else READ_ONLY}
+        if returns is not None:
+            contract["type"] = {"text": returns}
+        if writable:
+            contract["access"]["write"] = "public"
+        else:
+            contract["readonly"] = True
+        if abstract:
+            contract["abstract"] = True
+        written = "{}: {}".format(name, returns) if returns is not None else name
+        data = with_decorators({"signature": written, "contract": contract}, decorator_source)
+        data["attributes"] = [access] + data.get("attributes", [])
+        return "property", data, anchor.lineno
 
     def attribute(self, node, name, flavour, frozen, owner):
         """A class attribute: a class variable (`ClassVar`) belongs to the class; a frozen dataclass's or named
@@ -436,3 +436,63 @@ def canonical_path(paths):
     """The path a declaration reached by several is written at: the shortest module path (`flask` before
     `flask.app`), then the first by name, so adding a deeper re-export never moves it."""
     return min(paths, key=lambda path: (path[0].count("."), path[0], path[1]))
+
+
+def is_abstract_function(node):
+    return node is not None and bool(set(decorator_names(node)) & ABSTRACT_DECORATORS)
+
+
+def accessor_target(package, module, node, state, seen):
+    """Resolves a property accessor decorator (`@prop.setter`, `@Base.prop.getter`) to `(base_state, slot)`."""
+    for decorator in node.decorator_list:
+        if not (isinstance(decorator, ast.Attribute) and decorator.attr in ("getter", "setter", "deleter")):
+            continue
+        if isinstance(decorator.value, ast.Name) and decorator.value.id == node.name and state is not None:
+            return state, decorator.attr
+        if isinstance(decorator.value, ast.Attribute) and module is not None:
+            owner = resolve_class_ref(package, module.name, decorator.value.value)
+            if owner is not None:
+                found = find_property_on_class(package, owner[1], owner[0], decorator.value.attr, seen)
+                if found is not None:
+                    return found, decorator.attr
+    return None
+
+
+def resolve_property_nodes(package, module, nodes, seen=frozenset()):
+    """Resolves a class body's definitions for one name to `(getter, setter, deleter, term, returns)`, or None."""
+    state = None
+    for node in nodes:
+        prop_terms = sorted(set(decorator_names(node)) & PROPERTY_DECORATORS)
+        if prop_terms:
+            state = (node, None, None, prop_terms[0], text(node.returns))
+            continue
+        resolved = accessor_target(package, module, node, state, seen)
+        if resolved is not None:
+            (getter, setter, deleter, term, returns), slot = resolved
+            if slot == "getter":
+                getter = node
+                if node.returns is not None:
+                    returns = text(node.returns)
+            elif slot == "setter":
+                setter = node
+            else:
+                deleter = node
+            state = (getter, setter, deleter, term, returns)
+            continue
+        state = None
+    return state
+
+
+def find_property_on_class(package, base_module, base_class, prop_name, seen=frozenset()):
+    """Finds a property named `prop_name` on `base_class` or its first-party MRO."""
+    if len(seen) >= MAX_RESOLUTION_DEPTH:
+        return None
+    for owner, owner_module in linearization(package, base_module, base_class):
+        key = (owner_module, owner.name, prop_name)
+        if key in seen:
+            return None
+        matches = [s for s in owner.body if is_function(s) and s.name == prop_name]
+        if not matches:
+            continue
+        return resolve_property_nodes(package, package.modules[owner_module], matches, seen | {key})
+    return None

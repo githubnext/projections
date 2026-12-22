@@ -210,22 +210,21 @@ missing one is a missing input, and when every one is missing the revision is
 
 Names follow JPA's defaults or Spring Boot's: a `PhysicalNamingStrategy` of your
 own, such as one that prefixes every table, isn't applied, since the reader
-can't run the Java that implements it. Apply it instead as a `Naming` set by a
-stage of your own before `schema`. The extension is a custom extractor: a small
-Rust program that runs the library's `main` with the default composition and
-your stage. It draws the built-in's columns, keys and foreign keys, on tables
-named your way:
+can't run the Java that implements it. Apply it instead as a `Naming` of your
+own, given to the schema stage (`schema_stage(naming)`) in place of the
+built-in's. The extension is a custom extractor: a small Rust program that runs
+the library's `main` with the default composition and your schema stage. It
+draws the built-in's columns, keys and foreign keys, on tables named your way:
 
 ```rust
-use projections_extractor_jpa::{STAGE_SCHEMA, Stage, defaults};
+use projections_extractor_jpa::{STAGE_SCHEMA, defaults, schema_stage};
 
 fn main() -> std::process::ExitCode {
-    let naming = Stage::new("shop-naming", |database| {
-        let base = database.naming.clone();
-        database.naming = base.clone().tables(move |logical| format!("shop_{}", base.table(logical)));
-        Ok(())
-    });
-    projections_extractor_jpa::main(defaults().before(STAGE_SCHEMA, [naming]))
+    projections_extractor_jpa::main(|options| {
+        let base = options.naming.clone();
+        let naming = base.clone().tables(move |logical| format!("shop_{}", base.table(logical)));
+        defaults(options).replace(STAGE_SCHEMA, schema_stage(naming))
+    })
 }
 ```
 

@@ -310,11 +310,11 @@ export function mountInspector(element: HTMLElement, options: MountInspectorOpti
         render(view === 'stage' ? <StagePage store={store} context={context} /> : <FixturesWorkbench store={store} context={context} />)
         return
       }
-      const [supplied, base] = await Promise.all([
+      const [supplied, {base, withheld, origin}] = await Promise.all([
         api.document(),
         api.renderers().then(
-          list => list?.customRendererBase,
-          () => undefined,
+          list => ({base: list?.customRendererBase, withheld: list?.customRendererWithheld, origin: list?.customRendererOrigin}),
+          () => ({base: undefined, withheld: undefined, origin: undefined}),
         ),
       ])
       // An explore session opens on its Explore view; `inspect` opens the Inspector.
@@ -369,6 +369,8 @@ export function mountInspector(element: HTMLElement, options: MountInspectorOpti
           {...(options.definitionRevision ? {definitionRevision: options.definitionRevision} : {})}
           {...(initial ? {initial} : {})}
           {...(base ? {customRendererBase: base} : {})}
+          {...(withheld ? {customRendererWithheld: withheld} : {})}
+          {...(origin ? {customRendererOrigin: origin} : {})}
           {...(initialDocument ? {initialDocument} : {})}
         />,
       )

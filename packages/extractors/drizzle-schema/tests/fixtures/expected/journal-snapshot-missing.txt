@@ -1,1 +1,1 @@
-drizzle/meta/_journal.json lists the migration 0001_step_2, but its snapshot drizzle/meta/0001_snapshot.json is missing
+The drizzle-kit journal lists a migration whose snapshot is missing: restore the snapshot, or generate the migrations again. First: drizzle/meta/_journal.json: It lists the migration 0001_step_2, but its snapshot drizzle/meta/0001_snapshot.json is missing

@@ -2,9 +2,11 @@
 //! Without one these tests are skipped with a message, except in CI (`CI` set),
 //! where GitHub-hosted runners have Chrome and a missing browser is a failure.
 
+mod support;
+
 use projections_cli::{
     browser::{self, Transport},
-    runtime::{DefinitionSource, Runner},
+    runtime::DefinitionSource,
     snapshot,
 };
 use serde_json::json;
@@ -120,7 +122,7 @@ fn cli(repo: &Path, browser: &Path, args: &[&str]) -> Output {
 /// [`cli`] with more environment variables.
 fn cli_with(repo: &Path, browser: &Path, args: &[&str], environment: &[(&str, &Path)]) -> Output {
     let temporary = tempfile::tempdir().unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+    let output = crate::support::projections()
         .envs(environment.iter().copied())
         .arg("-C")
         .arg(repo)
@@ -569,6 +571,53 @@ fn frames_record_the_playback_loop_back_and_forth() {
     assert!(String::from_utf8_lossy(&still.stderr).contains("--frames"));
 }
 
+/// An empty picture has nothing to shrink: at a phone's width its renderer's empty state is drawn at its own size,
+/// the image that wide, with no warning that it is too small to read, one revision and a comparison alike.
+#[test]
+fn an_empty_picture_is_drawn_at_its_size() {
+    let Some(browser) = prerequisites("an empty snapshot") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    fs::write(
+        definition_file(repo.path().join(".projections/layout/projection.json")),
+        serde_json::to_vec(&json!({"id": "layout", "title": "Layout", "renderer": "graph", "extractor": {"command": ["node", "-e", "0"]}}))
+            .unwrap(),
+    )
+    .unwrap();
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    fs::write(
+        file("empty.json"),
+        serde_json::to_vec(&json!({"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []})).unwrap(),
+    )
+    .unwrap();
+    let size = ["--width", "390", "--height", "700"];
+    let empty = file("empty.json");
+    for (name, command) in [
+        ("show", vec!["show", "--from", &empty, "-p", "layout"]),
+        (
+            "compare",
+            vec![
+                "compare",
+                "--before-extraction",
+                &empty,
+                "--after-extraction",
+                &empty,
+                "-p",
+                "layout",
+            ],
+        ),
+    ] {
+        let png = file(&format!("{name}.png"));
+        let drawn = cli(repo.path(), &browser, &[&command[..], &size, &["--png", &png]].concat());
+        succeeded(&drawn);
+        let notes = String::from_utf8_lossy(&drawn.stderr);
+        assert!(!notes.contains("% of its size"), "{name}: {notes}");
+        assert_eq!(dimensions(&fs::read(&png).unwrap()).0, 390, "{name}: {notes}");
+    }
+}
+
 /// An animation sized to its content is one size for every frame, covering the largest of them, so its card never
 /// moves: a pipeline that grows from three stages to six records every frame as wide as the six-stage image, wider
 /// than the three-stage one.
@@ -719,7 +768,7 @@ fn a_saved_document_renders_without_running_extractors_and_failures_are_reported
     };
     let (repo, _, head) = repository();
     let output = tempfile::tempdir().unwrap();
-    let document = Runner::new(repo.path().to_owned(), false)
+    let document = crate::support::runner(repo.path().to_owned(), false)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .show("files", &head, None)
         .unwrap();
@@ -1708,6 +1757,65 @@ fn a_diff_drawn_taller_than_its_renderer_asks_grows_to_show_its_top_and_bottom()
     }
 }
 
+/// Custom renderers whose card runs nearly the frame's whole width, closer to its sides than the band the cut check
+/// leaves out there, so its rows read as a band right across the frame (a renderer's toolbar): a faint fill a few levels
+/// off the frame's background, bordered, with a strip of the background's own colour inside it (a bar's empty track, or
+/// the anti-aliased edge of its title's text). Whole, with a status footer fixed across the frame's foot, the fill gives
+/// way to its border and then the background above and below the strip, so the image says nothing of cutting it off;
+/// fixed past the frame's top or bottom, the fill runs to that edge, and the image says it cuts it off.
+#[test]
+fn a_wide_card_is_cut_off_only_where_its_fill_runs_to_the_edge() {
+    let Some(browser) = prerequisites("snapshot of a wide card") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    let path = repo.path();
+    let (ground, fill, border) = ("rgb(239, 238, 233)", "rgb(243, 242, 239)", "rgb(176, 116, 21)");
+    let card = |place: &str, strip: &str, position: &str| {
+        format!(
+            "body::before {{ content: ''; position: {position}; z-index: 10; {place}; left: 12px; right: 12px; height: 160px; \
+               box-sizing: border-box; border: 1px solid {border}; border-radius: 4px; background: {fill}; }} \
+             body::after {{ content: ''; position: {position}; z-index: 11; {strip}; left: 200px; width: 40px; height: 2px; \
+               background: {ground}; }}"
+        )
+    };
+    let footer = format!(
+        "html::after {{ content: ''; position: fixed; z-index: 12; left: 0; right: 0; bottom: 0; height: 32px; \
+           border-top: 1px solid {border}; background: {fill}; }}"
+    );
+    let variants = [
+        ("whole", format!("{} {footer}", card("top: 12px", "top: 60px", "absolute")), false),
+        ("top", card("top: -40px", "top: 20px", "fixed"), true),
+        ("bottom", card("bottom: -40px", "bottom: 20px", "fixed"), true),
+    ];
+    let html = fs::read_to_string(assets().join("renderers/file-packing/index.html")).unwrap();
+    for (id, css, _) in &variants {
+        let bundle = path.join(format!(".projections/{id}/ui"));
+        fs::create_dir_all(&bundle).unwrap();
+        let style = format!(
+            "<style>html, body {{ background: {ground} !important; }} body > * {{ visibility: hidden !important; }} {css}</style></head>"
+        );
+        fs::write(bundle.join("index.html"), html.replacen("</head>", &style, 1)).unwrap();
+        fs::copy(assets().join("renderers/file-packing/renderer.json"), bundle.join("renderer.json")).unwrap();
+        fs::write(
+            definition_file(path.join(format!(".projections/{id}/projection.json"))),
+            serde_json::to_vec(&json!({"id": id, "extractor": "repository-map", "renderer": {"bundle": format!(".projections/{id}/ui")}}))
+                .unwrap(),
+        )
+        .unwrap();
+    }
+    git(path, &["add", "--all"]);
+    git(path, &["commit", "--quiet", "-m", "wide card renderers"]);
+    let output = tempfile::tempdir().unwrap();
+    for (id, _, cut) in variants {
+        let png = output.path().join(format!("{id}.png")).to_string_lossy().into_owned();
+        let drawn = cli(path, &browser, &["show", "-p", id, "--trust", "--png", &png]);
+        succeeded(&drawn);
+        let notes = String::from_utf8_lossy(&drawn.stderr);
+        assert_eq!(notes.contains("cuts off"), cut, "{id}: {notes}");
+    }
+}
+
 /// A two-card cycle, shown and compared with the graph that lacks its back edge: the back edge runs along a row below
 /// the cards, whose anti-aliased edges share a colour either side of its core, and is no fill cut off there. The image
 /// hugs the two cards, as it did before back edges were drawn, and says nothing of cutting them off.
@@ -2505,7 +2613,7 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
         return;
     };
     let (repo, base, head) = repository();
-    let runner = Runner::new(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
     let document = runner.compare_with("files", &base, &head, DefinitionSource::Base).unwrap().document;
     let request = |transport| snapshot::Request {
         document: document.clone(),
@@ -2549,7 +2657,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         return;
     };
     let (repo, base, head) = repository();
-    let runner = Runner::new(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let runner = crate::support::runner(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
     let document = runner.compare_with("files", &base, &head, DefinitionSource::Base).unwrap().document;
     let request = |theme| snapshot::Request {
         document: document.clone(),
@@ -2594,11 +2702,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
 fn arguments_are_checked_before_any_work() {
     let repo = tempfile::tempdir().unwrap();
     let run = |args: &[&str]| {
-        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
-            .args(args)
-            .current_dir(repo.path())
-            .output()
-            .unwrap();
+        let output = crate::support::projections().args(args).current_dir(repo.path()).output().unwrap();
         assert!(!output.status.success());
         String::from_utf8_lossy(&output.stderr).into_owned()
     };
@@ -2718,7 +2822,7 @@ fn a_failed_image_leaves_one_json_document_on_stdout() {
     let range = format!("{base}..{head}");
     for command in [["compare", range.as_str(), "-p", "files"], ["show", head.as_str(), "-p", "files"]] {
         let image = directory.path().join(format!("{}.png", command[0]));
-        let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        let output = crate::support::projections()
             .arg("-C")
             .arg(repo.path())
             .args(command)
@@ -2764,7 +2868,7 @@ fn the_browser_sandbox_is_off_only_when_asked() {
     let assets = placeholder_assets();
     let run = |flag: bool, variable: Option<&str>| {
         let _ = fs::remove_file(&switches);
-        let mut command = Command::new(env!("CARGO_BIN_EXE_projections"));
+        let mut command = crate::support::projections();
         command
             .arg("-C")
             .arg(repo.path())
@@ -2842,7 +2946,7 @@ fn a_dependency_graph_is_judged_by_the_changes_it_draws() {
     };
     let (repo, base, head) = dependency_repository();
     // Its extractor is a command, which runs repository code.
-    let comparison = Runner::new(repo.path().to_owned(), true)
+    let comparison = crate::support::runner(repo.path().to_owned(), true)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .compare("deps", &base, &head)
         .unwrap();

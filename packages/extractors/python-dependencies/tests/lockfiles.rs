@@ -3,8 +3,8 @@
 //! `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-python-dependencies`.
 
 use projections_extractor_python_dependencies::collect;
-use projections_extractor_sdk::repository_files;
 use projections_extractor_sdk::testing::{self, golden};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, repository_files};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -256,8 +256,18 @@ fn several_lockfiles_need_the_manager_named_unless_the_manifest_configures_one()
         "several",
         &[("pyproject.toml", manifest), ("uv.lock", &uv), ("poetry.lock", &poetry)],
     );
-    let error = format!("{:#}", extract(&root, json!({})).unwrap_err());
-    assert!(error.contains("Several lockfiles (uv.lock, poetry.lock)"), "{error}");
+    let error = extract(&root, json!({})).unwrap_err();
+    assert!(
+        format!("{error:#}").contains("Several lockfiles (uv.lock, poetry.lock)"),
+        "{error:#}"
+    );
+    // Its summary is the built-in's own words, the lockfiles it found the first error.
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "Lockfiles of several package managers are present: set inputs.manager to the one to read"
+    );
+    assert_eq!(failed.first, Some(Diagnostic::new("Several lockfiles (uv.lock, poetry.lock)")));
     let chosen = extract(&root, json!({"manager": "poetry"})).unwrap();
     assert_eq!(chosen["metadata"]["lockfile"], "poetry.lock");
     fs::write(root.join("pyproject.toml"), format!("{manifest}[tool.uv]\npackage = false\n")).unwrap();

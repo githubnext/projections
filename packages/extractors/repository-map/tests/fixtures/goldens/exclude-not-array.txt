@@ -1,1 +1,1 @@
-inputs.exclude must be an array
+inputs.exclude isn't a list of path patterns: set it to an array of globs, such as "src/**". First: inputs.exclude must be an array

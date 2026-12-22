@@ -41,6 +41,7 @@
 mod api;
 mod attributes;
 mod document;
+mod failure;
 mod headers;
 mod inline;
 mod json;
@@ -65,8 +66,8 @@ pub use options::{Options, options};
 pub use schemas::{own_properties, schema_id};
 pub use types::{member, type_of};
 
-use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, KeyLines, extraction, parse_yaml, without_bom};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, KeyLines, extraction, fail, parse_yaml, without_bom};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
@@ -82,13 +83,23 @@ pub const LIMITATIONS: [&str; 4] = [
 ];
 
 /// The document's text as JSON: `.json` files are JSON, `.yaml` and `.yml`
+/// The summary of a document that doesn't parse.
+const UNPARSED: &str = "The API document doesn't parse as JSON or YAML: fix its syntax";
+
 /// YAML, and anything else whichever its first character says.
 pub fn parse(path: &str, source: &str) -> Result<Value> {
     let source = without_bom(source);
     if is_json(path, source) {
-        json::parse(source).with_context(|| format!("{path} isn't valid JSON"))
+        json::parse(source).map_err(|error| {
+            let mut first = Diagnostic::new(format!("Not valid JSON: {error}"));
+            first = match error.line() {
+                0 => first.at(path, None),
+                line => first.at(path, Some(line as u64)).column(error.column() as u64),
+            };
+            fail(UNPARSED, Some(first))
+        })
     } else {
-        parse_yaml(source, path)
+        parse_yaml(source, path).map_err(|error| failure::failing(UNPARSED, Some(path), error))
     }
 }
 
@@ -173,11 +184,25 @@ pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
     pipeline.check()?;
     let path = options.document.as_str();
     // A revision before the document was added (or after it was removed) has no API.
-    if !cx.subject_exists(path)? {
+    let exists = cx.subject_exists(path).map_err(|error| {
+        failure::failing(
+            "inputs.document is outside the projection: name a file in its project and scope",
+            None,
+            error,
+        )
+    })?;
+    if !exists {
         let metadata = json!({"document": path, "limitations": LIMITATIONS});
         return Ok(extraction("api/v0", vec![], vec![], Some(metadata)));
     }
-    let (extraction, notes) = extract_with(path, &cx.read_source(path)?, pipeline)?;
+    let source = cx.read_source(path).map_err(|error| {
+        failure::failing(
+            "The API document can't be read: make it a regular text file, or set inputs.document to another",
+            Some(path),
+            error,
+        )
+    })?;
+    let (extraction, notes) = extract_with(path, &source, pipeline)?;
     for note in notes {
         cx.diagnose(&note);
     }
@@ -187,7 +212,7 @@ pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| collect(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| collect(cx, compose))
 }
 
 /// An ID segment for a name: `%` and spaces percent-encoded, since a space

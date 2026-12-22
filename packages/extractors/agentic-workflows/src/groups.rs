@@ -2,9 +2,65 @@
 //! and the ones that support it, drawn and compared as one unit.
 
 use anyhow::{Result, bail};
-use projections_extractor_sdk::glob;
-use serde_json::Value;
+use projections_extractor_sdk::{glob, text};
+use regex::Regex;
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
+
+/// How workflows are grouped (`inputs.groups`), read and checked ([`Groups::read`]).
+#[derive(Clone, Debug, Default)]
+pub enum Groups {
+    /// No groups.
+    #[default]
+    None,
+    /// `"prefix"`: each workflow with the workflows named after it and a dash.
+    Prefix,
+    /// An object of group name to globs, in name order: a workflow whose path or name matches one is in that group.
+    Globs(Vec<(String, Vec<Regex>)>),
+}
+
+impl Groups {
+    /// The groups `input` (`inputs.groups`) declares: `"prefix"`, or an object of group name to a glob or a list of
+    /// globs, each a nonempty string without NULs; none without it.
+    pub fn read(input: Option<&Value>) -> Result<Self> {
+        Self::declared(input).map_err(|error| crate::options::invalid_groups(&error))
+    }
+
+    /// [`Groups::read`], failing with the error itself.
+    fn declared(input: Option<&Value>) -> Result<Self> {
+        match input.filter(|input| !input.is_null()) {
+            None => Ok(Groups::None),
+            Some(Value::String(mode)) if mode == "prefix" => Ok(Groups::Prefix),
+            Some(Value::Object(groups)) => {
+                let mut patterns = Vec::new();
+                for (group, globs) in groups {
+                    let label = format!("inputs.groups.{group}");
+                    let globs = match globs {
+                        Value::String(pattern) => vec![text(&json!(pattern), &label)?.to_owned()],
+                        other => projections_extractor_sdk::strings(other, &label)?,
+                    };
+                    patterns.push((
+                        group.clone(),
+                        globs.iter().map(|pattern| glob(pattern)).collect::<Result<Vec<_>>>()?,
+                    ));
+                }
+                Ok(Groups::Globs(patterns))
+            }
+            Some(_) => bail!("inputs.groups must be \"prefix\" or an object of group name to globs"),
+        }
+    }
+
+    /// The group of each workflow path of `paths` that has one, `paths` being `(path, name)` pairs: by prefix
+    /// (`docs-bot` with `docs-bot-links` and `docs-bot-examples`), or the first group, by name, one of whose globs the
+    /// path or name matches.
+    pub fn assign(&self, paths: &[(String, String)]) -> BTreeMap<String, String> {
+        match self {
+            Groups::None => BTreeMap::new(),
+            Groups::Prefix => by_prefix(paths),
+            Groups::Globs(patterns) => by_globs(patterns, paths),
+        }
+    }
+}
 
 /// The group of each workflow path that has one, from `groups`: `"prefix"`
 /// groups each workflow with the workflows named after it and a dash
@@ -12,12 +68,7 @@ use std::collections::BTreeMap;
 /// group name to globs puts a workflow whose path or name matches one in that
 /// group (the first by name, when several match).
 pub fn groups(input: Option<&Value>, paths: &[(String, String)]) -> Result<BTreeMap<String, String>> {
-    match input.filter(|input| !input.is_null()) {
-        None => Ok(BTreeMap::new()),
-        Some(Value::String(mode)) if mode == "prefix" => Ok(by_prefix(paths)),
-        Some(Value::Object(groups)) => by_globs(groups, paths),
-        Some(_) => bail!("inputs.groups must be \"prefix\" or an object of group name to globs"),
-    }
+    Ok(Groups::read(input)?.assign(paths))
 }
 
 /// `paths` are `(path, name)` pairs.
@@ -39,24 +90,16 @@ fn by_prefix(paths: &[(String, String)]) -> BTreeMap<String, String> {
     groups
 }
 
-fn by_globs(groups: &serde_json::Map<String, Value>, paths: &[(String, String)]) -> Result<BTreeMap<String, String>> {
-    let mut patterns = Vec::new();
-    for (group, globs) in groups {
-        let globs = match globs {
-            Value::String(pattern) => vec![pattern.clone()],
-            other => projections_extractor_sdk::strings(other, &format!("inputs.groups.{group}"))?,
-        };
-        patterns.push((group, globs.iter().map(|pattern| glob(pattern)).collect::<Result<Vec<_>>>()?));
-    }
-    Ok(paths
+fn by_globs(patterns: &[(String, Vec<Regex>)], paths: &[(String, String)]) -> BTreeMap<String, String> {
+    paths
         .iter()
         .filter_map(|(path, name)| {
             let (group, _) = patterns
                 .iter()
                 .find(|(_, globs)| globs.iter().any(|glob| glob.is_match(path) || glob.is_match(name)))?;
-            Some((path.clone(), (*group).clone()))
+            Some((path.clone(), group.clone()))
         })
-        .collect())
+        .collect()
 }
 
 #[cfg(test)]

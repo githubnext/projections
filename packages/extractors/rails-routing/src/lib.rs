@@ -7,36 +7,37 @@
 //! needs the running application (routes added by gems, computed arguments, loops) is listed as unresolved rather than
 //! guessed.
 //!
-//! The built-in is [`defaults`], a composition of named stages over a [`Routing`]: [`STAGE_FILES`] finds each
-//! application's routes file, [`STAGE_EVALUATE`] evaluates it with the routing [`Dsl`] and [`STAGE_ENTITIES`] draws its
-//! routes. A team's routing helpers are methods of its own in that DSL ([`Dsl::define`], with [`Mapper::expand`],
-//! [`Mapper::scope_block`] and [`Mapper::constraints_block`]), defined by a stage before [`STAGE_EVALUATE`]; [`main`]
-//! runs a composition as an extractor.
+//! The built-in is [`defaults`], a composition of named stages over a [`Routing`], each made by its factory, the
+//! definition's inputs read once into [`options::Options`] ([`options()`]): [`STAGE_FILES`] ([`files`]) finds each
+//! application's routes file, [`STAGE_EVALUATE`] ([`evaluate_stage`]) evaluates it with the routing [`Dsl`] it's given and
+//! [`STAGE_ENTITIES`] ([`entities_stage`]) draws its routes. A team's routing helpers are methods of its own in that DSL
+//! ([`Dsl::define`], with [`Mapper::expand`], [`Mapper::scope_block`] and [`Mapper::constraints_block`]), given to the
+//! evaluate stage in place of Rails' own; [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_rails_routing::{Method, Options, STAGE_EVALUATE, Stage, defaults};
+//! use projections_extractor_rails_routing::{Dsl, Method, Options, STAGE_EVALUATE, defaults, evaluate_stage};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `api_version 2 do … end` is the team's helper for a versioned scope.
-//!     let helpers = Stage::new("helpers", |routing| {
-//!         routing.dsl.define(
-//!             "api_version",
-//!             Method::new(|mapper, expr, call, _| {
-//!                 let version = call.positional().next().map(|v| v.text.clone()).unwrap_or_default();
-//!                 let body = call.block.as_ref().map_or(&[][..], |block| &block.body[..]);
-//!                 let options = Options::from_ruby(&format!("path: \"v{version}\", module: \"v{version}\""))?;
-//!                 mapper.scope_block(expr, &options, None, body)
-//!             }),
-//!         );
-//!         Ok(())
-//!     });
-//!     projections_extractor_rails_routing::main(defaults().before(STAGE_EVALUATE, [helpers]))
+//!     let mut dsl = Dsl::rails();
+//!     dsl.define(
+//!         "api_version",
+//!         Method::new(|mapper, expr, call, _| {
+//!             let version = call.positional().next().map(|v| v.text.clone()).unwrap_or_default();
+//!             let body = call.block.as_ref().map_or(&[][..], |block| &block.body[..]);
+//!             let options = Options::from_ruby(&format!("path: \"v{version}\", module: \"v{version}\""))?;
+//!             mapper.scope_block(expr, &options, None, body)
+//!         }),
+//!     );
+//!     projections_extractor_rails_routing::main(|options| defaults(options).replace(STAGE_EVALUATE, evaluate_stage(dsl)))
 //! }
 //! ```
 
 mod build;
 mod extract;
+mod failure;
 mod mapper;
+pub mod options;
 mod pipeline;
 mod resource;
 mod scope;
@@ -44,11 +45,17 @@ mod scope;
 pub use build::{entities as route_entities, signature};
 pub use extract::{EXTRACTOR, Evaluated, LIMITATIONS, RoutesFile, Routing, api_only, application_root, extract, main};
 pub use mapper::{Dsl, Mapper, Method, Options, Route, Scope, Unresolved};
-pub use pipeline::{Pipeline, Routings, STAGE_ENTITIES, STAGE_EVALUATE, STAGE_FILES, Stage, defaults};
-pub use projections_extractor_ruby_support::{Arg, Block, Call, Expr, Kind, Stmt, inflect::Inflections, parse};
+pub use options::options;
+pub use pipeline::{
+    Pipeline, Routings, STAGE_ENTITIES, STAGE_EVALUATE, STAGE_FILES, Stage, defaults, entities_stage, evaluate_stage, files,
+};
+pub use projections_extractor_ruby_support::{Arg, Block, Call, Expr, Kind, Stmt, SyntaxError, inflect::Inflections, parse};
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use std::rc::Rc;
+
+/// What a routes file, or one it draws, that doesn't parse fails with.
+const UNPARSED: &str = "A routes file doesn't parse as Ruby: fix it, or report it if Ruby runs it";
 
 /// Reads a repository-relative file, `None` when it doesn't exist.
 pub type Read<'a> = dyn Fn(&str) -> Result<Option<String>> + 'a;
@@ -101,10 +108,13 @@ fn draw_blocks(statements: &[Stmt]) -> Vec<&[Stmt]> {
 
 /// The routes, unresolved declarations and constrained scopes of one application, evaluated with `dsl`.
 pub fn evaluate_scoped(application: &Application, dsl: &Dsl) -> Result<Scoped> {
-    let statements = parse(application.source, application.path)?;
+    let statements = parse(application.source, application.path).map_err(|error| failure::unparsed(UNPARSED, application.path, error))?;
     let blocks = draw_blocks(&statements);
     if blocks.is_empty() {
-        bail!("{} has no routes.draw block; it isn't a Rails routes file", application.path);
+        return Err(projections_extractor_sdk::fail(
+            "A routes file has no routes.draw block: name the routes files to read with inputs.routes",
+            Some(projections_extractor_sdk::Diagnostic::new("it isn't a Rails routes file").at(application.path, None)),
+        ));
     }
     let directory = application.path.rsplit_once('/').map_or("", |(d, _)| d);
     let load = |name: &str| -> Result<Option<(String, Vec<Stmt>)>> {
@@ -115,7 +125,7 @@ pub fn evaluate_scoped(application: &Application, dsl: &Dsl) -> Result<Scoped> {
         };
         match (application.read)(&path)? {
             Some(source) => {
-                let statements = parse(&source, &path)?;
+                let statements = parse(&source, &path).map_err(|error| failure::unparsed(UNPARSED, &path, error))?;
                 Ok(Some((path, statements)))
             }
             None => Ok(None),

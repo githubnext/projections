@@ -7,9 +7,10 @@
 //! default composition, runs the definition's.
 
 use crate::{Database, Stage};
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use projections_extractor_conventions::constants::{COLUMNS, NAMING, TABLES};
-use projections_extractor_conventions::naming::{self, Rule, Targets};
+pub use projections_extractor_conventions::naming::Rule;
+use projections_extractor_conventions::naming::{self, Targets};
 use projections_extractor_conventions::{Environment, Unread, pointer, root};
 
 pub use projections_extractor_conventions::naming::Case;
@@ -74,25 +75,23 @@ pub fn table_hook(source: &str) -> Result<Stage, Problems> {
     Rule::hook(source, &Environment::new()).map(tables)
 }
 
-/// The conventions stage of the default pipeline: the definition's table naming rule, read again and applied.
-pub(crate) fn run(database: &mut Database) -> Result<()> {
-    let rule = read(&database.cx.definition()["inputs"]).map_err(|problems| anyhow!("{problems}"))?;
+/// The conventions stage of the default pipeline ([`crate::conventions()`]): the definition's table naming rule `rule`
+/// ([`crate::Options::naming`]), applied.
+pub(crate) fn run(rule: Option<&Rule>, database: &mut Database) -> Result<()> {
     match rule {
-        Some(rule) => apply(&rule, database),
+        Some(rule) => apply(rule, database),
         None => Ok(()),
     }
 }
 
+/// Applies `rule`, checked first as the definition's is ([`Rule::check`]).
 fn apply(rule: &Rule, database: &mut Database) -> Result<()> {
+    rule.check(&pointer(&pointer(&root(), NAMING), TABLES))
+        .map_err(|problems| anyhow::Error::from(problems.invalid()))?;
     let meter = database.budget.clone();
     for model in database.models.iter_mut().filter(|model| !model.named) {
         model.table = rule.apply(&model.key.1, &model.table, &meter).map_err(|problems| {
-            anyhow!(
-                "{problems} (on the table of `{}`, {}:{})",
-                model.go_type(),
-                model.source,
-                model.line
-            )
+            anyhow::Error::from(problems.failed_on(&format!("the table of `{}`", model.go_type()), &model.source, model.line))
         })?;
     }
     Ok(())

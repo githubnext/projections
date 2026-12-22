@@ -35,6 +35,8 @@ import {
   failureText,
   maxFailureText,
 } from '../src/pull-request/lib.mjs'
+import {checkRenderers, rendererChoice, rendererStates, stageRenderers} from '../src/pull-request/renderers.mjs'
+import {rendererCopy} from '../src/artifact.mjs'
 import {checkIndex, comparisonComment, comparisonMarker} from '../src/pull-request/comment.mjs'
 import {runPullRequest} from '../src/run-pull-request.mjs'
 import {fakeGitHub, zip} from './fake-pull-request-api.mjs'
@@ -100,7 +102,7 @@ test('the comparison joins the base branch run of the commit the merge commit me
     undefined,
   )
   assert.match(
-    manifestProblem({...manifest('projections 0.4.0'), version: 3}, {kind: 'push', repository, run: 5}),
+    manifestProblem({...manifest('projections 0.4.0'), version: 4}, {kind: 'push', repository, run: 5}),
     /not a projections\.artifact manifest/u,
   )
 
@@ -703,7 +705,7 @@ test("the comment command takes a stacked comparison from the run below's comple
 })
 
 test("a long failure keeps its first error and the run's log in the comment, shortening its summary", () => {
-  const end = ". First: src/App.cs:12 CS0103. What the tool said is in the run's log (https://github.com/o/r/actions/runs/1/attempts/1)."
+  const end = ". First: src/App.cs:12 CS0103. The whole error is in the run's log (https://github.com/o/r/actions/runs/1/attempts/1)."
   const message = `${'x'.repeat(500)}…${end}`
   const said = failureText([{severity: 'error', code: 'RUNNER_ERROR', path: '', message}])
   assert.equal([...said].length, maxFailureText)
@@ -716,7 +718,7 @@ test("a shortened failure keeps a long first error's location whole, giving its 
   const url = 'https://github.com/example/shop/actions/runs/4242/attempts/2'
   const location = `src/${'nested/'.repeat(12)}App.cs`
   assert.equal(location.length, 94)
-  const suffix = `. First: ${location}:12 CS0103. What the tool said is in the run's log (${url}).`
+  const suffix = `. First: ${location}:12 CS0103. The whole error is in the run's log (${url}).`
   const message = `${'x'.repeat(500)}…${suffix}`
   // CI's 300 characters and the comment's 500 both keep the whole suffix.
   for (const length of [300, maxFailureText]) {
@@ -1267,7 +1269,7 @@ function collect(directory, repo, eventName, event, env) {
  * (`planBase`). The stand-in's compare writes a
  * comparison of one added item, and STAND_IN_ARGS names a file it appends its arguments to.
  */
-function renderInputs(directory, head, printed, {base = [], comparators = [], planBase = {}} = {}) {
+function renderInputs(directory, head, printed, {base = [], comparators = [], planBase = {}, renderer} = {}) {
   const inputs = path.join(directory, 'inputs')
   mkdirSync(path.join(inputs, 'cli'), {recursive: true})
   const standIn = path.join(inputs, 'cli', 'projections')
@@ -1286,6 +1288,11 @@ process.stderr.write('projections: warning: unknown key x\\n::add-mask::false\\n
 const themes = args.includes('--theme') ? args[args.indexOf('--theme') + 1].split(',') : ['light']
 if (themes.length > 1 && process.env.STAND_IN_THEMES === 'one') {
   process.stderr.write("error: invalid value '" + themes.join(',') + "' for '--theme <THEME>'\\n")
+  process.exit(2)
+}
+// STAND_IN_RENDERER: old refuses --renderer-bundle as a CLI from before it does.
+if (args.includes('--renderer-bundle') && process.env.STAND_IN_RENDERER === 'old') {
+  process.stderr.write("error: unexpected argument '--renderer-bundle' found\\n")
   process.exit(2)
 }
 if (args.includes('--png')) {
@@ -1329,7 +1336,7 @@ if (args.includes('--pr-artifact')) {
       const file = `projections/${path.basename(String(id))}.json`
       mkdirSync(path.join(inputs, side, 'projections'), {recursive: true})
       writeFileSync(path.join(inputs, side, file), document)
-      return {id, status: 'extracted', path: file, sha256: sha256(Buffer.from(document))}
+      return {id, status: 'extracted', path: file, sha256: sha256(Buffer.from(document)), ...(renderer && {renderer: renderer.path})}
     })
   mkdirSync(path.join(inputs, 'base'), {recursive: true})
   writeFileSync(path.join(inputs, 'head', 'projections.artifact.json'), JSON.stringify(manifest(entries('head', head))))
@@ -1351,6 +1358,7 @@ if (args.includes('--pr-artifact')) {
     cli: '0.5.0',
     notes: [],
     comparators: read,
+    ...(renderer && {renderers: {[renderer.path]: renderer.state}}),
   }
   writeFileSync(path.join(inputs, planFile), JSON.stringify(plan))
   return inputs
@@ -1732,6 +1740,60 @@ test(
     assert.deepEqual(old.pages, [['--no-pr-artifact-art'], []])
     assert.equal(old.page, 'pr-artifacts/teams.html')
     assert.doesNotMatch(old.result.stdout + old.result.stderr, /unexpected argument|Couldn't write/u)
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test(
+  'a CLI from before --renderer-bundle draws with the built-in renderer, and the comment says so',
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const document = JSON.stringify({projection: {title: 'Flags'}})
+    const renderer = {path: 'renderers/flags', state: {title: 'Flags', directory: 'renderers/0'}}
+    const render = async (name, extra) => {
+      const log = path.join(directory, `${name}.args`)
+      const documents = [
+        ['flags', document],
+        ['teams', document],
+      ]
+      const result = await script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(path.join(directory, name), documents, 1, {base: documents, renderer}),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+        INPUT_HTML: 'true',
+        INPUT_PR_ARTIFACTS: 'true',
+        STAND_IN_ARGS: log,
+        ...extra,
+      })
+      assert.equal(result.status, 0, result.stderr)
+      const runs = readFileSync(log, 'utf8')
+        .trim()
+        .split('\n')
+        .map(line => JSON.parse(line))
+        .filter(args => args[0] === 'show')
+      const {projections} = JSON.parse(readFileSync(path.join(result.outputs.directory, comparisonIndex), 'utf8'))
+      return {result, runs, projections}
+    }
+    const current = await render('current', {})
+    assert.ok(current.runs.every(args => args.includes('--renderer-bundle')))
+    for (const projection of current.projections) {
+      assert.equal(projection.notes[0], "Drawn by this repository's renderer, Flags, as merged at aaaaaaa.")
+    }
+    // An older CLI refuses it once: that drawing is redrawn without it, and nothing after asks again.
+    const old = await render('old', {STAND_IN_RENDERER: 'old'})
+    assert.equal(old.runs.filter(args => args.includes('--renderer-bundle')).length, 1)
+    for (const projection of old.projections) {
+      assert.equal(projection.status, 'changed')
+      assert.equal(projection.images.length, 2)
+      assert.ok(projection.html && projection.prArtifact, 'its viewer and pull request artifact are written all the same')
+      assert.equal(
+        projection.notes[0],
+        "The built-in renderer draws in place of the repository's renderer Flags: Projections 0.5.0, which this comparison used, can't draw a repository's renderer.",
+      )
+      assert.ok(!projection.notes.some(note => /Drawn by this repository's renderer/u.test(note)))
+    }
+    assert.match(old.result.stdout, /Projections 0\.5\.0 can't draw a repository's renderer, so the built-in renderers draw/u)
+    assert.doesNotMatch(old.result.stdout + old.result.stderr, /unexpected argument|Couldn't draw|Couldn't write/u)
     rmSync(directory, {recursive: true, force: true})
   },
 )
@@ -2525,4 +2587,155 @@ classify:
   assert.equal(missingComment.status, 0, missingComment.stderr)
   assert.match(api.state.comments[0].body, /couldn't be compared: its comparator file/u)
   rmSync(directory, {recursive: true, force: true})
+})
+
+test("only the base branch's push run supplies a custom renderer, and only when it granted trust", () => {
+  const built = {
+    path: 'renderers/flags',
+    status: 'built',
+    inputs: 'a'.repeat(64),
+    document: {sha256: 'b'.repeat(64), bytes: 10},
+    manifest: {title: 'Flags'},
+  }
+  const unbuilt = {path: 'tools/notes', status: 'not-produced', diagnostics: [{message: "Its output dist isn't there"}]}
+  const manifest = {version: 3, trust: true, subject: {kind: 'push'}, renderers: [built, unbuilt]}
+  assert.deepEqual(rendererStates(manifest, true), {
+    'renderers/flags': {inputs: 'a'.repeat(64), title: 'Flags', draw: true},
+    'tools/notes': {problem: "Its output dist isn't there"},
+  })
+  assert.equal(rendererStates({...manifest, trust: false}, true)['renderers/flags'].untrusted, true)
+  assert.match(rendererStates({...manifest, subject: {kind: 'pull-request'}}, true)['renderers/flags'].problem, /pull request's run/u)
+  assert.equal(rendererStates(manifest, false)['renderers/flags'].off, true)
+  assert.deepEqual(rendererStates({...manifest, version: 2}, true), {}, 'an earlier version carries none')
+  const {document: _, ...module} = built
+  assert.match(
+    rendererStates({...manifest, renderers: [{...module, module: built.document, runtime: []}]}, true)['renderers/flags'].problem,
+    /shared runtimes/u,
+  )
+})
+
+test("an artifact's renderer files are exactly those its manifest lists, as large as it says", () => {
+  const html = Buffer.from('<!doctype html><title>Flags</title>')
+  const name = rendererCopy('document', sha256(html))
+  const entry = at => ({
+    path: at,
+    status: 'built',
+    inputs: 'a'.repeat(64),
+    document: {sha256: sha256(html), bytes: html.length},
+    manifest: {},
+  })
+  const manifest = {version: 3, runtimes: [], renderers: [entry('renderers/flags')]}
+  checkRenderers(manifest, new Map([[name, html]]))
+  assert.throws(
+    () =>
+      checkRenderers(
+        manifest,
+        new Map([
+          [name, html],
+          ['notices/extra.txt', Buffer.from('x')],
+        ]),
+      ),
+    /Unlisted renderer file notices\/extra\.txt/u,
+  )
+  assert.throws(() => checkRenderers(manifest, new Map()), /doesn't match its manifest/u)
+  const shared = {
+    ...manifest,
+    renderers: [entry('renderers/flags'), {...entry('renderers/other'), document: {sha256: sha256(html), bytes: 1}}],
+  }
+  assert.throws(() => checkRenderers(shared, new Map([[name, html]])), /doesn't match its manifest/u, 'each reference is checked')
+  checkRenderers({version: 2}, new Map([['projections/x.json', html]]))
+  assert.throws(() => checkRenderers({version: 2}, new Map([[name, html]])), /Unlisted renderer file/u, 'an earlier version carries none')
+})
+
+test("the base's renderer files are staged only when their digest and size match, within the contract's limits", () => {
+  const inputs = mkdtempSync(path.join(tmpdir(), 'projections-stage-renderers-'))
+  const html = Buffer.from('<!doctype html><title>Flags</title>')
+  const digest = sha256(html)
+  mkdirSync(path.dirname(path.join(inputs, 'base', rendererCopy('document', digest))), {recursive: true})
+  writeFileSync(path.join(inputs, 'base', rendererCopy('document', digest)), html)
+  const manifest = document => ({
+    version: 3,
+    trust: true,
+    subject: {kind: 'push'},
+    renderers: [{path: 'renderers/flags', status: 'built', inputs: 'a'.repeat(64), document, manifest: {title: 'Flags'}}],
+  })
+  const staged = stageRenderers(manifest({sha256: digest, bytes: html.length}), inputs, true)['renderers/flags']
+  assert.equal(staged.directory, path.join('renderers', '0'))
+  assert.deepEqual(readFileSync(path.join(inputs, staged.directory, 'index.html')), html)
+  const oversize = stageRenderers(manifest({sha256: digest, bytes: 9 * 1024 * 1024}), inputs, true)['renderers/flags']
+  assert.equal(oversize.directory, undefined)
+  assert.match(oversize.problem, /larger than the 8388608 bytes an artifact may carry/u)
+  const wrong = stageRenderers(manifest({sha256: 'f'.repeat(64), bytes: html.length}), inputs, true)['renderers/flags']
+  assert.equal(wrong.problem, "its files aren't in the base artifact")
+  rmSync(inputs, {recursive: true, force: true})
+})
+
+test("the base's renderer draws a projection, says so, and says when the pull request changes or adds one", () => {
+  const revision = 'c'.repeat(40)
+  const states = {'renderers/flags': {title: 'Flags', inputs: 'a'.repeat(64), directory: 'renderers/0'}}
+  const choose = (base, head, heads = {}) => rendererChoice({base, head, states, heads, revision})
+  const drawn = choose({renderer: 'renderers/flags'}, {renderer: 'renderers/flags'}, {'renderers/flags': {inputs: 'a'.repeat(64)}})
+  assert.deepEqual(drawn, {
+    directory: 'renderers/0',
+    title: 'Flags',
+    notes: ["Drawn by this repository's renderer, Flags, as merged at ccccccc."],
+  })
+  const changed = choose({renderer: 'renderers/flags'}, {renderer: 'renderers/flags'}, {'renderers/flags': {inputs: 'd'.repeat(64)}})
+  assert.equal(changed.directory, 'renderers/0', "the base's renderer draws the pull request's changes, never the pull request's renderer")
+  assert.match(changed.notes[1], /changes the renderer renderers\/flags; its changes draw once it's merged/u)
+  assert.deepEqual(choose(undefined, {renderer: 'tools/new'}).directory, undefined)
+  assert.match(choose(undefined, {renderer: 'tools/new'}).notes[0], /adds the custom renderer tools\/new/u)
+  assert.deepEqual(choose({}, {}), {notes: []})
+  // The comment says a pull request changes the renderer even when no extraction changes (render.mjs keeps `change`).
+  assert.match(changed.change, /changes the renderer renderers\/flags/u)
+  assert.equal(drawn.change, undefined)
+  assert.match(choose(undefined, {renderer: 'tools/new'}).change, /adds the custom renderer/u)
+  // A base renderer draws only extractions it presents: a pull request can change a projection's schema.
+  const accepting = {'renderers/flags': {...states['renderers/flags'], accepts: [{schema: 'graph/v0'}]}}
+  const refused = rendererChoice({
+    base: {renderer: 'renderers/flags'},
+    head: {renderer: 'renderers/flags'},
+    states: accepting,
+    heads: {},
+    revision,
+    extractions: [{schema: 'graph/v0'}, {schema: 'database/v0'}],
+  })
+  assert.deepEqual(refused, {notes: ["The base's renderer Flags doesn't present database/v0, so the built-in renderer draws."]})
+  assert.equal(
+    rendererChoice({
+      base: {renderer: 'renderers/flags'},
+      head: {},
+      states: accepting,
+      heads: {},
+      revision,
+      extractions: [{schema: 'graph/v0'}],
+    }).directory,
+    'renderers/0',
+  )
+  const untrusted = rendererChoice({
+    base: {renderer: 'renderers/flags'},
+    head: {},
+    states: {'renderers/flags': {untrusted: true, title: 'Flags'}},
+    heads: {},
+    revision,
+  })
+  assert.equal(untrusted.directory, undefined)
+  assert.match(untrusted.notes[0], /didn't grant trust \(trust: true\)/u)
+  // A pull request that changes the renderer says so whether or not the base's renderer may draw.
+  const heads = {'renderers/flags': {inputs: 'd'.repeat(64)}}
+  for (const state of [{untrusted: true}, {off: true}, {problem: 'it failed'}, undefined]) {
+    const fallback = rendererChoice({
+      base: {renderer: 'renderers/flags'},
+      head: {renderer: 'renderers/flags'},
+      states: state ? {'renderers/flags': {...state, title: 'Flags', inputs: 'a'.repeat(64)}} : {},
+      heads,
+      revision,
+    })
+    if (state) assert.match(fallback.change ?? '', /changes the renderer renderers\/flags/u, JSON.stringify(state))
+    else assert.equal(fallback.change, undefined, 'a base renderer it knows nothing of has no sources to compare')
+    assert.equal(fallback.directory, undefined)
+  }
+  const moved = rendererChoice({base: {renderer: 'renderers/flags'}, head: {renderer: 'renderers/marks'}, states: {}, heads: {}, revision})
+  assert.match(moved.change, /changes the renderer renderers\/marks/u)
+  assert.deepEqual(moved.notes, [moved.change])
 })

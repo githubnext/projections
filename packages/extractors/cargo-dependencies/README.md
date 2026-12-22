@@ -63,7 +63,7 @@ fn main() -> std::process::ExitCode {
         dependencies.packages.retain(|package| package.name != "xtask");
         Ok(())
     });
-    projections_extractor_cargo_packages::main(defaults().before(STAGE_GRAPH, [shipped]))
+    projections_extractor_cargo_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
 }
 ```
 

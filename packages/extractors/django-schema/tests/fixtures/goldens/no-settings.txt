@@ -1,1 +1,1 @@
-Django requires inputs.settings or an explicitly supplied DJANGO_SETTINGS_MODULE environment variable
+No Django settings module is named: set inputs.settings, or name DJANGO_SETTINGS_MODULE in execution.environment. First: Django requires inputs.settings or an explicitly supplied DJANGO_SETTINGS_MODULE environment variable

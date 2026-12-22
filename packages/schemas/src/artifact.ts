@@ -8,9 +8,15 @@ import {
   maxArtifactComparatorBytes,
   maxArtifactExtractionBytes,
   maxArtifactManifestBytes,
+  maxArtifactNoticesBytes,
   maxArtifactProjections,
+  maxArtifactRendererBuildBytes,
+  maxArtifactRendererDocumentBytes,
+  maxArtifactRuntimeBytes,
+  maxArtifactRuntimes,
   maxArtifactVerificationBytes,
   maxPathLength,
+  rendererArtifactVersion,
 } from './constants.js'
 
 /** The manifest's path at an artifact's root. */
@@ -53,14 +59,18 @@ export const artifactLayouts = {
     extraction: {prefix: 'projections/', suffix: '.json'},
     verification: {prefix: 'verifications/', suffix: '.json'},
   },
+  [rendererArtifactVersion]: {
+    extraction: {prefix: 'projections/', suffix: '.json'},
+    verification: {prefix: 'verifications/', suffix: '.json'},
+  },
 } as const satisfies Record<number, Record<ArtifactRole, ArtifactLocation>>
 
 /** A manifest `version` a reader accepts: one of `artifactVersions`. */
 export type ArtifactVersion = keyof typeof artifactLayouts
 /** The manifest versions readers accept, oldest first. */
-export const artifactVersions = [0, 1, 2] as const satisfies readonly ArtifactVersion[]
+export const artifactVersions = [0, 1, 2, rendererArtifactVersion] as const satisfies readonly ArtifactVersion[]
 /** The manifest version, and so the layout, that writers write. */
-export const artifactVersion = 2 satisfies ArtifactVersion
+export const artifactVersion = rendererArtifactVersion satisfies ArtifactVersion
 
 /** The path of projection `id`'s `role` document in an artifact of manifest `version` (default: the one writers write). */
 export function artifactPath(id: string, role: ArtifactRole, version: ArtifactVersion = artifactVersion): string {
@@ -101,7 +111,7 @@ export interface ArtifactProfile {
 /** What the CLI imports, from a directory (`--artifact`) or a download (`--ci`). */
 const cliImport: ArtifactProfile = {
   projections: maxArtifactProjections,
-  files: 1 + maxArtifactProjections * artifactDocumentsPerProjection,
+  files: 1 + maxArtifactProjections * artifactDocumentsPerProjection + maxArtifactRuntimes,
   manifestBytes: maxArtifactManifestBytes,
   documentBytes: {extraction: maxArtifactExtractionBytes, verification: maxArtifactVerificationBytes},
 }
@@ -120,6 +130,37 @@ export const artifactProfiles = {
 export type ArtifactProfileName = keyof typeof artifactProfiles
 
 /**
+ * Where a version 3 artifact keeps the custom renderers its projections draw with, each distinct file once, named by
+ * the SHA-256 of its bytes: a self-contained `document` (`renderers/<sha256>.html`), or a build's `module` and
+ * `stylesheet` (`.js`, `.css`) against `runtimes/<sha256>.js`, and its `notices` (`notices/<sha256>.txt`). A renderer
+ * is code: a reader draws it only when the run that projected it granted trust (the manifest's `trust`), and for a pull
+ * request only from the base branch's push run (docs/design/renderers-from-source.md).
+ */
+export const artifactRenderer = {
+  since: rendererArtifactVersion,
+  maxPathLength,
+  files: {
+    document: {prefix: 'renderers/', suffix: '.html', maxBytes: maxArtifactRendererDocumentBytes},
+    module: {prefix: 'renderers/', suffix: '.js', maxBytes: maxArtifactRendererBuildBytes},
+    stylesheet: {prefix: 'renderers/', suffix: '.css', maxBytes: maxArtifactRendererBuildBytes},
+    notices: {prefix: 'notices/', suffix: '.txt', maxBytes: maxArtifactNoticesBytes},
+    runtime: {prefix: 'runtimes/', suffix: '.js', maxBytes: maxArtifactRuntimeBytes},
+  },
+  /** The most a build's module and stylesheet hold together, in bytes. */
+  maxBuildBytes: maxArtifactRendererBuildBytes,
+  maxRuntimes: maxArtifactRuntimes,
+} as const
+
+/** A file of a renderer in a version 3 artifact: `document`, `module`, `stylesheet`, `notices` or `runtime`. */
+export type ArtifactRendererFile = keyof typeof artifactRenderer.files
+
+/** The path of a renderer file in a version 3 artifact, named by the SHA-256 of its bytes. */
+export function artifactRendererPath(file: ArtifactRendererFile, sha256: string): string {
+  const {prefix, suffix} = artifactRenderer.files[file]
+  return `${prefix}${sha256}${suffix}`
+}
+
+/**
  * The whole contract as plain data, for surfaces that can't import this module: scripts/generate.mjs writes it as
  * `fixtures/artifact-contract.json`, which the GitHub Action's dependency-free scripts and the CLI read.
  */
@@ -130,5 +171,6 @@ export const artifactContract = {
   versions: artifactVersions,
   layouts: artifactLayouts,
   comparator: {prefix: 'comparators/', suffix: '.yaml', maxBytes: maxArtifactComparatorBytes, maxPathLength, since: 2},
+  renderer: artifactRenderer,
   profiles: artifactProfiles,
 }

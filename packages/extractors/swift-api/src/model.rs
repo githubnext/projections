@@ -6,9 +6,9 @@
 mod contract;
 mod fragments;
 
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use contract::Facts;
-use projections_extractor_sdk::{extraction, relationship};
+use projections_extractor_sdk::{Diagnostic, extraction, fail, relationship};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -75,11 +75,15 @@ pub fn api(graphs: &[Value], modules: &BTreeSet<String>, sources: &Sources) -> R
         if !modules.contains(module) {
             continue;
         }
-        ensure!(
-            graph["metadata"]["formatVersion"]["major"] == 0,
-            "Unsupported symbol graph format {}; expected 0.x",
-            graph["metadata"]["formatVersion"]
-        );
+        if graph["metadata"]["formatVersion"]["major"] != 0 {
+            return Err(fail(
+                "The symbol graphs are in a format this extractor doesn't read: generate them with a Swift compiler that writes format 0.x",
+                Some(Diagnostic::new(format!(
+                    "Unsupported symbol graph format {}; expected 0.x",
+                    graph["metadata"]["formatVersion"]
+                ))),
+            ));
+        }
         for value in graph["symbols"].as_array().into_iter().flatten() {
             if let Some(usr) = value["identifier"]["precise"].as_str() {
                 symbols.insert((module, usr), Symbol { module, value });

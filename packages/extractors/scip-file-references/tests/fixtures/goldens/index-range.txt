@@ -1,1 +1,1 @@
-SCIP occurrence in src/lib.ts has an invalid range [2, -1, 4]
+The SCIP index has an occurrence without a valid range: generate it again with the project's SCIP indexer. First: index.scip: SCIP occurrence in src/lib.ts has an invalid range [2, -1, 4]

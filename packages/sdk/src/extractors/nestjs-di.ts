@@ -16,14 +16,13 @@ import {
 } from './nestjs-di/library.ts'
 // By its public name, kept external: an extension's own `warn()` then records into the same module, the one the runner
 // preloads for an extractor it runs with `node`, or else the installed SDK's.
-import {readRequest, result, type Request} from '@githubnext/projections-sdk/extractor'
+import {readRequest, result, type Json} from '@githubnext/projections-sdk/extractor'
 import {reportFailure} from './failure.ts'
 
 export * from './nestjs-di/library.ts'
 
 /** The files the definition's inputs declare: the bootstrap file, the root module's file and the tsconfig. */
-function declared(request: Request): string[] {
-  const {entry, module, tsconfig} = request.inputs
+function declared(entry: Json | undefined, module: Json | undefined, tsconfig: Json | undefined): string[] {
   const moduleFile = typeof module === 'string' && module.includes('#') ? module.slice(0, module.lastIndexOf('#')) : module
   return [entry, moduleFile, tsconfig].filter((value): value is string => typeof value === 'string')
 }
@@ -50,11 +49,12 @@ async function exitWritten(): Promise<never> {
 export async function main(compose: (options: Options) => Pipeline<Analysis> = defaults): Promise<never> {
   try {
     const request = readRequest()
-    if (request.inputs.snapshot !== undefined) {
+    const {snapshot, entry, module, tsconfig} = request.inputs
+    if (snapshot !== undefined) {
       throw new Error('inputs.snapshot is read by the nestjs-di built-in alone: a composition reads the container the application composes')
     }
     // Every declared file is checked, so `missingInputs` lists each one the revision lacks.
-    const missing = declared(request).filter(file => !request.subjectExists(file))
+    const missing = declared(entry, module, tsconfig).filter(file => !request.subjectExists(file))
     if (missing.length) {
       result({schema: SCHEMA, vocabularies: [VOCABULARY], presence: 'absent'})
       return await exitWritten()

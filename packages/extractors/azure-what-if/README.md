@@ -111,21 +111,20 @@ Azure links resources by resource ID, and the built-in follows every one in a
 resource's properties. Teams link them in ways of their own too: a tag naming
 the Key Vault a virtual machine reads its secrets from, an app setting naming a
 queue. Teams also name secrets in ways the built-in can't recognize. A stage
-after `references` adds the references a convention implies; a stage before
-`resources` teaches the built-in the words in its secrets' names. The extension
-is a custom extractor: a small Rust program that runs the library's `main` with
-the default composition and your stages. It draws every resource, containment
-and reference the built-in draws, under the same IDs, plus what your stages add:
+after `references` adds the references a convention implies; the `resources`
+stage made with your secret naming teaches the built-in the words in its
+secrets' names. The extension is a custom extractor: a small Rust program that
+runs the library's `main` with the default composition, your stage and the
+resources stage made with your naming. It draws every resource, containment and
+reference the built-in draws, under the same IDs, plus what your stages add:
 
 ```rust
-use projections_extractor_arm::{STAGE_REFERENCES, STAGE_RESOURCES, Stage, defaults, lookup};
+use projections_extractor_arm::{STAGE_REFERENCES, STAGE_RESOURCES, Secrets, Stage, back_references, defaults, lookup, resources};
 
 fn main() -> std::process::ExitCode {
     // A property whose name has `pepper` in it holds a secret.
-    let peppers = Stage::new("peppers", |database| {
-        database.secrets.words.push("pepper".into());
-        Ok(())
-    });
+    let mut peppers = Secrets::default();
+    peppers.words.push("pepper".into());
     // A resource's `keyVault` tag names the vault it reads its secrets from.
     let vaults = Stage::new("vaults", |database| {
         for (key, resource) in &database.resources {
@@ -137,8 +136,9 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    let pipeline = defaults().before(STAGE_RESOURCES, [peppers]).after(STAGE_REFERENCES, [vaults]);
-    projections_extractor_arm::main(pipeline)
+    projections_extractor_arm::main(|options| {
+        defaults(options).replace(STAGE_RESOURCES, resources(peppers, back_references())).after(STAGE_REFERENCES, [vaults])
+    })
 }
 ```
 

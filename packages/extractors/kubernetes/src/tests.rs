@@ -1,4 +1,5 @@
 use crate::{Manifest, Options, defaults, extract, in_chart_templates};
+use projections_extractor_sdk::{Failed, Summaries};
 use serde_json::{Value, json};
 
 fn read(text: &str, namespace: Option<&str>) -> (Value, Vec<String>) {
@@ -222,8 +223,16 @@ fn a_failure_to_parse_says_where_and_never_quotes_the_manifest() {
         defaults(&Options::default()),
     )
     .unwrap_err();
+    // Its summary is the built-in's own words, and its first error is located at the line.
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "The rendered manifests aren't valid YAML: render them again, or fix them"
+    );
+    let first = failed.first.unwrap();
+    assert_eq!((first.path.as_deref(), first.line), (Some("prod.yaml"), Some(4)));
+    assert_eq!(first.message, "The file isn't valid YAML");
     let error = format!("{error:#} {error:?}");
-    assert!(error.contains("prod.yaml isn't valid YAML at line 4 column "), "{error}");
     assert!(!error.contains("hunter2"), "{error}");
 }
 

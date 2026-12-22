@@ -371,7 +371,7 @@ impl Runner {
                 },
             )
             .map_err(|error| super::limits::output_advice(definition, error))
-            .map_err(|error| self.timeout_advice(definition, error))?
+            .map_err(|error| self.timeout_advice(definition, error))
         } else {
             if let Some(directory) = python.as_deref().and_then(Path::to_str) {
                 crate::python::prepend(&mut environment, directory, crate::python::SEPARATOR);
@@ -401,15 +401,27 @@ impl Runner {
             .map_err(|error| super::limits::output_advice(definition, error))
             .map_err(|error| self.timeout_advice(definition, error))
             .map_err(|error| start_advice(definition, error))
-            .map_err(|error| super::temporary::disk_advice(error, &parent))?
+            .map_err(|error| super::temporary::disk_advice(error, &parent))
         };
+        // Outside CI, a failure's whole error goes to a file of its own, which the failure names.
+        let output = output.map_err(|error| super::failure_log::recorded(self.cache_base().ok(), definition, argv, error))?;
         self.record_output(
             self.current.lock().expect("revision lock")["ref"].as_str().unwrap_or(""),
             &output.stdout,
             &output.stderr,
         );
         let bytes = output.stdout.len() as u64;
-        let (extraction, warnings) = super::limits::decode(definition, &output.stdout)?;
+        let (extraction, mut warnings) = super::limits::decode(definition, &output.stdout)?;
+        // The bundled SDK says on stderr that it ran in place of one the project installed.
+        let fallbacks = [
+            node.is_some().then(|| crate::node::fallback_warning(&output.stderr)).flatten(),
+            python.is_some().then(|| crate::python::fallback_warning(&output.stderr)).flatten(),
+        ];
+        for warning in fallbacks.into_iter().flatten() {
+            if !warnings.contains(&warning) {
+                warnings.push(warning);
+            }
+        }
         let entities = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
         super::sizes::record(self, definition, bytes, entities);
         Ok((extraction, warnings))

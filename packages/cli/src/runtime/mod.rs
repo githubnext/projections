@@ -3,6 +3,7 @@
 
 mod apart;
 mod batch;
+mod batch_renderer;
 mod borrowing;
 mod build_outputs;
 mod cache_key;
@@ -22,6 +23,7 @@ mod evidence_files;
 mod executables;
 mod extract;
 mod extractor_output;
+mod failure_log;
 mod files_access;
 mod freshness;
 mod identity;
@@ -66,7 +68,7 @@ pub use partial::{CloneShape, Partial};
 pub use process::{ProcessFailure, which, which_in};
 pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, with_circumstances};
 pub use revision::read_regular;
-pub use shared::shortened;
+pub use shared::{shortened, with_log_file};
 pub use supplied::{Accepted, Edited, INVALID_INPUT_STATUS, InvalidInput};
 #[cfg(test)]
 pub(crate) use temporary::WINDOWS_USER_FOLDERS;
@@ -244,6 +246,9 @@ pub struct ExecutionPolicy {
     pub workspace: Option<crate::workspaces::Strategy>,
     /// Generate every generated value again (`--regenerate`).
     pub regenerate: bool,
+    /// Keeps workspaces, downloads and logs under another per-user cache base, as [`Runner::with_cache_base`] does: for
+    /// tests, which never use the user's own.
+    pub cache_base: Option<PathBuf>,
 }
 
 /// A definition prepared to extract revisions with ([`Runner::prepare`]).
@@ -352,6 +357,9 @@ impl Runner {
             .with_in_place(policy.in_place)
             .with_workspace(policy.workspace)
             .with_ci_artifacts(policy.artifacts.clone(), download, workflows);
+        if let Some(base) = &policy.cache_base {
+            runner = runner.with_cache_base(base);
+        }
         if policy.cache {
             runner = runner.with_cache_if_possible();
         }
@@ -543,7 +551,7 @@ impl Runner {
     }
 
     pub fn check_cancelled(&self) -> Result<()> {
-        ensure!(!self.cancel.load(Ordering::SeqCst), "Operation was cancelled");
+        ensure!(!self.cancel.load(Ordering::SeqCst), "{}", constants::CANCELLED);
         Ok(())
     }
 

@@ -1,8 +1,9 @@
 //! The `database/v0` extraction of read schemas.
 
 use crate::read::{Column, Constraint, ForeignKey, Schema, Table};
-use anyhow::{Result, bail};
-use projections_extractor_sdk::{percent, stable};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail, percent, stable};
+use projections_extractor_sql_ddl::model::namespace;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 
@@ -27,7 +28,10 @@ struct Builder {
 impl Builder {
     fn claim(&mut self, identity: &str, path: &str, line: usize) -> Result<()> {
         if !self.ids.insert(identity.to_owned()) {
-            bail!("{path}:{line} declares {identity} more than once");
+            return Err(fail(
+                "A schema file declares the same table, column, index or constraint twice: fix the schema, or dump it again",
+                Some(Diagnostic::new(format!("declares {identity} more than once")).at(path, Some(line as u64))),
+            ));
         }
         Ok(())
     }
@@ -158,12 +162,13 @@ fn constraint(builder: &mut Builder, source: &Source, table: &Table, table_id: &
 fn foreign_key(builder: &mut Builder, source: &Source, key: &ForeignKey) -> Result<()> {
     let tables = &source.schema.tables;
     let (Some(from), target) = (tables.iter().find(|t| t.name == key.from), tables.iter().find(|t| t.name == key.to)) else {
-        bail!(
-            "{}:{} adds a foreign key to {}, which the schema doesn't create",
-            source.path,
-            key.line,
-            key.from
-        );
+        return Err(fail(
+            "A schema file adds a foreign key to a table it doesn't create: fix the schema, or dump it again",
+            Some(
+                Diagnostic::new(format!("adds a foreign key to {}, which the schema doesn't create", key.from))
+                    .at(source.path, Some(key.line as u64)),
+            ),
+        ));
     };
     let (from_id, to_id) = (
         table_id(source.database, &from.name, from.view),
@@ -201,6 +206,18 @@ fn foreign_key(builder: &mut Builder, source: &Source, key: &ForeignKey) -> Resu
     Ok(())
 }
 
+/// Adds the schema an enum's, table's or view's `name` is in, when it names one, as `namespace`: with several
+/// PostgreSQL schemas, Rails writes `create_table "billing.invoices"`. An enum a `structure.sql` declares already has
+/// it, from its identifiers as written.
+fn insert_namespace(data: &mut Map<String, Value>, name: &str) {
+    if data.contains_key("namespace") {
+        return;
+    }
+    if let Some(namespace) = namespace(name) {
+        data.insert("namespace".into(), json!(namespace));
+    }
+}
+
 /// The entities and relationships of every source.
 pub fn extraction(sources: &[Source]) -> Result<(Vec<Value>, Vec<Value>)> {
     let mut builder = Builder {
@@ -210,10 +227,11 @@ pub fn extraction(sources: &[Source]) -> Result<(Vec<Value>, Vec<Value>)> {
     };
     for source in sources {
         let (schema, database) = (source.schema, source.database);
-        let namespace = if database.is_empty() { Value::Null } else { json!(database) };
+        let named = if database.is_empty() { Value::Null } else { json!(database) };
         for item in &schema.enums {
             let mut data = item.data.clone();
-            data.insert("database".into(), namespace.clone());
+            data.insert("database".into(), named.clone());
+            insert_namespace(&mut data, &item.name);
             builder.entity(
                 "enum",
                 enum_id(database, &item.name),
@@ -226,7 +244,8 @@ pub fn extraction(sources: &[Source]) -> Result<(Vec<Value>, Vec<Value>)> {
         for table in &schema.tables {
             let table_id = table_id(database, &table.name, table.view);
             let mut data = table.data.clone();
-            data.insert("database".into(), namespace.clone());
+            data.insert("database".into(), named.clone());
+            insert_namespace(&mut data, &table.name);
             let kind = if table.view { "view" } else { "table" };
             builder.entity(kind, table_id.clone(), &table.name, Value::Object(data), source.path, table.line)?;
             for item in &table.columns {

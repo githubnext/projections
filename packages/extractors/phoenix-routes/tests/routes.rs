@@ -8,7 +8,7 @@
 use projections_extractor_phoenix_routes::collect;
 use projections_extractor_phoenix_routing::{Route, read};
 use projections_extractor_sdk::testing::{self, golden};
-use projections_extractor_sdk::{normalize_extraction, repository_files};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, normalize_extraction, repository_files};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -263,7 +263,15 @@ fn discovered_or_declared_routers_are_the_subject_and_a_revision_without_them_is
     let files = repository_files(root.path()).unwrap();
     let definition = json!({"id": "routes", "extractor": "phoenix-routes", "inputs": {}});
     let error = testing::extract(&testing::context(root.path(), definition).with_files(files), collect).unwrap_err();
-    assert!(error.to_string().contains("defines no Phoenix router"), "{error}");
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "A router file defines no Phoenix router: name the routers to read with inputs.router"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("no module in it uses Phoenix.Router (or `use MyAppWeb, :router`)").at("lib/shop_web/router.ex", None))
+    );
 }
 
 #[test]

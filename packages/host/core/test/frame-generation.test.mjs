@@ -1,5 +1,5 @@
 // A renderer's paint acknowledgements belong to the document it was sent: the frame numbers each `init`, the renderer
-// echoes the latest it received, and an acknowledgement of an earlier one is dropped.
+// echoes the latest it received, and an acknowledgement of an earlier one is dropped. And the channel a host may give it.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {RendererFrame} from '../dist/frame.js'
@@ -7,7 +7,7 @@ import {RendererFrame} from '../dist/frame.js'
 const noop = () => undefined
 
 /** A window, its frame's contentWindow, the messages the frame sent its renderer, and a way to answer as the renderer. */
-function setup() {
+function setup(options = {}) {
   const listeners = new Set()
   const sent = []
   const contentWindow = {postMessage: data => sent.push(data)}
@@ -62,6 +62,7 @@ function setup() {
     init: init(1),
     onEvent: event => events.push(event),
     window: view,
+    ...options,
   })
   const channel = new URLSearchParams(new URL(iframe.src ?? frame.iframe.src ?? iframe.attributes.src).hash.slice(1)).get('channel')
   const answer = message => {
@@ -69,7 +70,7 @@ function setup() {
       listener({data: {projections: 0, channel, ...message}, source: contentWindow, origin: 'null'})
     }
   }
-  return {frame, events, sent, answer, init}
+  return {frame, events, sent, answer, init, channel, src: iframe.src}
 }
 
 const inits = sent => sent.filter(message => message.type === 'init')
@@ -183,4 +184,22 @@ test("an init that changes whether the view is selectable clears or replays the 
   frame.setEnvironment({theme: {colorMode: 'light', tokens: {}}, reducedMotion: false, locale: 'en'})
   frame.setInit({...init(4), selectable: false})
   assert.equal(inits(sent).at(-1).selectable, true)
+})
+
+test("frames a host gives one channel load one address, and admit their renderer's messages on it", () => {
+  const channel = 'stage-channel-0123456789abcdef'
+  const first = setup({channel})
+  const second = setup({channel})
+  assert.equal(first.channel, channel)
+  assert.equal(first.src, second.src)
+  first.answer({type: 'ready', capabilities: {changeHighlighting: 'supported'}})
+  assert.equal(first.events.at(-1)?.type, 'ready')
+  // By default each frame has a channel, and so an address, of its own.
+  assert.notEqual(setup().src, setup().src)
+})
+
+test('a channel a renderer could not read from its fragment is refused', () => {
+  for (const channel of ['short', 'has spaces in it, sixteen+', 'x'.repeat(129)]) {
+    assert.throws(() => setup({channel}), TypeError)
+  }
 })

@@ -1,0 +1,1 @@
+This extractor doesn't read this version of Package.resolved: upgrade Projections, or report it if the newest release can't read it either. First: Package.resolved: Unsupported Package.resolved version 4; expected 1, 2 or 3

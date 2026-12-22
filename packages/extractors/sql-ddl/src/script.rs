@@ -6,7 +6,7 @@ use crate::constants::MAX_PREVIEW_CHARS;
 use crate::dialect::Dialect;
 use crate::normalize::normalize;
 use crate::text::{Source, Tokens};
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use sqlparser::ast;
 use sqlparser::parser::Parser;
 use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer, Whitespace};
@@ -123,6 +123,24 @@ fn comment(token: &TokenWithSpan) -> Option<Comment> {
     })
 }
 
+/// Text of a SQL file the tokenizer can't read (an unclosed string or comment), and where: what [`Script::parse`]
+/// fails with, read as `path:line: message`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SyntaxError {
+    /// The path [`Script::parse`] was given.
+    pub path: String,
+    pub line: usize,
+    pub message: String,
+}
+
+impl std::fmt::Display for SyntaxError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{}:{}: {}", self.path, self.line, self.message)
+    }
+}
+
+impl std::error::Error for SyntaxError {}
+
 impl<'a> Script<'a> {
     /// The statements of `source`, from the file `path`, tokenized in `dialect`, its unquoted identifiers folded to the
     /// case the database names them in; text the tokenizer can't read (an unclosed string or comment) fails, with its
@@ -147,7 +165,11 @@ impl<'a> Script<'a> {
         let text = masked(source, &separators.ranges);
         let tokens = Tokenizer::new(&*parser, &text)
             .tokenize_with_location()
-            .map_err(|error| anyhow!("{path}:{}: {}", error.location.line, error.message))?;
+            .map_err(|error| SyntaxError {
+                path: path.to_owned(),
+                line: usize::try_from(error.location.line).unwrap_or_default(),
+                message: error.message,
+            })?;
         let lines = Source::new(source);
         let mut boundaries = separators.ranges.iter().map(|(start, _)| *start).peekable();
         let line_of = |offset: usize| source[..offset].matches('\n').count() + 1;

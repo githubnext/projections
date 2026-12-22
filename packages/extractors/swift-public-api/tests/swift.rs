@@ -1,4 +1,4 @@
-use projections_extractor_sdk::{Output, normalize_extraction, testing};
+use projections_extractor_sdk::{Failed, Output, Summaries, normalize_extraction, testing};
 use projections_extractor_swift_public_api::{ID, collect, requires_trust};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -86,7 +86,12 @@ fn imports_symbol_graphs_as_public_declarations_with_contracts() {
 fn dump_symbol_graph_runs_with_trust_for_the_library_products_modules() {
     let root = fixtures().join("after");
     let definition = json!({"id": "api", "extractor": ID, "inputs": {"swiftPath": "/opt/swift/bin/swift"}});
-    assert!(format!("{:#}", collect(&testing::context(&root, definition.clone())).unwrap_err()).contains("trust"));
+    // Untrusted, it says so in its own words; the SDK's refusal is its first error.
+    let untrusted = Failed::summarized(&collect(&testing::context(&root, definition.clone())).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        untrusted.summary,
+        "Building the package's symbol graphs runs the project's code, so it needs trust: review the projection, then pass --trust"
+    );
     let runs: Arc<Mutex<Vec<Vec<String>>>> = Arc::default();
     let recorded = Arc::clone(&runs);
     let cx = testing::trusted(&root, definition).with_tools(move |call| {

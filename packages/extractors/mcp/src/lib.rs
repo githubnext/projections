@@ -2,10 +2,11 @@
 //! it: the surface a Model Context Protocol server lists (its tools, resources, resource templates and prompts), read
 //! by starting the server over stdio the way the repository configures it and asking it, as `api/v0` declarations.
 //!
-//! The built-in is [`defaults`], a composition of named stages over [`Results`]: [`STAGE_LAUNCH`] reads how the
-//! definition starts the server ([`Launch`]: its own `inputs.command`, or a server an MCP client configuration in the
-//! repository names), [`STAGE_LIST`] starts it, once the invocation is trusted, lists what it declares and stops it
-//! ([`Surface`]), and [`STAGE_ENTITIES`] draws a declaration for each tool, prompt, resource and resource template, with
+//! The built-in is [`defaults`], a composition of named stages over [`Results`], each made by its factory: [`launch`]
+//! ([`STAGE_LAUNCH`]) resolves how [`Options::server`] starts the server ([`Launch`]: its own `inputs.command`, or a
+//! server an MCP client configuration in the repository names), [`list_stage`] ([`STAGE_LIST`]) starts it, once the
+//! invocation is trusted, lists what it declares and stops it ([`Surface`]), and [`entities`] ([`STAGE_ENTITIES`])
+//! draws a declaration for each tool, prompt, resource and resource template, with
 //! the estimated tokens of the definition a client lists and the contract facts the `api-compatibility` comparator's
 //! `mcp` rules read. A team's conventions are stages of its own: one after [`STAGE_LIST`] can leave out or change what
 //! the server listed, and one after [`STAGE_ENTITIES`] can add to what each declaration shows. [`main`] runs a
@@ -20,13 +21,15 @@
 //!         results.surface.tools.retain(|tool| !tool["name"].as_str().unwrap_or_default().starts_with("debug_"));
 //!         Ok(())
 //!     });
-//!     projections_extractor_mcp::main(defaults().after(STAGE_LIST, [shipped]))
+//!     projections_extractor_mcp::main(|options| defaults(options).after(STAGE_LIST, [shipped]))
 //! }
 //! ```
 
 pub mod detect;
 mod draw;
+mod failure;
 mod launch;
+mod options;
 mod pipeline;
 mod schema;
 mod session;
@@ -38,7 +41,8 @@ pub use draw::{
 pub use launch::{
     CONFIGURATION_FILES, Launch, ServerEntry, from_configuration, parse_jsonc, read_launch, server_entry, servers, stdio_entry,
 };
-pub use pipeline::{Pipeline, STAGE_ENTITIES, STAGE_LAUNCH, STAGE_LIST, Servers, Stage, defaults};
+pub use options::{Options, Server, options};
+pub use pipeline::{Pipeline, STAGE_ENTITIES, STAGE_LAUNCH, STAGE_LIST, Servers, Stage, defaults, entities, launch, list_stage};
 pub use schema::{
     CONSTRAINT_KEYWORDS, Constituent, DOCUMENTATION_KEYWORDS, Input, constituents, constraints, input_residue, inputs, parameter, residue,
     shape, type_ref, type_text,
@@ -108,9 +112,9 @@ impl<'c> Results<'c> {
         }
     }
 
-    /// [`STAGE_LAUNCH`]: reads how the definition starts the server ([`read_launch`]).
-    pub fn read_launch(&mut self) -> Result<()> {
-        self.launch = read_launch(self.cx)?;
+    /// [`STAGE_LAUNCH`]: how `server` starts ([`Options::server`], [`read_launch`]).
+    pub fn read_launch(&mut self, server: Option<&Server>) -> Result<()> {
+        self.launch = read_launch(self.cx, server)?;
         Ok(())
     }
 
@@ -127,7 +131,14 @@ impl<'c> Results<'c> {
         environment.extend(launch.environment.clone());
         let argv = launch.argv();
         let mut stdio = Stdio::start(&argv, &launch.directory, &environment, self.cx.max_tool_output(), self.timeouts)
-            .with_context(|| format!("Could not start the MCP server ({})", argv[0]))?;
+            .with_context(|| format!("Could not start the MCP server ({})", argv[0]))
+            .map_err(|error| {
+                failure::failing(
+                    "The MCP server didn't start: install its program, or fix the command that starts it",
+                    None,
+                    error,
+                )
+            })?;
         let listed = list(&mut stdio, env!("CARGO_PKG_VERSION"));
         for line in std::mem::take(&mut stdio.logs) {
             self.cx.diagnose(&line);
@@ -135,7 +146,15 @@ impl<'c> Results<'c> {
         let strays = std::mem::take(&mut stdio.strays);
         let finished = stdio.finish();
         self.cx.diagnose(&finished.stderr);
-        let surface = listed.with_context(|| format!("Could not list the MCP server's surface ({})", argv[0]))?;
+        let surface = listed
+            .with_context(|| format!("Could not list the MCP server's surface ({})", argv[0]))
+            .map_err(|error| {
+                failure::failing(
+                    "The MCP server didn't list its tools, prompts and resources: fix the server, or the command that starts it",
+                    None,
+                    error,
+                )
+            })?;
         if let Some(first) = strays.first() {
             self.cx.warn(Diagnostic::new(format!(
                 "The server wrote {} line(s) to stdout that aren't MCP messages, such as {first:?}; a stdio server writes only messages there",
@@ -304,8 +323,10 @@ fn replace_whole(text: &str, directory: &str, with: &str) -> String {
     out
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines: the built-in's, for [`defaults`].
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into
+/// [`Options`] first: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut results = Results::new(cx);
     for stage in &pipeline.0 {
@@ -314,12 +335,10 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(results.extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

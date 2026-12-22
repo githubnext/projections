@@ -1,1 +1,1 @@
-a/scenarios.json: scenario a: Cannot access extractor input a/gone.comparator.yaml: NotFound
+a/scenarios.json: scenario a: A scenario's comparator file can't be read: fix the file, or the path to it. First: a/gone.comparator.yaml: Cannot access extractor input a/gone.comparator.yaml: NotFound

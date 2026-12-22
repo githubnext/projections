@@ -291,7 +291,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_node_workspace::main(defaults().after(STAGE_GRAPH, [layers]))
+    projections_extractor_node_workspace::main(|options| defaults(options).after(STAGE_GRAPH, [layers]))
 }
 ```
 

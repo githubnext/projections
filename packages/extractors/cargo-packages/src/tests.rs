@@ -81,7 +81,7 @@ fn a_git_sources_credentials_are_in_neither_its_id_nor_its_data() {
     std::fs::write(scratch.path().join("metadata.json"), metadata.to_string()).unwrap();
     let definition = json!({"id": "deps", "extractor": "cargo-dependencies", "inputs": {"metadataPath": "metadata.json"}});
     let cx = projections_extractor_sdk::testing::context(scratch.path(), definition);
-    let extraction = extract(&cx, defaults()).unwrap();
+    let extraction = extract(&cx, defaults).unwrap();
     assert!(!extraction.to_string().contains("canary-cargo-token"), "{extraction}");
     let entity = &extraction["entities"][0];
     assert_eq!(entity["data"]["source"], "git+https://example.test/o/tool?rev=1#0123456789");
@@ -120,7 +120,7 @@ fn copies_whose_sources_differ_only_in_credentials_are_one_package() {
     std::fs::write(scratch.path().join("metadata.json"), metadata.to_string()).unwrap();
     let definition = json!({"id": "deps", "extractor": "cargo-dependencies", "inputs": {"metadataPath": "metadata.json"}});
     let cx = projections_extractor_sdk::testing::context(scratch.path(), definition);
-    let extraction = extract(&cx, defaults()).unwrap();
+    let extraction = extract(&cx, defaults).unwrap();
     assert!(!extraction.to_string().contains("canary-"), "{extraction}");
     let tool = format!("cargo:tool:{}@0.1", percent("git+https://example.test/o/tool"));
     let entities: Vec<&str> = extraction["entities"]
@@ -195,7 +195,7 @@ fn lockfile_seen(root: &Path, files: &[&str], version: &str, update: bool) -> (O
                 stderr: String::new(),
             })
         });
-    let extraction = extract(&cx, defaults()).unwrap();
+    let extraction = extract(&cx, defaults).unwrap();
     let seen = seen.lock().unwrap().clone();
     (seen, extraction)
 }
@@ -252,8 +252,12 @@ fn cargo_never_installs_a_toolchain_and_a_missing_one_says_how_to_install_it() {
             anyhow::bail!("error: toolchain '1.90.0-x86_64-unknown-linux-gnu' is not installed")
         },
     );
-    let error = format!("{:#}", extract(&cx, defaults()).unwrap_err());
+    let error = extract(&cx, defaults).unwrap_err();
     assert_eq!(seen.lock().unwrap().as_deref(), Some("0"));
-    assert!(error.contains("never installs one"), "{error}");
+    // The summary is the built-in's own words; what Cargo said is its first error.
+    let failed = projections_extractor_sdk::Failed::summarized(&error, projections_extractor_sdk::Summaries::Sdk);
+    assert_eq!(failed.summary, crate::constants::TOOLCHAIN_ADVICE);
+    let first = failed.first.unwrap().message;
+    assert!(first.contains("is not installed"), "{first}");
     let _ = std::fs::remove_dir_all(&root);
 }

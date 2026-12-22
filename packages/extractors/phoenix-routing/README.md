@@ -10,7 +10,7 @@ encode its own routing conventions on top of it rather than fork it. The
 built-in is this crate's default composition:
 
 ```rust
-projections_extractor_phoenix_routing::extract(cx, projections_extractor_phoenix_routing::defaults())
+projections_extractor_phoenix_routing::extract(cx, projections_extractor_phoenix_routing::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
@@ -18,7 +18,7 @@ its own, run as an extractor process by `main`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_phoenix_routing::main(defaults().before(STAGE_EVALUATE, [macros()]))
+    projections_extractor_phoenix_routing::main(|options| defaults(options).replace(STAGE_EVALUATE, evaluate(macros())))
 }
 ```
 
@@ -67,67 +67,75 @@ written in Elixir.
 ## Stages
 
 A `Stage` is a named step over the `Routing` stages share: the extractor's
-context (`cx`), the `dsl`, each router file (`files`), the router modules they
-define with their files (`routers`), the `entities` and more `metadata`.
-`defaults()` is, in order:
+context (`cx`), each router file (`files`), the router modules they define with
+their files (`routers`), the `entities` and more `metadata`. `defaults(options)`
+is, in order:
 
 | Stage                     | What it does                                                                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------------ |
 | `phoenix-routes/files`    | Finds each router file (`inputs.router`, else every `lib/*_web/router.ex` outside test folders). |
-| `phoenix-routes/evaluate` | Evaluates the router modules each file defines with `Routing::dsl`.                              |
+| `phoenix-routes/evaluate` | Evaluates the router modules each file defines with the router DSL it was made with.             |
 | `phoenix-routes/entities` | Draws each router's routes, pipelines, live sessions and unresolved declarations.                |
+
+Each stage has a factory that makes it: `files(router)`, `evaluate(dsl)` and
+`entities_stage()`. `defaults(options)` builds the pipeline from them, giving
+the files stage its part of `Options`, the router files to read (`router`),
+which `options(definition)` reads once from the definition's inputs, and the
+evaluate stage Phoenix's DSL, `Dsl::phoenix()`; no stage reads the inputs while
+it runs. The files stage checks each router file as `inputs.router`'s are
+checked.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
-fails, naming the stages it has. Define routing macros before `evaluate`; change
-or add to entities after `entities`. Items an extension adds use an ID prefix of
-its own, never the built-in's (`route:`, `forward:`, `pipeline:`,
-`live_session:`, `unresolved:`).
+fails, naming the stages it has. Make the evaluate stage with a DSL that defines
+your routing macros; change or add to entities after `entities`. Items an
+extension adds use an ID prefix of its own, never the built-in's (`route:`,
+`forward:`, `pipeline:`, `live_session:`, `unresolved:`).
 
 ## Extending
 
-A team's routing macros are macros of its own in the DSL. This stage teaches the
-reader two: `health_check` draws the health route every service has, in the
-scope it is in, and `admin_scope path do … end` is a scope of the admin area's
-controllers that goes through the browser and admin pipelines. Without them the
-first is unresolved and the second's routes are listed at the wrong path:
+A team's routing macros are macros of its own in the DSL. This DSL, Phoenix's
+own with two more, makes the evaluate stage that teaches the reader them:
+`health_check` draws the health route every service has, in the scope it is in,
+and `admin_scope path do … end` is a scope of the admin area's controllers that
+goes through the browser and admin pipelines. Without them the first is
+unresolved and the second's routes are listed at the wrong path:
 
 ```rust
-use projections_extractor_phoenix_routing::{Macro, STAGE_EVALUATE, Stage, arguments, defaults};
+use projections_extractor_phoenix_routing::{Dsl, Macro, STAGE_EVALUATE, arguments, defaults, evaluate};
 
-fn macros() -> Stage {
-    Stage::new("macros", |routing| {
-        routing.dsl.define(
-            "health_check",
-            Macro::new(|evaluator, call, scope| {
-                if let Err(error) = evaluator.expand(call.statement, r#"get "/up", HealthController, :show"#, scope) {
-                    evaluator.unresolved(call.statement, error.to_string(), scope);
-                }
-            }),
-        );
-        routing.dsl.define(
-            "admin_scope",
-            Macro::new(|evaluator, call, scope| {
-                let path = call.args.first().cloned();
-                let (Some(path), Ok(mut args)) = (path, arguments("ShopWeb.Admin, as: :admin")) else {
-                    evaluator.unresolved(call.statement, "admin_scope takes a path and a block", scope);
-                    return;
-                };
-                args.insert(0, path);
-                let mut admin = scope.clone();
-                if let Err(error) = evaluator.expand(call.statement, "pipe_through [:browser, :admin]", &mut admin) {
-                    evaluator.unresolved(call.statement, error.to_string(), scope);
-                    return;
-                }
-                evaluator.scope(call.statement, &args, call.block, &admin);
-            }),
-        );
-        Ok(())
-    })
+fn macros() -> Dsl {
+    let mut dsl = Dsl::phoenix();
+    dsl.define(
+        "health_check",
+        Macro::new(|evaluator, call, scope| {
+            if let Err(error) = evaluator.expand(call.statement, r#"get "/up", HealthController, :show"#, scope) {
+                evaluator.unresolved(call.statement, error.to_string(), scope);
+            }
+        }),
+    );
+    dsl.define(
+        "admin_scope",
+        Macro::new(|evaluator, call, scope| {
+            let path = call.args.first().cloned();
+            let (Some(path), Ok(mut args)) = (path, arguments("ShopWeb.Admin, as: :admin")) else {
+                evaluator.unresolved(call.statement, "admin_scope takes a path and a block", scope);
+                return;
+            };
+            args.insert(0, path);
+            let mut admin = scope.clone();
+            if let Err(error) = evaluator.expand(call.statement, "pipe_through [:browser, :admin]", &mut admin) {
+                evaluator.unresolved(call.statement, error.to_string(), scope);
+                return;
+            }
+            evaluator.scope(call.statement, &args, call.block, &admin);
+        }),
+    );
+    dsl
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_phoenix_routing::main(defaults().before(STAGE_EVALUATE, [macros()]))
+    projections_extractor_phoenix_routing::main(|options| defaults(options).replace(STAGE_EVALUATE, evaluate(macros())))
 }
 ```
 

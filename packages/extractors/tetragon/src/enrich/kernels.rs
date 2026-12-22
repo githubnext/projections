@@ -49,12 +49,17 @@ fn version(value: &str) -> Option<(u64, u64)> {
 /// Kernel profiles of the nodes policies load on, and which hooks and actions
 /// each can't support.
 pub fn kernels(model: &mut Model, root: &Path, path: &str) -> Result<()> {
-    let documents = parse_yaml_documents(&read_source(root, path)?, path)?;
+    let source = read_source(root, path).map_err(|error| {
+        crate::failure::failing(
+            "The kernel profiles can't be read: save them as UTF-8, at most 32 MiB, or leave out inputs.kernelProfilesPath",
+            Some(path),
+            error,
+        )
+    })?;
+    let documents = parse_yaml_documents(&source, path)?;
     let document = documents.into_iter().find(|document| !document.is_null()).unwrap_or(json!({}));
-    let declared = document["profiles"]
-        .as_array()
-        .with_context(|| format!("{path}: profiles must be a list"))?;
-    ensure!(!declared.is_empty(), "{path} declares no kernel profiles");
+    let declared = document["profiles"].as_array().context("profiles must be a list")?;
+    ensure!(!declared.is_empty(), "It declares no kernel profiles");
     let mut profiles = vec![];
     for (index, item) in declared.iter().enumerate() {
         let profile = profile(model, root, path, index, item, &profiles)?;
@@ -67,11 +72,11 @@ pub fn kernels(model: &mut Model, root: &Path, path: &str) -> Result<()> {
 
 /// One declared profile, recorded as a kernel entity.
 fn profile(model: &mut Model, root: &Path, path: &str, index: usize, item: &Value, profiles: &[Profile]) -> Result<Profile> {
-    let label = format!("{path}: profiles[{index}]");
+    let label = format!("profiles[{index}]");
     let name = text(&item["name"], &format!("{label}.name"))?.to_owned();
     ensure!(
         !profiles.iter().any(|p: &Profile| p.name == name),
-        "{path} declares kernel profile {name} twice"
+        "It declares kernel profile {name} twice"
     );
     let kernel = item.get("kernel").filter(|v| !v.is_null()).map(|v| match v {
         Value::String(text) => text.clone(),
@@ -100,7 +105,14 @@ fn profile(model: &mut Model, root: &Path, path: &str, index: usize, item: &Valu
             None => Ok(None),
             Some(value) => {
                 let file = text(value, &format!("{label}.{field}"))?;
-                Ok(Some((file.to_owned(), names(root, file)?)))
+                let names = names(root, file).map_err(|error| {
+                    crate::failure::failing(
+                        "A kernel profile's list of names can't be read: fix it, or the kernel profiles' path to it",
+                        Some(file),
+                        error,
+                    )
+                })?;
+                Ok(Some((file.to_owned(), names)))
             }
         }
     };

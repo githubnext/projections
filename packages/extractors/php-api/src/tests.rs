@@ -2,7 +2,7 @@ use super::*;
 
 /// The built-in's composition.
 fn collect(cx: &Context) -> Result<Value> {
-    crate::extract(cx, defaults())
+    crate::extract(cx, defaults)
 }
 use projections_extractor_sdk::testing::{self, golden};
 use projections_extractor_sdk::{normalize_extraction, repository_files};
@@ -298,7 +298,17 @@ fn namespaces_scope_the_api() {
     assert!(ids.contains(&"php:Acme\\Ledger\\Formats\\Writer"));
     assert!(ids.iter().all(|id| id.contains("Formats")), "{ids:?}");
     let error = extract(&fixtures().join("ledgerkit/v1"), json!({"namespaces": ["Acme Ledger"]})).unwrap_err();
-    assert!(error.to_string().contains("inputs.namespaces"), "{error}");
+    let failed = projections_extractor_sdk::Failed::summarized(&error, projections_extractor_sdk::Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "inputs.namespaces doesn't name PHP namespaces: set it to the namespaces to show, such as Acme\\Ledger"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new(
+            "inputs.namespaces names PHP namespaces such as `Acme\\Ledger`, not \"Acme Ledger\""
+        ))
+    );
 }
 
 #[test]

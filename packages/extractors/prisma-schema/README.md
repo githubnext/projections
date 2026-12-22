@@ -240,7 +240,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_prisma::main(defaults().after(STAGE_ENTITIES, [pii]))
+    projections_extractor_prisma::main(|options| defaults(options).after(STAGE_ENTITIES, [pii]))
 }
 ```
 

@@ -103,6 +103,21 @@ pub enum Rule {
 }
 
 impl Rule {
+    /// Checks a rule made by hand as [`read`] checks a definition's: a declared rule's prefix and suffix each text of at
+    /// most [`MAX_NAME_LENGTH`] characters (a hook is checked when it's compiled). Each problem is at `at`, the rule's
+    /// pointer.
+    pub fn check(&self, at: &str) -> Result<(), Problems> {
+        let mut problems = Problems::default();
+        if let Rule::Declared { prefix, suffix, .. } = self {
+            for (key, text) in [(PREFIX, prefix), (SUFFIX, suffix)] {
+                if !affix(text) {
+                    problems.push(&pointer(at, key), affix_problem());
+                }
+            }
+        }
+        problems.or(())
+    }
+
     /// The name of what is `logical` in code and `name` by the ORM's default, charged to `meter`.
     pub fn apply(&self, logical: &str, name: &str, meter: &Arc<Meter>) -> Result<String, Problems> {
         match self {
@@ -225,9 +240,9 @@ fn rule(value: &Value, at: &str, environment: &Environment, problems: &mut Probl
     let before = problems.0.len();
     let mut text = |key: &str| match fields.get(key) {
         None => String::new(),
-        Some(Value::String(text)) if text.chars().count() <= MAX_NAME_LENGTH => text.clone(),
+        Some(Value::String(text)) if affix(text) => text.clone(),
         Some(_) => {
-            problems.push(&pointer(at, key), format!("Expected text of at most {MAX_NAME_LENGTH} characters"));
+            problems.push(&pointer(at, key), affix_problem());
             String::new()
         }
     };
@@ -246,6 +261,16 @@ fn rule(value: &Value, at: &str, environment: &Environment, problems: &mut Probl
         problems.push(at, format!("Expected `{PREFIX}`, `{SUFFIX}` and `{CASE}`, or `{NAME}`"));
     }
     (problems.0.len() == before).then_some(Rule::Declared { prefix, suffix, case })
+}
+
+/// Whether `text` can be a rule's prefix or suffix: at most [`MAX_NAME_LENGTH`] characters.
+fn affix(text: &str) -> bool {
+    text.chars().count() <= MAX_NAME_LENGTH
+}
+
+/// What's wrong with a prefix or suffix that isn't one.
+fn affix_problem() -> String {
+    format!("Expected text of at most {MAX_NAME_LENGTH} characters")
 }
 
 #[cfg(test)]

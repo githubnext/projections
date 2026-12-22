@@ -29,7 +29,7 @@ impl Cargo<'_> {
             .map(|output| output.stdout)
             .map_err(|error| {
                 if format!("{error:#}").contains("is not installed") {
-                    error.context(TOOLCHAIN_ADVICE)
+                    crate::failure::failing(TOOLCHAIN_ADVICE, None, error)
                 } else {
                     error
                 }

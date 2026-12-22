@@ -8,7 +8,7 @@
 //! tables, columns, namespaces or join tables named its way. As in Hibernate, the table naming applies to every table,
 //! a join table's implicit name included.
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use serde_json::Value;
 use std::rc::Rc;
 
@@ -98,7 +98,12 @@ impl Naming {
         match value.map(|value| value.as_str()) {
             None | Some(Some(NAMING_JPA)) => Ok(Naming::jpa()),
             Some(Some(NAMING_SPRING_BOOT)) => Ok(Naming::spring_boot()),
-            _ => bail!("inputs.naming must be \"{NAMING_JPA}\" or \"{NAMING_SPRING_BOOT}\""),
+            _ => Err(projections_extractor_sdk::fail(
+                format!("inputs.naming isn't a naming strategy: set it to {NAMING_JPA} or {NAMING_SPRING_BOOT}"),
+                Some(projections_extractor_sdk::Diagnostic::new(format!(
+                    "inputs.naming must be \"{NAMING_JPA}\" or \"{NAMING_SPRING_BOOT}\""
+                ))),
+            )),
         }
     }
 

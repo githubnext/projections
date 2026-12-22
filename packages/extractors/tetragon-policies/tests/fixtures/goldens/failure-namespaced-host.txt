@@ -1,1 +1,1 @@
-In policy.yaml: TracingPolicyNamespaced p spec.hostSelector must be null in a TracingPolicyNamespaced
+A policy isn't one Tetragon loads: fix it as the first error says. First: policy.yaml:1: TracingPolicyNamespaced p spec.hostSelector must be null in a TracingPolicyNamespaced

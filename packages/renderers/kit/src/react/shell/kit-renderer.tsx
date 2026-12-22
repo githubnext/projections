@@ -7,6 +7,7 @@ import {AbsentDomain} from '../absent.js'
 import {NoChanges} from '../no-changes.js'
 import {RendererBoundary} from '../components.js'
 import {LegendContext} from '../legend-context.js'
+import {SentenceSplitterProvider} from '../sentence-splitter.js'
 import {DrawnContext, useDrawnReport} from '../drawn-report.js'
 import {DefinedFieldPhrases, DefinedKindNouns, KindNouns, TouchedRows} from '../kind-nouns.js'
 import {isChanged} from '../../emphasis.js'
@@ -339,7 +340,9 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                     <DrawnContext value={reportDrawn}>
                       <ScopeKeptContext value={reportKept}>
                         <ScopeLandingContext value={reportLanding}>
-                          <ScopeSwitchContext value={subscribeSwitch}>{content()}</ScopeSwitchContext>
+                          <ScopeSwitchContext value={subscribeSwitch}>
+                            <SentenceSplitterProvider splitter={options.sentenceSplitter}>{content()}</SentenceSplitterProvider>
+                          </ScopeSwitchContext>
                         </ScopeLandingContext>
                       </ScopeKeptContext>
                     </DrawnContext>

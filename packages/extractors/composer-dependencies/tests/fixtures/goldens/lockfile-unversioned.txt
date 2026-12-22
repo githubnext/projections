@@ -1,1 +1,1 @@
-Cannot read composer.lock: composer.lock: an entry of packages has no name or version
+The lockfile isn't one Composer writes: fix it, or run composer update to rewrite it. First: composer.lock:1: an entry of packages has no name or version

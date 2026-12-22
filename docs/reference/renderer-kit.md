@@ -4583,6 +4583,48 @@ nextSort<T>(sort: TableSort, column: SortableColumn<T>): { column: string; direc
 
 The sort a heading's activation asks for: the other direction for the sorted column, else its first direction.
 
+### `NlcstParser`
+
+```ts
+interface NlcstParser
+```
+
+An nlcst parser, such as `new ParseEnglish()` from `parse-english`: its `parse(text)` returns an nlcst tree (a
+`RootNode` of `ParagraphNode`s of `SentenceNode`s, each with its position), as retext's parsers do.
+
+| Member | Signature | Description |
+|---|---|---|
+| `parse` | `parse: (text: string) => unknown` | Parses a passage into an nlcst tree. |
+
+### `NlcstParserClass`
+
+```ts
+type NlcstParserClass = new () => NlcstParser
+```
+
+An nlcst parser's class, such as `ParseEnglish` from `parse-english`, `ParseLatin` or `ParseDutch`.
+
+### `nlcstSplitter`
+
+```ts
+nlcstSplitter(parser: NlcstParser | NlcstParserClass): SentenceSplitter
+```
+
+A `SentenceSplitter` from an nlcst parser: the parsers behind unified's retext (`parse-english`, `parse-latin`,
+`parse-dutch`), each sentence's end a boundary. Pass the parser's class for its defaults, or a parser you configured
+(such as one with its `tokenize*Plugins` changed). The parser is a dependency of your renderer, not the SDK's.
+
+```tsx
+import {ParseEnglish} from 'parse-english'
+
+<PassageDiff before={was} after={now} sentenceSplitter={nlcstSplitter(ParseEnglish)} />
+```
+
+A class is constructed once, with no arguments. The same argument always gives the same splitter, so it can be
+written inline, as above, without `PassageDiff` comparing its passages again on every render. An empty passage isn't
+parsed. Throws a `TypeError` for anything but an nlcst parser or its class, and, when splitting, for a tree that isn't
+nlcst: a `RootNode` of `ParagraphNode`s of `SentenceNode`s, each with `position.end.offset`.
+
 ### `nodeSpacing`
 
 ```ts
@@ -4848,7 +4890,8 @@ the part is kept with it (`InteractionOptions.partOf`).
 passageDiff(before: string, after: string, options?: PassageDiffOptions): PassageDiffResult
 ```
 
-Two versions of a passage of prose compared sentence by sentence (`sentenceTokens`, aligned by `alignSequences`):
+Two versions of a passage of prose compared sentence by sentence (`sentenceTokens`, with `sentenceSplitter` when
+given, aligned by `alignSequences`):
 each run of changed sentences whole, with `context` unchanged sentences on each side of it, in hunks; the unchanged
 sentences between and around them counted rather than drawn. Runs whose context would meet share a hunk, so no count
 is ever 0. Sentences compare without the space after them, so a sentence that only moved to the passage's end is the
@@ -4866,6 +4909,7 @@ How a passage diff reads: how much context it draws, and where a change becomes 
 |---|---|---|
 | `context` | `context?: number` | Unchanged sentences drawn on each side of a change, for context. Defaults to `passageContextSentences`. |
 | `rewriteShare` | `rewriteShare?: number` | The share of the longer side's words a change must keep (`keptShare`) to read word by word; below it, it is a rewrite. Defaults to `passageRewriteShare`. |
+| `sentenceSplitter` | `sentenceSplitter?: SentenceSplitter` | Splits each passage into sentences in place of `sentenceTokens`' own rules (a `SentenceSplitter`, such as `nlcstSplitter(ParseEnglish)`). Code spans and the space after a sentence keep the SDK's rules either way. |
 
 ### `PassageDiffResult`
 
@@ -4900,6 +4944,37 @@ type PassagePart = { after: string; before: string; op: "changed"; rewrite: bool
 ```
 
 One part of a passage diff's hunk: unchanged sentences drawn for context, or a change.
+
+### `passageText`
+
+```ts
+passageText(options: PassageDiffOptions): PassageText
+```
+
+`sentenceTokens` and `passageDiff` with a renderer's passage options, such as its `sentenceSplitter`, bound once: for
+a renderer without the kit (a kit renderer passes `mountRenderer` its `sentenceSplitter` instead). Make it once, at
+module level, and use its functions wherever the renderer splits or compares passages:
+
+```ts
+import {ParseEnglish} from 'parse-english'
+
+export const passages = passageText({sentenceSplitter: nlcstSplitter(ParseEnglish)})
+```
+
+Nothing is shared between renderers or kept anywhere else: each `PassageText` holds only the options it was given.
+
+### `PassageText`
+
+```ts
+interface PassageText
+```
+
+`sentenceTokens` and `passageDiff` with a renderer's passage options bound once (`passageText`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `passageDiff` | `passageDiff: (before: string, after: string, options?: PassageDiffOptions) => PassageDiffResult` | Compares two versions of a passage (`passageDiff`) with the bound options; options given here win. |
+| `sentenceTokens` | `sentenceTokens: (text: string) => Array<string>` | Splits a passage into its sentences (`sentenceTokens`) with the bound `sentenceSplitter`, or the SDK's rules. |
 
 ### `pathSpline`
 
@@ -5850,6 +5925,24 @@ opens, it is placed again whenever the view settles to another size. Content fit
 start places content opened at the text floor (see `openingFloorPx`), opened on a focus, or a stage that can't be
 fitted yet, such as one laid out before its pane has a height.
 
+### `segmenterSplitter`
+
+```ts
+segmenterSplitter(segmenter: SentenceSegmenter): SentenceSplitter
+```
+
+A `SentenceSplitter` from a sentence segmenter, such as `new Intl.Segmenter('en', {granularity: 'sentence'})` in the
+passage's locale: each sentence's start a boundary.
+
+```tsx
+const english = new Intl.Segmenter('en', {granularity: 'sentence'})
+
+<PassageDiff before={was} after={now} sentenceSplitter={segmenterSplitter(english)} />
+```
+
+The same segmenter always gives the same splitter. Throws a `TypeError` for a segmenter of anything but sentences
+(its `resolvedOptions().granularity` isn't `sentence`), and, when splitting, for a segment without an `index`.
+
 ### `SegmentPart`
 
 ```ts
@@ -5863,15 +5956,64 @@ One part of a segment (`joinedRuns`): its text, and whether it is a run of separ
 | `joined` | `joined: boolean` | Whether it is a run of two or more separators, set whole. |
 | `text` | `text: string` | The part's text. |
 
+### `SentenceSegmenter`
+
+```ts
+interface SentenceSegmenter
+```
+
+A sentence segmenter, such as `new Intl.Segmenter('en', {granularity: 'sentence'})`: its `segment(text)` yields each
+sentence with the offset it starts at (`index`), and its `resolvedOptions()` says it segments sentences.
+
+| Member | Signature | Description |
+|---|---|---|
+| `resolvedOptions` | `resolvedOptions: () => { granularity: string }` | What it segments: `sentence` for sentences. |
+| `segment` | `segment: (text: string) => Iterable<{ index: number }>` | The passage's segments, each with the offset it starts at. |
+
+### `SentenceSplitter`
+
+```ts
+type SentenceSplitter = (text: string) => Iterable<number>
+```
+
+Splits a passage into sentences in place of `sentenceTokens`' own rules. Make one from the library you use, with no
+code of your own: `nlcstSplitter` for an nlcst parser (the parsers behind unified's retext, such as `parse-english`)
+and `segmenterSplitter` for `Intl.Segmenter`:
+
+```tsx
+import {ParseEnglish} from 'parse-english'
+
+<PassageDiff before={was} after={now} sentenceSplitter={nlcstSplitter(ParseEnglish)} />
+```
+
+To split every passage a kit renderer draws the same way, pass it once, as `mountRenderer`'s `sentenceSplitter`; a
+renderer without the kit binds it once with `passageText`.
+
+For any other library, write the function: given the passage, it returns the offsets where one sentence ends and the
+next starts, as string indices (UTF-16 code units), from 0 to the passage's length. The ends of the passage (0 and its
+length), and any offset in the space it starts with, mean nothing, so a list of sentence starts or of sentence ends
+both work as they are, and order and repeats don't matter.
+
+The splitter marks boundaries rather than returning pieces, so the sentences always spell the passage exactly,
+whitespace included. The SDK then keeps its own rules: a boundary in a run of space moves past it, so each sentence
+keeps the space after it, and a boundary inside inline code (a backtick span, as `Prose` reads it) is dropped, so a
+splitter needn't know about code spans. Line breaks end a sentence only where the splitter says so. An offset that
+isn't a whole number from 0 to the passage's length breaks the contract, and `sentenceTokens` throws a `RangeError`
+naming it rather than drawing a passage cut wrongly. Pass the same function each time (one declared once, at module
+level), so `PassageDiff` doesn't compare its passages again on every render.
+
 ### `sentenceTokens`
 
 ```ts
-sentenceTokens(text: string): Array<string>
+sentenceTokens(text: string, splitter?: SentenceSplitter): Array<string>
 ```
 
-Splits a passage of prose into its sentences, each with the space after it, so they spell the passage: a sentence
-ends after `.`, `!` or `?` and a space, or at a line break, never inside inline code (a backtick span, as `Prose`
-reads it), so `` `a.b` `` stays one sentence's.
+Splits a passage of prose into its sentences, each with the space after it, so they spell the passage, never ending
+one inside inline code (a backtick span, as `Prose` reads it), so `` `a.b` `` stays one sentence's. By default a
+sentence ends at a line break, or after `.`, `!` or `?` and a space, except after a dotted acronym or initialism
+("e.g.", "i.e.", "U.S."), a single capital's initial ("J. Smith") or a known abbreviation ("etc.", "vs.", "Dr.",
+"Mr.", "Mrs."). A
+`splitter` (`SentenceSplitter`) decides the boundaries instead, under the same code-span and spacing rules.
 
 ### `settle`
 
@@ -8659,6 +8801,7 @@ How `mountRenderer` connects a renderer component to its host.
 | `nouns` | `nouns?: SummaryNouns` | The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see `nounsOf` for words that depend on the document, and `declareNouns` for words the picture declares. |
 | `nounsOf` | `nounsOf?: SummaryNounsOf` | The renderer's words for the summary bar computed from the document (`SummaryNounsOf`), refining `nouns` once the document is read: each kind takes its words here where these give any, else from `nouns` (`refinedNouns`). The shell computes them from the whole model whether the renderer's picture or `NoChanges` is drawn, so the summary's words don't depend on either; `declareNouns` still replaces them from the picture. |
 | `scope` | `scope?: { context?: (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner when nothing else shown relates to it (the one entity every relationship into it comes from, whatever relationships leave it: a changed event's publisher; and whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to, and keeps the connection rule (`connectingContext`): a card it draws keeps a line whenever All draws one, through its unchanged neighbours, one step out (an endpoint whose style changed keeps `IRepository → CatalogItem`). With `groups`, a canvas that draws group cards (the graph canvas) gets the neighbours nothing else needs as one card per card, direction and relationship kind (`NeighbourGroup`: `3 unchanged packages`), which `scope.expand` opens; without it, every neighbour is drawn. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
+| `sentenceSplitter` | `sentenceSplitter?: SentenceSplitter` | Splits every passage the renderer draws into sentences (`PassageDiff`, and `useSentenceSplitter` for passages of your own) in place of the SDK's own rules, such as `nlcstSplitter(ParseEnglish)` from `parse-english`. A `SentenceSplitterProvider`, or a component's own `sentenceSplitter`, still wins where given. |
 | `steps` | `steps?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
 | `stepSlots` | `stepSlots?: StepSlotsOf` | How many step slots of playback each comparison step takes (`StepSlotsOf`, `PresentedStep.slots`): 0 for a step that changes nothing the renderer draws, such as one whose rows it folds into another step's change, which then takes no time (no window, hold or step end), or more than 1 for a step whose motion needs longer. The shell applies it before scheduling, so the step ends and slots it reports, the emphasis and `RendererProps.schedule` all follow it. Omit it for one slot per step. |
 | `subjectLabel` | `subjectLabel?: string` | `subjectNoun` as it starts a title, exactly as declared ("Workflow"): "Workflow not added yet", "Workflow removed". Without it, the noun as written ("workflow removed"); no casing is derived from it. |
@@ -8711,7 +8854,7 @@ rest. Renders nothing when everything is shown.
 ### `PassageDiff`
 
 ```ts
-PassageDiff({ before, after, context, emphasis, paint }: { after: string; before?: string | undefined; context?: number; emphasis?: number; paint?: boolean }): Element
+PassageDiff({ before, after, context, emphasis, paint, sentenceSplitter }: { after: string; before?: string | undefined; context?: number; emphasis?: number; paint?: boolean; sentenceSplitter?: SentenceSplitter | undefined }): Element
 ```
 
 A long prose passage that changed, drawn where it changed (the SDK's `passageDiff`), as one paragraph: each run of
@@ -8720,9 +8863,11 @@ unchanged sentences around them counted in the flow ("… 4 sentences unchanged 
 reads with its context word by word, the edit compared on its own so its context is never marked
 (`proseDiffPieces`); a rewrite, where under half of the words survive, as the old sentences struck through, then the
 new ones, rather than interleaved. Everything runs inline, one space apart, with no line break the passage doesn't
-have. A sentence never ends inside inline code. A held pane draws its own revision's sentences in the same
-paragraph. Without `before`, or when nothing changed, it is the passage as `Prose`. For a short passage, where every
-sentence fits, use `ProseDiff`.
+have. A sentence never ends inside inline code; `sentenceSplitter` splits sentences your own way (the SDK's
+`SentenceSplitter`, such as `nlcstSplitter(ParseEnglish)`), else the nearest `SentenceSplitterProvider`'s or
+`mountRenderer`'s. A held pane draws its own revision's sentences in
+the same paragraph. Without `before`, or when nothing changed, it is the passage as `Prose`. For a short passage,
+where every sentence fits, use `ProseDiff`.
 
 ### `PillItem`
 
@@ -8966,6 +9111,16 @@ type SelectControlProps = { "aria-disabled": true; "data-projections-select": ""
 ```
 
 What `useSelectControl` returns for one control: spread after the element's own attributes.
+
+### `SentenceSplitterProvider`
+
+```ts
+SentenceSplitterProvider({ splitter, children }: { children?: ReactNode; splitter?: SentenceSplitter | undefined }): Element
+```
+
+Splits the passages drawn inside it (`PassageDiff`, and any component that reads `useSentenceSplitter`) with
+`splitter`, such as `nlcstSplitter(ParseEnglish)`, unless a component is given its own. For the whole renderer, pass
+it to `mountRenderer` as `sentenceSplitter` instead. Without a `splitter`, the splitter around it holds.
 
 ### `SlantedHeading`
 
@@ -9627,6 +9782,16 @@ picture), the control leaves the tab order and says it is unavailable, and the s
 neither takes focus nor acts. Spread the result after the element's own `tabIndex`, as in
 `<button onClick={() => onSelect(id)} {...selectControl(selected)}>`.
 
+### `useSentenceSplitter`
+
+```ts
+useSentenceSplitter(own?: SentenceSplitter): SentenceSplitter | undefined
+```
+
+The sentence splitter for a passage drawn here: `own` (a component's `sentenceSplitter` prop) when given, else the
+nearest `SentenceSplitterProvider`'s, else the one passed to `mountRenderer`, else `undefined`, for the SDK's own
+rules (`sentenceTokens`). Pass it to `sentenceTokens` or `passageDiff` when splitting passages of your own.
+
 ### `useSharedOrder`
 
 ```ts
@@ -9912,7 +10077,7 @@ What `useViewMorph` needs besides the frame.
 ### `ViewOptions`
 
 ```ts
-type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; details?: DetailsOf; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; stepSlots?: StepSlotsOf; steps?: "manual" | "schedule"; subjectLabel?: string; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
+type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; details?: DetailsOf; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; sentenceSplitter?: SentenceSplitter; stepSlots?: StepSlotsOf; steps?: "manual" | "schedule"; subjectLabel?: string; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
 ```
 
 What a view module may export as `options` beside its `View`, for the entry `rendererConfig({view})` generates: the

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {artifactPlan, prArtifactLinks} from '../src/pull-request/artifacts.mjs'
+import {artifactPlan, prArtifactLinks, titledArtifactName, validArtifactSuffix} from '../src/pull-request/artifacts.mjs'
 import {checkIndex, comparisonComment} from '../src/pull-request/comment.mjs'
 
 const sha = character => character.repeat(40)
@@ -21,44 +21,171 @@ const artifact = (name, number, login = bot) => ({name, number, creator: {login}
 
 test('the artifact command publishes each page and removes only its own artifacts for projections that stopped changing', () => {
   const index = comparison([
-    {id: 'teams', status: 'changed', notable: true, prArtifact: page('teams')},
+    {id: 'teams', title: 'Teams', status: 'changed', notable: true, prArtifact: page('teams')},
     // Still changed, but its page failed this time: its artifact stays.
-    {id: 'services', status: 'changed', notable: true},
-    {id: 'stable', status: 'unchanged', notable: false},
-    {id: 'gone', status: 'removed', notable: true, prArtifact: page('gone')},
+    {id: 'services', title: 'Services', status: 'changed', notable: true},
+    {id: 'stable', title: 'Stable', status: 'unchanged', notable: false},
+    {id: 'gone', title: 'Gone', status: 'removed', notable: true, prArtifact: page('gone')},
     // Not compared this time, so not known to be unchanged: their artifacts stay too.
-    {id: 'broken', status: 'failed', notable: false},
-    {id: 'skipped', status: 'not-produced', notable: false},
-    {id: 'baseless', status: 'unavailable', notable: false},
+    {id: 'broken', title: 'Broken', status: 'failed', notable: false},
+    {id: 'skipped', title: 'Skipped', status: 'not-produced', notable: false},
+    {id: 'baseless', title: 'Baseless', status: 'unavailable', notable: false},
   ])
   const existing = [
-    artifact('projections.teams', 1),
-    artifact('projections.broken', 8),
-    artifact('projections.skipped', 9),
-    artifact('projections.baseless', 10),
-    artifact('projections.services', 2),
-    artifact('projections.stable', 3),
+    artifact('Teams projection', 1),
+    artifact('Broken projection', 8),
+    artifact('Skipped projection', 9),
+    artifact('Baseless projection', 10),
+    artifact('Services projection', 2),
+    artifact('Stable projection', 3),
     // A person's, another workflow's and another configuration's, never touched.
-    artifact('projections.stable', 4, 'octocat'),
-    artifact('coverage.stable', 5),
-    artifact('projections.extra.stable', 6),
-    // Not listed at all: maybe another configuration's whose prefix starts with this one.
-    artifact('projections.unknown', 7),
+    artifact('Stable projection', 4, 'octocat'),
+    artifact('Coverage', 5),
+    artifact('Stable projection for docs', 6),
+    // A name no listed projection is given: maybe another configuration's.
+    artifact('Unknown projection', 7),
   ]
   const plan = artifactPlan(index, existing, {prefix: 'projections', creator: bot})
   assert.deepEqual(
     plan.publish.map(item => item.name),
-    ['projections.teams', 'projections.gone'],
+    ['Teams projection', 'Gone projection'],
   )
-  assert.deepEqual(plan.prune, [{id: 'stable', name: 'projections.stable', number: 3}])
+  assert.deepEqual(plan.prune, [{id: 'stable', name: 'Stable projection', number: 3}])
   assert.deepEqual(plan.skipped, [])
 })
 
-test('a projection that can end no artifact name is skipped, not published', () => {
-  const index = comparison([{id: 'trailing-', status: 'changed', notable: true, prArtifact: page('trailing-')}])
+test("an artifact is named after its projection's title, as GitHub's names allow", () => {
+  assert.equal(titledArtifactName('SDK API', 'self-sdk-api'), 'SDK API projection')
+  // Characters GitHub doesn't allow become spaces, and a name starts and ends where GitHub's can; letters beyond ASCII stay.
+  assert.equal(titledArtifactName('Routes: /api & (v2)', 'routes'), 'Routes api v2 projection')
+  assert.equal(titledArtifactName('  «Café» modèles.  ', 'models'), 'Café modèles projection')
+  assert.equal(titledArtifactName('Cafe\u0301', 'cafe'), 'Café projection', 'normalized, so the same title gives the same name')
+  // A title that already ends with the word keeps it, in its own case, rather than doubling it.
+  assert.equal(titledArtifactName('Code Projection', 'code'), 'Code Projection')
+  assert.equal(titledArtifactName('projection', 'p'), 'projection')
+  assert.equal(titledArtifactName('Reprojection', 'reprojection'), 'Reprojection projection')
+  // Nothing usable left of the title, or none at all: its ID.
+  for (const title of [undefined, '', '???', 42]) assert.equal(titledArtifactName(title, 'api-routes'), 'api-routes projection')
+  assert.equal(titledArtifactName(undefined, 'trailing-'), 'trailing projection')
+  // The configuration's suffix, then the ID that tells it from another projection with the same name.
+  assert.equal(titledArtifactName('Code breakdown', 'self-code-breakdown', {suffix: 'for docs'}), 'Code breakdown projection for docs')
+  assert.equal(
+    titledArtifactName('Code breakdown', 'self-code-breakdown', {suffix: 'for docs', disambiguate: true}),
+    'Code breakdown projection for docs - self-code-breakdown',
+  )
+  assert.equal(titledArtifactName('Code breakdown', 'trailing-', {disambiguate: true}), undefined, "an ID that can't end a name")
+  assert.ok(validArtifactSuffix('') && validArtifactSuffix('for docs'))
+  assert.ok(!validArtifactSuffix('(docs)') && !validArtifactSuffix('docs-') && !validArtifactSuffix('x'.repeat(51)))
+})
+
+test("a long title is shortened to fit GitHub's length limit, keeping the rest of the name whole", () => {
+  const words = Array.from({length: 40}, (_, index) => `word${index}`).join(' ')
+  const name = titledArtifactName(words, 'long', {suffix: 'for docs', disambiguate: true})
+  assert.ok(name.length <= 231, `${name.length} characters`)
+  assert.match(name, /^word0 word1 .* word\d+ projection for docs - long$/u, 'cut between words')
+  const unbroken = titledArtifactName('x'.repeat(300), 'long')
+  assert.equal(unbroken, `${'x'.repeat(220)} projection`)
+})
+
+test('projections whose titles give the same name each add their IDs, and a name still shared is skipped', () => {
+  const index = comparison([
+    {id: 'self-code-breakdown', title: 'Code breakdown', status: 'changed', notable: true, prArtifact: page('self-code-breakdown')},
+    {id: 'code-breakdown', title: 'code BREAKDOWN', status: 'changed', notable: true, prArtifact: page('code-breakdown')},
+    {id: 'sdk', title: 'SDK API', status: 'changed', notable: true, prArtifact: page('sdk')},
+  ])
   const plan = artifactPlan(index, [], {prefix: 'projections', creator: bot})
-  assert.deepEqual(plan.publish, [])
-  assert.equal(plan.skipped.length, 1)
+  assert.deepEqual(
+    plan.publish.map(item => item.name),
+    ['Code breakdown projection - self-code-breakdown', 'code BREAKDOWN projection - code-breakdown', 'SDK API projection'],
+  )
+  // Disambiguated or not, a name two projections would share is published for neither second one.
+  const clash = comparison([
+    {id: 'a', title: 'A projection - projection', status: 'changed', notable: true, prArtifact: page('a')},
+    {id: 'projection', title: 'A', status: 'changed', notable: true, prArtifact: page('projection')},
+    {id: 'c', title: 'A', status: 'changed', notable: true, prArtifact: page('c')},
+  ])
+  const clashed = artifactPlan(clash, [], {prefix: 'projections', creator: bot})
+  assert.deepEqual(
+    clashed.publish.map(item => item.name),
+    ['A projection - projection', 'A projection - c'],
+  )
+  assert.equal(clashed.skipped.length, 1)
+  // Only an ID that can't end a name, with no other name to take, is skipped.
+  const trailing = comparison([
+    {id: 'trailing-', title: 'Same', status: 'changed', notable: true, prArtifact: page('trailing-')},
+    {id: 'other', title: 'Same', status: 'changed', notable: true, prArtifact: page('other')},
+  ])
+  const skipped = artifactPlan(trailing, [], {prefix: 'projections', creator: bot})
+  assert.deepEqual(
+    skipped.publish.map(item => item.name),
+    ['Same projection - other'],
+  )
+  assert.equal(skipped.skipped.length, 1)
+})
+
+test("a renamed projection's old artifact, and one named the way they were before, go once its new one is published", () => {
+  const index = comparison([
+    // The pull request renames it: its base's title named its artifact so far.
+    {id: 'sdk', title: 'SDK API', baseTitle: 'Public API', status: 'redefined', notable: true, prArtifact: page('sdk')},
+    {id: 'teams', title: 'Teams', status: 'changed', notable: true, prArtifact: page('teams')},
+    {id: 'stable', title: 'Stable', status: 'unchanged', notable: false},
+    // Still changes, but has no page this time: its old artifact stays until a new one replaces it.
+    {id: 'services', title: 'Services', status: 'changed', notable: true},
+    {id: 'broken', title: 'Broken', status: 'failed', notable: false},
+  ])
+  const existing = [
+    artifact('Public API projection', 1),
+    artifact('projections.teams', 2),
+    artifact('projections.stable', 3),
+    artifact('projections.services', 4),
+    artifact('projections.broken', 5),
+    // A person's in the old format, another prefix's, and an ID the index doesn't list: never touched.
+    artifact('projections.teams', 6, 'octocat'),
+    artifact('coverage.teams', 7),
+    artifact('projections.unlisted', 8),
+    // Its current name, under another case: GitHub's artifact, updated in place, never removed.
+    artifact('sdk api projection', 9),
+  ]
+  const plan = artifactPlan(index, existing, {prefix: 'projections', creator: bot})
+  assert.deepEqual(
+    plan.publish.map(({id, name, replaces}) => ({id, name, replaces})),
+    [
+      {id: 'sdk', name: 'SDK API projection', replaces: [{name: 'Public API projection', number: 1}]},
+      {id: 'teams', name: 'Teams projection', replaces: [{name: 'projections.teams', number: 2}]},
+    ],
+  )
+  assert.deepEqual(plan.prune, [{id: 'stable', name: 'projections.stable', number: 3}])
+})
+
+test('a name two projections could have is removed only when neither still changes without a new one', () => {
+  const index = comparison([
+    // Both were named Shared before one was renamed: the old name could be either's.
+    {id: 'one', title: 'Renamed', baseTitle: 'Shared', status: 'redefined', notable: true, prArtifact: page('one')},
+    {id: 'two', title: 'Shared', status: 'changed', notable: true},
+    {id: 'three', title: 'Kept', baseTitle: 'Old', status: 'redefined', notable: true, prArtifact: page('three')},
+    {id: 'four', title: 'Old', status: 'unchanged', notable: false},
+  ])
+  const existing = [artifact('Shared projection', 1), artifact('Old projection', 2)]
+  const plan = artifactPlan(index, existing, {prefix: 'projections', creator: bot})
+  assert.deepEqual(
+    plan.publish.map(item => item.replaces),
+    [[], [{name: 'Old projection', number: 2}]],
+  )
+  assert.deepEqual(plan.prune, [])
+})
+
+test("each configuration's suffix keeps its artifacts apart from another's", () => {
+  const index = comparison([
+    {id: 'stable', title: 'Stable', status: 'unchanged', notable: false},
+    {id: 'teams', title: 'Teams', status: 'changed', notable: true, prArtifact: page('teams')},
+  ])
+  const existing = [artifact('Stable projection', 1), artifact('Stable projection for docs', 2), artifact('Teams projection', 3)]
+  const plan = artifactPlan(index, existing, {prefix: 'projections', suffix: 'for docs', creator: bot})
+  assert.deepEqual(
+    plan.publish.map(item => [item.name, item.replaces]),
+    [['Teams projection for docs', []]],
+  )
+  assert.deepEqual(plan.prune, [{id: 'stable', name: 'Stable projection for docs', number: 2}])
 })
 
 test('the comment links each published artifact, and only links into its own pull request', () => {
@@ -69,8 +196,8 @@ test('the comment links each published artifact, and only links into its own pul
   const base = `https://github.com/${repository}/pull/4/artifacts/`
   const links = prArtifactLinks(
     JSON.stringify([
-      {id: 'teams', name: 'projections.teams', number: 7, url: `${base}7`},
-      {id: 'services', name: 'projections.services', number: 8, url: 'https://example.com/8'},
+      {id: 'teams', name: 'Teams projection', number: 7, url: `${base}7`},
+      {id: 'services', name: 'Services projection', number: 8, url: 'https://example.com/8'},
     ]),
     {server: 'https://github.com', repository, number: 4},
   )

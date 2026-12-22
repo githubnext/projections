@@ -1,14 +1,15 @@
 // The artifact command (artifact/action.yml): from the compare command's comparison alone, it publishes each projection
 // the pull request changes as a pull request artifact (its `pr-artifacts/<id>.html` page, an `embedded_html` artifact
-// named `<prefix>.<id>` and tied to the compared head), updates them as the pull request changes, and removes its own
-// for projections the pull request no longer changes. It checks nothing out, runs nothing from the pull request, and
+// named after the projection's title, `Code breakdown projection`, and tied to the compared head), updates them as the
+// pull request changes, and removes its own for projections the pull request no longer changes, and those a new name
+// replaces. It checks nothing out, runs nothing from the pull request, and
 // does nothing for a run the pull request has since moved on from.
 import {appendFileSync, existsSync, readFileSync} from 'node:fs'
 import path from 'node:path'
 import {gitHub} from '../github.mjs'
 import {sha256} from '../lib.mjs'
 import {comparedRun, runPullRequest} from '../run-pull-request.mjs'
-import {artifactPlan, artifactsApiVersion, artifactNamePrefix} from './artifacts.mjs'
+import {artifactPlan, artifactsApiVersion, artifactNamePrefix, validArtifactSuffix} from './artifacts.mjs'
 import {checkIndex} from './comment.mjs'
 import {comparisonIndex, maxPrArtifactBytes} from './lib.mjs'
 
@@ -18,6 +19,7 @@ if (!directory) throw new Error('PROJECTIONS_COMPARISON must be set')
 const repository = environment.GITHUB_REPOSITORY ?? ''
 const server = environment.GITHUB_SERVER_URL || 'https://github.com'
 const prefix = environment.PROJECTIONS_PREFIX || 'projections'
+const suffix = (environment.PROJECTIONS_SUFFIX ?? '').trim()
 const creator = environment.PROJECTIONS_CREATOR || 'github-actions[bot]'
 const warn = message => console.log(`::warning title=Projections artifacts::${message}`)
 const output = (name, value) => {
@@ -25,6 +27,7 @@ const output = (name, value) => {
 }
 output('artifacts', '[]')
 if (!artifactNamePrefix.test(prefix)) throw new Error(`The prefix ${prefix} can't start an artifact name`)
+if (!validArtifactSuffix(suffix)) throw new Error(`The suffix ${suffix} can't end an artifact name`)
 if (!existsSync(path.join(directory, comparisonIndex))) {
   console.log(`There is no comparison to publish: ${directory} has no ${comparisonIndex}.`)
   process.exit(0)
@@ -62,7 +65,7 @@ if (index.base.missing) {
 const route = `/pulls/${index.number}/artifacts`
 try {
   const existing = await artifacts.list(`${route}?commit_oid=all`, {limit: 5})
-  const plan = artifactPlan(index, existing, {prefix, creator})
+  const plan = artifactPlan(index, existing, {prefix, suffix, creator})
   for (const skipped of plan.skipped) warn(skipped)
   const published = []
   for (const item of plan.publish) {
@@ -81,6 +84,11 @@ try {
       url: `${server}/${repository}/pull/${index.number}/artifacts/${artifact.number}`,
     })
     console.log(`Published ${item.name} as artifact ${artifact.number} of pull request #${index.number}.`)
+    // Its old names go once it's published under its new one; never the artifact just published, whatever its case.
+    for (const old of item.replaces.filter(replaced => replaced.number !== artifact.number)) {
+      await artifacts.request(`${route}/${old.number}`, {method: 'DELETE'})
+      console.log(`Removed ${old.name} (artifact ${old.number}): ${item.id} is now ${item.name}.`)
+    }
   }
   for (const stale of plan.prune) {
     await artifacts.request(`${route}/${stale.number}`, {method: 'DELETE'})

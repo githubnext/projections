@@ -25,9 +25,17 @@ every image to a branch that every full clone of the repository downloads.
 
 ## What a reader sees
 
-Each projection the pull request changes gets one artifact, named
-`projections.<id>` (`projections.api-routes`, say). The comment links each one
+Each projection the pull request changes gets one artifact, named after the
+projection's title: `API routes projection`, say. The comment links each one
 under its projection: **Open in the Artifacts tab** to explore it interactively.
+
+GitHub's artifact names allow only letters, numbers, spaces, `.`, `-` and `_`,
+so any other character in a title becomes a space. A title that already ends
+with "projection" isn't given a second one. A projection without a title is
+named after its ID (`api-routes projection`). When two projections' titles give
+the same name, each adds its ID:
+`Code breakdown projection - self-code-breakdown`. A name over GitHub's
+231-character limit has its title shortened.
 
 The artifact is the Projections viewer, in GitHub's look, light or dark with the
 reader's system, with the selected item's details docked beside the view. It's
@@ -159,12 +167,22 @@ needs `actions: read` when the run it compared isn't the one that triggered the
 workflow (a base branch run's completion, say), to read that run, as the comment
 command does.
 
-The artifact command only updates and removes artifacts whose names start with
-its `prefix` (by default `projections`) and that its `creator` published (by
-default `github-actions[bot]`, the workflow's own token). Give each Projections
-workflow that publishes to the same pull requests a prefix of its own. Each
-input is in the
+The artifact command only updates and removes artifacts that its `creator`
+published (by default `github-actions[bot]`, the workflow's own token) and whose
+names it gives the projections in the comparison: from each one's title on the
+pull request or on its base branch, so renaming a projection replaces its
+artifact rather than leaving the old one behind. When more than one Projections
+workflow publishes to the same pull requests, give each but one a `suffix` of
+its own (`suffix: for docs` names an artifact
+`Code breakdown projection for docs`), so their projections' names can't meet.
+Each input is in the
 [GitHub Action reference](../reference/github-action.md#artifact).
+
+Artifacts used to be named `projections.<id>`. On a pull request that has them,
+each run removes the command's own old artifact for a projection once it
+publishes that projection under its new name, or once the projection stops
+changing. The deprecated `prefix` input names those old artifacts, for a
+workflow that gave it a prefix of its own.
 
 ## What's left out
 
@@ -192,8 +210,10 @@ projection's artifact only when the comparison of the pull request's current
 head compared that projection and found it unchanged. A projection that couldn't
 be compared (its comparison failed, or either side wasn't extracted), or that
 still changes but got no page this time, keeps its artifact, even when the same
-run updates or removes others. A run the pull request has moved on from, or one
-still waiting for its base branch's run, publishes and removes nothing.
+run updates or removes others. An artifact named after a title the pull request
+had only for a while, neither its base's nor its current one, isn't recognized,
+and stays until it's removed by hand. A run the pull request has moved on from,
+or one still waiting for its base branch's run, publishes and removes nothing.
 
 ## Security
 
@@ -209,7 +229,9 @@ which has no write token.
 
 The artifact command still checks what it reads from the comparison. The
 comparison must be of the run that triggered it, at the head the pull request is
-still at. Each name must use only the characters GitHub allows, with the
-command's prefix. Each page must match the SHA-256 the comparison's index lists
-and fit GitHub's size limit. GitHub previews each page in a sandboxed frame with
-no network access.
+still at. Each name is made from its projection's title, which the pull request
+can change, with only the characters GitHub allows; whatever the title, the
+command updates and removes only artifacts its `creator` published, never a
+person's or another account's. Each page must match the SHA-256 the comparison's
+index lists and fit GitHub's size limit. GitHub previews each page in a
+sandboxed frame with no network access.

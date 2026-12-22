@@ -197,13 +197,13 @@ round-trip test, and a test that an unset field is omitted. In Rust, a new
 public field on `Extraction` breaks struct literals that list every field. JSON
 stays compatible, but Rust source doesn't, so the changelog calls that out:
 
-| SDK        | Type                       | Extraction field                         |
-| ---------- | -------------------------- | ---------------------------------------- |
-| TypeScript | `Presentation`             | `presentation?: Presentation[]`          |
-| Python     | `Presentation` (TypedDict) | `"presentation"` in `fields`             |
-| Rust       | `Presentation`             | `presentation: Vec<Presentation>`        |
-| Go         | `Presentation`             | `Extraction.Presentation []Presentation` |
-| .NET       | `Presentation`             | `Extraction.Presentation`                |
+| SDK        | Type                       | Extraction field                          |
+| ---------- | -------------------------- | ----------------------------------------- |
+| TypeScript | `Presentation`             | `presentation?: Presentation[]`           |
+| Python     | `Presentation` (TypedDict) | `"presentation"` in `fields`              |
+| Rust       | `Presentation`             | `presentation: Option<Vec<Presentation>>` |
+| Go         | `Presentation`             | `Extraction.Presentation []Presentation`  |
+| .NET       | `Presentation`             | `Extraction.Presentation`                 |
 
 The `Written` builders (0049) don't declare anything: the schema does. The SDK
 concepts table (`sdk-concepts.ts`) gains a "presentation declaration" row.

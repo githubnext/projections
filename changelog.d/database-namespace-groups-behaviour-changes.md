@@ -1,0 +1,5 @@
+---
+section: behaviour-changes
+---
+
+- **`drizzle-schema` leaves PostgreSQL's default `public` schema out of `data.namespace`** (#1529). It wrote `"namespace": "public"` on tables, views and enums in `public`; it now leaves `namespace` out for them, as `sql-schema` does for the default schema, so the database renderer draws them without a namespace box. IDs and labels are unchanged. Comparing against an extraction saved by an earlier release shows each such item modified once, with no other change; extract both revisions with the same release to compare only what changed.

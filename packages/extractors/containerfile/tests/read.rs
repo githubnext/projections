@@ -1,0 +1,174 @@
+//! The reader and the default composition over synthetic Containerfiles: what each recognizer finds, and what the
+//! reader expands, joins and skips.
+
+use projections_extractor_containerfile::{Options, defaults, extract, parse};
+use serde_json::Value;
+
+/// A two-stage build: a pinned base, a tool downloaded and checked, packages pinned and not, and a copy between stages.
+const BUILD: &str = r#"# syntax=docker/dockerfile:1
+ARG BASE_TAG=22-bookworm
+FROM registry.example.com/library/node:${BASE_TAG}@sha256:1111111111111111111111111111111111111111111111111111111111111111 AS build
+ARG TOOL_VERSION=1.4.2
+ARG TOOL_SHA256=2222222222222222222222222222222222222222222222222222222222222222
+ENV PATH=/opt/tool/bin:$PATH
+RUN set -eux; \
+    # the tool, checked
+    curl -fsSLo tool.tar.gz "https://downloads.example.com/tool/v${TOOL_VERSION}/tool-${TOOL_VERSION}-linux-amd64.tar.gz" \
+    && echo "${TOOL_SHA256}  tool.tar.gz" | sha256sum -c - \
+    && tar -xzf tool.tar.gz -C /opt
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      ca-certificates=20240203 git \
+    && rm -rf /var/lib/apt/lists/*
+ADD --checksum=sha256:3333333333333333333333333333333333333333333333333333333333333333 https://downloads.example.com/cli/cli-2.0.1.tar.gz /tmp/
+ADD https://downloads.example.com/script/install.sh /tmp/install.sh
+
+FROM alpine:3.20
+RUN apk add --no-cache --virtual .deps curl=8.9.1-r0 jq
+COPY --from=build /opt/tool /opt/tool
+RUN <<EOF
+wget -qO /usr/local/bin/helper https://downloads.example.com/helper/2.1.0/helper
+EOF
+"#;
+
+fn extraction(text: &str) -> Value {
+    let file = parse("Dockerfile", text).unwrap();
+    extract(vec![file], defaults(&Options::default())).unwrap()
+}
+
+fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
+    extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entity| entity["id"] == id)
+        .unwrap_or_else(|| panic!("no {id} in {:#}", extraction["entities"]))
+}
+
+#[test]
+fn the_model_has_stages_flags_and_commands() {
+    let file = parse("Dockerfile", BUILD).unwrap();
+    assert_eq!(file.global_args[0].name, "BASE_TAG");
+    assert_eq!(file.stages.len(), 2);
+    let build = &file.stages[0];
+    assert_eq!(build.name.as_deref(), Some("build"));
+    assert_eq!(build.from.image.tag.as_deref(), Some("22-bookworm"));
+    assert_eq!(build.from.line, 3);
+    let add = build.instructions.iter().find(|instruction| instruction.keyword == "ADD").unwrap();
+    assert!(add.flag("checksum").unwrap().starts_with("sha256:3333"));
+    let run = build.instructions.iter().find(|instruction| instruction.keyword == "RUN").unwrap();
+    assert_eq!(run.line, 7);
+    let programs: Vec<&str> = run
+        .run
+        .iter()
+        .flat_map(|pipeline| &pipeline.commands)
+        .filter_map(|command| command.program())
+        .collect();
+    assert_eq!(programs, ["set", "curl", "echo", "sha256sum", "tar"]);
+    assert!(file.skipped.is_empty(), "{:?}", file.skipped);
+}
+
+#[test]
+fn base_images_say_how_they_are_pinned() {
+    let extraction = extraction(BUILD);
+    let node = &entity(&extraction, "base-image:Dockerfile#build")["data"];
+    assert_eq!(node["pin"], "digest");
+    assert_eq!(node["registry"], "registry.example.com");
+    assert_eq!(node["tag"], "22-bookworm");
+    let alpine = &entity(&extraction, "base-image:Dockerfile#1")["data"];
+    assert_eq!(alpine["pin"], "tag");
+}
+
+#[test]
+fn downloads_say_whether_a_checksum_is_checked() {
+    let extraction = extraction(BUILD);
+    let tool = &entity(&extraction, "download:Dockerfile#build/tool-linux-amd64")["data"];
+    assert_eq!(tool["version"], "1.4.2");
+    assert_eq!(tool["checked"], true);
+    assert_eq!(
+        tool["checksum"],
+        "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+    );
+    let cli = &entity(&extraction, "download:Dockerfile#build/cli")["data"];
+    assert_eq!((cli["checked"].clone(), cli["via"].clone()), (true.into(), "ADD --checksum".into()));
+    let script = &entity(&extraction, "download:Dockerfile#build/install")["data"];
+    assert_eq!(script["checked"], false);
+    let helper = &entity(&extraction, "download:Dockerfile#1/helper")["data"];
+    assert_eq!(
+        (helper["checked"].clone(), helper["version"].clone()),
+        (false.into(), "2.1.0".into())
+    );
+}
+
+#[test]
+fn packages_say_whether_they_are_pinned() {
+    let extraction = extraction(BUILD);
+    assert_eq!(
+        entity(&extraction, "package:Dockerfile#build/apt/ca-certificates")["data"]["version"],
+        "20240203"
+    );
+    assert_eq!(entity(&extraction, "package:Dockerfile#build/apt/git")["data"]["pinned"], false);
+    assert_eq!(entity(&extraction, "package:Dockerfile#1/apk/curl")["data"]["version"], "8.9.1-r0");
+    assert_eq!(entity(&extraction, "package:Dockerfile#1/apk/jq")["data"]["pinned"], false);
+    let ids: Vec<&str> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|entity| entity["id"].as_str())
+        .collect();
+    assert!(!ids.iter().any(|id| id.ends_with("/.deps")), "{ids:?}");
+}
+
+#[test]
+fn stages_relate_to_what_they_build_on_copy_download_and_install() {
+    let extraction = extraction(BUILD);
+    let edges: Vec<String> = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|edge| {
+            format!(
+                "{} {} {}",
+                edge["from"].as_str().unwrap(),
+                edge["kind"].as_str().unwrap(),
+                edge["to"].as_str().unwrap()
+            )
+        })
+        .collect();
+    assert!(
+        edges.contains(&"stage:Dockerfile#1 copies-from stage:Dockerfile#build".to_owned()),
+        "{edges:#?}"
+    );
+    assert!(edges.contains(&"stage:Dockerfile#build builds-on base-image:Dockerfile#build".to_owned()));
+    assert!(edges.contains(&"stage:Dockerfile#1 installs package:Dockerfile#1/apk/jq".to_owned()));
+}
+
+#[test]
+fn a_stage_built_on_an_earlier_one_has_no_base_image() {
+    let extraction = extraction("FROM golang:1.23 AS build\nRUN go build\nFROM build AS test\nRUN go test\nFROM scratch\n");
+    let edges = extraction["relationships"].as_array().unwrap();
+    assert!(
+        edges
+            .iter()
+            .any(|edge| edge["from"] == "stage:Dockerfile#test" && edge["to"] == "stage:Dockerfile#build")
+    );
+    let images = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "base-image")
+        .count();
+    assert_eq!(images, 1, "scratch and an earlier stage aren't images");
+}
+
+#[test]
+fn a_variable_without_a_default_stays_as_written() {
+    let file = parse("Dockerfile", "ARG BASE\nFROM ${BASE}:latest\n").unwrap();
+    assert_eq!(file.stages[0].from.image.name, "${BASE}");
+    assert_eq!(file.stages[0].from.image.unresolved, ["${BASE}"]);
+}
+
+#[test]
+fn invalid_syntax_names_its_line() {
+    let error = parse("Dockerfile", "FROM alpine\nRUN echo ok\nFROM\n").unwrap_err();
+    assert!(format!("{error:#}").contains("line 3"), "{error:#}");
+}

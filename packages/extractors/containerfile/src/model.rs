@@ -1,0 +1,157 @@
+//! The typed model a Containerfile is read into: plain data (records and lists, no handles or callbacks), so a stage, a
+//! test or a script reads it without the parser.
+
+/// One Containerfile (or Dockerfile), read.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Containerfile {
+    /// Its path, relative to the project.
+    pub path: String,
+    /// The `ARG`s before the first `FROM`, which `FROM` lines may use.
+    pub global_args: Vec<Variable>,
+    /// Its build stages, in order.
+    pub stages: Vec<BuildStage>,
+    /// What the reader couldn't read, each naming its line: a `RUN` the shell parser rejects, say.
+    pub skipped: Vec<String>,
+}
+
+/// One build stage: a `FROM` and the instructions up to the next one.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BuildStage {
+    /// Its position among the file's stages, from 0.
+    pub index: usize,
+    /// Its name (`FROM … AS name`), as written.
+    pub name: Option<String>,
+    /// The image it starts from.
+    pub from: FromInstruction,
+    /// Its instructions after `FROM`, in order.
+    pub instructions: Vec<Instruction>,
+}
+
+impl BuildStage {
+    /// How the stage is named in IDs and in other stages' `FROM` and `COPY --from`: its name, else its index.
+    pub fn key(&self) -> String {
+        self.name.clone().unwrap_or_else(|| self.index.to_string())
+    }
+}
+
+/// A stage's `FROM`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FromInstruction {
+    /// The image reference as written, before expanding variables.
+    pub written: String,
+    /// The reference with the variables the file declares defaults for expanded.
+    pub image: ImageReference,
+    /// `--platform`, as written.
+    pub platform: Option<String>,
+    /// Its 1-based line.
+    pub line: usize,
+}
+
+/// An image reference split into its parts: `registry/repository:tag@sha256:digest`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ImageReference {
+    /// The repository with its registry, if it names one (`ghcr.io/acme/base`, `node`).
+    pub name: String,
+    /// The tag, if it has one.
+    pub tag: Option<String>,
+    /// The digest (`sha256:…`), if it has one.
+    pub digest: Option<String>,
+    /// Variables left unexpanded, because the file declares no default for them (`${BASE}`), as written.
+    pub unresolved: Vec<String>,
+}
+
+impl ImageReference {
+    /// The reference read from `text`, which variables were already expanded in, with what stayed `unresolved`.
+    pub fn parse(text: &str, unresolved: Vec<String>) -> Self {
+        let (rest, digest) = match text.split_once('@') {
+            Some((rest, digest)) => (rest, Some(digest.to_owned())),
+            None => (text, None),
+        };
+        // A tag follows the last colon after the last slash: `registry:5000/name` has none.
+        let slash = rest.rfind('/').map_or(0, |at| at + 1);
+        let (name, tag) = match rest[slash..].rfind(':') {
+            Some(at) => (rest[..slash + at].to_owned(), Some(rest[slash + at + 1..].to_owned())),
+            None => (rest.to_owned(), None),
+        };
+        ImageReference {
+            name,
+            tag,
+            digest,
+            unresolved,
+        }
+    }
+
+    /// The registry it names, if its first part is a host (it has a dot or a port, or is `localhost`).
+    pub fn registry(&self) -> Option<&str> {
+        let (first, rest) = self.name.split_once('/')?;
+        let host = first.contains('.') || first.contains(':') || first == "localhost";
+        (host && !rest.is_empty()).then_some(first)
+    }
+}
+
+/// A variable an `ARG` or `ENV` declares, with its default as written, if it has one.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Variable {
+    pub name: String,
+    pub value: Option<String>,
+}
+
+/// One instruction after a stage's `FROM`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Instruction {
+    /// Its keyword, upper case (`RUN`, `ADD`, `COPY`, `ARG`, `ENV`, …).
+    pub keyword: String,
+    /// Its 1-based line.
+    pub line: usize,
+    /// Its flags (`--checksum=sha256:…`, `--from=build`), as name and value.
+    pub flags: Vec<Flag>,
+    /// Its arguments after the flags: the words of its exec form or of its text, or its sources and destination.
+    pub arguments: Vec<String>,
+    /// The variables an `ARG` or `ENV` declares.
+    pub variables: Vec<Variable>,
+    /// A `RUN`'s commands, as the shell would run them, with the variables the file declares defaults for expanded.
+    pub run: Vec<ShellPipeline>,
+    /// Its text as written, after the keyword, with line continuations joined.
+    pub text: String,
+}
+
+impl Instruction {
+    /// The value of its flag `name` (without dashes), if it has one.
+    pub fn flag(&self, name: &str) -> Option<&str> {
+        self.flags
+            .iter()
+            .find(|flag| flag.name == name)
+            .and_then(|flag| flag.value.as_deref())
+    }
+}
+
+/// A flag of an instruction (`--checksum=sha256:…`): its name without dashes, and its value.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Flag {
+    pub name: String,
+    pub value: Option<String>,
+}
+
+/// Commands joined by `|`, one item of a `RUN`'s `&&`, `||` or `;` list.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ShellPipeline {
+    pub commands: Vec<ShellCommand>,
+}
+
+/// One simple command: its words, unquoted, with its assignments and redirections left out.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ShellCommand {
+    pub words: Vec<String>,
+}
+
+impl ShellCommand {
+    /// Its program's name, without a path (`/usr/bin/curl` is `curl`).
+    pub fn program(&self) -> Option<&str> {
+        self.words.first().map(|word| word.rsplit('/').next().unwrap_or(word))
+    }
+
+    /// Its arguments, after the program.
+    pub fn arguments(&self) -> &[String] {
+        self.words.get(1..).unwrap_or_default()
+    }
+}

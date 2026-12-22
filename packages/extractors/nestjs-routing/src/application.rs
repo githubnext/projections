@@ -1,10 +1,14 @@
 //! The applications a repository bootstraps and what configures their routes: each file that calls
-//! `NestFactory.create` is an application's bootstrap file, and the `setGlobalPrefix` and `enableVersioning` calls in
-//! its directory give every route of its controllers its global prefix and versioning.
+//! `NestFactory.create` is an application's bootstrap file, and the `setGlobalPrefix` and `enableVersioning` calls on
+//! an application it creates (or a helper it's passed to), in its directory, give every route of its controllers its
+//! global prefix and versioning.
 
+use crate::SourceFile;
 use crate::controllers::{Nest, Versions};
 use crate::scan::Call;
 use crate::syntax::Expr;
+use std::collections::HashSet;
+use std::ops::Range;
 
 /// A global prefix: the prefix, the routes it leaves out and the exclusions that couldn't be read, as written.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -136,6 +140,73 @@ pub fn owner(applications: &[Application], file: &str) -> Option<usize> {
 /// says is `NestFactory`.
 pub fn bootstraps(call: &Call, core: &Nest) -> bool {
     call.method() == "create" && core.export(call.receiver()) == Some("NestFactory")
+}
+
+/// A name that holds an application in a file: everywhere in it, or in a function's body (a parameter's).
+type Holder = (String, Option<Range<usize>>);
+
+fn holds(holders: &[Holder], name: &str, at: usize) -> bool {
+    holders
+        .iter()
+        .any(|(holder, scope)| holder == name && scope.as_ref().is_none_or(|scope| scope.contains(&at)))
+}
+
+/// Whether each of each file's calls is on an application `NestFactory` created (`core` gives each file's names for
+/// `@nestjs/core`'s exports): on the name a bootstrapping `create` call's result is assigned to, anywhere in its
+/// file, or, in a function's body, on its parameter that an application is passed to, through any number of helpers.
+/// A function is matched by its name, in any file: `configure(app)` passes the application to every function named
+/// `configure`.
+pub fn on_applications(files: &[SourceFile], core: &[Nest]) -> Vec<Vec<bool>> {
+    let mut holders: Vec<Vec<Holder>> = files
+        .iter()
+        .zip(core)
+        .map(|(file, core)| {
+            let created = file.scanned.calls.iter().filter(|call| bootstraps(call, core));
+            created.filter_map(|call| call.assigned.clone()).map(|name| (name, None)).collect()
+        })
+        .collect();
+    // Each function, by name, and the index of each parameter an application is passed to.
+    let mut passed: HashSet<(String, usize)> = HashSet::new();
+    loop {
+        let mut changed = false;
+        for (file, holders) in files.iter().zip(&holders) {
+            for invocation in &file.scanned.invocations {
+                for (index, argument) in invocation.arguments.iter().enumerate() {
+                    if argument.as_deref().is_some_and(|argument| holds(holders, argument, invocation.at)) {
+                        changed |= passed.insert((invocation.name.clone(), index));
+                    }
+                }
+            }
+        }
+        for (file, holders) in files.iter().zip(&mut holders) {
+            for function in &file.scanned.functions {
+                for (index, parameter) in function.parameters.iter().enumerate() {
+                    let Some(parameter) = parameter else {
+                        continue;
+                    };
+                    let holder = (parameter.clone(), Some(function.body.clone()));
+                    if passed.contains(&(function.name.clone(), index)) && !holders.contains(&holder) {
+                        holders.push(holder);
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    files
+        .iter()
+        .zip(&holders)
+        .map(|(file, holders)| {
+            file.scanned
+                .calls
+                .iter()
+                .map(|call| holds(holders, call.receiver(), call.at))
+                .collect()
+        })
+        .collect()
 }
 
 /// The last name of a member written as `VersioningType.URI` or `RequestMethod.GET`.

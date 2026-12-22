@@ -1,9 +1,11 @@
 //! The applications stage: each application, and its global prefix, versioning and module paths, read from the calls
-//! in its directory. A setting the source doesn't show (a computed argument, calls that disagree, a call outside every
-//! application's directory that may configure any of them) is unknown, never absent: every route that depends on it is
-//! unresolved rather than given the default.
+//! in its directory (`setGlobalPrefix` and `enableVersioning` only on an application `NestFactory` created, or a
+//! helper's parameter it's passed to). A setting the source doesn't show (a computed argument, calls that disagree, a
+//! call outside every application's directory that may configure any of them) is unknown, never absent: every route
+//! that depends on it is unresolved rather than given the default.
 
 use crate::application::{self, Application, GlobalPrefix, Setting, Unread, bootstraps, owner};
+use crate::constants::CONFIGURES;
 use crate::controllers::{NEST_CORE, Nest};
 use crate::modules::{module_paths, registers};
 use crate::routes::Unresolved;
@@ -144,11 +146,22 @@ impl Routing<'_> {
         packages.push(NEST_CORE.to_owned());
         let core: Vec<Nest> = self.files.iter().map(|file| Nest::of(&file.scanned.imports, &packages)).collect();
         let mut applications = bootstrapped(&self.files, &core);
+        let on_applications = application::on_applications(&self.files, &core);
+        // Only a call on an application configures one: NestJS's own `this.config.setGlobalPrefix(prefix)`, or a test
+        // module's application, configures none.
         let calls: Vec<(Located<'_>, &Nest)> = self
             .files
             .iter()
             .zip(&core)
-            .flat_map(|(file, core)| file.scanned.calls.iter().map(move |call| ((file, call), core)))
+            .zip(&on_applications)
+            .flat_map(|((file, core), on)| {
+                file.scanned
+                    .calls
+                    .iter()
+                    .zip(on)
+                    .filter(|(call, on)| **on || !CONFIGURES.contains(&call.method()))
+                    .map(move |(call, _)| ((file, call), core))
+            })
             .collect();
         let owners: Vec<Option<usize>> = calls.iter().map(|((file, _), _)| owner(&applications, &file.path)).collect();
         let mut unread = Vec::new();

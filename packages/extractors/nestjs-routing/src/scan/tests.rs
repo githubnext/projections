@@ -222,3 +222,61 @@ fn const_in_and_out_type_parameters_are_a_class_s_header() {
     assert_eq!(methods, [("C", "list"), ("D", "one")]);
     assert_eq!(scanned.classes[1].base(), Some("Base"));
 }
+
+#[test]
+fn the_names_a_call_s_result_is_assigned_to() {
+    let source = "const app: INestApplication<Server> = await NestFactory.create(A);\nthis.app = NestFactory.create(B);\napp = await NestFactory.create(C);\nreturn NestFactory.create(D);\nlet x = y.app = NestFactory.create(E);\ncase X: app = NestFactory.create(F);\n";
+    let scanned = scan(source).unwrap();
+    let assigned: Vec<Option<&str>> = scanned.calls.iter().map(|call| call.assigned.as_deref()).collect();
+    assert_eq!(assigned, [Some("app"), Some("this.app"), Some("app"), None, Some("y.app"), None]);
+}
+
+#[test]
+fn functions_their_parameters_and_the_names_passed_to_them() {
+    let source = "export function configure(app: INestApplication, { prefix }, ...rest): void {\n  setup.versions(app, 'v');\n}\nconst versions = async (application) => application.enableVersioning();\nexport const swagger = app => SwaggerModule.setup('docs', app, document);\nclass Setup {\n  constructor(@Inject(APP) private readonly app: INestApplication) {}\n  async apply(app?: INestApplication): Promise<void> {}\n}\nconst plain = function (app) {};\nif (ready(app)) {\n  run(app.select(Module));\n}\n";
+    let scanned = scan(source).unwrap();
+    let functions: Vec<(&str, Vec<Option<&str>>)> = scanned
+        .functions
+        .iter()
+        .map(|function| (function.name.as_str(), function.parameters.iter().map(Option::as_deref).collect()))
+        .collect();
+    assert_eq!(
+        functions,
+        [
+            ("configure", vec![Some("app"), None, None]),
+            ("versions", vec![Some("application")]),
+            ("swagger", vec![Some("app")]),
+            ("constructor", vec![Some("app")]),
+            ("apply", vec![Some("app")]),
+            ("plain", vec![Some("app")]),
+        ]
+    );
+    let invocations: Vec<(&str, Vec<Option<&str>>)> = scanned
+        .invocations
+        .iter()
+        .map(|invocation| {
+            (
+                invocation.name.as_str(),
+                invocation.arguments.iter().map(Option::as_deref).collect(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        invocations,
+        [
+            ("versions", vec![Some("app"), None]),
+            ("setup", vec![None, Some("app"), Some("document")]),
+            ("Inject", vec![Some("APP")]),
+            ("ready", vec![Some("app")]),
+            ("select", vec![Some("Module")]),
+        ]
+    );
+    // An arrow function's expression body ends at its statement's end.
+    let swagger = &scanned.functions[2];
+    let calls_in_body = scanned
+        .invocations
+        .iter()
+        .filter(|invocation| swagger.body.contains(&invocation.at))
+        .count();
+    assert_eq!(calls_in_body, 1);
+}

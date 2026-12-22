@@ -232,6 +232,32 @@ fn configuration_is_read_from_helpers_and_through_aliases() {
 }
 
 #[test]
+fn only_calls_on_an_application_nest_factory_created_configure_it() {
+    let main = "import { NestFactory } from '@nestjs/core';\nimport { configure } from './setup';\nasync function bootstrap() {\n  const app: INestApplication = await NestFactory.create(AppModule);\n  configure(app);\n}\n";
+    // NestJS's own implementation of the method, outside every application's directory, configures none of them.
+    let framework = "export class NestApplication {\n  private readonly config: ApplicationConfig;\n  public setGlobalPrefix(prefix: string, options?: GlobalPrefixOptions): this {\n    this.config.setGlobalPrefix(prefix);\n    return this;\n  }\n  public enableVersioning(options: VersioningOptions): this {\n    this.config.enableVersioning(options);\n    return this;\n  }\n}\n";
+    // A helper an application is passed to, through another helper, configures it; one no application is passed to
+    // doesn't, nor does an application a test module creates.
+    let setup = "export function configure(app: INestApplication): void {\n  [1].forEach(() => versions(app));\n}\nexport const versions = async (application) =>\n  application.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });\nexport function unused(app) {\n  app.setGlobalPrefix(prefix);\n}\n";
+    let test = "const app = moduleRef.createNestApplication();\napp.setGlobalPrefix(prefix);\n";
+    let files = [
+        ("sample/cats/src/main.ts", main),
+        ("sample/cats/src/setup.ts", setup),
+        ("sample/cats/src/cats.controller.ts", CONTROLLER),
+        ("packages/core/nest-application.ts", framework),
+        ("tools/e2e.ts", test),
+    ];
+    let extraction = extract_files(&files, json!({}));
+    assert_eq!(
+        table(&extraction),
+        ["GET /v1/orders OrdersController.list"],
+        "{:?}",
+        unresolved(&extraction)
+    );
+    assert_eq!(unresolved(&extraction), []);
+}
+
+#[test]
 fn an_application_bootstrapped_below_its_src_folder_is_that_folder_s_parent() {
     let worker = "import { NestFactory } from '@nestjs/core';\nimport { configure } from '../app.common';\nconst app = await NestFactory.create(ApiModule);\nconfigure(app);\n";
     let common = |prefix: &str| format!("export function configure(app) {{\n  app.setGlobalPrefix({prefix});\n}}\n");

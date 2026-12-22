@@ -8,8 +8,8 @@ import {
   Icon,
   StatusNotice,
   Group,
+  Interactive,
   useFolds,
-  useMedium,
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
@@ -123,16 +123,18 @@ function Gap({count, open = false, onToggle, span}: {count: number; open?: boole
   const lines = `${count.toLocaleString()} unchanged ${count === 1 ? 'line' : 'lines'}`
   return (
     <div className={`td-row td-gap${span ? ' td-span' : ''}`} data-fold={open ? 'open' : 'closed'}>
-      {useMedium() === 'static' ? (
-        <span className="td-expand" data-still="">
-          {lines}
-        </span>
-      ) : (
+      <Interactive
+        still={
+          <span className="td-expand" data-still="">
+            {lines}
+          </span>
+        }
+      >
         <button type="button" className="td-expand" onClick={onToggle} aria-expanded={open} data-projections-control="">
           <span aria-hidden="true">⋯</span> {open ? 'Hide ' : ''}
           {lines}
         </button>
-      )}
+      </Interactive>
     </div>
   )
 }

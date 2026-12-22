@@ -123,6 +123,17 @@ pub fn requires_trust(inputs: &Value) -> bool {
     projections_extractor_dotnet_support::requires_trust(inputs)
 }
 
+/// What its tools reach over the network with `inputs`: NuGet feeds, and whatever services building the application's
+/// host reaches (its startup code runs); a snapshot reaches nothing.
+pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
+    use projections_extractor_sdk::{Network, NetworkKind, Offline};
+    requires_trust(inputs).then_some(Network {
+        reaches: "NuGet feeds, and the services the application's startup names (it builds the application's host)",
+        kind: NetworkKind::Application,
+        offline: Offline::Unavailable(Some("read a saved snapshot with snapshot")),
+    })
+}
+
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
 /// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
 pub fn relevance(inputs: &Value) -> Vec<String> {

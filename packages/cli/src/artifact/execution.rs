@@ -9,6 +9,16 @@ use super::{
     values::{hex, strings},
 };
 
+/// `value`, a UTC time to the second such as `2026-01-31T12:00:00Z`, which `field` holds.
+fn utc<'a>(value: &'a Value, field: &str) -> Result<&'a str> {
+    let at = value.as_str().unwrap_or_default();
+    ensure!(
+        regex::Regex::new(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")?.is_match(at),
+        "{field} must be a UTC time such as 2026-01-31T12:00:00Z"
+    );
+    Ok(at)
+}
+
 /// Where an extraction ran and how faithful it is (`provenance.execution`).
 pub fn validate_execution(value: &Value) -> Result<Value> {
     fields(
@@ -26,6 +36,7 @@ pub fn validate_execution(value: &Value) -> Result<Value> {
             "environment",
             "at",
             "official",
+            "fetched",
         ],
         "provenance.execution",
     )?;
@@ -105,12 +116,12 @@ pub fn validate_execution(value: &Value) -> Result<Value> {
         normalized["environment"] = json!(environment);
     }
     if let Some(at) = value.get("at") {
-        let at = at.as_str().unwrap_or_default();
-        ensure!(
-            regex::Regex::new(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")?.is_match(at),
-            "provenance.execution.at must be a UTC time such as 2026-01-31T12:00:00Z"
-        );
-        normalized["at"] = json!(at);
+        normalized["at"] = json!(utc(at, "provenance.execution.at")?);
+    }
+    if let Some(fetched) = value.get("fetched") {
+        fields(fetched, &["at", "now"], "provenance.execution.fetched")?;
+        ensure!(fetched["now"].is_boolean(), "provenance.execution.fetched.now must be a boolean");
+        normalized["fetched"] = json!({"at": utc(&fetched["at"], "provenance.execution.fetched.at")?, "now": fetched["now"]});
     }
     if let Some(official) = value.get("official") {
         ensure!(official.is_boolean(), "provenance.execution.official must be a boolean");

@@ -1481,6 +1481,41 @@ fn a_node_extractor_installs_a_commit_whose_lockfile_differs_with_scripts_disabl
 }
 
 #[test]
+fn an_extractor_is_told_whether_it_may_use_the_network_and_offline_its_tools_run_offline() {
+    let repository = Repository::new("true", false);
+    let definition = |network: Option<bool>| {
+        let mut definition = json!({"id":"probe","renderer":"graph",
+            "extractor":{"command":["/bin/sh","-c",format!("env > \"$PROBE.env\"; cat > \"$PROBE\"; printf '%s' '{EXTRACTION}'")]},
+            "execution":{"environment":["PROBE"]}});
+        if let Some(network) = network {
+            definition["execution"]["network"] = json!(network);
+        }
+        fs::write(
+            repository.path().join(".projections/probe.json"),
+            serde_json::to_vec(&definition).unwrap(),
+        )
+        .unwrap();
+    };
+    let environment = || fs::read_to_string(repository.requests.path().join("request.json.env")).unwrap();
+    let offline = |offline: bool| repository.runner(true).with_network(Policy { remote: false, offline });
+
+    // Undeclared: no network, and offline its tools get the ecosystems' offline variables.
+    definition(None);
+    offline(false).show("probe", "working-tree", None).unwrap();
+    assert_eq!(repository.request()["capabilities"]["network"], false);
+    assert!(!environment().contains("CARGO_NET_OFFLINE"), "{}", environment());
+    offline(true).show("probe", "working-tree", None).unwrap();
+    assert!(environment().contains("CARGO_NET_OFFLINE=true") && environment().contains("GIT_NO_LAZY_FETCH=1"));
+
+    // Declared: it may use the network online, and offline it doesn't run.
+    definition(Some(true));
+    offline(false).show("probe", "working-tree", None).unwrap();
+    assert_eq!(repository.request()["capabilities"]["network"], true);
+    let error = format!("{:#}", offline(true).show("probe", "working-tree", None).unwrap_err());
+    assert!(error.contains("execution.network") && error.contains("--offline"), "{error}");
+}
+
+#[test]
 fn a_node_install_needs_remote_use_and_one_already_made_needs_none() {
     if !npm() {
         eprintln!("skipped: npm is not on PATH");

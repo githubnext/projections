@@ -102,6 +102,14 @@ export function pullRequests(runner: Pick<Runner, 'request'>) {
   return read(runner, 'pulls', '/api/pulls')
 }
 
+/**
+ * The current branch's open pull request alone, from the CLI, which asks the GitHub CLI only with remote use on
+ * (`projections.remote`): the Viewing view asks without the person choosing anything.
+ */
+export function branchPullRequest(runner: Pick<Runner, 'request'>) {
+  return read(runner, 'pulls', '/api/pulls?for=branch')
+}
+
 /** The pair a pull request compares here, its head fetched by the CLI when it isn't here yet. */
 export async function pullRequestPair(
   runner: Pick<Runner, 'request'>,

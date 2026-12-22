@@ -485,6 +485,28 @@
           "default": "",
           "markdownDescription": "Where a toolchain extractor examines a commit that isn't checked out: `worktree` (a reused, prepared Git worktree), `clone` (copy-on-write), `sparse` (only the projection's scope), `fresh` (a temporary copy) or `none` (no copies). Empty: the user configuration, the repository's environment file, else chosen from the repository's size and free disk space. Passed to the backend as `--workspace`.",
           "scope": "machine-overridable"
+        },
+        "projections.remote": {
+          "type": "string",
+          "enum": [
+            "",
+            "auto",
+            "on",
+            "off"
+          ],
+          "default": "",
+          "markdownDescription": "Whether Projections goes online for what this machine can't compute: CI's extractions of a commit (each marked as downloaded), the current branch's pull request in the Viewing view, and, in a trusted workspace, a commit's own Node packages when its lockfiles differ. `auto`: when the GitHub CLI is signed in. Empty: the user configuration's `remote`, else `auto`. Passed to the backend as `--remote`. See [network use](https://github.com/githubnext/projections/blob/main/docs/runner/network.md).",
+          "scope": "machine-overridable"
+        },
+        "projections.network": {
+          "type": "string",
+          "enum": [
+            "on",
+            "off"
+          ],
+          "default": "on",
+          "markdownDescription": "`off` turns off every network access Projections would start, as `--offline` does: CI's extractions, pull requests, a commit's installs and a partial clone's fetches, with ecosystem tools run offline. Passed to the backend as `--offline`.",
+          "scope": "machine-overridable"
         }
       }
     },

@@ -45,6 +45,17 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("snapshot").is_none()
 }
 
+/// What its tools reach over the network with `inputs`: building the project downloads from Maven or Gradle
+/// repositories, and starting the application reaches whatever its configuration names; a snapshot reaches nothing.
+pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
+    use projections_extractor_sdk::{Network, NetworkKind, Offline};
+    inputs.get("snapshot").is_none().then_some(Network {
+        reaches: "Maven or Gradle repositories, and the services the application's configuration names (it starts the application)",
+        kind: NetworkKind::Application,
+        offline: Offline::Unavailable(Some("read a saved snapshot with snapshot")),
+    })
+}
+
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
 /// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
 pub fn relevance(inputs: &Value) -> Vec<String> {

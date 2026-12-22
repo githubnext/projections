@@ -428,6 +428,14 @@
   padding-inline: var(--projections-space-3);
 }
 /*
+ * A control straight in a card (`Control`), or its still form, lines up with its name too, as wide as its words, never
+ * on the card's edge.
+ */
+.pk .pk-entity-card > :is(.pk-button, .pk-control-still) {
+  align-self: flex-start;
+  margin: var(--projections-space-2) var(--projections-space-3) 0;
+}
+/*
  * Whatever ends a card's body keeps the card's inset below it, as its select button keeps it above (the `card-insets`
  * check): the kit's facts, chips or value lists, or a renderer's own content, such as a note it adds under its facts, so
  * a card's last line never sits on its edge. A card with status ends at its footer, which keeps the gap itself.

@@ -63,3 +63,12 @@ test("the macOS shards' one build is gated, and ran whenever a shard did", () =>
   ])
   assert.deepEqual(misses({failed: ['browser-macos-build'], plan: without, parent}), [{job: 'browser-macos-build', verdict: 'likely miss'}])
 })
+
+test("the Linux browser jobs' one build is gated, and ran whenever a Linux browser job did", () => {
+  const saved = (checks: string[]) => savedPlan({plan: {jobs: {windows: true}}, checks: checks.map(check => ({check}))})
+  const parent = {'browser-build': 'success'}
+  assert.deepEqual(misses({failed: ['browser-build'], plan: saved(['browser (rest)']), parent}), [
+    {job: 'browser-build', verdict: 'ran on the pull request'},
+  ])
+  assert.deepEqual(misses({failed: ['browser-build'], plan: saved(['windows']), parent}), [{job: 'browser-build', verdict: 'likely miss'}])
+})

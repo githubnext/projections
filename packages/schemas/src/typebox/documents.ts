@@ -137,6 +137,21 @@ export const ExecutionSchema = define(
           {description: 'The CI run whose artifact supplied it.'},
         ),
       ),
+      fetched: Type.Optional(
+        Closed(
+          {
+            at: Type.String({
+              pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$',
+              description: 'When the CLI downloaded the artifact with gh, in UTC.',
+            }),
+            now: Type.Boolean({description: 'Whether this run downloaded it, rather than finding it downloaded before.'}),
+          },
+          {
+            description:
+              "When the CLI downloaded CI's artifact holding it, so a host can say it came from the network: absent for an imported directory.",
+          },
+        ),
+      ),
     },
     {description: 'Where and how faithfully the runner extracted it.'},
   ),

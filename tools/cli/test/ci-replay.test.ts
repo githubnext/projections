@@ -118,3 +118,21 @@ test('browser (rest) is priced by the suites it runs; sharded workflow jobs by t
     price([{job: 'p', with: {part: 'b', os: 'a'}, check: 'p (x)'}]).checks,
   )
 })
+
+test('Linux browser jobs that test one shared build cost less each, and the build is a check of its own', async () => {
+  const shard = {
+    check: 'browser (packages/host/core, 1/2)',
+    job: 'browser',
+    suites: ['packages/host/core'],
+    shard: '1/2',
+    browsers: 'chromium',
+  }
+  const own = price([shard], 'shared', 'per shard')
+  const shared = price([shard], 'shared', 'shared')
+  assert.equal(shared.minutes, own.minutes - PRICES.linux.saved + PRICES.linux.build)
+  assert.equal(shared.runners, 2)
+  assert.ok(shared.checks.some(check => check.includes('"browser-build"')))
+  // No Linux browser job, no build; and this checkout's workflow shares it.
+  assert.equal(price([{check: 'docs', job: 'docs'}], 'shared', 'shared').runners, 1)
+  assert.equal((await loadPlanner(root, lib, root)).linuxBuild, 'shared')
+})

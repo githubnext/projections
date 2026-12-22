@@ -187,6 +187,9 @@
   display: flex;
   border-top: var(--projections-border-width) solid var(--border);
   background: var(--inset);
+}
+/* Over `.database-row`'s pointer: only its button opens it, and a still image's fold (`data-still`) is text. */
+.database-row.database-fold {
   cursor: default;
 }
 .database-fold-button {
@@ -203,9 +206,11 @@
   font-size: var(--projections-font-size-xs);
   line-height: 16px;
   text-align: start;
+}
+button.database-fold-button {
   cursor: pointer;
 }
-.database-fold-button:hover {
+button.database-fold-button:hover {
   color: var(--text);
   background: var(--hover);
 }
@@ -384,7 +389,8 @@
   width: calc(round(nearest, 1em, 2px) + 1px);
   height: calc(round(nearest, 1em, 2px) + 1px);
 }
-.database-row {
+/* A row takes a click where something can be selected; in a read-only view or a still image it is only text. */
+:where(:root:not([data-selectable='false'])) .database-row {
   cursor: pointer;
 }
 /*

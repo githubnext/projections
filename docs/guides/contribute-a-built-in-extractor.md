@@ -362,10 +362,24 @@ isn't installed, fail with a message that names it and says to run the
 projection after the project's install step.
 
 Some answers only a live service has: `azure-what-if`'s `templateFile` mode asks
-Azure what a deployment would change. A mode like that runs only with `--trust`.
-Say in its input's description that it contacts the service, and offer a mode
-beside it that reads a saved result instead
+Azure what a deployment would change. A mode like that runs only with `--trust`
+and a definition that says `"execution": {"network": true}`, so the repository
+says so in review. Say in its input's description that it contacts the service,
+and offer a mode beside it that reads a saved result instead
 ([its page](../builtins/extractors/azure-what-if.md)).
+
+`--trust` isn't network permission, so a built-in that runs a tool says what the
+tool reaches, given its inputs: a `network(inputs)` beside its
+`requires_trust(inputs)`, returning a `Network` (from the extractor SDK) or
+`None`, and an entry beside its `programs` in the catalog's `TOOLS`
+([`catalog/src/lib.rs`](../../packages/extractors/catalog/src/lib.rs)), which a
+catalog test requires of every built-in that runs a tool. Its `kind` says
+whether it reaches a registry, a live service or the application's own services,
+and its `offline` whether the tool has an offline mode. With one, `--offline`
+runs the extractor with the ecosystems' offline variables (`OFFLINE_VARIABLES`),
+and the extractor runs its tools offline when `cx.network_allowed()` is false.
+Without one, `--offline` refuses it, saying what to read instead. `explore`,
+`doctor` and hosts show the declaration ([network use](../runner/network.md)).
 
 ### Caches and limits
 

@@ -235,6 +235,8 @@ export type ProbeCall =
   | 'motionRead'
   | 'motionFrames'
   | 'motionStill'
+  | 'motionLanded'
+  | 'motionQuiet'
 
 export type {MotionFrame} from './motion-frame.js'
 

@@ -172,9 +172,10 @@ doesn't guarantee those remote matrix jobs will pass. Rust suites run with
 serialized because they share a published helper—and restore dependency build
 outputs from a cache populated on pushes to `main`.
 
-- **Linux** runs the browser suites in dedicated jobs (sharding the larger
-  ones), enables all optional native extractor suites, and runs the real Docker
-  policy and digest-parity check described in
+- **Linux** runs the browser suites in dedicated jobs (sharding the larger ones)
+  that test one build of the workspace, which `browser-build` makes once a run,
+  enables all optional native extractor suites, and runs the real Docker policy
+  and digest-parity check described in
   [runner coverage](docs/maintainers/runner-coverage.md).
 - **Windows** splits work across three jobs: `windows` runs the Rust suites
   natively in two nextest slices (including Job Object supervision of extractor

@@ -10,7 +10,7 @@ import {pathToFileURL} from 'node:url'
 import type {Change, CiPlan, Execution} from './ci-plan.ts'
 import type {CiRules} from './ci-rules.ts'
 import {git} from './repo.ts'
-import {workflowMacosBuild, type MacosBuild} from './ci-harness-price.ts'
+import {workflowLinuxBuild, workflowMacosBuild, type MacosBuild, type SharedBuild} from './ci-harness-price.ts'
 import {price, type Priced} from './ci-price.ts'
 import {kindExamples, kindsListed, oneDecimalPlace, plannerArchiveBytes, shortCommitLength} from '../constants.ts'
 import {isRecord, isString, parseJson, shape, type Guard} from './guards.ts'
@@ -22,6 +22,8 @@ export interface Planner {
   checks: (plan: CiPlan) => Execution[]
   /** How its workflow builds for the macOS shards, which prices them. */
   macosBuild: MacosBuild
+  /** How its workflow builds for the Linux browser jobs. */
+  linuxBuild: SharedBuild
 }
 
 interface PlannerModules {
@@ -62,6 +64,7 @@ export async function loadPlanner(
     plan: change => plan.ciPlan(repo, rules, change),
     checks: item => checks(item, rules),
     macosBuild: workflowMacosBuild(rulesRoot),
+    linuxBuild: workflowLinuxBuild(rulesRoot),
   }
 }
 
@@ -173,7 +176,7 @@ export function replay(
 ): Replay {
   const unpriced = new Set<string>()
   const run = (planner: Planner, change: Change) => {
-    const priced = price(planner.checks(planner.plan(change)), planner.macosBuild)
+    const priced = price(planner.checks(planner.plan(change)), planner.macosBuild, planner.linuxBuild)
     for (const check of priced.unpriced) unpriced.add(check)
     return priced
   }

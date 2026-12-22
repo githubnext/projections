@@ -11,8 +11,6 @@ use anyhow::{Context, Result, ensure};
 use clap::{Args, ValueEnum};
 use serde_json::{Value, json};
 
-mod stills;
-
 use crate::{
     apng, assets, browser, html_export,
     runtime::{DefinitionSource, Runner},
@@ -147,8 +145,8 @@ pub struct Png {
     pub html: Option<PathBuf>,
     /// Also write a self-contained HTML FILE to publish as a GitHub pull request artifact (embedded_html): the --html
     /// page in GitHub's look, its engine in JavaScript, presenting the comparison as saved (it holds no comparator).
-    /// It draws its own still of the view, light and dark, shown where the view will draw while it starts and, with
-    /// the text summary, wherever its scripts can't run. It leaves custom renderers out
+    /// It shows a loading indicator from its first paint until the view has drawn, and the text summary wherever its
+    /// scripts can't run. It leaves custom renderers out
     #[arg(long, value_name = "FILE", conflicts_with = "playback")]
     pub pr_artifact: Option<PathBuf>,
     /// Leave the Projections mark, drawn in text, out of the top of the --pr-artifact page's opening comment, which
@@ -225,7 +223,7 @@ pub struct Png {
     #[arg(long, requires = "drawing")]
     pub browser_no_sandbox: bool,
     /// Seconds the renderer may take to finish painting; a PNG out of time is still saved, showing what it had drawn by
-    /// then, and the command warns that it does and fails; a --pr-artifact page leaves its stills out, with a warning
+    /// then, and the command warns that it does and fails
     /// [default: 60, and more for large extractions]
     #[arg(long, value_name = "SECONDS", requires = "drawing")]
     pub timeout: Option<u64>,
@@ -325,30 +323,21 @@ pub(super) async fn draw_with(
         export_html(path, export(html_export::Target::File))?;
     }
     if let Some(path) = &png.pr_artifact {
-        let page = |pictures, withhold: Option<String>| html_export::Request {
+        let page = |withhold: Option<String>| html_export::Request {
             withhold,
             ..export(html_export::Target::PrArtifact(html_export::PrArtifact::of(
                 &exported,
-                pictures,
                 !png.no_pr_artifact_art,
             )))
         };
-        // The page carries its custom renderer, and its stills draw with it, unless that would make the page larger
-        // than GitHub takes: then both are the built-in renderer's, and the page says why.
-        let custom = html_export::carries_custom(&export(html_export::Target::File))?;
-        let stills = |custom: bool| {
-            let carried = stills::Carried {
-                custom,
-                bundle: renderer_bundle.clone(),
-            };
-            stills::pr_artifact_pictures(png, &document, runner, source, override_revision.clone(), carried, cancel.clone())
-        };
-        let mut request = page(stills(custom).await, None);
-        if custom {
+        // The page carries its custom renderer unless that would make it larger than GitHub takes: then it draws with
+        // the built-in renderer, and says why.
+        let mut request = page(None);
+        if html_export::carries_custom(&export(html_export::Target::File))? {
             let size = html_export::export(&request)?.html.len();
             if size > html_export::MAX_PR_ARTIFACT_BYTES {
                 let reason = html_export::oversize_notice(&request, size)?;
-                request = page(stills(false).await, Some(reason));
+                request = page(Some(reason));
             }
         }
         export_html(path, request)?;

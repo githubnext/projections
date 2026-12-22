@@ -213,7 +213,7 @@ export const edgeLabelMetrics = {
   cubicStride: 3,
   /**
    * How steeply a route must run at a point, as the cosine of its way against the vertical, for a pill to hang from it
-   * there, its first letter on the line (`hangCentres`).
+   * there, its first letter on the line (`hangPoints`).
    */
   hangSteepness: 0.9,
   /**

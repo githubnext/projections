@@ -101,7 +101,7 @@ function keptFrom(settled: MoveLabels, starts: ReadonlyMap<string, PillAlong>): 
  * Where along its arrow each label a move keeps is drawn, `mix` of the way through the move (`MoveLabels.along`): from
  * where its pill was drawn as the move started (`starts`, else where the move's first frame places it) to where it sits
  * as it lands, so it travels with its arrow; and from how far it hung off its arrow to how far it hangs as it lands, so
- * a pill centred at one end and hung from its first letter at the other slides across rather than hopping.
+ * a pill centered at one end and hung from its first letter at the other slides across rather than hopping.
  */
 function pinnedShares(settled: MoveLabels, mix: number, starts: ReadonlyMap<string, PillAlong>): Map<string, PillAlong> {
   const pinned = new Map<string, PillAlong>()

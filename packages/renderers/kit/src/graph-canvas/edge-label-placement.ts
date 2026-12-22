@@ -24,12 +24,12 @@ export interface PlacedEdgeLabel {
   label: EdgeLabel
   /** Its pill's box. */
   box: LabelBox
-  /** Where its text is centred: on its route, or beside it for a pill hung from its first letter. */
+  /** Where its text is centered: on its route, or beside it for a pill hung from its first letter. */
   centre: Point
-  /** The point of its route it is drawn at: its centre, or, for a hung pill, the point under its first letter. */
+  /** The point of its route it is drawn at: its center, or, for a hung pill, the point under its first letter. */
   anchor: Point
   /**
-   * How far it hangs off its route (`hangShift`): 0 centred on it, 1 hung from its first letter, and between while a
+   * How far it hangs off its route (`hangShift`): 0 centered on it, 1 hung from its first letter, and between while a
    * move carries it from one to the other.
    */
   hang: number
@@ -94,7 +94,7 @@ export function pillSize(label: Pick<EdgeLabel, 'parts'>, measure: TextMeasure =
 }
 
 /**
- * How far right of its anchor a hung pill's centre sits: so its first letter's middle is on the line, its text starting
+ * How far right of its anchor a hung pill's center sits: so its first letter's middle is on the line, its text starting
  * `edgeLabelMetrics.inset` in from its left end; none for a pill narrower than that.
  */
 export function hangShift(label: Pick<EdgeLabel, 'parts'>, size: {width: number}, measure: TextMeasure = estimate): number {
@@ -166,18 +166,18 @@ export interface EdgeLabelObstacles {
   pinned?: ReadonlyMap<string, PillAlong>
   /**
    * Labels, by key, hung from their arrows at either end of a transition (`transitionHung`): placed in the second pass,
-   * hung first wherever they can be, so one doesn't hop between centred and hung while cards reflow.
+   * hung first wherever they can be, so one doesn't hop between centered and hung while cards reflow.
    */
   hung?: ReadonlySet<string>
 }
 
 /**
  * Places each label on its route as a pill that may cover its own line, never another's or a card. First, as before,
- * each label is centred on its route's longest straight run, sliding along it and then trying shorter runs (or, on a
+ * each label is centered on its route's longest straight run, sliding along it and then trying shorter runs (or, on a
  * route with no straight run long enough, points along its curve from the middle out), at the first place where it
  * keeps `edgeLabelMetrics.gap` from every card and every label already placed, covers no other relationship's line and
  * crosses no boundary's outline. Then each label with no such place gets a second pass, against every pill the first
- * placed, so a label placed before is never pushed out: centred anywhere on its route, however far it reaches past a
+ * placed, so a label placed before is never pushed out: centered anywhere on its route, however far it reaches past a
  * short run, then hung from a steep stretch of it with its first letter on the line (`hangShift`), clear of the
  * route's ends and keeping its border (`edgeLabelMetrics.borderClearance`) off every other line. Labels are placed by
  * key, so a frame places them the same way every time. A label with no place in either pass is never shrunk: it is left
@@ -230,10 +230,10 @@ export function placeEdgeLabels(
     const own = new Set(request.label.members)
     const at = pillAt(request.label, measure, obstacles.scale)
     const clear = (box: LabelBox) => [request.route[0], request.route.at(-1)].every(end => !end || !inside(end, grown(box, endClearance)))
-    const centred = [...centres(request.route, at.size), ...anywhereCentres(request.route)].map(point => at(point, 0))
+    const centered = [...centres(request.route, at.size), ...anywhereCentres(request.route)].map(point => at(point, 0))
     const hung = hangPoints(request.route).map(point => at(point, 1))
-    // A label hung at either end of a transition hangs wherever it can; any other is centred wherever it can be first.
-    const candidates = obstacles.hung?.has(request.label.key) ? [...hung, ...centred] : [...centred, ...hung]
+    // A label hung at either end of a transition hangs wherever it can; any other is centered wherever it can be first.
+    const candidates = obstacles.hung?.has(request.label.key) ? [...hung, ...centered] : [...centered, ...hung]
     const pill = candidates.find(candidate => clear(candidate.box) && fits(candidate.box, own, borderClearance))
     if (pill) placed.push({label: request.label, ...pill})
     else hidden.push(request.label)
@@ -247,7 +247,7 @@ export function placeEdgeLabels(
 
 /**
  * A label's pill drawn at a point of its route (`anchor`), hung off it `hang` of the way (`hangShift`): its size, and its
- * centre and box there, on whole units.
+ * center and box there, on whole units.
  */
 function pillAt(
   label: Pick<EdgeLabel, 'parts'>,

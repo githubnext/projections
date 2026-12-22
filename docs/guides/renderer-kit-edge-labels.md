@@ -46,7 +46,7 @@ then points along its curve from the middle out, each far enough from the
 route's ends. A pill keeps `edgeLabelMetrics.gap` from every card and every
 other pill, covers no other relationship's line and never crosses a boundary's
 outline. A label with no such place gets a second try, against every pill
-already placed, so it never pushes one out: centred anywhere on its own arrow,
+already placed, so it never pushes one out: centered anywhere on its own arrow,
 however far past a short run, clear of the arrow's ends; then hung from a steep
 stretch of it with its first letter on the line (`hangShift`), its border kept
 off every other line (`edgeLabelMetrics.borderClearance`). Its text is measured
@@ -55,7 +55,7 @@ and its relationships keep their own routes, the other pills placed again
 against them (`labelLinks`); a note under the drawing counts it, and each
 arrow's tooltip names its kind. While animated, a label with no room at either
 end of the transition is left out throughout, and one hung at either end hangs
-throughout, so it doesn't appear and vanish, or flip between centred and hung,
+throughout, so it doesn't appear and vanish, or flip between centered and hung,
 as cards reflow. A move between views carries each pill along its arrow, and how
 far it hangs, from where it was to where it lands. Placement is in layout units,
 so a phone-width frame draws the same labels, scaled with the drawing.

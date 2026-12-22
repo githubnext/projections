@@ -237,7 +237,7 @@ export function transitionHidden(transition: GraphTransition, context: EndContex
 
 /**
  * The labels hung from their arrows (`PlacedEdgeLabel.hang`) at either end of an animated transition: in the frames
- * between, each hangs wherever it can (`EdgeLabelObstacles.hung`), so it doesn't hop between centred and hung while
+ * between, each hangs wherever it can (`EdgeLabelObstacles.hung`), so it doesn't hop between centered and hung while
  * cards reflow.
  */
 export function transitionHung(transition: GraphTransition, context: EndContext): Set<string> {

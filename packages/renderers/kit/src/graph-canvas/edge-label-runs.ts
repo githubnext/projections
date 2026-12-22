@@ -120,7 +120,7 @@ function middleOut(route: Spline): {point: Point; way: Point}[] {
 }
 
 /**
- * The places a pill may be centred on a route where no straight run or curve place has room (`centres`): any point
+ * The places a pill may be centered on a route where no straight run or curve place has room (`centres`): any point
  * along it, from its middle outward, however far the pill reaches past a short run's ends. Its box must still keep
  * clear of the route's ends (`placeEdgeLabels`).
  */

@@ -27,6 +27,8 @@ export interface SquareRoute {
   lead: number
   /** Which of the kit's drawings (`smoothRoute` or `roundedSpline`) draws the route itself at rest. */
   drawing: string
+  /** Whether a jog under two full turns is drawn as a brief S while it moves, as the route draws one at rest. */
+  brief: boolean
 }
 
 /** The way a course's first run heads, as `smoothRoute`'s axis: along it, every later run along the axis goes forward. */
@@ -49,6 +51,9 @@ const drawings: Record<string, (corners: readonly Point[]) => Spline | undefined
   // A frame of a move, drawn the standard way, and copied (moved with the view, say).
   standard: corners => squareSpline(corners, arrowHeadReach),
   'standard-unled': corners => squareSpline(corners, 0),
+  // A route whose small jogs are quarter turns at rest (one kept in a band too short for a brief S, say).
+  turns: corners => squareSpline(corners, arrowHeadReach, {brief: false}),
+  'turns-unled': corners => squareSpline(corners, 0, {brief: false}),
 }
 
 export {isDrawnSquare} from './drawn-square.js'
@@ -83,9 +88,10 @@ function readSquare(route: Spline): SquareRoute | undefined {
       corners,
       drawing,
       lead: endsWithLeadIn(route) ? arrowHeadReach : 0,
+      brief: !drawing.startsWith('turns'),
       // Every frame is drawn the standard way, and read back as its course without measuring it again.
       draw: (moved, lead = square.lead) => {
-        const frame = squareSpline(moved, lead)
+        const frame = squareSpline(moved, lead, {brief: square.brief})
         noteDrawnSquare(frame)
         known.set(frame, {...square, corners: moved, lead})
         return frame

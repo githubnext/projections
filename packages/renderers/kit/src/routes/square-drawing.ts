@@ -2,6 +2,8 @@
 import {arrowHeadReach} from '../arrowhead.js'
 import type {Point} from '../edge-arrows.js'
 import {joinSplines, lineSpline, type Spline} from '../splines.js'
+import {briefSpline} from './brief.js'
+import {briefJog} from './orthogonal.js'
 import {
   cubicPoints,
   layoutEpsilon,
@@ -99,10 +101,15 @@ function turnRadii(legs: readonly number[], reach: number): number[] {
  * joined by quarter turns of `routeRadius`, a turn tighter only where it uses up its room: half of a run it shares with
  * the next turn, all of the first run, or all of the last but the arrowhead's straight lead-in (`lead` long: the
  * kit's `arrowHeadReach`, none, or between while a move blends the two), drawn as a segment of its own (none, in a
- * frame whose last run is too short to hold it). So every frame of a moving route keeps the shape a route has at rest:
- * no turn bulges, slants or kinks, however short its runs grow.
+ * frame whose last run is too short to hold it). A jog shifting the course sideways by less than two full turns need is
+ * a brief S, as `orthogonalSpline` draws it at rest (decision 0047), so a jog that grows from nothing or shrinks to it
+ * during a move widens and narrows as one S rather than as two cramped quarter turns. The S is centered on the jog and
+ * fits in twice the shorter side's room, so as it outgrows that room it becomes the two meeting quarter turns drawn
+ * past it, without a jump. `brief: false` draws every jog as quarter turns, for a route drawn that way at rest. So
+ * every frame of a moving route keeps the shape a route has at rest: no turn bulges or kinks, however short its runs
+ * grow.
  */
-export function squareSpline(corners: readonly Point[], lead: number): Spline {
+export function squareSpline(corners: readonly Point[], lead: number, {brief = true}: {brief?: boolean} = {}): Spline {
   const points = snapped(corners)
   const [start, end] = [points[0], points.at(-1)]
   if (!start || !end) return []
@@ -112,9 +119,22 @@ export function squareSpline(corners: readonly Point[], lead: number): Spline {
   const leads = lead > 0 && (legs[last] ?? 0) > lead + positionTolerance
   const reach = leads ? lead : 0
   const radii = turnRadii(legs, reach)
+  // Each point's turn radius, as `briefJog` reads them: none at the ends.
+  const atPoints = [0, ...radii, 0]
   let spline: Spline = [start]
   let cursor = start
+  // Where the last brief S drawn ends, while nothing has been drawn after it.
+  let briefEnd: Point | undefined
   for (let index = 1; index < points.length - 1; index++) {
+    const jog = brief ? briefJog(points, index, atPoints, cursor, {lead: reach, centered: true}) : undefined
+    if (jog) {
+      if (length(cursor, jog.from) > positionTolerance) spline = joinSplines(spline, lineSpline(cursor, jog.from))
+      spline = joinSplines(spline, briefSpline(jog.from, jog.axis, jog.side, jog.shape))
+      cursor = spline.at(-1) ?? jog.to
+      briefEnd = cursor
+      index++
+      continue
+    }
     const [before, corner, after] = [points[index - 1], points[index], points[index + 1]]
     if (!before || !corner || !after) continue
     const radius = radii[index - 1] ?? 0
@@ -123,8 +143,12 @@ export function squareSpline(corners: readonly Point[], lead: number): Spline {
     const handle = radius * quarterCircleHandle
     spline = joinSplines(spline, [enter, toward(enter, corner, handle), toward(leave, corner, handle), leave])
     cursor = leave
+    briefEnd = undefined
   }
   const finish = toward(end, cursor, reach)
-  if (leads && length(cursor, finish) > positionTolerance) spline = joinSplines(spline, lineSpline(cursor, finish))
-  return joinSplines(spline, lineSpline(leads ? finish : cursor, end))
+  // Under a turn's worth of run between a brief S and the lead-in is drawn with the lead-in, as at rest: on its own it
+  // would read as a sliver of the S's last bend, stretching the S.
+  const split = leads && length(cursor, finish) > positionTolerance && !(briefEnd && length(cursor, finish) < routeRadius)
+  if (split) spline = joinSplines(spline, lineSpline(cursor, finish))
+  return joinSplines(spline, lineSpline(split ? finish : cursor, end))
 }

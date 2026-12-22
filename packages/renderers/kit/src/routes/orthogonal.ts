@@ -123,7 +123,7 @@ export function turnRadii(points: readonly Point[], lead = 0): number[] {
 }
 
 /** How an orthogonal route draws one jog as a brief S (see `briefJog`): where it starts and ends, and its shape. */
-interface Jog {
+export interface Jog {
   from: Point
   to: Point
   axis: Point
@@ -142,15 +142,15 @@ function unit(a: Point, b: Point): Point {
  * route runs one way into the first corner and on the same way out of the second, having shifted sideways by less
  * than two full turns need (`isBriefShift`). It is centred on the jog where the room each side allows (from `cursor`,
  * where the route's drawing has reached, to where the turn after the jog, or the lead-in, begins; and at most `room`
- * long), shifted along it where one side is short, its bends tightening only where both together are.
+ * long), shifted along it where one side is short, its bends tightening only where both together are. `radii` holds
+ * each point's turn radius (as `turnRadii` returns them).
  */
-function briefJog(
+export function briefJog(
   points: readonly Point[],
   index: number,
   radii: readonly number[],
   cursor: Point,
-  lead: number,
-  room: number,
+  {lead = 0, room = Infinity, centered = false}: {lead?: number; room?: number; centered?: boolean} = {},
 ): Jog | undefined {
   const last = points.length - 1
   const previous = points[index - 1],
@@ -164,10 +164,12 @@ function briefJog(
   if (!isBriefShift(shift) || axis.x * onward.x + axis.y * onward.y < 1 - positionTolerance) return undefined
   const before = distance(cursor, corner),
     beyond = distance(next, after) - (index + 2 === last ? lead : (radii[index + 2] ?? 0))
-  const shape = briefFitting(shift, Math.min(room, before + beyond))
+  // Centered, it fits in twice the shorter side's room: at its limit two quarter turns meeting on the jog, as the turns
+  // drawn once it no longer fits.
+  const shape = briefFitting(shift, Math.min(room, centered ? 2 * Math.min(before, beyond) : before + beyond))
   if (!shape) return undefined
   // Centred on the jog, moved along it only as far as one side's room needs.
-  const back = Math.max(shape.extent - beyond, Math.min(before, shape.extent / 2))
+  const back = centered ? shape.extent / 2 : Math.max(shape.extent - beyond, Math.min(before, shape.extent / 2))
   return {from: toward(corner, previous, back), to: add(next, axis, shape.extent - back), axis, side: unit(corner, next), shape}
 }
 
@@ -194,7 +196,7 @@ export function orthogonalSpline(
     if (distance(cursor, point) > positionTolerance) spline = joinSplines(spline, lineSpline(cursor, point))
   }
   for (let index = 1; index < points.length - 1; index++) {
-    const jog = briefJog(points, index, radii, cursor, lead, briefRoom)
+    const jog = briefJog(points, index, radii, cursor, {lead, room: briefRoom})
     if (jog) {
       runTo(jog.from)
       spline = joinSplines(spline, briefSpline(jog.from, jog.axis, jog.side, jog.shape))

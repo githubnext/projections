@@ -60,7 +60,9 @@ brief in a tall gap instead of swooping across it.
 ## Implications
 
 - `orthogonalSpline` draws a shift under two radii with `briefSpline`;
-  `isBriefShift` decides which.
+  `isBriefShift` decides which. So does `squareSpline`, which draws every frame
+  of a moving route: a jog widens and narrows as one brief S, matching the route
+  at rest at both ends of the move.
 - `link-shape` passes a brief S and fails a diagonal run, a swoop (a small shift
   stretched longer) and a turn of any other radius. Its rule text names the
   brief S as the exception.

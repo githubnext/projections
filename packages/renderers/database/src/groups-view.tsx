@@ -1,8 +1,10 @@
 // Namespaces' boxes (`groups.ts`): a dotted outline round each named namespace's tables, drawn under the relationships,
 // and its heading, drawn over them on a halo of the stage, so a key that crosses the outline passes behind the words.
-// Neither takes a change color: a box holds changes, it never is one (decision 0025).
+// Neither takes a change color: a box holds changes, it never is one (decision 0025). Both are hidden from assistive
+// technology, which can't tell from a heading's place which cards are under it: each card names its namespace instead
+// (`cardName` in `table.tsx`).
 import type {FrameGroup} from './frame.js'
-import {groupMetrics} from './constants.js'
+import {groupMetrics, namespaceNoun} from './constants.js'
 
 interface GroupsProps {
   groups: readonly FrameGroup[]
@@ -44,7 +46,7 @@ export function GroupHeadings({groups, width, height}: GroupsProps) {
           y={group.box.y + groupMetrics.headingBaseline}
         >
           <tspan className="database-group-name">{group.name}</tspan>
-          <tspan className="database-group-kind">{' schema'}</tspan>
+          <tspan className="database-group-kind">{namespaceNoun}</tspan>
         </text>
       ))}
     </svg>

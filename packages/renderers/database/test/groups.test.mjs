@@ -1,12 +1,15 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {comparisonModel, scheduleSteps} from '@githubnext/projections-renderer-kit'
+import {comparisonModel, scheduleSteps, stepEmphasis} from '@githubnext/projections-renderer-kit'
+import {createElement} from 'react'
+import {renderToStaticMarkup} from 'react-dom/server'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
 // `npm test` compiles src/ (without the browser entry) to this cache directory first.
 import {createDatabaseTransition} from '../node_modules/.cache/test/transition.js'
 import {createDatabaseDiff} from '../node_modules/.cache/test/diff.js'
 import {groupMetrics} from '../node_modules/.cache/test/constants.js'
+import {DatabaseRenderer} from '../node_modules/.cache/test/view.js'
 import {before, after} from './fixtures.mjs'
 
 const engine = createNativeEngine()
@@ -261,4 +264,42 @@ test('the frame holds every link, brackets on their tracks included, in every fr
       }
     }
   }
+})
+
+test("a card in a namespace's box names that namespace to assistive technology; with one namespace, cards are named as before", async () => {
+  const noop = () => undefined
+  const markup = async (a, b) => {
+    const model = comparisonModel(a, b, await engine.compare(a, b))
+    const schedule = scheduleSteps(model)
+    return renderToStaticMarkup(
+      createElement(DatabaseRenderer, {
+        init: {},
+        model,
+        comparing: true,
+        progress: 1,
+        highlighting: 0,
+        direction: 1,
+        schedule,
+        rendererName: 'database',
+        selectedId: null,
+        onSelect: noop,
+        onOpen: noop,
+        reportSteps: noop,
+        controls: {},
+        declareControls: noop,
+        emphasis: stepEmphasis(schedule, 1, 0),
+        onAction: () => noop,
+        options: {},
+        viewport: undefined,
+      }),
+    )
+  }
+  const grouped = await markup(commerceBefore, commerceAfter)
+  assert.match(grouped, /aria-label="Table billing\.invoices, in the billing schema"/u)
+  assert.match(grouped, /aria-label="Table catalog\.tax_rates, in the catalog schema"/u)
+  // The default schema's tables have no box, so they name none.
+  assert.match(grouped, /aria-label="Table organizations"/u)
+  const single = await markup(inNamespace(before, 'billing'), inNamespace(after, 'billing'))
+  assert.doesNotMatch(single, /, in the billing schema"/u)
+  assert.match(single, /aria-label="Table [^",]+"/u)
 })

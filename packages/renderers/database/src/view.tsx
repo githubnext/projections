@@ -142,6 +142,8 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
   // What it draws is the frame it settles on, not one it passes through on the way.
   useDrawnPart(useMemo(() => schemaDrawn(target, admittedTags), [target, admittedTags]))
   const crossings = useMemo(() => linkCrossings(frame), [frame])
+  // The namespaces drawn as boxes, which each of their cards names to assistive technology (`groups-view.tsx`).
+  const grouped = useMemo(() => new Set((frame.groups ?? []).map(group => group.name)), [frame.groups])
   // What the frame it settles on draws, as it draws it: at Before, Before's tables; in the diff, both revisions'.
   const tableCount = target.tables.filter(table => table.opacity > 0).length
   const linkCount = target.links.filter(link => link.opacity > 0).length
@@ -246,7 +248,14 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
               </svg>
               <GroupHeadings groups={frame.groups ?? []} width={frame.width} height={frame.height} />
               {frame.tables.map(table => (
-                <Table key={table.change.id} table={table} props={props} diff={diff} wrap={(union ?? transition!).lines} />
+                <Table
+                  key={table.change.id}
+                  table={table}
+                  props={props}
+                  diff={diff}
+                  wrap={(union ?? transition!).lines}
+                  grouped={grouped}
+                />
               ))}
               <svg className="database-links database-arrowheads" width={frame.width} height={frame.height} aria-hidden="true">
                 {/* A many-to-many relationship has no principal to point at. */}

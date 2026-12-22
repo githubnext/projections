@@ -29,7 +29,8 @@ import {ChangeLines, describeColumn, GlyphStatus, oneLine, type Wrap} from './ro
 import {placeAttributes, rowPlaces, runAttributes, type RowPlace} from './row-edges.js'
 import {presentsChange} from './drawn.js'
 import {FoldIcon, isOpenFold, useFoldAttributes} from './mass-folds.js'
-import {pixelTolerance} from './constants.js'
+import {namespaceNoun, pixelTolerance} from './constants.js'
+import {namespaceOf} from './groups.js'
 
 /** What every row of one card is drawn with. */
 interface Card {
@@ -481,6 +482,15 @@ function MassFoldCard({table, props, diff}: {table: SchemaFrame['tables'][number
 /** What a card is called to assistive technology: a view, an enum, or else a table. */
 const cardNouns: Partial<Record<string, string>> = {view: 'View', enum: 'Enum'}
 const cardNoun = (entity: Entity) => cardNouns[entity.kind] ?? 'Table'
+/**
+ * A card's name to assistive technology, with the namespace whose box it's drawn in: the box and its heading are
+ * decorative, so a screen reader learns a table's schema from the table. Where the schema isn't grouped (one namespace
+ * or none), the card is named as it was before namespaces.
+ */
+function cardName(entity: Entity, grouped: ReadonlySet<string>) {
+  const namespace = namespaceOf(entity)
+  return `${cardNoun(entity)} ${entity.label}${grouped.has(namespace) ? `, in the ${namespace}${namespaceNoun}` : ''}`
+}
 
 /** The component that draws a card's row, by what the row is: a fold of rows, a fold, an enum value, a key or a column. */
 function tableRow(card: Card, row: FrameColumn) {
@@ -490,12 +500,21 @@ function tableRow(card: Card, row: FrameColumn) {
   if (row.kind === 'key' && row.key) return <KeyRow key={row.change.id} card={card} row={row} keyRow={row.key} />
   return <ColumnRow key={row.change.id} card={card} row={row} />
 }
-export function Table({table, props, diff, wrap}: {table: SchemaFrame['tables'][number]; props: RendererProps; diff: boolean; wrap: Wrap}) {
-  if (isMassFold(table.change.id)) return <MassFoldCard table={table} props={props} diff={diff} />
-  return <SchemaCard table={table} props={props} diff={diff} wrap={wrap} />
+interface TableProps {
+  table: SchemaFrame['tables'][number]
+  props: RendererProps
+  diff: boolean
+  wrap: Wrap
+  /** The namespaces drawn as boxes: a card in one of them names it. */
+  grouped: ReadonlySet<string>
 }
 
-function SchemaCard({table, props, diff, wrap}: {table: SchemaFrame['tables'][number]; props: RendererProps; diff: boolean; wrap: Wrap}) {
+export function Table({table, props, diff, wrap, grouped}: TableProps) {
+  if (isMassFold(table.change.id)) return <MassFoldCard table={table} props={props} diff={diff} />
+  return <SchemaCard table={table} props={props} diff={diff} wrap={wrap} grouped={grouped} />
+}
+
+function SchemaCard({table, props, diff, wrap, grouped}: TableProps) {
   const {change, entity, box, header, status, opacity, columns} = table
   // Rows of a wholly added or removed table share its status rather than repeating it; the diff marks every row.
   const survives = change.before !== undefined && change.after !== undefined
@@ -516,7 +535,7 @@ function SchemaCard({table, props, diff, wrap}: {table: SchemaFrame['tables'][nu
   return (
     <section
       className={`${classes}${props.selectedId === change.id ? ' selected' : ''}`}
-      aria-label={`${cardNoun(entity)} ${entity.label}`}
+      aria-label={cardName(entity, grouped)}
       data-entity-id={change.id}
       style={{
         left: box.x,

@@ -1791,6 +1791,7 @@ test("a revision lent the checkout's installed packages reads them as the checko
   // In a workspace whose commit tracks files in that `node_modules`, they're lent beside them.
   await writeFile(path.join(root, 'node_modules/README.md'), 'Tracked.')
   execFileSync('git', ['init', '--quiet', '--template='], {cwd: root})
+  execFileSync('git', ['add', 'node_modules/README.md'], {cwd: root})
   await writeFile(path.join(root, '.gitignore'), 'node_modules/@acme/\nnode_modules/typescript\n')
   const workspace = {...context, input: {...context.input, repository: {...context.input.repository, mode: 'workspace' as const}}}
   assert.equal(await signature(workspace), 'price(shape: Shape, rate: Money, side: "height" | "width"): Money')

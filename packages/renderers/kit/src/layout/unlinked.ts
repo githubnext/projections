@@ -95,11 +95,12 @@ export function placeUnlinked(
   const sources = input.layering === 'depth' ? slots.slice(0, 1) : slots
   // With nothing else laid out, the cards make a grid as many layers wide as it has lines.
   const grid = !input.laid.length && !hinted.length ? sources.length : 0
+  const gridSlots = gridLayers(rest, sizes, grid, depth)
   for (const [index, id] of [...hinted, ...rest].entries()) {
     const card = sizes.get(id)!
     const hint = target(id)
     const best = grid
-      ? gridPlace(axes, slots, placed, rest, index, grid, columns)
+      ? gridPlace(axes, gridSlots, placed, rest, index, grid, columns)
       : bestPlace(input, axes, hint ? slots : sources, blocks, extent, card, hint, columns)
     const box = {...card, [flow]: best.flow, [across]: best.across} as Box
     placed.set(id, box)
@@ -179,6 +180,28 @@ function gridPlace(
   const previous = index >= layers ? placed.get(ids[index - layers]!) : undefined
   const after = previous ? previous[across] + previous[breadth] + nodeSpacing : rootPadding
   return {flow: slots[layer]!.start, across: grid ? columnLine(grid, after, true) : after, cost: []}
+}
+
+/**
+ * The layers of a grid of `ids` with nothing else (see `gridPlace`, which puts the card at each index in layer index
+ * modulo `layers`): each as deep as its own deepest card and `layerGap` after the one before, so a layer of shallow
+ * cards after deep ones (in a comparison, cards with fewer changes after cards with many) leaves no empty band.
+ */
+function gridLayers(
+  ids: readonly string[],
+  sizes: ReadonlyMap<string, {width: number; height: number}>,
+  layers: number,
+  depth: Axes['depth'],
+): Span[] {
+  const deepest = Array.from({length: layers}, (_, layer) =>
+    Math.max(0, ...ids.flatMap((id, index) => (index % layers === layer ? [sizes.get(id)?.[depth] ?? 0] : []))),
+  )
+  let start = rootPadding
+  return deepest.map(layer => {
+    const slot = {start, end: start + layer}
+    start += layer + layerGap
+    return slot
+  })
 }
 
 /** Gives the places `ids` took to them again in ID order, read along the flow then across, among cards of one size. */

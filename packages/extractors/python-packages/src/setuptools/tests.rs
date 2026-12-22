@@ -1,0 +1,205 @@
+//! Reading what setuptools declares.
+
+use super::*;
+use anyhow::Result;
+use std::collections::BTreeMap;
+
+/// What `files` (path to text) declare through setuptools beside the `pyproject.toml` `manifest`, if any: each
+/// declaration as `kind extra name specifier marker @file:line`, and each unread message.
+fn declared(manifest: Option<&str>, files: &[(&str, &str)]) -> (Vec<String>, bool, Vec<String>) {
+    let files: BTreeMap<String, String> = files.iter().map(|(path, text)| (path.to_string(), text.to_string())).collect();
+    let manifest = manifest.map(|text| Manifest {
+        path: "pyproject.toml".into(),
+        document: toml::from_str(text).unwrap(),
+    });
+    let read = |path: &str| Ok(files.get(path).cloned());
+    let setuptools = read_setuptools(manifest.as_ref(), &read);
+    let declarations = setuptools
+        .declarations
+        .iter()
+        .map(|d| {
+            let location = &d.evidence[0];
+            format!(
+                "{} {} {} {} {} @{}:{}",
+                d.kind,
+                d.group.as_deref().unwrap_or("-"),
+                d.dependency.name,
+                d.dependency.specifier.as_deref().unwrap_or("-"),
+                d.dependency.marker.as_deref().unwrap_or("-"),
+                location["source"].as_str().unwrap(),
+                location["location"]["line"]
+            )
+        })
+        .collect();
+    let unread = setuptools
+        .unread
+        .iter()
+        .map(|d| format!("{}:{} {}", d.path.as_deref().unwrap_or("-"), d.line.unwrap_or(0), d.message))
+        .collect();
+    (declarations, setuptools.declares, unread)
+}
+
+fn read_setuptools(manifest: Option<&Manifest>, read: &dyn Fn(&str) -> Result<Option<String>>) -> Setuptools {
+    super::read(manifest, "", read).unwrap()
+}
+
+const BUILD_SYSTEM: &str = "[build-system]\nrequires = [\"setuptools\"]\nbuild-backend = \"setuptools.build_meta\"\n";
+
+#[test]
+fn a_literal_install_requires_in_setup_py_is_read_without_running_it() {
+    let setup = "from setuptools import setup\nsetup(name=\"demo\", version=\"0.1\", install_requires=[\"numpy\", \"pandas\"])\n";
+    let (declarations, declares, unread) = declared(Some(BUILD_SYSTEM), &[("setup.py", setup)]);
+    assert_eq!(
+        declarations,
+        ["dependencies - numpy - - @setup.py:2", "dependencies - pandas - - @setup.py:2"]
+    );
+    assert!(declares);
+    assert!(unread.is_empty(), "{unread:?}");
+}
+
+#[test]
+fn setup_py_strings_tuples_comments_and_extras_are_read_as_python_writes_them() {
+    let setup = r#"
+import setuptools  # setup(install_requires=["not-this"])
+
+def setup(**kwargs):  # a local helper named setup isn't the call
+pass
+
+setuptools.setup(
+name='pyBKT',
+install_requires=(
+    'numpy>=1.20',  # the arrays
+    "pandas" ">=1",
+    r'''requests[socks] ; python_version >= "3.8"''',
+    'scikit-learn\
+',
+),
+extras_require={
+    'Plot': ['matplotlib'],
+    "test:sys_platform == 'win32'": ["pywin32; python_version < '3.12'"],
+    ':python_version < "3.11"': 'tomli',
+},
+)
+"#;
+    let (declarations, _, unread) = declared(None, &[("setup.py", setup)]);
+    assert_eq!(
+        declarations,
+        [
+            "dependencies - numpy >=1.20 - @setup.py:10",
+            "dependencies - pandas >=1 - @setup.py:11",
+            "dependencies - requests - python_version >= \"3.8\" @setup.py:12",
+            "dependencies - scikit-learn - - @setup.py:13",
+            "optionalDependencies plot matplotlib - - @setup.py:17",
+            "optionalDependencies test pywin32 - (sys_platform == 'win32') and (python_version < '3.12') @setup.py:18",
+            "dependencies - tomli - python_version < \"3.11\" @setup.py:19",
+        ]
+    );
+    assert!(unread.is_empty(), "{unread:?}");
+}
+
+#[test]
+fn a_computed_install_requires_is_unread_where_it_is_passed() {
+    for (value, line) in [
+        ("requirements", 3),
+        ("open('requirements.txt').read().splitlines()", 3),
+        ("['numpy'] + extra", 3),
+        ("[f'numpy>={MINIMUM}']", 3),
+    ] {
+        let setup = format!("from setuptools import setup\nsetup(\n    install_requires={value},\n)\n");
+        let (declarations, declares, unread) = declared(None, &[("setup.py", &setup)]);
+        assert!(declarations.is_empty(), "{value}: {declarations:?}");
+        assert!(declares, "{value}");
+        assert_eq!(unread.len(), 1, "{value}");
+        assert!(
+            unread[0].starts_with(&format!(
+                "setup.py:{line} setup.py passes install_requires to setup() as a value it computes"
+            )),
+            "{value}: {}",
+            unread[0]
+        );
+    }
+    let (_, declares, unread) = declared(None, &[("setup.py", "from setuptools import setup\nsetup(\n  **metadata)\n")]);
+    assert!(declares);
+    assert!(
+        unread[0].starts_with("setup.py:3 setup.py passes setup() keyword arguments with **"),
+        "{unread:?}"
+    );
+    let (_, declares, unread) = declared(None, &[("setup.py", "import build\nbuild.run()\n")]);
+    assert!(declares);
+    assert!(unread[0].contains("has no setup() call"), "{unread:?}");
+    // Nesting past what a dependency list needs isn't read, and doesn't overflow the stack.
+    let nested = format!("setup(install_requires={}'numpy'{})\n", "[".repeat(100_000), "]".repeat(100_000));
+    let (declarations, _, unread) = declared(None, &[("setup.py", &nested)]);
+    assert!(declarations.is_empty());
+    assert!(unread[0].contains("as a value it computes"), "{unread:?}");
+    // A setup() call without install_requires declares nothing.
+    let (declarations, declares, unread) = declared(None, &[("setup.py", "from setuptools import setup\nsetup(name='x')\n")]);
+    assert!(declarations.is_empty() && !declares && unread.is_empty());
+}
+
+#[test]
+fn setup_cfg_lists_lines_or_semicolon_separated_items_and_file_directives() {
+    let cfg = "[metadata]\nname = demo\n\n[options]\npackages = find:\nInstall-Requires =\n    numpy>=1.20\n    # a comment\n    pandas ; python_version >= '3.9'\n\n[options.extras_require]\nplot = matplotlib; seaborn\ndocs = file: docs/requirements.txt\n";
+    let docs = "# for the docs\nsphinx>=7  # the builder\n-r base.txt\n";
+    let (declarations, declares, unread) = declared(None, &[("setup.cfg", cfg), ("docs/requirements.txt", docs)]);
+    assert_eq!(
+        declarations,
+        [
+            "dependencies - numpy >=1.20 - @setup.cfg:7",
+            "dependencies - pandas - python_version >= '3.9' @setup.cfg:9",
+            "optionalDependencies plot matplotlib - - @setup.cfg:12",
+            "optionalDependencies plot seaborn - - @setup.cfg:12",
+            "optionalDependencies docs sphinx >=7 - @docs/requirements.txt:2",
+        ]
+    );
+    assert!(declares && unread.is_empty(), "{unread:?}");
+    let (_, _, unread) = declared(None, &[("setup.cfg", "[options]\ninstall_requires = file: missing.txt\n")]);
+    assert_eq!(
+        unread,
+        ["setup.cfg:2 setup.cfg names missing.txt for its requirements, which the revision doesn't have, so they aren't read"]
+    );
+}
+
+#[test]
+fn setup_py_overrides_setup_cfg_as_setuptools_merges_them() {
+    let files = [
+        ("setup.cfg", "[options]\ninstall_requires =\n    numpy\n"),
+        ("setup.py", "from setuptools import setup\nsetup(install_requires=['pandas'])\n"),
+    ];
+    let (declarations, ..) = declared(None, &files);
+    assert_eq!(declarations, ["dependencies - pandas - - @setup.py:2"]);
+    let files = [files[0], ("setup.py", "from setuptools import setup\nsetup()\n")];
+    let (declarations, ..) = declared(None, &files);
+    assert_eq!(declarations, ["dependencies - numpy - - @setup.cfg:3"]);
+}
+
+#[test]
+fn a_project_table_decides_what_setuptools_takes_from_outside_it() {
+    let setup = ("setup.py", "from setuptools import setup\nsetup(install_requires=['numpy'])\n");
+    // Static dependencies: setuptools ignores install_requires, and says so.
+    let (declarations, declares, unread) = declared(Some("[project]\nname = \"demo\"\n"), &[setup]);
+    assert!(declarations.is_empty());
+    assert!(declares);
+    assert!(
+        unread[0].starts_with("setup.py:2 setup.py declares install_requires, which setuptools ignores"),
+        "{unread:?}"
+    );
+    // Dynamic dependencies come from setup.py, or from the files [tool.setuptools.dynamic] names.
+    let dynamic = "[project]\nname = \"demo\"\ndynamic = [\"dependencies\", \"optional-dependencies\"]\n";
+    let (declarations, ..) = declared(Some(dynamic), &[setup]);
+    assert_eq!(declarations, ["dependencies - numpy - - @setup.py:2"]);
+    let files = format!(
+        "{dynamic}[tool.setuptools.dynamic]\ndependencies = {{file = [\"requirements.in\"]}}\noptional-dependencies.dev = {{file = \"dev.in\"}}\n"
+    );
+    let (declarations, ..) = declared(Some(&files), &[setup, ("requirements.in", "httpx\n"), ("dev.in", "pytest\n")]);
+    assert_eq!(
+        declarations,
+        [
+            "dependencies - httpx - - @requirements.in:1",
+            "optionalDependencies dev pytest - - @dev.in:1"
+        ]
+    );
+    // A Poetry project declares its dependencies in [tool.poetry].
+    let (declarations, declares, unread) = declared(Some("[tool.poetry]\nname = \"demo\"\n"), &[setup]);
+    assert!(declarations.is_empty() && !declares && unread.is_empty());
+}

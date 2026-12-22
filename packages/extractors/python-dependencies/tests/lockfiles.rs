@@ -982,3 +982,149 @@ source = { registry = "https://canary-two@files.example.test/simple" }
         ]
     );
 }
+
+const SETUPTOOLS_BUILD: &str = "[build-system]\nrequires = [\"setuptools\"]\nbuild-backend = \"setuptools.build_meta\"\n";
+
+fn limitations(extraction: &Value) -> Vec<&str> {
+    extraction["metadata"]["limitations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|limitation| limitation.as_str().unwrap())
+        .collect()
+}
+
+#[test]
+fn a_setuptools_project_s_install_requires_is_read_from_setup_py_without_running_it() {
+    // githubnext/projections#1632: the reporter's repro.
+    let root = scratch(
+        "setup-py",
+        &[
+            ("pyproject.toml", SETUPTOOLS_BUILD),
+            (
+                "setup.py",
+                "from setuptools import setup\nsetup(name=\"demo\", version=\"0.1\", install_requires=[\"numpy\", \"pandas\"])\n",
+            ),
+        ],
+    );
+    let extraction = extract(&root, json!({})).unwrap();
+    for package in ["numpy", "pandas"] {
+        let dependency = edge(&extraction, "project-root", "dependencies", &format!("package:{package}"));
+        assert_eq!(dependency["evidence"][0]["source"], "setup.py");
+        assert_eq!(dependency["evidence"][0]["location"]["line"], 2);
+    }
+    assert!(!limitations(&extraction).contains(&projections_extractor_python_packages::NOTHING_DECLARED));
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_setuptools_project_without_a_pyproject_is_read_from_setup_cfg() {
+    let root = scratch(
+        "setup-cfg",
+        &[(
+            "lib/setup.cfg",
+            "[metadata]\nname = demo\n\n[options]\ninstall_requires =\n    numpy>=1.20\n    pandas\n\n[options.extras_require]\nplot = matplotlib\n",
+        )],
+    );
+    let extraction = extract(&root, json!({"root": "lib"})).unwrap();
+    assert_eq!(extraction["presence"], "present");
+    assert_eq!(
+        edge(&extraction, "project-root", "dependencies", "package:numpy")["label"],
+        ">=1.20"
+    );
+    edge(&extraction, "project-root", "dependencies", "package:pandas");
+    let plot = edge(&extraction, "project-root", "optionalDependencies", "package:matplotlib");
+    assert_eq!(plot["data"]["extra"], "plot");
+    assert_eq!(plot["evidence"][0]["source"], "lib/setup.cfg");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn an_install_requires_setup_py_computes_is_a_located_warning_and_a_limitation() {
+    let root = scratch(
+        "setup-py-computed",
+        &[
+            ("pyproject.toml", SETUPTOOLS_BUILD),
+            (
+                "setup.py",
+                "from setuptools import setup\n\nrequirements = open('requirements.in').read().splitlines()\nsetup(\n    name='demo',\n    install_requires=requirements,\n)\n",
+            ),
+        ],
+    );
+    let files = repository_files(&root).unwrap();
+    let definition = json!({"id":"python","extractor":"python-dependencies","inputs":{}});
+    let cx = testing::context(&root, definition).with_files(files);
+    let extraction = testing::extract(&cx, collect).unwrap();
+    assert_eq!(extraction["entities"].as_array().unwrap().len(), 1);
+    let warnings = cx.warnings();
+    assert_eq!(warnings.len(), 1);
+    assert_eq!((warnings[0].path.as_deref(), warnings[0].line), (Some("setup.py"), Some(6)));
+    assert!(
+        warnings[0]
+            .message
+            .starts_with("setup.py passes install_requires to setup() as a value it computes (line 6)"),
+        "{}",
+        warnings[0].message
+    );
+    let limitations = limitations(&extraction);
+    assert_eq!(limitations[0], warnings[0].message);
+    assert!(!limitations.contains(&projections_extractor_python_packages::NOTHING_DECLARED));
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_project_nothing_declares_dependencies_for_says_so() {
+    let root = scratch("nothing-declared", &[("pyproject.toml", SETUPTOOLS_BUILD)]);
+    let files = repository_files(&root).unwrap();
+    let cx = testing::context(&root, json!({"id":"python","extractor":"python-dependencies","inputs":{}})).with_files(files);
+    let extraction = testing::extract(&cx, collect).unwrap();
+    assert_eq!(extraction["entities"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        cx.warnings(),
+        [Diagnostic::new(projections_extractor_python_packages::NOTHING_DECLARED)]
+    );
+    assert_eq!(limitations(&extraction)[0], projections_extractor_python_packages::NOTHING_DECLARED);
+    let _ = fs::remove_dir_all(&root);
+    // An empty list is a declaration: the project has no dependencies.
+    let root = scratch(
+        "declared-empty",
+        &[("pyproject.toml", "[project]\nname = \"app\"\ndependencies = []\n")],
+    );
+    let extraction = extract(&root, json!({})).unwrap();
+    assert!(!limitations(&extraction).contains(&projections_extractor_python_packages::NOTHING_DECLARED));
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn an_install_requires_change_in_setup_py_or_setup_cfg_compares_as_an_added_dependency() {
+    let setup_py = |requires: &str| format!("from setuptools import setup\nsetup(name='demo', install_requires=[{requires}])\n");
+    let setup_cfg = |requires: &str| format!("[options]\ninstall_requires =\n{requires}");
+    for (file, before, after) in [
+        ("setup.py", setup_py("'numpy', 'pandas'"), setup_py("'numpy', 'pandas', 'requests'")),
+        (
+            "setup.cfg",
+            setup_cfg("    numpy\n    pandas\n"),
+            setup_cfg("    numpy\n    pandas\n    requests\n"),
+        ),
+    ] {
+        let base_root = scratch(&format!("{file}-before"), &[("pyproject.toml", SETUPTOOLS_BUILD), (file, &before)]);
+        let head_root = scratch(&format!("{file}-after"), &[("pyproject.toml", SETUPTOOLS_BUILD), (file, &after)]);
+        let base = extract(&base_root, json!({})).unwrap();
+        let head = extract(&head_root, json!({})).unwrap();
+        let _ = fs::remove_dir_all(&base_root);
+        let _ = fs::remove_dir_all(&head_root);
+        let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
+        let added: Vec<&str> = comparison["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|change| change["status"] == "added")
+            .map(|change| change["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            added,
+            ["package:requests", "dependency:[\".\",\"dependencies\",\"requests\"]"],
+            "{file}: {comparison:#}"
+        );
+    }
+}

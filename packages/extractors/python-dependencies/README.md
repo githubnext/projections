@@ -12,8 +12,9 @@ presents, the same graph `workspace-dependencies`, `cargo-dependencies` and
 `nuget-dependencies` draw for their ecosystems.
 
 It reads `uv.lock`, `poetry.lock`, `pdm.lock` and pinned requirements files
-straight from the revision's files. It runs no Python, installs nothing and does
-not require `--trust`.
+straight from the revision's files, and a setuptools project's
+`install_requires` from `setup.cfg` or `setup.py`. It runs no Python, installs
+nothing and does not require `--trust`.
 
 The built-in is composable: it is the default composition of the public
 [`python-packages`](../python-packages/README.md) library's stages, and this
@@ -30,10 +31,11 @@ it adds in a small custom extractor; see [Extending](#extending).
 | `manager` | `uv`, `poetry`, `pdm` or `requirements`, overriding detection. |
 | `requirements` | Requirements files (globs) relative to the root. Default every `requirements*.txt` in the root and `requirements/*.txt`. |
 
-The project's subject is the `pyproject.toml`, a lockfile or the requirements
-files at the root, whichever the revision has. A revision with none of them
-(before the project was added) has no packages, its `presence` is `absent` and
-`pyproject.toml` is its missing input; otherwise its `presence` is `present`.
+The project's subject is the `pyproject.toml`, a lockfile, the requirements
+files, `setup.cfg` or `setup.py` at the root, whichever the revision has. A
+revision with none of them (before the project was added) has no packages, its
+`presence` is `absent` and `pyproject.toml` is its missing input; otherwise its
+`presence` is `present`.
 
 ## Manager
 
@@ -73,6 +75,26 @@ A project declares:
   `[tool.poetry.group.<name>.dependencies]` and `[tool.poetry.dev-dependencies]`
   (`dev`), PDM's `[tool.pdm.dev-dependencies]`, and uv's
   `[tool.uv] dev-dependencies` (`dev`).
+
+A setuptools project declares its dependencies outside `pyproject.toml` when it
+has no `[project]` table (and isn't a Poetry project), or when `[project]` lists
+`dependencies` or `optional-dependencies` in `dynamic`. Those are read from the
+root's setuptools files without running anything, as setuptools merges them:
+
+- **`[tool.setuptools.dynamic]`**: a `file` directive's files, one requirement
+  per line, for `dependencies` and each extra of `optional-dependencies`.
+- **`setup.py`**: `install_requires` and `extras_require` passed to `setup()` as
+  literals: a list or tuple of strings (or one string of lines), and a dict of
+  them whose keys are extras (`extra:marker` adds the marker; `:marker` declares
+  dependencies under it). `setup.py` is tokenized, never run, so a value it
+  computes (a name, a call, `[...] + extra`, an f-string) isn't read. A keyword
+  `setup.py` passes overrides `setup.cfg`'s.
+- **`setup.cfg`**: `[options] install_requires` and `[options.extras_require]`,
+  one requirement per line (a value on one line is split at `;`, as setuptools
+  splits it), or a `file:` directive's files.
+
+They are the root project's `dependencies` and `optionalDependencies`, with the
+file and line declaring each as evidence.
 
 Each project also records what it needs to run and build, from its own
 `pyproject.toml`: `requires-python` (else Poetry's `python` constraint) as
@@ -184,9 +206,16 @@ Identities never contain versions, so an upgrade changes data rather than
 identity and compares as a modification.
 
 `metadata` records the `manager`, the `lockfile` path and its `lockfileVersion`,
-the `requirements` files read, `unresolved`, `skipped`, and `limitations`.
-Entities and relationships are sorted by ID, so the same revision always
-produces the same extraction.
+the `requirements` files read, `unresolved`, `skipped`, and `limitations`. The
+limitations say first what declares dependencies but isn't read (an
+`install_requires` that `setup.py` computes, `**` arguments to `setup()`, a
+`file:` directive's missing file, or an `install_requires` setuptools ignores
+because `[project]` doesn't list `dependencies` in `dynamic`), and, when nothing
+declares the project's dependencies where the extractor reads them, that no
+dependency source was found, so a graph of the project alone never passes for a
+project without dependencies. Each of these is also a warning, located where it
+is declared. Entities and relationships are sorted by ID, so the same revision
+always produces the same extraction.
 
 ## Extending
 
@@ -266,3 +295,7 @@ fixture and input in `tests/fixtures/goldens`, byte for byte: each manager's
 fixture, a workspace member as the root, chosen and missing requirements files,
 a manager named or invalid, several lockfiles, a project without a lockfile or a
 manifest, files a manager can't have written, and an absent revision.
+`tests/lockfiles.rs` also covers setuptools projects: `install_requires` in
+`setup.py` and `setup.cfg`, one `setup.py` computes, a project nothing declares
+dependencies for, and a comparison of an `install_requires` change. The
+`python-packages` library's unit tests cover reading the setuptools files.

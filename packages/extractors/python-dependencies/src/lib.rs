@@ -1,6 +1,7 @@
 //! Python projects and the packages their lockfile resolves: `uv.lock`,
-//! `poetry.lock`, `pdm.lock` or pinned requirements files, read from the
-//! revision's files without Python and without installing anything.
+//! `poetry.lock`, `pdm.lock` or pinned requirements files, and a setuptools
+//! project's `install_requires`, read from the revision's files without Python
+//! and without installing anything.
 //!
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
 //! `projections-extractor-python-packages` library, and its extraction is that library's default composition,

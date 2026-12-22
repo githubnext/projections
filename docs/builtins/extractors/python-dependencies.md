@@ -44,6 +44,11 @@ It covers Python packages only. For Node use
   `[tool.uv.workspace]` selects.
 - Each project's `requires-python` (or Poetry's `python` constraint) and its
   `[build-system]` table: `build-backend` and the `requires` building it needs.
+- A setuptools project's `install_requires` and `extras_require`: from
+  `setup.cfg`'s `[options]`, from `setup.py` where `setup()` is passed literal
+  lists of strings, and from the files a `file:` directive or
+  `[tool.setuptools.dynamic]` names. `setup.py` is read as text, never run, so a
+  value it computes isn't read, and the extraction says so.
 - One lockfile: `uv.lock` (version 1), `poetry.lock` (lock-version 1.x or 2.x)
   or `pdm.lock` (lock_version 4.x).
 - Without a lockfile, pinned requirements files: `requirements*.txt` and
@@ -146,6 +151,10 @@ packages") to keep the diff focused; toggle **All packages** to expand them.
   they pull in.
 - Poetry and PDM path dependencies are packages, not projects; only uv
   workspaces have several projects.
+- `setup.py` is never run: an `install_requires` or `extras_require` it
+  computes, or passes through `**`, isn't read. The extraction's limitations say
+  which, with the line, as they say when nothing declares the project's
+  dependencies where it reads them.
 - Because it reads lockfiles rather than querying an index, it doesn't include
   vulnerability data, licenses, or package contents.
 

@@ -41,6 +41,11 @@ serde_json = "1"
   development dependencies), each a `Declaration` of a `Dependency`.
   `project(manifest, directory)` reads one into a `Project`, and
   `projects(cx, files, base, manifest)` the root and a uv workspace's members.
+- `setuptools::read(manifest, base, read)` reads what a setuptools project
+  declares outside `pyproject.toml` (`[tool.setuptools.dynamic]` files,
+  `setup.cfg`, and literal `install_requires` and `extras_require` in
+  `setup.py`, which is tokenized, never run) into a `Setuptools`: its
+  declarations, whether it declares any, and what it declares but can't be read.
 - `parse_uv`, `parse_poetry`, `parse_pdm` and `parse_requirements` read a
   lockfile, or pinned requirements files, into one `Lockfile` shape: its
   `Locked` packages (name, version, source, dependencies and each extra's), what
@@ -60,15 +65,16 @@ serde_json = "1"
 A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), whether the revision is `present`, the `base`, the root
 `manifest`, the `manager`, the `requirement_files`, the `projects` (each with
-its whole `pyproject.toml` as `document`), the `lockfile`, the `project_ids` and
-`packages` drawn, and the `entities`, `relationships` and `metadata`.
-`database.project(id)` is the `Project` an entity is drawn from, and
+its whole `pyproject.toml` as `document`), whether anything `declared` the
+projects' dependencies and what declares them but was `unread`, the `lockfile`,
+the `project_ids` and `packages` drawn, and the `entities`, `relationships` and
+`metadata`. `database.project(id)` is the `Project` an entity is drawn from, and
 `database.locked(id)` the `Locked` package behind a package's entity.
 `defaults(options)` is, in order:
 
 | Stage                          | What it does                                                                                                 |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `python-dependencies/projects` | Reads the root's `pyproject.toml` and a uv workspace's members, and chooses the manager.                     |
+| `python-dependencies/projects` | Reads the root's `pyproject.toml`, a uv workspace's members and setuptools' files, and chooses the manager.  |
 | `python-dependencies/lockfile` | Reads the manager's lockfile, or the requirements files, and applies what it records the projects declaring. |
 | `python-dependencies/graph`    | Draws the projects, the packages and what depends on what, with the metadata.                                |
 

@@ -1,0 +1,129 @@
+// The tokens of Rust source for ci-rust.ts, without a parser: words (identifiers, keywords, numbers) and punctuation,
+// each with its place, skipping what can't hold code: line and block comments (nested), string literals (across
+// lines, escapes included), raw strings (`r#"…"#`, `br"…"`), character literals (`'"'`, `'\''`) and lifetimes' quotes.
+
+/** A place in a file's lines: line and column, both from 0. */
+export interface Place {
+  line: number
+  column: number
+}
+
+export interface Token extends Place {
+  text: string
+  word: boolean
+}
+
+const wordChar = /\w/u
+/** A character literal from its opening quote: `'x'`, `'\n'`, `'\''`, `'\x7f'`, `'\u{1F600}'`. */
+const charLiteral = /^'(?:\\(?:u\{[0-9a-fA-F]+\}|x[0-9a-fA-F]{2}|.)|[^\\'\n])'/u
+
+/** A cursor over a file's lines, from a place on. */
+class Cursor {
+  readonly lines: readonly string[]
+  line: number
+  column: number
+  constructor(lines: readonly string[], {line, column}: Place) {
+    this.lines = lines
+    this.line = line
+    this.column = column
+  }
+  get text(): string {
+    return this.lines[this.line] ?? ''
+  }
+  get done(): boolean {
+    return this.line >= this.lines.length
+  }
+  next(): void {
+    this.line++
+    this.column = 0
+  }
+  /**
+   * Moves past `pattern`'s first match from the cursor on, across lines, that `done` accepts; `pattern` is global, and
+   * `done` sees each match in turn.
+   */
+  skipTo(pattern: RegExp, done: (match: string) => boolean): void {
+    while (!this.done) {
+      pattern.lastIndex = this.column
+      for (let match = pattern.exec(this.text); match; match = pattern.exec(this.text)) {
+        this.column = match.index + match[0].length
+        if (done(match[0])) return
+      }
+      this.next()
+    }
+  }
+  /** Moves past a string's closing quote, from inside it: an escaped quote (`\\"`) doesn't close it. */
+  skipString(): void {
+    this.skipTo(/\\.|"/gu, match => match === '"')
+  }
+  /** Moves past a raw string's end (`"#`, `"`), from inside it: a raw string has no escapes. */
+  skipRaw(end: string): void {
+    this.skipTo(new RegExp(end, 'gu'), () => true)
+  }
+  /** Moves past a block comment whose `/*` is at the cursor, nested ones included. */
+  skipComment(): void {
+    let depth = 0
+    this.skipTo(/\/\*|\*\//gu, match => (depth += match === '/*' ? 1 : -1) === 0)
+  }
+}
+
+/** A word, and the raw string it opens when it's `r`, `br` or `cr` followed by `#`s and a quote. */
+function word(cursor: Cursor): Token & {rawEnd?: string} {
+  const {text, line, column} = cursor
+  let end = column
+  while (end < text.length && wordChar.test(text[end] ?? '')) end++
+  const value = text.slice(column, end)
+  cursor.column = end
+  if (!['r', 'br', 'cr'].includes(value)) return {text: value, word: true, line, column}
+  const hashes = /^#*/u.exec(text.slice(end))?.[0] ?? ''
+  if (text[end + hashes.length] !== '"') return {text: value, word: true, line, column}
+  cursor.column = end + hashes.length + 1
+  return {text: value, word: true, line, column, rawEnd: `"${hashes}`}
+}
+
+/** The tokens of a file from a place on. */
+export function* tokens(lines: readonly string[], from: Place): Generator<Token> {
+  const cursor = new Cursor(lines, from)
+  while (!cursor.done) {
+    const {text, column} = cursor
+    const char = text[column]
+    if (char === undefined || text.startsWith('//', column)) cursor.next()
+    else if (/\s/u.test(char)) cursor.column++
+    else if (text.startsWith('/*', column)) cursor.skipComment()
+    else if (char === '"') {
+      cursor.column++
+      cursor.skipString()
+    } else if (char === "'") {
+      const literal = charLiteral.exec(text.slice(column))?.[0]
+      cursor.column += literal?.length ?? 1
+    } else if (wordChar.test(char)) {
+      const {rawEnd, ...token} = word(cursor)
+      if (rawEnd === undefined) yield token
+      else cursor.skipRaw(rawEnd)
+    } else {
+      cursor.column++
+      yield {text: char, word: false, line: cursor.line, column}
+    }
+  }
+}
+
+/**
+ * The tokens from just inside an attribute's closing `]` on, past it and the attributes that follow
+ * (`#[test]`, `#[allow(…)]`).
+ */
+export function* afterAttributes(lines: readonly string[], from: Place): Generator<Token> {
+  let depth = 1
+  let hash: Token | undefined
+  for (const token of tokens(lines, from)) {
+    if (depth > 0) {
+      if (token.text === '[') depth++
+      else if (token.text === ']') depth--
+    } else if (hash && token.text === '[') {
+      depth = 1
+      hash = undefined
+    } else if (token.text === '#' && !hash) hash = token
+    else {
+      yield* tokens(lines, hash ?? token)
+      return
+    }
+  }
+}

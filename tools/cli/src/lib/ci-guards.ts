@@ -11,7 +11,8 @@
 // reads the changed lines (ci-lines.ts).
 import type {Contents} from './ci-files.ts'
 import {changedLines, type Range} from './ci-lines.ts'
-import {closing, itemEnd, moduleFiles} from './ci-rust.ts'
+import {closing, moduleFiles} from './ci-rust.ts'
+import {itemEnd} from './ci-rust-extent.ts'
 import {goBuildLines} from '../constants.ts'
 
 /** Names that make a `cfg` an OS guard, standing alone: not in a feature string such as "unix-sockets". */

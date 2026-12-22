@@ -122,3 +122,80 @@ test("a semicolon inside an item's signature doesn't end its guard", () => {
   // authoring.rs's Unix-only timing_out_repository(slow: [bool; 7]), edited in its body.
   assert.ok(plan('packages/cli/tests/authoring.rs', 2966).platforms.length > 0)
 })
+
+test('a guard reads on past a block an expression carries on, and stops at the end of what it guards', () => {
+  // Measured against tree-sitter: the scanner ended these two early, at their first block.
+  assert.ok(plan('packages/cli/src/browser/session.rs', 144).platforms.length > 0, '`let … = if … { … } else { None };`')
+  assert.ok(plan('packages/cli/src/view/registry.rs', 337).platforms.length > 0, '`if unsafe { … } != 0 { … }`')
+  const rust = [
+    'fn main() {', //  1
+    '    #[cfg(unix)]', //  2
+    '    let pipes = if a {', //  3
+    '        Some(1)', //  4
+    '    } else {', //  5
+    '        None', //  6
+    '    };', //  7
+    '    #[cfg(unix)]', //  8
+    '    {', //  9
+    '        b();', // 10
+    '    }', // 11
+    '    c();', // 12
+    '}', // 13
+  ].join('\n')
+  assert.deepEqual(guardedLines(rust), [
+    {from: 2, to: 7},
+    {from: 8, to: 11},
+  ])
+})
+
+test('a guarded field, variant, match arm or element ends at its comma or the bracket closing around it', () => {
+  const rust = [
+    'struct Signals {', //  1
+    '    #[cfg(unix)]', //  2
+    '    hangup: HashMap<u8,', //  3
+    '        u8>,', //  4
+    '    other: u8,', //  5
+    '}', //  6
+    'fn f(x: u8) -> u8 {', //  7
+    '    match x {', //  8
+    '        #[cfg(windows)]', //  9
+    '        1 => {', // 10
+    '            2', // 11
+    '        }', // 12
+    '        _ => vec![', // 13
+    '            #[cfg(unix)]', // 14
+    '            a(b,', // 15
+    '              c)', // 16
+    '        ],', // 17
+    '    }', // 18
+    '}', // 19
+  ].join('\n')
+  assert.deepEqual(guardedLines(rust), [
+    {from: 2, to: 4},
+    {from: 9, to: 12},
+    {from: 14, to: 16},
+  ])
+})
+
+test("strings, raw strings, comments and character literals don't hide or invent a guard's brackets", () => {
+  const rust = [
+    '#[cfg(unix)]', //  1
+    'fn f() {', //  2
+    '    let s = "a } \\', //  3: a string continued on the next line
+    '        b {";', //  4
+    '    let r = r#"a "} {"#; let p = r"\\?\\";', //  5: raw strings, with and without hashes, have no escapes
+    "    let c = '\"'; let d = '}'; let e: &'static str = \"\";", //  6
+    '    /* } /* nested } */ { */', //  7
+    '}', //  8
+    'fn after() {}', //  9
+  ].join('\n')
+  assert.deepEqual(guardedLines(rust), [{from: 1, to: 8}])
+  // A raw string ending in a backslash (cleanup.rs's `r"\\?\\"`) closes at its quote: read as an escape, it ran on.
+  assert.deepEqual(guardedLines(['#[cfg(windows)]', 'fn f() {', '    let p = r"\\";', '}', 'fn after() { let q = "x"; }'].join('\n')), [
+    {from: 1, to: 4},
+  ])
+  // diagnostics.rs's helper script, a string over two lines, ran one line past its function.
+  const path = 'packages/extractors/sdk/tests/diagnostics.rs'
+  const text = present(readText(root, path), path)
+  assert.equal(guardedLines(text)[0]?.to, text.split('\n').indexOf('}') + 1)
+})

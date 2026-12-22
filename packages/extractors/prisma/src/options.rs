@@ -2,8 +2,8 @@
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
 use crate::conventions::{self, Field};
-use anyhow::{Result, anyhow, ensure};
-use projections_extractor_sdk::{strings, text};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail, strings, text};
 use serde_json::{Value, json};
 use std::fmt;
 use std::sync::Arc;
@@ -40,19 +40,28 @@ pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     if let Some(snapshot) = inputs.get("snapshot") {
         return Ok(Options {
-            snapshot: Some(text(snapshot, "inputs.snapshot")?.to_owned()),
+            snapshot: Some(
+                text(snapshot, "inputs.snapshot")
+                    .map_err(|error| {
+                        fail(
+                            "inputs.snapshot isn't a file: set it to the pre-exported schema's path",
+                            Some(Diagnostic::new(format!("{error:#}"))),
+                        )
+                    })?
+                    .to_owned(),
+            ),
             ..Options::default()
         });
     }
     let schemas = match inputs.get("schemas").or_else(|| inputs.get("schema")) {
         Some(Value::String(schema)) => Some(vec![schema.clone()]),
-        Some(value) => Some(strings(value, "Prisma schemas")?),
+        Some(value) => Some(strings(value, "Prisma schemas").map_err(|error| invalid_schemas(&error))?),
         None => None,
     };
     if let Some(schemas) = &schemas {
         check_schemas(schemas)?;
     }
-    let fields = conventions::read(inputs).map_err(|problems| anyhow!("{problems}"))?;
+    let fields = conventions::read(inputs).map_err(|problems| anyhow::Error::from(problems.invalid()))?;
     Ok(Options {
         schemas,
         conventions: fields.into(),
@@ -64,11 +73,21 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// must (a single `inputs.schema` as a list of one). The files stage and [`crate::schema_files`] check them so too.
 pub(crate) fn check_schemas(schemas: &[String]) -> Result<()> {
     for schema in schemas {
-        text(&json!(schema), "Prisma schemas")?;
+        text(&json!(schema), "Prisma schemas").map_err(|error| invalid_schemas(&error))?;
     }
-    ensure!(
-        !schemas.is_empty(),
-        "Prisma requires inputs.schema, inputs.schemas, or repository .prisma files"
-    );
+    if schemas.is_empty() {
+        return Err(fail(
+            "inputs.schemas names no schema: name a schema file or folder, or leave it out to read every .prisma file",
+            Some(Diagnostic::new("inputs.schemas is an empty list")),
+        ));
+    }
     Ok(())
+}
+
+/// The failure of an `inputs.schema` or `inputs.schemas` that doesn't name schema files, for `error`.
+fn invalid_schemas(error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.schemas isn't a list of schema paths: name each schema file or folder, relative to the project",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
 }

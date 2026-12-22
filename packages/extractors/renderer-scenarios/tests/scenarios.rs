@@ -2,7 +2,7 @@
 //! a comparison, the comparison the runner's sandbox computes with the scenario's comparator.
 
 use projections_extractor_renderer_scenarios::{ID, collect};
-use projections_extractor_sdk::testing;
+use projections_extractor_sdk::{Failed, Summaries, testing};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -249,9 +249,17 @@ fn invalid_scenarios_fail_with_where_and_why() {
     for (index, (scenario, expected)) in cases.into_iter().enumerate() {
         let document = json!({"format": "projections.scenarios", "version": 0, "renderer": "graph", "scenarios": [scenario]});
         let root = tree(&format!("invalid-{index}"), &[("a/scenarios.json", document.to_string())]);
-        let error = format!("{:#}", run(&root, json!({})).0.unwrap_err());
-        assert!(error.contains(expected), "{expected}: {error}");
-        assert!(error.contains("a/scenarios.json"), "names the document: {error}");
+        // Its summary is the built-in's own words; why is its first error, at the document.
+        let failed = Failed::summarized(&run(&root, json!({})).0.unwrap_err(), Summaries::Sdk);
+        let first = failed.first.expect("a first error");
+        assert!(first.message.contains(expected), "{expected}: {first}");
+        assert_eq!(first.path.as_deref(), Some("a/scenarios.json"), "at the document: {first}");
+        if index == 0 {
+            assert_eq!(
+                failed.summary,
+                "A scenarios document doesn't follow the projections.scenarios format: fix what the first error names"
+            );
+        }
         fs::remove_dir_all(root).unwrap();
     }
 }

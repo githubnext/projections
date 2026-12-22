@@ -3,8 +3,8 @@
 
 use crate::Options;
 use crate::constants::{HELPER_DIRECTORY, HELPER_FILE, INSTALLED_HELPER, SCHEMA};
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, extraction, parse_json, pre_exported_snapshot, strings};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, extraction, fail, parse_json, pre_exported_snapshot, strings};
 use serde_json::Value;
 use std::path::Path;
 
@@ -23,23 +23,45 @@ pub fn read(cx: &Context, options: &Options) -> Result<Read> {
     crate::options::check(options)?;
     let (root, d) = (cx.root(), cx.definition());
     if let Some(snapshot) = &options.snapshot {
-        return Ok(Read::Extraction(pre_exported_snapshot(cx, snapshot)?));
+        let extraction = pre_exported_snapshot(cx, snapshot).map_err(|error| {
+            crate::failure::failing(
+                "The pre-exported schema inputs.snapshot names can't be read: export it again as database/v0",
+                None,
+                error,
+            )
+        })?;
+        return Ok(Read::Extraction(extraction));
     }
-    cx.require_trust()?;
+    cx.require_trust().map_err(|error| {
+        fail(
+            "Loading the Django models runs the project's code: review it and pass --trust, or set inputs.snapshot",
+            Some(Diagnostic::new(format!("{error:#}"))),
+        )
+    })?;
     let names = d["execution"]
         .get("environment")
         .map(|v| strings(v, "execution.environment"))
-        .transpose()?
+        .transpose()
+        .map_err(|error| {
+            fail(
+                "execution.environment isn't a list of variable names: set it to the names of the variables Django needs",
+                Some(Diagnostic::new(format!("{error:#}"))),
+            )
+        })?
         .unwrap_or_default();
     let mut env = cx.environment(&names);
     env.insert("PYTHONDONTWRITEBYTECODE".into(), "1".into());
     if let Some(settings) = &options.settings {
         env.insert("DJANGO_SETTINGS_MODULE".into(), settings.clone());
     }
-    ensure!(
-        env.get("DJANGO_SETTINGS_MODULE").is_some_and(|s| !s.trim().is_empty()),
-        "Django requires inputs.settings or an explicitly supplied DJANGO_SETTINGS_MODULE environment variable"
-    );
+    if !env.get("DJANGO_SETTINGS_MODULE").is_some_and(|s| !s.trim().is_empty()) {
+        return Err(fail(
+            "No Django settings module is named: set inputs.settings, or name DJANGO_SETTINGS_MODULE in execution.environment",
+            Some(Diagnostic::new(
+                "Django requires inputs.settings or an explicitly supplied DJANGO_SETTINGS_MODULE environment variable",
+            )),
+        ));
+    }
     let root_input = options.root.as_deref();
     // A revision without the settings module (before the project was added) has no
     // schema. Without inputs.root its file may be anywhere Python could import it
@@ -52,7 +74,15 @@ pub fn read(cx: &Context, options: &Options) -> Result<Read> {
         INSTALLED_HELPER,
         Path::new(env!("CARGO_MANIFEST_DIR")).join(HELPER_DIRECTORY).join(HELPER_FILE),
     )?;
-    ensure!(helper.is_file(), "Django collection requires the installed Python helper assets");
+    if !helper.is_file() {
+        return Err(fail(
+            "The Python helper that ships with Projections is missing: reinstall Projections",
+            Some(Diagnostic::new(format!(
+                "Django collection requires the installed Python helper assets ({})",
+                helper.display()
+            ))),
+        ));
+    }
     let request = serde_json::to_string(&crate::options::helper_request(cx.request(), options))?;
     let output = cx
         .tool(&options.python)
@@ -75,7 +105,11 @@ pub fn settings_exist(cx: &Context, module: &str, root: Option<&str>) -> Result<
     }
     let path = module.replace('.', "/");
     // `site/.`, `./site/` and, on Windows, `site\.` are `site`, as Python resolves them.
-    let under = match root.map(projections_extractor_sdk::repository_path).transpose()? {
+    let under = match root
+        .map(projections_extractor_sdk::repository_path)
+        .transpose()
+        .map_err(|error| crate::options::invalid("root", &error))?
+    {
         Some(root) if !root.is_empty() => format!("{root}/"),
         Some(_) => String::new(),
         None => "**/".to_owned(),

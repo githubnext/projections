@@ -8,7 +8,7 @@ use crate::constants::{
 };
 use crate::facts::{Field, Model};
 use crate::schema::{Graph, Schema, column_id, table_id};
-use anyhow::{Result, bail};
+use anyhow::Result;
 use projections_extractor_sdk::pipeline;
 use serde_json::{Map, Value, json};
 
@@ -91,9 +91,7 @@ pub fn column(graph: &mut Graph, model: &Model, field: &Field) -> Result<()> {
 /// A failure names the model.
 pub fn constraints(schema: &mut Schema) -> Result<()> {
     for model in &schema.facts.models {
-        if let Err(error) = declared(&mut schema.graph, model) {
-            bail!("{}: {error:#}", model.label);
-        }
+        declared(&mut schema.graph, model)?;
     }
     Ok(())
 }

@@ -26,7 +26,7 @@ fn length(context: &Context, span: Span, value: Option<&&Expr>) -> Result<Option
 
 fn indexed_field(context: &Context, model: &Model, span: Span, name: &str) -> Result<()> {
     if name.contains('.') {
-        return context.fail(
+        return context.unsupported(
             span,
             format!("index path {name} into a composite type is not supported; supply inputs.snapshot"),
         );

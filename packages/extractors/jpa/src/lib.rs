@@ -26,6 +26,7 @@
 //! ```
 
 mod emit;
+mod failure;
 mod index;
 mod jpa;
 mod lex;
@@ -46,7 +47,7 @@ pub use pipeline::{Databases, Pipeline, STAGE_ENTITIES, STAGE_FILES, STAGE_SCHEM
 pub use sources::select;
 pub use syntax::{Annotation, Arg, Expr, Field, Import, Kind as TypeKind, TypeDecl, TypeRef, Unit};
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use index::Index;
 use projections_extractor_sdk::{Context, database_extraction, pre_exported_snapshot, strings};
 use serde_json::{Map, Value, json};
@@ -116,7 +117,7 @@ pub fn parse(sources: &[(String, String)]) -> Result<Vec<Source>> {
     for (path, text) in sources {
         match parse::parse(text, path, path.ends_with(".kt")) {
             Ok(unit) => parsed.push(Source { path: path.clone(), unit }),
-            Err(error) if mentions_persistence(text) => return Err(error).context("Invalid JPA source"),
+            Err(error) if mentions_persistence(text) => return Err(failure::unparsed(error)),
             Err(_) => {}
         }
     }
@@ -182,7 +183,13 @@ impl<'c> Database<'c> {
             .into_iter()
             .map(|file| {
                 // A source in a legacy encoding still parses: its identifiers and annotations are ASCII.
-                let bytes = cx.read_bytes(&file, MAX_SOURCE)?;
+                let bytes = cx.read_bytes(&file, MAX_SOURCE).map_err(|error| {
+                    failure::failing(
+                        "A Java or Kotlin source can't be read: fix it, or leave it out with inputs.exclude",
+                        Some(&file),
+                        error,
+                    )
+                })?;
                 Ok((file, String::from_utf8_lossy(&bytes).into_owned()))
             })
             .collect::<Result<Vec<_>>>()?;
@@ -274,7 +281,13 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
     let pipeline = compose(&options);
     pipeline.check()?;
     if let Some(snapshot) = &options.snapshot {
-        return pre_exported_snapshot(cx, snapshot);
+        return pre_exported_snapshot(cx, snapshot).map_err(|error| {
+            failure::failing(
+                "The schema snapshot can't be read: fix the file inputs.snapshot names, or export it again",
+                Some(snapshot),
+                error,
+            )
+        });
     }
     let mut database = Database::new(cx);
     for stage in &pipeline.0 {
@@ -297,7 +310,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

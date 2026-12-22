@@ -1,1 +1,1 @@
-inputs.features must be an array
+inputs.features isn't a list of feature names: set it to the features to enable, such as serde. First: inputs.features must be an array

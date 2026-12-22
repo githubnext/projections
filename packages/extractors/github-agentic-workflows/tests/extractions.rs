@@ -4,6 +4,7 @@
 
 use projections_extractor_github_agentic_workflows::collect;
 use projections_extractor_sdk::testing::{self, golden};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -214,5 +215,11 @@ fn a_revision_without_workflows_is_absent_and_names_the_globs_that_select_none()
     assert_eq!(partial["presence"], "present");
     assert_eq!(partial["missingInputs"], json!(["agents/*.md"]));
     assert!(!partial["entities"].as_array().unwrap().is_empty());
-    assert!(extract(&root, json!({"paths": []})).is_err());
+    // An invalid input fails in the built-in's own words.
+    let failed = Failed::summarized(&extract(&root, json!({"paths": []})).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "inputs.paths isn't a list of globs: set it to the globs of the workflow files, such as .github/workflows/*.md"
+    );
+    assert_eq!(failed.first, Some(Diagnostic::new("inputs.paths must name at least one glob")));
 }

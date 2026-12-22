@@ -1,1 +1,1 @@
-after holds no *.symbols.json symbol graphs in the revision
+inputs.symbolGraphPath holds no symbol graphs: generate the *.symbols.json files there, or set it to the directory that holds them. First: after holds no *.symbols.json symbol graphs in the revision

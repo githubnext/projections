@@ -1,1 +1,1 @@
-inputs.languages value must be a nonempty string without NULs
+inputs.languages isn't a map of file extensions to languages: key each language's name by its extension, such as .inc. First: inputs.languages value must be a nonempty string without NULs

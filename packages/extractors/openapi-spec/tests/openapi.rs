@@ -9,6 +9,7 @@
 
 use projections_extractor_openapi_spec::collect;
 use projections_extractor_sdk::testing::{Process, golden};
+use projections_extractor_sdk::{Failed, Summaries};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -468,8 +469,13 @@ fn security_and_kept_extensions_are_attributes() {
     let definition = |extensions: Value| json!({"inputs": {"document": "api.json", "extensions": extensions}});
     let extensions = |value: Value| projections_extractor_openapi::options(&definition(value)).map(|options| options.extensions);
     assert_eq!(extensions(json!(["x-acme-*"])).unwrap(), ["x-acme-*"]);
-    let failure = extensions(json!(["acme"])).unwrap_err();
-    assert!(failure.to_string().contains("doesn't start with x-"), "{failure}");
+    // Its summary is the built-in's own words; the pattern is in its first error.
+    let failure = Failed::summarized(&extensions(json!(["acme"])).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failure.summary,
+        "inputs.extensions isn't a list of x- extensions: name each in full, or by a prefix ending in *, such as x-acme-*"
+    );
+    assert!(failure.first.unwrap().message.contains("doesn't start with x-"));
     assert!(extensions(json!("x-acme")).is_err());
 }
 

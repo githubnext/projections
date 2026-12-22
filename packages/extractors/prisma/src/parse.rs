@@ -16,6 +16,14 @@ use anyhow::Result;
 use parser::Parser;
 use std::collections::BTreeMap;
 
+/// The failure of a schema file `path` that doesn't parse at `line`, for `message`.
+fn unparsed(path: &str, line: usize, message: impl std::fmt::Display) -> anyhow::Error {
+    projections_extractor_sdk::fail(
+        "A Prisma schema file doesn't parse: fix the syntax the first error names",
+        Some(projections_extractor_sdk::Diagnostic::new(message.to_string()).at(path, Some(line as u64))),
+    )
+}
+
 /// Parses one schema file. `file` indexes the file in the multi-file schema.
 pub fn parse(source: &str, path: &str, file: usize) -> Result<Vec<Block>> {
     let (tokens, docs) = lex::lex(source, path)?;

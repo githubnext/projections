@@ -2,10 +2,10 @@
 //! resolution, the dependencies, extras and dependency groups uv resolved for
 //! each, and the requirements the workspace members declared.
 
-use super::toml;
+use super::{toml, unsupported};
 use crate::model::{DEPENDENCIES, DEV, Declaration, Dependency, Locked, Lockfile, OPTIONAL};
 use crate::requirement::{marker_extra, normalize};
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Context as _, Result};
 use projections_extractor_sdk::redaction::url_without_credentials;
 use serde_json::{Value, json};
 
@@ -14,11 +14,10 @@ const LOCAL: [&str; 4] = ["editable", "virtual", "directory", "path"];
 
 pub fn parse(path: &str, text: &str) -> Result<Lockfile> {
     let document = toml(text, path)?;
-    ensure!(
-        document["version"] == 1,
-        "{path}: unsupported uv.lock version {}; expected version 1",
-        document["version"]
-    );
+    if document["version"] != 1 {
+        let problem = format!("unsupported uv.lock version {}; expected version 1", document["version"]);
+        return Err(unsupported("uv", path, problem));
+    }
     let evidence = json!([{"kind":"lockfile","source":path}]);
     let mut lockfile = Lockfile {
         path: path.to_owned(),

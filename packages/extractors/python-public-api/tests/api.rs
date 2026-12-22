@@ -5,7 +5,7 @@ use projections_extractor_python_api::constants::PYPROJECT;
 use projections_extractor_python_public_api::{ID, collect, programs, relevance, requires_trust};
 use projections_extractor_sdk::Context;
 use projections_extractor_sdk::testing::{self, golden};
-use projections_extractor_sdk::{normalize_extraction, repository_files, spawn_bounded};
+use projections_extractor_sdk::{Failed, Summaries, normalize_extraction, repository_files, spawn_bounded};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -250,6 +250,14 @@ fn a_module_python_cannot_parse_fails_naming_its_line() {
     fs::write(root.join("broken.py"), "def ok():\n    pass\n\ndef broken(:\n").unwrap();
     let error = extract(&root, json!({})).unwrap_err();
     assert!(format!("{error:#}").contains("broken.py:4"), "{error:#}");
+    // Its summary is the built-in's own words; Python's message is the first error, at the line.
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "A module doesn't parse as Python: fix its syntax, or set inputs.python to the Python the project targets"
+    );
+    let first = failed.first.unwrap();
+    assert_eq!((first.path.as_deref(), first.line), (Some("broken.py"), Some(4)));
     fs::remove_dir_all(&root).unwrap();
 }
 

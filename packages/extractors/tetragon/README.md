@@ -50,7 +50,9 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 - `agent`, `kernels` and `workloads` add the deployment facts: the Tetragon
   agent from its Helm values, the kernel profiles of the nodes, and the
   workloads (of the `WorkloadKind`s given; `workload_kinds()` is Kubernetes'
-  own) that each policy covers.
+  own) that each policy covers. Each checks its paths, globs and namespace as
+  their inputs are (`inputs.agentValuesPath`, `inputs.kernelProfilesPath`,
+  `inputs.namespace` and `inputs.workloadPaths`) before it reads anything.
 - `selector`, `matches`, `selector_terms` and `selector_json` read, test and
   describe Kubernetes label selectors as `Requirement`s; `syscall`,
   `function_category`, `function_stability` and `tracepoint_category` classify

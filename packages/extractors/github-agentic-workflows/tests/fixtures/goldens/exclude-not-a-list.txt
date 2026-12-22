@@ -1,1 +1,1 @@
-inputs.exclude must be an array
+inputs.exclude isn't a list of globs: set it to the globs of the workflow files to leave out. First: inputs.exclude must be an array

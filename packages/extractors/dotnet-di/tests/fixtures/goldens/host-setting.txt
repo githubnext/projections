@@ -1,1 +1,1 @@
-inputs.appConfiguration.Environment is a host setting, not the application's configuration; use inputs.environment for the environment
+inputs.appConfiguration sets a host setting, not the application's configuration: leave it out, and set the environment with inputs.environment. First: inputs.appConfiguration.Environment is a host setting, not the application's configuration; use inputs.environment for the environment

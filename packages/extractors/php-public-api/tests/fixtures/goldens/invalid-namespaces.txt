@@ -1,1 +1,1 @@
-inputs.namespaces must be an array
+inputs.namespaces doesn't name PHP namespaces: set it to the namespaces to show, such as Acme\Ledger. First: inputs.namespaces must be an array

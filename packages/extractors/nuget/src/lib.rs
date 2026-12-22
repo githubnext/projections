@@ -29,6 +29,7 @@
 
 mod assets;
 mod constants;
+mod failure;
 mod graph;
 mod options;
 mod paths;
@@ -89,7 +90,8 @@ impl<'c> Dependencies<'c> {
         self.restored = matches!(assets, Assets::Restore { .. });
         match assets {
             Assets::Restore { projects, dotnet } => {
-                let Restored { projects, skipped } = restore(self.cx, projects.as_deref(), dotnet)?;
+                let Restored { projects, skipped } =
+                    restore(self.cx, projects.as_deref(), dotnet).map_err(projections_extractor_dotnet_support::reported)?;
                 (self.projects, self.skipped) = (projects, skipped);
             }
             Assets::Import(paths) => self.projects = import(self.cx, paths)?,
@@ -147,5 +149,5 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

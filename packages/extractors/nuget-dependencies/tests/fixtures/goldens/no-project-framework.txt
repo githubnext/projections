@@ -1,1 +1,1 @@
-NuGet target net9.0 has no project framework
+A NuGet assets file isn't one this extractor reads: restore the project again to write it. First: Web/obj/unframed.assets.json: NuGet target net9.0 has no project framework

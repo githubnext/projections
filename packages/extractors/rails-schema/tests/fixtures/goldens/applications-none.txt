@@ -1,1 +1,1 @@
-inputs.schemas must name at least one schema file
+inputs.schemas doesn't name schema files: name each schema to read, such as db/schema.rb, or leave it out to find the application's. First: inputs.schemas must name at least one schema file

@@ -1,1 +1,1 @@
-inputs.paths must name at least one directory or file
+inputs.paths names nothing: name at least one directory or file, or leave it out to read every Go source. First: inputs.paths must name at least one directory or file

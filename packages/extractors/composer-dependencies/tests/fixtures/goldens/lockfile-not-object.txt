@@ -1,1 +1,1 @@
-Cannot read composer.lock: composer.lock is not a JSON object
+The lockfile isn't one Composer writes: fix it, or run composer update to rewrite it. First: composer.lock: not a JSON object

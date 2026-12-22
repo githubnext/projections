@@ -1,7 +1,7 @@
 //! The factories work as their inputs do: a stage made by hand reads what the definition's inputs would have it read.
 
 use projections_extractor_laravel_routing::{Macros, Options, Pipeline, applications, defaults, entities_stage, extract, options, read};
-use projections_extractor_sdk::{repository_files, testing};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
@@ -50,6 +50,16 @@ fn the_applications_stage_rejects_what_inputs_application_rejects() {
     let failure = run(directory.path(), by_hand(Some(""))).unwrap_err();
     let input = options(&json!({"inputs": {"application": ""}})).unwrap_err();
     assert_eq!(format!("{failure:#}"), format!("{input:#}"));
+    // It fails in the built-in's own words, the input's problem its first error.
+    let failed = Failed::summarized(&failure, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "inputs.application isn't a directory: set it to the Laravel application's directory, relative to the repository's root"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("inputs.application must be a nonempty string without NULs"))
+    );
 }
 
 #[test]

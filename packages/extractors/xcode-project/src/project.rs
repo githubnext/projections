@@ -3,6 +3,7 @@
 
 use crate::plist;
 use anyhow::{Context as _, Result, bail};
+use projections_extractor_swift_support::failure::failing;
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
@@ -27,20 +28,20 @@ pub struct Project {
 impl Project {
     /// The project at `path` (its `.xcodeproj` directory), whose `project.pbxproj` is `text`.
     pub fn read(path: &str, text: &str) -> Result<Self> {
-        let document = plist::parse(text).with_context(|| format!("{path}/project.pbxproj isn't a property list"))?;
-        let Value::Object(objects) = document["objects"].clone() else {
-            bail!("{path}/project.pbxproj has no objects");
-        };
-        let root = document["rootObject"]
-            .as_str()
-            .context("project.pbxproj has no rootObject")?
-            .to_owned();
+        let file = format!("{path}/project.pbxproj");
+        let (objects, root, object_version) = Self::objects(text).map_err(|error| {
+            failing(
+                "A project.pbxproj isn't an Xcode project file: fix it, or open the project in Xcode to rewrite it",
+                Some(&file),
+                error,
+            )
+        })?;
         let dir = crate::parent_dir(path);
         let mut project = Project {
             path: path.to_owned(),
             source_root: dir.clone(),
             dir,
-            object_version: document["objectVersion"].as_str().unwrap_or_default().to_owned(),
+            object_version,
             objects,
             root,
             paths: BTreeMap::new(),
@@ -55,6 +56,21 @@ impl Project {
             project.resolve(&main, Some(&root), 0);
         }
         Ok(project)
+    }
+
+    /// The objects of the project file `text`, the ID of its project object (`rootObject`) and its `objectVersion`.
+    fn objects(text: &str) -> Result<(Map<String, Value>, String, String)> {
+        let mut document = plist::parse(text).context("Not a property list")?;
+        // Not indexed mutably: a property list whose root isn't a dictionary has no objects, which isn't a panic.
+        let Some(Value::Object(objects)) = document.get_mut("objects").map(Value::take) else {
+            bail!("No objects");
+        };
+        let root = document["rootObject"].as_str().context("No rootObject")?.to_owned();
+        if !objects.get(&root).is_some_and(Value::is_object) {
+            bail!("rootObject names no object");
+        }
+        let object_version = document["objectVersion"].as_str().unwrap_or_default().to_owned();
+        Ok((objects, root, object_version))
     }
 
     /// The object `id` names.

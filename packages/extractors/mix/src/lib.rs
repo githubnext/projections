@@ -42,6 +42,7 @@ mod options;
 mod pipeline;
 mod read;
 mod term;
+mod unreadable;
 
 pub use entities::local;
 pub use graph::{Graph, graph};
@@ -50,8 +51,8 @@ pub use pipeline::{Databases, Pipeline, STAGE_GRAPH, STAGE_LOCKFILE, STAGE_PROJE
 pub use read::{Dependency, Locked, Manifest, dependency, lockfile as parse_lockfile, manifest as parse_manifest};
 pub use term::Term;
 
-use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, extraction, key};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, extraction, fail, key};
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
@@ -153,7 +154,11 @@ impl<'c> Database<'c> {
         self.present = true;
         let read_manifest = |path: &str| -> Result<Option<Manifest>> {
             Ok(if files.contains(path) {
-                Some(read::manifest(&cx.read_source(path)?))
+                Some(read::manifest(&source(
+                    cx,
+                    path,
+                    "A mix.exs can't be read: save it as UTF-8, at most 32 MiB",
+                )?))
             } else {
                 None
             })
@@ -209,7 +214,18 @@ impl<'c> Database<'c> {
         }
         let path = &self.lock_path;
         if self.cx.input_exists(path)? {
-            self.lockfile = Some(read::lockfile(&self.cx.read_source(path)?).with_context(|| format!("Cannot read {path}"))?);
+            let summary = "The lockfile can't be read: save it as UTF-8, at most 32 MiB, or run mix deps.get to rewrite it";
+            let lockfile = read::lockfile(&source(self.cx, path, summary)?).map_err(|error| {
+                let first = match error.downcast_ref::<term::Unreadable>() {
+                    Some(unreadable) => Diagnostic::new(&unreadable.problem).at(path, Some(unreadable.line as u64)),
+                    None => Diagnostic::new(format!("{error:#}")).at(path, None),
+                };
+                fail(
+                    "The lockfile isn't one Mix writes: fix it, or run mix deps.get to rewrite it",
+                    Some(first),
+                )
+            })?;
+            self.lockfile = Some(lockfile);
         }
         Ok(())
     }
@@ -239,6 +255,12 @@ impl<'c> Database<'c> {
     }
 }
 
+/// The source at `path`, failing with `summary` when it can't be read as one.
+fn source(cx: &Context, path: &str, summary: &str) -> Result<String> {
+    cx.read_source(path)
+        .map_err(|error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None))))
+}
+
 /// The object `value` is, or an empty one.
 pub(crate) fn object(value: Value) -> Map<String, Value> {
     match value {
@@ -265,5 +287,5 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

@@ -1,1 +1,1 @@
-inputs.root must be a directory relative to the project: Path must stay within the repository: ../v2
+inputs.root isn't a directory in the repository: set it to the package's directory, relative to the repository's root. First: inputs.root must be a directory relative to the project: Path must stay within the repository: ../v2

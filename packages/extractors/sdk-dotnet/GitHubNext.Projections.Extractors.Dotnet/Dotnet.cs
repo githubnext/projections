@@ -55,11 +55,39 @@ internal sealed class Dotnet
     /// </summary>
     internal static string ExecutableOf(Request request)
     {
-        var configured = DotnetValues.Input(request, "dotnet", "dotnet");
-        return configured.AsSpan().IndexOfAny('/', '\\') >= 0 && !Path.IsPathFullyQualified(configured)
-            ? RepositoryPaths.Resolve(request.Root, configured)
-            : configured;
+        try
+        {
+            var configured = DotnetValues.Input(request, "dotnet", "dotnet");
+            return configured.AsSpan().IndexOfAny('/', '\\') >= 0 && !Path.IsPathFullyQualified(configured)
+                ? RepositoryPaths.Resolve(request.Root, configured)
+                : configured;
+        }
+        catch (ExtractorFailedException error)
+        {
+            throw Extractor.Extractor.Fail(DotnetInput, error.First?.Message ?? error.Message);
+        }
+        catch (IOException error)
+        {
+            throw Extractor.Extractor.Fail(DotnetInput, error.Message);
+        }
     }
+
+    /// <summary>The summary of an <c>inputs.dotnet</c> that isn't a <c>dotnet</c> to run.</summary>
+    internal const string DotnetInput = "inputs.dotnet isn't a dotnet to run: set it to its executable, or leave it out to use dotnet on PATH";
+
+    /// <summary>The summary of a <c>dotnet</c> that can't be run.</summary>
+    internal const string DotnetMissing = "The repository's .NET SDK (8.0 or newer) can't be run: install it where extraction runs, or set inputs.dotnet to its executable";
+
+    /// <summary>The summary of a <c>dotnet</c> without the SDK the repository selects.</summary>
+    internal const string SdkMissing = "The .NET SDK the repository selects isn't installed: install it where extraction runs, or set inputs.dotnet to a dotnet that has it";
+
+    /// <summary>
+    /// <paramref name="error" />, reported as the requirement of .NET extraction's it says this machine doesn't meet
+    /// (<see cref="Chains.Requirement" />), when it says one: the requirement's summary, with the error's message as its
+    /// first error's.
+    /// </summary>
+    internal static Exception Reported(Exception error) =>
+        Chains.Requirement(error) is { } summary ? Extractor.Extractor.Fail(summary, error.Message) : error;
 
     /// <summary>
     /// The configured <c>dotnet</c> with a private CLI home under <paramref name="scratch" /> (unless the definition
@@ -236,7 +264,10 @@ internal sealed class Dotnet
             requested is { Length: > 0 } version
                 ? $"A compatible .NET SDK was not found: the repository's global.json requests SDK {version}. Install it where extraction runs (for example with actions/setup-dotnet and global-json-file), or set inputs.dotnet to a dotnet that has it"
                 : "A compatible .NET SDK was not found. Install the repository's .NET SDK where extraction runs (for example with actions/setup-dotnet), or set inputs.dotnet to a dotnet that has it",
-            error);
+            error)
+        {
+            Summary = SdkMissing,
+        };
     }
 
     /// <summary>Replaces a failure to start <c>dotnet</c> with the explicit runtime requirement.</summary>
@@ -245,6 +276,9 @@ internal sealed class Dotnet
             ? new ContextException(
                 $".NET extraction requires the repository's .NET SDK (8.0 or newer); `{executable}` could not be run. Install it in CI (for example with actions/setup-dotnet) or set inputs.dotnet to its executable",
                 error)
+            {
+                Summary = DotnetMissing,
+            }
             : error;
 
     /// <summary>

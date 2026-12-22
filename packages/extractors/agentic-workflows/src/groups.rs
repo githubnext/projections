@@ -23,6 +23,11 @@ impl Groups {
     /// The groups `input` (`inputs.groups`) declares: `"prefix"`, or an object of group name to a glob or a list of
     /// globs, each a nonempty string without NULs; none without it.
     pub fn read(input: Option<&Value>) -> Result<Self> {
+        Self::declared(input).map_err(|error| crate::options::invalid_groups(&error))
+    }
+
+    /// [`Groups::read`], failing with the error itself.
+    fn declared(input: Option<&Value>) -> Result<Self> {
         match input.filter(|input| !input.is_null()) {
             None => Ok(Groups::None),
             Some(Value::String(mode)) if mode == "prefix" => Ok(Groups::Prefix),

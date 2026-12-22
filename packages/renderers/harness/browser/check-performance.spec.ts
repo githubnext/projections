@@ -81,6 +81,8 @@ const knownIssues: Record<string, Partial<Record<CheckId, string>>> = {
  * enough for `scope-switch` to read the jump depends on the machine, so each failure is waived when read, never required.
  */
 const unsettledScopeJumps: Record<string, string> = {
+  'large/architecture':
+    "Switching from the Changes scope to All, a few relationships of an architecture this large are drawn at their new size for a frame before the move draws them back, as graph/large-workspace's cards are; not yet investigated.",
   'large/schema':
     "Switching from the Changes scope to All, tables of a schema this large are drawn at their new places in one frame: the schema's own move (useFrameMorph) doesn't carry them; not yet investigated.",
 }

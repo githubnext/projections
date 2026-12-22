@@ -2,12 +2,20 @@
 //! made with: the only module that reads `inputs`, so no stage reads them while it runs. The checks here are the ones the
 //! stage and the helpers that take these values make too, so a value given by hand is checked as its input is.
 
-use anyhow::{Result, ensure};
+use crate::failure::failing;
+use anyhow::{Result, anyhow};
+use projections_extractor_dotnet_support::invalid_dotnet;
 use projections_extractor_sdk::{Context, input, strings, text};
 use serde_json::{Value, json};
 
 /// The `dotnet` a definition without `inputs.dotnet` restores with.
 pub const DEFAULT_DOTNET: &str = "dotnet";
+
+/// The summary of an `inputs.assetsPaths` that doesn't name assets files.
+pub(crate) const ASSETS_PATHS: &str = "inputs.assetsPaths isn't a list of assets files: set it to the project.assets.json files to read";
+
+/// The summary of an `inputs.projects` that doesn't name project files.
+pub(crate) const PROJECTS: &str = "inputs.projects isn't a list of project files: set it to the .NET projects to restore";
 
 /// How the assets are read: the assets files a definition names, or each project restored.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,17 +65,23 @@ pub(crate) fn require_trust(cx: &Context) -> Result<()> {
 pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     if let Some(declared) = inputs.get("assetsPaths") {
-        let paths = strings(declared, "inputs.assetsPaths")?;
+        let paths = strings(declared, "inputs.assetsPaths").map_err(|error| failing(ASSETS_PATHS, None, error))?;
         check_assets_paths(&paths)?;
         return Ok(Options {
             assets: Assets::Import(paths),
         });
     }
-    let projects = inputs.get("projects").map(|value| strings(value, "inputs.projects")).transpose()?;
+    let projects = inputs
+        .get("projects")
+        .map(|value| strings(value, "inputs.projects"))
+        .transpose()
+        .map_err(|error| failing(PROJECTS, None, error))?;
     if let Some(projects) = &projects {
         check_projects(projects)?;
     }
-    let dotnet = input(definition, "dotnet", Some(DEFAULT_DOTNET))?.to_owned();
+    let dotnet = input(definition, "dotnet", Some(DEFAULT_DOTNET))
+        .map_err(invalid_dotnet)?
+        .to_owned();
     Ok(Options {
         assets: Assets::Restore { projects, dotnet },
     })
@@ -76,23 +90,35 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// That `paths` are what `inputs.assetsPaths` must be: at least one assets file, each a nonempty string without NULs.
 pub(crate) fn check_assets_paths(paths: &[String]) -> Result<()> {
     for path in paths {
-        text(&json!(path), "inputs.assetsPaths")?;
+        text(&json!(path), "inputs.assetsPaths").map_err(|error| failing(ASSETS_PATHS, None, error))?;
     }
-    ensure!(!paths.is_empty(), "inputs.assetsPaths must name at least one assets file");
+    if paths.is_empty() {
+        return Err(failing(
+            ASSETS_PATHS,
+            None,
+            anyhow!("inputs.assetsPaths must name at least one assets file"),
+        ));
+    }
     Ok(())
 }
 
 /// That `projects` are what `inputs.projects` must be: at least one project file, each a nonempty string without NULs.
 pub(crate) fn check_projects(projects: &[String]) -> Result<()> {
     for project in projects {
-        text(&json!(project), "inputs.projects")?;
+        text(&json!(project), "inputs.projects").map_err(|error| failing(PROJECTS, None, error))?;
     }
-    ensure!(!projects.is_empty(), "inputs.projects must name at least one project file");
+    if projects.is_empty() {
+        return Err(failing(
+            PROJECTS,
+            None,
+            anyhow!("inputs.projects must name at least one project file"),
+        ));
+    }
     Ok(())
 }
 
 /// That `dotnet` is what `inputs.dotnet` must be: a nonempty string without NULs.
 pub(crate) fn check_dotnet(dotnet: &str) -> Result<()> {
-    text(&json!(dotnet), "inputs.dotnet")?;
+    text(&json!(dotnet), "inputs.dotnet").map_err(invalid_dotnet)?;
     Ok(())
 }

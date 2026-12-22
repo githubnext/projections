@@ -1,1 +1,1 @@
-`inputs.allFeatures` must be a boolean
+inputs.allFeatures isn't true or false: set it to a boolean. First: `inputs.allFeatures` must be a boolean

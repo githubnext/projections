@@ -1,1 +1,1 @@
-inputs.exclude must be an array
+inputs.exclude isn't a list of globs: set it to globs of the composer.json files to leave out, relative to inputs.root. First: inputs.exclude must be an array

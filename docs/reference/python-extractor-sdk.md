@@ -116,6 +116,22 @@ When the extractor checked its subject (`request.subject_exists()`,
 `missingInputs`, and `presence` is filled in unless given: `absent` when
 none exists, which fails if there are items, else `present`.
 
+### `ExtractorInputError`
+
+```python
+class ExtractorInputError(OSError)
+```
+
+A path of the examined revision that an extractor may not read, saying why: it leaves the repository, traverses a
+symlink, has a parent that isn't a directory, can't be accessed, or isn't one of the revision's files. `path` is the
+path the extractor gave.
+
+| Member | Signature | Description |
+|---|---|---|
+| `__init__` | `def __init__(self, message: str, path: str) -> None` |  |
+| `__str__` | `def __str__(self) -> str` |  |
+| `path` | `path: str` | The path the extractor gave. |
+
 ### `fail`
 
 ```python
@@ -188,6 +204,14 @@ MAX_BASIS_PARTS = 16
 ```
 
 The most named parts one generated value's basis may have.
+
+### `MAX_READ_BYTES`
+
+```python
+MAX_READ_BYTES = 32 * 1024 * 1024
+```
+
+The most `Request.read_bytes` reads unless told otherwise: 32 MiB, as the Rust and C# SDKs read.
 
 ### `MAX_WARNINGS`
 
@@ -275,9 +299,13 @@ The extractor request: the protocol's JSON object, as a dict, with accessors.
 | `inputs` | `inputs` | The definition's `inputs`, or `{}`. |
 | `max_tool_output` | `max_tool_output` | The most a tool may write to stdout: what the extractor itself may write, the definition's `execution.maxOutputBytes` (`DEFAULT_STDOUT` unless it says otherwise, never more than `MAX_STDOUT`). |
 | `project` | `project` | The definition's project, relative to the repository's root and `/`-separated; `""` for the root. |
+| `read_bytes` | `def read_bytes(self, relative, max_bytes=MAX_READ_BYTES)` | The bytes of `relative`, a file of the revision (a path in the project), at most `max_bytes`. It is never read through a symlink, and only when it is one of the revision's own files: within the declared scope, and among its files (a file Git ignores in a checkout isn't one). A path refused raises `ExtractorInputError`, saying why; a file that can't be read, or holds more than `max_bytes`, raises `OSError`. |
+| `read_text` | `def read_text(self, relative)` | `relative`, a UTF-8 file of the revision (a path in the project, at most `MAX_READ_BYTES`), read as `read_bytes()` reads it. A leading byte order mark is kept; a file that isn't UTF-8 raises `OSError`. |
 | `repository` | `repository` | `repository`: where the examined revision is and what it is. |
+| `repository_path` | `def repository_path(self, relative)` | `relative`, a path in the project, as a repository-relative `/`-separated path: `..` may leave the project, but never the repository, which raises `ExtractorInputError`. |
 | `repository_root` | `repository_root` | The examined revision's root directory (`repository.root`). |
 | `require_trust` | `def require_trust(self)` | Fails unless the run is trusted (`--trust`): call it immediately before running ecosystem tools or repository code. `run()` calls it unless told the tool runs no repository code. |
+| `resolve_path` | `def resolve_path(self, relative, *, allow_missing=False)` | Where `relative`, a path in the project, is on disk: in the revision's directory, reached through directories alone, never a symlink, and existing unless `allow_missing`; else `ExtractorInputError` says why. Use it for a directory to run a tool in; read files with `read_bytes()` or `read_text()`. |
 | `root` | `root` | The project's directory in the examined revision: read its files here, and give evidence relative to it. |
 | `run` | `def run(self, tool, arguments=(), *, purpose=None, cwd=None, stdin=None, environment=None, max_stdout=None, require_trust=True)` | Runs `tool` (a path, or a name found on `PATH`) with `arguments`, each passed as it is, never through a shell, and waits for it; returns a `ToolOutput`. |
 | `subject_exists` | `def subject_exists(self, path)` | Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `files()` or a folder holding some. |

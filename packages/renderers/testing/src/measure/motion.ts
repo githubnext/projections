@@ -2,6 +2,7 @@
 // `motionStart` and `motionRead`): what the `scope-switch` check reads a view change from.
 import type {MotionFrame} from '../types.js'
 import {motionBand, motionFadingOpacity, motionStillFrames} from '../constants.js'
+import {ownViewChangeAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import {effectiveOpacity, type OpacityCache} from './opacity.js'
 import {shownRoutes} from './routes.js'
 
@@ -25,12 +26,14 @@ function drawnAs(element: Element, id: string): string {
 /**
  * Every item drawn and visible (`data-entity-id`, each of its named drawings apart, see `drawnAs`, and the second of a
  * repeated one keyed `id#1`, and so on) within
- * `motionBand` viewports of the view, by its box on screen, CSS px: `[x, y, width, height]`; and the keys of those drawn
- * part-transparent, fading in or out (`motionFadingOpacity`).
+ * `motionBand` viewports of the view, by its box on screen, CSS px: `[x, y, width, height]`; the keys of those drawn
+ * part-transparent, fading in or out (`motionFadingOpacity`); the keys of those inside a picture that moves itself
+ * (`ownViewChangeAttribute`); and the labels drawn and visible (`drawnLabels`).
  */
-function drawnItems(): Pick<MotionFrame, 'items' | 'fading'> {
+function drawnItems(): Pick<MotionFrame, 'items' | 'fading' | 'own' | 'labels' | 'fadingLabels'> {
   const items: Record<string, [number, number, number, number]> = {}
   const fading: string[] = []
+  const own: string[] = []
   const seen = new Map<string, number>()
   const cache: OpacityCache = new Map()
   const [top, bottom] = [-innerHeight * motionBand, innerHeight * (1 + motionBand)]
@@ -46,8 +49,28 @@ function drawnItems(): Pick<MotionFrame, 'items' | 'fading'> {
     const key = repeat ? `${id}#${repeat}` : id
     items[key] = [x, y, width, height]
     if (effectiveOpacity(element, cache) < motionFadingOpacity) fading.push(key)
+    if (element.closest(`[${ownViewChangeAttribute}]`)) own.push(key)
   }
-  return fading.length ? {items, fading} : {items}
+  const labels = drawnLabels(cache)
+  return {items, ...(fading.length ? {fading} : {}), ...(own.length ? {own} : {}), ...labels}
+}
+
+/**
+ * The labels drawn and visible (`data-projections-label`), each by its key, as its box on screen, CSS px, wherever it is
+ * (a label carried out of the view and back is drawn throughout, not hidden and shown again); and the keys of those drawn
+ * part-transparent (`motionFadingOpacity`), fading out or in with their relationships.
+ */
+function drawnLabels(cache: OpacityCache): Pick<MotionFrame, 'labels' | 'fadingLabels'> {
+  const labels: Record<string, [number, number, number, number]> = {}
+  const fading: string[] = []
+  for (const element of document.querySelectorAll('[data-projections-label]')) {
+    const {x, y, width, height} = element.getBoundingClientRect()
+    if ((!width && !height) || !element.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue
+    const key = element.getAttribute('data-projections-label') ?? ''
+    labels[key] = [x, y, width, height]
+    if (effectiveOpacity(element, cache) < motionFadingOpacity) fading.push(key)
+  }
+  return {...(Object.keys(labels).length ? {labels} : {}), ...(fading.length ? {fadingLabels: fading} : {})}
 }
 
 /** Each routed link drawn now, by its key, as its path data (see `shownRoutes`). */

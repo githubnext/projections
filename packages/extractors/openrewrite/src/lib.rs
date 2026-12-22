@@ -35,6 +35,7 @@
 //! ```
 
 mod csv;
+mod failure;
 mod graph;
 mod options;
 mod pipeline;
@@ -55,8 +56,9 @@ pub use tables::{Read, Table, identify, read};
 
 pub(crate) use projections_extractor_sdk::basename;
 
-use anyhow::{Result, bail};
-use projections_extractor_sdk::{Context, extraction};
+use anyhow::{Result, anyhow};
+use failure::failing;
+use projections_extractor_sdk::{Context, Diagnostic, extraction, fail};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::ExitCode;
@@ -96,27 +98,33 @@ pub fn table_paths(cx: &Context, declared: Option<&[String]>, drawing: &Drawing)
             // Each recipe run adds a timestamped directory, and they pile up
             // until the build directory is cleaned: the newest is the latest run's.
             let Some(newest) = runs::newest_run(&directories) else {
-                bail!(
-                    "OpenRewrite data tables are in more than one directory ({}), and they aren't timestamped runs in the same directory: set inputs.tables to the one to read",
-                    directories
-                        .iter()
-                        .map(|dir| if dir.is_empty() { "." } else { dir })
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                );
+                return Err(fail(
+                    "OpenRewrite data tables are in more than one directory, and they aren't timestamped runs in the same directory: set inputs.tables to the one to read",
+                    Some(Diagnostic::new(format!(
+                        "OpenRewrite data tables are in more than one directory ({})",
+                        directories
+                            .iter()
+                            .map(|dir| if dir.is_empty() { "." } else { dir })
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ))),
+                ));
             };
             runs::one_run_per_build(cx, &found, newest, drawing)?;
             found.retain(|file| runs::parent(file) == newest);
         }
         if found.is_empty() {
-            bail!(
-                "No OpenRewrite data tables were found. Declare where your build writes them in execution.buildOutputs (such as target/rewrite/datatables/**/*.csv), or commit the CSV files your OpenRewrite run exported ({}) and set inputs.tables to their directory",
-                Table::ALL
-                    .iter()
-                    .map(|table| format!("{}.csv", table.name()))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            );
+            return Err(fail(
+                "No OpenRewrite data tables were found: declare where the build writes them in execution.buildOutputs, or commit them and set inputs.tables to their directory",
+                Some(Diagnostic::new(format!(
+                    "No OpenRewrite data tables were found. Declare where your build writes them in execution.buildOutputs (such as target/rewrite/datatables/**/*.csv), or commit the CSV files your OpenRewrite run exported ({}) and set inputs.tables to their directory",
+                    Table::ALL
+                        .iter()
+                        .map(|table| format!("{}.csv", table.name()))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ))),
+            ));
         }
         return Ok(Some(found.into_iter().cloned().collect()));
     };
@@ -224,22 +232,33 @@ impl<'c> Database<'c> {
             return Ok(());
         };
         for path in &paths {
-            match read(path, &cx.read_source(path)?)? {
+            let text = cx.read_source(path).map_err(|error| {
+                failing(
+                    "A data table can't be read: save it as UTF-8, at most 32 MiB, or leave it out of inputs.tables",
+                    Some(path),
+                    error,
+                )
+            })?;
+            match read(path, &text)? {
                 Some(table) => self.tables.push(table),
                 None => self.ignored.push(path.clone()),
             }
         }
         self.beside = beside(cx, &paths, &self.tables)?;
         if self.tables.is_empty() {
-            bail!(
-                "None of {} is an OpenRewrite data table this extractor reads. It reads {}, identified by the `# @name` line OpenRewrite writes above the header, else by the file name",
-                if paths.is_empty() {
-                    "the declared paths' files".to_owned()
-                } else {
-                    paths.join(", ")
-                },
-                Table::ALL.iter().map(|table| table.name()).collect::<Vec<_>>().join(", ")
-            );
+            return Err(failing(
+                "None of the files is an OpenRewrite data table this extractor reads: set inputs.tables to the tables it reads, as OpenRewrite exports them",
+                None,
+                anyhow!(
+                    "None of {} is an OpenRewrite data table this extractor reads. It reads {}, identified by the `# @name` line OpenRewrite writes above the header, else by the file name",
+                    if paths.is_empty() {
+                        "the declared paths' files".to_owned()
+                    } else {
+                        paths.join(", ")
+                    },
+                    Table::ALL.iter().map(|table| table.name()).collect::<Vec<_>>().join(", ")
+                ),
+            ));
         }
         Ok(())
     }
@@ -328,5 +347,5 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

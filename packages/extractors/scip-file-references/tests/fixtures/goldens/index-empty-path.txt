@@ -1,1 +1,1 @@
-SCIP document has an empty path
+The SCIP index has a document without a path: generate it again with the project's SCIP indexer. First: index.scip: SCIP document has an empty path

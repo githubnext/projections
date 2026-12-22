@@ -1,1 +1,1 @@
-inputs.globalPrefix must be a string
+inputs.globalPrefix isn't a string: set it to the prefix every route has, or leave it out to read it from the code. First: inputs.globalPrefix must be a string

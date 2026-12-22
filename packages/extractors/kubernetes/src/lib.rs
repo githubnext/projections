@@ -33,6 +33,7 @@
 
 mod cluster;
 mod documents;
+mod failure;
 mod object;
 mod options;
 mod pipeline;
@@ -75,8 +76,12 @@ pub const LIMITATIONS: [&str; 4] = [
 ];
 
 /// The `architecture/v0` extraction `pipeline` make of `manifests`, whose objects that name no namespace are in
-/// `namespace` when it is given, and what was skipped reading them.
+/// `namespace` when it is given, and what was skipped reading them. The namespace is checked as `inputs.namespace` is
+/// before anything else, as the definition's inputs are read before the composition is checked.
 pub fn extract(manifests: &[Manifest], namespace: Option<&str>, pipeline: Pipeline) -> Result<(Value, Vec<String>)> {
+    if let Some(namespace) = namespace {
+        options::check_namespace(namespace)?;
+    }
     pipeline.check()?;
     let (objects, skipped) = documents::read(manifests, namespace)?;
     let mut cluster = Cluster::new(objects);
@@ -120,7 +125,14 @@ fn manifests(cx: &Context, options: &Options) -> Result<(Vec<Manifest>, Vec<Stri
         if !cx.subject_exists(path)? {
             return Ok((vec![], vec![]));
         }
-        return Ok((vec![Manifest::rendered(path, cx.read_source(path)?)], vec![]));
+        let source = cx.read_source(path).map_err(|error| {
+            failure::failing(
+                "The rendered manifests can't be read: check that inputs.renderedManifestsPath names a text file",
+                Some(path),
+                error,
+            )
+        })?;
+        return Ok((vec![Manifest::rendered(path, source)], vec![]));
     }
     let files = cx.files()?;
     let mut read: Vec<Manifest> = chart(cx, options, files)?.into_iter().collect();
@@ -133,14 +145,14 @@ fn manifests(cx: &Context, options: &Options) -> Result<(Vec<Manifest>, Vec<Stri
             for pattern in patterns {
                 cx.subject_matches(pattern, files)?;
             }
-            compiled(patterns)?
+            compiled(patterns).map_err(|error| options::invalid_paths(&error))?
         }
         None => {
             cx.subject_matches_any(&DEFAULT_PATHS, files)?;
             compiled(&DEFAULT_PATHS)?
         }
     };
-    let exclude = compiled(&options.exclude)?;
+    let exclude = compiled(&options.exclude).map_err(|error| options::invalid_exclude(&error))?;
     let mut templates = 0;
     for file in files {
         if !include.iter().any(|glob| glob.is_match(file)) || exclude.iter().any(|glob| glob.is_match(file)) {
@@ -150,7 +162,13 @@ fn manifests(cx: &Context, options: &Options) -> Result<(Vec<Manifest>, Vec<Stri
             templates += 1;
             continue;
         }
-        let source = cx.read_source(file)?;
+        let source = cx.read_source(file).map_err(|error| {
+            failure::failing(
+                "A manifest can't be read: check that it's a text file, or leave it out with inputs.exclude",
+                Some(file),
+                error,
+            )
+        })?;
         if source.contains("apiVersion") {
             read.push(Manifest::selected(file, source));
         }
@@ -188,7 +206,7 @@ pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
 /// [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| collect(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| collect(cx, compose))
 }
 
 /// An `architecture/v0` extraction in the infrastructure vocabulary, of configuration rather than a plan.

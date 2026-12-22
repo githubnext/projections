@@ -1,1 +1,1 @@
-jobs.test.needs uses an expression, which a declared job graph cannot represent
+A job's needs uses an expression, which a declared job graph can't show: name the jobs instead. First: .github/workflows/ci.yml: jobs.test.needs uses an expression, which a declared job graph cannot represent

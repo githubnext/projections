@@ -1,1 +1,1 @@
-inputs.crdPath names no CustomResourceDefinition for TracingPolicy or TracingPolicyNamespaced
+inputs.crdPath names no CustomResourceDefinition for Tetragon's policies: set it to the files of their CRDs. First: inputs.crdPath names no CustomResourceDefinition for TracingPolicy or TracingPolicyNamespaced

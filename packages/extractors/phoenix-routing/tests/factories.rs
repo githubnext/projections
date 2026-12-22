@@ -11,7 +11,10 @@ fn the_files_stage_needs_a_router_as_inputs_router_does() {
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let by_hand = Pipeline::from(vec![files(Some(vec![])), evaluate(Dsl::phoenix()), entities_stage()]);
     let error = format!("{:#}", extract(&cx, |_| by_hand).unwrap_err());
-    assert_eq!(error, "inputs.router must name at least one router file");
+    assert_eq!(
+        error,
+        "inputs.router doesn't name router files: name each router to read, such as lib/shop_web/router.ex, or leave it out to find them. First: inputs.router must name at least one router file"
+    );
 }
 
 #[test]

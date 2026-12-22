@@ -5,8 +5,8 @@ use crate::crd::Crds;
 use crate::policy;
 use crate::sources::Source;
 use crate::terms;
-use anyhow::{Result, bail};
-use projections_extractor_sdk::{Context, parse_yaml_documents};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, fail, parse_yaml_documents};
 use serde_json::Value;
 
 /// Each YAML document's text and first line, found by its `---` separators.
@@ -97,13 +97,17 @@ pub fn read(
                 continue;
             }
             Err(error) if source.text.contains("{{") => {
-                bail!(
-                    "{:#}. {} looks like a template; render it with helm template or kustomize build in CI and set inputs.renderedManifestsPath",
-                    error,
-                    source.label
-                )
+                return Err(fail(
+                    "The file looks like a template, not manifests: render it with helm template or kustomize build in CI, and set inputs.renderedManifestsPath to the result",
+                    Some(located(source, &format!("{error:#}"))),
+                ));
             }
-            Err(error) => return Err(error),
+            Err(error) => {
+                return Err(fail(
+                    "The manifests aren't valid YAML: fix them, or render them again",
+                    Some(located(source, &format!("{error:#}"))),
+                ));
+            }
         };
         let texts = document_texts(&source.text, documents.len());
         let mut found = false;
@@ -122,7 +126,7 @@ pub fn read(
                     invalid: crds.as_ref().map(|crds| crds.violations(value)).unwrap_or_default(),
                 };
                 if !source.globbed {
-                    policy::add(model, &document, namespace).map_err(|error| error.context(format!("In {}", source.label)))?;
+                    policy::add(model, &document, namespace).map_err(|error| refused(source, line, error))?;
                     found = true;
                     continue;
                 }
@@ -171,6 +175,37 @@ fn skipped_limitation(skipped: &[String]) -> Option<String> {
         limitation.push_str(&format!("\n…and {} more.", skipped.len() - LISTED));
     }
     Some(limitation)
+}
+
+/// The file `source` is, when it is one rather than what a tool rendered (`helm template deploy/tetragon`).
+fn file(source: &Source) -> Option<&str> {
+    let rendered = ["helm template ", "kustomize build "];
+    (!rendered.iter().any(|tool| source.label.starts_with(tool))).then_some(source.label.as_str())
+}
+
+/// The first error of `source`'s YAML that doesn't parse, `message`: at the line and column it names, in its file.
+fn located(source: &Source, message: &str) -> Diagnostic {
+    let Some(path) = file(source) else {
+        return Diagnostic::new(message);
+    };
+    // The parser ends its message with where it stopped: `… at line 7 column 1`.
+    let position = message.rsplit_once(" at line ").and_then(|(_, position)| {
+        let (line, column) = position.split_once(" column ")?;
+        Some((line.parse::<u64>().ok()?, column.parse::<u64>().ok()?))
+    });
+    match position {
+        Some((line, column)) => Diagnostic::new(message).at(path, Some(line)).column(column),
+        None => Diagnostic::new(message).at(path, None),
+    }
+}
+
+/// The failure of a policy in `source` (at `line`, when known) that Tetragon wouldn't load, for `error`.
+fn refused(source: &Source, line: Option<usize>, error: anyhow::Error) -> anyhow::Error {
+    const SUMMARY: &str = "A policy isn't one Tetragon loads: fix it as the first error says";
+    match file(source) {
+        Some(path) => crate::failure::failing_at(SUMMARY, path, line.map(|line| line as u64), error),
+        None => crate::failure::failing(SUMMARY, None, error.context(format!("In {}", source.label))),
+    }
 }
 
 #[cfg(test)]

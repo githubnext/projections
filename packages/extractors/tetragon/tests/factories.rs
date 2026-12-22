@@ -3,8 +3,8 @@
 
 use projections_extractor_sdk::testing;
 use projections_extractor_tetragon::{
-    Helm, Kustomize, Options, Pipeline, Sources, agent_stage, crds, defaults, extract, kernels_stage, matching, options, policies, sources,
-    sources_stage, workload_kinds, workloads_stage,
+    Helm, Kustomize, Model, Options, Pipeline, Sources, agent, agent_stage, crds, defaults, extract, kernels, kernels_stage, matching,
+    options, policies, sources, sources_stage, workload_kinds, workloads, workloads_stage,
 };
 use serde_json::json;
 use std::fs;
@@ -148,4 +148,45 @@ fn the_workloads_stage_reads_the_workload_kinds_it_was_made_with() {
     assert_eq!(ledgers(defaults(&given)), 0);
     let made = workloads_stage(given.workload_paths.clone(), given.namespace.clone(), kinds());
     assert_eq!(ledgers(defaults(&given).replace(STAGE_WORKLOADS, made)), 1);
+}
+
+/// What the input `inputs` (beside the deployment fixture's) fails with.
+fn input_error(inputs: serde_json::Value) -> String {
+    format!("{:#}", options(&json!({"inputs": inputs})).unwrap_err())
+}
+
+#[test]
+fn agent_and_kernels_reject_the_paths_the_inputs_reject_before_they_read_anything() {
+    // An empty revision: reading a file would fail otherwise.
+    let root = tempfile::tempdir().unwrap();
+    for path in ["", " ", "a\0b"] {
+        let error = agent(&mut Model::default(), root.path(), path).unwrap_err();
+        assert_eq!(format!("{error:#}"), input_error(json!({"agentValuesPath": path})), "{path:?}");
+        let error = kernels(&mut Model::default(), root.path(), path).unwrap_err();
+        assert_eq!(format!("{error:#}"), input_error(json!({"kernelProfilesPath": path})), "{path:?}");
+    }
+}
+
+#[test]
+fn workloads_rejects_the_globs_and_namespace_the_inputs_reject_before_it_reads_anything() {
+    let root = tempfile::tempdir().unwrap();
+    let files = vec!["deploy/apps/orders.yaml".to_owned()];
+    let run = |patterns: serde_json::Value, namespace: Option<&str>| {
+        let error = workloads(&mut Model::default(), root.path(), &files, &patterns, namespace, &workload_kinds()).unwrap_err();
+        format!("{error:#}")
+    };
+    for patterns in [json!(3), json!(["deploy/apps/*.yaml", ""]), json!([" "]), json!(["a\0b"])] {
+        assert_eq!(
+            run(patterns.clone(), None),
+            input_error(json!({"workloadPaths": patterns})),
+            "{patterns}"
+        );
+    }
+    for namespace in ["", " ", "a\0b"] {
+        let expected = input_error(json!({"namespace": namespace, "workloadPaths": ["deploy/apps/*.yaml"]}));
+        assert_eq!(run(json!(["deploy/apps/*.yaml"]), Some(namespace)), expected, "{namespace:?}");
+    }
+    // The namespace is checked first, as the inputs are read.
+    let expected = input_error(json!({"namespace": "", "workloadPaths": [""]}));
+    assert_eq!(run(json!([""]), Some("")), expected);
 }

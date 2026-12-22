@@ -99,7 +99,10 @@ fn analysis_rejects_an_application_its_inputs_would_reject_before_it_runs_anythi
         input_error(json!({"properties": {"a": "two\nlines"}}))
     );
     let missing = error(application(None, BTreeMap::new(), here.join("missing")));
-    assert_eq!(missing, "inputs.project must be the application's project directory");
+    assert_eq!(
+        missing,
+        "inputs.project isn't a directory in the repository: set it to the Spring Boot application's project directory. First: inputs.project must be the application's project directory"
+    );
     // Running the application requires trust before anything is checked.
     let untrusted = testing::context(root.path(), definition(json!({})));
     let failure = format!(

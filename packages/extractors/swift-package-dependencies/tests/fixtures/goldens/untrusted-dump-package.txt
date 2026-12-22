@@ -1,1 +1,1 @@
-swift executes ecosystem tools or repository code; review it and pass --trust.
+Evaluating the manifest with swift package dump-package runs the project's code, so it needs trust: review the projection, then pass --trust. First: swift executes ecosystem tools or repository code; review it and pass --trust.

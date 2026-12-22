@@ -11,7 +11,7 @@ use crate::extract::{column_id, enum_id, table_id};
 use crate::model::{Kind as FieldKind, Model, ModelField, Schema};
 use crate::parse::{Arity, Span};
 use crate::{Database, Stage};
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use projections_extractor_conventions::constants::FIELDS;
 pub use projections_extractor_conventions::fields::Field;
 use projections_extractor_conventions::fields::{self, Kind, Source, Spec};
@@ -196,7 +196,7 @@ pub(crate) fn run(fields: &[Field], database: &mut Database) -> Result<()> {
 /// once, drawn on kinds Prisma's conventions draw on that don't already draw it, with a tag's name for a tag.
 pub fn check_fields<'f>(fields: impl IntoIterator<Item = &'f Field>) -> Result<()> {
     let environment = Environment::new();
-    fields::check(fields, &spec(&environment)).map_err(|problems| anyhow!("{problems}"))
+    fields::check(fields, &spec(&environment)).map_err(|problems| anyhow::Error::from(problems.invalid()))
 }
 
 /// What an item a convention is drawn on is in the data model.
@@ -364,7 +364,7 @@ fn apply(fields: &[&Field], database: &mut Database) -> Result<()> {
             };
             let value = value.map_err(|problems| {
                 let file = database.sources.get(item.span.file).map_or("", |(path, _)| path.as_str());
-                anyhow!("{problems} (on {} `{}`, {file}:{})", item.kind, item.label, item.span.line)
+                anyhow::Error::from(problems.failed_on(&format!("{} `{}`", item.kind, item.label), file, item.span.line))
             })?;
             if let Some(value) = value {
                 database.entities[index]["data"][&field.key] = value;

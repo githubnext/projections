@@ -2,7 +2,7 @@
 //! with: the only module that reads `inputs`, so no stage reads them while it runs. The checks here are the ones the
 //! stages make too, so a value given by hand is checked as its input is.
 
-use crate::{Backend, DEFAULT_EXCLUDE, Globs, fields, patterns};
+use crate::{Backend, DEFAULT_EXCLUDE, Globs, failure, fields, patterns};
 use anyhow::{Context as _, Result, ensure};
 use projections_extractor_sdk::{object, text};
 use serde_json::{Value, json};
@@ -76,38 +76,44 @@ impl Swappable {
 pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     let backend = match inputs.get("backend") {
-        Some(value) => Backend::parse(text(value, "inputs.backend")?)?,
+        Some(value) => text(value, "inputs.backend").and_then(Backend::parse).map_err(|error| {
+            failure::failing(
+                "inputs.backend isn't a backend this extractor knows: set it to postgresql, mysql or sqlite",
+                None,
+                error,
+            )
+        })?,
         None => Backend::Postgresql,
     };
     let user_model = match inputs.get("userModel") {
         Some(value) => {
-            let model = text(value, "inputs.userModel")?;
-            check_model(model, "inputs.userModel")?;
+            let model = text(value, "inputs.userModel").map_err(invalid_user_model)?;
+            check_model(model, "inputs.userModel").map_err(invalid_user_model)?;
             model.to_owned()
         }
         None => DEFAULT_USER_MODEL.to_owned(),
     };
     let mut settings = BTreeMap::new();
     if let Some(value) = inputs.get("swappable") {
-        for (setting, value) in object(value, "inputs.swappable")? {
+        for (setting, value) in object(value, "inputs.swappable").map_err(invalid_swappable)? {
             let label = format!("inputs.swappable.{setting}");
-            let model = text(value, &label)?;
-            check_model(model, &label)?;
+            let model = text(value, &label).map_err(invalid_swappable)?;
+            check_model(model, &label).map_err(invalid_swappable)?;
             settings.insert(setting.clone(), model.to_owned());
         }
     }
     let mut written = BTreeMap::new();
     if let Some(value) = inputs.get("fields") {
-        for (class, value) in object(value, "inputs.fields")? {
-            let django = text(value, &format!("inputs.fields.{class}"))?;
-            field_of(class, django)?;
+        for (class, value) in object(value, "inputs.fields").map_err(invalid_fields)? {
+            let django = text(value, &format!("inputs.fields.{class}")).map_err(invalid_fields)?;
+            field_of(class, django).map_err(invalid_fields)?;
             written.insert(class.clone(), django.to_owned());
         }
     }
     let listed = |name: &str| -> Result<Option<Vec<String>>> {
         let label = format!("inputs.{name}");
         let Some(value) = inputs.get(name) else { return Ok(None) };
-        let patterns = patterns(value, &label)?;
+        let patterns = patterns(value, &label).map_err(|error| invalid_globs(&label, error))?;
         globs(&patterns, &label)?;
         Ok(Some(patterns))
     };
@@ -136,9 +142,9 @@ fn check_model(model: &str, label: &str) -> Result<()> {
 
 /// That `swappable`'s models are what `inputs.userModel`'s and `inputs.swappable`'s must be.
 pub(crate) fn check_swappable(swappable: &Swappable) -> Result<()> {
-    check_model(&swappable.user_model, "inputs.userModel")?;
+    check_model(&swappable.user_model, "inputs.userModel").map_err(invalid_user_model)?;
     for (setting, model) in &swappable.settings {
-        check_model(model, &format!("inputs.swappable.{setting}"))?;
+        check_model(model, &format!("inputs.swappable.{setting}")).map_err(invalid_swappable)?;
     }
     Ok(())
 }
@@ -148,7 +154,7 @@ pub(crate) fn check_swappable(swappable: &Swappable) -> Result<()> {
 pub(crate) fn fields_of(fields: &BTreeMap<String, String>) -> Result<BTreeMap<String, &'static str>> {
     fields
         .iter()
-        .map(|(class, django)| Ok((class.clone(), field_of(class, django)?)))
+        .map(|(class, django)| Ok((class.clone(), field_of(class, django).map_err(invalid_fields)?)))
         .collect()
 }
 
@@ -161,10 +167,13 @@ fn field_of(class: &str, django: &str) -> Result<&'static str> {
 
 /// The globs `patterns` name, as the input `label`'s are read: each a nonempty string without NULs.
 pub(crate) fn globs(patterns: &[String], label: &str) -> Result<Globs> {
-    for pattern in patterns {
-        text(&json!(pattern), label)?;
-    }
-    Globs::new(patterns)
+    let checked = || {
+        for pattern in patterns {
+            text(&json!(pattern), label)?;
+        }
+        Globs::new(patterns)
+    };
+    checked().map_err(|error| invalid_globs(label, error))
 }
 
 /// The app directories `exclude` leaves out ([`Options::exclude`]), [`DEFAULT_EXCLUDE`] without it.
@@ -173,4 +182,41 @@ pub(crate) fn exclusions(exclude: Option<&[String]>) -> Result<Globs> {
         Some(patterns) => globs(patterns, "inputs.exclude"),
         None => Globs::new(&DEFAULT_EXCLUDE.map(str::to_owned)),
     }
+}
+
+/// The failure of an `inputs.userModel` that doesn't name a model, for `error`.
+fn invalid_user_model(error: anyhow::Error) -> anyhow::Error {
+    failure::failing(
+        "inputs.userModel doesn't name a model: set it to app_label.ModelName, such as accounts.User",
+        None,
+        error,
+    )
+}
+
+/// The failure of an `inputs.swappable` that doesn't map settings to models, for `error`.
+fn invalid_swappable(error: anyhow::Error) -> anyhow::Error {
+    failure::failing(
+        "inputs.swappable doesn't map settings to models: set each setting to app_label.ModelName",
+        None,
+        error,
+    )
+}
+
+/// The failure of an `inputs.fields` that doesn't map custom field classes to Django's, for `error`.
+fn invalid_fields(error: anyhow::Error) -> anyhow::Error {
+    failure::failing(
+        "inputs.fields doesn't map field classes to Django's: set each to a Django field class, such as DecimalField",
+        None,
+        error,
+    )
+}
+
+/// The failure of the input `label` (`inputs.apps` or `inputs.exclude`) that isn't a list of app directory globs, for
+/// `error`.
+fn invalid_globs(label: &str, error: anyhow::Error) -> anyhow::Error {
+    failure::failing(
+        &format!("{label} isn't a list of app directory globs: set it to a glob, or an array of them"),
+        None,
+        error,
+    )
 }

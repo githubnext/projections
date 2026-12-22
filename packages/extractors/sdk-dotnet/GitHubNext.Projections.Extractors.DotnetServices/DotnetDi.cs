@@ -199,13 +199,14 @@ public static class DotnetDi
     /// <summary>
     /// Runs the extractor as a process, with <paramref name="stages"/> (by default <see cref="Defaults()"/>):
     /// <c>return DotnetDi.Main(DotnetDi.Defaults().After(DotnetDi.StageDependencies, conventions));</c>. It reads the
-    /// collection (<see cref="ReadModel"/>), runs the stages over it and writes the extraction. Its errors' messages
-    /// are shared in its failure summaries (<see cref="Summaries.Messages"/>): a built-in's messages are its own words.
+    /// collection (<see cref="ReadModel"/>), runs the stages over it and writes the extraction. It reports its
+    /// user-facing failures with <see cref="global::GitHubNext.Projections.Extractor.Extractor.Fail"/>; any other error's
+    /// summary is the SDK's own words.
     /// </summary>
     /// <param name="stages">The stages to run; <see cref="Defaults()"/> when null.</param>
     /// <returns>The process's exit code.</returns>
     public static int Main(Pipeline<ServicesContext>? stages = null) =>
-        global::GitHubNext.Projections.Extractor.Extractor.Main(request => Extract(request, stages), keepReceivedJson: true, summaries: Summaries.Messages);
+        global::GitHubNext.Projections.Extractor.Extractor.Main(request => Extract(request, stages), keepReceivedJson: true);
 
     /// <summary>
     /// The extraction of the request's definition, as <see cref="Main"/> writes it: what <paramref name="stages"/> draw
@@ -270,26 +271,38 @@ public static class DotnetDi
     /// <exception cref="ExtractorFailedException">It isn't such an object.</exception>
     public static void CheckAppConfiguration(JsonNode? configuration)
     {
+        // The summary is the built-in's own words; the key, which the definition chose, is the first error's.
+        static ExtractorFailedException Invalid(string summary, string message) =>
+            global::GitHubNext.Projections.Extractor.Extractor.Fail(summary, message);
+
         if (configuration is not JsonObject entries)
         {
-            throw global::GitHubNext.Projections.Extractor.Extractor.Fail($"inputs.{AppConfiguration} must be an object of configuration keys and string values");
+            throw Invalid(
+                $"inputs.{AppConfiguration} isn't an object of configuration keys and string values: set it to one",
+                $"inputs.{AppConfiguration} must be an object of configuration keys and string values");
         }
 
         foreach (var (key, value) in entries)
         {
             if (string.IsNullOrWhiteSpace(key) || key.Contains('=', StringComparison.Ordinal))
             {
-                throw global::GitHubNext.Projections.Extractor.Extractor.Fail($"inputs.{AppConfiguration} has an empty key or one with `=`: {JsonSerializer.Serialize(key)}");
+                throw Invalid(
+                    $"inputs.{AppConfiguration} has a key that isn't a configuration key: fix the key the first error names",
+                    $"inputs.{AppConfiguration} has an empty key or one with `=`: {JsonSerializer.Serialize(key)}");
             }
 
             if (HostSetting(key))
             {
-                throw global::GitHubNext.Projections.Extractor.Extractor.Fail($"inputs.{AppConfiguration}.{key} is a host setting, not the application's configuration; use inputs.environment for the environment");
+                throw Invalid(
+                    $"inputs.{AppConfiguration} sets a host setting, not the application's configuration: leave it out, and set the environment with inputs.environment",
+                    $"inputs.{AppConfiguration}.{key} is a host setting, not the application's configuration; use inputs.environment for the environment");
             }
 
             if (value is not JsonValue text || text.GetValueKind() != JsonValueKind.String)
             {
-                throw global::GitHubNext.Projections.Extractor.Extractor.Fail($"inputs.{AppConfiguration}.{key} must be a string");
+                throw Invalid(
+                    $"inputs.{AppConfiguration} has a value that isn't a string: fix the entry the first error names",
+                    $"inputs.{AppConfiguration}.{key} must be a string");
             }
         }
     }

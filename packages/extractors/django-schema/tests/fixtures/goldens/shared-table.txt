@@ -1,1 +1,1 @@
-Ambiguous database identity table:shared
+Two models declare one table, column or key: give each its own name, or keep one's app out with inputs.apps. First: schemaapp.Second: Ambiguous database identity table:shared

@@ -1,1 +1,1 @@
-inputs.commands must be an array
+inputs.commands isn't a list of commands: set it to an array of them, each with an id, a label and a command. First: inputs.commands must be an array

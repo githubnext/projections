@@ -146,7 +146,7 @@
   width: calc(var(--projections-grow, 1) * var(--pk-chip-sign-width));
   /* With the body's gap after it, the sign's gap: whole when the sign is, none when it is. */
   margin-inline-end: calc(var(--projections-grow, 1) * var(--pk-chip-sign-gap) - 0.35em);
-  /* On the first line, as the chip's dot is: centred on it, on a whole pixel, however the label wraps. */
+  /* On the first line, as the chip's dot is: centered on it, on a whole pixel, however the label wraps. */
   translate: 0 round(down, calc((round(up, 1lh, 1px) - round(nearest, 1em, 2px)) / 2), 1px);
   /* Its icon fits the box as it widens (`mask-size: contain`), so it grows with it, scaled once. */
   opacity: var(--projections-grow, 1);

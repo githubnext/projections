@@ -140,7 +140,7 @@
 }
 
 /*
- * Diff marks. The removed and added icons always show; line tints and coloured line
+ * Diff marks. The removed and added icons always show; line tints and colored line
  * numbers scale with `--emphasis` (the host's highlighting), so with
  * highlighting off the diff stays readable but untinted.
  */
@@ -152,7 +152,7 @@
   color: var(--muted);
   user-select: none;
 }
-/* Its icon on the line's first line, centred on it on a whole pixel, however the line wraps. */
+/* Its icon on the line's first line, centered on it on a whole pixel, however the line wraps. */
 .td-mark > .pk-icon {
   align-self: flex-start;
   translate: 0 round(down, calc((round(up, var(--td-line-height), 1px) - round(nearest, 1em, 2px)) / 2), 1px);

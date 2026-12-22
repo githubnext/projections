@@ -39,16 +39,16 @@ export const badgeStrokeWidth = 2.75
 export const outlineIconStrokeWidth = 2.25
 /**
  * A bare icon's image in its box (icons.css's bare variant, `iconMaskStyle`): the largest odd number of whole pixels
- * that fits, so a glyph's centre, and the centre of a straight stroke through it (`bareIconValues`), is a pixel's.
+ * that fits, so a glyph's center, and the center of a straight stroke through it (`bareIconValues`), is a pixel's.
  * Its width; its height follows, the glyph square.
  */
 export const bareIconMaskSize = 'calc(round(down, 100% - 1px, 2px) + 1px) auto'
 /**
  * The width of a bare glyph's straight strokes, in CSS pixels at any size (`bareIconValues`): one pixel, whole, so that,
- * centred on a pixel, each covers whole rows or columns.
+ * centered on a pixel, each covers whole rows or columns.
  */
 export const bareStraightStrokeWidth = 1
-/** Where a bare icon's image sits in its box: centred, rounded down to whole pixels, so it lands on the pixel grid. */
+/** Where a bare icon's image sits in its box: centered, rounded down to whole pixels, so it lands on the pixel grid. */
 export const bareIconMaskPosition = 'round(down, 50%, 1px) round(down, 50%, 1px)'
 /** The radius of a badge's disc, about the centre of its 24-unit box; an outline variant's ring has its outer edge here. */
 export const badgeDiscRadius = 11
@@ -58,7 +58,7 @@ export const badgeDiscRadius = 11
 /** A change mark's box, CSS px: the summary bars draw each change's bare icon this size, the bar text's size. */
 export const changeMarkBox = 12
 /**
- * How far above the baseline a change mark's centre is, CSS px: whole pixels, and half its even box, so the icon's
+ * How far above the baseline a change mark's center is, CSS px: whole pixels, and half its even box, so the icon's
  * edges snap to pixel rows exactly as the text's baseline does, at about the bar's 12px text's mid-cap.
  */
 export const changeMarkRise = 4

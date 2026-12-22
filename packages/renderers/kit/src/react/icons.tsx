@@ -96,7 +96,7 @@ function strokesAt(href: string, size: number): string {
 
 /**
  * A bare icon's square, as icons.css sets a bare icon's image in its box: the largest odd number of whole units that
- * fits, centred and set on whole units, so its glyph's centre is a pixel's and its straight strokes (one CSS pixel wide in
+ * fits, centered and set on whole units, so its glyph's center is a pixel's and its straight strokes (one CSS pixel wide in
  * `bareIconValues`) cover whole rows and columns where a unit is a pixel.
  */
 function bareSquare(x: number, y: number, size: number) {
@@ -141,7 +141,7 @@ export function SvgIcon({
   const cut = drawn === 'filled' && frame !== ''
   // Definitions in the icon's own box units, so every icon of a name and variant shares one id and frames stay deterministic.
   const id = `pk-icon-${name}-${drawn}`
-  // A drawn icon's bare glyph, as icons.css draws one; an icon of one form keeps its box, its glyph centred in it.
+  // A drawn icon's bare glyph, as icons.css draws one; an icon of one form keeps its box, its glyph centered in it.
   const square = isVariantIconName(name) && drawn === 'bare' ? bareSquare(x, y, size) : {x, y, width: size, height: size}
   const glyph = useMemo(() => strokesAt(layer, square.width), [layer, square.width])
   // Every layer is the icon's size, an outline glyph drawn smaller in its own image (the SDK's `outlineIconValues`).

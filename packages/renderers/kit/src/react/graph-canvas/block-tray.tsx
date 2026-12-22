@@ -11,11 +11,10 @@ import type {Drawing} from './drawing.js'
 import {surfaceMark} from '../../surfaces.js'
 import {countedAttribute, countOfAttribute, kindCountText} from '../../counts.js'
 import {useKindNoun} from '../kind-nouns.js'
-import {captionBaseline} from '../../constants/react.js'
+import {captionBaseline, trayCountSpacing} from '../../constants/react.js'
 import {isDrawn} from '../../policy/emphasis.js'
 import {SvgIcon} from '../icons.js'
 import {statusIconTop, svgIcon} from '../../svg-status.js'
-import {trayCountSpacing} from '../../constants.js'
 
 const changeOrder: readonly Exclude<ChangeClassification, 'unchanged'>[] = ['added', 'removed', 'modified', 'renamed']
 

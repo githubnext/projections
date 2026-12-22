@@ -384,7 +384,7 @@ del.api-attribute-change .api-attribute-value,
 }
 .api-line-mark {
   position: absolute;
-  /* In the gutter, centred on the first line: the signature's top inset, then half of what its line has over the icon. */
+  /* In the gutter, centered on the first line: the signature's top inset, then half of what its line has over the icon. */
   top: calc(var(--projections-space-1) / 2 + (1lh - round(nearest, 1em, 2px)) / 2);
   left: var(--projections-space-2);
   color: var(--muted);

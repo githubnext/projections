@@ -4006,9 +4006,9 @@ ChangeMark({ change }: { change: "added" | "modified" | "removed" }): ReactNode
 
 `change`'s mark to set before a change count inside the count's text: its status icon (`added`, `removed` or
 `modified`), its bare glyph, not encircled, as the renderers mark what changed (`bareIconValues`), in the text's
-color, `changeMarkBox` pixels square. It takes no height in the line: its box's centre is a whole `changeMarkRise`
+color, `changeMarkBox` pixels square. It takes no height in the line: its box's center is a whole `changeMarkRise`
 pixels above the baseline, about the text's mid-cap, so the count keeps its baseline and the icon its whole pixels,
-and `changeMarkGap` separates it from the count. Hidden from assistive technology, which hears the count's words
+and its ink is 2px from the count (`changeMarkGap`). Hidden from assistive technology, which hears the count's words
 (`summaryDeltaWords`).
 
 ### `ExtractionAccepted`

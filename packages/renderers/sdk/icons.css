@@ -86,8 +86,8 @@
   --projections-icon-variant-webkit-composite: source-over;
 }
 /*
- * A bare glyph has no frame to centre on, so its image is the largest odd number of whole pixels its box holds, set on
- * whole pixels (the SDK's `bareIconMaskSize` and `bareIconMaskPosition`): the glyph's centre is a pixel's, and its
+ * A bare glyph has no frame to center on, so its image is the largest odd number of whole pixels its box holds, set on
+ * whole pixels (the SDK's `bareIconMaskSize` and `bareIconMaskPosition`): the glyph's center is a pixel's, and its
  * straight strokes, one CSS pixel wide (`bareIconValues`), cover whole rows and columns, never half of two. Longhands
  * after the shorthand above, so an engine without `round()` keeps drawing it the size of its box.
  */

@@ -78,7 +78,7 @@ keeps its filled, circled badge beside it.
 
 A change looks the same wherever it is drawn only if every renderer uses the
 icon, not each view its own way. A text glyph changes with the font, sits on the
-text's baseline rather than centred, and reads as part of the text: a bare `−`
+text's baseline rather than centered, and reads as part of the text: a bare `−`
 before `Removed` reads as "removed was removed", and a `~` before a count reads
 as "about". A signed quantity already says what changed, so an icon beside it
 only repeats it. A mark set in a run of text or a count reads as part of it: the

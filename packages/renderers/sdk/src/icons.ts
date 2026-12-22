@@ -382,7 +382,7 @@ const axisAlignedPath = /^M[\d.]+ [\d.]+(?:[HhVv]-?[\d.]+)+$/u
 /**
  * A bare glyph's paths as an icon image, drawn as the outline icons are. A stroke straight across or down is one CSS
  * pixel wide at any size (`bareStraightStrokeWidth`, not scaled with the image): in an odd image on whole pixels (icons.css's bare
- * variant, `iconMaskStyle`) its centre is a pixel's, so it covers whole rows or columns, as a hinted text `+` does,
+ * variant, `iconMaskStyle`) its center is a pixel's, so it covers whole rows or columns, as a hinted text `+` does,
  * rather than smearing over two at half ink. Curves and diagonals keep the outline icons' stroke and antialiasing.
  */
 function bareIconValue(name: VariantIconName): string {

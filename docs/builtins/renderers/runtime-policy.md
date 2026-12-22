@@ -88,8 +88,8 @@ offered since scrubbing between tables would just pop rows in and out.
   place, with its change's icon (added, removed or modified) in the gutter.
   Changed rows are filled and bordered in their change color, with an icon and
   status word in the **Change** column; a modified row that shows its old and
-  new values stays neutral (change colours never nest), and those values and its
-  status word carry the colour. Modified values—rule conditions, effects, policy
+  new values stays neutral (change colors never nest), and those values and its
+  status word carry the color. Modified values—rule conditions, effects, policy
   modes, or nodes—strike through the old value before the new one. Scope changes
   show the old chip struck through beside the new one, and added or removed
   binaries appear as `+` or `−` chips. Added or removed hooks and probes mark

@@ -8,7 +8,7 @@ import type {BadgeCell} from './badge-page.js'
 /**
  * A bare `+` or `−`, an inline status mark before what it marks, is as crisp as a hinted text sign: each of its straight
  * bars covers whole pixel rows or columns, one device pixel per CSS pixel thick, with no half-inked row or column beside
- * it, and the `+`'s arms are even about its centre. So it is drawn by the kit's `Icon` (a CSS mask, icons.css's bare
+ * it, and the `+`'s arms are even about its center. So it is drawn by the kit's `Icon` (a CSS mask, icons.css's bare
  * variant), its `SvgIcon` (an SVG mask) and the SDK's `ChangeMark` (a summary bar's mark, `iconMaskStyle`), at the
  * sizes inline marks are set at, wherever a fractional layout puts them, at 1x and 2x.
  */

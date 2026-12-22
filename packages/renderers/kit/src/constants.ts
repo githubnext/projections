@@ -288,12 +288,6 @@ export const svgIcon = 12,
 /** How far a status line's icon reaches below its text's baseline, so it sits on the line as its words do. */
 export const svgIconDrop = 2
 /**
- * A tray's change counts, in user units (decision 0044): each count's change icon (`svgIcon`, a bare glyph in an odd
- * 11-unit image at its start) inks from `inkStart` to `inkEnd` across; its count is `markGap` from that ink, and the
- * icon's ink `pairGap` from the words or the count before it.
- */
-export const trayCountSpacing = {inkStart: 2, inkEnd: 9, markGap: 2, pairGap: 8} as const
-/**
  * A status that fits its explanation (`StatusFit` `fit`): a card widens for it on one line up to `widest` units (the
  * widest a label makes a card, `cardWidthRange.max`), then breaks it between words onto at most `lines` lines, each
  * `line` units below the last.

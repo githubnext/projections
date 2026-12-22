@@ -80,7 +80,6 @@ globalThis.showBadges = cells =>
               'span',
               {key: key(cell), style: {position: 'absolute', left: cell.x, top: cell.y, fontSize: cell.size, ...colors(cell)}},
               h('span', {'data-cell': key(cell), style: {display: 'contents'}}, h(ChangeMark, {change})),
-              '9',
             ),
           ]
         }),

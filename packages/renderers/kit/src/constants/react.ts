@@ -229,3 +229,9 @@ export const equalWidthSlack = 0.5
 
 /** How far a box's width may move without what is laid out in it being measured again: less than any line's room changes by. */
 export const layoutFitWidthSlack = 0.01
+/**
+ * A tray's change counts, in user units (decision 0044): each count's change icon (`svgIcon`, a bare glyph in an odd
+ * 11-unit image at its start) inks from `inkStart` to `inkEnd` across; its count is `markGap` from that ink, and the
+ * icon's ink `pairGap` from the words or the count before it.
+ */
+export const trayCountSpacing = {inkStart: 2, inkEnd: 9, markGap: 2, pairGap: 8} as const

@@ -222,7 +222,7 @@
    */
   margin-inline-end: -1px;
   /*
-   * A box one line of the code font tall, as a text sign was (its blank `::before`), its icon centred in it: a 1em box
+   * A box one line of the code font tall, as a text sign was (its blank `::before`), its icon centered in it: a 1em box
    * of its own would change its line's height by a fraction of a pixel, moving everything after it.
    */
   height: auto;

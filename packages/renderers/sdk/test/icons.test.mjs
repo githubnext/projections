@@ -197,7 +197,7 @@ test('outside a frame, each variant of a drawn icon masks as icons.css draws it'
   assert.deepEqual(tokenDefaults('outline'), {...outlineIconValues})
   assert.equal(variable(rules.bare, 'glyph'), 'var(--projections-icon-bare)')
   assert.equal(variable(rules.outline, 'glyph'), 'var(--projections-icon-outline)')
-  // Every layer of a framed icon is the icon's size: a smaller mask is snapped to whole pixels, off its frame's centre.
+  // Every layer of a framed icon is the icon's size: a smaller mask is snapped to whole pixels, off its frame's center.
   assert.doesNotMatch(css, /variant-size|calc\(100%/u)
   // A bare glyph's image is the largest odd number of pixels its box holds, on whole pixels, after the shorthand.
   const bareRule = /\)\[data-icon-variant='bare'\] \{[^}]*\}/u.exec(css)?.[0] ?? ''

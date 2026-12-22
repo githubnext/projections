@@ -176,8 +176,9 @@ pull request or on its base branch, so renaming a projection replaces its
 artifact rather than leaving the old one behind. When more than one Projections
 workflow publishes to the same pull requests, give each but one a `suffix` of
 its own (`suffix: for docs` names an artifact
-`Code breakdown projection for docs`), so their projections' names can't meet.
-Each input is in the
+`Code breakdown projection for docs`), so their projections' names can't meet. A
+suffix can't contain `-` or the word "projection", which would let one
+workflow's names match another's. Each input is in the
 [GitHub Action reference](../reference/github-action.md#artifact).
 
 Artifacts used to be named `projections.<id>`. On a pull request that has them,

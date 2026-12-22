@@ -76,6 +76,12 @@ test("an artifact is named after its projection's title, as GitHub's names allow
   assert.equal(titledArtifactName('Code breakdown', 'trailing-', {disambiguate: true}), undefined, "an ID that can't end a name")
   assert.ok(validArtifactSuffix('') && validArtifactSuffix('for docs'))
   assert.ok(!validArtifactSuffix('(docs)') && !validArtifactSuffix('docs-') && !validArtifactSuffix('x'.repeat(51)))
+  // A suffix can't make one configuration's names another's: for docs - api would be for docs' name for api.
+  assert.equal(
+    titledArtifactName('Shared', 'api', {suffix: 'for docs', disambiguate: true}),
+    titledArtifactName('Shared', 'api', {suffix: 'for docs - api'}),
+  )
+  assert.ok(!validArtifactSuffix('for docs - api') && !validArtifactSuffix('Projection docs') && validArtifactSuffix('for docs-api'))
 })
 
 test("a long title is shortened to fit GitHub's length limit, keeping the rest of the name whole", () => {

@@ -179,7 +179,7 @@ Every input is optional.
 |---|---|---|
 | `comparison` |  | Directory of the comparison: the compare command's directory output, in the same job. Empty downloads artifact-name from this workflow run instead. |
 | `artifact-name` | `projections-comparison` | The comparison artifact to download when comparison is empty (the compare command's comparison-artifact-name). |
-| `suffix` |  | Words to end each artifact's name with, after the projection's title and "projection": with the suffix for docs, an artifact is named Code breakdown projection for docs. When more than one Projections workflow publishes to the same pull requests, give each but one a suffix of its own: each only updates and removes the names it gives. |
+| `suffix` |  | Words to end each artifact's name with, after the projection's title and "projection": with the suffix for docs, an artifact is named Code breakdown projection for docs. When more than one Projections workflow publishes to the same pull requests, give each but one a suffix of its own: each only updates and removes the names it gives. Up to 50 letters, numbers, spaces, ., - and _, without " - " or the word projection. |
 | `prefix` | `projections` | Deprecated: the prefix of the names artifacts had before they were named after their projections, <prefix>.<projection id>. The command removes its own old ones as their projections' new artifacts replace them. |
 | `creator` | `github-actions[bot]` | The account token publishes as, whose artifacts it may update and remove: github-actions[bot] for the workflow's own token. |
 | `token` | `${{ github.token }}` | Token that publishes; it needs pull-requests write, and actions read unless the compared pull request run triggered this one, to read that run. |

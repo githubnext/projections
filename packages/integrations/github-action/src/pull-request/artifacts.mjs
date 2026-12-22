@@ -23,9 +23,18 @@ const unendable = /[^\p{L}\p{N}\p{M}]+$/u
 /** A title that already ends with the noun, as a word of its own in any case: `Code Projection`. */
 const endsWithNoun = new RegExp(`(?:^|[ ._-])${artifactNoun}$`, 'iu')
 
-/** Whether the artifact command's `suffix` can end an artifact's name: empty, or a short name of its own. */
+/** The noun anywhere in a suffix, in any case. */
+const nounWithin = new RegExp(artifactNoun, 'iu')
+
+/**
+ * Whether the artifact command's `suffix` can end an artifact's name: empty, or a short name of its own without the
+ * noun or the ID's separator, so no configuration's names can be another's: read from its end, a name is
+ * `… projection`, then the suffix, then ` - <id>` when it has one.
+ */
 export function validArtifactSuffix(suffix) {
-  return suffix === '' || (suffix.length <= maxArtifactSuffix && artifactName.test(suffix))
+  if (suffix === '') return true
+  const own = !nounWithin.test(suffix) && !suffix.includes(artifactIdSeparator)
+  return own && suffix.length <= maxArtifactSuffix && artifactName.test(suffix)
 }
 
 /** `text` with only the characters an artifact name can hold, starting and ending where a name can. */

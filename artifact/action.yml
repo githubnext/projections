@@ -21,7 +21,8 @@ inputs:
     description: >-
       Words to end each artifact's name with, after the projection's title and "projection": with the suffix for docs,
       an artifact is named Code breakdown projection for docs. When more than one Projections workflow publishes to the
-      same pull requests, give each but one a suffix of its own: each only updates and removes the names it gives.
+      same pull requests, give each but one a suffix of its own: each only updates and removes the names it gives. Up
+      to 50 letters, numbers, spaces, ., - and _, without " - " or the word projection.
     default: ''
   prefix:
     description: >-

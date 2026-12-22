@@ -49,16 +49,22 @@ pub(crate) fn schema_defines(rules: &[DataRule], schema: &str, collection: Colle
 }
 
 /// The presentation fields `rules` mark for `schema`, `collection` and some of
-/// `kinds`, in any vocabulary.
+/// `kinds`, in its own rules and those of the `vocabularies` it declares.
 pub(crate) fn schema_marks<'r>(
     rules: &'r [DataRule],
     schema: &'r str,
+    vocabularies: &'r [&'static str],
     collection: Collection,
     kinds: Option<&'r [String]>,
 ) -> impl Iterator<Item = &'static str> + 'r {
     rules
         .iter()
-        .filter(move |rule| rule.schema == schema && rule.collection == collection.name() && kinds_overlap(kinds, rule.kinds))
+        .filter(move |rule| {
+            rule.schema == schema
+                && rule.vocabulary.is_none_or(|vocabulary| vocabularies.contains(&vocabulary))
+                && rule.collection == collection.name()
+                && kinds_overlap(kinds, rule.kinds)
+        })
         .flat_map(|rule| rule.fields.iter().filter(|field| field.presentation).map(|field| field.name))
 }
 

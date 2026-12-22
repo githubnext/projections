@@ -405,8 +405,9 @@ owns the field:
   field a volatile path, generated value's basis, or tolerance's spread
   addresses (its first segment is the field or `*`) for an overlapping
   collection and kinds (`presentation-volatile` at `/presentation/N/field`), and
-  a volatile declaration addressing a field the schema marks
-  (`presentation-volatile` at `/volatile`).
+  a volatile declaration addressing a field the schema marks, by its own rules
+  or those of a vocabulary the extraction declares (`presentation-volatile` at
+  `/volatile`).
 - Duplicate declarations (`duplicate-presentation`), unknown keys, and more than
   256 declarations (`presentation-limit`) are rejected. Normalized declarations
   always include `collection`, sort their kinds, and are ordered by collection,

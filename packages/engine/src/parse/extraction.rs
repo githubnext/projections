@@ -55,7 +55,7 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
         ));
     }
     let volatile = optional(value, "volatile", path, declarations)?.unwrap_or_default();
-    unmarked_volatile_with(DATA_RULES, schema, &volatile, &pointer(path, "volatile"))?;
+    unmarked_volatile_with(DATA_RULES, schema, &vocabularies, &volatile, &pointer(path, "volatile"))?;
     let presentation = optional(value, "presentation", path, |value, path| {
         presentation::declarations(value, path, schema, &volatile)
     })?

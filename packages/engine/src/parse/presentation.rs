@@ -78,10 +78,17 @@ pub(crate) fn declarations_with(
 }
 
 /// Rejects a volatile declaration that addresses a field `rules` mark
-/// presentation for `schema`. `path` is the `volatile` list's.
-pub(crate) fn unmarked_volatile_with(rules: &[DataRule], schema: &str, volatile: &[Declaration], path: &str) -> Result<(), Failure> {
+/// presentation for `schema` and the `vocabularies` it declares (another
+/// vocabulary's field is open data). `path` is the `volatile` list's.
+pub(crate) fn unmarked_volatile_with(
+    rules: &[DataRule],
+    schema: &str,
+    vocabularies: &[&'static str],
+    volatile: &[Declaration],
+    path: &str,
+) -> Result<(), Failure> {
     for declaration in volatile {
-        for field in schema_marks(rules, schema, declaration.collection, declaration.kinds.as_deref()) {
+        for field in schema_marks(rules, schema, vocabularies, declaration.collection, declaration.kinds.as_deref()) {
             if let Some((what, at)) = addressed(declaration, field) {
                 return Err(fail(
                     "presentation-volatile",

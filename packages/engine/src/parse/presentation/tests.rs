@@ -40,8 +40,12 @@ fn read(presentation: Value, volatile_list: Value) -> Result<Vec<String>, String
 }
 
 fn marked(volatile_list: Value) -> Result<(), String> {
+    marked_with(&[], volatile_list)
+}
+
+fn marked_with(vocabularies: &[&'static str], volatile_list: Value) -> Result<(), String> {
     let volatile = volatile::declarations(&volatile_list, "/volatile").map_err(|failure| failure[0].code.clone())?;
-    unmarked_volatile_with(RULES, "graph/v0", &volatile, "/volatile").map_err(|failure| failure[0].code.clone())
+    unmarked_volatile_with(RULES, "graph/v0", vocabularies, &volatile, "/volatile").map_err(|failure| failure[0].code.clone())
 }
 
 #[test]
@@ -113,6 +117,12 @@ fn a_field_the_schema_marks_is_never_volatile() {
     assert_eq!(marked(json!([{"path": "/data/*/x"}])), Err("presentation-volatile".to_owned()));
     assert_eq!(marked(json!([{"path": "/data/shown", "kinds": ["queue"]}])), Ok(()));
     assert_eq!(marked(json!([{"path": "/data/fact"}])), Ok(()));
+    // A vocabulary's mark applies only where the extraction declares the vocabulary: elsewhere the field is open data.
+    assert_eq!(marked(json!([{"path": "/data/styled", "kinds": ["queue"]}])), Ok(()));
+    assert_eq!(
+        marked_with(&["scenarios/v0"], json!([{"path": "/data/styled", "kinds": ["queue"]}])),
+        Err("presentation-volatile".to_owned())
+    );
 }
 
 #[test]

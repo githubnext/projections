@@ -280,3 +280,18 @@ fn functions_their_parameters_and_the_names_passed_to_them() {
         .count();
     assert_eq!(calls_in_body, 1);
 }
+
+#[test]
+fn generic_functions_and_arrows_without_semicolons() {
+    let source = "function configure<T extends Map<string, number>>(app: T) {}\nconfigure<INestApplication>(app);\nconst cors = app => app.enableCors()\nfunction unused(app) {\n  app.setGlobalPrefix(prefix)\n}\nconst versions = (app) =>\n  app\n    .enableVersioning()\n";
+    let scanned = scan(source).unwrap();
+    let names: Vec<&str> = scanned.functions.iter().map(|function| function.name.as_str()).collect();
+    assert_eq!(names, ["configure", "cors", "unused", "versions"]);
+    assert_eq!(scanned.invocations[0].name, "configure");
+    assert_eq!(scanned.invocations[0].arguments, [Some("app".to_owned())]);
+    // A line break ends an arrow's expression body where the statement can't go on, and nowhere else.
+    let (cors, unused, versions) = (&scanned.functions[1], &scanned.functions[2], &scanned.functions[3]);
+    assert!(cors.body.end <= unused.body.start, "{cors:?} {unused:?}");
+    let enable = scanned.calls.iter().find(|call| call.method() == "enableVersioning").unwrap();
+    assert!(versions.body.contains(&enable.at), "{versions:?}");
+}

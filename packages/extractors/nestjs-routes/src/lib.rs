@@ -19,13 +19,13 @@ pub const ID: &str = "nestjs-routes";
 /// the route reader can't infer: a computed `setGlobalPrefix` argument on an application `NestFactory` created, or on
 /// a parameter of a function among `sources` that the application is passed to, as the reader counts them. A call on
 /// anything else, such as NestJS's own `this.config.setGlobalPrefix(prefix)`, sets no application's prefix; a file
-/// that can't be tokenized is skipped.
-pub fn computed_global_prefix<'s>(sources: impl IntoIterator<Item = (&'s str, &'s str)>) -> Option<&'s str> {
+/// that can't be tokenized is skipped. Each source is scanned as it is read, and only what it declares is kept.
+pub fn computed_global_prefix<P: AsRef<str>, S: AsRef<str>>(sources: impl IntoIterator<Item = (P, S)>) -> Option<String> {
     let mut packages = nest_packages();
     packages.push(NEST_CORE.to_owned());
-    let (paths, files): (Vec<&str>, Vec<Scanned>) = sources
+    let (paths, files): (Vec<String>, Vec<Scanned>) = sources
         .into_iter()
-        .filter_map(|(path, source)| Some((path, scan(source).ok()?)))
+        .filter_map(|(path, source)| Some((path.as_ref().to_owned(), scan(source.as_ref()).ok()?)))
         .unzip();
     let scanned: Vec<&Scanned> = files.iter().collect();
     let core: Vec<Nest> = files.iter().map(|file| Nest::of(&file.imports, &packages)).collect();
@@ -37,7 +37,7 @@ pub fn computed_global_prefix<'s>(sources: impl IntoIterator<Item = (&'s str, &'
             .any(|(call, on)| *on && call.method() == "setGlobalPrefix" && application::global_prefix(call).is_err())
     };
     let first = files.iter().zip(&on).position(computed)?;
-    Some(paths[first])
+    paths.into_iter().nth(first)
 }
 
 pub fn descriptor() -> Descriptor {
@@ -108,7 +108,7 @@ mod tests {
         ] {
             let source = format!("{main}{call}");
             assert_eq!(
-                computed_global_prefix([("src/main.ts", source.as_str())]),
+                computed_global_prefix([("src/main.ts", source.as_str())]).as_deref(),
                 computed.then_some("src/main.ts"),
                 "{call}"
             );
@@ -128,6 +128,11 @@ mod tests {
         // A helper the application is passed to, in another file, sets it.
         assert_eq!(computed_global_prefix([("src/setup.ts", setup)]), None);
         let sources = [sources[0], ("src/setup.ts", setup), ("src/main.ts", main)];
-        assert_eq!(computed_global_prefix(sources), Some("src/setup.ts"));
+        assert_eq!(computed_global_prefix(sources).as_deref(), Some("src/setup.ts"));
+        // Through a helper that only forwards it, and a generic one called with a type argument.
+        let forward = "export function configure(app) {\n  prefix<INestApplication>(app);\n}\n";
+        let prefix = "export function prefix<T extends INestApplication>(app: T) {\n  app.setGlobalPrefix(process.env.PREFIX);\n}\n";
+        let sources = [("src/main.ts", main), ("src/setup.ts", forward), ("src/prefix.ts", prefix)];
+        assert_eq!(computed_global_prefix(sources).as_deref(), Some("src/prefix.ts"));
     }
 }

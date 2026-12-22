@@ -258,6 +258,24 @@ fn only_calls_on_an_application_nest_factory_created_configure_it() {
 }
 
 #[test]
+fn an_arrow_helper_without_a_semicolon_holds_only_its_own_line() {
+    let main = "import { NestFactory } from '@nestjs/core';\nimport { cors } from './setup';\nconst app = await NestFactory.create(AppModule);\ncors(app);\n";
+    let setup = "export const cors = app => app.enableCors()\nexport function unused(app) {\n  app.setGlobalPrefix(prefix)\n}\n";
+    let files = [
+        ("src/main.ts", main),
+        ("src/setup.ts", setup),
+        ("src/orders.controller.ts", CONTROLLER),
+    ];
+    let extraction = extract_files(&files, json!({}));
+    assert_eq!(
+        table(&extraction),
+        ["GET /orders OrdersController.list"],
+        "{:?}",
+        unresolved(&extraction)
+    );
+}
+
+#[test]
 fn an_application_bootstrapped_below_its_src_folder_is_that_folder_s_parent() {
     let worker = "import { NestFactory } from '@nestjs/core';\nimport { configure } from '../app.common';\nconst app = await NestFactory.create(ApiModule);\nconfigure(app);\n";
     let common = |prefix: &str| format!("export function configure(app) {{\n  app.setGlobalPrefix({prefix});\n}}\n");

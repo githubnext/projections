@@ -145,6 +145,35 @@ fn routes_only_need_a_prefix_for_selected_computed_calls_without_an_override() {
 }
 
 #[test]
+fn a_computed_prefix_is_found_through_a_helper_that_only_forwards_the_application() {
+    let root = tempfile::tempdir().unwrap();
+    for (file, text) in [
+        (
+            "src/main.ts",
+            "import {NestFactory} from '@nestjs/core'; const app = await NestFactory.create(AppModule); configure(app);",
+        ),
+        ("src/setup.ts", "export function configure(app) { prefix(app); }"),
+        (
+            "src/prefix.ts",
+            "export function prefix(app) { app.setGlobalPrefix(config.get('prefix')); }",
+        ),
+    ] {
+        let path = root.path().join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let files: Vec<String> = ["src/main.ts", "src/setup.ts", "src/prefix.ts"].map(str::to_owned).into();
+    let needs = routes(root.path(), &files, &json!({"inputs": {}})).unwrap();
+    assert!(
+        needs[0]["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("src/prefix.ts sets a computed global prefix"),
+        "{needs:?}"
+    );
+}
+
+#[test]
 fn an_application_in_a_workspace_package_is_found_with_its_own_typescript() {
     let root = tempfile::tempdir().unwrap();
     let write = |path: &str, text: &str| {

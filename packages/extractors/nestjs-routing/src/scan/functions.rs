@@ -1,8 +1,9 @@
 //! The functions a file declares by name and the calls that pass names to functions: together they tell what a value,
 //! such as the application `NestFactory.create` returns, is passed to.
 
+use super::ends::{continues, ends_expression};
 use super::{Function, Invocation, decorator};
-use crate::constants::{HEADS, PARAMETER_MODIFIERS};
+use crate::constants::{HEADS, MAX_TYPE_ARGUMENT_TOKENS, PARAMETER_MODIFIERS};
 use crate::lexer::{Kind, Token};
 use crate::syntax::{Expr, arguments, closing, skip_angles, split};
 use std::ops::Range;
@@ -29,10 +30,12 @@ pub fn functions(tokens: &[Token]) -> (Vec<Function>, Vec<Invocation>) {
         let Some(close) = closing(tokens, at) else {
             continue;
         };
+        // A generic function's name, or a call's, comes before its type parameters or arguments: `configure<T>(`.
+        let head = type_list_start(tokens, at);
         let returns = return_type_end(tokens, close + 1);
         let arrow = tokens.get(returns).is_some_and(|token| token.is("=>"));
         if arrow || tokens.get(returns).is_some_and(|token| token.is("{")) {
-            if let Some((name, body)) = declared(tokens, at, arrow).and_then(|name| Some((name, body(tokens, returns)?))) {
+            if let Some((name, body)) = declared(tokens, head, arrow).and_then(|name| Some((name, body(tokens, returns)?))) {
                 functions.push(Function {
                     name,
                     parameters: parameters(&tokens[at + 1..close]),
@@ -41,7 +44,7 @@ pub fn functions(tokens: &[Token]) -> (Vec<Function>, Vec<Invocation>) {
             }
             continue;
         }
-        let Some(callee) = at.checked_sub(1).map(|index| &tokens[index]) else {
+        let Some(callee) = head.checked_sub(1).map(|index| &tokens[index]) else {
             continue;
         };
         if callee.kind != Kind::Ident || HEADS.contains(&callee.text.as_str()) {
@@ -52,11 +55,33 @@ pub fn functions(tokens: &[Token]) -> (Vec<Function>, Vec<Invocation>) {
             invocations.push(Invocation {
                 name: callee.text.clone(),
                 arguments: names,
-                at: at - 1,
+                at: head - 1,
             });
         }
     }
     (functions, invocations)
+}
+
+/// The index of the `<` that opens the type parameters or arguments ending just before `open`, or `open` when none do.
+fn type_list_start(tokens: &[Token], open: usize) -> usize {
+    if !open.checked_sub(1).is_some_and(|before| tokens[before].is(">")) {
+        return open;
+    }
+    let mut depth = 0usize;
+    for index in (open.saturating_sub(MAX_TYPE_ARGUMENT_TOKENS)..open).rev() {
+        let token = &tokens[index];
+        if token.is(">") {
+            depth += 1;
+        } else if token.is("<") {
+            depth -= 1;
+            if depth == 0 {
+                return if skip_angles(tokens, index) == open { index } else { open };
+            }
+        } else if token.is(";") {
+            break;
+        }
+    }
+    open
 }
 
 /// The index past a return type annotation (`: Promise<void>`) starting at `from`, or `from` when there is none.
@@ -80,7 +105,8 @@ fn return_type_end(tokens: &[Token], from: usize) -> usize {
 }
 
 /// The tokens of a function's body that starts at `from` (after its parameters and return type): a block, or an arrow
-/// function's expression, which ends at the first `,`, `;` or closing bracket outside its own brackets.
+/// function's expression, which ends at the first `,`, `;` or closing bracket outside its own brackets, or at a line
+/// break where automatic semicolon insertion ends the statement.
 fn body(tokens: &[Token], from: usize) -> Option<Range<usize>> {
     let block = |open: usize| closing(tokens, open).map(|close| open..close + 1);
     let token = tokens.get(from)?;
@@ -96,6 +122,10 @@ fn body(tokens: &[Token], from: usize) -> Option<Range<usize>> {
     }
     let mut at = start;
     while let Some(token) = tokens.get(at) {
+        let previous = &tokens[at - 1];
+        if at > start && token.line > previous.line && ends_expression(previous) && !continues(token) {
+            break;
+        }
         if let Some(close) = closing(tokens, at) {
             at = close + 1;
             continue;

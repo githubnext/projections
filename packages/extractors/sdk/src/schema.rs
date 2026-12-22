@@ -189,6 +189,11 @@ pub struct Extraction {
     /// the digest.
     #[serde(rename = "volatile", default, skip_serializing_if = "Option::is_none")]
     pub volatile: Option<Vec<Volatile>>,
+    /// Data fields the extractor owns that only show facts held elsewhere: a difference in one is never a change when
+    /// both extractions declare it. A schema declares its own fields' presentation in its data rules. Part of the
+    /// digest.
+    #[serde(rename = "presentation", default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<Vec<Presentation>>,
     /// Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The
     /// extraction describes the revision without them, so a comparison shows their contents as added or removed, with a
     /// notice. Part of the digest.
@@ -387,6 +392,23 @@ pub struct Tolerance {
     /// Scales the spread bound; defaults to 1. Requires `spread`.
     #[serde(rename = "factor", default, skip_serializing_if = "Option::is_none")]
     pub factor: Option<f64>,
+}
+
+/// A `data` field that only shows facts the item holds elsewhere, such as text formatted from them. A difference in it
+/// on a matched item is never a change, but only when both extractions of a comparison declare it. It is still
+/// validated, part of the digest and checked by reruns.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Presentation {
+    /// Defaults to `entities`.
+    #[serde(rename = "collection", default, skip_serializing_if = "Option::is_none")]
+    pub collection: Option<String>,
+    /// The kinds it applies to; absent for every kind.
+    #[serde(rename = "kinds", default, skip_serializing_if = "Option::is_none")]
+    pub kinds: Option<Vec<String>>,
+    /// A top-level `data` key, whole: not a pointer. A field the extraction's schema defines for these kinds is the
+    /// schema's to declare, and a field can't also be volatile, a generated value's basis or a tolerance's spread.
+    #[serde(rename = "field")]
+    pub field: String,
 }
 
 /// Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined

@@ -210,7 +210,7 @@ concepts table (`sdk-concepts.ts`) gains a "presentation declaration" row.
 
 - Invariant 0005 names the layers: collection, acquisition, semantic processing
   and presentation (the renderers).
-- A projection definition has a `presentation` object, for kind colours and
+- A projection definition has a `presentation` object, for kind colors and
   fields.
 - The renderer SDK has a `presentation/` module.
 

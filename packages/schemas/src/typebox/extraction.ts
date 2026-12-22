@@ -7,6 +7,7 @@ import {
   maxPathLength,
   maxPointerLength,
   maxRelationships,
+  maxPresentationDeclarations,
   maxVolatileDeclarations,
   type Json,
   vocabularyNames,
@@ -247,8 +248,34 @@ export const VolatileSchema = define(
 )
 
 /**
+ * The JSON Schema of a `Presentation` declaration, the extraction schema's `$defs/presentation`: a whole top-level
+ * `data` field the extractor owns that only shows facts the item holds elsewhere, optionally for some kinds of one
+ * collection (decision 0052).
+ */
+export const PresentationSchema = define(
+  document,
+  'presentation',
+  Closed(
+    {
+      collection: Type.Optional(Type.Enum(['entities', 'relationships'], {description: 'Defaults to `entities`.'})),
+      kinds: Type.Optional(
+        Type.Array(Text, {minItems: 1, uniqueItems: true, description: 'The kinds it applies to; absent for every kind.'}),
+      ),
+      field: annotated(Text, {
+        description:
+          "A top-level `data` key, whole: not a pointer. A field the extraction's schema defines for these kinds is the schema's to declare, and a field can't also be volatile, a generated value's basis or a tolerance's spread.",
+      }),
+    },
+    {
+      description:
+        'A `data` field that only shows facts the item holds elsewhere, such as text formatted from them. A difference in it on a matched item is never a change, but only when both extractions of a comparison declare it. It is still validated, part of the digest and checked by reruns.',
+    },
+  ),
+)
+
+/**
  * The JSON Schema of an `Extraction`, the root of the published `extraction/v0.json`: at most 250,000 entities, 500,000
- * relationships and 256 `volatile` declarations. Structure only; the engine also checks the domain schema's and
+ * relationships, 256 `volatile` declarations and 256 `presentation` declarations. Structure only; the engine also checks the domain schema's and
  * vocabularies' rules, endpoints and identity.
  */
 export const ExtractionSchema = define(
@@ -279,6 +306,13 @@ export const ExtractionSchema = define(
           maxItems: maxVolatileDeclarations,
           description:
             'Data that may vary between runs at the same revision, such as durations or measurements, and how much. Part of the digest.',
+        }),
+      ),
+      presentation: Type.Optional(
+        Type.Array(PresentationSchema, {
+          maxItems: maxPresentationDeclarations,
+          description:
+            "Data fields the extractor owns that only show facts held elsewhere: a difference in one is never a change when both extractions declare it. A schema declares its own fields' presentation in its data rules. Part of the digest.",
         }),
       ),
       missingInputs: Type.Optional(

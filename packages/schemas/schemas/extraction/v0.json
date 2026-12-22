@@ -36,6 +36,12 @@
       "items": {"$ref": "#/$defs/volatile"},
       "maxItems": 256
     },
+    "presentation": {
+      "description": "Data fields the extractor owns that only show facts held elsewhere: a difference in one is never a change when both extractions declare it. A schema declares its own fields' presentation in its data rules. Part of the digest.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/presentation"},
+      "maxItems": 256
+    },
     "missingInputs": {
       "description": "Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest.",
       "type": "array",
@@ -354,6 +360,26 @@
       "dependentRequired": {"generated": ["basis"], "basis": ["generated"]},
       "if": {"required": ["generated"]},
       "then": {"not": {"required": ["tolerance"]}}
+    },
+    "presentation": {
+      "description": "A `data` field that only shows facts the item holds elsewhere, such as text formatted from them. A difference in it on a matched item is never a change, but only when both extractions of a comparison declare it. It is still validated, part of the digest and checked by reruns.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field"],
+      "properties": {
+        "collection": {"description": "Defaults to `entities`.", "enum": ["entities", "relationships"]},
+        "kinds": {
+          "description": "The kinds it applies to; absent for every kind.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/text"},
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "field": {
+          "$ref": "#/$defs/text",
+          "description": "A top-level `data` key, whole: not a pointer. A field the extraction's schema defines for these kinds is the schema's to declare, and a field can't also be volatile, a generated value's basis or a tolerance's spread."
+        }
+      }
     }
   }
 }

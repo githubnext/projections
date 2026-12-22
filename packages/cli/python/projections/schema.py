@@ -191,6 +191,10 @@ Extraction = TypedDict(
         # Data that may vary between runs at the same revision, such as durations or measurements, and how much. Part of
         # the digest.
         "volatile": list["Volatile"],
+        # Data fields the extractor owns that only show facts held elsewhere: a difference in one is never a change when
+        # both extractions declare it. A schema declares its own fields' presentation in its data rules. Part of the
+        # digest.
+        "presentation": list["Presentation"],
         # Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The
         # extraction describes the revision without them, so a comparison shows their contents as added or removed, with
         # a notice. Part of the digest.
@@ -362,6 +366,24 @@ Tolerance = TypedDict(
         "spread": str,
         # Scales the spread bound; defaults to 1. Requires `spread`.
         "factor": float,
+    },
+    total=False,
+)
+
+# A `data` field that only shows facts the item holds elsewhere, such as text formatted from them. A difference in it on
+# a matched item is never a change, but only when both extractions of a comparison declare it. It is still validated,
+# part of the digest and checked by reruns.
+# Required: field.
+Presentation = TypedDict(
+    "Presentation",
+    {
+        # Defaults to `entities`.
+        "collection": Literal["entities", "relationships"],
+        # The kinds it applies to; absent for every kind.
+        "kinds": list[str],
+        # A top-level `data` key, whole: not a pointer. A field the extraction's schema defines for these kinds is the
+        # schema's to declare, and a field can't also be volatile, a generated value's basis or a tolerance's spread.
+        "field": str,
     },
     total=False,
 )

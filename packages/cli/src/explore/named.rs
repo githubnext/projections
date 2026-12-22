@@ -155,7 +155,8 @@ mod tests {
 
     #[test]
     fn a_definition_rendering_a_helm_chart_doesn_t_adopt_the_plain_manifests() {
-        let candidate = || json!({"id": "kubernetes-resources", "extractor": "kubernetes-resources", "definition": {"inputs": {}}, "basis": {}});
+        let candidate =
+            || json!({"id": "kubernetes-resources", "extractor": "kubernetes-resources", "definition": {"inputs": {}}, "basis": {}});
         let definition = |inputs: Value| json!({"id": "k8s", "extractor": "kubernetes-resources", "inputs": inputs});
         for (inputs, adopted) in [
             (json!({"helm": {"chart": "charts/alertmanager"}}), Value::Null),

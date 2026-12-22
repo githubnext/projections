@@ -1,0 +1,1 @@
+A Containerfile can't be read: check its syntax at the line named, or leave it out with inputs.exclude. First: Dockerfile:3: line 3 isn't valid Containerfile syntax

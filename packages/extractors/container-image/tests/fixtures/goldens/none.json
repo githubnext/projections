@@ -1,0 +1,25 @@
+{
+  "entities": [],
+  "metadata": {
+    "files": 0,
+    "limitations": [
+      "This is what the Containerfiles declare, not a built image: build arguments passed at build time, what a base image already contains and the image's layers and sizes aren't shown.",
+      "Variables are expanded only from the defaults ARG and ENV declare in the file; one without a default reads as written.",
+      "RUN commands inside if, for, while and case aren't read, and only the downloads and package installs the recognizers know are shown.",
+      "A download's name is its file's name without version or extension, so renaming the file shows as a download removed and another added."
+    ],
+    "source": "Containerfiles"
+  },
+  "missingInputs": [
+    "**/*.Dockerfile",
+    "**/*.dockerfile",
+    "**/Containerfile",
+    "**/Containerfile.*",
+    "**/Dockerfile",
+    "**/Dockerfile.*"
+  ],
+  "presence": "absent",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "architecture/v0"
+}

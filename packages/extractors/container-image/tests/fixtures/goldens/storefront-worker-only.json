@@ -1,0 +1,125 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "image": "python",
+        "pin": "tag",
+        "reference": "python:3.12-alpine",
+        "tag": "3.12-alpine"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 2
+          },
+          "source": "worker/Containerfile"
+        }
+      ],
+      "id": "base-image:worker/Containerfile#0",
+      "kind": "base-image",
+      "label": "python:3.12-alpine"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "checked": true,
+        "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+        "name": "migrate-linux-amd64",
+        "url": "https://downloads.example.com/migrate/v4.17.1/migrate.linux-amd64",
+        "version": "4.17.1",
+        "via": "wget"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 4
+          },
+          "source": "worker/Containerfile"
+        }
+      ],
+      "id": "download:worker/Containerfile#0/migrate-linux-amd64",
+      "kind": "download",
+      "label": "migrate-linux-amd64"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "manager": "apk",
+        "name": "libpq",
+        "pinned": true,
+        "version": "16.4-r0"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 3
+          },
+          "source": "worker/Containerfile"
+        }
+      ],
+      "id": "package:worker/Containerfile#0/apk/libpq",
+      "kind": "package",
+      "label": "libpq"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "file": "worker/Containerfile",
+        "final": true,
+        "index": 0
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 2
+          },
+          "source": "worker/Containerfile"
+        }
+      ],
+      "id": "stage:worker/Containerfile#0",
+      "kind": "stage",
+      "label": "stage 0"
+    }
+  ],
+  "metadata": {
+    "files": 1,
+    "limitations": [
+      "This is what the Containerfiles declare, not a built image: build arguments passed at build time, what a base image already contains and the image's layers and sizes aren't shown.",
+      "Variables are expanded only from the defaults ARG and ENV declare in the file; one without a default reads as written.",
+      "RUN commands inside if, for, while and case aren't read, and only the downloads and package installs the recognizers know are shown.",
+      "A download's name is its file's name without version or extension, so renaming the file shows as a download removed and another added."
+    ],
+    "source": "Containerfiles"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "stage:worker/Containerfile#0",
+      "id": "builds-on:stage%3Aworker%2FContainerfile%230:base-image%3Aworker%2FContainerfile%230",
+      "kind": "builds-on",
+      "to": "base-image:worker/Containerfile#0"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "stage:worker/Containerfile#0",
+      "id": "downloads:stage%3Aworker%2FContainerfile%230:download%3Aworker%2FContainerfile%230%2Fmigrate-linux-amd64",
+      "kind": "downloads",
+      "to": "download:worker/Containerfile#0/migrate-linux-amd64"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "stage:worker/Containerfile#0",
+      "id": "installs:stage%3Aworker%2FContainerfile%230:package%3Aworker%2FContainerfile%230%2Fapk%2Flibpq",
+      "kind": "installs",
+      "to": "package:worker/Containerfile#0/apk/libpq"
+    }
+  ],
+  "schema": "architecture/v0"
+}

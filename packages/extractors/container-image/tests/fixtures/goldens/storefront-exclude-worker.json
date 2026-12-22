@@ -1,0 +1,240 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "image": "node",
+        "pin": "digest",
+        "reference": "node:${NODE_TAG}@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tag": "22-bookworm-slim"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 3
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "base-image:Dockerfile#build",
+      "kind": "base-image",
+      "label": "node:22-bookworm-slim"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "image": "debian",
+        "pin": "tag",
+        "reference": "debian:12-slim",
+        "tag": "12-slim"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 10
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "base-image:Dockerfile#runtime",
+      "kind": "base-image",
+      "label": "debian:12-slim"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "checked": true,
+        "checksum": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "name": "caddy-linux-amd64",
+        "url": "https://downloads.example.com/caddy/v2.8.4/caddy_2.8.4_linux_amd64.tar.gz",
+        "version": "2.8.4",
+        "via": "curl"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 16
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "download:Dockerfile#runtime/caddy-linux-amd64",
+      "kind": "download",
+      "label": "caddy-linux-amd64"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "checked": true,
+        "checksum": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "name": "healthcheck",
+        "url": "https://downloads.example.com/healthcheck/1.0.0/healthcheck",
+        "version": "1.0.0",
+        "via": "ADD --checksum"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 20
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "download:Dockerfile#runtime/healthcheck",
+      "kind": "download",
+      "label": "healthcheck"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "manager": "apt",
+        "name": "ca-certificates",
+        "pinned": true,
+        "version": "20230311"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 13
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "package:Dockerfile#runtime/apt/ca-certificates",
+      "kind": "package",
+      "label": "ca-certificates"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "manager": "apt",
+        "name": "curl",
+        "pinned": false
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 13
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "package:Dockerfile#runtime/apt/curl",
+      "kind": "package",
+      "label": "curl"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "file": "Dockerfile",
+        "final": false,
+        "index": 0,
+        "name": "build"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 3
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "stage:Dockerfile#build",
+      "kind": "stage",
+      "label": "build"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "file": "Dockerfile",
+        "final": true,
+        "index": 1,
+        "name": "runtime"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 10
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "stage:Dockerfile#runtime",
+      "kind": "stage",
+      "label": "runtime"
+    }
+  ],
+  "metadata": {
+    "files": 1,
+    "limitations": [
+      "This is what the Containerfiles declare, not a built image: build arguments passed at build time, what a base image already contains and the image's layers and sizes aren't shown.",
+      "Variables are expanded only from the defaults ARG and ENV declare in the file; one without a default reads as written.",
+      "RUN commands inside if, for, while and case aren't read, and only the downloads and package installs the recognizers know are shown.",
+      "A download's name is its file's name without version or extension, so renaming the file shows as a download removed and another added."
+    ],
+    "source": "Containerfiles"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "stage:Dockerfile#build",
+      "id": "builds-on:stage%3ADockerfile%23build:base-image%3ADockerfile%23build",
+      "kind": "builds-on",
+      "to": "base-image:Dockerfile#build"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "stage:Dockerfile#runtime",
+      "id": "builds-on:stage%3ADockerfile%23runtime:base-image%3ADockerfile%23runtime",
+      "kind": "builds-on",
+      "to": "base-image:Dockerfile#runtime"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "stage:Dockerfile#runtime",
+      "id": "copies-from:stage%3ADockerfile%23runtime:stage%3ADockerfile%23build",
+      "kind": "copies-from",
+      "to": "stage:Dockerfile#build"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "stage:Dockerfile#runtime",
+      "id": "downloads:stage%3ADockerfile%23runtime:download%3ADockerfile%23runtime%2Fcaddy-linux-amd64",
+      "kind": "downloads",
+      "to": "download:Dockerfile#runtime/caddy-linux-amd64"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "stage:Dockerfile#runtime",
+      "id": "downloads:stage%3ADockerfile%23runtime:download%3ADockerfile%23runtime%2Fhealthcheck",
+      "kind": "downloads",
+      "to": "download:Dockerfile#runtime/healthcheck"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "stage:Dockerfile#runtime",
+      "id": "installs:stage%3ADockerfile%23runtime:package%3ADockerfile%23runtime%2Fapt%2Fca-certificates",
+      "kind": "installs",
+      "to": "package:Dockerfile#runtime/apt/ca-certificates"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "stage:Dockerfile#runtime",
+      "id": "installs:stage%3ADockerfile%23runtime:package%3ADockerfile%23runtime%2Fapt%2Fcurl",
+      "kind": "installs",
+      "to": "package:Dockerfile#runtime/apt/curl"
+    }
+  ],
+  "schema": "architecture/v0"
+}

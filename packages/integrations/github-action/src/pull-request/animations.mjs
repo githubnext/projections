@@ -1,6 +1,7 @@
 // The compare command's apng input (render.mjs): each changed projection's comparison recorded as the viewer plays it,
 // one looping animated PNG a theme, and which of them the publish command commits. No dependencies.
-import {readFileSync, renameSync, rmSync, statSync} from 'node:fs'
+import {copyFileSync, mkdtempSync, readFileSync, rmSync, statSync} from 'node:fs'
+import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {predatesAnimation, predatesBothThemes, sha256, snapshotThemes} from '../lib.mjs'
 import {explainMaxWidth, maxWidthArguments} from '../max-width.mjs'
@@ -69,12 +70,23 @@ function recordedAnimationName(id, theme) {
  * before --apng.
  * @param {{maxWidth?: string, notes: string[], failure: (result: any) => string, deadline: number}} options
  */
-async function recordAnimations(directory, id, show, {maxWidth, notes, failure, deadline}) {
+async function recordAnimations(directory, id, show, options) {
+  // Recorded apart, so its files never meet another projection's, whose names its own intermediate names can be.
+  const staging = mkdtempSync(path.join(tmpdir(), 'projections-recording-'))
+  try {
+    return await recordAnimationsIn(staging, directory, id, show, options)
+  } finally {
+    rmSync(staging, {recursive: true, force: true})
+  }
+}
+
+/** recordAnimations, recorded into `staging` and copied into `directory` only once every theme is recorded. */
+async function recordAnimationsIn(staging, directory, id, show, {maxWidth, notes, failure, deadline}) {
   const animations = []
   // At least a millisecond: a timeout of 0 is none at all.
   const bounded = drawing => show(drawing, {timeout: Math.max(1, Math.ceil(deadline - performance.now()))})
-  for (const {themes: recorded, result} of await drawAnimations(directory, id, bounded, {maxWidth})) {
-    if (predatesAnimation(result)) return {animations, refused: true}
+  for (const {themes: recorded, result} of await drawAnimations(staging, id, bounded, {maxWidth})) {
+    if (predatesAnimation(result)) return {animations: [], refused: true}
     if (result.status !== 0) {
       // Whether the timeout stopped it, as the run says: a timer can fire a little before the clock reaches the deadline.
       const message = result.timedOut ? overrun : failure(result)
@@ -85,19 +97,14 @@ async function recordAnimations(directory, id, show, {maxWidth, notes, failure, 
     keepNotes(id, result.stderr, notes)
     for (const theme of recorded) {
       // A run that recorded every theme wrote each beside the file it was given (`recordedAnimationName`).
-      if (recorded.length > 1) {
-        renameSync(path.join(directory, recordedAnimationName(id, theme)), path.join(directory, animationName(id, theme)))
-      }
-      const bytes = readFileSync(path.join(directory, animationName(id, theme)))
-      animations.push({theme, path: animationName(id, theme), sha256: sha256(bytes), bytes: bytes.length})
+      const file = recorded.length > 1 ? recordedAnimationName(id, theme) : animationName(id, theme)
+      const bytes = readFileSync(path.join(staging, file))
+      animations.push({theme, path: animationName(id, theme), sha256: sha256(bytes), bytes: bytes.length, file})
     }
   }
-  if (animations.length === themes.length) return {animations}
-  for (const theme of themes) {
-    rmSync(path.join(directory, animationName(id, theme)), {force: true})
-    rmSync(path.join(directory, recordedAnimationName(id, theme)), {force: true})
-  }
-  return {animations: []}
+  if (animations.length !== themes.length) return {animations: []}
+  for (const animation of animations) copyFileSync(path.join(staging, animation.file), path.join(directory, animation.path))
+  return {animations: animations.map(({file, ...animation}) => animation)}
 }
 
 /** Whether `projection` plays, so it is recorded: only a changed comparison does, and only one whose stills were drawn. */

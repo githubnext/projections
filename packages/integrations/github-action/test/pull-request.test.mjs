@@ -1593,6 +1593,32 @@ test(
     const oldIndex = JSON.parse(read(old, comparisonIndex))
     assert.deepEqual(oldIndex.notes, ['Not animated: apng needs Projections 0.7.0 or later, and this comparison used 0.5.0.'])
     assert.ok(oldIndex.projections.every(projection => !projection.animations && projection.images.length === 2))
+    // A projection whose stills have another's intermediate recording names keeps them: each records on its own.
+    const collide = await script('pull-request/render.mjs', {
+      PROJECTIONS_INPUTS: renderInputs(
+        path.join(directory, 'collide'),
+        [
+          ['teams', document],
+          ['teams.animated', document],
+        ],
+        1,
+        {
+          base: [
+            ['teams', document],
+            ['teams.animated', document],
+          ],
+        },
+      ),
+      RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+      INPUT_APNG: 'true',
+    })
+    assert.equal(collide.status, 0, collide.stderr)
+    const collided = JSON.parse(read(collide, comparisonIndex)).projections
+    for (const id of ['teams', 'teams.animated']) {
+      const projection = collided.find(candidate => candidate.id === id)
+      assert.equal(projection.animations?.length, 2, `${id}: ${JSON.stringify(projection.notes)}`)
+      for (const still of projection.images) assert.ok(files(collide).includes(still.path), still.path)
+    }
     // A CLI that records one theme a run records each on its own, under the same names.
     const oneTheme = await render('one-theme', {INPUT_APNG: 'true', STAND_IN_APNG: 'one-theme'})
     assert.equal(oneTheme.status, 0, oneTheme.stderr)

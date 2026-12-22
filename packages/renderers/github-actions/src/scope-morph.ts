@@ -124,7 +124,8 @@ export function morphLayout<Node extends {id: string}, Link extends {key: string
   const onto = (id: string | undefined, point: Point | undefined): Point => {
     if (id === undefined || !point) return away(id)
     const [drawn, centre, size] = [points.get(id), now.points.get(id), now.sizes.get(id)]
-    return drawn && centre ? carriedOffset(point, centre, size, drawn, sizes?.get(id) ?? size) : still
+    if (!drawn || !centre) return still
+    return carriedOffset(point, centre, size, drawn, sizes?.get(id) ?? size)
   }
   // How far `point`, on the card `from` put at `id`, is drawn from there: at the same place on the card as drawn, at
   // its size as drawn, so a route on its old course stays on the card's face.
@@ -193,7 +194,8 @@ function faceOf(point: Point, centre: Point | undefined, size: {width: number; h
   if (!centre || !size || size.width === 0 || size.height === 0) return ''
   const [dx, dy] = [(point.x - centre.x) / size.width, (point.y - centre.y) / size.height]
   if (Math.abs(dx) >= Math.abs(dy)) return dx < 0 ? 'left' : 'right'
-  return dy < 0 ? 'top' : 'bottom'
+  if (dy < 0) return 'top'
+  return 'bottom'
 }
 
 /** Whether a route leaves its source card and reaches its target card by the same faces in both layouts. */

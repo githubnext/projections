@@ -1,7 +1,7 @@
 ---
 id: '0053'
 title: A definition names a Starlark script with the built-in it composes
-status: proposed
+status: accepted
 date: 2026-12-21
 kind: decision
 supersedes: []
@@ -69,11 +69,18 @@ that loads another extractor's module fails, naming both.
   memory ceiling and timeout, with its determinism and scope, and its
   extractions cached by the same key plus the script's bytes. Provenance names
   the built-in.
-- Like a custom extractor, it runs only with `--trust` (the proposal's
-  recommendation, still open there).
-- The status is `proposed` until the owner answers the proposal's open
-  decisions; the feature is experimental either way
+- Like a custom extractor, it runs only with `--trust`. Whether a script may run
+  without it is still open (the proposal's decision 5).
+- The feature stays experimental
   ([0038](0038-starlark-for-bundled-built-ins.md)).
+- The owner answered the rest of the questions this work raised on 2026-12-21.
+  Starlark stays experimental and is decided after real use.
+  `kubernetes-resources` offers scripts next, then the other configuration
+  readers one at a time. The script surface is versioned under the extractor's
+  semantic version (`@projections/openapi@0` while experimental). Scripts are
+  type-checked statically when they load. Editor support at launch is docs
+  only. The context's methods and the limits (an execution budget and a call
+  depth) stand as built, to be revisited with use.
 
 ## Rejected alternatives
 

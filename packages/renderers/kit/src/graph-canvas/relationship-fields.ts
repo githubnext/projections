@@ -89,12 +89,14 @@ export function relationshipFieldLines(
     if (model.entityRow.before.get(before.from) !== source || model.entityRow.before.get(before.to) !== target) continue
     if (target === undefined || !rows.has(target)) continue
     const skipped = presentation?.of('relationships', before, after)
-    // The default lines leave presentation out before a label repeating a field's change gives way to it.
-    const picked = pick ? pick(row) : relationshipLines(row, skipped ? {presentation: skipped} : {})
-    const found = picked?.filter(line => {
-      const field = dataField(line.key)
-      return field === undefined || !skipped?.has(field)
-    })
+    // The default lines leave presentation out before a label repeating a field's change gives way to it; a custom
+    // picker's lines are filtered after.
+    const found = pick
+      ? pick(row)?.filter(line => {
+          const field = dataField(line.key)
+          return field === undefined || !skipped?.has(field)
+        })
+      : relationshipLines(row, skipped ? {presentation: skipped} : {})
     if (found === undefined || found.length === 0) continue
     const from = source === undefined ? after.from : (rows.get(source)?.after?.label ?? after.from)
     const named = kindsAmbiguous(kinds.get(JSON.stringify([source ?? after.from, target])) ?? 0)

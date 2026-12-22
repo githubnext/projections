@@ -170,6 +170,19 @@ test("a modified relationship's changes show on the card it points to, a label r
     {key: '← checkout label', before: '2.3.1', after: '2.4.0', of: ['checkout->ledger']},
   ])
   assert.equal(relationshipFieldLines(presented, () => [{key: 'version', before: '2.3.1', after: '2.4.0'}]).size, 0)
+  // A data key literally named `data.kind`, beside a presentation field named `kind`, is a change of its own.
+  const kinded = {...declaring, presentation: [{field: 'kind', collection: 'relationships'}]}
+  const literal = {
+    ...row,
+    before: {...row.before, label: undefined, data: {'data.kind': 1}},
+    after: {...row.after, label: undefined, data: {'data.kind': 2}},
+  }
+  assert.deepEqual(
+    relationshipFieldLines({...model, relationships: [literal], before: kinded, after: kinded})
+      .get('ledger')
+      ?.map(line => line.key),
+    ['← checkout data.kind'],
+  )
 })
 
 test('relationships of different kinds between the same two cards name their kind', () => {

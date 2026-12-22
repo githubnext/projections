@@ -120,28 +120,6 @@ test('the legend lists card colors then relationship kinds, every one its own co
   )
 })
 
-test("a presentation field's badges show After's values on both sides: never a change", () => {
-  const card = tags => ({id: 'svc', kind: 'service', label: 'svc', data: {tags}})
-  const side = tags => ({
-    protocolVersion: 0,
-    schema: 'graph/v0',
-    entities: [card(tags)],
-    relationships: [],
-    presentation: [{field: 'tags'}],
-  })
-  const [old, next] = [side(['old']), side(['new'])]
-  const comparison = {
-    protocolVersion: 0,
-    changes: [{id: 'svc', collection: 'entities', before: ['svc'], after: ['svc'], status: 'unchanged', correspondence: 'exact'}],
-    steps: [],
-  }
-  const compared = comparisonModel(old, next, comparison)
-  const facts = cardFacts(compared, {badges: '/data/tags', colorBy: 'none', kinds: [], colorMode: 'light'})
-  const [row] = compared.entities
-  assert.deepEqual(facts.badges(row.before), ['new'])
-  assert.deepEqual(facts.badges(row.after), ['new'])
-})
-
 const sized = extraction(
   [
     entity('engine', 'crate', {code: 23000, language: 'Rust', description: 'The shared engine', traits: ['property tests'], runs: ['cli']}),

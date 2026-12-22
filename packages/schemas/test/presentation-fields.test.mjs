@@ -25,6 +25,11 @@ test('a declaration applies to its kinds and collection', () => {
   assert.deepEqual(scoped([{field: 'display', collection: 'relationships'}]), [])
 })
 
+test('a field is presentation for a pair only when it is for both versions', () => {
+  const sides = {before: extraction([{field: 'display', kinds: ['service']}]), after: extraction([{field: 'display', kinds: ['service']}])}
+  assert.deepEqual([...presentationFields(sides).of('entities', {kind: 'service'}, {kind: 'queue'})], [])
+})
+
 test('an item on one side only has no presentation fields', () => {
   const sides = {before: extraction([{field: 'display'}]), after: extraction([{field: 'display'}])}
   assert.deepEqual([...presentationFields(sides).of('entities', undefined, service)], [])

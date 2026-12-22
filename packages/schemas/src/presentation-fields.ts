@@ -12,9 +12,9 @@ interface Kinded {
  */
 export interface PresentationFields {
   /**
-   * The presentation fields of one matched pair of `collection`: those the schema's data rules mark for either
-   * version, and those both extractions' `presentation` lists declare for it. An item on one side only has none: its
-   * addition or removal is the change.
+   * The presentation fields of one matched pair of `collection`: those presentation for both versions, each marked by
+   * the schema's data rules or declared in its own extraction's `presentation` list. An item on one side only has none:
+   * its addition or removal is the change.
    */
   of: (collection: 'entities' | 'relationships', before: Kinded | undefined, after: Kinded | undefined) => ReadonlySet<string>
 }
@@ -44,20 +44,21 @@ function declared(extraction: Extraction, collection: string, item: Kinded): str
     .map(declaration => declaration.field)
 }
 
+/** The presentation fields of one version of an item: marked by its schema or declared by its extraction. */
+function side(extraction: Extraction, collection: string, item: Kinded): Set<string> {
+  return new Set([...marked(extraction, collection, item), ...declared(extraction, collection, item)])
+}
+
 /**
  * The presentation fields of a comparison's two extractions (`before` and `after`; the same one twice for a single
- * extraction), by the Engine's rule: a schema's marked fields apply on their own, an extraction's declared field only
- * when both sides declare it.
+ * extraction), by the Engine's rule: a field is presentation for a pair when it is for both versions.
  */
 export function presentationFields(sides: {before: Extraction; after: Extraction}): PresentationFields {
   return {
     of(collection, before, after) {
-      const fields = new Set<string>()
-      if (!before || !after) return fields
-      for (const field of [...marked(sides.before, collection, before), ...marked(sides.after, collection, after)]) fields.add(field)
-      const declaredBefore = new Set(declared(sides.before, collection, before))
-      for (const field of declared(sides.after, collection, after)) if (declaredBefore.has(field)) fields.add(field)
-      return fields
+      if (!before || !after) return new Set()
+      const old = side(sides.before, collection, before)
+      return new Set([...side(sides.after, collection, after)].filter(field => old.has(field)))
     },
   }
 }

@@ -317,8 +317,8 @@ public sealed partial class Extraction
 
     /// <summary>
     /// Data fields the extractor owns that only show facts held elsewhere: a difference in one is never a change when
-    /// both extractions declare it. A schema declares its own fields' presentation in its data rules. Part of the
-    /// digest.
+    /// it is presentation for both versions of an item. A schema declares its own fields' presentation in its data
+    /// rules. Part of the digest.
     /// </summary>
     [JsonPropertyName("presentation")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -696,8 +696,8 @@ public sealed partial class Tolerance
 
 /// <summary>
 /// A <c>data</c> field that only shows facts the item holds elsewhere, such as text formatted from them. A difference
-/// in it on a matched item is never a change, but only when both extractions of a comparison declare it. It is still
-/// validated, part of the digest and checked by reruns.
+/// in it on a matched item is never a change when it is presentation for both versions, each marked by the schema or
+/// declared by its own extraction. It is still validated, part of the digest and checked by reruns.
 /// </summary>
 public sealed partial class Presentation
 {

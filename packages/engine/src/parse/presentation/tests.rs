@@ -121,6 +121,17 @@ fn declarations_are_listed_once_and_at_most_256() {
         read(json!([{"field": "a"}, {"field": "a", "collection": "entities"}]), json!([])),
         Err("duplicate-presentation /presentation/1".to_owned())
     );
+    assert_eq!(
+        read(
+            json!([{"field": "a", "kinds": ["x", "y"]}, {"field": "a", "kinds": ["x\u{0}y"]}]),
+            json!([])
+        )
+        .map(|fields| fields.len()),
+        Ok(2),
+        "kinds are compared as lists"
+    );
+    let most: Vec<Value> = (0..256).map(|index| json!({"field": format!("f{index}")})).collect();
+    assert_eq!(read(Value::Array(most), json!([])).map(|fields| fields.len()), Ok(256));
     let many: Vec<Value> = (0..257).map(|index| json!({"field": format!("f{index}")})).collect();
     assert_eq!(
         read(Value::Array(many), json!([])),

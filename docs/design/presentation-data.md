@@ -67,17 +67,20 @@ gets a failing-input test:
   decides what its fields mean.
 - **No overlap with volatile values.** A declared field can't be targeted by a
   `volatile` path (including one whose first segment is `*`), hold a generated
-  value's `basis`, or feed a tolerance, for any kind both cover. The check runs
-  per extraction and again on the combined pair, along with the schema's flags.
-- **Both sides must agree.** An extraction-declared field is presentation in a
-  comparison only if both extractions declare it (an intersection).
+  value's `basis`, or feed a tolerance, for any kind both cover, and a field the
+  schema marks can't be either.
+- **Both versions must agree.** A field is presentation for a matched pair only
+  when it is for both versions, each marked by the schema or declared by its own
+  extraction (an intersection). Each side's own checks keep volatile rules off
+  its presentation fields, so no volatile rule reaches a field the pair skips.
   - This is stricter than `volatile`, where one side's declaration is enough.
     Here a newer extractor can't reclassify a fact that the older extraction
     still treats as data.
   - A newly declared field still compares normally for one comparison, the one
     that straddles the change. That's a one-time cost of adopting it.
 
-Schema flags need no agreement, because both sides share one schema.
+A schema mark applies to both versions too, unless an item's kind changes to one
+the mark doesn't cover: then the field compares like data.
 
 ### Semantics, next to volatile and generated values
 
@@ -137,9 +140,9 @@ stay as they are. The protocol defines them as non-semantic (`parse/api.rs`
 ### How readers and renderers see it
 
 - **The Engine** builds the effective presentation fields once per comparison:
-  the schema's flags plus the fields both extractions declare. It skips them
-  wherever it compares content today: `Declarations::judged`, `same_content` and
-  the integrity checks.
+  the fields presentation for both versions of each pair. It skips them wherever
+  it compares content today: `Declarations::judged`, `same_content` and the
+  integrity checks.
 - **Renderers** get the comparison document, which carries both extractions. The
   schemas package and the renderer SDK gain
   `presentationFields({before, after})`. Its `of(collection, before, after)`

@@ -82,12 +82,20 @@ fn a_field_the_schema_marks_is_skipped_for_its_kinds_only() {
 }
 
 #[test]
-fn a_kind_change_keeps_the_mark_of_either_version() {
-    let fields = Fields {
+fn a_field_is_presentation_only_where_it_is_for_both_versions() {
+    let marked = Fields {
         before: side(&[], &[]),
         after: side(&[], &[]),
     };
-    assert_eq!(skipped(&fields, ["service", "queue"]), ["shown"]);
+    assert!(
+        skipped(&marked, ["service", "queue"]).is_empty(),
+        "a kind change leaves the mark behind"
+    );
+    let declared = Fields {
+        before: side(&[], &[]),
+        after: side(&[], &["shown"]),
+    };
+    assert_eq!(skipped(&declared, ["service", "queue"]), ["shown"], "marked before, declared after");
 }
 
 #[test]

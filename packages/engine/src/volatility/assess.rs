@@ -88,7 +88,7 @@ impl Declarations {
     /// endpoint alone is not a content change.
     pub fn same_content(&self, before: &ItemRef, after: &ItemRef, endpoints: Option<&HashMap<String, String>>) -> bool {
         let skip = self.skipped(before, after);
-        if !skip.here && skip.below.is_empty() {
+        if skip.below.is_empty() {
             return Content::of(before, endpoints) == Content::of(after, None);
         }
         residual_paths(&Content::of(before, endpoints), &Content::of(after, None), &skip).is_empty()

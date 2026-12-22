@@ -156,6 +156,15 @@ test("a modified relationship's changes show on the card it points to, a label r
       ?.map(line => line.of),
     [['renamed']],
   )
+  // A field both extractions declare presentation is never a line, whatever lines the renderer picks.
+  const declaring = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [],
+    relationships: [],
+    presentation: [{field: 'version', collection: 'relationships'}],
+  }
+  assert.equal(relationshipFieldLines({...model, before: declaring, after: declaring}).size, 0)
 })
 
 test('relationships of different kinds between the same two cards name their kind', () => {

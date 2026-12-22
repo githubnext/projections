@@ -190,8 +190,8 @@ pub struct Extraction {
     #[serde(rename = "volatile", default, skip_serializing_if = "Option::is_none")]
     pub volatile: Option<Vec<Volatile>>,
     /// Data fields the extractor owns that only show facts held elsewhere: a difference in one is never a change when
-    /// both extractions declare it. A schema declares its own fields' presentation in its data rules. Part of the
-    /// digest.
+    /// it is presentation for both versions of an item. A schema declares its own fields' presentation in its data
+    /// rules. Part of the digest.
     #[serde(rename = "presentation", default, skip_serializing_if = "Option::is_none")]
     pub presentation: Option<Vec<Presentation>>,
     /// Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The
@@ -395,8 +395,8 @@ pub struct Tolerance {
 }
 
 /// A `data` field that only shows facts the item holds elsewhere, such as text formatted from them. A difference in it
-/// on a matched item is never a change, but only when both extractions of a comparison declare it. It is still
-/// validated, part of the digest and checked by reruns.
+/// on a matched item is never a change when it is presentation for both versions, each marked by the schema or declared
+/// by its own extraction. It is still validated, part of the digest and checked by reruns.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Presentation {
     /// Defaults to `entities`.

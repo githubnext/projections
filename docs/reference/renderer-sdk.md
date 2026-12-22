@@ -1459,8 +1459,7 @@ presentationFields(sides: { after: Extraction; before: Extraction }): Presentati
 ```
 
 The presentation fields of a comparison's two extractions (`before` and `after`; the same one twice for a single
-extraction), by the Engine's rule: a schema's marked fields apply on their own, an extraction's declared field only
-when both sides declare it.
+extraction), by the Engine's rule: a field is presentation for a pair when it is for both versions.
 
 ### `PresentationFields`
 
@@ -1473,7 +1472,7 @@ elsewhere. Read them like any data; just don't report a difference in one as a c
 
 | Member | Signature | Description |
 |---|---|---|
-| `of` | `of(collection: "entities" \| "relationships", before: Kinded \| undefined, after: Kinded \| undefined): ReadonlySet<string>` | The presentation fields of one matched pair of `collection`: those the schema's data rules mark for either version, and those both extractions' `presentation` lists declare for it. An item on one side only has none: its addition or removal is the change. |
+| `of` | `of: (collection: "entities" \| "relationships", before: Kinded \| undefined, after: Kinded \| undefined) => ReadonlySet<string>` | The presentation fields of one matched pair of `collection`: those presentation for both versions, each marked by the schema's data rules or declared in its own extraction's `presentation` list. An item on one side only has none: its addition or removal is the change. |
 
 ### `PresentationFrame`
 

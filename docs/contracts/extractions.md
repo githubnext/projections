@@ -393,10 +393,11 @@ owns the field:
 - `field` is one top-level `data` key. `kinds` (nonempty, unique, every kind
   when omitted) and `collection` (`entities` by default) scope it as they do a
   volatile declaration.
-- A declared field counts in a comparison only when both extractions declare it
-  for the pair's items, so one side can't turn the other's facts into
-  presentation. A field one side declares and the other doesn't compares like
-  any data.
+- A field counts as presentation for a matched pair only when it is for both
+  versions, each marked by the schema or declared by its own extraction, so one
+  side can't turn the other's facts into presentation. A field one side declares
+  and the other doesn't, or a marked field on an item whose kind changed to one
+  the mark doesn't cover, compares like any data.
 - An extraction can't declare a field that any data rule of its schema defines
   for those kinds, in any vocabulary (`presentation-schema-field`): the schema
   decides what its fields mean.

@@ -244,8 +244,8 @@ type Tolerance struct {
 }
 
 // Presentation is a `data` field that only shows facts the item holds elsewhere, such as text formatted from them. A
-// difference in it on a matched item is never a change, but only when both extractions of a comparison declare it. It
-// is still validated, part of the digest and checked by reruns.
+// difference in it on a matched item is never a change when it is presentation for both versions, each marked by the
+// schema or declared by its own extraction. It is still validated, part of the digest and checked by reruns.
 type Presentation struct {
 	// Collection is defaults to `entities`.
 	Collection string `json:"collection,omitempty"`

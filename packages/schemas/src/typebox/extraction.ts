@@ -268,7 +268,7 @@ export const PresentationSchema = define(
     },
     {
       description:
-        'A `data` field that only shows facts the item holds elsewhere, such as text formatted from them. A difference in it on a matched item is never a change, but only when both extractions of a comparison declare it. It is still validated, part of the digest and checked by reruns.',
+        'A `data` field that only shows facts the item holds elsewhere, such as text formatted from them. A difference in it on a matched item is never a change when it is presentation for both versions, each marked by the schema or declared by its own extraction. It is still validated, part of the digest and checked by reruns.',
     },
   ),
 )
@@ -312,7 +312,7 @@ export const ExtractionSchema = define(
         Type.Array(PresentationSchema, {
           maxItems: maxPresentationDeclarations,
           description:
-            "Data fields the extractor owns that only show facts held elsewhere: a difference in one is never a change when both extractions declare it. A schema declares its own fields' presentation in its data rules. Part of the digest.",
+            "Data fields the extractor owns that only show facts held elsewhere: a difference in one is never a change when it is presentation for both versions of an item. A schema declares its own fields' presentation in its data rules. Part of the digest.",
         }),
       ),
       missingInputs: Type.Optional(

@@ -32,7 +32,8 @@ export type {Edge, Entry, Node, Relationship, Stage, StageName, StageNames} from
 
 /**
  * A presentation declaration, one of an extraction's `presentation`: a top-level `data` field that only shows facts its
- * item holds elsewhere, so a difference in it on a matched item is never a change when both extractions declare it.
+ * item holds elsewhere, so a difference in it on a matched item is never a change when it is presentation for both
+ * versions.
  */
 export type Presentation = PresentationDeclaration
 

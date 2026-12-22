@@ -44,8 +44,9 @@ elsewhere.
 - A schema declares presentation for the fields it defines, with
   `presentation: true` on the data rule's field.
 - An extraction declares it for whole fields it owns, in a top-level
-  `presentation` list of `{field, kinds?, collection?}`. An extraction-declared
-  field is presentation only when both sides of a comparison declare it.
+  `presentation` list of `{field, kinds?, collection?}`.
+- A field is presentation for a matched pair when it is for both versions, each
+  marked by the schema or declared by its own extraction.
 
 A difference in a presentation field on a matched item is never a change,
 whether both sides have the value or only one does. It isn't listed in `varied`,
@@ -70,8 +71,9 @@ can all read it.
   list in Engine code.
 - An extraction can't declare a field any rule of its schema defines, in any
   vocabulary. A declared field can't overlap a `volatile` path, a generated
-  value's basis or a tolerance input. The overlap is checked on each side and on
-  the pair.
+  value's basis or a tolerance input, and neither can a field the schema marks.
+  Because a pair's field must be presentation for both versions, these per-side
+  checks keep every volatile rule off it.
 - The rerun check never skips presentation.
 - All five SDKs gain a `Presentation` type and the extraction's `presentation`
   field (0035 sign-off). The renderer SDK gains `presentationFields`, and the

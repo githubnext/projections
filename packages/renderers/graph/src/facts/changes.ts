@@ -87,7 +87,8 @@ const basisOf = (key: string, bases: readonly string[]) =>
  * changed`), any more counted in one line after them (`2 more fields changed`), and the host's details show them. A
  * generated value's basis in `bases` (see `basisFields`) is only named however few of its places changed: a field that
  * is one (`summaryBasis changed`), or one place for a basis inside a field (`methods.add.basis changed`). The fields in
- * `leading` come first, so the card's line limit never hides them.
+ * `leading` come first, so the card's line limit never hides them. Presentation fields (`presentation`, the row's
+ * from `presentationFields`) are never changes.
  */
 export function cardChanges(
   row: EntityChange<Entity>,
@@ -95,8 +96,9 @@ export function cardChanges(
   locale?: string,
   leading: readonly string[] = [],
   bases: readonly string[] = [],
+  presentation: ReadonlySet<string> = new Set(),
 ): FieldLine[] {
-  const all = fieldLines(row, {exclude: shown})
+  const all = fieldLines(row, {exclude: shown, presentation})
   const lines = [...all.filter(line => leading.includes(line.key)), ...all.filter(line => !leading.includes(line.key))]
   // A field that is or holds a basis is only named when its places are too many to show, as an object is, never drawn
   // whole with its hashes.

@@ -3,10 +3,10 @@
 use super::datum::{fields as data_fields, number};
 use super::fields::{array, fields, length, object, optional, text};
 use super::items::{entity, relationship};
-use super::presentation::{self, unmarked_volatile};
+use super::presentation::{self, unmarked_volatile_with};
 use super::volatile::declarations;
 use crate::canonical::{canonical_order, word};
-use crate::data_rules::VOCABULARIES;
+use crate::data_rules::{DATA_RULES, VOCABULARIES};
 use crate::mib;
 use crate::model::{Entity, Evidence, Extraction, Number, Relationship};
 use crate::presence;
@@ -55,7 +55,7 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
         ));
     }
     let volatile = optional(value, "volatile", path, declarations)?.unwrap_or_default();
-    unmarked_volatile(schema, &volatile, &pointer(path, "volatile"))?;
+    unmarked_volatile_with(DATA_RULES, schema, &volatile, &pointer(path, "volatile"))?;
     let presentation = optional(value, "presentation", path, |value, path| {
         presentation::declarations(value, path, schema, &volatile)
     })?

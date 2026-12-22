@@ -354,6 +354,14 @@ test('presentation fields are left out of field changes: a difference in one is 
     ),
     ['rate'],
   )
+  assert.deepEqual(
+    relationshipLines(
+      {before: link({rate: 1, display: '1/s'}), after: link({rate: 2, display: '2/s'})},
+      {fields: ['display', 'rate'], presentation},
+    ).map(line => line.key),
+    ['rate'],
+    'named fields too',
+  )
   // The diff model reads both extractions' declarations.
   const declaring = item => ({
     protocolVersion: 0,

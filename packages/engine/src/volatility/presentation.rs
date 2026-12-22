@@ -3,8 +3,9 @@
 //! difference in one on a matched item is never a change, on both sides or one.
 //!
 //! A schema marks its own fields in its data rules; an extraction declares the
-//! fields it owns in its top-level `presentation` list, which applies to a pair
-//! only when both extractions declare the field. Presentation is still
+//! fields it owns in its top-level `presentation` list. A field is
+//! presentation for a pair when it is for both versions, each marked by the
+//! schema or declared by its own extraction. Presentation is still
 //! validated, part of the digest and compared by rerun checks.
 
 use crate::data_rules::{DATA_RULES, DataRule};
@@ -98,6 +99,12 @@ impl Side {
             .filter(|declaration| declaration.applies(item))
             .map(|declaration| declaration.field.as_str())
     }
+
+    /// The presentation fields of `item`: marked or declared.
+    fn fields(&self, rules: &[DataRule], item: &ItemRef) -> Vec<String> {
+        let marked = self.marked(rules, item).map(str::to_owned);
+        marked.chain(self.declared(item).map(str::to_owned)).collect()
+    }
 }
 
 /// Both extractions' presentation fields, applied together to matched pairs.
@@ -115,19 +122,18 @@ impl Fields {
         }
     }
 
-    /// Skips a matched pair's presentation fields: those the schema marks for
-    /// either version, and those both extractions declare for it.
+    /// Skips a matched pair's presentation fields: those presentation for
+    /// both versions, each marked by the schema or declared by its own
+    /// extraction. A field is never volatile where it is presentation, so no
+    /// volatile rule of either side reaches a skipped field.
     pub(crate) fn skip(&self, skip: &mut Skip, before: &ItemRef, after: &ItemRef) {
         self.skip_with(DATA_RULES, skip, before, after);
     }
 
     pub(crate) fn skip_with(&self, rules: &[DataRule], skip: &mut Skip, before: &ItemRef, after: &ItemRef) {
-        for field in self.before.marked(rules, before).chain(self.after.marked(rules, after)) {
-            skip.insert(&[field.to_owned()]);
-        }
-        let declared: Vec<&str> = self.before.declared(before).collect();
-        for field in self.after.declared(after).filter(|field| declared.contains(field)) {
-            skip.insert(&[field.to_owned()]);
+        let old = self.before.fields(rules, before);
+        for field in self.after.fields(rules, after).into_iter().filter(|field| old.contains(field)) {
+            skip.insert(&[field]);
         }
     }
 }

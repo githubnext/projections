@@ -372,7 +372,8 @@ type Presentation = Presentation
 ```
 
 A presentation declaration, one of an extraction's `presentation`: a top-level `data` field that only shows facts its
-item holds elsewhere, so a difference in it on a matched item is never a change when both extractions declare it.
+item holds elsewhere, so a difference in it on a matched item is never a change when it is presentation for both
+versions.
 
 ### `PROTOCOL_VERSION`
 

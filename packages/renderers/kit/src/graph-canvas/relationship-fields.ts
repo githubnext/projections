@@ -1,5 +1,5 @@
 // A modified relationship's changes as field lines on the card it points to (see `GraphCanvasProps.changedRelationshipFields`).
-import type {Entity, Relationship} from '@githubnext/projections-schemas'
+import {presentationFields, type Entity, type Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonModel} from '../model.js'
 import type {FieldLine} from '../diff/lines.js'
@@ -76,6 +76,8 @@ export function relationshipFieldLines(
 ): Map<string, FieldLine[]> {
   const rows = new Map<string, EntityChange<Entity>>(model.entities.map(row => [row.id, row]))
   const lines = new Map<string, FieldLine[]>()
+  // Presentation fields (`presentationFields`) never show as changes, whichever lines `pick` gives.
+  const presentation = model.before && model.after ? presentationFields({before: model.before, after: model.after}) : undefined
   const kinds = kindsBetween(model)
   const kindLabel = declaredKindLabels(model)
   for (const row of model.relationships) {
@@ -86,7 +88,11 @@ export function relationshipFieldLines(
     const source = model.entityRow.after.get(after.from)
     if (model.entityRow.before.get(before.from) !== source || model.entityRow.before.get(before.to) !== target) continue
     if (target === undefined || !rows.has(target)) continue
-    const found = pick(row)
+    const skipped = presentation?.of('relationships', before, after)
+    const found = pick(row)?.filter(line => {
+      const field = dataField(line.key)
+      return field === undefined || !skipped?.has(field)
+    })
     if (found === undefined || found.length === 0) continue
     const from = source === undefined ? after.from : (rows.get(source)?.after?.label ?? after.from)
     const named = kindsAmbiguous(kinds.get(JSON.stringify([source ?? after.from, target])) ?? 0)

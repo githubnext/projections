@@ -44,12 +44,7 @@ pub(crate) fn declarations_with(
         let item_path = pointer(path, &index.to_string());
         let declaration = declaration(item, &item_path)?;
         let field_path = pointer(&item_path, "field");
-        let key = (
-            declaration.collection,
-            declaration.field.clone(),
-            declaration.kinds.clone().unwrap_or_default().join("\u{0}"),
-            declaration.kinds.is_some(),
-        );
+        let key = (declaration.collection, declaration.field.clone(), declaration.kinds.clone());
         if !seen.insert(key) {
             return Err(fail(
                 "duplicate-presentation",
@@ -82,12 +77,8 @@ pub(crate) fn declarations_with(
     Ok(result)
 }
 
-/// Rejects a volatile declaration that addresses a field the schema marks
-/// presentation. `path` is the `volatile` list's.
-pub(super) fn unmarked_volatile(schema: &str, volatile: &[Declaration], path: &str) -> Result<(), Failure> {
-    unmarked_volatile_with(DATA_RULES, schema, volatile, path)
-}
-
+/// Rejects a volatile declaration that addresses a field `rules` mark
+/// presentation for `schema`. `path` is the `volatile` list's.
 pub(crate) fn unmarked_volatile_with(rules: &[DataRule], schema: &str, volatile: &[Declaration], path: &str) -> Result<(), Failure> {
     for declaration in volatile {
         for field in schema_marks(rules, schema, declaration.collection, declaration.kinds.as_deref()) {

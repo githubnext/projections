@@ -15,7 +15,7 @@ definitions into [`packages/schemas/schemas/extraction/v0.json`](../../../packag
 | `entities` | array of [`entity`](#entity) | Yes | The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000. At most 250000 items. |
 | `relationships` | array of [`relationship`](#relationship) | Yes | The extraction's relationships: directed links between its entities, by their IDs. At most 500000 items. |
 | `volatile` | array of [`volatile`](#volatile) |  | Data that may vary between runs at the same revision, such as durations or measurements, and how much. Part of the digest. At most 256 items. |
-| `presentation` | array of [`presentation`](#presentation) |  | Data fields the extractor owns that only show facts held elsewhere: a difference in one is never a change when both extractions declare it. A schema declares its own fields' presentation in its data rules. Part of the digest. At most 256 items. |
+| `presentation` | array of [`presentation`](#presentation) |  | Data fields the extractor owns that only show facts held elsewhere: a difference in one is never a change when it is presentation for both versions of an item. A schema declares its own fields' presentation in its data rules. Part of the digest. At most 256 items. |
 | `missingInputs` | array of string |  | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. At most 256 items. Items are unique. |
 | `presence` | `"present"` or `"absent"` |  | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
 | `metadata` | [`data`](#data) |  | Data about the extraction as a whole. |
@@ -165,7 +165,7 @@ Further rules depend on these values; see the JSON Schema for them.
 
 ### `presentation`
 
-A `data` field that only shows facts the item holds elsewhere, such as text formatted from them. A difference in it on a matched item is never a change, but only when both extractions of a comparison declare it. It is still validated, part of the digest and checked by reruns.
+A `data` field that only shows facts the item holds elsewhere, such as text formatted from them. A difference in it on a matched item is never a change when it is presentation for both versions, each marked by the schema or declared by its own extraction. It is still validated, part of the digest and checked by reruns.
 
 | Property | Type | Required | Description |
 |---|---|---|---|

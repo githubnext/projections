@@ -24,10 +24,10 @@ export function relationshipLines(
     return name === 'kind' ? relationship.kind : relationship.data?.[name]
   }
   const data = (name: string) => (relationship: Relationship) => relationship.data?.[name]
-  const named = (name: string) => name === 'label' || name === 'kind'
   const dataKeys = [...new Set([...Object.keys(before.data ?? {}), ...Object.keys(after.data ?? {})])].toSorted()
+  const named = (name: string) => name === 'label' || name === 'kind'
   const fields = options.fields
-    ? options.fields.map(name => ({key: name, read: own(name)}))
+    ? options.fields.filter(name => named(name) || !options.presentation?.has(name)).map(name => ({key: name, read: own(name)}))
     : [
         {key: 'label', read: own('label')},
         {key: 'kind', read: own('kind')},

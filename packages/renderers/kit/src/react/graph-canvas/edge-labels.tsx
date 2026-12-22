@@ -4,7 +4,7 @@ import type {PlacedEdgeLabel} from '../../graph-canvas/edge-label-placement.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {edgeLabelMetrics} from '../../constants/react.js'
 import {changeTextFill} from '../../emphasis.js'
-import {useRef} from 'react'
+import {useRef, type CSSProperties} from 'react'
 import {useFilteredWith} from './filtered-with.js'
 
 /** A part's paint: muted text by its class, or its change hue blended in by its emphasis (`changeTextFill`). */
@@ -23,9 +23,12 @@ export function EdgeLabelLayer({
   placed,
   opacityOf,
   recedes,
+  inkOf,
 }: {
   placed: readonly PlacedEdgeLabel[]
   opacityOf: (key: string) => number
+  /** The color the arrow carrying a label is stroked in (`edgePaint`), its pill's fill and border are tinted from. */
+  inkOf: (key: string) => string | undefined
   /** Whether the arrow carrying a label recedes outside the focus (GraphCanvas `focus`, `linkRecedes`): its pill does too. */
   recedes: (key: string) => boolean
 }) {
@@ -37,11 +40,13 @@ export function EdgeLabelLayer({
   if (!placed.length) return null
   return (
     <g ref={layer} className="pk-edge-labels" aria-hidden="true">
-      {placed.map(({label, box, centre}) => (
+      {placed.map(({label, box, centre, hang}) => (
         <g
           key={label.key}
           className={`pk-edge-label${recedes(label.key) ? ' receded' : ''}`}
           opacity={opacityOf(label.key)}
+          style={inkStyle(inkOf(label.key))}
+          {...(hang ? {'data-edge-label-hang': hang} : {})}
           data-edge-label-of={label.key}
           data-projections-label={label.key}
           data-edge-label-centre={`${centre.x},${centre.y}`}
@@ -64,6 +69,11 @@ export function EdgeLabelLayer({
       ))}
     </g>
   )
+}
+
+/** A pill's ink, its arrow's color (`--pk-edge-label-ink`), which its fill and border are tinted from in the stylesheet. */
+function inkStyle(ink: string | undefined): (CSSProperties & Record<'--pk-edge-label-ink', string>) | undefined {
+  return ink ? {'--pk-edge-label-ink': ink} : undefined
 }
 
 /**

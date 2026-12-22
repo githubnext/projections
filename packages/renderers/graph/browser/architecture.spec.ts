@@ -80,6 +80,64 @@ test('two kinds of relationship between the same resources are labelled only whi
   expect(seen).toBeGreaterThan(0)
 })
 
+for (const name of ['aspire-before', 'aspire-frontend-before', 'aspire-branches-before']) {
+  test(`every pill covers only its own arrow, never another arrow or a card, as ${name.replace('-before', '')} plays`, async ({page}) => {
+    // A pill may lie on the arrow it labels, which is what ties it to that arrow; another arrow or a card under it would
+    // make it read as theirs. Checked in client pixels, every arrow sampled along its length, in every frame scrubbed.
+    const renderer = await openRenderer(page, {
+      renderer: 'architecture',
+      before: fixture(name),
+      after: fixture(name.replace('-before', '-after')),
+      progress: 0,
+    })
+    const covered = () =>
+      renderer.frame.locator('.pk').evaluate(root => {
+        const shown = (element: Element) => Number(element.getAttribute('opacity') ?? 1) > 0
+        const problems: string[] = []
+        const pills = [...root.querySelectorAll<SVGGElement>('[data-edge-label-of]')].filter(shown)
+        const cards = [...root.querySelectorAll<SVGGElement>('.graph-node:not(.graph-group)')].filter(shown)
+        const arrows = [...root.querySelectorAll<SVGGElement>('.graph-link')].filter(shown)
+        for (const pill of pills) {
+          const key = pill.getAttribute('data-edge-label-of') ?? ''
+          const box = pill.querySelector('rect')?.getBoundingClientRect()
+          if (!box) continue
+          const inside = (x: number, y: number) => x > box.left && x < box.right && y > box.top && y < box.bottom
+          for (const arrow of arrows) {
+            // Its own arrow, and those drawn by it (`data-merged-into`), which lie on it.
+            if (arrow.dataset.edgeKey === key || arrow.dataset.mergedInto === key) continue
+            const line = arrow.querySelector<SVGPathElement>('[data-projections-edge="line"]')
+            const matrix = line?.getScreenCTM()
+            if (!line || !matrix) continue
+            for (let at = 0; at <= line.getTotalLength(); at += 1) {
+              const point = line.getPointAtLength(at).matrixTransform(matrix)
+              if (inside(point.x, point.y)) {
+                problems.push(`${key} covers ${arrow.dataset.edgeKey}`)
+                break
+              }
+            }
+          }
+          for (const card of cards) {
+            const other = card.getBoundingClientRect()
+            if (other.left < box.right && box.left < other.right && other.top < box.bottom && box.top < other.bottom) {
+              problems.push(`${key} covers ${card.dataset.entityId}`)
+            }
+          }
+        }
+        return {pills: pills.length, problems}
+      })
+    let pills = 0
+    await renderer.scrub(
+      Array.from({length: 41}, (_, index) => index / 40),
+      async progress => {
+        const frame = await covered()
+        pills += frame.pills
+        expect(frame.problems, `at ${progress}`).toEqual([])
+      },
+    )
+    expect(pills).toBeGreaterThan(0)
+  })
+}
+
 test("one arrow labelled for two relationships keeps each one's identity, and offers each to inspect", async ({page}) => {
   // The front end both references and waits for the API (both become conditional), and the API references and waits
   // for its database: each pair is one arrow with one label.

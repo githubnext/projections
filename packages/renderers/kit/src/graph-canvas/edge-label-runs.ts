@@ -102,3 +102,38 @@ function curveCentres(route: Spline, size: {width: number; height: number}): Poi
 export function centres(route: Spline, size: {width: number; height: number}): Point[] {
   return [...straightRuns(route).flatMap(run => runCentres(run, size)), ...curveCentres(route, size)]
 }
+
+/** A route's points every `edgeLabelMetrics.slide` along it, from its middle outward, each with the way it runs there. */
+function middleOut(route: Spline): {point: Point; way: Point}[] {
+  const points = sampleSpline(route, edgeLabelMetrics.slide)
+  const middle = (points.length - 1) / 2
+  const wayAt = (index: number): Point => {
+    const a = points[Math.max(0, index - 1)],
+      b = points[Math.min(points.length - 1, index + 1)]
+    const length = a && b ? Math.hypot(b.x - a.x, b.y - a.y) : 0
+    return a && b && length > layoutEpsilon ? {x: (b.x - a.x) / length, y: (b.y - a.y) / length} : {x: 0, y: 0}
+  }
+  return points
+    .map((point, index) => ({point, way: wayAt(index), offset: Math.abs(index - middle)}))
+    .toSorted((a, b) => a.offset - b.offset)
+    .map(({point, way}) => ({point, way}))
+}
+
+/**
+ * The places a pill may be centred on a route where no straight run or curve place has room (`centres`): any point
+ * along it, from its middle outward, however far the pill reaches past a short run's ends. Its box must still keep
+ * clear of the route's ends (`placeEdgeLabels`).
+ */
+export function anywhereCentres(route: Spline): Point[] {
+  return middleOut(route).map(({point}) => point)
+}
+
+/**
+ * The points a pill may hang from, its first letter on the line: those where the route runs steeply up or down
+ * (`edgeLabelMetrics.hangSteepness`), from its middle outward.
+ */
+export function hangPoints(route: Spline): Point[] {
+  return middleOut(route)
+    .filter(({way}) => Math.abs(way.y) >= edgeLabelMetrics.hangSteepness)
+    .map(({point}) => point)
+}

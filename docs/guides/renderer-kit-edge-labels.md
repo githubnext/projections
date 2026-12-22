@@ -35,16 +35,27 @@ vocabulary the extraction declares (`declaredKindLabels`, from
 `@githubnext/projections-schemas`), never words made from the kind's identifier;
 a pair a kind of which no vocabulary names keeps an arrow each and no label.
 
-**Placement.** `placeEdgeLabels` puts the pill on its route's longest straight
-run (`straightRuns`), sliding along it and then trying shorter runs, then points
-along its curve from the middle out, each far enough from the route's ends. A
-pill keeps `edgeLabelMetrics.gap` from every card and every other pill, covers
-no other relationship's line and never crosses a boundary's outline. Its text is
-measured as drawn. A pill is never shrunk: with no room it is left out, and its
-relationships keep their own routes, the other pills placed again against them
-(`labelLinks`); a note under the drawing counts it, and each arrow's tooltip
-names its kind. While animated, a label with no room at either end of the
-transition is left out throughout, so it doesn't appear and vanish as cards
-reflow. The pill sits on the stage's color, so its line breaks around it.
-Placement is in layout units, so a phone-width frame draws the same labels,
-scaled with the drawing.
+**A pill covers only its own arrow.** Every pill has a background: its arrow's
+own color mixed into the stage, with a 1 px border a little stronger, the words
+at full intensity. A pill may lie on the arrow it names, never on another arrow
+or a card, so where it sits says which arrow it labels.
+
+**Placement.** `placeEdgeLabels` first puts the pill on its route's longest
+straight run (`straightRuns`), sliding along it and then trying shorter runs,
+then points along its curve from the middle out, each far enough from the
+route's ends. A pill keeps `edgeLabelMetrics.gap` from every card and every
+other pill, covers no other relationship's line and never crosses a boundary's
+outline. A label with no such place gets a second try, against every pill
+already placed, so it never pushes one out: centred anywhere on its own arrow,
+however far past a short run, clear of the arrow's ends; then hung from a steep
+stretch of it with its first letter on the line (`hangShift`), its border kept
+off every other line (`edgeLabelMetrics.borderClearance`). Its text is measured
+as drawn. A pill is never shrunk: with no place in either try it is left out,
+and its relationships keep their own routes, the other pills placed again
+against them (`labelLinks`); a note under the drawing counts it, and each
+arrow's tooltip names its kind. While animated, a label with no room at either
+end of the transition is left out throughout, and one hung at either end hangs
+throughout, so it doesn't appear and vanish, or flip between centred and hung,
+as cards reflow. A move between views carries each pill along its arrow, and
+how far it hangs, from where it was to where it lands. Placement is in layout
+units, so a phone-width frame draws the same labels, scaled with the drawing.

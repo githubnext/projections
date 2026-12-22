@@ -139,9 +139,59 @@ test('a label a move keeps is drawn with no room rather than blinking out, and o
   const [pinned] = placeEdgeLabels([{label: label('a', 'waits for'), route: moved}], {
     cards: [card(0, 0, 300, 200)],
     lines: new Map([['a', moved]]),
-    pinned: new Map([['a', 0.25]]),
+    pinned: new Map([['a', {share: 0.25, hang: 0}]]),
   }).placed
   assert.ok(pinned && Math.abs(pinned.centre.x - 100) < 0.5 && Math.abs(pinned.centre.y - 50) < 0.5, 'a quarter of the way along')
+})
+
+test('a label with no room centred on its line hangs from it, its first letter on the line, covering no other line', () => {
+  const measure = text => text.length * 6
+  const route = lineSpline({x: 0, y: 0}, {x: 0, y: 200})
+  // Another relationship's line 20 to the left: a centred pill, 66 wide, would cover it everywhere.
+  const lines = new Map([
+    ['a', route],
+    ['z', lineSpline({x: -20, y: 0}, {x: -20, y: 200})],
+  ])
+  const [hung] = placeEdgeLabels([{label: label('a', 'waits for'), route}], {cards: [], lines, measure}).placed
+  assert.ok(hung, 'it is placed')
+  assert.equal(hung.hang, 1, 'hung')
+  assert.equal(hung.anchor.x, 0, 'from its own line')
+  // Its first letter's middle on the line: inset 6, then half a letter.
+  assert.equal(hung.box.x + 6 + measure('w') / 2, 0)
+  assert.ok(hung.box.x > -20 + 1, 'its border keeps off the other line')
+  assert.ok(hung.box.y > 10 && hung.box.y + hung.box.height < 190, 'clear of its route’s ends')
+  // With room, the same label is centred on its line.
+  const [centred] = placeEdgeLabels([{label: label('a', 'waits for'), route}], {cards: [], lines: new Map([['a', route]]), measure}).placed
+  assert.equal(centred.hang, 0)
+  assert.equal(centred.centre.x, 0)
+})
+
+test('a label placed off its run never pushes out one placed as before, and a move carries how far it hangs', () => {
+  const measure = text => text.length * 6
+  const routes = new Map([
+    ['a', lineSpline({x: 0, y: 0}, {x: 0, y: 200})],
+    ['b', lineSpline({x: 60, y: 0}, {x: 60, y: 200})],
+    ['z', lineSpline({x: -20, y: 0}, {x: -20, y: 200})],
+  ])
+  const request = key => ({label: label(key, 'waits for'), route: routes.get(key)})
+  const alone = placeEdgeLabels([request('b')], {cards: [], lines: routes, measure}).placed[0]
+  // `a` sorts first, but finds no centred place; `b` keeps the place it has without `a`, and `a` hangs clear of it.
+  const {placed, hidden} = placeEdgeLabels([request('a'), request('b')], {cards: [], lines: routes, measure})
+  assert.deepEqual(hidden, [])
+  const [a, b] = placed
+  assert.deepEqual(b.box, alone.box)
+  assert.equal(a.hang, 1)
+  assert.ok(!overlaps(a.box, b.box), 'the pills overlap')
+  // Halfway through a move from centred to hung, it is drawn halfway between, at the share it is carried to.
+  const [carried] = placeEdgeLabels([request('a')], {
+    cards: [],
+    lines: routes,
+    measure,
+    pinned: new Map([['a', {share: 0.5, hang: 0.5}]]),
+  }).placed
+  const shift = carried.box.width / 2 - 6 - measure('w') / 2
+  assert.equal(carried.anchor.y, 100)
+  assert.equal(carried.centre.x, shift / 2)
 })
 
 test('a label on an S-bend sits on its curve, and never covers another line or crosses a boundary outline', () => {
@@ -159,7 +209,10 @@ test('a label on an S-bend sits on its curve, and never covers another line or c
     ['a', bend],
     ['other', lineSpline({x: 30, y: -100}, {x: 30, y: 220})],
   ])
-  assert.deepEqual(placeEdgeLabels(request, {cards: [], lines: across}).placed, [], 'another line runs through every place')
+  // Another line runs through every place centred on it: the pill hangs from a steep stretch, clear of that line.
+  const [hung] = placeEdgeLabels(request, {cards: [], lines: across}).placed
+  assert.equal(hung?.hang, 1)
+  assert.ok(hung.box.x > 30 || hung.box.x + hung.box.width < 30, 'it covers the other line')
   const outline = {x: 20, y: -50, width: 200, height: 220}
   const kept = placeEdgeLabels(request, {cards: [], lines: new Map([['a', bend]]), outlines: [outline]}).placed
   for (const one of kept) assert.ok(one.box.x >= outline.x || one.box.x + one.box.width <= outline.x, 'it straddles the outline')
@@ -277,15 +330,23 @@ test("a pill recedes with its arrow outside a focus, and an animated drawing kee
     label: {key, members: [key], parts: [{text: 'references', tone: 'muted', emphasis: 0}]},
     box: {x: 0, y: 0, width: 80, height: 16},
     centre: {x: 40, y: 8},
+    anchor: {x: 40, y: 8},
+    hang: 0,
   })
   const markup = renderToStaticMarkup(
     createElement(
       'svg',
       null,
-      createElement(EdgeLabelLayer, {placed: [pill('a'), pill('b')], opacityOf: () => 1, recedes: key => key === 'b'}),
+      createElement(EdgeLabelLayer, {
+        placed: [pill('a'), pill('b')],
+        opacityOf: () => 1,
+        recedes: key => key === 'b',
+        inkOf: key => (key === 'a' ? 'var(--green)' : undefined),
+      }),
     ),
   )
-  assert.match(markup, /class="pk-edge-label" opacity="1" data-edge-label-of="a"/u)
+  // Each pill is tinted from its arrow's color, which the stylesheet mixes into its fill and border.
+  assert.match(markup, /class="pk-edge-label" opacity="1" style="--pk-edge-label-ink:var\(--green\)" data-edge-label-of="a"/u)
   assert.match(markup, /class="pk-edge-label receded" opacity="1" data-edge-label-of="b"/u)
   // Nothing hidden: reserved, the band is drawn, hidden and unannounced; else nothing.
   const reserved = renderToStaticMarkup(createElement(EdgeLabelNote, {hidden: [], reserved: true}))

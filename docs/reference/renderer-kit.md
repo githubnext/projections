@@ -2300,11 +2300,12 @@ What a label must keep clear of (`placeEdgeLabels`).
 | `cards` | `cards: ReadonlyArray<LabelBox>` | Cards' boxes: a label keeps `edgeLabelMetrics.gap` from each. |
 | `frame` | `frame?: LabelBox` | The drawing's bounds: a pill lies wholly inside them, so the view never cuts it off; with no room there, none. |
 | `hidden` | `hidden?: ReadonlySet<string>` | Labels, by key, left out throughout a transition (`endpointHidden`), so a label doesn't appear and vanish as room opens and closes while cards reflow. |
+| `hung` | `hung?: ReadonlySet<string>` | Labels, by key, hung from their arrows at either end of a transition (`transitionHung`): placed in the second pass, hung first wherever they can be, so one doesn't hop between centred and hung while cards reflow. |
 | `kept` | `kept?: ReadonlySet<string>` | Labels, by key, shown throughout a move because both its ends show them (`moveLabels`): one with no place free of the rest for a frame is drawn at its route's first place all the same, so it never blinks out and back. |
 | `lines` | `lines: ReadonlyMap<string, Spline>` | Every drawn relationship's route, by key: a label covers no line but its own. |
 | `measure` | `measure?: TextMeasure` | Measures the pill's text (`canvasTextMeasure`); the kit's estimate by default. |
 | `outlines` | `outlines?: ReadonlyArray<LabelBox>` | Boundaries' outlines: a label lies wholly inside or wholly outside each, never across its outline. |
-| `pinned` | `pinned?: ReadonlyMap<string, number>` | Labels, by key, a move carries along their routes: each pill centred this share of the way along its route (`shareAlong`), wherever that is, so it travels with its arrow rather than hopping between free places. |
+| `pinned` | `pinned?: ReadonlyMap<string, { hang: number; share: number }>` | Labels, by key, a move carries along their routes: each pill drawn at this share of the way along its route (`shareAlong`), hung off it this far (`PillAlong`), wherever that is, so it travels with its arrow rather than hopping between free places. |
 | `scale` | `scale?: number` | How much larger than `edgeLabelMetrics.fontSize` the pill's text is (`canvasTextScale`); 1 by default. |
 
 ### `EdgeLabelPart`
@@ -5047,8 +5048,10 @@ A label placed on its route as a pill.
 
 | Member | Signature | Description |
 |---|---|---|
+| `anchor` | `anchor: Point` | The point of its route it is drawn at: its centre, or, for a hung pill, the point under its first letter. |
 | `box` | `box: LabelBox` | Its pill's box. |
-| `centre` | `centre: Point` | Where its text is centred: on its route. |
+| `centre` | `centre: Point` | Where its text is centred: on its route, or beside it for a pill hung from its first letter. |
+| `hang` | `hang: number` | How far it hangs off its route (`hangShift`): 0 centred on it, 1 hung from its first letter, and between while a move carries it from one to the other. |
 | `label` | `label: EdgeLabel` | The label placed. |
 
 ### `placeEdgeLabels`
@@ -5057,12 +5060,17 @@ A label placed on its route as a pill.
 placeEdgeLabels(requests: ReadonlyArray<EdgeLabelRequest>, obstacles: EdgeLabelObstacles): { hidden: Array<EdgeLabel>; placed: Array<PlacedEdgeLabel> }
 ```
 
-Places each label on its route. A label is a pill centred on its route's longest straight run, sliding along it and
-then trying shorter runs (or, on a route with no straight run long enough, points along its curve from the middle
-out), at the first place where it keeps `edgeLabelMetrics.gap` from every card and every label already placed,
-covers no other relationship's line and crosses no boundary's outline. Labels are placed by key, so a frame places
-them the same way every time. A label with no such place is never shrunk: it is left out (`hidden`), and the drawing
-says so; but one a move keeps (`EdgeLabelObstacles.kept`) is drawn at its first place.
+Places each label on its route as a pill that may cover its own line, never another's or a card. First, as before,
+each label is centred on its route's longest straight run, sliding along it and then trying shorter runs (or, on a
+route with no straight run long enough, points along its curve from the middle out), at the first place where it
+keeps `edgeLabelMetrics.gap` from every card and every label already placed, covers no other relationship's line and
+crosses no boundary's outline. Then each label with no such place gets a second pass, against every pill the first
+placed, so a label placed before is never pushed out: centred anywhere on its route, however far it reaches past a
+short run, then hung from a steep stretch of it with its first letter on the line (`hangShift`), clear of the
+route's ends and keeping its border (`edgeLabelMetrics.borderClearance`) off every other line. Labels are placed by
+key, so a frame places them the same way every time. A label with no place in either pass is never shrunk: it is left
+out (`hidden`), and the drawing says so; but one a move keeps (`EdgeLabelObstacles.kept`) is drawn at its first
+place, and one it carries (`EdgeLabelObstacles.pinned`) where it carries it.
 
 ### `placingContext`
 

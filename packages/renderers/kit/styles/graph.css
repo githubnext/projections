@@ -546,7 +546,17 @@
   pointer-events: none;
 }
 .pk-edge-label-back {
-  fill: var(--graph-bg);
+  /*
+   * Every pill has a background: a light tint of its arrow's own color (`--pk-edge-label-ink`, set from the arrow's
+   * paint) on the stage, with a 1 px border a little stronger, so it reads as part of its arrow and never as a card. In
+   * the dark theme the same share of the stage gives a subdued tint.
+   */
+  --pk-edge-label-fill-share: 16%;
+  --pk-edge-label-border-share: 25%;
+  fill: color-mix(in srgb, var(--pk-edge-label-ink, var(--edge)) var(--pk-edge-label-fill-share), var(--graph-bg));
+  stroke: color-mix(in srgb, var(--pk-edge-label-ink, var(--edge)) var(--pk-edge-label-border-share), var(--graph-bg));
+  stroke-width: var(--projections-border-width);
+  vector-effect: non-scaling-stroke;
 }
 .pk-edge-label-text {
   font-size: var(--projections-font-size-xs);

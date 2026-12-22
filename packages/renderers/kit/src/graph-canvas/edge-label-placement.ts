@@ -3,7 +3,7 @@ import type {Point} from '../edge-arrows.js'
 import {sampleSpline, type Spline} from '../splines.js'
 import {edgeLabelMetrics, routeMiddle} from '../constants/react.js'
 import type {EdgeLabel} from './edge-labels.js'
-import {centres} from './edge-label-runs.js'
+import {anywhereCentres, centres, hangPoints} from './edge-label-runs.js'
 import {pointAlong} from './route-share.js'
 
 /** A box in layout units. */
@@ -24,8 +24,23 @@ export interface PlacedEdgeLabel {
   label: EdgeLabel
   /** Its pill's box. */
   box: LabelBox
-  /** Where its text is centred: on its route. */
+  /** Where its text is centred: on its route, or beside it for a pill hung from its first letter. */
   centre: Point
+  /** The point of its route it is drawn at: its centre, or, for a hung pill, the point under its first letter. */
+  anchor: Point
+  /**
+   * How far it hangs off its route (`hangShift`): 0 centred on it, 1 hung from its first letter, and between while a
+   * move carries it from one to the other.
+   */
+  hang: number
+}
+
+/** Where a pill sits along its arrow: how far along, as a share of its length (`shareAlong`), and how far it hangs. */
+export interface PillAlong {
+  /** How far along its route its anchor is, 0 at its start to 1 at its end. */
+  share: number
+  /** How far it hangs off its route (`PlacedEdgeLabel.hang`). */
+  hang: number
 }
 
 /** Measures the pill's text, in layout units. */
@@ -78,6 +93,24 @@ export function pillSize(label: Pick<EdgeLabel, 'parts'>, measure: TextMeasure =
   return {width: Math.ceil(text + inset * 2), height: Math.ceil(height * scale)}
 }
 
+/**
+ * How far right of its anchor a hung pill's centre sits: so its first letter's middle is on the line, its text starting
+ * `edgeLabelMetrics.inset` in from its left end; none for a pill narrower than that.
+ */
+export function hangShift(label: Pick<EdgeLabel, 'parts'>, size: {width: number}, measure: TextMeasure = estimate): number {
+  const first =
+    label.parts
+      .find(part => part.text.trim())
+      ?.text.trimStart()
+      .charAt(0) ?? ''
+  return Math.max(0, size.width / 2 - edgeLabelMetrics.inset - measure(first) / 2)
+}
+
+/** A box grown by `by` on every side. */
+function grown(box: LabelBox, by: number): LabelBox {
+  return {x: box.x - by, y: box.y - by, width: box.width + by * 2, height: box.height + by * 2}
+}
+
 /** Whether two boxes come within `gap` of each other. */
 function near(a: LabelBox, b: LabelBox, gap: number): boolean {
   return a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height + gap && b.y < a.y + a.height + gap
@@ -126,62 +159,109 @@ export interface EdgeLabelObstacles {
    */
   kept?: ReadonlySet<string>
   /**
-   * Labels, by key, a move carries along their routes: each pill centred this share of the way along its route
-   * (`shareAlong`), wherever that is, so it travels with its arrow rather than hopping between free places.
+   * Labels, by key, a move carries along their routes: each pill drawn at this share of the way along its route
+   * (`shareAlong`), hung off it this far (`PillAlong`), wherever that is, so it travels with its arrow rather than
+   * hopping between free places.
    */
-  pinned?: ReadonlyMap<string, number>
+  pinned?: ReadonlyMap<string, PillAlong>
+  /**
+   * Labels, by key, hung from their arrows at either end of a transition (`transitionHung`): placed in the second pass,
+   * hung first wherever they can be, so one doesn't hop between centred and hung while cards reflow.
+   */
+  hung?: ReadonlySet<string>
 }
 
 /**
- * Places each label on its route. A label is a pill centred on its route's longest straight run, sliding along it and
- * then trying shorter runs (or, on a route with no straight run long enough, points along its curve from the middle
- * out), at the first place where it keeps `edgeLabelMetrics.gap` from every card and every label already placed,
- * covers no other relationship's line and crosses no boundary's outline. Labels are placed by key, so a frame places
- * them the same way every time. A label with no such place is never shrunk: it is left out (`hidden`), and the drawing
- * says so; but one a move keeps (`EdgeLabelObstacles.kept`) is drawn at its first place.
+ * Places each label on its route as a pill that may cover its own line, never another's or a card. First, as before,
+ * each label is centred on its route's longest straight run, sliding along it and then trying shorter runs (or, on a
+ * route with no straight run long enough, points along its curve from the middle out), at the first place where it
+ * keeps `edgeLabelMetrics.gap` from every card and every label already placed, covers no other relationship's line and
+ * crosses no boundary's outline. Then each label with no such place gets a second pass, against every pill the first
+ * placed, so a label placed before is never pushed out: centred anywhere on its route, however far it reaches past a
+ * short run, then hung from a steep stretch of it with its first letter on the line (`hangShift`), clear of the
+ * route's ends and keeping its border (`edgeLabelMetrics.borderClearance`) off every other line. Labels are placed by
+ * key, so a frame places them the same way every time. A label with no place in either pass is never shrunk: it is left
+ * out (`hidden`), and the drawing says so; but one a move keeps (`EdgeLabelObstacles.kept`) is drawn at its first
+ * place, and one it carries (`EdgeLabelObstacles.pinned`) where it carries it.
  */
 export function placeEdgeLabels(
   requests: readonly EdgeLabelRequest[],
   obstacles: EdgeLabelObstacles,
 ): {placed: PlacedEdgeLabel[]; hidden: EdgeLabel[]} {
-  const {gap, sampleSpacing} = edgeLabelMetrics
+  const {gap, sampleSpacing, endClearance, borderClearance} = edgeLabelMetrics
   const measure = obstacles.measure ?? estimate
   const outlines = obstacles.outlines ?? []
   const samples = [...obstacles.lines].map(([key, route]) => ({key, points: sampleSpline(route, sampleSpacing)}))
   const placed: PlacedEdgeLabel[] = []
-  const hidden: EdgeLabel[] = []
   const order = requests.toSorted((a, b) => a.label.key.localeCompare(b.label.key))
   const {frame} = obstacles
-  const fits = (box: LabelBox, own: ReadonlySet<string>) =>
+  const fits = (box: LabelBox, own: ReadonlySet<string>, clearance = 0) =>
     (!frame || within(box, frame)) &&
     !obstacles.cards.some(card => near(box, card, gap)) &&
     !placed.some(other => near(box, other.box, gap)) &&
     outlines.every(outline => within(box, outline) || !near(box, outline, 0)) &&
-    !samples.some(line => !own.has(line.key) && line.points.some(point => inside(point, box)))
+    !samples.some(line => !own.has(line.key) && line.points.some(point => inside(point, grown(box, clearance))))
+  const pending: EdgeLabelRequest[] = []
   for (const request of order) {
-    if (obstacles.hidden?.has(request.label.key)) {
-      hidden.push(request.label)
+    if (obstacles.hidden?.has(request.label.key)) continue
+    // One hung at either end of a transition waits for the second pass, where it hangs first.
+    const settled = obstacles.pinned?.has(request.label.key) === true || obstacles.kept?.has(request.label.key) === true
+    if (obstacles.hung?.has(request.label.key) && !settled) {
+      pending.push(request)
       continue
     }
     const own = new Set(request.label.members)
-    const size = pillSize(request.label, measure, obstacles.scale)
-    const share = obstacles.pinned?.get(request.label.key)
-    const centred = share === undefined ? undefined : pointAlong(request.route, share)
+    const at = pillAt(request.label, measure, obstacles.scale)
+    const along = obstacles.pinned?.get(request.label.key)
+    const carried = along === undefined ? undefined : pointAlong(request.route, along.share)
     // A label a move keeps sits at its route's middle when the route is too short to offer a place.
     const kept = obstacles.kept?.has(request.label.key) === true
     const midpoint = kept ? pointAlong(request.route, routeMiddle) : undefined
-    const places = centred ? [centred] : centres(request.route, size)
-    const candidates = (places.length || !midpoint ? places : [midpoint]).map(centre => ({
-      centre,
-      box: {x: Math.round(centre.x - size.width / 2), y: Math.round(centre.y - size.height / 2), ...size},
-    }))
+    const places = carried && along ? [at(carried, along.hang)] : centres(request.route, at.size).map(centre => at(centre, 0))
+    const candidates = places.length || !midpoint ? places : [at(midpoint, 0)]
     // A pill a move carries along its route, or keeps, is drawn where it goes whether or not that place is free.
-    const held = centred !== undefined || kept
+    const held = carried !== undefined || kept
     const pill = candidates.find(candidate => fits(candidate.box, own)) ?? (held ? candidates[0] : undefined)
+    if (pill) placed.push({label: request.label, ...pill})
+    else pending.push(request)
+  }
+  const hidden: EdgeLabel[] = []
+  for (const request of pending) {
+    const own = new Set(request.label.members)
+    const at = pillAt(request.label, measure, obstacles.scale)
+    const clear = (box: LabelBox) => [request.route[0], request.route.at(-1)].every(end => !end || !inside(end, grown(box, endClearance)))
+    const centred = [...centres(request.route, at.size), ...anywhereCentres(request.route)].map(point => at(point, 0))
+    const hung = hangPoints(request.route).map(point => at(point, 1))
+    // A label hung at either end of a transition hangs wherever it can; any other is centred wherever it can be first.
+    const candidates = obstacles.hung?.has(request.label.key) ? [...hung, ...centred] : [...centred, ...hung]
+    const pill = candidates.find(candidate => clear(candidate.box) && fits(candidate.box, own, borderClearance))
     if (pill) placed.push({label: request.label, ...pill})
     else hidden.push(request.label)
   }
-  return {placed, hidden}
+  const keyed = (a: {key: string}, b: {key: string}) => a.key.localeCompare(b.key)
+  return {
+    placed: placed.toSorted((a, b) => keyed(a.label, b.label)),
+    hidden: [...order.filter(request => obstacles.hidden?.has(request.label.key)).map(request => request.label), ...hidden].toSorted(keyed),
+  }
+}
+
+/**
+ * A label's pill drawn at a point of its route (`anchor`), hung off it `hang` of the way (`hangShift`): its size, and its
+ * centre and box there, on whole units.
+ */
+function pillAt(
+  label: Pick<EdgeLabel, 'parts'>,
+  measure: TextMeasure,
+  scale: number | undefined,
+): ((anchor: Point, hang: number) => Omit<PlacedEdgeLabel, 'label'>) & {size: {width: number; height: number}} {
+  const size = pillSize(label, measure, scale)
+  const shift = hangShift(label, size, measure)
+  const at = (anchor: Point, hang: number) => {
+    const centre = {x: anchor.x + shift * hang, y: anchor.y}
+    const box = {x: Math.round(centre.x - size.width / 2), y: Math.round(centre.y - size.height / 2), ...size}
+    return {centre, anchor, hang, box}
+  }
+  return Object.assign(at, {size})
 }
 
 /**

@@ -4,6 +4,7 @@ import type {AccentFamily, ChangeFamily, PaneMark} from '../types.js'
 import {describe, visible, visuallyHidden} from './paint.js'
 import {colorsIn, familyHues, isPainted, paintsOf} from './accents/hues.js'
 import {edgeHues} from './accents/edges.js'
+import {svgFill} from './accents/surfaces.js'
 import {inlineRun} from './text-runs.js'
 import {edgeSlack, paintedAlpha, tallestChip} from '../constants.js'
 
@@ -29,8 +30,8 @@ const sameBox = (a: DOMRect, b: DOMRect) =>
 
 /** Whether a style paints a surface (a background, or an SVG shape's fill) in any color, neutral included. */
 const surface = (element: Element, style: CSSStyleDeclaration) =>
-  element instanceof SVGGeometryElement
-    ? style.fill !== 'none' && isPainted(style.fill)
+  element instanceof SVGElement
+    ? svgFill(element, style)
     : isPainted(style.backgroundColor) || colorsIn(style.backgroundImage).some(isPainted)
 
 const contains = (outer: DOMRect, inner: DOMRect) =>

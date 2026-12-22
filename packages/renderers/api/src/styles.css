@@ -83,6 +83,20 @@
   grid-row: 1;
   align-self: start;
 }
+/*
+ * A name the whole list draws that this scope leaves out, hidden, so the name column is as wide in either scope
+ * (`NameSizers`): a row of the shared columns, as padded across as a row, that takes no height and draws nothing.
+ */
+.api-declarations > .api-name-sizer {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  height: 0;
+  padding-inline: var(--projections-space-4);
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
 /* A fold (the Changes scope) spans the row, aligned with the names, and separates like a row. */
 .api-declarations > .pk-fold {
   grid-column: 1 / -1;

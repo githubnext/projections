@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {identifier, stripeAttribute, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {stripeAttribute, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
 import {
   changeMark,
@@ -16,7 +16,6 @@ import {
   statusParts,
 } from '@githubnext/projections-renderer-kit'
 import {
-  BreakableText,
   ChangeFooter,
   EmptyDomain,
   Fold,
@@ -24,7 +23,6 @@ import {
   Identifier,
   Notice,
   Prose,
-  Replacement,
   type RendererProps,
   useDrawnItem,
   useScopeKept,
@@ -33,20 +31,19 @@ import {
 import {comparisonNames, comparisonRows, compactRows, declarationLimit, declarationNoun, limitEntries, revisionRows} from './model.js'
 import {apiSection, declarationSections, rowSection, sectionOrder, type SectionId} from './sections.js'
 import {sectionCount} from './section-count.js'
-import {routeMethod, sharedRoutePrefix} from './routes.js'
-import {plainPill, routePill, showsPreviousLabel, type RoutePill} from './route-pill.js'
+import {sharedRoutePrefix} from './routes.js'
+import {plainPill, routePill, type RoutePill} from './route-pill.js'
 import {rowNames, type Names} from './row-names.js'
 import {breakingFirst, compatibilityOf, reasonText, type Compatibility} from './compatibility.js'
 import type {Side} from './signature.js'
 import {CompatibilityFooter, CompatibilityNotices} from './compatibility-view.js'
 import {Attributes} from './attributes-view.js'
-import {PreviousLabel} from './label-view.js'
 import {DiffSignature, RevisionSignature} from './signature-view.js'
 import {DataChanges} from './data-changes-view.js'
 import type {accepts} from './accepts.js'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {useNameCuts} from './name-fit.js'
-import {DeclarationName} from './name-view.js'
+import {NameCell, NameSizers} from './name-cell.js'
 import {apiControls} from './controls.js'
 import {isMcpSurface} from './mcp.js'
 import {McpView} from './mcp-view.js'
@@ -61,34 +58,6 @@ function sectionTitle(title: string, prefix: string | undefined): ReactNode {
     <span title={`${title} under ${prefix}`}>
       {title} under <Identifier>{prefix}</Identifier>
     </span>
-  )
-}
-
-/** The declaration's qualified name, when it says more than its label: `old → new` when it changed. */
-function Identity({ids, labels}: {ids: string[]; labels: string[]}) {
-  if (ids.every((id, index) => id === labels[index])) return null
-  return (
-    <code className="semantic-id" {...identifier}>
-      {ids.length > 1 && ids[0] !== ids[1] ? (
-        // The kit's replacement in text: `old → new` where they fit, the new one under the old (↳) where not.
-        <Replacement
-          text
-          was={
-            <del>
-              <BreakableText text={ids[0] ?? ''} />
-            </del>
-          }
-          now={
-            <span>
-              <span className="sr-only"> now </span>
-              <BreakableText text={ids[1] ?? ''} />
-            </span>
-          }
-        />
-      ) : (
-        <BreakableText text={ids.at(-1) ?? ''} />
-      )}
-    </code>
   )
 }
 
@@ -157,9 +126,6 @@ function Declaration({
   // A declaration is one thing the list draws, a change when it changed.
   useDrawnItem(isChanged(row))
   const classified = compatibility?.changes.get(row.id)
-  const relabelled = showsPreviousLabel(previous, entity, pill)
-  const shown = previous ? [previous, entity] : [entity]
-  const {ids, qualified, short, shortRuns} = rowNames({entity, previous, side, names, compactNames, compact, routePrefix})
   return (
     <section
       className={`api-declaration${selected ? ' selected' : ''}`}
@@ -168,29 +134,16 @@ function Declaration({
       {...listedMark()}
       {...(diff ? changeMark(row) : {})}
     >
-      <div className="api-declaration-name">
-        <span className="api-declaration-head" style={emphasisStyle(emphasis)}>
-          {relabelled && (
-            <span className="api-previous-label">
-              <span className="sr-only">Previously </span>
-              <PreviousLabel previous={previous} />
-              <span aria-hidden="true"> →</span>
-            </span>
-          )}
-          <DeclarationName
-            entity={entity}
-            qualified={qualified}
-            runs={shortRuns}
-            shown={short}
-            method={routes ? routeMethod(short ?? qualified ?? entity.label) : undefined}
-            change={pill.change}
-            was={pill.was}
-            select={selectControl(selected)}
-            onClick={() => onSelect(row.id)}
-          />
-        </span>
-        {!qualified && <Identity ids={ids} labels={shown.map(item => item.label)} />}
-      </div>
+      <NameCell
+        entity={entity}
+        previous={previous}
+        pill={pill}
+        names={rowNames({entity, previous, side, names, compactNames, compact, routePrefix})}
+        routes={routes}
+        headStyle={emphasisStyle(emphasis)}
+        select={selectControl(selected)}
+        onClick={() => onSelect(row.id)}
+      />
       <div className="api-declaration-signature">
         {children}
         {diff && classified && (
@@ -333,11 +286,17 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
       kinds,
       count,
     )
-  // One status cell width for every row, from the longest change status this comparison can show.
-  const parts = Math.max(1, ...rows.map(row => statusParts(row).length))
+  // What the All scope draws: every row, up to the limit. The list's density, its status column and its name column
+  // follow it in either scope, so a switch between Changes and All never resizes a row, and Changes looks like All.
+  const whole = useMemo(() => {
+    const {include} = listCap(model, all, declarationLimit, undefined)
+    return all.filter(row => include.has(row.id))
+  }, [model, all])
+  // One status cell width for every row, from the longest change status the whole list can show.
+  const parts = Math.max(1, ...whole.map(row => statusParts(row).length))
   const statusWidth: Style = {'--pk-status-width': parts > 1 ? '21ch' : '11ch'}
   const style = comparing ? statusWidth : undefined
-  const compact = entries.filter(entry => entry.type === 'item').length > compactRows
+  const compact = whole.length > compactRows
   const root = useRef<HTMLDivElement>(null)
   // A compact name wraps where its row has room, and is cut only where wrapping would make a one-line row taller:
   // measured again whenever what the list draws changes.
@@ -368,6 +327,29 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
     return [{section: apiSection(id, entities), entries: inSection, count, prefix}]
   })
   const notices = (compatibility?.notices.length ?? 0) > 0 || total > drawn
+  // A name cell's makings, as a row draws it.
+  const cellOf = (item: EntityChange<Entity>) => {
+    const routes = sectionOf(item) === 'routes'
+    const prefix = routes ? routePrefix : undefined
+    const entity = (diff ? (item.after ?? item.before) : item[side]) ?? item.after ?? item.before
+    if (!entity) return []
+    const previous = diff ? item.after && item.before : undefined
+    return [
+      {
+        entity,
+        previous,
+        pill: diff ? routePill(item, routes) : plainPill,
+        names: rowNames({entity, previous, side: diff ? undefined : side, names, compactNames, compact, routePrefix: prefix}),
+        routes,
+      },
+    ]
+  }
+  // Each section's names the whole list draws that this scope leaves out, drawn hidden so its name column is as wide.
+  const drawnNow = new Set(entries.flatMap(entry => (entry.type === 'item' ? [entry.item.id] : [])))
+  const sizersOf = (id: SectionId) =>
+    whole
+      .filter(item => !drawnNow.has(item.id) && sectionOf(item) === id)
+      .flatMap(item => cellOf(item).map(cell => ({key: item.id, ...cell})))
   const row = (entry: Folded<EntityChange<Entity>>) => {
     if (entry.type === 'fold') {
       return (
@@ -469,6 +451,7 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
                 {...(compact ? {'data-density': 'compact'} : {})}
               >
                 {sectionEntries.map(row)}
+                <NameSizers cells={sizersOf(section.id)} />
               </div>
             </Group>
           ))}

@@ -285,6 +285,38 @@ test('a long list draws each nested row on one line, closer together', async ({p
   expect(long).toBeLessThan(short * 0.75)
 })
 
+test('a list is as dense, and its name column as wide, in the Changes scope as in All, so a switch resizes no row', async ({page}) => {
+  // Forty unchanged declarations, one with a long name, and one that changes: All draws them all, Changes only the last.
+  const unchanged = [
+    ...Array.from({length: 40}, (_, index) => declaration(`same${index}`, `same${index}(): void`)),
+    declaration('aLongDeclarationNameThatSetsTheNameColumn', 'aLongDeclarationNameThatSetsTheNameColumn(): void'),
+  ]
+  const was = extraction('api/v0', [...unchanged, declaration('hello', 'hello(): string')])
+  const now = extraction('api/v0', [...unchanged, declaration('hello', 'hello(name: string): string')])
+  const drawn = async (changesOnly: boolean) => {
+    const renderer = await openRenderer(page, {
+      renderer: 'api',
+      before: was,
+      after: now,
+      filter: {query: '', changesOnly, ids: null, scope: null},
+    })
+    const name = renderer.frame.locator('[data-entity-id="hello"] .api-declaration-name')
+    await expect(name).toBeVisible()
+    const list = renderer.frame.locator('.api-declarations').filter({has: name})
+    return {
+      density: await list.getAttribute('data-density'),
+      nameWidth: (await name.boundingBox())?.width,
+      sizers: await renderer.frame.locator('.api-name-sizer').count(),
+    }
+  }
+  const all = await drawn(false)
+  const changes = await drawn(true)
+  expect(all.density, 'All lists 42 rows: compact').toBe('compact')
+  expect(changes.density, 'compact in the Changes scope too').toBe('compact')
+  expect(Math.abs((changes.nameWidth ?? 0) - (all.nameWidth ?? Number.NaN)), 'the name column as wide').toBeLessThan(0.5)
+  expect(all.sizers, 'All draws every name itself').toBe(0)
+})
+
 test('a compact name wraps where its row has room, and is a density cut only where wrapping would grow a one-line row', async ({page}) => {
   const prefix = 'Aspire.Hosting.Redis.RedisBuilderExtensions'
   const long = (name: string) => `${prefix}.${name}(IResourceBuilder<RedisCommanderResource>, Int32?, CancellationToken)`

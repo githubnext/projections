@@ -6,7 +6,7 @@ use crate::model::{
     Change, Comparison, Context, Entity, Evidence, Extraction, Fields, Group, ItemRef, LabelPart, Location, Number, Relationship, Reverse,
     Step,
 };
-use crate::volatility::{Declaration, Tolerance, Variation, Varied};
+use crate::volatility::{Declaration, Presentation, Tolerance, Variation, Varied};
 use serde::ser::{Serialize, Serializer};
 use serde_json::{Value, json};
 
@@ -28,6 +28,7 @@ enum Field<'a> {
     LabelParts(&'a [LabelPart]),
     Location(&'a Location),
     Declarations(&'a [Declaration]),
+    Presentations(&'a [Presentation]),
     Tolerance(&'a Tolerance),
     Entities(&'a [Entity]),
     Relationships(&'a [Relationship]),
@@ -56,6 +57,7 @@ impl Serialize for Field<'_> {
             Field::LabelParts(parts) => serializer.collect_seq(*parts),
             Field::Location(location) => location.serialize(serializer),
             Field::Declarations(declarations) => serializer.collect_seq(*declarations),
+            Field::Presentations(declarations) => serializer.collect_seq(*declarations),
             Field::Tolerance(tolerance) => tolerance.serialize(serializer),
             Field::Entities(entities) => serializer.collect_seq(*entities),
             Field::Relationships(relationships) => serializer.collect_seq(*relationships),
@@ -156,6 +158,12 @@ entries!(Declaration, |this| [
     ("tolerance", this.tolerance.as_ref().map(Field::Tolerance)),
 ]);
 
+entries!(Presentation, |this| [
+    ("collection", Some(Field::Text(this.collection.name()))),
+    ("kinds", this.kinds.as_deref().map(Field::Texts)),
+    ("field", Some(Field::Text(&this.field))),
+]);
+
 entries!(Extraction, |this| [
     ("protocolVersion", Some(Field::Number(this.protocol_version))),
     ("schema", Some(Field::Text(this.schema))),
@@ -164,6 +172,7 @@ entries!(Extraction, |this| [
     ("presence", this.presence.map(|presence| Field::Text(presence.name()))),
     ("metadata", this.metadata.as_ref().map(Field::Fields)),
     ("volatile", nonempty(&this.volatile).map(Field::Declarations)),
+    ("presentation", nonempty(&this.presentation).map(Field::Presentations)),
     ("entities", Some(Field::Entities(&this.entities))),
     ("relationships", Some(Field::Relationships(&this.relationships))),
 ]);

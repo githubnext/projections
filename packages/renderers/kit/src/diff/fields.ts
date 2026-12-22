@@ -55,12 +55,14 @@ const entityFields = ['label', 'kind', 'confidence'] as const
  * with its `source`. Pass `fields` to compare only those, in that order: the
  * entity's own fields by name, the rest `data` fields. Pass `data` instead to
  * compare only those `data` fields, whatever their names, so a `data.label`
- * is never read as the entity's label.
+ * is never read as the entity's label. Pass `presentation` (the pair's
+ * fields from `presentationFields`) to leave out `data` fields whose
+ * differences are never a change.
  */
 export function fieldChanges(
   before: Entity | undefined,
   after: Entity | undefined,
-  options: {fields?: readonly string[]; data?: readonly string[]} = {},
+  options: {fields?: readonly string[]; data?: readonly string[]; presentation?: ReadonlySet<string>} = {},
 ): FieldChange[] {
   if (!before || !after) return []
   const changes: FieldChange[] = []
@@ -78,6 +80,7 @@ export function fieldChanges(
       ? options.fields.filter(key => !(entityFields as readonly string[]).includes(key))
       : [...new Set([...Object.keys(before.data ?? {}), ...Object.keys(after.data ?? {})])].toSorted())
   for (const key of keys) {
+    if (options.presentation?.has(key)) continue
     const a = before.data?.[key],
       b = after.data?.[key]
     if (!sameValue(a, b)) changes.push({key, source: 'data', before: a, after: b, status: fieldStatus(a, b)})

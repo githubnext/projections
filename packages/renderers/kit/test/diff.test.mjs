@@ -25,6 +25,7 @@ import {
   listMembers,
   nlcstSplitter,
   proseDiff,
+  relationshipLines,
   textBreaks,
   textSegments,
   transitionOnOneLine,
@@ -329,6 +330,48 @@ test("a data field named like the entity's own is kept apart from it", () => {
       .entity('e')
       .fields.map(change => `${change.source}.${change.key}`),
     ['data.label'],
+  )
+})
+
+test('presentation fields are left out of field changes: a difference in one is never a change', () => {
+  const card = data => ({id: 'e', kind: 'service', label: 'S', data})
+  const row = {id: 'e', status: 'modified', before: card({port: 80, display: 'S :80'}), after: card({port: 81, display: 'S on 81'})}
+  const presentation = new Set(['display'])
+  assert.deepEqual(
+    fieldLines(row, {presentation}).map(line => line.key),
+    ['port'],
+  )
+  assert.deepEqual(
+    fieldChanges(row.before, row.after, {presentation}).map(change => change.key),
+    ['port'],
+  )
+  const nested = {...row, before: card({display: {text: 'a'}}), after: card({display: {text: 'b'}})}
+  assert.deepEqual(fieldLines(nested, {object: 'display', presentation}), [])
+  const link = data => ({id: 'l', kind: 'calls', from: 'a', to: 'b', label: '', data})
+  assert.deepEqual(
+    relationshipLines({before: link({rate: 1, display: '1/s'}), after: link({rate: 2, display: '2/s'})}, {presentation}).map(
+      line => line.key,
+    ),
+    ['rate'],
+  )
+  // The diff model reads both extractions' declarations.
+  const extraction = entity => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [entity],
+    relationships: [],
+    presentation: [{field: 'display'}],
+  })
+  const model = comparisonModel(extraction(row.before), extraction(row.after), {
+    protocolVersion: 0,
+    changes: [{id: 'e', collection: 'entities', before: ['e'], after: ['e'], status: 'modified', correspondence: 'exact'}],
+    steps: [{changes: ['e']}],
+  })
+  assert.deepEqual(
+    diffModel(model)
+      .entity('e')
+      .fields.map(change => change.key),
+    ['port'],
   )
 })
 

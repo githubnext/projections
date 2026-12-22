@@ -186,15 +186,18 @@ export function leafChanges(a: unknown, b: unknown, path: string): {key: string;
  * `data` field instead, such as a resource's `values`, down to the leaves
  * that changed (see `leafChanges`), so a nested setting reads as its own path
  * (`properties.hardwareProfile.vmSize`) rather than the whole object twice.
+ * Pass `presentation` (the row's fields from `presentationFields`) to leave
+ * out `data` fields whose differences are never a change.
  */
 export function fieldLines(
   row: EntityChange<Entity>,
-  options: {fields?: readonly string[]; exclude?: readonly string[]; object?: string} = {},
+  options: {fields?: readonly string[]; exclude?: readonly string[]; object?: string; presentation?: ReadonlySet<string>} = {},
 ): FieldLine[] {
   const {before, after} = row
   if (!before || !after) return []
   const exclude = new Set(options.exclude ?? [])
   if (options.object) {
+    if (options.presentation?.has(options.object)) return []
     const of = (entity: Entity) => {
       const value = entity.data?.[options.object!]
       return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
@@ -207,7 +210,7 @@ export function fieldLines(
   const compared = options.fields
     ? {fields: options.fields}
     : {data: [...new Set([...Object.keys(before.data ?? {}), ...Object.keys(after.data ?? {})])].toSorted()}
-  return fieldChanges(before, after, compared)
+  return fieldChanges(before, after, {...compared, ...(options.presentation ? {presentation: options.presentation} : {})})
     .filter(change => !exclude.has(change.key))
     .map(change => fieldLine(change.key, change.before, change.after))
 }

@@ -1,14 +1,14 @@
 # Presentation data
 
-Status: proposal, for the owner's sign-off (a new SDK concept, decision
-[0035](../../.decisions/0035-sdk-functions-for-built-ins.md)). Draft decision:
-[0052](../../.decisions/0052-presentation-data.md).
+Status: accepted, including the owner's sign-off on the new SDK concept
+(decision [0035](../../.decisions/0035-sdk-functions-for-built-ins.md)).
+Decision: [0052](../../.decisions/0052-presentation-data.md).
 
 ## The problem
 
 Some `data` only shows facts the item already holds elsewhere. The first case is
-an `api/v0` declaration's `written`
-([0049](../../.decisions/0049-written-declarations.md)): its text as the
+an `api/v0` declaration's `written` (decision 0049, in
+[#1360](https://github.com/githubnext/projections/pull/1360)): its text as the
 language writes it, each fragment pointing into `contract`. When a printer
 changes its spacing, `written` changes and `contract` doesn't. That must never
 count as an API change.
@@ -141,9 +141,10 @@ stay as they are. The protocol defines them as non-semantic (`parse/api.rs`
   wherever it compares content today: `Declarations::judged`, `same_content` and
   the integrity checks.
 - **Renderers** get the comparison document, which carries both extractions. The
-  renderer SDK gains `presentationFields(document)`. It returns the same set the
-  Engine uses, from the published data rules and the two `presentation` lists,
-  and its fixtures are shared with the Engine's tests.
+  schemas package and the renderer SDK gain
+  `presentationFields({before, after})`. Its `of(collection, before, after)`
+  returns the same set the Engine uses for a pair, from the data rules and the
+  two `presentation` lists; tests on both sides cover the same cases.
   - The kit's generic data-change rows skip presentation fields. A pair modified
     for some other reason won't list "written changed" as a data change.
   - Renderers still read presentation values freely. That's what they're for:

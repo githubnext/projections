@@ -159,6 +159,7 @@ export interface Extraction extends Omit<Static<typeof ExtractionSchema>, 'entit
 // Domain schemas ------------------------------------------------------------------------------------------------
 
 export {dataRules, domainDescriptions, fieldTypes, kindLabelFormat, relationshipKindLabel, vocabularies} from './domains.js'
+export {presentationFields, type PresentationFields} from './presentation-fields.js'
 export {apiDeclarationKinds, apiDeclarations} from './api-contract.js'
 export type {
   DataOf,

@@ -8,11 +8,12 @@ import {fieldLine, type FieldLine} from './lines.js'
  * then each `data` field by name (`data.kind` for one named like either of those; or only `fields`, in that order), each one added, removed or modified (`fieldLine`): values verbatim (`formatChange`: as JSON where two would read alike), and a list of
  * strings, numbers or booleans with the members it gained and lost (`listMembers`). A relationship that only moved
  * between items (its ends changed) has none: the diff draws its old and new routes instead. A label that only repeats
- * a data field's change (a dependency labelled with its version range) is left to that field.
+ * a data field's change (a dependency labelled with its version range) is left to that field. Pass `presentation` (the
+ * row's fields from `presentationFields`) to leave out `data` fields whose differences are never a change.
  */
 export function relationshipLines(
   row: {before?: Relationship | undefined; after?: Relationship | undefined},
-  options: {fields?: readonly string[]; exclude?: readonly string[]} = {},
+  options: {fields?: readonly string[]; exclude?: readonly string[]; presentation?: ReadonlySet<string>} = {},
 ): FieldLine[] {
   const {before, after} = row
   if (!before || !after) return []
@@ -30,7 +31,9 @@ export function relationshipLines(
     : [
         {key: 'label', read: own('label')},
         {key: 'kind', read: own('kind')},
-        ...dataKeys.map(name => ({key: named(name) ? `data.${name}` : name, read: data(name)})),
+        ...dataKeys
+          .filter(name => !options.presentation?.has(name))
+          .map(name => ({key: named(name) ? `data.${name}` : name, read: data(name)})),
       ]
   const lines = fields
     .filter(field => !exclude.has(field.key) && !sameValue(field.read(before), field.read(after)))

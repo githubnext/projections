@@ -1,7 +1,7 @@
 ---
 id: '0052'
 title: Presentation data is never a change; the schema or the extraction that owns a field declares it
-status: proposed
+status: accepted
 date: 2026-12-21
 kind: decision
 supersedes: []
@@ -66,8 +66,8 @@ can all read it.
 
 ## Implications
 
-- `api/v0`'s `written` (0049) is presentation through its data rule. The
-  Engine's hardcoded list is removed.
+- `api/v0`'s `written` (0049) is presentation through its data rule, with no
+  list in Engine code.
 - An extraction can't declare a field any rule of its schema defines, in any
   vocabulary. A declared field can't overlap a `volatile` path, a generated
   value's basis or a tolerance input. The overlap is checked on each side and on

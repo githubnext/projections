@@ -248,10 +248,23 @@ export function sameDefinition(a, b) {
   return typeof digest(a) === 'string' && digest(a) === digest(b)
 }
 
-/** The most characters of one note, or of the reason the base is missing, the comment shows. */
+/** The most characters of one note or notice, or of the reason the base is missing, the comment shows. */
 export const maxNoteText = 1000
-/** The most notes about the whole comparison the comment shows. */
+/** The most notes about the whole comparison, or notices about one projection's, the comment shows. */
 export const maxNotes = 10
+
+/**
+ * A saved comparison's notices, in the CLI's words and order: what qualifies its changes, such as a changed extractor
+ * configuration, which the CLI's attribution leads with (docs/contracts/comparisons.md), and anything else the
+ * comparison says besides its changes. At most `maxNotes`, each at most `maxNoteText` characters: the lead is first.
+ */
+export function comparisonNotices(comparison) {
+  const notices = Array.isArray(comparison?.notices) ? comparison.notices : []
+  return notices
+    .filter(notice => typeof notice === 'string' && notice.trim())
+    .slice(0, maxNotes)
+    .map(notice => notice.slice(0, maxNoteText))
+}
 
 /** Whether a comparison failed because the two sides were extracted with different definitions. */
 export const redefined = message => /different projection definitions/u.test(message ?? '')

@@ -111,6 +111,17 @@ const resultLines = {
   error: projection => `It couldn't be compared: ${markdownText(projection.message ?? 'see the workflow run')}`,
 }
 
+/**
+ * A compared projection's notices, under its result and before its images, each as the CLI's text says it (`Note: …`):
+ * they qualify every change it shows, such as a changed extractor configuration.
+ */
+function noticeLines(projection) {
+  const notices = (projection.notices ?? [])
+    .slice(0, maxNotes)
+    .map(notice => `> **Note:** ${markdownText(String(notice).slice(0, maxNoteText))}`)
+  return notices.length ? ['', ...notices] : []
+}
+
 /** How the table of projections the comment doesn't show describes each. */
 const tableResult = {
   changed: 'changed',
@@ -178,6 +189,7 @@ export function comparisonComment(
       `#### ${title}`,
       '',
       resultLines[projection.status]?.(projection) ?? '',
+      ...noticeLines(projection),
       ...picture(projection, published ? images : undefined),
       ...(prArtifacts && Object.hasOwn(prArtifacts, projection.id)
         ? ['', `[Open in the Artifacts tab](${prArtifacts[projection.id]}) to explore it interactively.`]

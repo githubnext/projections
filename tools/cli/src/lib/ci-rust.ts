@@ -1,17 +1,6 @@
-// Reading Rust source without a parser, for the OS guards of ci-guards.ts: where a bracketed run closes, and which files
-// the out-of-line modules a file declares live in. Where the item an attribute applies to ends is ci-rust-extent.ts's.
+// Reading Rust source without a parser, for the OS guards of ci-guards.ts: which files the out-of-line modules a file
+// declares live in. Brackets are ci-rust-brackets.ts's, and where the item an attribute applies to ends ci-rust-extent.ts's.
 import type {Range} from './ci-lines.ts'
-import {tokens, type Place} from './ci-rust-tokens.ts'
-
-/** Where a balanced run of brackets that opens at `from` closes. */
-export function closing(lines: readonly string[], from: Place, open: string, close: string): Place {
-  let depth = 0
-  for (const {text, line, column} of tokens(lines, from)) {
-    if (text === open) depth++
-    else if (text === close && --depth === 0) return {line, column}
-  }
-  return {line: lines.length - 1, column: 0}
-}
 
 /** An out-of-line module declaration: `mod unix;`, `pub(crate) mod windows;`. */
 const moduleDeclaration = /^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;/u

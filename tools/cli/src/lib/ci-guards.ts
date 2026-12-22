@@ -11,7 +11,8 @@
 // reads the changed lines (ci-lines.ts).
 import type {Contents} from './ci-files.ts'
 import {changedLines, type Range} from './ci-lines.ts'
-import {closing, moduleFiles} from './ci-rust.ts'
+import {closing} from './ci-rust-brackets.ts'
+import {moduleFiles} from './ci-rust.ts'
 import {itemEnd} from './ci-rust-extent.ts'
 import {goBuildLines} from '../constants.ts'
 

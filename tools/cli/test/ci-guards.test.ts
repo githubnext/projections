@@ -199,3 +199,14 @@ test("strings, raw strings, comments and character literals don't hide or invent
   const text = present(readText(root, path), path)
   assert.equal(guardedLines(text)[0]?.to, text.split('\n').indexOf('}') + 1)
 })
+
+test("turbofish generics, a block followed by another or an index, a field's arrow type and a final literal stay guarded", () => {
+  const cases: [string, string[], number][] = [
+    ['a turbofish over lines', ['fn f() {', '    #[cfg(unix)]', '    choose::<A,', '        B>();', '}'], 4],
+    ['a block then the body', ['fn f() {', '    #[cfg(unix)]', '    if unsafe { ready() } {', '        go();', '    }', '}'], 5],
+    ['a block then an index', ['fn f() {', '    #[cfg(unix)]', '    let value = { make() }', '        [index];', '}'], 4],
+    ['an arrow in a field', ['struct S {', '    #[cfg(unix)]', '    callback: fn() ->', '        Result<u8, u8>,', '}'], 4],
+    ['a final multi-line string', ['fn f() {', '    vec![', '        #[cfg(unix)]', '        "a', '        b"', '    ];', '}'], 5],
+  ]
+  for (const [name, lines, to] of cases) assert.equal(guardedLines(lines.join('\n'))[0]?.to, to, name)
+})

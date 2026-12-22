@@ -9,9 +9,15 @@ export interface Place {
 }
 
 export interface Token extends Place {
+  /** The word or punctuation; `LITERAL` for a string, raw string or character literal, whose text doesn't matter. */
   text: string
   word: boolean
+  /** The line it ends on: a string's can be past the line it starts on. */
+  end: number
 }
+
+/** The text of a literal's token. */
+export const LITERAL = 'literal'
 
 const wordChar = /\w/u
 /** A character literal from its opening quote: `'x'`, `'\n'`, `'\''`, `'\x7f'`, `'\u{1F600}'`. */
@@ -73,11 +79,12 @@ function word(cursor: Cursor): Token & {rawEnd?: string} {
   while (end < text.length && wordChar.test(text[end] ?? '')) end++
   const value = text.slice(column, end)
   cursor.column = end
-  if (!['r', 'br', 'cr'].includes(value)) return {text: value, word: true, line, column}
+  const plain = {text: value, word: true, line, column, end: line}
+  if (!['r', 'br', 'cr'].includes(value)) return plain
   const hashes = /^#*/u.exec(text.slice(end))?.[0] ?? ''
-  if (text[end + hashes.length] !== '"') return {text: value, word: true, line, column}
+  if (text[end + hashes.length] !== '"') return plain
   cursor.column = end + hashes.length + 1
-  return {text: value, word: true, line, column, rawEnd: `"${hashes}`}
+  return {...plain, rawEnd: `"${hashes}`}
 }
 
 /** The tokens of a file from a place on. */
@@ -90,18 +97,21 @@ export function* tokens(lines: readonly string[], from: Place): Generator<Token>
     else if (/\s/u.test(char)) cursor.column++
     else if (text.startsWith('/*', column)) cursor.skipComment()
     else if (char === '"') {
+      const start = cursor.line
       cursor.column++
       cursor.skipString()
+      yield {text: LITERAL, word: false, line: start, column, end: cursor.line}
     } else if (char === "'") {
       const literal = charLiteral.exec(text.slice(column))?.[0]
       cursor.column += literal?.length ?? 1
+      if (literal !== undefined) yield {text: LITERAL, word: false, line: cursor.line, column, end: cursor.line}
     } else if (wordChar.test(char)) {
       const {rawEnd, ...token} = word(cursor)
-      if (rawEnd === undefined) yield token
-      else cursor.skipRaw(rawEnd)
+      if (rawEnd !== undefined) cursor.skipRaw(rawEnd)
+      yield rawEnd === undefined ? token : {...token, text: LITERAL, word: false, end: cursor.line}
     } else {
       cursor.column++
-      yield {text: char, word: false, line: cursor.line, column}
+      yield {text: char, word: false, line: cursor.line, column, end: cursor.line}
     }
   }
 }

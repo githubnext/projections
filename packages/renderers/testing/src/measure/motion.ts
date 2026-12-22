@@ -30,10 +30,14 @@ function drawnAs(element: Element, id: string): string {
  * part-transparent, fading in or out (`motionFadingOpacity`); the keys of those inside a picture that moves itself
  * (`ownViewChangeAttribute`); and the labels drawn and visible (`drawnLabels`).
  */
-function drawnItems(): Pick<MotionFrame, 'items' | 'fading' | 'own' | 'labels' | 'fadingLabels'> {
+function drawnItems(
+  named: Map<Element, string>,
+): Pick<MotionFrame, 'items' | 'fading' | 'own' | 'drawings' | 'unnamed' | 'labels' | 'fadingLabels'> {
   const items: Record<string, [number, number, number, number]> = {}
+  const naming = new Map<Element, string>()
   const fading: string[] = []
   const own: string[] = []
+  const drawings: Record<string, string> = {}
   const seen = new Map<string, number>()
   const cache: OpacityCache = new Map()
   const [top, bottom] = [-innerHeight * motionBand, innerHeight * (1 + motionBand)]
@@ -48,11 +52,37 @@ function drawnItems(): Pick<MotionFrame, 'items' | 'fading' | 'own' | 'labels' |
     if (!element.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue
     const key = repeat ? `${id}#${repeat}` : id
     items[key] = [x, y, width, height]
+    naming.set(element, key)
+    if (id !== entity) drawings[key] = entity
     if (effectiveOpacity(element, cache) < motionFadingOpacity) fading.push(key)
     if (element.closest(`[${ownViewChangeAttribute}]`)) own.push(key)
   }
+  const unnamed = stillDrawn(named, naming)
+  named.clear()
+  for (const [element, key] of naming) named.set(element, key)
   const labels = drawnLabels(cache)
-  return {items, ...(fading.length ? {fading} : {}), ...(own.length ? {own} : {}), ...labels}
+  return {
+    items,
+    ...(fading.length ? {fading} : {}),
+    ...(own.length ? {own} : {}),
+    ...(Object.keys(drawings).length ? {drawings} : {}),
+    ...(unnamed.length ? {unnamed} : {}),
+    ...labels,
+  }
+}
+
+/**
+ * The keys of the items the frame before drew (`named`, each element by its key) whose element is still drawn and
+ * visible now but names no item (`naming` hasn't it): its `data-entity-id` taken off while it stays where it was.
+ */
+function stillDrawn(named: ReadonlyMap<Element, string>, naming: ReadonlyMap<Element, string>): string[] {
+  const kept: string[] = []
+  for (const [element, key] of named) {
+    if (naming.has(element) || !element.isConnected) continue
+    const {width, height} = element.getBoundingClientRect()
+    if ((width || height) && element.checkVisibility({visibilityProperty: true, opacityProperty: true})) kept.push(key)
+  }
+  return kept
 }
 
 /**
@@ -85,7 +115,9 @@ export function motionStart({routes = false}: {routes?: boolean} = {}): void {
   const frames: MotionFrame[] = []
   const start = performance.now()
   let handle = 0
-  const drawn = (ms: number): MotionFrame => (routes ? {ms, ...drawnItems(), routes: drawnRoutes()} : {ms, ...drawnItems()})
+  // Each element drawn in the last frame, by the item it drew, to tell one still drawn unnamed from one gone.
+  const named = new Map<Element, string>()
+  const drawn = (ms: number): MotionFrame => (routes ? {ms, ...drawnItems(named), routes: drawnRoutes()} : {ms, ...drawnItems(named)})
   const record = (now: number) => {
     frames.push(drawn(now - start))
     handle = requestAnimationFrame(record)

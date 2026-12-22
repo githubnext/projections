@@ -5,6 +5,8 @@ import {ownViewChangeAttribute, viewChangeAnimationId} from '@githubnext/project
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {glideFrames, planGlide, type GlideBox, type GlideItem} from '../scope-glide.js'
 import {glideElementLimit, viewMorphLeastFrames} from '../constants.js'
+import {glideGhostAttribute} from '../constants/glide-ghosts.js'
+import {drawGhosts} from './scope-ghosts.js'
 
 /** The page's blocks as the old view drew them: each element's box, its item, and what each closed fold presented. */
 export interface GlideCapture {
@@ -14,6 +16,19 @@ export interface GlideCapture {
   ids: ReadonlyMap<Element, string | null>
   /** The box of the closed fold that presented each item (`data-entity-aliases`), which the item opens out of. */
   folds: ReadonlyMap<string, GlideBox>
+  /**
+   * The element each block sat in, a block without a box (`display: contents`) included: what a block the new view
+   * drops is drawn leaving under (`drawGhosts`).
+   */
+  parents: ReadonlyMap<Element, Element>
+  /** The blocks in each block (and the root), in order: a ghost is drawn among stand-ins for its old siblings. */
+  children: ReadonlyMap<Element, readonly Element[]>
+  /** Each block's attributes as the old view drew it: a ghost and what it sits in are drawn as they were. */
+  attributes: ReadonlyMap<Element, readonly (readonly [name: string, value: string])[]>
+  /** The blocks that clipped what they held (`overflow`): a ghost is clipped to their old boxes, as it was. */
+  clips: ReadonlySet<Element>
+  /** How present each block was drawn: its opacity, as it was then, times that of each block it sat in. */
+  opacities: ReadonlyMap<Element, number>
 }
 
 /** An element and the nearest of the page's blocks it sits in. */
@@ -28,15 +43,18 @@ interface Block {
  */
 function blocks(root: Element): Block[] | undefined {
   const found: Block[] = []
-  const visit = (element: Element, parent: Element | undefined): boolean => {
+  function visitChildren(element: Element, parent: Element | undefined): boolean {
+    return [...element.children].every(child => visit(child, parent))
+  }
+  function visit(element: Element, parent: Element | undefined): boolean {
     if (found.length >= glideElementLimit) return false
+    // What a glide draws leaving is no block of the page.
+    if (element.hasAttribute(glideGhostAttribute)) return true
     found.push({element, parent})
     if (element instanceof SVGElement || element.hasAttribute(ownViewChangeAttribute)) return true
-    for (const child of element.children) if (!visit(child, element)) return false
-    return true
+    return visitChildren(element, element)
   }
-  for (const child of root.children) if (!visit(child, undefined)) return undefined
-  return found
+  return visitChildren(root, undefined) ? found : undefined
 }
 
 const box = (element: Element): GlideBox | undefined => {
@@ -69,14 +87,31 @@ export function captureGlide(root: Element): GlideCapture | undefined {
   const boxes = new Map<Element, GlideBox>()
   const ids = new Map<Element, string | null>()
   const folds = new Map<string, GlideBox>()
-  for (const {element} of found) {
+  const parents = new Map<Element, Element>()
+  const children = new Map<Element, Element[]>()
+  const attributes = new Map<Element, (readonly [string, string])[]>()
+  const clips = new Set<Element>()
+  const opacities = new Map<Element, number>()
+  for (const {element, parent} of found) {
+    const holder = parent ?? root
+    parents.set(element, holder)
+    const siblings = children.get(holder) ?? []
+    siblings.push(element)
+    children.set(holder, siblings)
+    attributes.set(
+      element,
+      [...element.attributes].map(({name, value}) => [name, value] as const),
+    )
+    const style = getComputedStyle(element)
+    if (style.overflowX !== 'visible' || style.overflowY !== 'visible') clips.add(element)
+    opacities.set(element, Number(style.opacity) * (opacities.get(holder) ?? 1))
     const drawn = box(element)
     if (!drawn) continue
     boxes.set(element, drawn)
     ids.set(element, element.getAttribute('data-entity-id'))
     for (const id of presents(element)) folds.set(id, drawn)
   }
-  return {boxes, ids, folds}
+  return {boxes, ids, folds, parents, children, attributes, clips, opacities}
 }
 
 /**
@@ -84,10 +119,36 @@ export function captureGlide(root: Element): GlideCapture | undefined {
  * waits for it, and the glide stops only its own.
  */
 const glides = new WeakSet<Animation>()
+/** The animations of what a glide draws leaving: a glide that replaces it lets them finish (`playGlide`). */
+const leaving = new WeakSet<Animation>()
 
-/** Cancels the glide under `root`, if one plays: its blocks drawn where the view puts them. A renderer's own moves play on. */
+/** Cancels the glide under `root`, if one plays: its blocks drawn where the view puts them, what it drew leaving gone. A renderer's own moves play on. */
 export function stopGlide(root: Element): void {
   for (const animation of root.getAnimations({subtree: true})) if (glides.has(animation)) animation.cancel()
+  for (const layer of root.querySelectorAll(`:scope > [${glideGhostAttribute}]`)) layer.remove()
+}
+
+/** Cancels the moves of the glide under `root`, letting what it draws leaving go on fading out: a glide replaces it. */
+function stopMoves(root: Element): void {
+  for (const animation of root.getAnimations({subtree: true})) if (glides.has(animation) && !leaving.has(animation)) animation.cancel()
+}
+
+/** A layer under `root` to draw what leaves in, over the page, taking no room and no pointer. */
+function ghostLayer(root: Element): HTMLElement {
+  const layer = root.ownerDocument.createElement('div')
+  layer.setAttribute(glideGhostAttribute, '')
+  layer.setAttribute('aria-hidden', 'true')
+  Object.assign(layer.style, {
+    position: 'absolute',
+    left: '0',
+    top: '0',
+    width: '0',
+    height: '0',
+    overflow: 'visible',
+    pointerEvents: 'none',
+  })
+  root.appendChild(layer)
+  return layer
 }
 
 /**
@@ -97,7 +158,7 @@ export function stopGlide(root: Element): void {
  * its offset to its translate (before its transform, so the block's own scale doesn't scale it) and ends on its opacity. The animations carry `viewChangeAnimationId`, so a check can wait for them.
  */
 export function playGlide(root: Element, captured: GlideCapture): void {
-  stopGlide(root)
+  stopMoves(root)
   const found = blocks(root)
   if (!found) return
   const items: GlideItem<Element>[] = []
@@ -123,8 +184,28 @@ export function playGlide(root: Element, captured: GlideCapture): void {
     })
   }
   const {steps, duration} = planGlide(items)
-  if (!steps.length) return
+  // Each block the new view drops, drawn leaving: into the fold that now presents it, where one does.
+  const folds = new Map<string, GlideBox>()
+  for (const {key, now} of items) for (const id of presents(key)) folds.set(id, now)
+  const layer = ghostLayer(root)
+  const ghosts = drawGhosts(root, layer, captured, folds, duration, drawnScale(root))
+  if (!ghosts.length) layer.remove()
+  if (!steps.length && !ghosts.length) return
   const animations: Animation[] = []
+  for (const {element, frames} of ghosts) {
+    const {x: sx, y: sy} = drawnScale(root)
+    const animation = element.animate(
+      frames.map(({offset, x, y, opacity}) => ({offset, translate: `${x / sx}px ${y / sy}px`, opacity})),
+      // Held at its end once finished, gone, until its layer is removed: unfilled, it would be drawn whole a frame.
+      {duration, id: viewChangeAnimationId, fill: 'forwards'},
+    )
+    leaving.add(animation)
+    animations.push(animation)
+  }
+  // What it drew leaving goes once it has left, or its glide is stopped.
+  if (ghosts.length) {
+    void Promise.allSettled(animations.slice(0, ghosts.length).map(animation => animation.finished)).then(() => layer.remove())
+  }
   for (const step of steps) {
     const frames = glideFrames(step, duration, step.arrives ? Number(getComputedStyle(step.key).opacity) : 1)
     const timing = {duration, id: viewChangeAnimationId}

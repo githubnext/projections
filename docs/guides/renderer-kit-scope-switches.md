@@ -13,6 +13,9 @@ renderer has drawn it, moves each block from where it was to where it is:
 - A block both views draw glides to its new place, carrying what it holds.
 - A block only the new view draws fades in where it goes, or opens out of the
   closed fold that presented it (`data-entity-aliases`).
+- A block only the old view drew fades out where it was, or closes into the fold
+  that now presents it. The glide draws a copy of it, inert and hidden from
+  assistive technology, after React has removed it.
 
 A list folded with `useFolds` and `Fold`, a `DataTable`, a `Group`, or any other
 HTML a renderer lays out with CSS gets this with no code of its own. The glide
@@ -31,7 +34,8 @@ const {circles: drawn, view: shown} = useScopeMorph(target, props, morph, travel
 ```
 
 - `morph(from, to, mix)` returns the frame `mix` (0 to 1) of the way between two
-  of your frames. Fade in what only `to` draws with `arrivalPresence`.
+  of your frames. Fade in what only `to` draws with `arrivalPresence`, and keep
+  drawing what only `from` draws, fading it out with `departurePresence`.
 - `travel(from, to)` says how far the farthest thing drawn moves, in CSS px,
   which sets how long the move takes.
 - When the layout for a new scope arrives later, as one laid out in the
@@ -75,7 +79,11 @@ which:
   its place alone, so it isn't read there;
 - a label hides and shows again, or shows and hides again (a label may come or
   go once, with its relationships);
-- a label hops along its arrow: one step much longer than the steps around it.
+- a label hops along its arrow: one step much longer than the steps around it;
+- something in view that only the old scope drew vanishes in one frame, rather
+  than fading out or leaving the view. A drawing of the same item another way (a
+  relationship drawn between other rows) counts as still drawn, and so does an
+  element still drawn that stops naming its item (`data-entity-id` taken off).
 
 `GraphCanvas` places each move's labels once, keeps a label it showed at the
 start until the move lands, and carries each pill along its arrow, so its labels

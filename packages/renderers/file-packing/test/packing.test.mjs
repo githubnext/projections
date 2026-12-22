@@ -455,6 +455,44 @@ test('across a scope switch, every circle stays inside its folder and moves on s
   )
 })
 
+test('across a scope switch, a circle only the old packing draws closes in its folder as it fades out', async () => {
+  const {morphPacking} = await import('../node_modules/.cache/test/scope-morph.js')
+  const circle = (id, x, y, r, parent) => ({
+    id,
+    x,
+    y,
+    r,
+    opacity: 1,
+    depth: parent ? 2 : 1,
+    filled: !parent,
+    value: r,
+    local: 1,
+    ...(parent ? {parent} : {}),
+  })
+  const view = {x: 0, y: 0, width: 500, height: 500, scale: 1}
+  // A folder moves and grows from radius 50 to 100; a file in it leaves the new packing.
+  const from = {circles: [circle('src', 200, 200, 50), circle('gone', 220, 200, 20, 'src')], view}
+  const to = {circles: [circle('src', 300, 200, 100)], view}
+  const start = morphPacking(from, to, 0).circles.find(item => item.id === 'gone')
+  assert.deepEqual([start.x, start.y, start.r, start.opacity], [220, 200, 20, 1], 'drawn as it was')
+  let last = start
+  for (let step = 1; step <= 10; step++) {
+    const {circles} = morphPacking(from, to, step / 20)
+    const folder = circles.find(item => item.id === 'src')
+    const gone = circles.find(item => item.id === 'gone')
+    if (!gone) break
+    assert.ok(gone.opacity <= last.opacity && gone.r <= last.r * 2, `it fades and closes at ${step / 20}`)
+    assert.ok(Math.hypot(gone.x - folder.x, gone.y - folder.y) + gone.r <= folder.r + 1e-9, `inside its folder at ${step / 20}`)
+    last = gone
+  }
+  assert.ok(last.opacity < 1)
+  assert.equal(
+    morphPacking(from, to, 1).circles.find(item => item.id === 'gone'),
+    undefined,
+    'gone once landed',
+  )
+})
+
 test("a scope switch's travel is how far a circle moves on screen, its view's origin and scale counted", async () => {
   const {packingTravel} = await import('../node_modules/.cache/test/scope-morph.js')
   const circle = {id: 'src', x: 100, y: 100, r: 50, opacity: 1, depth: 1, filled: true, value: 50, local: 1}
@@ -462,4 +500,36 @@ test("a scope switch's travel is how far a circle moves on screen, its view's or
   const from = {circles: [circle], view: {x: 0, y: 0, width: 500, height: 500, scale: 1}}
   const to = {circles: [circle], view: {x: 200, y: 0, width: 500, height: 500, scale: 1}}
   assert.equal(packingTravel(from, to), 200)
+})
+
+test("a leaving folder's name, which the new scope's document has no arc for, is set along an arc of its own", async () => {
+  const {createElement} = await import('react')
+  const {renderToStaticMarkup} = await import('react-dom/server')
+  const {Circles} = await import('../node_modules/.cache/test/circles.js')
+  const circle = {id: 'directory:docs', x: 100, y: 100, r: 40, opacity: 0.5, depth: 1, filled: false, value: 40, local: 1}
+  const drawn = {
+    circle,
+    id: circle.id,
+    row: {id: circle.id, status: 'unchanged'},
+    r: 40,
+    emphasis: 0,
+    changed: false,
+    paint: undefined,
+    folder: true,
+    select: () => undefined,
+    label: 'docs',
+    text: 'docs',
+    status: undefined,
+    labelY: 0,
+    statusY: 0,
+    arc: 'top',
+    flags: [],
+    removedGhost: false,
+    ground: 'stage',
+    holdsChanges: false,
+  }
+  const markup = renderToStaticMarkup(createElement(Circles, {drawn: [drawn], selectedId: null, arcIds: new Map()}))
+  const arc = /<path id="([^"]+)"/u.exec(markup)?.[1]
+  assert.ok(arc && arc !== 'undefined', markup)
+  assert.ok(markup.includes(`href="#${arc}"`), 'its name follows that arc')
 })

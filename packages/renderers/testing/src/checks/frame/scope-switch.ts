@@ -13,9 +13,11 @@ import {
   scopeLandingTimeoutMs,
 } from '../../constants.js'
 import {blinkingLabels, hoppingLabels} from './scope-labels.js'
+import {vanishedItems} from './scope-departures.js'
 import {recordSwitch, scopeSwitches, switchable} from './switches.js'
 
 export {blinkingLabels, hoppingLabels, type Blink, type Hop} from './scope-labels.js'
+export {vanishedItems, type Vanish} from './scope-departures.js'
 
 type Box = readonly [number, number, number, number]
 
@@ -148,7 +150,8 @@ function named(jumps: readonly Jump[]): string {
 }
 
 /**
- * What a recorded switch draws badly, one line each: items that jump or resize at once (`jumpedItems`), and labels that blink
+ * What a recorded switch draws badly, one line each: items that jump or resize at once (`jumpedItems`) or vanish
+ * (`vanishedItems`), and labels that blink
  * (`blinkingLabels`) or hop (`hoppingLabels`).
  */
 function switchLines(where: string, recording: {frames: readonly MotionFrame[]; viewport: {width: number; height: number}}): string[] {
@@ -164,6 +167,17 @@ function switchLines(where: string, recording: {frames: readonly MotionFrame[]; 
     lines.push(
       `Switching ${where}, ${resized.length} ${resized.length === 1 ? 'item changes' : 'items change'} size in one frame rather than growing or shrinking with the move: ${named(resized)}. ` +
         "In a picture the renderer moves itself, morph each item's size between the two views as well as its place (a box, a boundary's outline, a route), or draw it again with a fade.",
+    )
+  }
+  const vanished = vanishedItems(recording.frames, recording.viewport)
+  if (vanished.length) {
+    const items = vanished
+      .slice(0, namedItems)
+      .map(({item, ms}) => `${item} (at ${ms} ms)`)
+      .join(', ')
+    lines.push(
+      `Switching ${where}, ${vanished.length} ${vanished.length === 1 ? 'item vanishes' : 'items vanish'} in one frame rather than fading out: ${items}${vanished.length > namedItems ? ', …' : ''}. ` +
+        "Lists folded with the kit fade out what the new view leaves out as they glide; a picture the renderer lays out itself keeps what only the old view draws where it was, fading out with the kit's departurePresence.",
     )
   }
   const blinks = blinkingLabels(recording.frames)

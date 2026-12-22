@@ -1,6 +1,9 @@
 // The scope glide page's script (scope-glide.spec.ts bundles it): a page that glides across a switch between Changes and
 // All (`useScopeGlide`), with two parts that report whether they are still drawing the new scope (`useScopeLanding`)
-// and a subtree that moves its own view (`ownViewChange`), its own move started as the scope changes.
+// and a subtree that moves its own view (`ownViewChange`), its own move started as the scope changes, and a block only
+// All draws, which leaves as the page switches to Changes; and, only All draws them too, a block inside a wrapper that
+// draws no box, a block drawn at half size by its own transform, the second of a striped list's items (a fold between),
+// a block drawn half transparent, a block clipped by what it sits in, and a block in one whose attribute is All's.
 import {createElement as h, useLayoutEffect, useRef} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
@@ -90,6 +93,30 @@ function View({scoped, reducedMotion, pending}: Drawn) {
       h(Own, {scoped}),
       h(Part, {pending: pending.a}),
       h(Part, {pending: pending.b}),
+      scoped ? null : h('div', {id: 'leaves', 'data-entity-id': 'leaves', style: {height: 40, width: 100}}, 'Leaves'),
+      scoped
+        ? null
+        : h('div', {style: {display: 'contents'}}, h('div', {'data-entity-id': 'wrapped', style: {height: 20, width: 100}}, 'Wrapped')),
+      scoped ? null : h('div', {'data-entity-id': 'shrunk', style: {height: 40, width: 100, transform: 'scale(0.5)'}}, 'Shrunk'),
+      h(
+        'ul',
+        {className: 'striped', style: {margin: 0}},
+        h('li', {key: 'one', className: 'item'}, 'One'),
+        h('li', {key: 'fold'}, '1 more'),
+        scoped ? null : h('li', {key: 'two', className: 'item', 'data-entity-id': 'striped'}, 'Two'),
+        h('li', {key: 'three', className: 'item'}, 'Three'),
+      ),
+      scoped ? null : h('div', {'data-entity-id': 'faint', style: {height: 20, width: 100, opacity: 0.5}}, 'Faint'),
+      h(
+        'div',
+        {style: {overflow: 'hidden', width: 50, height: 20}},
+        scoped ? null : h('div', {'data-entity-id': 'clipped', style: {width: 200, height: 20}}, 'Clipped'),
+      ),
+      h(
+        'div',
+        {className: 'moded', 'data-mode': scoped ? 'changes' : 'all'},
+        scoped ? null : h('div', {'data-entity-id': 'moded'}, 'Moded'),
+      ),
     ),
   )
 }

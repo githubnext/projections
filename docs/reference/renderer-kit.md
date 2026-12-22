@@ -1786,6 +1786,25 @@ densityCutAttribute: "data-projections-cut"
 
 The attribute a density cut carries (`densityCut`), which the `wrap-before-cut` check reads.
 
+### `departureFrames`
+
+```ts
+departureFrames(was: GlideBox, into: GlideBox | undefined, duration: number): Array<{ offset: number; opacity: number; x: number; y: number }>
+```
+
+A block that leaves: drawn where the old view had it (`was`), fading out, and moving into the fold that now presents
+it (`into`), where there is one. Its frames over the change, as `glideFrames`: `x` and `y` how far from where it was.
+
+### `departurePresence`
+
+```ts
+departurePresence(mix: number, closes: boolean): number
+```
+
+How present a block that leaves is, `mix` of the way through the change: an arrival played backwards, so it is gone
+by the time what arrives begins to show, or, when it `closes` into the fold that now stands for it, as that fold
+takes it in.
+
 ### `describeChange`
 
 ```ts
@@ -8255,9 +8274,14 @@ The page's blocks as the old view drew them: each element's box, its item, and w
 
 | Member | Signature | Description |
 |---|---|---|
+| `attributes` | `attributes: ReadonlyMap<Element, ReadonlyArray<readonly [string, string]>>` | Each block's attributes as the old view drew it: a ghost and what it sits in are drawn as they were. |
 | `boxes` | `boxes: ReadonlyMap<Element, GlideBox>` | Each element's box. |
+| `children` | `children: ReadonlyMap<Element, ReadonlyArray<Element>>` | The blocks in each block (and the root), in order: a ghost is drawn among stand-ins for its old siblings. |
+| `clips` | `clips: ReadonlySet<Element>` | The blocks that clipped what they held (`overflow`): a ghost is clipped to their old boxes, as it was. |
 | `folds` | `folds: ReadonlyMap<string, GlideBox>` | The box of the closed fold that presented each item (`data-entity-aliases`), which the item opens out of. |
 | `ids` | `ids: ReadonlyMap<Element, null \| string>` | Each element's `data-entity-id`: an element drawn for another item since is another block. |
+| `opacities` | `opacities: ReadonlyMap<Element, number>` | How present each block was drawn: its opacity, as it was then, times that of each block it sat in. |
+| `parents` | `parents: ReadonlyMap<Element, Element>` | The element each block sat in, a block without a box (`display: contents`) included: what a block the new view drops is drawn leaving under (`drawGhosts`). |
 
 ### `GraphAnchor`
 
@@ -9212,7 +9236,7 @@ presents and `controls` the value of every declared control. An entry left out k
 stopGlide(root: Element): void
 ```
 
-Cancels the glide under `root`, if one plays: its blocks drawn where the view puts them. A renderer's own moves play on.
+Cancels the glide under `root`, if one plays: its blocks drawn where the view puts them, what it drew leaving gone. A renderer's own moves play on.
 
 ### `SvgChangeStatus`
 

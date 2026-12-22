@@ -2701,7 +2701,7 @@
   },
   "packages/renderers/database/src/tags.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 2
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1

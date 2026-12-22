@@ -227,13 +227,12 @@ export const checkDescriptions: Record<CheckId, string> = {
     "Fails for a diagonal run, a swoop (a small shift stretched longer), a curve that isn't a quarter turn square to " +
     'the page, a turn of any other radius and a kink (a join where the tangents either side differ: a corner without ' +
     'a turn, or a turn entered or left across its tangent). A jog under a pixel across, which path data rounded to ' +
-    'hundredths draws as short straight pieces, passes. Checked at full width in the diff, at the end of the ' +
-    'animation and half way through it, and in every frame drawn while a switch between the Changes scope and All ' +
-    'moves the picture, both ways, where the renderer takes the scope. Fails on links marked square ' +
-    '(data-projections-route-shape="square", the kit\'s `routeMark` with `shape`), as the built-in renderers mark ' +
-    "theirs, so a square route blended point by point into a diagonal while it moves fails: the kit's `morphRoute` " +
-    'and `followEndpoints` keep square routes square, and `routesMorph` says when one must be redrawn instead ' +
-    '(`redrawPresence`). Advises on other links. Skipped for a renderer that routes no links.',
+    'hundredths draws as short straight pieces, passes. Checked at full width in the diff, half way through and at ' +
+    'the end of the animation, and in every frame of a switch between the Changes scope and All, both ways, where ' +
+    'the renderer takes the scope. Fails on links marked square (data-projections-route-shape="square", set by the ' +
+    "kit's `routeMark`), as the built-in renderers mark theirs, so a square route blended into a diagonal while it " +
+    "moves fails: the kit's `morphRoute` and `followEndpoints` keep it square, and `routesMorph` says when to redraw " +
+    'it instead. Advises on other links. Skipped for a renderer that routes no links.',
   'status-glyphs':
     "Change status is drawn with the kit's change icons (`statusIcons`), never a text character. Fails for a glyph " +
     '(+, −, -, ~, ±, → or −/+) before a status word (`− Removed`) and, where a change is marked (`data-change`, `del`, ' +

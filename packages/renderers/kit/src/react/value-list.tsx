@@ -68,8 +68,8 @@ interface Suffix {
  * A list of values whose items may arrive, leave or change, as text: comma-separated on a line by default, one per
  * line (`layout="stack"`), or as lines of prose (`layout="lines"`: each item a passage across the list's whole width,
  * its backtick spans set as code as `Prose` sets them, and a reworded item, whose `was` and `label` are both text, a
- * word diff of the two after a `~`, `listDiff` pairing it from two lists). An arrived item is in the added hue after a `+`, a removed one struck through in the removed
- * hue after a `−`, and a modified one its old value struck through, an arrow, then its new one; each fades with
+ * word diff of the two after the modified icon, `listDiff` pairing it from two lists). An arrived item is in the added hue after the added icon, a removed one struck through in the removed
+ * hue after the removed icon (each sign its change's icon, `ChangeSign`), and a modified one its old value struck through, an arrow, then its new one; each fades with
  * `emphasis` (left out, the `--emphasis` of the item around it) and is said in words. A held pane shows each item as
  * its side has it (a modified item's old value in Before, its new one in After), marks only its side's changes
  * (`paneShows`) in their hue, and draws no signs and nothing struck through. No item is boxed: for a few
@@ -112,7 +112,7 @@ export function ValueList({
   font?: TextFont
   /** The older spelling of `font="code"`, kept for renderers written before `font`. */
   code?: boolean
-  /** Puts each changed item's sign (`+`, `−`, `~`) before it, as a diff does (the default). */
+  /** Puts each changed item's sign (its change's icon, `signIcons`) before it, as a diff does (the default). */
   sign?: boolean
   /** `text` (the default), or `chips` for a few items a reader picks out or selects. */
   display?: 'text' | 'chips'

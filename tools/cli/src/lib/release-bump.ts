@@ -36,7 +36,7 @@ function editJson(text: string, edits: {key: string; within?: string; value: str
 export function setReleaseVersion(root: string, next: string): string[] {
   if (!isVersion(next)) throw new Error(`${next} is not a release version such as 0.2.0`)
   const changed: string[] = []
-  const {crates, workspaces} = readRelease(root)
+  const {crates, workspaces, python} = readRelease(root)
 
   const cargo = readText(root, 'Cargo.toml') ?? ''
   const found = tableVersion(cargo, 'workspace.package')
@@ -51,6 +51,10 @@ export function setReleaseVersion(root: string, next: string): string[] {
     const file = `docs/agents/${name}`
     const text = readText(root, file) ?? ''
     update(root, file, text, text.replace(pinned, `$1v${next}/`), changed)
+  }
+
+  for (const {file, text, version} of python) {
+    if (version) update(root, file, text, versionAt(text, version.index), changed)
   }
 
   const releasedCrates = new Set(crates.filter(crate => crate.released).map(crate => crate.name))

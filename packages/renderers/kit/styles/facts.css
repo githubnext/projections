@@ -164,25 +164,24 @@
 /*
  * A sign that grows on the progress clock (`ValueItem.sign`, `stepSigns`, as a `Chip`'s): the item is the growing mark
  * (`data-projections-grows`, its growth in `--projections-grow`, which the stable-layout check sets to 1). Its sign takes
- * a box a monospace glyph wide at its widest, scaling in from its inline start, and the item keeps the room its sign
+ * a box its icon wide at its widest, its icon growing with the box, and the item keeps the room its sign
  * hasn't taken after its value, so the items after it and the lines of the list stay where they are as it grows; at 0
  * (both endpoints) the item is drawn as an unchanged one, keeping that room and an empty sign box (`SignRoom`), so it
  * keeps one box when the stable-layout check grows it whole.
  */
 .pk .pk-value-item[data-projections-grows] {
-  --pk-value-sign-width: round(0.6em, 1px);
-  --pk-value-sign-gap: 2px;
+  --pk-value-sign-width: round(nearest, 1em, 2px);
+  --pk-value-sign-gap: -1px;
   padding-inline-end: calc((1 - var(--projections-grow)) * (var(--pk-value-sign-width) + var(--pk-value-sign-gap)));
 }
 .pk .pk-value-item[data-projections-grows] .pk-value-sign {
   display: inline-block;
   width: calc(var(--projections-grow) * var(--pk-value-sign-width));
   margin-inline-end: calc(var(--projections-grow) * var(--pk-value-sign-gap));
+  /* Its icon fits the box as it widens (`mask-size: contain`), so it grows with it, scaled once. */
   opacity: var(--projections-grow);
-  scale: var(--projections-grow);
-  transform-origin: left center;
   white-space: nowrap;
-  /* Only as tall as its font, so its monospace glyph never makes the item's line taller. */
+  /* Only as tall as its font, so its line is never taller for it. */
   line-height: 1;
 }
 /*
@@ -209,9 +208,25 @@
 .pk :is([data-projections-identifier], .pk-type-code) del.pk-value-mark:has(> .pk-code-value) > .pk-value-sign {
   font-size: inherit;
 }
-/* A sign stays when highlighting is off, muted, as a chip's does, so a change never rests on its hue and strike alone. */
+.pk .pk-value-sign::before {
+  content: '\2003';
+}
+/*
+ * A sign is its change's icon (`ChangeSign`), never a text glyph. It stays when highlighting is off, muted, as a chip's
+ * does, so a change never rests on its hue and strike alone.
+ */
 .pk .pk-value-sign {
-  margin-inline-end: 2px;
+  /*
+   * Its glyph, in its box's odd image at the box's start (icons.css's bare variant), inks to 3px short of the box's
+   * end: -1px sets what it marks 2px from its ink, as a summary bar's count is from its mark (decision 0044).
+   */
+  margin-inline-end: -1px;
+  /*
+   * A box one line of the code font tall, as a text sign was (its blank `::before`), its icon centered in it: a 1em box
+   * of its own would change its line's height by a fraction of a pixel, moving everything after it.
+   */
+  height: auto;
+  vertical-align: baseline;
   font-family: var(--font-mono);
   font-weight: var(--projections-font-weight-semibold);
   color: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), var(--muted));

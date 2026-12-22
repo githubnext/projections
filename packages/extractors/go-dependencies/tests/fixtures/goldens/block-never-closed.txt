@@ -1,1 +1,1 @@
-Cannot read go.mod: require block is never closed
+go.mod doesn't parse as the go command reads it: fix the directive the first error names. First: go.mod:3: require block is never closed

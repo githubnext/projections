@@ -1,8 +1,8 @@
 //! Golden extractions and failure cases. Regenerate goldens with
 //! `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-tetragon-policies`.
 
-use projections_extractor_sdk::repository_files;
 use projections_extractor_sdk::testing::{self, Process, golden};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, repository_files};
 use projections_extractor_tetragon_policies::collect;
 use serde_json::{Value, json};
 use std::fs;
@@ -280,6 +280,19 @@ fn rejects_malformed_and_contradictory_policies() {
         let message = scratch.error(&policy, json!({}));
         assert!(message.contains(expected), "{policy}\n=> {message}");
     }
+    // The shared summary is the built-in's own words; the policy's problem is the first error, at its document.
+    fs::write(
+        scratch.0.join("policy.yaml"),
+        format!("{HEADER}  kprobes:\n    - call: list:missing\n"),
+    )
+    .unwrap();
+    let error = extract(&scratch.0, json!({"renderedManifestsPath": "policy.yaml"})).unwrap_err();
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(failed.summary, "A policy isn't one Tetragon loads: fix it as the first error says");
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("Policy p references undefined list missing").at("policy.yaml", Some(1)))
+    );
 }
 
 #[test]
@@ -641,12 +654,12 @@ fn helm_and_kustomize_render_with_the_users_tools_only_with_trust() {
             "helm",
             "template",
             "guard",
-            "deploy/tetragon",
+            "./deploy/tetragon",
             "--skip-tests",
             "--namespace",
             "security",
             "--values",
-            "deploy/tetragon/egress-audit.yaml"
+            "./deploy/tetragon/egress-audit.yaml"
         ]
     );
     assert_eq!(extraction["metadata"]["sources"], json!(["helm template deploy/tetragon"]));
@@ -661,7 +674,7 @@ fn helm_and_kustomize_render_with_the_users_tools_only_with_trust() {
     let (mut host, calls) = rendering("kustomize", RENDERED);
     host.trusted = true;
     let extraction = collect(&host.context(&root, Value::clone(&kustomize)).with_files(files.to_vec())).unwrap();
-    assert_eq!(calls.lock().unwrap()[0], ["kustomize", "build", "deploy/tetragon"]);
+    assert_eq!(calls.lock().unwrap()[0], ["kustomize", "build", "./deploy/tetragon"]);
     assert_eq!(
         extraction["metadata"]["sources"],
         json!(["kustomize build deploy/tetragon", "deploy/tetragon/egress-audit.yaml"])

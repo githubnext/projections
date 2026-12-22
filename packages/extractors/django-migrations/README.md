@@ -192,30 +192,31 @@ opaque content and the limitations.
 An operation class Django doesn't define (your project's own, such as one that
 installs an audit trigger and adds its column, or another library's) is opaque
 to the built-in, so the tables lose what it changes. Teach the reader it as an
-operation defined by a stage of your own before `state`: it replays what the
-operation does, usually by standing for the Django operations that do the same
-to the schema. The extension is a custom extractor: a small Rust program that
-runs the library's `main` with the default composition and your stage. It draws
-every table, column and key the built-in draws, under the same IDs, plus what
-your operations add:
+operation of your own, defined in the operations you give the state stage
+(`state_stage(swappable, operations)`) in place of the built-in's: it replays
+what the operation does, usually by standing for the Django operations that do
+the same to the schema. The extension is a custom extractor: a small Rust
+program that runs the library's `main` with the default composition and your
+state stage. It draws every table, column and key the built-in draws, under the
+same IDs, plus what your operations add:
 
 ```rust
-use projections_extractor_django::{Operation, STAGE_STATE, Stage, defaults};
+use projections_extractor_django::{Operation, Operations, STAGE_STATE, defaults, state_stage};
 
 fn main() -> std::process::ExitCode {
-    let audit = Stage::new("audit", |database| {
-        database.operations.define(
-            "shop.migrations.operations.CreateAuditTrigger",
-            Operation::new(|state, op| {
-                let Some(model) = op.call.arg(0, "model_name").and_then(|model| model.as_str()) else {
-                    return Ok(());
-                };
-                op.expand(state, &format!("migrations.AddField({model:?}, 'changed_by', models.TextField(null=True))"))
-            }),
-        );
-        Ok(())
-    });
-    projections_extractor_django::main(defaults().before(STAGE_STATE, [audit]))
+    let mut operations = Operations::django();
+    operations.define(
+        "shop.migrations.operations.CreateAuditTrigger",
+        Operation::new(|state, op| {
+            let Some(model) = op.call.arg(0, "model_name").and_then(|model| model.as_str()) else {
+                return Ok(());
+            };
+            op.expand(state, &format!("migrations.AddField({model:?}, 'changed_by', models.TextField(null=True))"))
+        }),
+    );
+    projections_extractor_django::main(|options| {
+        defaults(options).replace(STAGE_STATE, state_stage(options.swappable.clone(), operations))
+    })
 }
 ```
 

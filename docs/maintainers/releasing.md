@@ -26,6 +26,9 @@ the rule is automatic and needs no manual allowlist:
   the VS Code extension (whose `.vsix` is named
   `projections-vscode-<version>-<target>.vsix` and bundles the matching CLI),
   and the GitHub Action's scripts.
+- The `[project] version` of the Python extractor SDK, `githubnext-projections`
+  (`packages/cli/python/pyproject.toml`): each `pyproject.toml` in `packages/`
+  that `.sdks/` names as an SDK's manifest.
 - Every internal dependency between those packages. Workspaces pin each other to
   the exact release version (`"@githubnext/projections-schemas": "0.1.0"`), as
   do versioned Cargo path dependencies.
@@ -208,7 +211,15 @@ first release:
    run again first. A pull request that merges after the release keeps its
    fragment for the next release.
 2. Wait for `main`'s own CI to pass at the release's commit: a release is tagged
-   only from a commit whose checks on `main` are all green.
+   only from a commit whose own full run passed
+   ([decision 0051](../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)).
+   A push to `main` usually runs only a smoke set, but the version bump changes
+   the root `Cargo.toml`, so its push runs everything, on every platform. The
+   release approval checks for that run and refuses to publish without one: if
+   the tagged commit has none (it isn't the bump's commit, or that run failed),
+   run the Projections workflow on the tag
+   (`gh workflow run ci.yml --ref v0.2.0`) and re-run the approval once it
+   passes.
 3. Create and push the tag. Tag rulesets restrict `v*.*.*` creation to
    maintainers and prevent moving or deleting tags afterward:
 

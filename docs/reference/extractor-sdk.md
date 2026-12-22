@@ -444,6 +444,16 @@ pub const EXTRACTOR_CACHE: &str = "PROJECTIONS_EXTRACTOR_CACHE"
 The variable naming a custom extractor's own cache directory for its projection, the request's
 `cache.directory`: kept across runs and revisions for what it builds and downloads, never its extractions.
 
+### `OFFLINE_VARIABLES`
+
+```rust
+pub const OFFLINE_VARIABLES: [(&str, &str); 10] = _
+```
+
+The variables that turn ecosystem tools' downloads off, which the runner sets for every extractor, prepare step and
+renderer build when it is offline, and which `crate::Context::environment` passes on to the tools an extractor
+runs. Best effort outside a container: a tool that reads none of them still reaches the network.
+
 ### `TOOLCHAIN_CACHES`
 
 ```rust
@@ -1967,6 +1977,7 @@ same whoever starts it.
 | `missing_input` | `pub fn missing_input(&self, input: &str)` | Records a declared input the examined revision lacks: a path that doesn't exist, or a glob that matches no file. |
 | `missing_inputs` | `pub fn missing_inputs(&self) -> Vec<String>` | The declared inputs recorded as missing, in byte order. |
 | `mode` | `pub fn mode(&self) -> &str` | How the runner gave this extractor the revision: `materialized`, `in-place`, `workspace` or `git-objects`. |
+| `network_allowed` | `pub fn network_allowed(&self) -> bool` | Whether the extractor may use the network (`capabilities.network`): when it declares a need and the run isn't offline. A built-in whose tools have an offline mode runs them in it when this is false. |
 | `new` | `pub fn new(extractor: &str, request: Value) -> Result<Self>` | The context for `request`, run by the extractor named `extractor`, with this process's environment, running tools as child processes and with no helper directory. |
 | `project` | `pub fn project(&self) -> &str` | The definition's project, relative to the repository's root (`repository.project`); empty for the root. |
 | `read` | `pub fn read(extractor: &str) -> Result<Self>` | The context for the request on stdin. |
@@ -2268,6 +2279,49 @@ declares neither is code.
 | `Code` | `Code` |  |
 | `name` | `pub fn name(self) -> &'static str` | The format as an extraction writes it. |
 | `Text` | `Text` |  |
+
+### `Network`
+
+```rust
+pub struct Network { .. }
+```
+
+What an extractor's tools reach over the network with some inputs.
+
+| Member | Signature | Description |
+|---|---|---|
+| `kind` | `pub kind: NetworkKind` |  |
+| `offline` | `pub offline: Offline` |  |
+| `reaches` | `pub reaches: &'static str` | What they reach, as a noun phrase: `NuGet feeds (dotnet restore)`. |
+| `registry` | `pub const fn registry(reaches: &'static str) -> Self` | A registry the tools download from, which they can do without offline. |
+| `without_offline_mode` | `pub const fn without_offline_mode(self, instead: Option<&'static str>) -> Self` | The same need, with no offline mode: `instead` says what to do instead, if anything. |
+
+### `NetworkKind`
+
+```rust
+pub enum NetworkKind
+```
+
+What kind of thing a tool reaches.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Application` | `Application` | Whatever services the application's configuration names, which starting it reaches, and may write to. |
+| `LiveService` | `LiveService` | A live service, which answers differently tomorrow and may need credentials: the definition must say so with `execution.network: true`. |
+| `Registry` | `Registry` | A package registry or a dependency's remote: what the project's own build would download too. |
+
+### `Offline`
+
+```rust
+pub enum Offline
+```
+
+How the tools run without the network.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Supported` | `Supported` | They have an offline mode: the runner gives them `OFFLINE_VARIABLES`, and the extractor runs them offline when `crate::Context::network_allowed` is false. |
+| `Unavailable` | `Unavailable(Option<&'static str>)` | They have none, so `--offline` refuses the extractor: with what to do instead, when there is something (`read a saved result with whatIfJsonPath`). |
 
 ### `Output`
 

@@ -136,10 +136,11 @@ fn prefix(
 impl Routing<'_> {
     /// The applications stage: each application the files bootstrap (one at the project's root when none does), the
     /// global prefix and versioning the calls in its directory set (the prefix `global_prefix` sets in place of the
-    /// code's, as [`crate::global_prefix`] reads it), and the paths `RouterModule.register` gives modules.
-    pub fn configure(&mut self, global_prefix: Option<&str>) -> Result<()> {
+    /// code's, as [`crate::global_prefix`] reads it), and the paths `RouterModule.register` gives modules, NestJS's
+    /// calls read from `packages` ([`crate::nest_packages`] and a team's own) and [`NEST_CORE`].
+    pub fn configure(&mut self, global_prefix: Option<&str>, packages: &[String]) -> Result<()> {
         let overridden = crate::options::global_prefix(global_prefix);
-        let mut packages = self.packages.clone();
+        let mut packages = packages.to_vec();
         packages.push(NEST_CORE.to_owned());
         let core: Vec<Nest> = self.files.iter().map(|file| Nest::of(&file.scanned.imports, &packages)).collect();
         let mut applications = bootstrapped(&self.files, &core);

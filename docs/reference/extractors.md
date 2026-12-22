@@ -40,7 +40,7 @@ timeout that applies.
 | [`terraform-infrastructure`](#terraform-infrastructure) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`terraform-modules`](#terraform-modules) | `architecture/v0` | `infrastructure` | No (`none`) |
 | [`azure-what-if`](#azure-what-if) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`kubernetes-resources`](#kubernetes-resources) | `architecture/v0` | `infrastructure` | No (`none`) |
+| [`kubernetes-resources`](#kubernetes-resources) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`aspire-app-model`](#aspire-app-model) | `architecture/v0` | `architecture` | No (`none`) |
 | [`github-actions-jobs`](#github-actions-jobs) | `dag/v0` | `github-actions` | No (`none`) |
 | [`github-agentic-workflows`](#github-agentic-workflows) | `architecture/v0` | `agentic-workflows` | No (`none`) |
@@ -697,7 +697,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
-| `directory` | Terraform working directory to plan when neither file is given (requires --trust; default: the repository root). |
+| `directory` | Terraform working directory to plan when neither file is given, which asks the providers' cloud APIs and the state backend, a live service (requires --trust and execution.network: true; default: the repository root). |
 | `planArguments` | Extra `terraform plan` arguments, for example ["-var-file=prod.tfvars"]. |
 | `planJsonPath` | Pre-exported `terraform show -json` of a saved plan (or of the state); read without running Terraform. |
 | `planPath` | Saved binary plan, read with `terraform show -json` (requires --trust). |
@@ -761,7 +761,7 @@ A definition to start from:
 | `resourceGroup` | Resource group (scope group). |
 | `scope` | Deployment scope for templateFile: group (default), sub, mg or tenant. |
 | `subscription` | Subscription name or ID; default the CLI's current subscription. |
-| `templateFile` | Bicep or ARM template to run what-if for (requires --trust and an Azure CLI login). |
+| `templateFile` | Bicep or ARM template to run what-if for, which asks Azure Resource Manager, a live service (requires --trust, execution.network: true and an Azure CLI login). |
 | `templateJsonPath` | Optional compiled ARM template (`bicep build` output) whose dependsOn adds dependencies. |
 | `whatIfJsonPath` | Pre-exported `az deployment … what-if --no-pretty-print` result; read without running Azure CLI. |
 
@@ -781,19 +781,20 @@ A definition to start from:
 
 ## `kubernetes-resources`
 
-**Kubernetes resources.** The objects a repository's Kubernetes manifests declare, by namespace, and the references between them (Ingresses, Services, workloads, configuration, autoscalers and role bindings), read from plain or committed rendered YAML. See [its page](../builtins/extractors/kubernetes-resources.md).
+**Kubernetes resources.** The objects a repository's Kubernetes manifests declare, by namespace, and the references between them (Ingresses, Services, workloads, configuration, autoscalers and role bindings), read from plain manifests, rendered ones or a Helm chart. See [its page](../builtins/extractors/kubernetes-resources.md).
 
 - Schema: `architecture/v0`
 - Default renderer: `infrastructure`
-- Needs `--trust`: No (`none`)
-- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
 |---|---|
 | `exclude` | Array of globs to skip. |
-| `namespace` | Namespace of the objects that name none; custom resources are left without one. |
+| `helm` | {chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template (requires trust), and read paths only when it is set too. |
+| `namespace` | Namespace of the objects that name none, by default helm.namespace; custom resources are left without one. |
 | `paths` | Array of globs selecting the manifests to read; default every .yaml and .yml file. Files without Kubernetes objects, and Helm charts' templates, are skipped. |
-| `renderedManifestsPath` | A committed file of rendered manifests (helm template or kustomize build output) to read instead of paths. |
+| `renderedManifestsPath` | A file of rendered manifests (helm template or kustomize build output) to read instead of paths: a committed one, or one CI writes that execution.buildOutputs declares. |
 
 A definition to start from:
 

@@ -29,6 +29,7 @@
 //! ```
 
 mod entity;
+mod failure;
 mod graph;
 mod modules;
 mod native;
@@ -103,7 +104,13 @@ impl<'c> Database<'c> {
                 if !cx.subject_exists(file)? {
                     return Ok(());
                 }
-                read_json(root, file)?
+                read_json(root, file).map_err(|error| {
+                    failure::failing(
+                        "The plan or state JSON doesn't parse: export it again with terraform show -json",
+                        Some(file),
+                        error,
+                    )
+                })?
             }
             Plan::Terraform { terraform, run } => match native(root, terraform, run, cx)? {
                 Some(document) => document,
@@ -116,7 +123,13 @@ impl<'c> Database<'c> {
 
     /// The graph stage: each resource after apply, its module and the references between them.
     pub fn draw(&mut self) -> Result<()> {
-        let mut drawn = infrastructure(&self.document)?;
+        let mut drawn = infrastructure(&self.document).map_err(|error| {
+            failure::failing(
+                "The plan or state JSON isn't as Terraform writes it: export it again with terraform show -json",
+                None,
+                error,
+            )
+        })?;
         for (key, items) in [("entities", &mut self.entities), ("relationships", &mut self.relationships)] {
             items.extend(drawn[key].as_array_mut().map(std::mem::take).unwrap_or_default());
         }
@@ -149,7 +162,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

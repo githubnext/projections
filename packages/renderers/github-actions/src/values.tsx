@@ -11,6 +11,15 @@ import {presenceStatus} from '@githubnext/projections-renderer-kit/policy'
 import type {Entry, Mark, Side} from './model.js'
 
 /** What every card reads: the host's props, the revision shown and how strongly a change shows. */
+/** A card's note on the needs the Changes scope leaves out, as drawn (`Frame.hiddenNeeds`). */
+export interface NeedsNote {
+  count: number
+  /** How present it is drawn, 0 to 1: its room grows and its words fade in with it. */
+  presence: number
+  /** Whether the scope asked for draws it: the card is measured as that scope draws it. */
+  shown: boolean
+}
+
 export interface Frame {
   props: RendererProps
   side: Side
@@ -19,8 +28,11 @@ export interface Frame {
   strength: (row: EntityChange<Entity>) => number
   /** The cards a changed link the side draws starts or ends at (`changedLinkEnds`). */
   joined?: ReadonlySet<string>
-  /** How many of each shown job's needs the Changes scope leaves out (`hiddenNeeds`), by row ID. */
-  hiddenNeeds?: ReadonlyMap<string, number>
+  /**
+   * Each shown job's note on the needs the Changes scope leaves out (`hiddenNeeds`), by row ID: how many, how present
+   * as drawn (growing in or shrinking away across a scope switch), and whether the scope asked for draws it.
+   */
+  hiddenNeeds?: ReadonlyMap<string, NeedsNote>
 }
 
 /** A mark as this frame shows it: the diff marks everything; a side-by-side pane only its side's (`paneChange`). */

@@ -25,6 +25,9 @@ export const emptyStage = {width: 160, height: 300}
 
 /** Space between two dependencies on a change line. */
 export const pillGap = 10
+/** A link's sign icon on a change line: its size, and how far its foot reaches below the line's baseline (the kit's status icon's). */
+export const signIcon = 12,
+  signIconDrop = 2
 
 // flow.ts, diff-text.ts
 

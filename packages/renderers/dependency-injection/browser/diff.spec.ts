@@ -61,8 +61,10 @@ test('dependency-injection: a diff card says what changed', async ({page}) => {
   const service = frame.locator('.di-card[data-unit-id="service:Orders:IOrderService:unkeyed"]')
   await expect(service).not.toHaveAttribute('data-change', /./u)
   await expect(service.locator('.pk-svg-status')).toContainText('Dependencies changed')
-  await expect(service.locator('.di-dependency[data-change="removed"]')).toHaveText('− IPricing')
-  await expect(service.locator('.di-dependency[data-change="added"]')).toHaveText('+ IPriceCalculator')
+  // Each link leads with the room for its change's icon, drawn beside its line (never a text sign).
+  await expect(service.locator('.di-dependency[data-change="removed"]')).toHaveText(/^\s*IPricing$/u)
+  await expect(service.locator('.di-dependency[data-change="added"]')).toHaveText(/^\s*IPriceCalculator$/u)
+  await expect(service.locator('.di-dependency-sign [data-icon]')).toHaveCount(2)
   await expect(frame.locator('[data-edge-key="dependsOn:OrderService:pricing"]')).toHaveAttribute('data-change', 'removed')
   await expect(frame.locator('[data-edge-key="dependsOn:OrderService:prices"]')).toHaveAttribute('data-change', 'added')
   // A changed card's status is centred on it in its band, inside it, as the kit's graph cards draw it.

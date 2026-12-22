@@ -35,12 +35,14 @@ serde_json = "1"
 ## The core
 
 - `resolve(cx, manifest, program)` runs `cargo metadata` for a workspace (with
-  trust), against the `Cargo.lock` the revision holds and never one Git ignores
-  (`revision_lockfile`), without installing a toolchain. From Cargo 1.97
-  (`LOCKFILE_PATH_SINCE`) it resolves against a scratch copy, so the checkout is
-  never written. It returns the metadata and, when the registry chose versions
-  at extraction time, a limitation that says so. `requires_trust(inputs)` is the
-  built-in's trust rule.
+  trust; the manifest and program checked as `inputs.manifestPath` and
+  `inputs.cargoPath` are, before Cargo runs), against the `Cargo.lock` the
+  revision holds and never one Git ignores (`revision_lockfile`), without
+  installing a toolchain. From Cargo 1.97 (`LOCKFILE_PATH_SINCE`) it resolves
+  against a scratch copy, so the checkout is never written. It returns the
+  metadata and, when the registry chose versions at extraction time, a
+  limitation that says so. `requires_trust(inputs)` is the built-in's trust
+  rule.
 - `model(metadata)` reads `cargo metadata --format-version 1` output with its
   resolve graph into a `Model`: each `Package` (its stable `id`, Cargo's
   `cargo_id`, `name`, `version`, `source`, a local package's workspace-relative

@@ -95,14 +95,13 @@ Build the bundle before the tests. The checks:
 - `selection`: Clicking an entity reports it; the host's selection is shown and
   can be cleared. An entity element that is its own action
   (`data-projections-action`, such as a fold) is passed by.
-- `still-controls` (advice): A still image (`medium: 'static'`) draws no
-  control: drawn static at the end, in the primary mode and diff, under the
-  Changes scope and All, no visible button, link, `role="button"`, form field,
+- `still-controls`: A still image (`medium: 'static'`) draws no control: drawn
+  static at the end, in the primary mode and diff, under the Changes scope and
+  All, no visible button, link, `role="button"`, form field,
   `data-projections-control`, `data-projections-action`, `aria-expanded` or
-  `aria-haspopup` remains. An item drawn as its own button that opens nothing
-  passes. The built-in renderers' harness holds them to it. Harness-only
-  (`harnessOnlyChecks`): it runs when a run names it, not by default, until
-  #1474 is fixed.
+  `aria-haspopup` remains, nor anything with a pointer cursor it doesn't
+  inherit, or a click listener of its own outside an item. An item drawn as its
+  own button that opens nothing passes, and so does an element that holds items.
 - `stable-layout`: Change status appears in reserved space: at 0, 0.25, 0.5,
   0.75 and 1 (animated; the endpoints for two-pane modes) and in the diff, every
   entity has the same box with highlighting on and off, or the same place in
@@ -295,6 +294,18 @@ Build the bundle before the tests. The checks:
   `routeRadius` (20 px) with no kink, smaller only to meet a turn, its start or
   lead-in, or a brief S. Checked where `link-routes` is. The built-in renderers'
   harness holds them to it, with today's routes listed as known issues.
+- `status-glyphs`: Change status is drawn with the kit's change icons
+  (`statusIcons`), never a text character. Fails for a glyph (`+`, `−`, `-`,
+  `~`, `±`, `→` or `−/+`) drawn before a status word (`− Removed`), and, where a
+  change is marked (`data-change`, `del`, `ins`, a status band, cell, tab or
+  word, a value's or chip's sign), for a sign drawn alone, a sign and a space
+  before what changed (`+ lodash`) and a tilde before a count (`~3`). It also
+  fails a change icon drawn filled (its circled badge) outside a status (a
+  status part, cell, tab, band or footer): a mark of what changed draws the
+  icon's bare variant, not encircled (the kit's `ChangeSign`). Words that state
+  the change as a quantity or a before and after (`+9 lines`, `77 → 158 lines`)
+  pass without an icon. Checked in the diff and at the animation's last step
+  with highlighting (or each held pane); skipped for a single extraction.
 - `touching`: No two boxed values in a unit (chips, pills and tags: a box about
   a line tall around text, with an edge on all four sides or a rounded fill) sit
   less than 1.5 px apart or overlap. The two pills of a value change and word

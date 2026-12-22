@@ -14,8 +14,8 @@
 
 use crate::constants::{AUTHORITATIVE, COLUMN, CONSTRAINS, CONSTRAINT, CONTAINS, EVIDENCE, SCHEMA, TABLE};
 use crate::facts::{Facts, Model};
-use anyhow::{Result, bail};
-use projections_extractor_sdk::{database_extraction, extraction, percent, stable};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, database_extraction, extraction, fail, percent, stable};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
@@ -59,7 +59,10 @@ impl Graph {
     /// share a table, or a model declares a key twice.
     pub fn add_entity(&mut self, kind: &str, id: &str, label: &str, data: Value, model: &Model) -> Result<()> {
         if self.entities.contains_key(id) {
-            bail!("Ambiguous database identity {id}");
+            return Err(fail(
+                "Two models declare one table, column or key: give each its own name, or keep one's app out with inputs.apps",
+                Some(Diagnostic::new(format!("{}: Ambiguous database identity {id}", model.label))),
+            ));
         }
         let entity = json!({
             "id": id, "kind": kind, "label": label, "data": data, "confidence": AUTHORITATIVE,

@@ -49,6 +49,8 @@ pub(crate) fn base<'a>() -> impl Iterator<Item = &'a str> {
     ]
     .into_iter()
     .chain(WINDOWS_BASE)
+    // Set only offline, by the runner, so tools run offline too.
+    .chain(crate::OFFLINE_VARIABLES.iter().map(|(name, _)| *name))
 }
 
 /// The variable named `name` in `environment`, under the name it was received by, in any case when `ignore_case`, as

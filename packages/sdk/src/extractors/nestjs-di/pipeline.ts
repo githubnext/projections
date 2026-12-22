@@ -9,7 +9,8 @@ import {
   type Relationship,
 } from '@githubnext/projections-typescript-support/nestjs'
 import {Context, Pipeline, type Stage, type Relationship as GraphRelationship, stageNames} from '../../extractor/pipeline.ts'
-import {nestOptions, withAnalysis, type Analysis, type Options} from './analysis.ts'
+import {withAnalysis, type Analysis} from './analysis.ts'
+import {options, type Options} from './options.ts'
 import {dependencyOf, drawModule, register, RESERVED, type NestContext} from './registry.ts'
 
 /** A named step of nestjs-di's composition. */
@@ -30,18 +31,24 @@ export const SCHEMA = 'architecture/v0'
 /** The vocabulary of nestjs-di's extractions, which the built-in declares beside them. */
 export const VOCABULARY = 'dependency-injection/v0'
 
-const modules: NestStage = {
-  name: NESTJS_DI.MODULES,
-  run(context: NestContext) {
-    for (const module of context.analysis.modules) if (context.analysis.kept.modules.has(module)) drawModule(context, module)
-  },
+/** The modules stage (`NESTJS_DI.MODULES`): each module the extraction keeps, and its declared imports of the others. */
+export function modules(): NestStage {
+  return {
+    name: NESTJS_DI.MODULES,
+    run(context: NestContext) {
+      for (const module of context.analysis.modules) if (context.analysis.kept.modules.has(module)) drawModule(context, module)
+    },
+  }
 }
 
-const registrations: NestStage = {
-  name: NESTJS_DI.REGISTRATIONS,
-  run(context: NestContext) {
-    for (const registration of drawnRegistrations(context.analysis)) register(context, registration)
-  },
+/** The registrations stage (`NESTJS_DI.REGISTRATIONS`): each kept registration's service, registration and implementation. */
+export function registrations(): NestStage {
+  return {
+    name: NESTJS_DI.REGISTRATIONS,
+    run(context: NestContext) {
+      for (const registration of drawnRegistrations(context.analysis)) register(context, registration)
+    },
+  }
 }
 
 /**
@@ -54,11 +61,14 @@ function drawnRegistrations(analysis: Analysis): Iterable<Registration> {
   return byId.values()
 }
 
-const dependencies: NestStage = {
-  name: NESTJS_DI.DEPENDENCIES,
-  run(context: NestContext) {
-    for (const relationship of drawnDependencies(context.analysis)) context.graph.connect(relationship)
-  },
+/** The dependencies stage (`NESTJS_DI.DEPENDENCIES`): the injections between kept registrations. */
+export function dependencies(): NestStage {
+  return {
+    name: NESTJS_DI.DEPENDENCIES,
+    run(context: NestContext) {
+      for (const relationship of drawnDependencies(context.analysis)) context.graph.connect(relationship)
+    },
+  }
 }
 
 /**
@@ -77,9 +87,12 @@ function drawnDependencies(analysis: Analysis): Iterable<GraphRelationship> {
   return byId.values()
 }
 
-/** nestjs-di's default composition. No input changes its stages; `options` keeps the shape a composition takes. */
+/**
+ * nestjs-di's default composition, made of its stages' factories. No option changes its stages: the options (what to
+ * load, and which registrations to keep) are the analysis's, and `options` keeps the shape a composition takes.
+ */
 export function defaults(_options: Options = {}): Pipeline<Analysis> {
-  return new Pipeline([modules, registrations, dependencies])
+  return new Pipeline([modules(), registrations(), dependencies()])
 }
 
 /** What the extraction says about how it was read: Nest's version, the root module, what it keeps and its limits. */
@@ -112,8 +125,9 @@ export async function run(analysis: Analysis, pipeline: Pipeline<Analysis>): Pro
 }
 
 /**
- * Analyze and run while the application is loaded, as the built-in does: `compose` gets the definition's options and
- * returns the composition, the default one unless given.
+ * Analyze and run while the application is loaded, as the built-in does: the definition's inputs are read once
+ * (`options`), after the trust loading needs, and `compose` gets them and returns the composition, the default one
+ * unless given.
  */
 export async function extract(
   context: ExtractorContext,
@@ -121,6 +135,6 @@ export async function extract(
 ): Promise<Extraction> {
   // Loading runs the application's code, so an untrusted run stops before anything else, its inputs included.
   requireTrust(context)
-  const options = nestOptions(context)
-  return withAnalysis(context, options, analysis => run(analysis, compose(options)))
+  const given = options(context.input.projection.definition)
+  return withAnalysis(context, given, analysis => run(analysis, compose(given)))
 }

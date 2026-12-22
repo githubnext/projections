@@ -12,6 +12,8 @@ export interface BrowserJob {
   grepInvert: string
   /** With `rest`, the suites it leaves out (comma-separated). */
   except: string
+  /** The browsers it runs in: `chromium`, or empty for every one its suites test. */
+  browsers: string
 }
 
 /** Shards per Playwright project (`''` for a suite run without one), by suite. */
@@ -48,7 +50,7 @@ function narrowShards(count: number, filter: Narrow): number {
   return Math.min(count, filter.kept.length)
 }
 
-function shards(suite: string, projects: Record<string, number>, filter: Narrow | undefined): BrowserJob[] {
+function shards(suite: string, projects: Record<string, number>, filter: Narrow | undefined, browsers: string): BrowserJob[] {
   return Object.entries(projects).flatMap(([project, count]) => {
     const tests = filter?.projects?.[project]
     if (filter && tests && !tests.some(member => filter.kept.includes(member))) return []
@@ -63,6 +65,7 @@ function shards(suite: string, projects: Record<string, number>, filter: Narrow 
         shard,
         grepInvert: filter ? rendererGrep(filter.others) : '',
         except: '',
+        browsers,
       }
     })
   })
@@ -71,21 +74,31 @@ function shards(suite: string, projects: Record<string, number>, filter: Narrow 
 /**
  * The jobs for the affected suites. `narrow`, when set, leaves the other renderers' tests out of its suite: one job per
  * project for one kept renderer, as many shards as kept renderers (up to the full layout's) for more, and the full
- * layout for one whose tests are most of the suite's (`narrowShards`).
+ * layout for one whose tests are most of the suite's (`narrowShards`). `browsers` (`chromium`) limits the Linux jobs to
+ * those browsers; macOS runs WebKit, as Safari.
  */
 export function browserJobs(
   all: readonly string[],
   affected: ReadonlySet<string>,
   layouts: {linux: Layout; macos: Layout},
   narrow: Narrow | undefined,
+  browsers = '',
 ): {linux: BrowserJob[]; macos: BrowserJob[]} {
-  const jobs = (layout: Layout) =>
+  const jobs = (layout: Layout, only: string) =>
     Object.entries(layout)
       .filter(([suite]) => affected.has(suite))
-      .flatMap(([suite, projects]) => shards(suite, projects, suite === narrow?.suite ? narrow : undefined))
+      .flatMap(([suite, projects]) => shards(suite, projects, suite === narrow?.suite ? narrow : undefined, only))
   const rest = all.filter(suite => !(suite in layouts.linux))
   const restAffected = rest.filter(suite => affected.has(suite))
   const except = [...Object.keys(layouts.linux), ...rest.filter(suite => !affected.has(suite))]
-  const restJob: BrowserJob = {name: 'rest', suite: 'rest', project: '', shard: '', grepInvert: '', except: except.join(',')}
-  return {linux: [...jobs(layouts.linux), ...(restAffected.length ? [restJob] : [])], macos: jobs(layouts.macos)}
+  const restJob: BrowserJob = {
+    name: 'rest',
+    suite: 'rest',
+    project: '',
+    shard: '',
+    grepInvert: '',
+    except: except.join(','),
+    browsers,
+  }
+  return {linux: [...jobs(layouts.linux, browsers), ...(restAffected.length ? [restJob] : [])], macos: jobs(layouts.macos, '')}
 }

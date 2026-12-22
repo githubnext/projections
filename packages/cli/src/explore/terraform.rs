@@ -73,6 +73,9 @@ pub(super) fn prepare(definition: &mut Value, extractor: &str, root: &Path, file
     if let Some(inputs) = definition["inputs"].as_object_mut() {
         inputs.remove("planJsonPath");
     }
+    // Planning asks the providers' clouds, a live service, which the definition says itself
+    // ([`crate::network::declared`]).
+    definition["execution"]["network"] = json!(true);
     let directory = |file: &String| file.rsplit_once('/').map_or(".".to_owned(), |(directory, _)| directory.to_owned());
     // The directories with Terraform configuration; of them, those a root module's configuration or variables are in.
     let configured: BTreeSet<String> = files.iter().filter(|file| file.ends_with(".tf")).map(directory).collect();

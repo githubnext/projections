@@ -1,1 +1,1 @@
-Django environment values must come from the per-invocation source via execution.environment, never inputs.env
+inputs.env can't give the Django environment: name its variables in execution.environment instead. First: Django environment values must come from the per-invocation source via execution.environment, never inputs.env

@@ -121,6 +121,12 @@ fn run(root: &Path, definition: &Value, plan: &Plan) -> Result<(), String> {
         .current_dir(root.join(&plan.package))
         .env_clear()
         .envs(command_environment(definition))
+        .envs(
+            crate::network::declared::offline_in(root)
+                .then(crate::network::declared::offline_variables)
+                .into_iter()
+                .flatten(),
+        )
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());

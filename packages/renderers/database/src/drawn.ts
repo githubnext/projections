@@ -12,7 +12,7 @@ const present = <T extends {opacity: number}>(items: readonly T[]) => items.filt
  * Whether a column row reads as changed through a change it presents rather than its own: a key role it gains or loses
  * (`roleSource`), or a changed constraint its key marker stands for.
  */
-function presentsChange(column: FrameColumn): boolean {
+export function presentsChange(column: FrameColumn): boolean {
   return column.roleSource !== undefined || (column.marker?.change !== undefined && isChanged(column.marker.change))
 }
 

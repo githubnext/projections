@@ -389,7 +389,12 @@ func TestEmptyPatternsAreAConfigurationError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := requestflows.ReadOptions(request); err == nil || !strings.Contains(err.Error(), "inputs.patterns must contain Go package patterns") {
+	_, err = requestflows.ReadOptions(request)
+	// The summary is the built-in's own words, shared beyond the run's log; what was wrong is its first error.
+	var failed *extractor.Failed
+	if !errors.As(err, &failed) ||
+		failed.Summary != "inputs.patterns isn't a list of Go package patterns: set it to patterns relative to the module, such as ./..., not command flags" ||
+		failed.First == nil || !strings.Contains(failed.First.Message, "inputs.patterns must contain Go package patterns") {
 		t.Errorf("empty patterns: %v", err)
 	}
 }

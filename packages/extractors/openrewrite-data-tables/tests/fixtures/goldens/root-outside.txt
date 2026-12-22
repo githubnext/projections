@@ -1,1 +1,1 @@
-inputs.root must stay within the repository: Path must stay within the repository: ../..
+inputs.root isn't a directory in the repository: set it to where the tables' source paths start, relative to the project. First: inputs.root must stay within the repository: Path must stay within the repository: ../..

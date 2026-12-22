@@ -3,64 +3,56 @@
 use serde_json::Value;
 
 use super::{asset, html_text, license_comment, packed, title};
-use crate::{artifact, render};
+use crate::render;
 
 mod constants;
-mod palette;
 
 use constants::MARK;
 
-/// Device pixels per CSS pixel of the stills the page shows (`PrArtifact::pictures`), sharp on high-density displays.
-pub const STILL_SCALE: f64 = 2.0;
-/// The stills' width, CSS px: the Artifacts tab's preview frame's, which the page's view spans.
-pub const STILL_WIDTH: u32 = 1066;
-/// The preview frame's height, CSS px, and what the view takes above its stage there: the toolbar, and a one-line
-/// notice band. Routine provenance (which files were compared) is never a band, so the one band it can count on is a
-/// custom renderer's when the page leaves it out (too large with it, or withheld), which it says.
-const FRAME_HEIGHT: u32 = 817;
+/// The height of the view's toolbar, CSS px: the band above the stage the loading indicator leaves for it, so the
+/// toolbar takes its place there without moving anything.
 const TOOLBAR_HEIGHT: u32 = 41;
-const NOTICE_BAND_HEIGHT: u32 = 39;
-
-/// The stills' height, CSS px: the stage of the page's view in the preview frame, so they are drawn as the view will
-/// draw them there, at the same fit. A notice that wraps, or one the page can't foresee, leaves the stage shorter,
-/// and the still is shown smaller to fit it.
-pub fn still_height(document: &Value, carried: bool) -> u32 {
-    let bands = if crate::document_renderer::bundle(document).is_some() && !carried {
-        NOTICE_BAND_HEIGHT
-    } else {
-        0
-    };
-    FRAME_HEIGHT - TOOLBAR_HEIGHT - bands
-}
+/// The indicator's layer: over the view's stage and chrome (none above 30), under its menus and tooltips (50).
+const LOADING_LAYER: u32 = 40;
 
 /// GitHub's canvas, light and dark (its `bgColor-default`), the page's first paint before its stylesheet loads.
 const CANVAS_LIGHT: &str = "#ffffff";
 const CANVAS_DARK: &str = "#0d1117";
-/// How long the fallback (the stills and the summary) waits to show, in case the page's scripts never run.
+/// GitHub's text (`fgColor-default`) and muted text (`fgColor-muted`), light and dark, as the host's GitHub theme has them.
+const TEXT_LIGHT: &str = "#1f2328";
+const TEXT_DARK: &str = "#f0f6fc";
+const MUTED_LIGHT: &str = "#59636e";
+const MUTED_DARK: &str = "#9198a1";
+/// How long the fallback (the summary) waits to show, in case the page's scripts never run.
 const FALLBACK_DELAY: &str = "2s";
-/// How long the view's own loading indicators ("Starting…", "Computing…") wait to show while a still is held over the
-/// stage: longer than the still takes to be placed, so none flashes before it.
-const INDICATOR_DELAY: &str = "600ms";
-/// The still's fade into the drawing, as the Inspector's `stillFadeMs` times it.
-const FADE: &str = "180ms ease-out";
+/// How long the indicator shows before it adds that loading is taking longer than usual.
+const SLOW_DELAY: &str = "15s";
+/// One turn of the indicator's spinner, as the host's `LoadingStatus` turns.
+const SPIN: &str = "900ms";
+/// The indicator's fade over the drawing, as the Inspector's `loadingFadeMs` times it.
+const LOADING_FADE: &str = "180ms ease-out";
 
-/// A PNG's signature, where its first chunk's type is, and where that header chunk keeps the width and the height.
-const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
-const PNG_CHUNK_TYPE: std::ops::Range<usize> = 12..16;
-const PNG_WIDTH_AT: usize = 16;
-const PNG_HEIGHT_AT: usize = 20;
-const PNG_SIZE_END: usize = 24;
+/// What the indicator says: while the page loads, once that takes long, and when the page couldn't start.
+const LOADING_LABEL: &str = "Loading projection…";
+const SLOW_LABEL: &str = "This is taking longer than usual.";
+const FAILED_LABEL: &str = "This projection couldn't load.";
+/// What the fallback says above the summary.
+const NO_SCRIPTS_LABEL: &str = "This projection needs JavaScript to draw.";
+
+/// The indicator's spinner (a faint ring and a turning arc), its reduced-motion hourglass and the failure's warning
+/// sign: the host's `LoadingStatus` icons.
+const SPINNER: &str = r#"<svg class="projections-loading-spinner" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="2"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>"#;
+const HOURGLASS: &str = r#"<svg class="projections-loading-hourglass" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M6 3h12M6 21h12M7.5 3 12 12l-4.5 9M16.5 3 12 12l4.5 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>"#;
+const WARNING: &str = r#"<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 8v5M12 16.5v.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M10.3 3.6 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>"#;
 
 /// What a pull request artifact shows besides the viewer.
 ///
 /// GitHub's preview runs the page's HTML in a frame that allows inline scripts but no WebAssembly, Workers, network
 /// or `blob:` frames, and inserts it as the body's `innerHTML`, where `<script>` elements never run. So the page holds
 /// the engine as JavaScript, loads renderer frames as `srcdoc`, takes GitHub's look, starts its scripts from one image's
-/// `onload` (the only part that depends on how the preview inserts it), and shows the comparison as still images and
-/// words first, which is what remains where scripts never run.
+/// `onload` (the only part that depends on how the preview inserts it), and shows a loading indicator from its first
+/// paint, with no script, until the view has drawn. Where scripts never run, the comparison in words shows instead.
 pub struct PrArtifact {
-    /// The comparison drawn as still PNG images, by theme (`light`, `dark`).
-    pub pictures: Vec<(&'static str, Vec<u8>)>,
     /// The comparison in words, as the CLI prints it.
     pub summary: String,
     /// Whether the page's opening comment starts with the Projections mark ([`MARK`]), drawn in text.
@@ -68,17 +60,15 @@ pub struct PrArtifact {
 }
 
 impl PrArtifact {
-    /// The page for `document` with its still images: the comparison (or extraction) in words, as the CLI prints it,
-    /// its opening comment starting with the Projections mark when `mark` is set.
-    /// The stills become palette PNGs ([`palette::compact`]), a third of the browser's capture.
-    pub fn of(document: &Value, pictures: Vec<(&'static str, Vec<u8>)>, mark: bool) -> Self {
+    /// The page for `document`: the comparison (or extraction) in words, as the CLI prints it, its opening comment
+    /// starting with the Projections mark when `mark` is set.
+    pub fn of(document: &Value, mark: bool) -> Self {
         let summary = if document["format"] == "projections.comparison" {
             render::comparison(document, &[])
         } else {
             render::extraction(document)
         };
-        let pictures = pictures.into_iter().map(|(theme, png)| (theme, palette::compact(&png))).collect();
-        Self { pictures, summary, mark }
+        Self { summary, mark }
     }
 }
 
@@ -177,8 +167,8 @@ pub(super) fn html(document: &Value, artifact: &PrArtifact, data: &str, notices:
     Ok(page(document, artifact, &parts))
 }
 
-/// The page for a pull request's Artifacts tab: the comparison in words and still images first, which is all that
-/// shows where its scripts never run, then the viewer.
+/// The page for a pull request's Artifacts tab: the comparison in words first, which shows only where its scripts never
+/// run, and the loading indicator, which shows from the first paint until the view has drawn; then the viewer.
 fn page(document: &Value, artifact: &PrArtifact, parts: &Parts) -> String {
     let Parts {
         data,
@@ -186,7 +176,6 @@ fn page(document: &Value, artifact: &PrArtifact, parts: &Parts) -> String {
         script,
         style,
     } = parts;
-    let picture = picture(&artifact.pictures);
     format!(
         r#"{comment}
 <!doctype html>
@@ -195,23 +184,32 @@ fn page(document: &Value, artifact: &PrArtifact, parts: &Parts) -> String {
 <meta charset="utf-8">
 <meta name="color-scheme" content="light dark">
 <style>
-:root, html, body {{ color-scheme: light dark !important; background: {CANVAS_LIGHT} !important; color: #1f2328; }}
-@media (prefers-color-scheme: dark) {{ :root, html, body {{ background: {CANVAS_DARK} !important; color: #f0f6fc; }} }}
+:root, html, body {{ color-scheme: light dark !important; background: {CANVAS_LIGHT} !important; color: {TEXT_LIGHT}; }}
+@media (prefers-color-scheme: dark) {{ :root, html, body {{ background: {CANVAS_DARK} !important; color: {TEXT_DARK}; }} }}
 html, body {{ margin: 0; min-height: 100%; }}
-.projections-still {{ display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 16px; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; animation: projections-reveal 0s {FALLBACK_DELAY} both; }}
 @keyframes projections-reveal {{ from {{ visibility: hidden; }} }}
-body:has(> .projections-placeholder) .ph-loading {{ animation: projections-reveal 0s {INDICATOR_DELAY} both; }}
-.projections-still picture {{ order: -1; }}
-.projections-still img {{ display: block; max-width: 100%; height: auto; }}
-.projections-still pre {{ margin: 0; white-space: pre-wrap; font: 12px/1.5 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }}
-.projections-placeholder {{ position: fixed; z-index: 2147483000; display: flex; align-items: center; justify-content: center; overflow: hidden; background: inherit; pointer-events: none; transition: opacity {FADE}; }}
-.projections-placeholder:not([data-placed]) {{ visibility: hidden; }}
-.projections-placeholder[data-leaving] {{ opacity: 0; }}
-.projections-placeholder picture {{ display: contents; }}
-.projections-placeholder img {{ display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: scale-down; }}
-@media (prefers-color-scheme: dark) {{ .projections-placeholder {{ background: {CANVAS_DARK}; }} }}
-@media (prefers-color-scheme: light) {{ .projections-placeholder {{ background: {CANVAS_LIGHT}; }} }}
-@media (prefers-reduced-motion: reduce) {{ .projections-placeholder {{ transition: none; }} }}
+@keyframes projections-yield {{ to {{ visibility: hidden; }} }}
+@keyframes projections-spin {{ to {{ transform: rotate(1turn); }} }}
+.projections-fallback {{ display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 16px; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; animation: projections-reveal 0s {FALLBACK_DELAY} both; }}
+.projections-fallback p {{ margin: 0; }}
+.projections-fallback pre {{ margin: 0; white-space: pre-wrap; font: 12px/1.5 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }}
+.projections-loading {{ position: fixed; inset: {TOOLBAR_HEIGHT}px 0 0 0; z-index: {LOADING_LAYER}; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 16px; pointer-events: none; transition: opacity {LOADING_FADE}; }}
+.projections-loading {{ background: {CANVAS_LIGHT}; color: {MUTED_LIGHT}; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; text-align: center; }}
+@media (prefers-color-scheme: dark) {{ .projections-loading {{ background: {CANVAS_DARK}; color: {MUTED_DARK}; }} }}
+.projections-loading[data-leaving] {{ opacity: 0; }}
+body:has(> #root > .projections-fallback) > .projections-loading {{ animation: projections-yield 0s {FALLBACK_DELAY} both; }}
+.projections-loading-content {{ position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 40ch; }}
+.projections-loading-spinner {{ flex: none; animation: projections-spin {SPIN} linear infinite; }}
+.projections-loading-hourglass {{ display: none; flex: none; }}
+.projections-loading-slow {{ position: absolute; top: 100%; margin-top: 8px; white-space: nowrap; font-size: 0.875em; animation: projections-reveal 0s {SLOW_DELAY} both; }}
+.projections-loading-failure {{ display: none; flex-direction: column; align-items: center; gap: 8px; max-width: 48ch; }}
+.projections-loading-failure strong {{ color: {TEXT_LIGHT}; font-weight: 600; }}
+@media (prefers-color-scheme: dark) {{ .projections-loading-failure strong {{ color: {TEXT_DARK}; }} }}
+.projections-loading-reason {{ font-size: 0.875em; overflow-wrap: anywhere; }}
+.projections-loading[data-failed] {{ inset: 0; pointer-events: auto; }}
+.projections-loading[data-failed] .projections-loading-content {{ display: none; }}
+.projections-loading[data-failed] .projections-loading-failure {{ display: flex; }}
+@media (prefers-reduced-motion: reduce) {{ .projections-loading {{ transition: none; }} .projections-loading-spinner {{ display: none; }} .projections-loading-hourglass {{ display: block; }} }}
 </style>
 <meta http-equiv="Content-Security-Policy" content="{PR_ARTIFACT_POLICY}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -219,7 +217,8 @@ body:has(> .projections-placeholder) .ph-loading {{ animation: projections-revea
 <title>{title}</title>
 </head>
 <body>
-<div id="root"><figure class="projections-still"><pre>{summary}</pre>{picture}</figure></div>
+<div id="root"><div class="projections-fallback"><p>{NO_SCRIPTS_LABEL}</p><pre>{summary}</pre></div></div>
+<div class="projections-loading" role="status" aria-live="polite"><div class="projections-loading-content">{SPINNER}{HOURGLASS}<span class="projections-loading-label">{LOADING_LABEL}</span><span class="projections-loading-slow">{SLOW_LABEL}</span></div><div class="projections-loading-failure">{WARNING}<strong>{FAILED_LABEL}</strong><span class="projections-loading-reason"></span></div></div>
 {license}
 <script type="application/json" id="projections-export">{data}</script>
 <script type="application/gzip" id="projections-notices">{notices}</script>
@@ -239,42 +238,6 @@ body:has(> .projections-placeholder) .ph-loading {{ animation: projections-revea
     )
 }
 
-/// The comparison's still images as one `<picture>`, the dark one where the reader's system is dark.
-fn picture(pictures: &[(&'static str, Vec<u8>)]) -> String {
-    let source = |png: &[u8]| format!("data:image/png;base64,{}", artifact::base64(png));
-    let light = pictures.iter().find(|(theme, _)| *theme == "light").or(pictures.first());
-    let Some((_, light)) = light else {
-        return String::new();
-    };
-    let dark = pictures
-        .iter()
-        .find(|(theme, _)| *theme == "dark")
-        .map(|(_, png)| format!(r#"<source media="(prefers-color-scheme: dark)" srcset="{}">"#, source(png)))
-        .unwrap_or_default();
-    // Its CSS size, the renderer's own scale, so it sits where the view will draw it.
-    let size = png_size(light)
-        .map(|[width, height]| format!(r#" width="{}" height="{}""#, css_px(width), css_px(height)))
-        .unwrap_or_default();
-    format!(
-        r#"<picture>{dark}<img alt="The comparison, drawn by its renderer"{size} src="{}"></picture>"#,
-        source(light)
-    )
-}
-
-/// A PNG's width and height in device pixels, from its header, if it is one.
-fn png_size(png: &[u8]) -> Option<[u32; 2]> {
-    let header = png.get(..PNG_SIZE_END)?;
-    (header.starts_with(PNG_SIGNATURE) && &header[PNG_CHUNK_TYPE] == b"IHDR").then(|| {
-        let at = |offset: usize| u32::from_be_bytes([header[offset], header[offset + 1], header[offset + 2], header[offset + 3]]);
-        [at(PNG_WIDTH_AT), at(PNG_HEIGHT_AT)]
-    })
-}
-
-/// Device pixels as CSS pixels, at the stills' scale.
-fn css_px(device: u32) -> u32 {
-    (f64::from(device) / STILL_SCALE).round() as u32
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -285,7 +248,6 @@ mod tests {
         let side = |commit: &str| json!({"projection": {"id": "deps", "title": "Deps -->"}, "provenance": {"revision": {"kind": "commit", "commit": commit}}});
         let document = json!({"format": "projections.comparison", "before": side("aaaaaaaaaaaaaaaa"), "after": side("bbbbbbbbbbbbbbbb")});
         let artifact = PrArtifact {
-            pictures: vec![("light", vec![1]), ("dark", vec![2])],
             summary: "Added <x>".into(),
             mark: true,
         };
@@ -306,11 +268,41 @@ mod tests {
         let html = page(&document, &artifact, &parts);
         // The comment comes first, before the doctype, which a comment may precede without changing how the page parses.
         assert!(html.starts_with(&format!("{comment}\n<!doctype html>\n")));
-        // The summary comes before the long lines: the images, the viewer's style and every script.
+        // The summary comes before the long lines: the viewer's style and every script.
         let summary = html.find("Added &lt;x&gt;").unwrap();
-        for after in ["<picture>", "c3R5bGU=", "c2NyaXB0", "<script"] {
+        for after in ["c3R5bGU=", "c2NyaXB0", "<script"] {
             assert!(summary < html.find(after).unwrap(), "{after}");
         }
+    }
+
+    #[test]
+    fn a_pull_request_artifact_shows_its_loading_indicator_before_any_script_and_no_still() {
+        let document = json!({"format": "projections.extraction", "projection": {"id": "deps"}});
+        let artifact = PrArtifact {
+            summary: "1 change".into(),
+            mark: false,
+        };
+        let parts = Parts {
+            data: "{}",
+            notices: "",
+            script: "c2NyaXB0",
+            style: "c3R5bGU=",
+        };
+        let html = page(&document, &artifact, &parts);
+        // In the HTML, styled by the page's own first stylesheet: no script draws it.
+        let indicator = html
+            .find(r#"<div class="projections-loading" role="status" aria-live="polite">"#)
+            .expect(&html);
+        assert!(html.find(".projections-loading {").unwrap() < indicator);
+        assert!(indicator < html.find("<script").unwrap());
+        assert!(html.contains(r#"<span class="projections-loading-label">Loading projection…</span>"#));
+        assert!(html.contains("This is taking longer than usual.") && html.contains("This projection couldn't load."));
+        // Under the toolbar's band, so the toolbar takes its place without moving it; static under reduced motion.
+        assert!(html.contains("inset: 41px 0 0 0;"));
+        assert!(html.contains("@media (prefers-reduced-motion: reduce) { .projections-loading { transition: none; } .projections-loading-spinner { display: none; }"));
+        // Where scripts never run, it gives way to the summary in words; the page holds no picture.
+        assert!(html.contains("<p>This projection needs JavaScript to draw.</p><pre>1 change</pre>"));
+        assert!(!html.contains("<picture") && !html.contains("<img alt=\"The comparison"));
     }
 
     #[test]
@@ -362,28 +354,5 @@ mod tests {
         assert_eq!(marked, format!("<!--\n{}\n\n{text}", MARK.join("\n")));
         // Only the comment's own delimiters: `--` anywhere else would end it.
         assert_eq!(marked.matches("--").count(), 2, "{marked}");
-    }
-
-    #[test]
-    fn a_still_shows_at_its_css_size_from_its_png_header() {
-        let mut png = PNG_SIGNATURE.to_vec();
-        png.extend_from_slice(&[0, 0, 0, 13]);
-        png.extend_from_slice(b"IHDR");
-        png.extend_from_slice(&2132_u32.to_be_bytes());
-        png.extend_from_slice(&1424_u32.to_be_bytes());
-        assert_eq!(png_size(&png), Some([2132, 1424]));
-        assert!(picture(&[("light", png)]).contains(r#" width="1066" height="712""#));
-    }
-
-    #[test]
-    fn a_still_is_the_stage_under_the_toolbar_and_a_left_out_custom_renderers_notice() {
-        let built_in = json!({"format": "projections.extraction", "provenance": {"definition": {"renderer": "graph"}}});
-        assert_eq!(still_height(&built_in, false), 776);
-        let custom =
-            json!({"format": "projections.comparison", "after": {"provenance": {"definition": {"renderer": {"bundle": "r/dist"}}}}});
-        assert_eq!(still_height(&custom, false), 737);
-        // A page that carries its custom renderer has no notice.
-        assert_eq!(still_height(&custom, true), 776);
-        assert_eq!(png_size(b"not a png at all, though long enough"), None);
     }
 }

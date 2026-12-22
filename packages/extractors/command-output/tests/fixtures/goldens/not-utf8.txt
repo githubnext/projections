@@ -1,1 +1,1 @@
-Extractor tool /bin/sh failed: Extractor tool stdout is not UTF-8
+Extractor tool /bin/sh failed: Running a command in inputs.commands failed: Extractor tool stdout is not UTF-8

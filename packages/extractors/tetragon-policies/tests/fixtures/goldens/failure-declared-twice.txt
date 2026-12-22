@@ -1,1 +1,1 @@
-In policy.yaml: TracingPolicy p is declared more than once (first in policy.yaml, again in policy.yaml)
+A policy isn't one Tetragon loads: fix it as the first error says. First: policy.yaml:8: TracingPolicy p is declared more than once (first in policy.yaml, again in policy.yaml)

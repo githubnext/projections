@@ -102,29 +102,27 @@ that aren't valid Elixir) and the extraction's limitations.
 A field macro of your own, such as `money :balance` for an amount and its
 currency or `soft_delete()` for the column every soft-deleted table has, is
 listed in the table's `data.unread`: the reader can't know which columns it
-declares. Teach it the macro instead, as a macro of the schema DSL defined by a
-stage of your own before `schemas`. The extension is a custom extractor: a small
-Rust program that runs the library's `main` with the default composition and
-your stage. It draws every table, column and key the built-in draws, under the
-same IDs, plus your macros' columns:
+declares. Teach it the macro instead, as a macro of the schema DSL the `schemas`
+stage is made with. The extension is a custom extractor: a small Rust program
+that runs the library's `main` with the default composition, its schemas stage
+made with your DSL. It draws every table, column and key the built-in draws,
+under the same IDs, plus your macros' columns:
 
 ```rust
-use projections_extractor_ecto::{Macro, STAGE_SCHEMAS, Stage, defaults};
+use projections_extractor_ecto::{Dsl, Macro, STAGE_SCHEMAS, defaults, schemas_stage};
 
 fn main() -> std::process::ExitCode {
-    let macros = Stage::new("macros", |database| {
-        // `soft_delete()` stands for one line of Ecto, in the schema it is in.
-        database.dsl.define(
-            "soft_delete",
-            Macro::new(|reader, schema, call, within| {
-                if reader.expand(schema, call.statement, "field :deleted_at, :utc_datetime", within).is_err() {
-                    schema.unread.push((call.statement.line, call.statement.compact()));
-                }
-            }),
-        );
-        Ok(())
-    });
-    projections_extractor_ecto::main(|options| defaults(options).before(STAGE_SCHEMAS, [macros]))
+    let mut macros = Dsl::ecto();
+    // `soft_delete()` stands for one line of Ecto, in the schema it is in.
+    macros.define(
+        "soft_delete",
+        Macro::new(|reader, schema, call, within| {
+            if reader.expand(schema, call.statement, "field :deleted_at, :utc_datetime", within).is_err() {
+                schema.unread.push((call.statement.line, call.statement.compact()));
+            }
+        }),
+    );
+    projections_extractor_ecto::main(|options| defaults(options).replace(STAGE_SCHEMAS, schemas_stage(macros)))
 }
 ```
 

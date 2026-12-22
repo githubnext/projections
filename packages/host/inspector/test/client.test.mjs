@@ -126,6 +126,15 @@ test('renderer lists are optional and custom renderer bases stay same-origin', a
     customRendererWithheld: why,
   })
   assert.throws(() => parseRendererList({renderers: [], customRendererWithheld: 7}, 'http://127.0.0.1:1234'), /renderer list/u)
+  // A host that says where its custom renderer comes from, for About this projection.
+  const origin = "Drawn by this repository's renderer, Flags, as merged on the base branch at b2c19f8."
+  assert.deepEqual(parseRendererList({renderers: [], customRendererOrigin: origin}, 'http://127.0.0.1:1234'), {
+    renderers: [],
+    customRendererOrigin: origin,
+  })
+  for (const invalid of [7, 'x'.repeat(2001)]) {
+    assert.throws(() => parseRendererList({renderers: [], customRendererOrigin: invalid}, 'http://127.0.0.1:1234'), /renderer list/u)
+  }
   // The native runner lists renderer.json manifests.
   assert.deepEqual(
     parseRendererList(

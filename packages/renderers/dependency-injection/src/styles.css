@@ -175,10 +175,13 @@
 .di-now {
   fill: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), var(--text));
 }
-.di-dependency-sign {
+/* The room a link keeps for its sign: two characters of the code font, as its layout counts them (`dependencyLines`). */
+.di-dependency-sign-room {
   font-family: var(--font-mono);
-  font-weight: var(--projections-font-weight-semibold);
-  fill: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), var(--muted));
+}
+/* A link's sign: its change's icon, in its hue as the change is emphasized. */
+.di-dependency-sign {
+  color: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), var(--muted));
 }
 .di-dependency[data-change='removed'] > .di-dependency-name {
   fill: var(--muted);
@@ -203,6 +206,9 @@
 }
 .di-row-hit {
   fill: transparent;
+}
+/* A row's hit area takes a click where something can be selected; in a read-only view or a still image it is still. */
+:where(:root:not([data-selectable='false'])) .di-row-hit {
   cursor: pointer;
 }
 .di-row-registration[data-change] > .di-lifetime-pill-surface {

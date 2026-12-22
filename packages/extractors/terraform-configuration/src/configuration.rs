@@ -2,11 +2,11 @@
 
 use crate::expressions::{references, text};
 use crate::values::{SENSITIVE, Secret, values, written};
-use anyhow::{Context as _, Result, bail};
+use anyhow::Result;
 use hcl::edit::Span;
 use hcl::edit::expr::Expression;
 use hcl::edit::structure::{Block, Body, Structure};
-use projections_extractor_sdk::parent;
+use projections_extractor_sdk::{Diagnostic, fail, parent};
 use std::collections::BTreeMap;
 
 /// What a module declares.
@@ -93,15 +93,29 @@ pub fn read(files: &[&str], read: impl Fn(&str) -> Result<String>, secret: &Secr
             continue;
         }
         let directory = parent(file).to_owned();
-        let source = read(file)?;
-        let body = hcl::edit::parser::parse_body(&source).map_err(|error| anyhow::anyhow!("Cannot parse {file}: {error}"))?;
+        let source = read(file).map_err(|error| {
+            crate::failure::failing(
+                "A .tf file can't be read: check that it's a text file, or leave it out with inputs.exclude",
+                Some(file),
+                error,
+            )
+        })?;
+        let body = hcl::edit::parser::parse_body(&source).map_err(|error| {
+            let location = error.location();
+            fail(
+                "A .tf file doesn't parse as Terraform's configuration language: fix it, or leave it out with inputs.exclude",
+                Some(
+                    Diagnostic::new(error.message())
+                        .at(*file, Some(location.line() as u64))
+                        .column(location.column() as u64),
+                ),
+            )
+        })?;
         let module = configuration.modules.entry(directory.clone()).or_insert_with(|| Module {
             directory,
             ..Module::default()
         });
-        module
-            .read(file, &source, &body, secret)
-            .with_context(|| format!("Cannot read {file}"))?;
+        module.read(file, &source, &body, secret)?;
     }
     Ok(configuration)
 }
@@ -166,15 +180,25 @@ impl Module {
 
     fn insert(&mut self, declaration: Declaration) -> Result<()> {
         if let Some(existing) = self.declarations.get(&declaration.address) {
-            bail!(
-                "{} is declared twice in {} ({}:{} and {}:{})",
-                declaration.address,
-                self.directory,
-                existing.file,
-                existing.line,
-                declaration.file,
-                declaration.line
-            );
+            return Err(fail(
+                "A module declares one address twice, which Terraform refuses: rename or remove one of them",
+                Some(
+                    Diagnostic::new(format!(
+                        "{} is declared twice in {} ({}:{} and {}:{})",
+                        declaration.address,
+                        if self.directory.is_empty() {
+                            "the root module"
+                        } else {
+                            &self.directory
+                        },
+                        existing.file,
+                        existing.line,
+                        declaration.file,
+                        declaration.line
+                    ))
+                    .at(&declaration.file, Some(declaration.line as u64)),
+                ),
+            ));
         }
         self.declarations.insert(declaration.address.clone(), declaration);
         Ok(())

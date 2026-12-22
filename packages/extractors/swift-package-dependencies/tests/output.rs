@@ -122,6 +122,15 @@ fn refuses_what_it_cant_read() {
         "not-dump-package",
         &fixture(json!({"root": "harbor", "manifestJsonPath": "harbor/Package.resolved"})),
     );
+    let (_directory, root) = scratch();
+    write(
+        &root,
+        "Package.swift",
+        "// swift-tools-version:5.9\nimport PackageDescription\n\nlet package = Package(name: \"Dock\")\n",
+    );
+    write(&root, "Package.resolved", "{\"version\": 4, \"pins\": []}\n");
+    let cx = testing::context(&root, definition(json!({}))).with_files(repository_files(&root).unwrap());
+    check("resolved-too-new", &cx);
 }
 
 #[test]

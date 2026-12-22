@@ -3020,11 +3020,6 @@
       "count": 2
     }
   },
-  "packages/renderers/github-actions/src/scope-morph.ts": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
   "packages/renderers/github-actions/src/scope.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1

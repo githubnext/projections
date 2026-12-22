@@ -1,12 +1,12 @@
 //! The built-in's inputs, read once from the definition ([`options`]) into the typed [`Options`] a composition is built
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
-use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{input, repository_path, strings, text};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail, input, repository_path, strings, text};
 use serde_json::{Value, json};
 
 /// What a definition that names neither a what-if result nor a template fails with.
-const NO_TEMPLATE: &str = "azure-what-if needs whatIfJsonPath, or templateFile to run what-if";
+const NO_TEMPLATE: &str = "Set inputs.whatIfJsonPath to a saved what-if result, or inputs.templateFile to the template to run what-if for";
 
 /// Where the what-if result comes from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,9 +79,9 @@ pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
     let what_if = if inputs.get("whatIfJsonPath").is_some() {
         WhatIf::Json {
-            what_if: input(definition, "whatIfJsonPath", None)?.to_owned(),
+            what_if: named(definition, "whatIfJsonPath", None)?,
             template: match inputs.get("templateJsonPath") {
-                Some(_) => Some(input(definition, "templateJsonPath", None)?.to_owned()),
+                Some(_) => Some(named(definition, "templateJsonPath", None)?),
                 None => None,
             },
         }
@@ -97,13 +97,13 @@ fn native(definition: &Value) -> Result<Native> {
     let inputs = &definition["inputs"];
     let named = |name: &str| -> Result<Option<String>> {
         match inputs.get(name) {
-            Some(_) => Ok(Some(input(definition, name, None)?.to_owned())),
+            Some(_) => Ok(Some(self::named(definition, name, None)?)),
             None => Ok(None),
         }
     };
-    let az = input(definition, "azPath", Some("az"))?.to_owned();
-    let template_file = Some(input(definition, "templateFile", None).context(NO_TEMPLATE)?.to_owned());
-    let scope = input(definition, "scope", Some("group"))?.to_owned();
+    let az = self::named(definition, "azPath", Some("az"))?;
+    let template_file = Some(self::named(definition, "templateFile", None)?);
+    let scope = self::named(definition, "scope", Some("group"))?;
     let mut native = Native {
         az,
         template_file,
@@ -128,7 +128,8 @@ fn native(definition: &Value) -> Result<Native> {
     native.parameters = inputs
         .get("parameters")
         .map(|value| strings(value, "inputs.parameters"))
-        .transpose()?
+        .transpose()
+        .map_err(|error| invalid("inputs.parameters", &error))?
         .unwrap_or_default();
     Ok(native)
 }
@@ -153,13 +154,16 @@ pub(crate) fn check(what_if: &WhatIf) -> Result<()> {
 /// That the Azure CLI's what-if `native` is what its inputs must be ([`check`]).
 pub(crate) fn check_native(native: &Native) -> Result<()> {
     nonempty(&native.az, "inputs.azPath")?;
-    text(&json!(native.template_file), "inputs.templateFile").context(NO_TEMPLATE)?;
+    text(&json!(native.template_file), "inputs.templateFile").map_err(|error| invalid("inputs.templateFile", &error))?;
     nonempty(&native.scope, "inputs.scope")?;
     let scope = native.scope.as_str();
     let required = |value: &Option<String>, name: &str| -> Result<()> {
         match value {
             Some(value) => nonempty(value, &format!("inputs.{name}")),
-            None => bail!("inputs.{name} is required for scope {scope}"),
+            None => Err(fail(
+                format!("inputs.{name} is required for the {scope} scope: set it, or choose another inputs.scope"),
+                None,
+            )),
         }
     };
     let optional = |value: &Option<String>, name: &str| -> Result<()> {
@@ -175,7 +179,12 @@ pub(crate) fn check_native(native: &Native) -> Result<()> {
             required(&native.management_group_id, "managementGroupId")?;
             required(&native.location, "location")?;
         }
-        other => bail!("inputs.scope must be group, sub, mg or tenant, not {other}"),
+        other => {
+            return Err(invalid(
+                "inputs.scope",
+                &anyhow::anyhow!("inputs.scope must be group, sub, mg or tenant, not {other}"),
+            ));
+        }
     }
     if scope != "tenant" && scope != "mg" {
         optional(&native.subscription, "subscription")?;
@@ -185,12 +194,12 @@ pub(crate) fn check_native(native: &Native) -> Result<()> {
     }
     for parameter in &native.parameters {
         if parameter_file(parameter) {
-            repository_path(parameter)?;
-        } else {
-            ensure!(
-                parameter.contains('=') && !parameter.starts_with('@'),
-                "inputs.parameters entries are repository-relative .json/.bicepparam files or name=value pairs"
-            );
+            repository_path(parameter).map_err(|error| invalid("inputs.parameters", &error))?;
+        } else if !parameter.contains('=') || parameter.starts_with('@') {
+            return Err(invalid(
+                "inputs.parameters",
+                &anyhow::anyhow!("inputs.parameters entries are repository-relative .json/.bicepparam files or name=value pairs"),
+            ));
         }
     }
     Ok(())
@@ -203,5 +212,34 @@ pub(crate) fn parameter_file(parameter: &str) -> bool {
 
 /// That `value` is what the input `label` must be: a nonempty string without NULs.
 fn nonempty(value: &str, label: &str) -> Result<()> {
-    text(&json!(value), label).map(|_| ())
+    text(&json!(value), label).map(|_| ()).map_err(|error| invalid(label, &error))
+}
+
+/// The input `inputs.<name>` as written, or `fallback` without it, failing as an invalid one does.
+fn named(definition: &Value, name: &str, fallback: Option<&str>) -> Result<String> {
+    input(definition, name, fallback)
+        .map(str::to_owned)
+        .map_err(|error| invalid(&format!("inputs.{name}"), &error))
+}
+
+/// The failure of the input `label` that isn't what it must be, for `error`.
+pub(crate) fn invalid(label: &str, error: &anyhow::Error) -> anyhow::Error {
+    let summary = match label {
+        "inputs.whatIfJsonPath" => {
+            "inputs.whatIfJsonPath isn't a file's path: set it to the saved what-if result's path, relative to the repository's root"
+                .to_owned()
+        }
+        "inputs.templateJsonPath" => {
+            "inputs.templateJsonPath isn't a file's path: set it to the compiled template's path, relative to the repository's root"
+                .to_owned()
+        }
+        "inputs.templateFile" => NO_TEMPLATE.to_owned(),
+        "inputs.azPath" => "inputs.azPath isn't a program: set it to the Azure CLI's executable, such as az".to_owned(),
+        "inputs.scope" => "inputs.scope isn't a deployment scope: set it to group, sub, mg or tenant".to_owned(),
+        "inputs.parameters" => {
+            "inputs.parameters isn't a list of parameter files and name=value pairs: fix the entry the first error names".to_owned()
+        }
+        other => format!("{other} isn't a nonempty string: set it, or leave it out"),
+    };
+    fail(summary, Some(Diagnostic::new(format!("{error:#}"))))
 }

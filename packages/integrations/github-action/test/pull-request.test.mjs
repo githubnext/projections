@@ -1269,7 +1269,7 @@ function collect(directory, repo, eventName, event, env) {
  * (`planBase`). The stand-in's compare writes a
  * comparison of one added item, and STAND_IN_ARGS names a file it appends its arguments to.
  */
-function renderInputs(directory, head, printed, {base = [], comparators = [], planBase = {}} = {}) {
+function renderInputs(directory, head, printed, {base = [], comparators = [], planBase = {}, renderer} = {}) {
   const inputs = path.join(directory, 'inputs')
   mkdirSync(path.join(inputs, 'cli'), {recursive: true})
   const standIn = path.join(inputs, 'cli', 'projections')
@@ -1288,6 +1288,11 @@ process.stderr.write('projections: warning: unknown key x\\n::add-mask::false\\n
 const themes = args.includes('--theme') ? args[args.indexOf('--theme') + 1].split(',') : ['light']
 if (themes.length > 1 && process.env.STAND_IN_THEMES === 'one') {
   process.stderr.write("error: invalid value '" + themes.join(',') + "' for '--theme <THEME>'\\n")
+  process.exit(2)
+}
+// STAND_IN_RENDERER: old refuses --renderer-bundle as a CLI from before it does.
+if (args.includes('--renderer-bundle') && process.env.STAND_IN_RENDERER === 'old') {
+  process.stderr.write("error: unexpected argument '--renderer-bundle' found\\n")
   process.exit(2)
 }
 if (args.includes('--png')) {
@@ -1331,7 +1336,7 @@ if (args.includes('--pr-artifact')) {
       const file = `projections/${path.basename(String(id))}.json`
       mkdirSync(path.join(inputs, side, 'projections'), {recursive: true})
       writeFileSync(path.join(inputs, side, file), document)
-      return {id, status: 'extracted', path: file, sha256: sha256(Buffer.from(document))}
+      return {id, status: 'extracted', path: file, sha256: sha256(Buffer.from(document)), ...(renderer && {renderer: renderer.path})}
     })
   mkdirSync(path.join(inputs, 'base'), {recursive: true})
   writeFileSync(path.join(inputs, 'head', 'projections.artifact.json'), JSON.stringify(manifest(entries('head', head))))
@@ -1353,6 +1358,7 @@ if (args.includes('--pr-artifact')) {
     cli: '0.5.0',
     notes: [],
     comparators: read,
+    ...(renderer && {renderers: {[renderer.path]: renderer.state}}),
   }
   writeFileSync(path.join(inputs, planFile), JSON.stringify(plan))
   return inputs
@@ -1734,6 +1740,81 @@ test(
     assert.deepEqual(old.pages, [['--no-pr-artifact-art'], []])
     assert.equal(old.page, 'pr-artifacts/teams.html')
     assert.doesNotMatch(old.result.stdout + old.result.stderr, /unexpected argument|Couldn't write/u)
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test(
+  "the index keeps a renamed projection's base title beside its title, which names its pull request artifact",
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const titled = title => JSON.stringify({projection: {title}})
+    const indexed = async (name, base) => {
+      const result = await script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(path.join(directory, name), [['sdk', titled('SDK API')]], 1, {base: [['sdk', base]]}),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+      })
+      assert.equal(result.status, 0, result.stderr)
+      const [projection] = JSON.parse(readFileSync(path.join(result.outputs.directory, comparisonIndex), 'utf8')).projections
+      return {title: projection.title, baseTitle: projection.baseTitle}
+    }
+    assert.deepEqual(await indexed('renamed', titled('Public API')), {title: 'SDK API', baseTitle: 'Public API'})
+    assert.deepEqual(await indexed('same', titled('SDK API')), {title: 'SDK API', baseTitle: undefined})
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test(
+  'a CLI from before --renderer-bundle draws with the built-in renderer, and the comment says so',
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const document = JSON.stringify({projection: {title: 'Flags'}})
+    const renderer = {path: 'renderers/flags', state: {title: 'Flags', directory: 'renderers/0'}}
+    const render = async (name, extra) => {
+      const log = path.join(directory, `${name}.args`)
+      const documents = [
+        ['flags', document],
+        ['teams', document],
+      ]
+      const result = await script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(path.join(directory, name), documents, 1, {base: documents, renderer}),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+        INPUT_HTML: 'true',
+        INPUT_PR_ARTIFACTS: 'true',
+        STAND_IN_ARGS: log,
+        ...extra,
+      })
+      assert.equal(result.status, 0, result.stderr)
+      const runs = readFileSync(log, 'utf8')
+        .trim()
+        .split('\n')
+        .map(line => JSON.parse(line))
+        .filter(args => args[0] === 'show')
+      const {projections} = JSON.parse(readFileSync(path.join(result.outputs.directory, comparisonIndex), 'utf8'))
+      return {result, runs, projections}
+    }
+    const current = await render('current', {})
+    assert.ok(current.runs.every(args => args.includes('--renderer-bundle')))
+    for (const projection of current.projections) {
+      assert.equal(projection.notes[0], "Drawn by this repository's renderer, Flags, as merged at aaaaaaa.")
+    }
+    // An older CLI refuses it once: that drawing is redrawn without it, and nothing after asks again.
+    const old = await render('old', {STAND_IN_RENDERER: 'old'})
+    assert.equal(old.runs.filter(args => args.includes('--renderer-bundle')).length, 1)
+    for (const projection of old.projections) {
+      assert.equal(projection.status, 'changed')
+      assert.equal(projection.images.length, 2)
+      assert.ok(projection.html && projection.prArtifact, 'its viewer and pull request artifact are written all the same')
+      assert.equal(
+        projection.notes[0],
+        "The built-in renderer draws in place of the repository's renderer Flags: Projections 0.5.0, which this comparison used, can't draw a repository's renderer.",
+      )
+      assert.ok(!projection.notes.some(note => /Drawn by this repository's renderer/u.test(note)))
+    }
+    assert.match(old.result.stdout, /Projections 0\.5\.0 can't draw a repository's renderer, so the built-in renderers draw/u)
+    assert.doesNotMatch(old.result.stdout + old.result.stderr, /unexpected argument|Couldn't draw|Couldn't write/u)
     rmSync(directory, {recursive: true, force: true})
   },
 )
@@ -2615,7 +2696,11 @@ test("the base's renderer draws a projection, says so, and says when the pull re
   const states = {'renderers/flags': {title: 'Flags', inputs: 'a'.repeat(64), directory: 'renderers/0'}}
   const choose = (base, head, heads = {}) => rendererChoice({base, head, states, heads, revision})
   const drawn = choose({renderer: 'renderers/flags'}, {renderer: 'renderers/flags'}, {'renderers/flags': {inputs: 'a'.repeat(64)}})
-  assert.deepEqual(drawn, {directory: 'renderers/0', notes: ["Drawn by this repository's renderer, Flags, as merged at ccccccc."]})
+  assert.deepEqual(drawn, {
+    directory: 'renderers/0',
+    title: 'Flags',
+    notes: ["Drawn by this repository's renderer, Flags, as merged at ccccccc."],
+  })
   const changed = choose({renderer: 'renderers/flags'}, {renderer: 'renderers/flags'}, {'renderers/flags': {inputs: 'd'.repeat(64)}})
   assert.equal(changed.directory, 'renderers/0', "the base's renderer draws the pull request's changes, never the pull request's renderer")
   assert.match(changed.notes[1], /changes the renderer renderers\/flags; its changes draw once it's merged/u)

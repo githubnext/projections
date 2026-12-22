@@ -1,1 +1,1 @@
-inputs.project must be the application's project directory
+inputs.project isn't a directory in the repository: set it to the Spring Boot application's project directory. First: spring.json: Not a directory

@@ -127,14 +127,14 @@ it, say, the run reports the projection as
 failing.
 
 To review a change, compare the extractions CI produced for each side instead of
-generating the tables yourself. `projections compare --ci` downloads them from
-each commit's run, including a pull request run's extraction of its merge
+generating the tables yourself. `projections compare --remote` downloads them
+from each commit's run, including a pull request run's extraction of its merge
 commit, and says when CI hasn't produced one yet (see
 [Comparing a pull request](../../setup/ci.md#comparing-a-pull-request)):
 
 ```sh
 git fetch origin <merge-commit-sha>
-projections compare --ci <merge-commit-sha>^1..<merge-commit-sha> -p test-api-usage
+projections compare --remote <merge-commit-sha>^1..<merge-commit-sha> -p test-api-usage
 ```
 
 ### Multi-module builds

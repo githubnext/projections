@@ -31,6 +31,8 @@ export interface ClassifiedFile {
 export interface Contents {
   before: (path: string) => string | undefined
   after: (path: string) => string | undefined
+  /** The file's change as Git's `-U0` hunks, which say which lines changed; without it, one region is compared. */
+  diff?: (path: string) => string | undefined
 }
 
 export const UNOWNED = 'No file rule matches it, and no workspace or crate contains or reads it: run everything, to be safe'

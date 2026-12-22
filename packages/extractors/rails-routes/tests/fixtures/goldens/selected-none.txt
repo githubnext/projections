@@ -1,1 +1,1 @@
-inputs.routes must name at least one routes file
+inputs.routes doesn't name routes files: name each routes file to read, such as config/routes.rb, or leave it out to find them. First: inputs.routes must name at least one routes file

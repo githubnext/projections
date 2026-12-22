@@ -126,23 +126,32 @@ export function describeExport(
     return describeNamespace(checker, render, symbol, name)
   }
   const isClass = Boolean(symbol.flags & ts.SymbolFlags.Class)
-  const hasValue = Boolean(symbol.flags & ts.SymbolFlags.Value)
-  const typeOnlyValue = typeOnly && hasValue
-  const isType = typeOnlyValue || Boolean(symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias))
-  const declared = isType || isClass ? checker.getDeclaredTypeOfSymbol(symbol) : checker.getTypeOfSymbolAtLocation(symbol, declaration)
-  const valueDeclared =
-    isClass || Boolean(symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias))
-      ? declared
-      : checker.getTypeOfSymbolAtLocation(symbol, declaration)
+  const isInterface = Boolean(symbol.flags & ts.SymbolFlags.Interface)
+  const isAlias = Boolean(symbol.flags & ts.SymbolFlags.TypeAlias)
+  const rawHasValue = Boolean(symbol.flags & ts.SymbolFlags.Value)
+  const hasValue = rawHasValue && !typeOnly
+  const typeOnlyValue = typeOnly && rawHasValue
+  const isType = typeOnlyValue || (!hasValue && (isInterface || isAlias))
+  const declared =
+    isInterface || isAlias || isClass ? checker.getDeclaredTypeOfSymbol(symbol) : checker.getTypeOfSymbolAtLocation(symbol, declaration)
   const genericDeclaration = symbol.declarations!.find(
     (item): item is GenericDeclaration => ts.isClassDeclaration(item) || ts.isInterfaceDeclaration(item) || ts.isTypeAliasDeclaration(item),
   )
   const generics = render.typeParameters(genericDeclaration?.typeParameters, new Set())
-  const structured = Boolean(symbol.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Interface))
+  const structuredType = isClass || isInterface
   const heritage = heritageText(checker, render, genericDeclaration)
-  const calls = valueDeclared.getCallSignatures()
+  const calls = declared.getCallSignatures()
+  const mergedFunctionNamespace =
+    !typeOnly &&
+    !structuredType &&
+    !isAlias &&
+    Boolean(symbol.flags & ts.SymbolFlags.Function) &&
+    Boolean(symbol.flags & ts.SymbolFlags.ValueModule) &&
+    calls.length > 0 &&
+    declared.getProperties().length > 0
+  const structured = structuredType || mergedFunctionNamespace
   const abstract = genericDeclaration && declares(genericDeclaration, ts.SyntaxKind.AbstractKeyword)
-  const form = exportForm(structured, isClass, Boolean(symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)), calls.length)
+  const form = exportForm(structuredType, isClass, isInterface || isAlias, calls.length)
   const structuredSignature = () => {
     const kindWord = isClass ? 'class' : 'interface'
     const prefix = typeOnlyValue && isClass ? 'type ' : ''
@@ -153,16 +162,16 @@ export function describeExport(
   const signatures: Record<ExportForm, () => string> = {
     class: structuredSignature,
     interface: structuredSignature,
-    alias: () => `type ${name}${generics} = ${render.type(valueDeclared, new Set(), symbol)}`,
+    alias: () => `type ${name}${generics} = ${render.type(declared, new Set(), symbol)}`,
     function: () => `${valuePrefix}${calls.map(call => `${name}${render.signature(call)}`).join('; ')}`,
     value: () =>
-      `${valuePrefix}${enumOnly(symbol) ? enumDeclaration(checker, symbol, name) : `${name}: ${render.type(valueDeclared, new Set(), symbol)}`}`,
+      `${valuePrefix}${enumOnly(symbol) ? enumDeclaration(checker, symbol, name) : `${name}: ${render.type(declared, new Set(), symbol)}`}`,
   }
   const signature = signatures[form]()
   // Private members make a class nominal: only its instances are assignable to it.
   const branding: Record<string, Json> = isClass
     ? {
-        nominalBrand: valueDeclared.getProperties().some(privateMember),
+        nominalBrand: declared.getProperties().some(privateMember),
         ...(typeOnlyValue
           ? {}
           : {staticNominalBrand: checker.getTypeOfSymbolAtLocation(symbol, declaration).getProperties().some(privateMember)}),
@@ -172,7 +181,7 @@ export function describeExport(
   // A class's, interface's or alias's own generic parameters, with the defaults code that leaves one out gets.
   const typeParameters = render.typeParameterFacts(genericDeclaration?.typeParameters)
   // A variable whose type is a literal is a constant with that value.
-  const value = symbol.flags & ts.SymbolFlags.Variable ? literalValue(valueDeclared) : undefined
+  const value = symbol.flags & ts.SymbolFlags.Variable ? literalValue(declared) : undefined
   const constantValue: {value?: string} = value === undefined ? {} : {value}
   const termFor = (base: string): string => (typeOnlyValue ? `type-only ${base}` : base)
   // What compatibility compares, by what the export is: a class's or interface's shape, an alias's type, a function's
@@ -188,7 +197,7 @@ export function describeExport(
         native: facts(branding),
       }),
     interface: () => facts({...apiKind('interface'), supertypes: supers, typeParameters}),
-    alias: () => facts({...apiKind('alias'), type: render.fact(valueDeclared, symbol), typeParameters}),
+    alias: () => facts({...apiKind('alias'), type: render.fact(declared, symbol), typeParameters}),
     function: () => ({
       ...apiKind('function'),
       term: termFor('function'),
@@ -196,14 +205,14 @@ export function describeExport(
     }),
     value: () => {
       const kind = valueKindOf(symbol)
-      return {...apiKind(kind), term: termFor(kind), type: render.fact(valueDeclared, symbol), ...constantValue}
+      return {...apiKind(kind), term: termFor(kind), type: render.fact(declared, symbol), ...constantValue}
     },
   }
   const contract = contracts[form]()
-  const staticSurface =
-    isClass && !typeOnlyValue ? render.type(checker.getTypeOfSymbolAtLocation(symbol, declaration), new Set(), symbol) : ''
+  const valueSide = !typeOnly && (isClass || (isInterface && hasValue))
+  const staticSurface = valueSide ? render.type(checker.getTypeOfSymbolAtLocation(symbol, declaration), new Set(), symbol) : ''
   const surface = structured
-    ? `${signature}\n${JSON.stringify(branding)}\n${render.type(valueDeclared, new Set(), symbol)}\n${staticSurface}`
+    ? `${signature}\n${JSON.stringify(branding)}\n${render.type(declared, new Set(), symbol)}\n${staticSurface}`
     : signature
-  return {isType, structured, declared: valueDeclared, signature, contract, surface}
+  return {isType, structured, declared, signature, contract, surface}
 }

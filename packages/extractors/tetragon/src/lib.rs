@@ -13,9 +13,9 @@
 //! part of the [`Options`]: [`sources_stage`] ([`STAGE_SOURCES`]) finds the manifests, [`crds`] ([`STAGE_CRDS`]) reads
 //! the CRDs, [`policies`] ([`STAGE_POLICIES`]) reads the policies, and [`agent_stage`] ([`STAGE_AGENT`]),
 //! [`kernels_stage`] ([`STAGE_KERNELS`]) and [`workloads_stage`] ([`STAGE_WORKLOADS`]) add the deployment facts. A
-//! team's conventions are stages of its own: one before
-//! [`STAGE_WORKLOADS`] can teach [`Database::workload_kinds`] its own workload resources; one after [`STAGE_POLICIES`]
-//! can read what its policies' annotations say from [`Model::resources`]. [`main`] runs a composition as an extractor.
+//! team's conventions are its own: its workload resources are [`WorkloadKind`]s the workloads stage it makes in place
+//! of the built-in's reads ([`STAGE_WORKLOADS`]); a stage after [`STAGE_POLICIES`] can read what its policies'
+//! annotations say from [`Model::resources`]. [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_tetragon::{STAGE_POLICIES, Stage, defaults};
@@ -40,6 +40,7 @@
 mod crd;
 mod documents;
 mod enrich;
+mod failure;
 mod hooks;
 mod options;
 mod pipeline;
@@ -98,8 +99,6 @@ pub struct Database<'c> {
     pub model: Model,
     /// The labels of the sources that had policies, by [`STAGE_POLICIES`]: the extraction's `metadata.sources`.
     pub read: Vec<String>,
-    /// The workload kinds [`STAGE_WORKLOADS`] reads: [`workload_kinds`], unless a stage changes them.
-    pub workload_kinds: Vec<WorkloadKind>,
     /// More metadata of the extraction, beside its engine, policies, sources and limitations.
     pub metadata: Map<String, Value>,
 }
@@ -115,7 +114,6 @@ impl<'c> Database<'c> {
             crds: None,
             model: Model::default(),
             read: vec![],
-            workload_kinds: workload_kinds(),
             metadata: Map::new(),
         }
     }
@@ -188,7 +186,13 @@ impl<'c> Database<'c> {
     /// policies its settings stop.
     pub fn add_agent(&mut self, path: Option<&str>) -> Result<()> {
         if let Some(path) = self.deployment_file(path, "agentValuesPath")? {
-            agent(&mut self.model, self.cx.root(), path)?;
+            agent(&mut self.model, self.cx.root(), path).map_err(|error| {
+                failure::failing(
+                    "The Tetragon agent's Helm values aren't as its chart reads them: fix the setting the first error names",
+                    Some(path),
+                    error,
+                )
+            })?;
         }
         Ok(())
     }
@@ -197,15 +201,21 @@ impl<'c> Database<'c> {
     /// load.
     pub fn add_kernels(&mut self, path: Option<&str>) -> Result<()> {
         if let Some(path) = self.deployment_file(path, "kernelProfilesPath")? {
-            kernels(&mut self.model, self.cx.root(), path)?;
+            kernels(&mut self.model, self.cx.root(), path).map_err(|error| {
+                failure::failing(
+                    "The kernel profiles aren't as this extractor reads them: fix the profile the first error names",
+                    Some(path),
+                    error,
+                )
+            })?;
         }
         Ok(())
     }
 
-    /// The workloads stage: the workloads of [`Database::workload_kinds`] in the files `patterns` selects
-    /// ([`Options::workload_paths`], checked as `inputs.workloadPaths` is), a namespaced one without a namespace in
-    /// `namespace` ([`Options::namespace`]), and which policies cover them.
-    pub fn add_workloads(&mut self, patterns: Option<&[String]>, namespace: Option<&str>) -> Result<()> {
+    /// The workloads stage: the workloads of `kinds` in the files `patterns` selects ([`Options::workload_paths`],
+    /// checked as `inputs.workloadPaths` is), a namespaced one without a namespace in `namespace`
+    /// ([`Options::namespace`]), and which policies cover them.
+    pub fn add_workloads(&mut self, patterns: Option<&[String]>, namespace: Option<&str>, kinds: &[WorkloadKind]) -> Result<()> {
         if let Some(namespace) = namespace {
             options::nonempty(namespace, "inputs.namespace")?;
         }
@@ -215,7 +225,7 @@ impl<'c> Database<'c> {
         let files = self.cx.files()?;
         let patterns = matching(self.cx, files, patterns, "inputs.workloadPaths", false)?;
         if patterns != json!([]) && self.present {
-            workloads(&mut self.model, self.cx.root(), files, &patterns, namespace, &self.workload_kinds)?;
+            workloads(&mut self.model, self.cx.root(), files, &patterns, namespace, kinds)?;
         }
         Ok(())
     }
@@ -257,5 +267,5 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

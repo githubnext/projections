@@ -164,12 +164,16 @@ fn format_version(document: &Value) -> Result<u64> {
     let version = document["format_version"]
         .as_u64()
         .context("rustdoc JSON has no `format_version`")?;
-    ensure!(
-        FORMAT_VERSIONS.contains(&version),
-        "rustdoc JSON format `{version}` is not supported; `rust-public-api` reads formats `{}`–`{}` (rustdoc from `nightly-2026-09-17`). Pin a matching nightly with `inputs.toolchain`",
-        FORMAT_VERSIONS.start(),
-        FORMAT_VERSIONS.end()
-    );
+    if !FORMAT_VERSIONS.contains(&version) {
+        return Err(projections_extractor_sdk::fail(
+            "This extractor doesn't read this version of rustdoc's JSON: generate it with the nightly the first error names, pinned in inputs.toolchain",
+            Some(projections_extractor_sdk::Diagnostic::new(format!(
+                "rustdoc JSON format `{version}` is not supported; `rust-public-api` reads formats `{}`–`{}` (rustdoc from `nightly-2026-09-17`). Pin a matching nightly with `inputs.toolchain`",
+                FORMAT_VERSIONS.start(),
+                FORMAT_VERSIONS.end()
+            ))),
+        ));
+    }
     Ok(version)
 }
 

@@ -2,6 +2,7 @@ package publicapi_test
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -93,6 +94,18 @@ func TestExtractChecksTheCompositionBeforeTheModuleLoads(t *testing.T) {
 	compose := func(options publicapi.Options) publicapi.Pipeline { return publicapi.Default(options).After("nope") }
 	_, err = publicapi.Extract(request, compose)
 	if err == nil || !strings.Contains(err.Error(), "a stage after `nope`, which it doesn't have") {
+		t.Errorf("got %v", err)
+	}
+}
+
+// An input the built-in can't read fails with its own words, shared beyond the run's log, and what was wrong as the
+// first error.
+func TestAModuleOutsideTheRepositoryFailsSayingWhatToSet(t *testing.T) {
+	_, err := publicapi.Extract(request(t, map[string]any{"module": "../elsewhere"}), publicapi.Default)
+	var failed *extractor.Failed
+	if !errors.As(err, &failed) ||
+		failed.Summary != "inputs.module isn't a directory inside the repository: set it to the Go module's directory, relative to the repository's root" ||
+		failed.First == nil || !strings.Contains(failed.First.Message, "../elsewhere") {
 		t.Errorf("got %v", err)
 	}
 }

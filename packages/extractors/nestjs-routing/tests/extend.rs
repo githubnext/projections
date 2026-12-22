@@ -3,7 +3,8 @@
 //! stage is the example the README's "Extending" section shows.
 
 use projections_extractor_nestjs_routing::{
-    Controller, Nest, Options, STAGE_CONTROLLERS, STAGE_FILES, Stage, defaults, extract, pipeline::Pipeline,
+    Controller, Nest, Options, STAGE_APPLICATIONS, STAGE_CONTROLLERS, STAGE_FILES, Stage, applications, controllers_stage, defaults,
+    extract, nest_packages, pipeline::Pipeline,
 };
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
@@ -36,8 +37,9 @@ export class ReportsController {
 /// guard.
 fn api_controllers() -> Stage {
     Stage::new("api-controllers", |routing| {
+        let packages = nest_packages();
         for file in &routing.files {
-            let nest = Nest::of(&file.scanned.imports, &routing.packages);
+            let nest = Nest::of(&file.scanned.imports, &packages);
             for class in &file.scanned.classes {
                 if let Some(decorator) = class.decorators.iter().find(|decorator| decorator.name == "ApiController") {
                     let mut controller = Controller::with(&file.path, class, &nest, decorator);
@@ -99,10 +101,8 @@ fn a_teams_controller_decorator_composes_on_the_default() {
 
 #[test]
 fn a_package_that_re_exports_nest_s_decorators_is_read_as_nest() {
-    let re_exported = Stage::new("packages", |routing| {
-        routing.packages.push("../common/api-controller".to_owned());
-        Ok(())
-    });
+    let mut re_exported = nest_packages();
+    re_exported.push("../common/api-controller".to_owned());
     let source = REPORTS
         .replace("ApiController", "Controller")
         .replace("{ Get } from '@nestjs/common'", "{ Get } from '../common/api-controller'");
@@ -116,7 +116,11 @@ fn a_package_that_re_exports_nest_s_decorators_is_read_as_nest() {
     let built_in = testing::extract(&cx(), |cx| extract(cx, defaults)).unwrap();
     assert_eq!(built_in["presence"], "absent");
     let extended = testing::extract(&cx(), |cx| {
-        extract(cx, |options| defaults(options).before(STAGE_FILES, [re_exported]))
+        extract(cx, |options| {
+            defaults(options)
+                .replace(STAGE_CONTROLLERS, controllers_stage(re_exported.clone()))
+                .replace(STAGE_APPLICATIONS, applications(options.global_prefix.clone(), re_exported))
+        })
     })
     .unwrap();
     assert_eq!(extended["entities"][0]["id"], "route:/reports/:id GET");

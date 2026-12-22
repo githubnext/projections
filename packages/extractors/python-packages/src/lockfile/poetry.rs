@@ -2,11 +2,11 @@
 //! dependencies (optional ones installed only for an extra) and its extras.
 //! The project itself isn't locked: what it declares comes from `pyproject.toml`.
 
-use super::toml;
+use super::{toml, unsupported};
 use crate::model::{Dependency, Locked, Lockfile};
 use crate::pyproject::poetry_dependency;
 use crate::requirement::{self, normalize};
-use anyhow::{Context as _, Result, ensure};
+use anyhow::{Context as _, Result};
 use projections_extractor_sdk::redaction::url_without_credentials;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -14,10 +14,10 @@ use std::collections::BTreeMap;
 pub fn parse(path: &str, text: &str) -> Result<Lockfile> {
     let document = toml(text, path)?;
     let version = &document["metadata"]["lock-version"];
-    ensure!(
-        version.as_str().is_some_and(|v| v.starts_with("1.") || v.starts_with("2.")),
-        "{path}: unsupported poetry.lock lock-version {version}; expected 1.x or 2.x"
-    );
+    if !version.as_str().is_some_and(|v| v.starts_with("1.") || v.starts_with("2.")) {
+        let problem = format!("unsupported poetry.lock lock-version {version}; expected 1.x or 2.x");
+        return Err(unsupported("poetry", path, problem));
+    }
     let mut lockfile = Lockfile {
         path: path.to_owned(),
         version: Some(version.clone()),

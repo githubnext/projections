@@ -25,7 +25,7 @@ export const isLockfile = shape({packages: optional(recordOf(isRecord))})
  */
 export function versionProblems(root: string, tag?: string): VersionProblem[] {
   const problems: VersionProblem[] = []
-  const {version, crates, workspaces} = readRelease(root)
+  const {version, crates, workspaces, python} = readRelease(root)
   const cargo = readText(root, 'Cargo.toml') ?? ''
   if (!version) {
     problems.push({file: 'Cargo.toml', message: 'Cargo.toml has no [workspace.package] version, the release version'})
@@ -78,6 +78,16 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
           message: `Cargo.lock has ${locked.name} ${locked.version}, not ${wanted}: run cargo update --workspace`,
         })
       }
+    }
+  }
+
+  for (const pythonPackage of python) {
+    if (pythonPackage.version?.value !== version) {
+      problems.push({
+        file: pythonPackage.file,
+        ...(pythonPackage.version ? {line: lineOf(pythonPackage.text, pythonPackage.version.index)} : {}),
+        message: `The Python package is ${pythonPackage.version?.value ?? 'unversioned'}, not the release version ${version}: set [project] version`,
+      })
     }
   }
 

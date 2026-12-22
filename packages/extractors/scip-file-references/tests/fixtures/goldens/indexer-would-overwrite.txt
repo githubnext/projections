@@ -1,1 +1,1 @@
-The revision already contains index.scip where the indexer writes; read it with inputs.index or pass {output} in inputs.indexer
+The revision already has an index where the indexer writes: read it with inputs.index, or pass {output} in inputs.indexer. First: index.scip: The revision already contains index.scip where the indexer writes

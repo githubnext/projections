@@ -1,6 +1,6 @@
 import {rmSync} from 'node:fs'
 import {dirname} from 'node:path'
-import {expect, test, type Page} from '@playwright/test'
+import {devices, expect, test, type Page, type TestInfo} from '@playwright/test'
 import {selectedChecks} from '@githubnext/projections-renderer-testing'
 import {
   checkScenario,
@@ -12,6 +12,7 @@ import {
 import {cli, inspectorArguments} from '../scripts/inspector.mjs'
 import {calibrate, factorRange, typicalReferenceMs, type Calibration} from './calibration.js'
 import {largeScenarios} from './large.js'
+import {scaffoldScenarios} from './scaffold.js'
 import {scopeJumpDetail} from './scope-jumps.js'
 
 /**
@@ -20,7 +21,7 @@ import {scopeJumpDetail} from './scope-jumps.js'
  * once spent most of its time on work it repeated (every presentation rendered and read again for each check that
  * asked for it, a selection pulse waited out for every item selected) and on renderer layout that grew with the square
  * of the document, so a large schema outran `projections check`'s 120 s. A run that slows back down past its budget
- * fails here.
+ * fails here. So does a slower run on the small projection `init` scaffolds (`scaffoldBudgets`).
  *
  * On a workstation the runs take about 68 s (schema), 38 s (architecture) and 41 s (dependencies), where they took
  * 122 s, 67 s and 70 s; the budgets sit between. A CI runner, alone, takes about 216 s, 66 s and 76 s: the database
@@ -60,6 +61,24 @@ const budgets = [
 ]
 
 /**
+ * Each scenario of the projection `projections init` scaffolds (scaffold.ts): six directories in the built-in graph
+ * renderer, the working tree alone and HEAD → the working tree. `projections check` runs both for a new projection, so
+ * a check that slows down on a small document slows every new projection's first check (#881); each is timed on its own.
+ *
+ * On a workstation the checks take about 8 s and 20 s (an Apple-silicon Mac); the budgets sit about a third above. On
+ * CI they took 9.9-10.8 s and 26.1-29.1 s over three runs in December 2026, on runners calibrated at 0.98-1.09. Earlier
+ * runs (on an older fixture and main) took about 80% as long on runners at 0.74-0.79 as on those at 1.08-1.13: much of
+ * their time is the checks waiting on frames and on moves that run on a clock, so they follow the runner's speed far
+ * less than the calibration does, and scaled down by it the fastest runner's budget would leave a fifth to spare. So a
+ * runner's calibration stretches these budgets when it is slow but never shrinks them when it is fast, and CI's sit
+ * about a third above the slowest run.
+ */
+const scaffoldBudgets = [
+  {key: 'scaffold/now', name: 'working tree', budgetMs: 11_000, ciMs: 15_000},
+  {key: 'scaffold/compared', name: 'HEAD → working tree', budgetMs: 27_000, ciMs: 39_000},
+]
+
+/**
  * What the checks find in the large documents, as the renderers draw them on main. A run must find exactly these, so one
  * that fails early (a load or measurement that throws fails its check at once) can't pass as a fast one. A listed check
  * must still fail, so fixing the renderer means removing its entry here.
@@ -93,6 +112,38 @@ const unsettledScopeJumps: Record<string, string> = {
 const movingShapeOnly = (result: {id: string; details: readonly string[]}) =>
   result.id === 'link-shape' && result.details.every(detail => detail.startsWith('Switching '))
 
+/**
+ * That a document's run ran every check and found exactly its known issues (`knownIssues`), its machine-dependent
+ * findings waived. With `conclusive`, no check may be inconclusive either: a check whose frame never answered did less
+ * than it should have.
+ */
+function expectKnownFindings(key: string, found: readonly CheckResult[], {conclusive = false} = {}): void {
+  expect(
+    found.map(result => result.id),
+    `${key}: every check ran`,
+  ).toEqual(selectedChecks({}))
+  const known = knownIssues[key] ?? {}
+  expect(
+    found
+      .filter(result => result.status === 'fail' && !known[result.id])
+      // Waived when read, never required, and only for its jumps: a switch that never lands still fails.
+      .filter(result => !(result.id === 'scope-switch' && key in unsettledScopeJumps && result.details.every(scopeJumpDetail)))
+      .filter(result => !movingShapeOnly(result))
+      .map(result => `${result.title}: ${result.details[0] ?? ''}`),
+    `${key}: the checks find only the known issues`,
+  ).toEqual([])
+  expect(
+    Object.keys(known).filter(id => !found.some(result => result.id === id && result.status === 'fail')),
+    `${key}: known issues that no longer fail; remove them`,
+  ).toEqual([])
+  if (conclusive) {
+    expect(
+      found.filter(result => result.status === 'inconclusive').map(result => `${result.title}: ${result.details[0] ?? ''}`),
+      `${key}: every check concluded`,
+    ).toEqual([])
+  }
+}
+
 let inspector: FixturesInspector | undefined
 let scenarios: string | undefined
 /** On CI, this runner's speed against a typical one, which scales CI's budgets. */
@@ -113,7 +164,8 @@ test.beforeAll(async ({browser}) => {
     )
   }
   scenarios = largeScenarios()
-  inspector = await startInspector({cli, fixtures: [scenarios], renderers: inspectorArguments().bundles})
+  const scaffold = scaffoldScenarios(dirname(scenarios))
+  inspector = await startInspector({cli, fixtures: [scenarios, scaffold], renderers: inspectorArguments().bundles})
 })
 test.afterAll(async () => {
   await inspector?.close()
@@ -122,7 +174,7 @@ test.afterAll(async () => {
 
 /** Every check on the scenarios `keys`, with how long they took together. */
 async function timedChecks(page: Page, keys: readonly string[]): Promise<{elapsed: number; results: [string, CheckResult[]][]}> {
-  if (!inspector) throw new Error('The large scenarios are not served')
+  if (!inspector) throw new Error('The timed scenarios are not served')
   const started = Date.now()
   const results: [string, CheckResult[]][] = []
   for (const key of keys) results.push([key, await checkScenario(page, inspector, key)])
@@ -131,50 +183,120 @@ async function timedChecks(page: Page, keys: readonly string[]): Promise<{elapse
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
 
+/**
+ * Times every check on the scenarios `keys` against `nominal` (CI's budget at a typical runner's speed, scaled by this
+ * runner's calibration, or only stretched by it when `stretchOnly`; a workstation's as it is), and fails, saying how
+ * long they took, on any result but the known ones (or, when `conclusive`, any check that didn't conclude) or a run
+ * past its budget.
+ */
+async function expectWithinBudget(
+  page: Page,
+  info: TestInfo,
+  label: string,
+  keys: readonly string[],
+  nominal: number,
+  {stretchOnly = false, conclusive = false}: {stretchOnly?: boolean; conclusive?: boolean} = {},
+): Promise<void> {
+  const runner = calibrated()
+  const factor = runner && stretchOnly ? Math.max(1, runner.factor) : runner?.factor
+  const limit = factor === undefined ? nominal : nominal * factor
+  test.setTimeout(2 * limit)
+  let frames = 0
+  page.on('frameattached', () => frames++)
+  const timed = await timedChecks(page, keys)
+  const slowest = timed.results
+    .flatMap(([, found]) => found)
+    .toSorted((a, b) => b.durationMs - a.durationMs)
+    .slice(0, 5)
+    .map(result => `${result.id} ${seconds(result.durationMs)}`)
+    .join(', ')
+  const scaling = (applied: number) => {
+    if (runner && applied !== runner.factor) {
+      return `, × ${applied.toFixed(2)}: this runner's calibration of ${runner.factor.toFixed(2)} doesn't shrink it`
+    }
+    return `, × ${applied.toFixed(2)} for this runner's`
+  }
+  const budgetText =
+    factor === undefined
+      ? `${process.env.CI ? 'CI' : 'a workstation'}'s budget`
+      : `CI's budget of ${seconds(nominal)} at a typical runner's speed${scaling(factor)}`
+  const timing = `${label}: ${seconds(timed.elapsed)} of ${seconds(limit)} (${budgetText}); ${frames} renderer frames; slowest: ${slowest}`
+  info.annotations.push({type: 'timing', description: timing})
+  // In the output of every run, before anything is asserted, so CI's logs record how long each took, passing or not.
+  console.log(timing)
+  for (const [key, found] of timed.results) expectKnownFindings(key, found, {conclusive})
+  expect(timed.elapsed, `The checks took longer than their budget: ${timing}`).toBeLessThan(limit)
+}
+
 for (const budget of budgets) {
   const {renderer, name} = budget
   const nominal = process.env.CI ? budget.ciMs : budget.budgetMs
   test(`${renderer}: a large ${name}: the checks finish within ${nominal / 1000} s`, async ({page}, info) => {
-    // CI's budget, at this runner's speed; a workstation's as it is.
-    const runner = calibrated()
-    const limit = runner ? nominal * runner.factor : nominal
-    test.setTimeout(2 * limit)
-    let frames = 0
-    page.on('frameattached', () => frames++)
-    const large = await timedChecks(page, [`large/${name}`, `large/${name}-now`])
-    const slowest = large.results
-      .flatMap(([, found]) => found)
-      .toSorted((a, b) => b.durationMs - a.durationMs)
-      .slice(0, 5)
-      .map(result => `${result.id} ${seconds(result.durationMs)}`)
-      .join(', ')
-    const budgetText = runner
-      ? `CI's budget of ${seconds(nominal)} at a typical runner's speed, × ${runner.factor.toFixed(2)} for this runner's`
-      : `${process.env.CI ? 'CI' : 'a workstation'}'s budget`
-    const timing = `large ${name}: ${seconds(large.elapsed)} of ${seconds(limit)} (${budgetText}); ${frames} renderer frames; slowest: ${slowest}`
-    info.annotations.push({type: 'timing', description: timing})
-    // In the output of every run, before anything is asserted, so CI's logs record how long each took, passing or not.
-    console.log(timing)
-    for (const [key, found] of large.results) {
-      expect(
-        found.map(result => result.id),
-        `${key}: every check ran`,
-      ).toEqual(selectedChecks({}))
-      const known = knownIssues[key] ?? {}
-      expect(
-        found
-          .filter(result => result.status === 'fail' && !known[result.id])
-          // Waived when read, never required, and only for its jumps: a switch that never lands still fails.
-          .filter(result => !(result.id === 'scope-switch' && key in unsettledScopeJumps && result.details.every(scopeJumpDetail)))
-          .filter(result => !movingShapeOnly(result))
-          .map(result => `${result.title}: ${result.details[0] ?? ''}`),
-        `${key}: the checks find only the known issues`,
-      ).toEqual([])
-      expect(
-        Object.keys(known).filter(id => !found.some(result => result.id === id && result.status === 'fail')),
-        `${key}: known issues that no longer fail; remove them`,
-      ).toEqual([])
-    }
-    expect(large.elapsed, `The checks took ${timing}`).toBeLessThan(limit)
+    await expectWithinBudget(page, info, `large ${name}`, [`large/${name}`, `large/${name}-now`], nominal)
   })
 }
+
+for (const budget of scaffoldBudgets) {
+  const nominal = process.env.CI ? budget.ciMs : budget.budgetMs
+  test(`graph: the init scaffold, ${budget.name}: the checks finish within ${nominal / 1000} s`, async ({page}, info) => {
+    await expectWithinBudget(page, info, `init scaffold, ${budget.name}`, [budget.key], nominal, {
+      stretchOnly: true,
+      // A check that timed out did less than it should have, in less time: on a document this small, every one concludes.
+      conclusive: true,
+    })
+  })
+}
+
+/**
+ * What the page keeps of a check run, after each document, below which a late worker still starts. Checking several
+ * large graphs in one page once kept a compiled copy of its renderer for each of the run's hundreds of frames, as each
+ * had an address of its own (a fresh channel in its fragment), until V8 next reduced its memory: about 230 MB after the
+ * large architecture and 290 MB after its one-revision document, measured so, and up to 490 MB of code and bytecode
+ * between collections. A worker started then, a fresh graph layout's, couldn't compile and took the page down
+ * (githubnext/projections#1474). The stage now gives its frames one channel, and the page keeps about 25 MB.
+ */
+const retainedLimitMb = 100
+const mib = 1024 * 1024
+
+// `gc()`: an ordinary full collection, which keeps what the page's own collections keep. The DevTools protocol's
+// collections reduce memory, emptying V8's caches as well, so they would hide what the page holds between them.
+const exposedGc = {args: ['--js-flags=--expose-gc']}
+
+test(`graph: several large graphs checked in one page keep under ${retainedLimitMb} MB after each`, async ({playwright}, info) => {
+  test.setTimeout(process.env.CI ? 900_000 : 400_000)
+  if (!inspector) throw new Error('The large scenarios are not served')
+  const browser = await playwright.chromium.launch(exposedGc)
+  try {
+    const page = await browser.newPage({...devices['Desktop Chrome']})
+    const session = await page.context().newCDPSession(page)
+    const retainedMb = async () => {
+      await page.evaluate(() => {
+        if (!globalThis.gc) throw new Error('gc() is not exposed: launch with --js-flags=--expose-gc')
+        globalThis.gc()
+      })
+      const {usedSize} = await session.send('Runtime.getHeapUsage')
+      return usedSize / mib
+    }
+    // As the issue found it: the architectures and the dependency comparison laid out once each, then a dependency
+    // graph laid out afresh in every frame, with a worker of its own for each layout.
+    const documents = [
+      {key: 'large/architecture'},
+      {key: 'large/architecture-now'},
+      {key: 'large/dependencies'},
+      {key: 'large/dependencies-now', shareLayouts: false},
+    ]
+    const kept: [string, number][] = []
+    for (const {key, shareLayouts} of documents) {
+      // A check that failed to load or measure did less than it should have, and would keep less: only the known
+      // issues may fail, and every check must conclude.
+      expectKnownFindings(key, await checkScenario(page, inspector, key, shareLayouts === false ? {shareLayouts} : {}), {conclusive: true})
+      kept.push([key, await retainedMb()])
+    }
+    const description = kept.map(([key, mb]) => `${key} ${mb.toFixed(0)} MB`).join(', ')
+    info.annotations.push({type: 'memory', description})
+    console.log(`Kept after each document: ${description}`)
+    for (const [key, mb] of kept) expect(mb, `${key}: what the page keeps after its checks`).toBeLessThan(retainedLimitMb)
+  } finally {
+    await browser.close()
+  }
+})

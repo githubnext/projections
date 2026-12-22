@@ -226,11 +226,16 @@ typescript-public-api is built from its public, typed library,
 `@githubnext/projections-sdk/extractors/typescript-public-api`, which composes
 named stages with the SDK's
 [stage primitives](../../sdk/README.md#composing-extractor-libraries). The
-built-in is `defaults()` run over `analyze()`: its entry,
+built-in is `defaults(options)` run over `analyze()`: its entry,
 [`src/typescript.ts`](src/typescript.ts), which the TypeScript helper runs,
 imports only that library. A team composes its own conventions about its API on
 top in a custom extractor, without forking or patching the built-in.
 
+- **Options.** `options(definition)` reads the definition's inputs once into
+  `Options` (`tsconfig`, `tsconfigs`, `entrypoints`, as written); `main` and
+  `extract` give them to `compose`. `analyze(context, options)` reads the
+  project through a request with them in place of the definition's
+  (`withOptions`), so the project's reader checks them as it checks the inputs.
 - **Facts.** `analyze(context)` loads the project's programs with its own
   compiler, as described above (`analysis.project`, with its packages, programs
   and errors). The stages share an `Api` (`context.analysis`): the entry points
@@ -244,13 +249,14 @@ top in a custom extractor, without forking or patching the built-in.
   `typescript-public-api/declarations` (`TYPESCRIPT_PUBLIC_API.DECLARATIONS`,
   each export's signature and contract facts), then
   `typescript-public-api/members` (`TYPESCRIPT_PUBLIC_API.MEMBERS`, each class's
-  and interface's public members). Put a stage of your own before or after one
-  of them, or replace or remove one, with `before`, `after`, `replace` and
-  `without`. A stage that sets `context.metadata.limitations` adds to the
-  built-in's.
+  and interface's public members), each made by its factory: `entries()`,
+  `exportsStage()`, `declarations()` and `members()`. Put a stage of your own
+  before or after one of them, or replace or remove one, with `before`, `after`,
+  `replace` and `without`. A stage that sets `context.metadata.limitations` adds
+  to the built-in's.
 - **The printed declaration.** `printed(options)`, after `members`
-  (`defaults().after(TYPESCRIPT_PUBLIC_API.MEMBERS, printed())`), records each
-  entity's declaration as TypeScript's declaration emit prints it, as
+  (`defaults(options).after(TYPESCRIPT_PUBLIC_API.MEMBERS, printed())`), records
+  each entity's declaration as TypeScript's declaration emit prints it, as
   `contract.printed`: the re-export hops from its entry point (a hop to one of
   the package's own modules written `"<module>"`), then every declaration merged
   into it, without comments or the members drawn as entities of their own (or,
@@ -259,8 +265,8 @@ top in a custom extractor, without forking or patching the built-in.
   namespace's value side, changes it, and `api-compatibility` reports it as
   `unknown` ([decision 0043](../../../.decisions/0043-public-api-fidelity.md)).
   Its options `unions` and `members` (both on) order union members and members
-  by name, so a reordering doesn't change the text. `defaults()` doesn't include
-  it yet: a release that reads the fact comes first.
+  by name, so a reordering doesn't change the text. `defaults(options)` doesn't
+  include it yet: a release that reads the fact comes first.
 - **Changing the API.** A stage after `exports` can filter `api.exports`: an
   export left out there is never read, so an unresolved type or an error in its
   file no longer fails the extraction (an error outside the API's declarations

@@ -217,6 +217,10 @@
 .pk-svg-now {
   fill: var(--green);
 }
+/* A list member's sign on a diff card: its change's icon, in the hue of the member it leads (`data-change-hue`). */
+.pk-svg-sign {
+  color: var(--pk-change-ink);
+}
 /* A held pane's side of an SVG value change: that side's value alone, in its change's hue, struck through nowhere. */
 .pk-svg-own {
   fill: var(--pk-change-ink);

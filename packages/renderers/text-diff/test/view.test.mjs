@@ -158,7 +158,10 @@ test('the diff shows every output with both line sets, marked and spoken, and te
     assert.match(markup, /Added: <\/span><span class="td-text pk-label">Total: <span class="td-word">4<\/span>/u)
     assert.match(markup, /Removed: <\/span><span class="td-text pk-label">bye/u)
     assert.match(markup, /Added: <\/span><span class="td-text pk-label">hi/u)
-    assert.match(markup, /class="td-mark pk-label"[^>]*>−</u)
+    assert.match(
+      markup,
+      /class="td-mark"[^>]*><span class="pk-icon" data-icon="removed" data-icon-variant="bare" aria-hidden="true"><\/span>/u,
+    )
     assert.ok(markup.includes('&lt;script&gt;x&lt;/script&gt;') && !markup.includes('<script>'))
     assert.ok(!markup.includes('aria-label="Text diff layout"'), 'the layout control is host-drawn')
   }

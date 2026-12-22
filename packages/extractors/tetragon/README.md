@@ -50,7 +50,9 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 - `agent`, `kernels` and `workloads` add the deployment facts: the Tetragon
   agent from its Helm values, the kernel profiles of the nodes, and the
   workloads (of the `WorkloadKind`s given; `workload_kinds()` is Kubernetes'
-  own) that each policy covers.
+  own) that each policy covers. Each checks its paths, globs and namespace as
+  their inputs are (`inputs.agentValuesPath`, `inputs.kernelProfilesPath`,
+  `inputs.namespace` and `inputs.workloadPaths`) before it reads anything.
 - `selector`, `matches`, `selector_terms` and `selector_json` read, test and
   describe Kubernetes label selectors as `Requirement`s; `syscall`,
   `function_category`, `function_stability` and `tracepoint_category` classify
@@ -65,8 +67,8 @@ of its own (`team:`), so it never collides with the built-in's.
 
 A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the `namespace`, the `sources` and whether the policy set is
-`present`, the `crds`, the `model`, the sources `read`, the `workload_kinds`,
-and more `metadata`. `defaults(options)` is, in order:
+`present`, the `crds`, the `model`, the sources `read`, and more `metadata`.
+`defaults(options)` is, in order:
 
 | Stage                         | What it does                                                                                                 |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -75,32 +77,34 @@ and more `metadata`. `defaults(options)` is, in order:
 | `tetragon-policies/policies`  | Reads every policy into the model, checked against the CRDs.                                                 |
 | `tetragon-policies/agent`     | Adds the agent from `inputs.agentValuesPath`, and the policies its settings stop.                            |
 | `tetragon-policies/kernels`   | Adds the kernel profiles from `inputs.kernelProfilesPath`, and what in the policies they can't load.         |
-| `tetragon-policies/workloads` | Adds the workloads of `workload_kinds` that `inputs.workloadPaths` selects, and which policies cover them.   |
+| `tetragon-policies/workloads` | Adds the workloads of its kinds that `inputs.workloadPaths` selects, and which policies cover them.          |
 
 Each stage has a factory that makes it: `sources_stage(sources)`, `crds(paths)`,
 `policies(namespace)`, `agent_stage(path)`, `kernels_stage(path)` and
-`workloads_stage(patterns, namespace)`. `defaults(options)` builds the pipeline
-from them, giving each stage its part of `Options` (the policies and workloads
-stages both take the namespace), which `options(definition)` reads once from the
-definition's inputs; no stage reads the inputs while it runs. Each stage,
+`workloads_stage(patterns, namespace, kinds)`. `defaults(options)` builds the
+pipeline from them, giving each stage its part of `Options` (the policies and
+workloads stages both take the namespace), which `options(definition)` reads
+once from the definition's inputs, and the workloads stage Kubernetes' workload
+kinds (`workload_kinds()`); no stage reads the inputs while it runs. Each stage,
 `sources` and `matching` check what they're given as the inputs are, before
 anything runs.
 
 An absent policy set gains no deployment facts. Compose with `before`, `after`,
 `replace` and `without`, by stage name. A composition that names a stage it
 doesn't have, or has two stages with one name, fails, naming the stages it has.
-Read the policies' resources, or annotate their entities, after `policies`;
-change `workload_kinds` before `workloads`.
+Read the policies' resources, or annotate their entities, after `policies`; make
+the workloads stage with your own workload kinds.
 
 ## Extending
 
 Teams name a policy's owner in an annotation, and platforms run services as
-resources of their own. These stages show each policy's
-`security.example.com/owner` annotation as its owner, and read the platform's
-`Microservice` resources, whose pod template is `spec.pod`, as workloads:
+resources of their own. A stage shows each policy's `security.example.com/owner`
+annotation as its owner, and the workloads stage made with the platform's
+`Microservice` kind, whose pod template is `spec.pod`, reads those resources as
+workloads:
 
 ```rust
-use projections_extractor_tetragon::{STAGE_POLICIES, STAGE_WORKLOADS, Stage, WorkloadKind, defaults};
+use projections_extractor_tetragon::{STAGE_POLICIES, STAGE_WORKLOADS, Stage, WorkloadKind, defaults, workload_kinds, workloads_stage};
 
 /// A policy's `security.example.com/owner` annotation names the team that owns it.
 fn owners() -> Stage {
@@ -118,16 +122,16 @@ fn owners() -> Stage {
 }
 
 /// The platform's `Microservice` resources run pods from `spec.pod`.
-fn microservices() -> Stage {
-    Stage::new("microservices", |database| {
-        database.workload_kinds.push(WorkloadKind::new("Microservice", &["spec", "pod"]));
-        Ok(())
-    })
+fn microservices() -> Vec<WorkloadKind> {
+    let mut kinds = workload_kinds();
+    kinds.push(WorkloadKind::new("Microservice", &["spec", "pod"]));
+    kinds
 }
 
 fn main() -> std::process::ExitCode {
     projections_extractor_tetragon::main(|options| {
-        defaults(options).after(STAGE_POLICIES, [owners()]).before(STAGE_WORKLOADS, [microservices()])
+        let workloads = workloads_stage(options.workload_paths.clone(), options.namespace.clone(), microservices());
+        defaults(options).after(STAGE_POLICIES, [owners()]).replace(STAGE_WORKLOADS, workloads)
     })
 }
 ```

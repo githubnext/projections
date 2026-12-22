@@ -1218,6 +1218,48 @@ motionWindow(step: Pick<ScheduledStep, "radius" | "time"> & Partial<Pick<Schedul
 The part of a step's window in which things move: all of it, less its
 reading lead and tail.
 
+### `NlcstParser`
+
+```ts
+interface NlcstParser
+```
+
+An nlcst parser, such as `new ParseEnglish()` from `parse-english`: its `parse(text)` returns an nlcst tree (a
+`RootNode` of `ParagraphNode`s of `SentenceNode`s, each with its position), as retext's parsers do.
+
+| Member | Signature | Description |
+|---|---|---|
+| `parse` | `parse: (text: string) => unknown` | Parses a passage into an nlcst tree. |
+
+### `NlcstParserClass`
+
+```ts
+type NlcstParserClass = new () => NlcstParser
+```
+
+An nlcst parser's class, such as `ParseEnglish` from `parse-english`, `ParseLatin` or `ParseDutch`.
+
+### `nlcstSplitter`
+
+```ts
+nlcstSplitter(parser: NlcstParser | NlcstParserClass): SentenceSplitter
+```
+
+A `SentenceSplitter` from an nlcst parser: the parsers behind unified's retext (`parse-english`, `parse-latin`,
+`parse-dutch`), each sentence's end a boundary. Pass the parser's class for its defaults, or a parser you configured
+(such as one with its `tokenize*Plugins` changed). The parser is a dependency of your renderer, not the SDK's.
+
+```tsx
+import {ParseEnglish} from 'parse-english'
+
+<PassageDiff before={was} after={now} sentenceSplitter={nlcstSplitter(ParseEnglish)} />
+```
+
+A class is constructed once, with no arguments. The same argument always gives the same splitter, so it can be
+written inline, as above, without `PassageDiff` comparing its passages again on every render. An empty passage isn't
+parsed. Throws a `TypeError` for anything but an nlcst parser or its class, and, when splitting, for a tree that isn't
+nlcst: a `RootNode` of `ParagraphNode`s of `SentenceNode`s, each with `position.end.offset`.
+
 ### `NoChangesSubject`
 
 ```ts
@@ -1306,7 +1348,8 @@ inside it, to the renderer. Spread `ownViewChange` onto it.
 passageDiff(before: string, after: string, options?: PassageDiffOptions): PassageDiffResult
 ```
 
-Two versions of a passage of prose compared sentence by sentence (`sentenceTokens`, aligned by `alignSequences`):
+Two versions of a passage of prose compared sentence by sentence (`sentenceTokens`, with `sentenceSplitter` when
+given, aligned by `alignSequences`):
 each run of changed sentences whole, with `context` unchanged sentences on each side of it, in hunks; the unchanged
 sentences between and around them counted rather than drawn. Runs whose context would meet share a hunk, so no count
 is ever 0. Sentences compare without the space after them, so a sentence that only moved to the passage's end is the
@@ -1324,6 +1367,7 @@ How a passage diff reads: how much context it draws, and where a change becomes 
 |---|---|---|
 | `context` | `context?: number` | Unchanged sentences drawn on each side of a change, for context. Defaults to `passageContextSentences`. |
 | `rewriteShare` | `rewriteShare?: number` | The share of the longer side's words a change must keep (`keptShare`) to read word by word; below it, it is a rewrite. Defaults to `passageRewriteShare`. |
+| `sentenceSplitter` | `sentenceSplitter?: SentenceSplitter` | Splits each passage into sentences in place of `sentenceTokens`' own rules (a `SentenceSplitter`, such as `nlcstSplitter(ParseEnglish)`). Code spans and the space after a sentence keep the SDK's rules either way. |
 
 ### `PassageDiffResult`
 
@@ -1358,6 +1402,37 @@ type PassagePart = { after: string; before: string; op: "changed"; rewrite: bool
 ```
 
 One part of a passage diff's hunk: unchanged sentences drawn for context, or a change.
+
+### `passageText`
+
+```ts
+passageText(options: PassageDiffOptions): PassageText
+```
+
+`sentenceTokens` and `passageDiff` with a renderer's passage options, such as its `sentenceSplitter`, bound once: for
+a renderer without the kit (a kit renderer passes `mountRenderer` its `sentenceSplitter` instead). Make it once, at
+module level, and use its functions wherever the renderer splits or compares passages:
+
+```ts
+import {ParseEnglish} from 'parse-english'
+
+export const passages = passageText({sentenceSplitter: nlcstSplitter(ParseEnglish)})
+```
+
+Nothing is shared between renderers or kept anywhere else: each `PassageText` holds only the options it was given.
+
+### `PassageText`
+
+```ts
+interface PassageText
+```
+
+`sentenceTokens` and `passageDiff` with a renderer's passage options bound once (`passageText`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `passageDiff` | `passageDiff: (before: string, after: string, options?: PassageDiffOptions) => PassageDiffResult` | Compares two versions of a passage (`passageDiff`) with the bound options; options given here win. |
+| `sentenceTokens` | `sentenceTokens: (text: string) => Array<string>` | Splits a passage into its sentences (`sentenceTokens`) with the bound `sentenceSplitter`, or the SDK's rules. |
 
 ### `phaseProgress`
 
@@ -1817,15 +1892,82 @@ scopeRows(presented: Pick<PresentedChanges, "entities" | "relationships">): Arra
 
 A presented comparison's rows (`presentComparison`) as `changeContext` reads them.
 
+### `segmenterSplitter`
+
+```ts
+segmenterSplitter(segmenter: SentenceSegmenter): SentenceSplitter
+```
+
+A `SentenceSplitter` from a sentence segmenter, such as `new Intl.Segmenter('en', {granularity: 'sentence'})` in the
+passage's locale: each sentence's start a boundary.
+
+```tsx
+const english = new Intl.Segmenter('en', {granularity: 'sentence'})
+
+<PassageDiff before={was} after={now} sentenceSplitter={segmenterSplitter(english)} />
+```
+
+The same segmenter always gives the same splitter. Throws a `TypeError` for a segmenter of anything but sentences
+(its `resolvedOptions().granularity` isn't `sentence`), and, when splitting, for a segment without an `index`.
+
+### `SentenceSegmenter`
+
+```ts
+interface SentenceSegmenter
+```
+
+A sentence segmenter, such as `new Intl.Segmenter('en', {granularity: 'sentence'})`: its `segment(text)` yields each
+sentence with the offset it starts at (`index`), and its `resolvedOptions()` says it segments sentences.
+
+| Member | Signature | Description |
+|---|---|---|
+| `resolvedOptions` | `resolvedOptions: () => { granularity: string }` | What it segments: `sentence` for sentences. |
+| `segment` | `segment: (text: string) => Iterable<{ index: number }>` | The passage's segments, each with the offset it starts at. |
+
+### `SentenceSplitter`
+
+```ts
+type SentenceSplitter = (text: string) => Iterable<number>
+```
+
+Splits a passage into sentences in place of `sentenceTokens`' own rules. Make one from the library you use, with no
+code of your own: `nlcstSplitter` for an nlcst parser (the parsers behind unified's retext, such as `parse-english`)
+and `segmenterSplitter` for `Intl.Segmenter`:
+
+```tsx
+import {ParseEnglish} from 'parse-english'
+
+<PassageDiff before={was} after={now} sentenceSplitter={nlcstSplitter(ParseEnglish)} />
+```
+
+To split every passage a kit renderer draws the same way, pass it once, as `mountRenderer`'s `sentenceSplitter`; a
+renderer without the kit binds it once with `passageText`.
+
+For any other library, write the function: given the passage, it returns the offsets where one sentence ends and the
+next starts, as string indices (UTF-16 code units), from 0 to the passage's length. The ends of the passage (0 and its
+length), and any offset in the space it starts with, mean nothing, so a list of sentence starts or of sentence ends
+both work as they are, and order and repeats don't matter.
+
+The splitter marks boundaries rather than returning pieces, so the sentences always spell the passage exactly,
+whitespace included. The SDK then keeps its own rules: a boundary in a run of space moves past it, so each sentence
+keeps the space after it, and a boundary inside inline code (a backtick span, as `Prose` reads it) is dropped, so a
+splitter needn't know about code spans. Line breaks end a sentence only where the splitter says so. An offset that
+isn't a whole number from 0 to the passage's length breaks the contract, and `sentenceTokens` throws a `RangeError`
+naming it rather than drawing a passage cut wrongly. Pass the same function each time (one declared once, at module
+level), so `PassageDiff` doesn't compare its passages again on every render.
+
 ### `sentenceTokens`
 
 ```ts
-sentenceTokens(text: string): Array<string>
+sentenceTokens(text: string, splitter?: SentenceSplitter): Array<string>
 ```
 
-Splits a passage of prose into its sentences, each with the space after it, so they spell the passage: a sentence
-ends after `.`, `!` or `?` and a space, or at a line break, never inside inline code (a backtick span, as `Prose`
-reads it), so `` `a.b` `` stays one sentence's.
+Splits a passage of prose into its sentences, each with the space after it, so they spell the passage, never ending
+one inside inline code (a backtick span, as `Prose` reads it), so `` `a.b` `` stays one sentence's. By default a
+sentence ends at a line break, or after `.`, `!` or `?` and a space, except after a dotted acronym or initialism
+("e.g.", "i.e.", "U.S."), a single capital's initial ("J. Smith") or a known abbreviation ("etc.", "vs.", "Dr.",
+"Mr.", "Mrs."). A
+`splitter` (`SentenceSplitter`) decides the boundaries instead, under the same code-span and spacing rules.
 
 ### `sharedUnit`
 
@@ -3900,54 +4042,12 @@ change's status, `varied`, the subjects and the projection parts) has one form, 
 ChangeMark({ change }: { change: "added" | "modified" | "removed" }): ReactNode
 ```
 
-`change`'s mark, `+`, `−` or `~`, in the text's color, to set before a change count inside the count's text: the
-kit's change glyphs without their disc, drawn for their size on whole pixels (`changeMarkDrawing`), crisp at 1× and 2×
-where a font's signs blur (its `~` into a dash). It takes no height in the line: its bars start a whole
-`changeMarkRise` pixels above the baseline, about the text's mid-cap, so the count keeps its baseline, and `changeMarkGap` separates it from the count. Hidden from
-assistive technology, which hears the count's words (`summaryDeltaWords`).
-
-### `ChangeMarkBar`
-
-```ts
-interface ChangeMarkBar
-```
-
-A solid bar of a change mark, in CSS px from its box's top left: whole pixels, so it draws crisp.
-
-| Member | Signature | Description |
-|---|---|---|
-| `height` | `height: number` | Its height: the mark's stroke across, or its length down. |
-| `width` | `width: number` | Its width: the mark's length across, or its stroke down. |
-| `x` | `x: number` | Its left edge. |
-| `y` | `y: number` | Its top edge. |
-
-### `changeMarkDrawing`
-
-```ts
-changeMarkDrawing(change: "added" | "modified" | "removed"): ChangeMarkDrawing
-```
-
-The drawing of `change`'s mark (`ChangeMark` draws it).
-
-### `ChangeMarkDrawing`
-
-```ts
-interface ChangeMarkDrawing
-```
-
-A change mark drawn for its size, in CSS px: `+` two bars and `−` one, each on whole pixels; `~` one period of a sine
-through `wave`, its ends level on the bars' centre line. `width` ends at its ink (the gap after it is the drawer's),
-`height` is its box, and `centre` the height of the bars' centre line from its top; the drawer sets the bars'
-lower edge `changeMarkRise` above the baseline.
-
-| Member | Signature | Description |
-|---|---|---|
-| `bars` | `bars: ReadonlyArray<ChangeMarkBar>` | Its solid bars: two for `+`, one for `−`, none for `~`. |
-| `centre` | `centre: number` | The height of the bars' centre line from the box's top, which the wave swings about. |
-| `height` | `height: number` | Its box's height. |
-| `stroke` | `stroke: number` | The width of its strokes: the bars' thickness and the wave's line. |
-| `wave` | `wave?: ReadonlyArray<readonly [number, number]>` | The points `~`'s line passes through, left to right; absent for `+` and `−`. |
-| `width` | `width: number` | Its width, from its box's left edge to the end of its ink. |
+`change`'s mark to set before a change count inside the count's text: its status icon (`added`, `removed` or
+`modified`), its bare glyph, not encircled, as the renderers mark what changed (`bareIconValues`), in the text's
+color, `changeMarkBox` pixels square. It takes no height in the line: its box's center is a whole `changeMarkRise`
+pixels above the baseline, about the text's mid-cap, so the count keeps its baseline and the icon its whole pixels,
+and its ink is 2px from the count (`changeMarkGap`). Hidden from assistive technology, which hears the count's words
+(`summaryDeltaWords`).
 
 ### `ExtractionAccepted`
 

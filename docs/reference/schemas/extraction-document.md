@@ -80,6 +80,9 @@ Where and how faithfully the runner extracted it.
 | `ci.run` | integer | Yes | At least 1. At most 9007199254740991. |
 | `ci.workflow` | string |  | At least 1 character. |
 | `ci.authentication` | `"download"` or `"attestation"` |  | How the run was established: `download` when the CLI downloaded the artifact from a run GitHub's API identified as the repository's own Projections workflow, `attestation` when an imported artifact's attestation verified and named such a run. Absent for an unauthenticated import, whose manifest alone names the run. |
+| `fetched` | object |  | When the CLI downloaded CI's artifact holding it, so a host can say it came from the network: absent for an imported directory. |
+| `fetched.at` | string | Yes | When the CLI downloaded the artifact with gh, in UTC. Pattern `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$`. |
+| `fetched.now` | boolean | Yes | Whether this run downloaded it, rather than finding it downloaded before. |
 
 No other properties are allowed.
 

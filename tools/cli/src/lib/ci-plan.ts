@@ -10,10 +10,16 @@
 // 4. Each job's and matrix entry's `when` is evaluated against the paths and the touched and reached units.
 // 5. Each browser suite runs when the change reaches it or a workspace its script builds, or its `when` holds; then
 //    the suites are laid out in jobs and shards (ci-browser.ts), and the harness narrowed.
-import {browserJobs, type BrowserJob, type Layout} from './ci-browser.ts'
+//
+// A draft, a push's smoke set and the platforms (macOS, Windows, WebKit) change that, each a section of the rules
+// (ci-modes.ts).
+import {browserJobs, type BrowserJob} from './ci-browser.ts'
 import type {RepoFacts} from './ci-facts.ts'
 import {classifyFiles, type ClassifiedFile, type Contents} from './ci-files.ts'
 import {ruleProblems} from './ci-rules-check.ts'
+import {editsGuarded} from './ci-guards.ts'
+import {changedText} from './ci-lines.ts'
+import {decides, layouts, runOf, type Mode} from './ci-modes.ts'
 import {FULL, holds, reach, reasons, resolveGroups, RULES, type CiRules, type Context, type When} from './ci-rules.ts'
 
 export interface Change {
@@ -22,13 +28,23 @@ export interface Change {
   event?: string
   /** The pull request's labels. */
   labels?: readonly string[]
-  /** The changed files' contents before and after, for lockfiles; without them, a lockfile change runs everything. */
+  /**
+   * The changed files' contents before and after, for lockfiles and `contains`; without them, a lockfile change runs
+   * everything and `contains` holds for nothing.
+   */
   contents?: Contents
+  /** Whether the pull request is a draft. */
+  draft?: boolean
+  /** Why everything runs, from outside the change: a push with no earlier commit to compare with. */
+  reasons?: readonly string[]
 }
 
 export interface CiPlan {
   /** The GitHub Actions event planned for. */
   event: string
+  mode: Mode
+  /** Why macOS, Windows and WebKit run; empty when they don't, and every browser suite runs in Chromium alone. */
+  platforms: string[]
   /** Why everything runs; empty when the plan follows the change. */
   full: string[]
   files: ClassifiedFile[]
@@ -64,19 +80,17 @@ export interface Execution {
   project?: string
   shard?: string
   grepInvert?: string
+  /** The browsers it runs in, when not every one: `chromium`. */
+  browsers?: string
 }
 
-function layouts(rules: CiRules): {linux: Layout; macos: Layout} {
-  const linux: Layout = {}
-  const macos: Layout = {}
-  for (const [suite, {shards, macos: projects}] of Object.entries(rules.browser.suites)) {
-    if (shards !== undefined) linux[suite] = typeof shards === 'number' ? {'': shards} : shards
-    if (projects) macos[suite] = projects
-  }
-  return {linux, macos}
-}
-
-function evaluate(rules: CiRules, facts: RepoFacts, files: readonly ClassifiedFile[], docsOnly: boolean): Context {
+function evaluate(
+  rules: CiRules,
+  facts: RepoFacts,
+  files: readonly ClassifiedFile[],
+  docsOnly: boolean,
+  {read, guarded}: Pick<Context, 'read' | 'guarded'>,
+): Context {
   const touched = new Set(files.flatMap(file => file.touches))
   const tested = new Set(files.flatMap(file => file.tested))
   // A unit some file builds in counts as built, though another file's tests alone read it.
@@ -90,6 +104,10 @@ function evaluate(rules: CiRules, facts: RepoFacts, files: readonly ClassifiedFi
     coverageWatch: facts.coverageWatch,
     touched,
     reached: reach(facts.units, touched, tested),
+    codePaths: files.filter(file => file.class === 'code').map(file => file.path),
+    read,
+    guarded,
+    osModules: facts.osModules,
   }
 }
 
@@ -110,7 +128,7 @@ function narrowed(facts: RepoFacts, rules: CiRules, files: readonly ClassifiedFi
     const kept = [...context.touched].filter(unit => members.has(unit)).toSorted()
     if (!kept.length || kept.length === members.size) continue
     const others = files.map(file => ({...file, touches: file.touches.filter(unit => !kept.includes(unit))}))
-    const {touched, reached} = evaluate(rules, facts, others, false)
+    const {touched, reached} = evaluate(rules, facts, others, false, context)
     if (suiteRuns(facts, rules, path, {...context, touched, reached})) continue
     const name = (unit: string) => unit.slice(unit.lastIndexOf('/') + 1)
     return {
@@ -125,32 +143,32 @@ function narrowed(facts: RepoFacts, rules: CiRules, files: readonly ClassifiedFi
 }
 
 export function ciPlan(facts: RepoFacts, rules: CiRules, change: Change): CiPlan {
-  const {paths, event = 'pull_request', labels = [], contents} = change
+  const {paths, event = 'pull_request', labels = [], contents, draft = false, reasons: outside = []} = change
   const problems = ruleProblems(
     rules,
     facts.browserSuites.map(suite => suite.path),
   )
   if (problems.length) throw new Error(`${RULES}:\n${problems.join('\n')}`)
   const files = classifyFiles(facts, rules, paths, contents)
-  const full = [
-    ...(rules.full.events.includes(event) ? [`a ${event} run`] : []),
-    ...labels.filter(label => rules.full.labels.includes(label)).map(label => `the ${label} label`),
-    ...Object.entries(
-      Object.groupBy(
-        files.filter(file => file.class === 'full'),
-        file => file.rule,
-      ),
-    ).map(([rule, matched]) => `${rule} (${(matched ?? []).map(file => file.path).join(', ')})`),
-  ]
+  const access = {read: (path: string) => changedText(contents, path), guarded: (path: string) => editsGuarded(contents, path)}
+  // The change on its own, not a full run: what the smoke set's `full`, the platforms' `when` and a draft's jobs read.
+  const base = evaluate(
+    rules,
+    facts,
+    files,
+    files.every(file => file.class === 'docs'),
+    access,
+  )
+  const run = runOf(rules, files, base, {event, labels, draft, reasons: outside})
+  const {mode, full, docsOnly, platforms} = run
   const all = full.length > 0
-  const docsOnly = !all && files.every(file => file.class === 'docs')
-  const state = evaluate(rules, facts, files, docsOnly)
-  const decide = (when: When) => all || holds(when, state)
-  // Why a job runs: everything does in a full run; else the reasons its predicate gives, or (a predicate on files or
-  // units gives none of its own) the job's description of what it checks.
-  const jobReasons = (when: When, description: string): string[] => {
+  const state: Context = {...base, docsOnly}
+  const decide = decides(rules, run, state)
+  // Why a job runs: everything does in a full run, and the smoke set in a smoke run; else the reasons its predicate
+  // gives, or (a predicate on files or units gives none of its own) the job's description of what it checks.
+  const jobReasons = (given: string[], description: string): string[] => {
     if (all) return [FULL]
-    const given = reasons(when, state)
+    if (mode === 'smoke') return [rules.smoke.description]
     return given.length ? given : [description]
   }
   const jobs: CiPlan['jobs'] = {}
@@ -159,26 +177,29 @@ export function ciPlan(facts: RepoFacts, rules: CiRules, change: Change): CiPlan
   for (const [name, job] of Object.entries(rules.jobs)) {
     const runs = !job.events || job.events.includes(event)
     if ('when' in job) {
-      jobs[name] = runs && decide(job.when)
-      if (jobs[name]) why[name] = jobReasons(job.when, job.description)
-    } else {
-      const entries = runs ? job.matrix.filter(item => decide(item.when)) : []
-      jobs[name] = entries.map(item => item.name)
-      matrices[name] = entries.map(item => ({name: item.name, ...item.with}))
-      if (entries.length) why[name] = all ? [FULL] : entries.map(item => `${item.name}: ${item.description}`)
+      jobs[name] = runs && decide(job.when, name)
+      if (jobs[name]) why[name] = jobReasons(reasons(job.when, state), job.description)
+      continue
     }
+    const entries = runs ? job.matrix.filter(item => decide(item.when, name, item.name)) : []
+    jobs[name] = entries.map(item => item.name)
+    matrices[name] = entries.map(item => ({name: item.name, ...item.with}))
+    const described = entries.map(item => `${item.name}: ${item.description}`)
+    if (entries.length) why[name] = jobReasons(described, '')
   }
-  const suites = facts.browserSuites.map(suite => suite.path).filter(path => all || suiteRuns(facts, rules, path, state))
-  const narrow = all ? undefined : narrowed(facts, rules, files, state, suites)
-  const browser = browserJobs(
-    facts.browserSuites.map(suite => suite.path),
-    new Set(suites),
-    layouts(rules),
-    narrow,
-  )
+  const allSuites = facts.browserSuites.map(suite => suite.path)
+  const suites = {
+    draft: [],
+    smoke: allSuites.filter(path => rules.smoke.suites.includes(path)),
+    change: allSuites.filter(path => all || suiteRuns(facts, rules, path, state)),
+  }[mode]
+  const narrow = all || mode !== 'change' ? undefined : narrowed(facts, rules, files, state, suites)
+  const browser = browserJobs(allSuites, new Set(suites), layouts(rules, platforms.length > 0), narrow, platforms.length ? '' : 'chromium')
   const changed = [...state.touched].toSorted()
   return {
     event,
+    mode,
+    platforms,
     full,
     files,
     docsOnly,
@@ -186,7 +207,7 @@ export function ciPlan(facts: RepoFacts, rules: CiRules, change: Change): CiPlan
     dependants: Object.fromEntries(
       [...state.reached].filter(([unit]) => !state.touched.has(unit)).toSorted(([a], [b]) => a.localeCompare(b)),
     ),
-    conditions: Object.fromEntries(Object.entries(rules.conditions).map(([name, {when}]) => [name, decide(when)])),
+    conditions: Object.fromEntries(Object.entries(rules.conditions).map(([name, {when}]) => [name, all || holds(when, state)])),
     jobs,
     matrices,
     why,
@@ -208,6 +229,7 @@ export function executions(plan: CiPlan, rules: CiRules): Execution[] {
     ...(item.project ? {project: item.project} : {}),
     ...(item.shard ? {shard: item.shard} : {}),
     ...(item.grepInvert ? {grepInvert: item.grepInvert} : {}),
+    ...(item.browsers ? {browsers: item.browsers} : {}),
   })
   return [
     ...Object.entries(plan.jobs).flatMap(([job, value]): Execution[] => {
@@ -236,6 +258,8 @@ export function planOutputs(plan: CiPlan): Record<string, string> {
   )
   return {
     full: String(plan.full.length > 0),
+    mode: plan.mode,
+    platforms: String(plan.platforms.length > 0),
     'docs-only': String(plan.docsOnly),
     ...Object.fromEntries(Object.entries(plan.conditions).map(([name, value]) => [`if-${name}`, String(value)])),
     ...Object.fromEntries(jobs),

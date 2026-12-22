@@ -12,9 +12,9 @@
 //! `inputs.whatIfJsonPath`, or `az` with trust), [`resources`] ([`STAGE_RESOURCES`]) lists the resources,
 //! [`containment`] ([`STAGE_CONTAINMENT`]) puts each inside its container, [`references_stage`] ([`STAGE_REFERENCES`])
 //! joins them by the resource IDs in their payloads and [`dependencies`] ([`STAGE_DEPENDENCIES`]) adds the template's
-//! `dependsOn`. A team's conventions are stages of its
-//! own: one before [`STAGE_RESOURCES`] can teach [`Database::secrets`] the names it gives secrets; one after
-//! [`STAGE_REFERENCES`] can add the references its naming or tags imply. [`main`] runs a composition as an extractor.
+//! `dependsOn`. A team's conventions are its own: the names it gives secrets are [`Secrets`] the resources stage it
+//! makes in place of the built-in's reads ([`STAGE_RESOURCES`]); a stage after [`STAGE_REFERENCES`] can add the
+//! references its naming or tags imply. [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_arm::{STAGE_REFERENCES, Stage, defaults, lookup};
@@ -37,6 +37,7 @@
 
 mod constants;
 mod expressions;
+mod failure;
 mod graph;
 mod native;
 mod options;
@@ -53,8 +54,8 @@ pub use graph::{
 pub use native::native;
 pub use options::{Native, Options, WhatIf, options};
 pub use payload::{
-    BACK_REFERENCES, BOOKKEEPING, IDENTIFIER_SUFFIXES, KNOWN_AFTER_DEPLOYMENT, SECRET_WORDS, SENSITIVE, Secrets, remove_path, resource_ids,
-    template_expression,
+    BACK_REFERENCES, BOOKKEEPING, IDENTIFIER_SUFFIXES, KNOWN_AFTER_DEPLOYMENT, SECRET_WORDS, SENSITIVE, Secrets, back_references,
+    remove_path, resource_ids, template_expression,
 };
 pub use pipeline::{
     Databases, Pipeline, STAGE_CONTAINMENT, STAGE_DEPENDENCIES, STAGE_REFERENCES, STAGE_RESOURCES, STAGE_WHAT_IF, Stage, containment,
@@ -95,13 +96,6 @@ pub struct Database<'c> {
     pub document: Value,
     /// The compiled template whose `dependsOn` adds dependencies, by [`STAGE_WHAT_IF`], if there is one.
     pub template: Option<Value>,
-    /// Which properties hold secrets, whose values [`STAGE_RESOURCES`] replaces: the built-in's rule, unless a stage
-    /// changes it.
-    pub secrets: Secrets,
-    /// The read-only properties pointing back at what uses a resource, which are neither its values nor references:
-    /// [`BACK_REFERENCES`], unless a stage changes them. Each is a property path as [`resource_ids`] writes it
-    /// (`settings.owner` for `properties.settings.owner.id`).
-    pub back_references: Vec<String>,
     /// The resources the deployment leaves, by key, and the raw IDs of those it deletes, by [`STAGE_RESOURCES`].
     pub resources: Resources,
     pub destroyed: Vec<String>,
@@ -132,8 +126,6 @@ impl<'c> Database<'c> {
             cx,
             document: ABSENT.clone(),
             template: None,
-            secrets: Secrets::default(),
-            back_references: BACK_REFERENCES.iter().map(|name| (*name).to_owned()).collect(),
             resources: Resources::new(),
             destroyed: vec![],
             entities: BTreeMap::new(),
@@ -158,12 +150,25 @@ impl<'c> Database<'c> {
                 }
                 let template = match template {
                     Some(template) => match cx.input_exists(template)? {
-                        true => Some(read_json(root, template)?),
+                        true => Some(read_json(root, template).map_err(|error| {
+                            failure::failing(
+                                "The compiled template doesn't parse as JSON: build it again with az bicep build",
+                                Some(template),
+                                error,
+                            )
+                        })?),
                         false => None,
                     },
                     None => None,
                 };
-                (read_json(root, file)?, template)
+                let document = read_json(root, file).map_err(|error| {
+                    failure::failing(
+                        "The what-if result doesn't parse as JSON: save it again from az deployment what-if",
+                        Some(file),
+                        error,
+                    )
+                })?;
+                (document, template)
             }
             WhatIf::Native(native) => match crate::native(root, native, cx)? {
                 Some(native) => native,
@@ -176,10 +181,24 @@ impl<'c> Database<'c> {
 
     /// The resources stage: each resource the changes leave, with its change and safe values, and those they delete.
     /// A result that isn't an object, failed, or lists a change what-if doesn't document fails.
-    pub fn list_resources(&mut self) -> Result<()> {
-        object(&self.document, "what-if result")?;
+    /// Values are read with `secrets`, and `back_references` (each a property path as [`resource_ids`] writes it,
+    /// `settings.owner` for `properties.settings.owner.id`) are neither values nor references.
+    pub fn list_resources(&mut self, secrets: &Secrets, back_references: &[String]) -> Result<()> {
+        object(&self.document, "what-if result").map_err(|error| {
+            failure::failing(
+                "The what-if result isn't an object: save it again from az deployment what-if --no-pretty-print",
+                None,
+                error,
+            )
+        })?;
         let result = succeeded(&self.document)?;
-        (self.resources, self.destroyed) = listed(result, &self.secrets, &self.back_references)?;
+        (self.resources, self.destroyed) = listed(result, secrets, back_references).map_err(|error| {
+            failure::failing(
+                "The what-if result isn't as Azure writes it: save it again from az deployment what-if",
+                None,
+                error,
+            )
+        })?;
         Ok(())
     }
 
@@ -192,8 +211,8 @@ impl<'c> Database<'c> {
     }
 
     /// The references stage: the resource IDs in each resource's payload, attached to the nearest listed resource.
-    pub fn find_references(&mut self) -> Result<()> {
-        let (found, external) = references(&self.resources, &self.back_references);
+    pub fn find_references(&mut self, back_references: &[String]) -> Result<()> {
+        let (found, external) = references(&self.resources, back_references);
         for (pair, reference) in found {
             let existing = self.references.entry(pair).or_default();
             existing.attributes.extend(reference.attributes);
@@ -207,7 +226,14 @@ impl<'c> Database<'c> {
     /// resources.
     pub fn add_dependencies(&mut self) -> Result<()> {
         if let Some(template) = &self.template {
-            self.unmatched_dependencies = Some(template_dependencies(template, &self.resources, &mut self.references)?);
+            let unmatched = template_dependencies(template, &self.resources, &mut self.references).map_err(|error| {
+                failure::failing(
+                    "The compiled template isn't as az bicep build writes it: build it again",
+                    None,
+                    error,
+                )
+            })?;
+            self.unmatched_dependencies = Some(unmatched);
         }
         Ok(())
     }
@@ -264,7 +290,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

@@ -37,15 +37,16 @@ serde_json = "1"
 - `read_launch(cx, server)` resolves how a `Server` starts, a `Launch`:
   `inputs.command` (an argv, run in `inputs.directory`, the project's root by
   default) or `inputs.configuration` (`{file, server}`), a stdio server an MCP
-  client configuration in the project names (`from_configuration`):
-  `.vscode/mcp.json`'s `servers`, or `.mcp.json`'s and `.cursor/mcp.json`'s
-  `mcpServers` (`CONFIGURATION_FILES`), read as JSON with comments
-  (`parse_jsonc`). A configuration's `${workspaceFolder}` is the project's
-  directory, and `${env:NAME}`, `${NAME}` and `${NAME:-default}` a variable the
-  definition grants in `execution.environment`; `${input:…}`, which asks a
-  person, and `envFile` are errors. A revision without the configuration file or
-  `inputs.directory` is the subject's absence: `read_launch` returns `None`,
-  nothing starts and the extraction is absent.
+  client configuration in the project names (`from_configuration`, which checks
+  its file and server as `inputs.configuration`'s are, before it reads
+  anything): `.vscode/mcp.json`'s `servers`, or `.mcp.json`'s and
+  `.cursor/mcp.json`'s `mcpServers` (`CONFIGURATION_FILES`), read as JSON with
+  comments (`parse_jsonc`). A configuration's `${workspaceFolder}` is the
+  project's directory, and `${env:NAME}`, `${NAME}` and `${NAME:-default}` a
+  variable the definition grants in `execution.environment`; `${input:…}`, which
+  asks a person, and `envFile` are errors. A revision without the configuration
+  file or `inputs.directory` is the subject's absence: `read_launch` returns
+  `None`, nothing starts and the extraction is absent.
 - `Stdio::start` starts the server without a shell, in the extractor's own
   process group (which the runner stops whole when the extractor finishes, times
   out or is cancelled, so what the server starts stops too), with exactly the

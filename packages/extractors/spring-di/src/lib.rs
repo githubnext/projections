@@ -4,7 +4,7 @@
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md):
 //! everything it extracts is the public `projections-extractor-spring-beans`
 //! library, and its extraction is that library's default composition,
-//! `extract(cx, defaults())`, as a custom extractor that composes its own
+//! `extract(cx, defaults)`, as a custom extractor that composes its own
 //! conventions on top runs it. This crate only describes it.
 
 use anyhow::Result;
@@ -45,6 +45,17 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("snapshot").is_none()
 }
 
+/// What its tools reach over the network with `inputs`: building the project downloads from Maven or Gradle
+/// repositories, and starting the application reaches whatever its configuration names; a snapshot reaches nothing.
+pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
+    use projections_extractor_sdk::{Network, NetworkKind, Offline};
+    inputs.get("snapshot").is_none().then_some(Network {
+        reaches: "Maven or Gradle repositories, and the services the application's configuration names (it starts the application)",
+        kind: NetworkKind::Application,
+        offline: Offline::Unavailable(Some("read a saved snapshot with snapshot")),
+    })
+}
+
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
 /// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
 pub fn relevance(inputs: &Value) -> Vec<String> {
@@ -80,5 +91,5 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
 
 /// The default pipeline of the `spring-beans` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
-    extract(cx, defaults())
+    extract(cx, defaults)
 }

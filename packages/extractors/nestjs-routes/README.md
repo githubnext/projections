@@ -164,12 +164,13 @@ extension is a custom extractor: a small Rust program that runs the library's
 built-in draws, under the same IDs, plus your controllers' routes:
 
 ```rust
-use projections_extractor_nestjs_routing::{Controller, Nest, STAGE_CONTROLLERS, Stage, defaults};
+use projections_extractor_nestjs_routing::{Controller, Nest, STAGE_CONTROLLERS, Stage, defaults, nest_packages};
 
 fn main() -> std::process::ExitCode {
     let api_controllers = Stage::new("api-controllers", |routing| {
+        let packages = nest_packages();
         for file in &routing.files {
-            let nest = Nest::of(&file.scanned.imports, &routing.packages);
+            let nest = Nest::of(&file.scanned.imports, &packages);
             for class in &file.scanned.classes {
                 if let Some(decorator) = class.decorators.iter().find(|decorator| decorator.name == "ApiController") {
                     let mut controller = Controller::with(&file.path, class, &nest, decorator);

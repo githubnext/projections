@@ -246,11 +246,14 @@ pub fn beside(cx: &Context, path: &str) -> anyhow::Result<Option<String>> {
     match found.as_slice() {
         [] => Ok(None),
         [only] => Ok(Some((*only).clone())),
-        several => anyhow::bail!(
-            "{path} isn't tracked and {} gemspecs are beside it ({}); name one with inputs.gemspec",
-            several.len(),
-            several.iter().map(|file| file.as_str()).collect::<Vec<_>>().join(", ")
-        ),
+        several => Err(projections_extractor_sdk::fail(
+            "The lockfile isn't tracked and several gemspecs are beside it: name one with inputs.gemspec",
+            Some(projections_extractor_sdk::Diagnostic::new(format!(
+                "{path} isn't tracked and {} gemspecs are beside it ({})",
+                several.len(),
+                several.iter().map(|file| file.as_str()).collect::<Vec<_>>().join(", ")
+            ))),
+        )),
     }
 }
 

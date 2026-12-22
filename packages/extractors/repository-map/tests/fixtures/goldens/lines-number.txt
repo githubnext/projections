@@ -1,1 +1,1 @@
-inputs.lines must be a boolean
+inputs.lines isn't a boolean: set it to true or false. First: inputs.lines must be a boolean

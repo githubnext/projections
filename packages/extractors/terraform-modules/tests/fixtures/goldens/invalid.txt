@@ -1,6 +1,1 @@
-Cannot parse main.tf:  --> HCL parse error in line 2, column 16
-  |
-2 |   cidr_block = 
-  |                ^---
-  |
-  = invalid expression; expected `"`, `[`, `{`, `-`, `!`, `(`, `_`, `<`, letter or digit
+A .tf file doesn't parse as Terraform's configuration language: fix it, or leave it out with inputs.exclude. First: main.tf:2:16: invalid expression; expected `"`, `[`, `{`, `-`, `!`, `(`, `_`, `<`, letter or digit

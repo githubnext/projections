@@ -94,7 +94,8 @@ test("a list's change shows the members it gained and lost by name, not the two 
   const markup = html(createElement(ValueChange, {before: ['checkout', 'upload-artifact'], after: ['checkout', 'cache'], variant: 'text'}))
   assert.match(markup, /data-members=""/u)
   assert.match(markup, /<del class="pk-value-mark" data-change="removed" data-projections-changed-value="">/u)
-  assert.equal(plain(markup), 'removed −upload-artifactadded +cache')
+  assert.equal(plain(markup), 'removed \u2060upload-artifactadded \u2060cache')
+  assert.match(markup, /data-icon="removed".*data-icon="added"/u)
   // Members worked out already (a field line's) are drawn the same way.
   const given = html(createElement(ValueChange, {before: '[…]', after: '[…]', members: {added: ['b'], removed: []}}))
   assert.equal(plain(given), 'added b')

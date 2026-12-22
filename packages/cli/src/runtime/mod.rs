@@ -33,6 +33,7 @@ mod install_report;
 pub(crate) mod lending;
 pub mod limits;
 mod listing;
+mod not_installed;
 mod output;
 mod own_files;
 mod partial;
@@ -225,6 +226,8 @@ pub struct Runner {
     install_failures: Arc<Mutex<Vec<InstallFailure>>>,
     /// What kind of clone the repository is, found once ([`Runner::clone_shape`]).
     clone_shape: Arc<std::sync::OnceLock<CloneShape>>,
+    /// What network use the person allowed ([`crate::network`]).
+    network: crate::network::Policy,
 }
 
 /// How a runner chooses where extractions come from, set by command-line flags
@@ -235,8 +238,11 @@ pub struct ExecutionPolicy {
     pub cache: bool,
     /// Directories holding downloaded CI artifacts (`--artifact DIR`).
     pub artifacts: Vec<PathBuf>,
-    /// Download the repository's own CI artifacts with `gh` (`--ci`).
-    pub download: bool,
+    /// Whether to go online for what can't be computed here (`--remote`): download the repository's own CI artifacts
+    /// with `gh`, and install a commit's own Node packages.
+    pub remote: crate::network::Remote,
+    /// It serves a host (`serve`, `view`, `mcp`), whose remote use is [`crate::network::Remote::Auto`] unless chosen.
+    pub hosting: bool,
     /// The workflow files whose runs' artifacts are the repository's own CI
     /// output (`--ci-workflow`), ahead of the configuration's `ciWorkflows`.
     pub ci_workflows: Vec<String>,
@@ -293,7 +299,19 @@ impl Runner {
             regenerate: false,
             install_failures: Arc::new(Mutex::new(Vec::new())),
             clone_shape: Arc::new(std::sync::OnceLock::new()),
+            network: crate::network::Policy::default(),
         }
+    }
+
+    /// What network use the person allowed ([`crate::network`]).
+    pub fn network(&self) -> crate::network::Policy {
+        self.network
+    }
+
+    /// Allows the network use `policy` allows.
+    pub fn with_network(mut self, policy: crate::network::Policy) -> Self {
+        self.network = policy;
+        self
     }
 
     /// The commits whose own Node packages couldn't be installed since this was last called, each once, so the
@@ -302,7 +320,7 @@ impl Runner {
         std::mem::take(&mut *self.install_failures.lock().unwrap_or_else(|error| error.into_inner()))
     }
 
-    /// What to say about the commits CI hasn't projected (with `--ci` or `--artifact`) that were extracted here
+    /// What to say about the commits CI hasn't projected (with `--remote` or `--artifact`) that were extracted here
     /// instead since this was last called: each once, such as ``CI hasn't projected `files` at `abc1234`: run 7 is
     /// in_progress, so it may not be produced yet. It was extracted here instead.``
     pub fn take_ci_notices(&self) -> Vec<String> {
@@ -333,11 +351,7 @@ impl Runner {
     /// Applies an execution policy: the cache when enabled (a cache that
     /// can't be opened is reported and skipped), CI artifacts and `--in-place`.
     pub fn with_policy(self, policy: &ExecutionPolicy) -> Self {
-        // The user configuration can turn on CI artifacts for every run.
-        let download = policy.download
-            || self.repository_root().is_ok_and(|root| {
-                crate::workspaces::config().is_ok_and(|config| crate::workspaces::setting(&config, &root, "ci") == Some(json!(true)))
-            });
+        let network = self.configured_network(policy.remote, policy.hosting);
         let mut workflows = policy.ci_workflows.clone();
         if workflows.is_empty()
             && let Ok(root) = self.repository_root()
@@ -356,7 +370,8 @@ impl Runner {
             .with_regenerate(policy.regenerate)
             .with_in_place(policy.in_place)
             .with_workspace(policy.workspace)
-            .with_ci_artifacts(policy.artifacts.clone(), download, workflows);
+            .with_ci_artifacts(policy.artifacts.clone(), network.remote, workflows);
+        runner.network.offline |= network.offline;
         if let Some(base) = &policy.cache_base {
             runner = runner.with_cache_base(base);
         }
@@ -438,6 +453,8 @@ impl Runner {
     /// that use the Projections Action on the default branch.
     pub fn with_ci_artifacts(mut self, directories: Vec<PathBuf>, download: bool, workflows: Vec<String>) -> Self {
         self.artifacts = Arc::new(crate::ci_artifacts::Artifacts::new(directories, download, workflows));
+        // Downloading them is what remote use turns on.
+        self.network.remote |= download;
         self
     }
 
@@ -547,7 +564,7 @@ impl Runner {
         if !self.trust && extractors::requires_trust(definition) {
             return Err(revisions.into());
         }
-        Ok(())
+        crate::network::declared::require_named(definition)
     }
 
     pub fn check_cancelled(&self) -> Result<()> {
@@ -610,7 +627,7 @@ impl Runner {
         let revision = self.current.lock().expect("revision lock").clone();
         let mut request = json!({"protocolVersion":0,"projection":{"id":definition["id"],"definition":definition},
             "repository":{"mode":"materialized","root":root,"revision":revision,"project":crate::project::prefix()},
-            "capabilities":{"trusted":self.trust,"network":definition["execution"]["network"]==true}});
+            "capabilities":{"trusted":self.trust,"network":crate::network::declared::allowed(self, definition, self.isolation.is_some())}});
         // Extractors may resolve the project's installed dependencies in the user's
         // working checkout; materialized revisions omit ignored files.
         if let Ok(checkout) = projections_extractor_sdk::canonical(&self.repo) {

@@ -165,6 +165,10 @@
 .graph-block-change.renamed {
   fill: var(--violet);
 }
+/* Each count's change icon, in its count's hue (`data-change-hue`). */
+.graph-block-change-icon {
+  color: var(--pk-change-ink);
+}
 .graph-block.receded {
   filter: opacity(0.28);
 }

@@ -1,8 +1,17 @@
 import {Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {changedValue, type EntityChange, keyed} from '@githubnext/projections-renderer-sdk/presentation'
-import {statusParts, type ComparisonModel} from '@githubnext/projections-renderer-kit'
-import {EmptyDomain, Fold, StatusNotice, Group, useFolds, useMedium, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {statusIcons, statusParts, type ComparisonModel} from '@githubnext/projections-renderer-kit'
+import {
+  EmptyDomain,
+  Fold,
+  Icon,
+  StatusNotice,
+  Group,
+  Interactive,
+  useFolds,
+  type RendererProps,
+} from '@githubnext/projections-renderer-kit/react'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import {lineLimit, readOutput, validateModel, type TextDiffLayout, type TextPresentation} from './model.js'
 import {digits, segments, type Segment} from './folding.js'
@@ -15,7 +24,8 @@ type Style = CSSProperties & Record<`--${string}`, string | number>
 
 const diffCache = new WeakMap<ComparisonModel, Map<string, OutputDiff>>()
 
-const marks: Record<LineKind, string> = {equal: '', delete: '−', insert: '+'}
+/** A changed line's marker: its change's icon (decision 0044: never a text `−` or `+`). */
+const marks: Partial<Record<LineKind, 'added' | 'removed'>> = {delete: 'removed', insert: 'added'}
 const spoken: Record<LineKind, string> = {equal: '', delete: 'Removed: ', insert: 'Added: '}
 
 export function isLayout(value: unknown): value is TextDiffLayout {
@@ -50,8 +60,8 @@ function Gutter({number, side}: {number: number | undefined; side?: 'old' | 'new
 function LineText({kind, text, ending, words}: {kind: LineKind; text: string; ending?: string | undefined; words?: Word[] | undefined}) {
   return (
     <>
-      <span className="td-mark pk-label" aria-hidden="true">
-        {marks[kind]}
+      <span className="td-mark" aria-hidden="true">
+        {marks[kind] && <Icon name={statusIcons[marks[kind]]} variant="bare" />}
       </span>
       {kind !== 'equal' && <span className="sr-only">{spoken[kind]}</span>}
       <span className="td-text pk-label">
@@ -113,16 +123,18 @@ function Gap({count, open = false, onToggle, span}: {count: number; open?: boole
   const lines = `${count.toLocaleString()} unchanged ${count === 1 ? 'line' : 'lines'}`
   return (
     <div className={`td-row td-gap${span ? ' td-span' : ''}`} data-fold={open ? 'open' : 'closed'}>
-      {useMedium() === 'static' ? (
-        <span className="td-expand" data-still="">
-          {lines}
-        </span>
-      ) : (
+      <Interactive
+        still={
+          <span className="td-expand" data-still="">
+            {lines}
+          </span>
+        }
+      >
         <button type="button" className="td-expand" onClick={onToggle} aria-expanded={open} data-projections-control="">
           <span aria-hidden="true">⋯</span> {open ? 'Hide ' : ''}
           {lines}
         </button>
-      )}
+      </Interactive>
     </div>
   )
 }

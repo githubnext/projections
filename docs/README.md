@@ -60,7 +60,8 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [test it](guides/test-an-extractor.md) with fixtures and golden files. Keep
   the [TypeScript extractor SDK API](reference/typescript-extractor-sdk.md), the
   [extractor SDK API](reference/extractor-sdk.md) (Rust), the
-  [Go extractor SDK API](reference/go-extractor-sdk.md) and the
+  [Go extractor SDK API](reference/go-extractor-sdk.md), the
+  [Python extractor SDK API](reference/python-extractor-sdk.md) and the
   [extraction schemas](reference/schemas/README.md) nearby as references.
 - **Comparators** determine what changed between revisions. See real examples in
   [Custom comparators: what they make possible](guides/comparators.md), follow
@@ -139,6 +140,7 @@ single renderer and comparator can work for all of them:
   [schema publishing](maintainers/schema-publishing.md),
   [runner coverage](maintainers/runner-coverage.md),
   [file standards](maintainers/file-standards.md),
+  [how the CI planner decides](maintainers/ci-rules.md),
   [what CI runs for what](maintainers/ci-plan.md),
   [flaky tests](maintainers/flaky-tests.md),
   [test coverage](maintainers/test-coverage.md),

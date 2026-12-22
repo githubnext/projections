@@ -37,11 +37,16 @@ test('wrapping breaks between words before inside them, in balanced lines, and c
   const name = 'index_member_identity_signing_keys_on_account_id'
   assert.deepEqual(wrapText(name, 300, mono), ['index_member_identity_', 'signing_keys_on_account_id'])
   // Between words first: an identifier that fits a line is never broken inside.
-  assert.deepEqual(wrapText('(sort_path)\u00a0→ (sort_path, +identifier)', 200, mono), ['(sort_path)\u00a0→ ', '(sort_path, +identifier)'])
+  assert.deepEqual(wrapText('(sort_path)\u00a0→ (sort_path, \u2003identifier)', 200, mono), [
+    '(sort_path)\u00a0→ ',
+    '(sort_path, \u2003identifier)',
+  ])
   assert.deepEqual(wrapText('account_id, inbox_id', 100, mono), ['account_id, ', 'inbox_id'])
   // A sign stays with the item it marks, a parenthesized expression too: never alone at a line's end.
   for (const room of [80, 96, 120, 160]) {
-    for (const line of wrapText('(id)\u00a0→ (id, +(lower(email)))', room, mono)) assert.ok(!/[+\u2212]$/u.test(line), `${line} at ${room}`)
+    for (const line of wrapText('(id)\u00a0→ (id, \u2003(lower(email)))', room, mono)) {
+      assert.ok(!/\u2003$/u.test(line), `${line} at ${room}`)
+    }
   }
   assert.deepEqual(wrapText('Supercalifragilistic', 64, mono), ['Superca…'])
   // Never inside a word: a word wider than a line starts its own, cut, and the text ends there.

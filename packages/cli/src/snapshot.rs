@@ -184,12 +184,9 @@ pub fn side(comparison: &Value, after: bool, source: DefinitionSource) -> Result
         comparison["format"] == "projections.comparison",
         "--side selects one side of a comparison: <BASE>..<HEAD>, or a saved projections.comparison"
     );
-    let part = comparison[if after { "after" } else { "before" }].clone();
-    ensure!(
-        part.is_object(),
-        "The comparison has no {} extraction",
-        if after { "after" } else { "before" }
-    );
+    let name = if after { "after" } else { "before" };
+    let part = comparison[name].clone();
+    ensure!(part.is_object(), "The comparison has no {name} extraction");
     Ok((part, definition_revision(comparison, source)))
 }
 
@@ -332,6 +329,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
         grow_limit: None,
         focusable: hugging::unfocused(&request.focus),
         whole: size::whole(&request.focus),
+        empty: hugging::empty(&request.document),
         entity: request.focus.entity.clone(),
         framed: false,
         missed: false,
@@ -394,6 +392,9 @@ struct Capture {
     /// Whether the request opens the image on all of the content (no `--focus` or `--fit`, or `--focus all`), whose own
     /// width a hugging image then takes (`size::measure`).
     whole: bool,
+    /// Whether the document draws nothing: no entities or relationships, on either side of a comparison. Its renderers'
+    /// empty state is never drawn smaller to fit (`fitting::measure`): there is nothing to shrink.
+    empty: bool,
     /// The item the request opens the image on (`--entity`), when it names one.
     entity: Option<String>,
     /// Whether the renderer opened on that item, as it reported once the page was ready (`hugging::open`, the

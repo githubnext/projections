@@ -79,8 +79,13 @@ export interface DiffCardLine {
 export interface DiffCardSpan {
   /** The text, verbatim. */
   text: string
-  /** `was` (struck, removed hue), `now` (added hue), `arrow` or `note` (muted sans). */
-  tone?: 'was' | 'now' | 'arrow' | 'note'
+  /**
+   * `was` (struck, removed hue), `now` (added hue), `arrow` or `note` (muted sans), or `sign`: room at the line's start
+   * for the change icon of a list member it leads (`sign`), which the card draws there (`DiffCardLines`).
+   */
+  tone?: 'was' | 'now' | 'arrow' | 'note' | 'sign'
+  /** The change a `sign` span's icon stands for. */
+  sign?: 'added' | 'removed'
   /**
    * `code` sets this run in the code font on a line that isn't (a data key a summary line names, see
    * `FieldLine.field`): one line of text and code runs.

@@ -1,7 +1,8 @@
 // The parts of `ValueChange`: a value cut to its limit, and a list's change as the members it gained and lost.
 import type {ReactNode} from 'react'
 import {changedValue, identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
-import {listSigns, type ListMembers} from '../diff/lines.js'
+import type {ListMembers} from '../diff/lines.js'
+import {ChangeSign} from './change-sign.js'
 import {excerptAttribute} from '../cut.js'
 import {breakable} from './breakable.js'
 import {memberCuts} from './member-cuts.js'
@@ -51,11 +52,7 @@ export function MemberChange({
         {...excerptMark(side)}
       >
         <span className="sr-only">{change === 'removed' ? 'removed ' : 'added '}</span>
-        {!pill && (
-          <span className="pk-value-sign" aria-hidden="true">
-            {listSigns[change]}
-          </span>
-        )}
+        {!pill && <ChangeSign change={change} className="pk-value-sign" />}
         <span className={pill ? 'pk-label' : undefined} {...label}>
           {/* Broken only between its words, as every value is (paperless-ngx trial F-ada7b9547114). */}
           {breakable(shown, {title: whole})}
@@ -73,7 +70,7 @@ export function MemberChange({
 
 /**
  * An item a list gained or lost, marked where it stands in its list (`listChange`): in its change's hue, struck through
- * when removed, with its sign (`+`, `−`) so the change never rests on hue alone. `sign` false continues an item a line
+ * when removed, with its sign (its change's icon) so the change never rests on hue alone. `sign` false continues an item a line
  * break split, whose sign its first part showed.
  */
 export function ListChangeMark({change, sign = true, children}: {change: 'added' | 'removed'; sign?: boolean; children: ReactNode}) {
@@ -83,9 +80,7 @@ export function ListChangeMark({change, sign = true, children}: {change: 'added'
       {sign && (
         <>
           <span className="sr-only">{change === 'removed' ? 'removed ' : 'added '}</span>
-          <span className="pk-value-sign" aria-hidden="true">
-            {listSigns[change]}
-          </span>
+          <ChangeSign change={change} className="pk-value-sign" />
         </>
       )}
       {children}

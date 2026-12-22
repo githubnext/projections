@@ -179,6 +179,9 @@ export const obstacleOpacity = 0.5
 /** The fewest relationship kinds joining two cards one way that leave which arrow is which ambiguous (`kindsAmbiguous`). */
 export const ambiguousKinds = 2
 
+/** How far along its route, as a share of its length, a label a move keeps sits when the route offers no place. */
+export const routeMiddle = 0.5
+
 /**
  * Edge labels (`placeEdgeLabels`): a pill on a relationship's longest straight run, in card units. The pill's text is
  * sans at the theme's extra-small size, so its advance is the kit's prose advance at that size.
@@ -226,3 +229,9 @@ export const equalWidthSlack = 0.5
 
 /** How far a box's width may move without what is laid out in it being measured again: less than any line's room changes by. */
 export const layoutFitWidthSlack = 0.01
+/**
+ * A tray's change counts, in user units (decision 0044): each count's change icon (`svgIcon`, a bare glyph in an odd
+ * 11-unit image at its start) inks from `inkStart` to `inkEnd` across; its count is `markGap` from that ink, and the
+ * icon's ink `pairGap` from the words or the count before it.
+ */
+export const trayCountSpacing = {inkStart: 2, inkEnd: 9, markGap: 2, pairGap: 8} as const

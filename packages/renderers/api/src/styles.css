@@ -384,17 +384,11 @@ del.api-attribute-change .api-attribute-value,
 }
 .api-line-mark {
   position: absolute;
+  /* In the gutter, centered on the first line: the signature's top inset, then half of what its line has over the icon. */
+  top: calc(var(--projections-space-1) / 2 + (1lh - round(nearest, 1em, 2px)) / 2);
   left: var(--projections-space-2);
-  text-indent: 0;
-  font-weight: var(--projections-font-weight-bold);
   color: var(--muted);
   user-select: none;
-}
-/* On the first line, wherever a browser trims text: a label (`pk-label`) at the top, padded as the signature's text is. */
-@supports (text-box: trim-both cap alphabetic) {
-  .api-line-mark {
-    top: 0;
-  }
 }
 .api-signature :is(mark, del, ins) {
   color: inherit;

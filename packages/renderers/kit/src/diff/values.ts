@@ -47,7 +47,10 @@ export function listMembers(before: unknown, after: unknown): ListMembers | unde
   return now.extra.length || was.extra.length ? {added: now.extra, removed: was.extra} : undefined
 }
 
-/** The sign that marks an item a list gained or lost (`ListChangeMark`, a text `MemberChange`), one character each. */
+/**
+ * The sign that marks an item a list gained or lost, one character each, for plain text (titles, keys). Drawn, the sign
+ * is its change's icon (`ListChangeMark`, `ChangeSign`), never this text.
+ */
 export const listSigns = {added: '+', removed: '−'} as const
 
 /** One item of a list as `listChange` reads it: unmarked when both lists have it, else the side that alone does. */

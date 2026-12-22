@@ -95,6 +95,17 @@ pub(super) fn repository_options(directory: &Path, trust: bool, assets: &Path, s
     // definitions it lists, and adopting writes without --trust. Otherwise the Inspector lists only the repository's own
     // projections, and a candidate only when the Explore view opens it.
     let explore = (!crate::workspace::authored(&root)).then(|| candidates.clone());
+    // A host goes online when gh is signed in, unless --remote or the configuration says otherwise: resolved once, here,
+    // as asking gh costs a process and every request makes a runner.
+    let mut execution = crate::runtime::ExecutionPolicy {
+        hosting: true,
+        ..sources.policy()
+    };
+    execution.remote = if runner.configured_network(execution.remote, true).remote {
+        crate::network::Remote::On
+    } else {
+        crate::network::Remote::Off
+    };
     Ok(service::InspectorOptions {
         repo: root,
         trust,
@@ -106,7 +117,7 @@ pub(super) fn repository_options(directory: &Path, trust: bool, assets: &Path, s
         executable: None,
         explore,
         candidates,
-        execution: sources.policy(),
+        execution,
     })
 }
 

@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.10.0/docs/agents/install.md.
+1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.11.0/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -356,7 +356,7 @@ adopt.
    of its own is the fallback. The step projects only the commit the job
    checked out (a pull request's merge commit) and uploads its extractions;
    it never compares. Reviewers compare saved extractions with
-   `projections compare --ci <before>..<after>` or a viewer.
+   `projections compare --remote <before>..<after>` or a viewer.
    Adapt triggers, branch, runner, matrix and permissions to theirs, explain
    `trust: true` for projections that run repository code, show the diff and
    why it goes there, and write it only when they agree.
@@ -613,8 +613,10 @@ field is an error; put extensions in `data`), and each schema below says which
 `data` fields the engine checks, which of those are required and which objects
 are closed, with a link to every field.
 
-**In Python, don't write this JSON yourself.** Projections puts its
-`projections` module on the extractor's `PYTHONPATH` (nothing to install):
+**In Python, don't write this JSON yourself.** Projections provides the
+`projections` module when the extractor's environment has none installed
+(nothing to install; installing the `githubnext-projections` package pins its
+version, which then comes first):
 `request` is the request (a `dict`; `request.root` is the project's directory
 in the examined revision, `request.checkout` where its dependencies are,
 `request.inputs` the definition's inputs, `request.files()` the project's
@@ -633,8 +635,10 @@ result(entities={"service:payments": {"kind": "service", "label": "Payments"}},
 ```
 
 **In JavaScript or TypeScript, don't either.** For an extractor it runs with
-`node`, Projections provides `@githubnext/projections-sdk/extractor` (nothing to
-install; install the `@githubnext/projections-sdk` package only for its types):
+`node`, Projections provides `@githubnext/projections-sdk/extractor` when the
+project has none installed (nothing to install; installing the
+`@githubnext/projections-sdk` package pins its version, which then comes first,
+and adds its types):
 the same `request`, with camelCase accessors (`request.root`,
 `request.checkout`, `request.inputs`, `request.files()`), and
 `result({entities, relationships})`, with `schema`, `metadata`, `volatile` and
@@ -912,9 +916,15 @@ animated from the same view if time allows. The starter does this:
   has one size and place in the diff and either held pane.
 - Say every change in words too (`ChangeFooter`, `sr-only` text), and let the
   marks follow `emphasis(row)`, so highlighting off draws the union plain.
+- Mark a change with the kit's change icons (`statusIcons`), never a text
+  `+`, `−`, `~` or `→`: the icon's filled badge beside a status word
+  (`StatusPart.icon`), its bare variant (not encircled, the kit's
+  `ChangeSign`) as a mark before what changed, and no icon where the words
+  state the change as a quantity or a before and after (`+9 lines`,
+  `77 → 158 lines`).
 - `projections check` warns when a renderer has no diff mode, and its
-  `diff-changes`, `diff-neutral`, `diff-clipping`, `stable-layout` and
-  `status-text` checks hold the diff to these rules.
+  `diff-changes`, `diff-neutral`, `diff-clipping`, `stable-layout`,
+  `status-text` and `status-glyphs` checks hold the diff to these rules.
 
 **Fold what didn't change, from the first version.** Most of a real
 comparison is unchanged: drawn whole, a small change is lost in thousands of
@@ -1058,6 +1068,13 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
   anything drawn over an item instead of inside it with `pk-holds-changes`.
   The `nested-accents` check fails any change or accent color drawn directly
   on a background of another.
+- Where three lines meet and two of them share a hue, that hue paints the
+  junction pixel and the third line stops short of it. Where two changed rows
+  of different hues meet, the row that draws the line between them owns both
+  ends of that line: an amber line between a modified row and the added row
+  under it keeps its corners amber, with the green side starting under it. The
+  kit's change runs do this (`data-run-under` marks a run under another run's
+  bottom edge).
 
 #### Visual craft
 

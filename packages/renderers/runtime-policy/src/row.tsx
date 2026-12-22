@@ -6,7 +6,7 @@ import {
   isAnnounced,
   isChanged,
   isDrawn,
-  statusGlyphs,
+  statusIcons,
   statusParts,
 } from '@githubnext/projections-renderer-kit'
 import {Icon, ValueChange, useDrawnItem, useSelectControl} from '@githubnext/projections-renderer-kit/react'
@@ -86,12 +86,16 @@ export function Status({item, strength, inherited}: {item: Item; strength: numbe
   )
 }
 
-/** The diff's sign column: the change glyph, and the change in words for assistive technology while no status shows. */
+/**
+ * The diff's sign column: the change's icon (decision 0044: never a text glyph), and the change in words for assistive
+ * technology while no status shows.
+ */
 export function Sign({item, frame, strength}: {item: Item; frame: Frame; strength: number}) {
   if (frame.side !== 'diff') return null
+  const change = classifyChange(item.row)
   return (
     <span className="rp-cell rp-sign">
-      <span aria-hidden="true">{statusGlyphs[classifyChange(item.row)]}</span>
+      {change !== 'unchanged' && <Icon name={statusIcons[change]} variant="bare" />}
       {strength <= 0 && isChanged(item.row) && <span className="sr-only">{describeChange(item.row)}</span>}
     </span>
   )

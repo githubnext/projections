@@ -124,7 +124,7 @@ registry!(
     projections_extractor_terraform_infrastructure => 300_000,
     projections_extractor_terraform_modules => STATIC_TIMEOUT_MS,
     projections_extractor_azure_what_if => 180_000,
-    projections_extractor_kubernetes_resources => STATIC_TIMEOUT_MS,
+    projections_extractor_kubernetes_resources => 180_000,
     projections_extractor_aspire_app_model => STATIC_TIMEOUT_MS,
     projections_extractor_github_actions_jobs => STATIC_TIMEOUT_MS,
     projections_extractor_github_agentic_workflows => STATIC_TIMEOUT_MS,
@@ -395,9 +395,10 @@ pub enum Packages {
     Of(&'static [Ecosystem]),
 }
 
-/// The built-ins that may run a tool on a revision in a workspace (access `checkout`, and `swift-package-dependencies`
-/// when it runs `swift package dump-package`), and whose packages their runs may read. Every other built-in reads only
-/// files, so no installed package. A test keeps every `checkout` built-in listed.
+/// The built-ins that may run a tool on a revision in a workspace (access `checkout`, and those whose inputs can make
+/// them run one: `swift-package-dependencies` its `swift package dump-package`, `kubernetes-resources` its `helm
+/// template`), and whose packages their runs may read. Every other built-in reads only files, so no installed package. A
+/// test keeps every `checkout` built-in listed.
 const PACKAGES: &[(&str, Packages)] = &[
     ("azure-what-if", Packages::Of(&[])),
     ("cargo-dependencies", Packages::Of(&[Ecosystem::Rust])),
@@ -408,6 +409,7 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("efcore-schema", Packages::Of(&[Ecosystem::DotNet])),
     ("go-public-api", Packages::Of(&[Ecosystem::Go])),
     ("go-request-flows", Packages::Of(&[Ecosystem::Go])),
+    ("kubernetes-resources", Packages::Of(&[])),
     // A server in any language, which runs with its installed packages.
     ("mcp-server", Packages::Any),
     ("effect-di", Packages::Of(&[Ecosystem::JavaScript])),
@@ -479,35 +481,6 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
         "drizzle-schema" => inputs.get("out").and_then(paths),
         _ => None,
     }
-}
-
-/// The programs the built-in extractor a `definition` names runs with its inputs, which Projections never installs:
-/// none for one that runs nothing, or that isn't built in. The .NET extractors' `dotnet`, and the SDK it needs, are
-/// checked by `projections doctor` itself.
-pub fn programs(definition: &Value) -> Vec<projections_extractor_sdk::Program> {
-    let inputs = &definition["inputs"];
-    let programs: fn(&Value) -> Vec<projections_extractor_sdk::Program> = match definition["extractor"].as_str() {
-        Some(projections_extractor_terraform_infrastructure::ID) => projections_extractor_terraform_infrastructure::programs,
-        Some(projections_extractor_azure_what_if::ID) => projections_extractor_azure_what_if::programs,
-        Some(projections_extractor_cargo_dependencies::ID) => projections_extractor_cargo_dependencies::programs,
-        Some(projections_extractor_rust_public_api::ID) => projections_extractor_rust_public_api::programs,
-        Some(projections_extractor_go_public_api::ID) => projections_extractor_go_public_api::programs,
-        Some(projections_extractor_go_request_flows::ID) => projections_extractor_go_request_flows::programs,
-        Some(projections_extractor_swift_package_dependencies::ID) => projections_extractor_swift_package_dependencies::programs,
-        Some(projections_extractor_swift_public_api::ID) => projections_extractor_swift_public_api::programs,
-        Some(projections_extractor_python_public_api::ID) => projections_extractor_python_public_api::programs,
-        Some(projections_extractor_django_schema::ID) => projections_extractor_django_schema::programs,
-        Some(projections_extractor_scip_file_references::ID) => projections_extractor_scip_file_references::programs,
-        Some(projections_extractor_tetragon_policies::ID) => projections_extractor_tetragon_policies::programs,
-        Some(projections_extractor_typescript_public_api::ID) => projections_extractor_typescript_public_api::programs,
-        Some(projections_extractor_effect_di::ID) => projections_extractor_effect_di::programs,
-        Some(projections_extractor_nestjs_di::ID) => projections_extractor_nestjs_di::programs,
-        Some(projections_extractor_spring_di::ID) => projections_extractor_spring_di::programs,
-        Some(projections_extractor_command_output::ID) => projections_extractor_command_output::programs,
-        Some(projections_extractor_mcp_server::ID) => projections_extractor_mcp_server::programs,
-        _ => return Vec::new(),
-    };
-    programs(inputs)
 }
 
 /// How long the built-in extractor `id` may run when its definition sets no
@@ -624,6 +597,11 @@ pub fn exists(id: &str) -> bool {
 pub fn renderer(id: &str) -> Option<&'static str> {
     find(id).map(|extractor| (extractor.descriptor)().renderer)
 }
+
+mod tools;
+#[cfg(test)]
+use tools::TOOLS;
+pub use tools::{network, programs};
 
 #[cfg(test)]
 mod tests;

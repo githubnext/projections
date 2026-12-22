@@ -1,1 +1,1 @@
-inputs.appConfiguration must be an object of configuration keys and string values
+inputs.appConfiguration isn't an object of configuration keys and string values: set it to one. First: inputs.appConfiguration must be an object of configuration keys and string values

@@ -188,7 +188,7 @@ fn main() -> std::process::ExitCode {
         statistics.files.retain(|file| !file.path.starts_with("third_party/"));
         Ok(())
     });
-    projections_extractor_code_counts::main(defaults().after(STAGE_FILES, [without_third_party]))
+    projections_extractor_code_counts::main(|options| defaults(options).after(STAGE_FILES, [without_third_party]))
 }
 ```
 

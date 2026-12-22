@@ -1,1 +1,1 @@
-a/scenarios.json: scenario a: comparator must be an object
+A scenarios document doesn't follow the projections.scenarios format: fix what the first error names. First: a/scenarios.json: scenario a: comparator must be an object

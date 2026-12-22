@@ -206,10 +206,15 @@ public sealed class DotnetHelperTests
         using var fake = new FakeDotnet("incomplete");
         File.Delete(fake.Helper);
 
-        var error = Assert.ThrowsAny<Exception>(() => fake.Collect(Api, installed: installed));
+        var error = Assert.IsType<ExtractorFailedException>(Assert.ThrowsAny<Exception>(() => fake.Collect(Api, installed: installed)));
 
-        Assert.StartsWith(message + fake.Helper, error.Message, StringComparison.Ordinal);
-        Assert.EndsWith("extraction never builds or restores the helper", error.Message, StringComparison.Ordinal);
+        Assert.Equal(
+            installed
+                ? "This Projections distribution was built without the prebuilt .NET helper: install a complete distribution"
+                : "The prebuilt .NET helper is missing from this source checkout: publish it with node packages/extractors/dotnet-support/scripts/publish.mjs",
+            error.Summary);
+        Assert.StartsWith(message + fake.Helper, error.First?.Message, StringComparison.Ordinal);
+        Assert.EndsWith("extraction never builds or restores the helper", error.First?.Message, StringComparison.Ordinal);
         Assert.Empty(fake.Runs());
     }
 
@@ -219,11 +224,14 @@ public sealed class DotnetHelperTests
         using var fake = new FakeDotnet("missing");
         var missing = Path.Join(fake.Root, "no-dotnet", "dotnet");
 
-        var error = Assert.ThrowsAny<Exception>(() => fake.Collect(Api, new JsonObject { ["project"] = "App.csproj", ["dotnet"] = missing }));
+        var error = Assert.IsType<ExtractorFailedException>(
+            Assert.ThrowsAny<Exception>(() => fake.Collect(Api, new JsonObject { ["project"] = "App.csproj", ["dotnet"] = missing })));
 
+        // The requirement is the shared summary; what couldn't be run is its first error, in the run's log.
+        Assert.Equal(Dotnet.DotnetMissing, error.Summary);
         Assert.StartsWith(
             $".NET extraction requires the repository's .NET SDK (8.0 or newer); `{missing}` could not be run. Install it in CI (for example with actions/setup-dotnet) or set inputs.dotnet to its executable: Could not start {missing}",
-            error.Message,
+            error.First?.Message,
             StringComparison.Ordinal);
     }
 
@@ -607,7 +615,8 @@ public sealed class DotnetHelperTests
         using var fake = new FakeDotnet("helper-empty");
         fake.FailedHelper = $"{before}{DotnetOutput.FailureMarker}\n{summary}\n";
 
-        Assert.IsType<ToolFailedException>(Assert.ThrowsAny<Exception>(() => fake.Collect(Api)));
+        var error = Assert.IsType<ExtractorFailedException>(Assert.ThrowsAny<Exception>(() => fake.Collect(Api)));
+        Assert.Equal(DotnetOutput.HelperStopped, error.Summary);
     }
 
     [Fact]
@@ -616,9 +625,10 @@ public sealed class DotnetHelperTests
         using var fake = new FakeDotnet("helper-blanks");
         fake.FailedHelper = $"{DotnetOutput.FailureMarker}\n{Repeat(" ", DotnetOutput.Line + 1)}System.Exception: original error\n";
 
-        var error = Assert.IsType<ToolFailedException>(Assert.ThrowsAny<Exception>(() => fake.Collect(Api)));
+        var error = Assert.IsType<ExtractorFailedException>(Assert.ThrowsAny<Exception>(() => fake.Collect(Api)));
 
-        Assert.Contains("original error", error.Message, StringComparison.Ordinal);
+        Assert.Equal(DotnetOutput.HelperStopped, error.Summary);
+        Assert.Contains("original error", error.First?.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -822,9 +832,10 @@ public sealed class DotnetHelperTests
 
         Assert.All(errors, error =>
         {
-            // The subject check's error, or the path rules' on Windows, quoting the path as written.
-            Assert.True(error is ArgumentException or ExtractorInputException, error.ToString());
-            Assert.Contains(path, error.Message, StringComparison.Ordinal);
+            // The input's failure, its first error the subject check's, or the path rules' on Windows, quoting the path as
+            // written.
+            var failure = Assert.IsType<ExtractorFailedException>(error);
+            Assert.Contains(path, failure.First?.Message, StringComparison.Ordinal);
         });
         Assert.Empty(fake.Runs());
     }

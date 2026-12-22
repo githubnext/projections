@@ -174,8 +174,8 @@ export interface PillItem {
 }
 
 /**
- * A list whose items arrive, leave or change, as chips (`Chip`): added ones with `+` in the added hue, removed ones
- * with `−` struck through in the removed hue, modified ones with `~` in the modified hue, and unchanged ones plain, for
+ * A list whose items arrive, leave or change, as chips (`Chip`): added ones with the added icon in the added hue, removed
+ * ones with the removed icon struck through in the removed hue, modified ones with the modified icon in its hue, and unchanged ones plain, for
  * context. Each says its change to assistive technology. Pills with an `entityId` are buttons that select it.
  */
 export function ChangePills({

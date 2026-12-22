@@ -96,13 +96,16 @@ pub struct Sources {
     /// Don't read or write the persistent extraction cache
     #[arg(long)]
     pub no_cache: bool,
-    /// Reuse extractions of commits from this repository's own CI runs (their projections artifact), downloaded with gh: push and same-repository pull request runs of the Projections workflow, never a fork's
-    #[arg(long)]
+    /// Go online for what this machine can't compute: reuse CI's extractions of commits (this repository's projections artifacts, downloaded with gh, never a fork's) and, with --trust, install a commit's own Node packages when its lockfiles differ; auto: when gh is signed in [default: the configuration's remote, else auto for serve, view and mcp, off otherwise]
+    #[arg(long, value_enum, value_name = "WHEN", num_args = 0..=1, require_equals = true, default_missing_value = "on")]
+    pub remote: Option<RemoteChoice>,
+    /// Deprecated: --remote replaces it
+    #[arg(long, hide = true)]
     pub ci: bool,
-    /// A workflow file (path or file name) whose runs are the Projections workflow for --ci; repeatable [default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch]
+    /// A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable [default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch]
     #[arg(long, value_name = "FILE")]
     pub ci_workflow: Vec<String>,
-    /// Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --ci verifies its attestation; repeatable
+    /// Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --remote verifies its attestation; repeatable
     #[arg(long, value_name = "DIR")]
     pub artifact: Vec<PathBuf>,
     /// Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified
@@ -114,6 +117,27 @@ pub struct Sources {
     /// Generate generated values (such as model-written summaries) again instead of reusing the generation store's text for an equal basis
     #[arg(long)]
     pub regenerate: bool,
+}
+
+/// When to go online for what this machine can't compute (`--remote`).
+#[derive(Clone, Copy, ValueEnum)]
+pub enum RemoteChoice {
+    /// Always
+    On,
+    /// Never, whatever the configuration says
+    Off,
+    /// When the GitHub CLI is signed in to the checkout's GitHub host
+    Auto,
+}
+
+impl RemoteChoice {
+    fn remote(self) -> crate::network::Remote {
+        match self {
+            Self::On => crate::network::Remote::On,
+            Self::Off => crate::network::Remote::Off,
+            Self::Auto => crate::network::Remote::Auto,
+        }
+    }
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -145,10 +169,18 @@ impl WorkspaceStrategy {
 
 impl Sources {
     fn policy(&self) -> crate::runtime::ExecutionPolicy {
+        if self.ci {
+            crate::network::ci_deprecated("--ci");
+        }
         crate::runtime::ExecutionPolicy {
             cache: !self.no_cache,
             artifacts: self.artifact.clone(),
-            download: self.ci,
+            remote: match (self.remote, self.ci) {
+                (Some(choice), _) => choice.remote(),
+                (None, true) => crate::network::Remote::On,
+                (None, false) => crate::network::Remote::Unset,
+            },
+            hosting: false,
             ci_workflows: self.ci_workflow.clone(),
             in_place: self.in_place,
             workspace: self.workspace.map(WorkspaceStrategy::strategy),
@@ -257,3 +289,6 @@ fn install_cancellation_for(cancel: Arc<AtomicBool>) -> Result<()> {
     });
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

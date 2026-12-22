@@ -2,8 +2,8 @@
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
 use crate::conventions::{self, Rule};
-use anyhow::{Result, anyhow, bail, ensure};
-use projections_extractor_sdk::{strings, text};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail, strings, text};
 use serde_json::{Value, json};
 use std::fmt;
 use std::sync::Arc;
@@ -56,7 +56,7 @@ pub fn options(definition: &Value) -> Result<Options> {
         match inputs.get(name) {
             None => Ok(None),
             Some(Value::String(path)) => Ok(Some(vec![path.clone()])),
-            Some(value) => strings(value, &label).map(Some),
+            Some(value) => strings(value, &label).map(Some).map_err(|error| invalid_paths(name, &error)),
         }
     };
     let paths = listed("paths")?;
@@ -68,9 +68,14 @@ pub fn options(definition: &Value) -> Result<Options> {
     let infer_foreign_keys = match inputs.get("inferForeignKeys") {
         None => true,
         Some(Value::Bool(infer)) => *infer,
-        Some(_) => bail!("inputs.inferForeignKeys must be true or false"),
+        Some(_) => {
+            return Err(fail(
+                "inputs.inferForeignKeys isn't true or false: set it to one of them, or leave it out to infer foreign keys",
+                Some(Diagnostic::new("inputs.inferForeignKeys must be true or false")),
+            ));
+        }
     };
-    let naming = conventions::read(inputs).map_err(|problems| anyhow!("{problems}"))?;
+    let naming = conventions::read(inputs).map_err(|problems| anyhow::Error::from(problems.invalid()))?;
     Ok(Options {
         paths,
         exclude,
@@ -82,21 +87,34 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// That `paths` names at least one directory or file, each a nonempty string without NULs, as `inputs.paths` must (a
 /// single path as a list of one). The files stage checks them so too.
 pub(crate) fn check_paths(paths: &[String]) -> Result<()> {
-    entries(paths, "inputs.paths")?;
-    ensure!(!paths.is_empty(), "inputs.paths must name at least one directory or file");
+    entries(paths, "paths")?;
+    if paths.is_empty() {
+        return Err(fail(
+            "inputs.paths names nothing: name at least one directory or file, or leave it out to read every Go source",
+            Some(Diagnostic::new("inputs.paths must name at least one directory or file")),
+        ));
+    }
     Ok(())
 }
 
 /// That each of `exclude` is a nonempty string without NULs, as `inputs.exclude`'s must be (a single path as a list of
 /// one). The files stage checks them so too.
 pub(crate) fn check_exclude(exclude: &[String]) -> Result<()> {
-    entries(exclude, "inputs.exclude")
+    entries(exclude, "exclude")
 }
 
-/// That each of `values` is a nonempty string without NULs, as an entry of the input `label` must be.
-fn entries(values: &[String], label: &str) -> Result<()> {
+/// That each of `values` is a nonempty string without NULs, as an entry of the input `name` must be.
+fn entries(values: &[String], name: &str) -> Result<()> {
     for value in values {
-        text(&json!(value), label)?;
+        text(&json!(value), &format!("inputs.{name}")).map_err(|error| invalid_paths(name, &error))?;
     }
     Ok(())
+}
+
+/// The failure of an input `name` (`paths` or `exclude`) that isn't a list of paths, for `error`.
+fn invalid_paths(name: &str, error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        format!("inputs.{name} isn't a list of paths: name each directory or file, relative to the project"),
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
 }

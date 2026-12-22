@@ -8,7 +8,7 @@ mod percent;
 mod strings;
 mod words;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Token {
@@ -75,7 +75,7 @@ impl Lexer<'_> {
     }
 
     pub(crate) fn error<T>(&self, message: &str) -> Result<T> {
-        bail!("{}:{}: {message}", self.path, self.line)
+        Err(crate::SyntaxError::at(self.path, self.line, message))
     }
 
     fn push(&mut self, token: Token, start: usize, line: usize, space_before: bool) {

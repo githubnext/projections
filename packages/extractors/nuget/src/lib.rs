@@ -3,10 +3,11 @@
 //! `project.assets.json` each restore writes. It imports the assets files the definition names, or restores each
 //! project with the repository's own `dotnet` (with trust) into a private folder.
 //!
-//! The built-in is [`defaults`], a composition of named stages over [`Dependencies`]: [`STAGE_ASSETS`] reads each
-//! project's assets ([`import`] or [`restore`]), [`STAGE_GRAPH`] draws the projects, their target frameworks and what
+//! The built-in is [`defaults`], a composition of named stages over [`Dependencies`], each made by its factory, the
+//! definition's inputs read once into [`Options`] ([`options`]): [`STAGE_ASSETS`] ([`assets`]) reads each project's
+//! assets ([`import`] or [`restore`]), [`STAGE_GRAPH`] ([`graph`]) draws the projects, their target frameworks and what
 //! each resolves, from the assets' typed facts ([`Project::name`], [`Project::targets`]), and [`STAGE_LIMITATIONS`]
-//! says how they were read and which projects were skipped. A team's conventions are stages of its own: one before
+//! ([`limitations`]) says how they were read and which projects were skipped. A team's conventions are stages of its own: one before
 //! [`STAGE_GRAPH`] can leave projects out (its test or sample projects, say); one after it can draw what its
 //! conventions mean (which team owns a package, a feed of its own) with IDs of its own. [`main`] runs a composition as
 //! an extractor.
@@ -22,13 +23,15 @@
 //!             .retain(|project| !project.name().is_ok_and(|name| name.ends_with(".Tests")));
 //!         Ok(())
 //!     });
-//!     projections_extractor_nuget::main(defaults().before(STAGE_GRAPH, [shipped]))
+//!     projections_extractor_nuget::main(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
 //! }
 //! ```
 
 mod assets;
 mod constants;
+mod failure;
 mod graph;
+mod options;
 mod paths;
 mod pipeline;
 mod restore;
@@ -40,7 +43,8 @@ pub use constants::{
     TARGETS,
 };
 pub use graph::{library_id, project_id, target_id};
-pub use pipeline::{DependenciesFamily, Pipeline, Stage, defaults};
+pub use options::{Assets, DEFAULT_DOTNET, Options, options, requires_trust};
+pub use pipeline::{DependenciesFamily, Pipeline, Stage, assets, defaults, graph, limitations};
 pub use restore::{Restored, import, restore};
 
 use anyhow::Result;
@@ -48,16 +52,10 @@ use projections_extractor_sdk::{Context, extraction, unique_relationships};
 use serde_json::{Value, json};
 use std::process::ExitCode;
 
-/// Whether a definition with `inputs` requires `--trust`: importing assets reads files; restoring runs the
-/// repository's NuGet configuration and MSBuild.
-pub fn requires_trust(inputs: &Value) -> bool {
-    inputs.get("assetsPaths").is_none()
-}
-
 /// What stages share: the revision they read, each project's assets, and the entities, relationships and limitations
 /// they draw.
 pub struct Dependencies<'c> {
-    /// The extractor's context: the revision's files and the definition's inputs.
+    /// The extractor's context: the revision's files.
     pub cx: &'c Context,
     /// Whether the assets were restored for the revision rather than imported, by [`STAGE_ASSETS`].
     pub restored: bool,
@@ -86,15 +84,17 @@ impl<'c> Dependencies<'c> {
         }
     }
 
-    /// The assets stage: the assets files `inputs.assetsPaths` names ([`import`]), or each project restored
-    /// ([`restore`], with trust), and the projects the restore skipped.
-    pub fn read_assets(&mut self) -> Result<()> {
-        self.restored = requires_trust(&self.cx.definition()["inputs"]);
-        if self.restored {
-            let Restored { projects, skipped } = restore(self.cx)?;
-            (self.projects, self.skipped) = (projects, skipped);
-        } else {
-            self.projects = import(self.cx)?;
+    /// The assets stage: the assets files `assets` names ([`import`]), or each project restored ([`restore`], with
+    /// trust), and the projects the restore skipped ([`Options::assets`]).
+    pub fn read_assets(&mut self, assets: &Assets) -> Result<()> {
+        self.restored = matches!(assets, Assets::Restore { .. });
+        match assets {
+            Assets::Restore { projects, dotnet } => {
+                let Restored { projects, skipped } =
+                    restore(self.cx, projects.as_deref(), dotnet).map_err(projections_extractor_dotnet_support::reported)?;
+                (self.projects, self.skipped) = (projects, skipped);
+            }
+            Assets::Import(paths) => self.projects = import(self.cx, paths)?,
         }
         Ok(())
     }
@@ -133,8 +133,11 @@ impl<'c> Dependencies<'c> {
     }
 }
 
-/// The extraction `pipeline` make of the revision `cx` examines.
-pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
+/// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]
+/// first, after the trust a restore requires: the built-in's, for [`defaults`].
+pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
+    options::require_trust(cx)?;
+    let pipeline = compose(&options(cx.definition())?);
     pipeline.check()?;
     let mut dependencies = Dependencies::new(cx);
     for stage in &pipeline.0 {
@@ -143,10 +146,8 @@ pub fn extract(cx: &Context, pipeline: Pipeline) -> Result<Value> {
     Ok(dependencies.into_extraction())
 }
 
-/// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]). The built-in is `main(defaults())`.
-pub fn main(pipeline: Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| {
-        extract(cx, pipeline)
-    })
+/// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
+/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
+pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

@@ -2,7 +2,7 @@
 //! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_scenario_catalog::{Pipeline, STAGE_DOCUMENTS, Stage, defaults, extract};
+use projections_extractor_scenario_catalog::{Options, Pipeline, STAGE_DOCUMENTS, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -79,17 +79,17 @@ fn owners() -> Stage {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().after(STAGE_DOCUMENTS, [without_drafts(), owners()])
+fn compose(options: &Options) -> Pipeline {
+    defaults(options).after(STAGE_DOCUMENTS, [without_drafts(), owners()])
 }
 
 /// The extraction `pipeline` make of the team's repository, its comparisons by a stand-in for the runner's service.
-fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
-    collect_with(pipeline, true)
+fn collect(compose: impl FnOnce(&Options) -> Pipeline) -> anyhow::Result<Value> {
+    collect_with(compose, true)
 }
 
 /// The extraction `pipeline` make of the team's repository, with or without a comparison service.
-fn collect_with(pipeline: Pipeline, comparisons: bool) -> anyhow::Result<Value> {
+fn collect_with(compose: impl FnOnce(&Options) -> Pipeline, comparisons: bool) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     for (path, text) in files() {
         let full = root.path().join(path);
@@ -102,7 +102,7 @@ fn collect_with(pipeline: Pipeline, comparisons: bool) -> anyhow::Result<Value> 
         true => cx.with_comparisons(|_| Ok(json!({"protocolVersion": 0, "changes": [], "steps": []}))),
         false => cx,
     };
-    testing::extract(&cx, |cx| extract(cx, pipeline))
+    testing::extract(&cx, |cx| extract(cx, compose))
 }
 
 fn by_id(extraction: &Value) -> Map<String, Value> {
@@ -116,8 +116,8 @@ fn by_id(extraction: &Value) -> Map<String, Value> {
 
 #[test]
 fn a_teams_conventions_compose_on_the_built_in() {
-    let built_in = collect(defaults()).unwrap();
-    let extended = collect(compose()).unwrap();
+    let built_in = collect(defaults).unwrap();
+    let extended = collect(compose).unwrap();
     // The Engine accepts it, its owners beside the vocabulary's typed data.
     projections_engine::normalize(&extended, "").unwrap();
     let (before, after) = (by_id(&built_in), by_id(&extended));
@@ -171,14 +171,12 @@ fn a_teams_conventions_compose_on_the_built_in() {
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
     // Before any stage runs: the comparison a document has, without a service to make it, doesn't fail first.
     for comparisons in [true, false] {
-        let error = collect_with(defaults().after("drafts", [without_drafts()]), comparisons)
+        let error = collect_with(|options| defaults(options).after("drafts", [without_drafts()]), comparisons)
             .unwrap_err()
             .to_string();
         assert!(
             error.contains("a stage after `drafts`")
-                && error.contains(
-                    "renderer-scenarios/options, renderer-scenarios/files, renderer-scenarios/documents, renderer-scenarios/entities"
-                ),
+                && error.contains("renderer-scenarios/files, renderer-scenarios/documents, renderer-scenarios/entities"),
             "{error}"
         );
     }
@@ -187,13 +185,13 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
-    let error = format!("{:#}", collect_with(composition(), true).unwrap_err());
+    let error = format!("{:#}", collect_with(|_| composition(), true).unwrap_err());
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");

@@ -49,6 +49,9 @@ pub struct Explore {
     /// With --sweep, let candidates and projections that run repository code run
     #[arg(long, requires = "sweep")]
     pub trust: bool,
+    /// With --sweep and --trust, let a commit whose lockfiles differ from the working tree's install its own Node packages, which may download from your registry [default: the configuration's remote]
+    #[arg(long, requires = "sweep")]
+    pub remote: bool,
 }
 
 pub async fn explore(directory: &Path, args: Explore) -> Result<()> {
@@ -102,6 +105,9 @@ pub struct Adopt {
     /// Let candidates that run repository code extract, to find their bookmarks
     #[arg(long)]
     pub trust: bool,
+    /// With --trust, let a commit whose lockfiles differ from the working tree's install its own Node packages, which may download from your registry [default: the configuration's remote]
+    #[arg(long)]
+    pub remote: bool,
     /// Print the result as JSON
     #[arg(long)]
     pub json: bool,
@@ -157,7 +163,10 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
         if !changes.is_empty() {
             // The persistent extraction cache supplies what the latest sweep extracted in this same environment, so an
             // environmental projection, whose kept results aren't reused, is compared again without extracting again.
-            let trial = Runner::new(root.clone(), args.trust)
+            let trial = Runner::new(root.clone(), args.trust);
+            let network = trial.configured_network(remote(args.remote), false);
+            let trial = trial
+                .with_network(network)
                 .with_trials(explore::trials(&candidates))?
                 .with_cache_if_possible();
             install_cancellation(&trial)?;
@@ -301,11 +310,23 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     Ok(())
 }
 
+/// `--remote` on `explore --sweep` and `adopt`: on, else the configuration's.
+fn remote(flag: bool) -> crate::network::Remote {
+    if flag {
+        crate::network::Remote::On
+    } else {
+        crate::network::Remote::Unset
+    }
+}
+
 /// `explore --sweep`: each projection across recent changes, in the terminal.
 fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_proposed: Vec<Value>) -> Result<()> {
     use crate::sweep;
     // Its extractions go to the persistent cache, as other commands' do, for `adopt` and the next sweep.
-    let runner = Runner::new(root.to_path_buf(), args.trust)
+    let runner = Runner::new(root.to_path_buf(), args.trust);
+    let network = runner.configured_network(remote(args.remote), false);
+    let runner = runner
+        .with_network(network)
         .with_trials(crate::explore::trials(&candidates))?
         .with_cache_if_possible();
     install_cancellation(&runner)?;

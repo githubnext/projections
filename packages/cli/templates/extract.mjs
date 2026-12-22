@@ -4,7 +4,9 @@
 // and relationships that matter in this codebase, as data.
 // `projections help authoring` explains the whole loop.
 //
-// The starter describes each top-level directory and how many files it holds.
+// The starter describes each top-level directory and the kinds of file it holds
+// (their extensions): facts about the directory itself, so adding a file of a
+// kind it already holds leaves it unchanged.
 // Replace it with the facts this projection is about.
 //
 // Rules: read the examined revision only through request.root, never the
@@ -22,18 +24,23 @@ import {request, result} from '@githubnext/projections-sdk/extractor'
 
 // request.files() lists the revision's files, in place as Git does (leaving out
 // ignored files such as installed dependencies) and in a copy of another commit.
-const counts = new Map()
+const kinds = new Map()
 for (const file of request.files()) {
   const [directory, ...rest] = file.split('/')
-  if (rest.length > 0 && !directory.startsWith('.')) counts.set(directory, (counts.get(directory) ?? 0) + 1)
+  if (rest.length === 0 || directory.startsWith('.')) continue
+  const held = kinds.get(directory) ?? new Set()
+  const name = rest.at(-1)
+  const dot = name.lastIndexOf('.')
+  if (dot > 0) held.add(name.slice(dot))
+  kinds.set(directory, held)
 }
 
 const entities = {}
-for (const [name, files] of counts) {
+for (const [name, held] of kinds) {
   entities[`directory:${name}`] = {
     kind: 'directory',
     label: name,
-    data: {files},
+    data: {extensions: [...held].toSorted()},
     evidence: [{kind: 'file', source: name}],
   }
 }

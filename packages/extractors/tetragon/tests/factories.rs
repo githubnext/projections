@@ -3,10 +3,25 @@
 
 use projections_extractor_sdk::testing;
 use projections_extractor_tetragon::{
-    Helm, Kustomize, Options, Pipeline, Sources, agent_stage, crds, defaults, extract, kernels_stage, matching, options, policies, sources,
-    sources_stage, workloads_stage,
+    Helm, Kustomize, Model, Options, Pipeline, Sources, agent, agent_stage, crds, defaults, extract, kernels, kernels_stage, matching,
+    options, policies, sources, sources_stage, workload_kinds, workloads, workloads_stage,
 };
 use serde_json::json;
+use std::fs;
+use std::path::Path;
+
+fn copy(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        match entry.file_type().unwrap().is_dir() {
+            true => copy(&entry.path(), &to.join(entry.file_name())),
+            false => {
+                fs::copy(entry.path(), to.join(entry.file_name())).unwrap();
+            }
+        }
+    }
+}
 
 fn selected(helm: Option<Helm>, kustomize: Option<Kustomize>, paths: Option<&[&str]>) -> Sources {
     Sources::Selected {
@@ -62,7 +77,10 @@ fn each_stage_rejects_what_its_inputs_reject() {
             json!({"kernelProfilesPath": ""}),
         ),
         (
-            defaults(&Options::default()).replace("tetragon-policies/workloads", workloads_stage(list(&["a/*.yaml", ""]), None)),
+            defaults(&Options::default()).replace(
+                "tetragon-policies/workloads",
+                workloads_stage(list(&["a/*.yaml", ""]), None, workload_kinds()),
+            ),
             json!({"workloadPaths": ["a/*.yaml", ""]}),
         ),
     ];
@@ -99,4 +117,76 @@ fn a_single_crd_file_is_checked_as_a_list_of_one_is() {
         let list = options(&json!({"inputs": {"crdPath": [path]}})).unwrap_err();
         assert_eq!(format!("{single:#}"), format!("{list:#}"), "{path:?}");
     }
+}
+
+#[test]
+fn the_workloads_stage_reads_the_workload_kinds_it_was_made_with() {
+    use projections_extractor_sdk::repository_files;
+    use projections_extractor_tetragon::{STAGE_WORKLOADS, WorkloadKind};
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tetragon-policies/tests/fixtures/deployment");
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().canonicalize().unwrap();
+    copy(&fixture.join("after"), &root);
+    let ledger = "apiVersion: platform.example.com/v1\nkind: Microservice\nmetadata:\n  name: ledger\n  namespace: payments\nspec:\n  pod:\n    spec:\n      containers:\n        - name: ledger\n          image: ledger:1\n";
+    fs::write(root.join("deploy/apps/ledger.yaml"), ledger).unwrap();
+    let inputs: serde_json::Value = serde_json::from_str(&fs::read_to_string(fixture.join("inputs.json")).unwrap()).unwrap();
+    let given = options(&json!({"inputs": inputs})).unwrap();
+    let kinds = || {
+        let mut kinds = workload_kinds();
+        kinds.push(WorkloadKind::new("Microservice", &["spec", "pod"]));
+        kinds
+    };
+    let ledgers = |pipeline: Pipeline| -> usize {
+        let definition = json!({"id": "runtime-policies", "extractor": "tetragon-policies", "inputs": {}});
+        let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
+        let extraction = testing::extract(&cx, |cx| extract(cx, |_| pipeline)).unwrap();
+        let entities = extraction["entities"].as_array().unwrap().iter();
+        entities
+            .filter(|entity| entity["kind"] == "workload" && entity["label"] == "ledger")
+            .count()
+    };
+    assert_eq!(ledgers(defaults(&given)), 0);
+    let made = workloads_stage(given.workload_paths.clone(), given.namespace.clone(), kinds());
+    assert_eq!(ledgers(defaults(&given).replace(STAGE_WORKLOADS, made)), 1);
+}
+
+/// What the input `inputs` (beside the deployment fixture's) fails with.
+fn input_error(inputs: serde_json::Value) -> String {
+    format!("{:#}", options(&json!({"inputs": inputs})).unwrap_err())
+}
+
+#[test]
+fn agent_and_kernels_reject_the_paths_the_inputs_reject_before_they_read_anything() {
+    // An empty revision: reading a file would fail otherwise.
+    let root = tempfile::tempdir().unwrap();
+    for path in ["", " ", "a\0b"] {
+        let error = agent(&mut Model::default(), root.path(), path).unwrap_err();
+        assert_eq!(format!("{error:#}"), input_error(json!({"agentValuesPath": path})), "{path:?}");
+        let error = kernels(&mut Model::default(), root.path(), path).unwrap_err();
+        assert_eq!(format!("{error:#}"), input_error(json!({"kernelProfilesPath": path})), "{path:?}");
+    }
+}
+
+#[test]
+fn workloads_rejects_the_globs_and_namespace_the_inputs_reject_before_it_reads_anything() {
+    let root = tempfile::tempdir().unwrap();
+    let files = vec!["deploy/apps/orders.yaml".to_owned()];
+    let run = |patterns: serde_json::Value, namespace: Option<&str>| {
+        let error = workloads(&mut Model::default(), root.path(), &files, &patterns, namespace, &workload_kinds()).unwrap_err();
+        format!("{error:#}")
+    };
+    for patterns in [json!(3), json!(["deploy/apps/*.yaml", ""]), json!([" "]), json!(["a\0b"])] {
+        assert_eq!(
+            run(patterns.clone(), None),
+            input_error(json!({"workloadPaths": patterns})),
+            "{patterns}"
+        );
+    }
+    for namespace in ["", " ", "a\0b"] {
+        let expected = input_error(json!({"namespace": namespace, "workloadPaths": ["deploy/apps/*.yaml"]}));
+        assert_eq!(run(json!(["deploy/apps/*.yaml"]), Some(namespace)), expected, "{namespace:?}");
+    }
+    // The namespace is checked first, as the inputs are read.
+    let expected = input_error(json!({"namespace": "", "workloadPaths": [""]}));
+    assert_eq!(run(json!([""]), Some("")), expected);
 }

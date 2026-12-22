@@ -12,6 +12,7 @@ import {
 } from '@githubnext/projections-renderer-kit'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import type {DiDiffUnit} from './diff-model.js'
+import {splitBetween} from './scope-split.js'
 import type {LinkRoute} from './card.js'
 import type {ModuleFrame} from './module-frames.js'
 import type {DiLinkFrame} from './transition.js'
@@ -176,8 +177,10 @@ export function morphPicture(given: DiPicture, to: DiPicture, mix: number, ends:
     if (!old) arriving.set(unit.id, comes)
     if (!old) return arrivingIn(unit, to.frames, frames)
     stays(unit.id)
+    const split = splitBetween(old, unit, mix)
     return {
       ...unit,
+      ...(split ? {scopeSplit: split} : {}),
       x: mixed(old.x, unit.x, mix),
       y: mixed(old.y, unit.y, mix),
       width: mixed(old.width, unit.width, mix),

@@ -4,7 +4,7 @@
 
 use projections_extractor_laravel_schema::collect;
 use projections_extractor_sdk::testing::{self, golden};
-use projections_extractor_sdk::{normalize_extraction, repository_files};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, normalize_extraction, repository_files};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -398,8 +398,15 @@ fn a_dump_input_needs_its_application_and_paths_alone_anchor_one() {
     ]);
     let definition = json!({"id": "schema", "extractor": "laravel-schema", "inputs": {"dump": "api/database/schema/mysql-schema.sql"}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    let error = testing::extract(&cx, collect).unwrap_err().to_string();
-    assert!(error.contains("select it with inputs.application"), "{error}");
+    let failed = Failed::summarized(&testing::extract(&cx, collect).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "inputs.dump names one application's schema dump, but the repository has several: select it with inputs.application"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("The repository's Laravel applications are admin, api"))
+    );
 
     // An application whose migrations are all in `inputs.paths`, with no database/migrations or dump.
     let root = repository(&[("modules/notes/migrations/2024_01_01_000000_create_notes_table.php", &notes)]);

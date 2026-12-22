@@ -721,7 +721,14 @@ fn missing_dotnet_reports_the_runtime_requirement() {
     fs::create_dir_all(&helper).unwrap();
     fs::write(helper.join(HELPER), "").unwrap();
     let fake = Fake::new(Some(fixture.0.join("collectors")), true);
-    let error = format!("{:#}", fixture.collect(&fake).unwrap_err());
+    let error = fixture.collect(&fake).unwrap_err();
+    // The requirement is the shared summary; what couldn't be run is its first error, in the run's log.
+    let failed = projections_extractor_sdk::Failed::summarized(&error, projections_extractor_sdk::Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "The repository's .NET SDK (8.0 or newer) can't be run: install it where extraction runs, or set inputs.dotnet to its executable"
+    );
+    let error = format!("{error:#}");
     assert!(
         error.contains(".NET extraction requires the repository's .NET SDK (8.0 or newer)"),
         "{error}"
@@ -1087,9 +1094,12 @@ fn a_programs_error_is_its_failure_and_what_it_said_before_is_logged() {
     let definition = json!({"id":"api","extractor":"dotnet-public-api", "inputs":{"project":"App.csproj","dotnet":FAKE_DOTNET}});
     let cx = fake.context(&fixture.0.join("repository"), definition);
     let error = program(&cx, &CONTRACT, "Projections.Program.dll").unwrap_err();
+    // Its own words are its first error, which stays in the run's log; the shared summary is the bridge's.
+    let failed = projections_extractor_sdk::Failed::summarized(&error, projections_extractor_sdk::Summaries::Sdk);
+    assert_eq!(failed.summary, "The dotnet-public-api program failed: the run's log says why");
     assert_eq!(
-        format!("{error:#}"),
-        "dotnet-di requires inputs.factoryType and inputs.factoryMethod together"
+        failed.first.map(|first| first.message).as_deref(),
+        Some("dotnet-di requires inputs.factoryType and inputs.factoryMethod together")
     );
     assert_eq!(cx.diagnostics(), "restoring\n");
 }
@@ -1102,7 +1112,10 @@ fn a_program_that_quotes_its_helpers_missing_runtime_fails_with_its_own_error() 
         "You must install or update .NET to run this application.\nFramework: 'Microsoft.NETCore.App', version '8.0.0'\nerror: The .NET helper failed to start\n".into(),
     );
     let error = format!("{:#}", fixture.program(&fake).unwrap_err());
-    assert_eq!(error, "The .NET helper failed to start");
+    assert_eq!(
+        error,
+        "The dotnet-public-api program failed: the run's log says why. First: The .NET helper failed to start"
+    );
 }
 
 #[test]
@@ -1191,4 +1204,18 @@ fn a_distribution_without_the_programs_fails_explicitly() {
     assert!(error.contains("built without the prebuilt .NET built-ins' programs"), "{error}");
     assert!(error.contains("Projections.Program.dll is missing"), "{error}");
     assert!(fake.runs().is_empty());
+}
+
+#[test]
+fn a_dotnet_given_by_hand_is_rejected_as_the_input_is() {
+    let root = std::env::temp_dir();
+    let cx = testing::trusted(&root, json!({"id": "x", "extractor": "nuget-dependencies", "inputs": {}}));
+    for given in ["", " "] {
+        let input = testing::trusted(
+            &root,
+            json!({"id": "x", "extractor": "nuget-dependencies", "inputs": {"dotnet": given}}),
+        );
+        let expected = format!("{:#}", Dotnet::executable(&input).unwrap_err());
+        assert_eq!(format!("{:#}", Dotnet::resolve(&cx, given).unwrap_err()), expected, "{given:?}");
+    }
 }

@@ -325,9 +325,15 @@ test('a removed trigger’s filters are removed with it, and an added one’s ar
       .map(match => match[1])
       .filter(run => !/^(?:Removed|Added): $/u.test(run))
       .join('')
-  assert.deepEqual(marked('del').map(text), ['−push', 'paths', 'crates/**', 'Cargo.toml', 'tags', 'v*'])
-  assert.deepEqual(marked('ins').map(text), ['+release', 'types', 'published'])
-  // Only the events carry a sign: their filters are drawn as their content, not as changes of their own.
+      // Less the word joiner that keeps a sign on its value's line, which draws nothing.
+      .replaceAll('\u2060', '')
+  assert.deepEqual(marked('del').map(text), ['push', 'paths', 'crates/**', 'Cargo.toml', 'tags', 'v*'])
+  assert.deepEqual(marked('ins').map(text), ['release', 'types', 'published'])
+  // Only the events carry a sign, their change's icon: their filters are drawn as their content, not as changes of their own.
+  assert.deepEqual(
+    [...markup.matchAll(/class="pk-icon pk-value-sign" data-icon="(\w+)"/gu)].map(([, icon]) => icon),
+    ['removed', 'added'],
+  )
   assert.equal(markup.match(/pk-value-sign/gu)?.length, 2)
 })
 
@@ -758,6 +764,86 @@ test('a scope switch moves each card and arrow both layouts draw, and fades in w
   const start = half.layout.routes.get('trigger>build')[0]
   assert.ok(start.y > 100 && start.y < 300, 'an arrow both draw moves with its cards')
   assert.equal(morphLayout(from, to, 1).arriving.get('test'), 1)
+})
+
+test('a scope switch fades out what only the old layout draws, and grows or shrinks each card and its note with the move', async () => {
+  const {morphLayout, restingLayout} = await import('../node_modules/.cache/test/scope-morph.js')
+  const layout = (points, routes) => ({
+    points: new Map(Object.entries(points)),
+    routes: new Map(Object.entries(routes)),
+    sizes: new Map(),
+    groups: new Map(),
+    blocks: new Map(),
+    wraps: new Map(),
+    width: 1000,
+    height: 600,
+  })
+  const line = [
+    {x: 160, y: 100},
+    {x: 340, y: 100},
+  ]
+  const drawing = (nodes, links) => ({nodes: nodes.map(id => ({id})), links})
+  const from = restingLayout(
+    layout({build: {x: 400, y: 100}, docs: {x: 700, y: 100}}, {'build>docs': line}),
+    new Map([
+      ['build', {width: 200, height: 90}],
+      ['docs', {width: 200, height: 60}],
+    ]),
+    new Map([['build', 1]]),
+    drawing(['build', 'docs'], [{key: 'build>docs', from: 'build', to: 'docs'}]),
+  )
+  const to = restingLayout(
+    layout({build: {x: 400, y: 300}}, {}),
+    new Map([['build', {width: 200, height: 78}]]),
+    new Map(),
+    drawing(['build'], []),
+  )
+  const early = morphLayout(from, to, 0.25)
+  assert.deepEqual(early.layout.points.get('docs'), {x: 700, y: 100}, 'a card only the old layout draws stays where it was')
+  assert.ok(early.arriving.get('docs') > 0 && early.arriving.get('docs') < 1, 'fading out')
+  assert.ok(early.layout.routes.has('build>docs') && early.arriving.get('build>docs') < 1, 'and so does its arrow')
+  assert.deepEqual(
+    early.drawing.nodes.map(node => node.id),
+    ['build', 'docs'],
+    'drawn with its row while it fades',
+  )
+  assert.equal(early.sizes.get('build').height, 87, 'a card shrinks with the move')
+  assert.equal(early.needs.get('build').presence, 0.75, 'and its note shrinks away')
+  const late = morphLayout(from, to, 0.75)
+  assert.ok(!late.layout.points.has('docs') && !late.drawing.nodes.some(node => node.id === 'docs'), 'gone by the middle')
+  assert.equal(late.needs.get('build').presence, 0.25)
+})
+
+test('an arrow arriving on a card that grows with the move stays on its face as drawn', async () => {
+  const {morphLayout, restingLayout} = await import('../node_modules/.cache/test/scope-morph.js')
+  const layout = (points, routes, sizes) => ({
+    points: new Map(Object.entries(points)),
+    routes: new Map(Object.entries(routes)),
+    sizes: new Map(Object.entries(sizes)),
+    groups: new Map(),
+    blocks: new Map(),
+    wraps: new Map(),
+    width: 1000,
+    height: 600,
+  })
+  const from = restingLayout(layout({a: {x: 100, y: 100}}, {}, {a: {width: 200, height: 60}}), new Map([['a', {width: 200, height: 60}]]))
+  const grown = {a: {width: 200, height: 100}, b: {width: 200, height: 60}}
+  const to = restingLayout(
+    layout(
+      {a: {x: 100, y: 100}, b: {x: 100, y: 400}},
+      {
+        'a>b': [
+          {x: 100, y: 150},
+          {x: 100, y: 370},
+        ],
+      },
+      grown,
+    ),
+    new Map(Object.entries(grown)),
+  )
+  const frame = morphLayout(from, to, 0.75, new Map([['a>b', {from: 'a', to: 'b'}]]))
+  assert.equal(frame.sizes.get('a').height, 90)
+  assert.deepEqual(frame.layout.routes.get('a>b')[0], {x: 100, y: 145}, "on the card's bottom as drawn, 45 below its centre")
 })
 
 test('an arrow whose card resizes between the layouts is drawn again, carried with its cards, not morphed off them', async () => {

@@ -36,6 +36,7 @@ mod capabilities;
 mod diagnostics;
 mod document;
 mod entity;
+mod failure;
 mod fields;
 mod groups;
 mod hash;
@@ -141,7 +142,9 @@ impl<'c> Workflows<'c> {
         self.classes = classes.clone();
         self.workflows.clear();
         for path in &self.files {
-            let content = cx.read_source(path)?;
+            let content = cx
+                .read_source(path)
+                .map_err(|error| failure::failing("A workflow file can't be read: check that it's a text file", Some(path), error))?;
             self.workflows.extend(Workflow::read(path, &content, classes, &read));
         }
         Ok(())
@@ -258,7 +261,7 @@ pub fn workflow_files(cx: &Context, paths: Option<&[String]>, exclude: &[String]
         }
         None => DEFAULT_PATHS.iter().map(|pattern| (*pattern).to_owned()).collect(),
     };
-    let exclude = globs(Some(&json!(exclude)), "inputs.exclude")?;
+    let exclude = globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| options::invalid_exclude(&error))?;
     let candidates: Vec<String> = cx
         .files()?
         .iter()
@@ -269,7 +272,7 @@ pub fn workflow_files(cx: &Context, paths: Option<&[String]>, exclude: &[String]
     for pattern in &patterns {
         cx.subject_matches(pattern, &candidates)?;
     }
-    let paths = globs(Some(&json!(patterns)), "inputs.paths")?;
+    let paths = globs(Some(&json!(patterns)), "inputs.paths").map_err(|error| options::invalid_paths(&error))?;
     Ok(candidates
         .into_iter()
         .filter(|file| paths.iter().any(|glob| glob.is_match(file)))
@@ -291,5 +294,5 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

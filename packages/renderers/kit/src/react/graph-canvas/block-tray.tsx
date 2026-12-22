@@ -1,7 +1,9 @@
 // A sibling block's tray: an inset well its cards sit in, which its shared relationships enter and leave, captioned
-// with how many cards it holds and, while their changes are emphasized, how many of them each change touches.
+// with how many cards it holds and, while their changes are emphasized, how many of them each change touches: each
+// count after its change's icon, never a text glyph (decision 0044).
+import {useLayoutEffect, useRef, useState} from 'react'
 import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
-import {classifyChange, statusGlyphs, statusLabels, type ChangeClassification} from '../../emphasis.js'
+import {classifyChange, statusIcons, statusLabels, type ChangeClassification} from '../../emphasis.js'
 import type {TransitionBlock, TransitionNode} from '../../graph-transition.js'
 import {blockPadding} from '../../layout/blocks.js'
 import {displayed} from './cards.js'
@@ -9,10 +11,12 @@ import type {Drawing} from './drawing.js'
 import {surfaceMark} from '../../surfaces.js'
 import {countedAttribute, countOfAttribute, kindCountText} from '../../counts.js'
 import {useKindNoun} from '../kind-nouns.js'
-import {captionBaseline} from '../../constants/react.js'
+import {captionBaseline, trayCountSpacing} from '../../constants/react.js'
 import {isDrawn} from '../../policy/emphasis.js'
+import {SvgIcon} from '../icons.js'
+import {statusIconTop, svgIcon} from '../../svg-status.js'
 
-const changeOrder: readonly ChangeClassification[] = ['added', 'removed', 'modified', 'renamed']
+const changeOrder: readonly Exclude<ChangeClassification, 'unchanged'>[] = ['added', 'removed', 'modified', 'renamed']
 
 /** Cards of several kinds, as a tray counts them. */
 const entities: SummaryNoun = {singular: 'entity', plural: 'entities'}
@@ -38,7 +42,7 @@ export function BlockTray({block, nodes, drawing}: {block: TransitionBlock; node
   const members = block.members.map(id => nodes.get(id)).filter(node => node !== undefined)
   if (!members.length) return null
   // The changes its cards show now, each counted once.
-  const counts = new Map<ChangeClassification, number>()
+  const counts = new Map<Exclude<ChangeClassification, 'unchanged'>, number>()
   for (const node of members) {
     const change = classifyChange(node)
     if (change === 'unchanged' || !isDrawn(props.emphasis(node))) continue
@@ -65,14 +69,66 @@ export function BlockTray({block, nodes, drawing}: {block: TransitionBlock; node
       aria-label={description.length ? `${words}, ${description.join(', ')}` : words}
     >
       <rect className="graph-block-tray" x={left} y={top} width={block.width} height={block.height} />
-      <text className="graph-block-caption" x={left + blockPadding.side} y={top + captionBaseline} aria-hidden="true">
+      <TrayCaption words={words} changes={changes} x={left + blockPadding.side} baseline={top + captionBaseline} />
+    </g>
+  )
+}
+
+/** One change a tray's caption counts: the change, and how many of its cards it touches, as the locale writes it. */
+interface TrayChange {
+  change: Exclude<ChangeClassification, 'unchanged'>
+  count: string
+}
+
+/**
+ * A tray's caption: its words, then each change's count, set after the words or the count before it far enough to draw
+ * its change's icon in front of it (`trayCountSpacing`): the icon's ink 2 units from its count and 8 from what comes
+ * before, as a summary bar's are. The icons are drawn where the caption as laid out puts each count
+ * (`getStartPositionOfChar`).
+ */
+function TrayCaption({words, changes, x, baseline}: {words: string; changes: readonly TrayChange[]; x: number; baseline: number}) {
+  const caption = useRef<SVGTextElement | null>(null)
+  const [iconsAt, setIconsAt] = useState<readonly number[]>([])
+  // The room a count keeps before it for its icon, and how far it is set after what comes before it.
+  const room = trayCountSpacing.inkEnd + trayCountSpacing.markGap
+  const before = trayCountSpacing.pairGap - trayCountSpacing.inkStart + room
+  // Read after every layout, and kept when it reads the same: the caption's font is known only once it is drawn.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- no dependencies: it reads the caption this render committed
+  useLayoutEffect(() => {
+    const element = caption.current
+    if (!element) return
+    const at: number[] = []
+    let index = words.length
+    try {
+      for (const {count} of changes) {
+        at.push(element.getStartPositionOfChar(index).x - room)
+        index += count.length
+      }
+    } catch {
+      // Not laid out (an undrawn frame has no glyph positions): no icons until it is.
+      return
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the caption as laid out is the input, read before paint
+    setIconsAt(current => (current.join(' ') === at.join(' ') ? current : at))
+  })
+  return (
+    <>
+      <text ref={caption} className="graph-block-caption" x={x} y={baseline} aria-hidden="true">
         {words}
         {changes.map(({change, count}) => (
-          <tspan key={change} className={`graph-block-change ${change}`}>
-            {` ${statusGlyphs[change]}${count}`}
+          <tspan key={change} className={`graph-block-change ${change}`} dx={before}>
+            {count}
           </tspan>
         ))}
       </text>
-    </g>
+      {changes.map(({change}, index) => {
+        const at = iconsAt[index]
+        return at === undefined ? null : (
+          <g key={change} className="graph-block-change-icon" data-change-hue={change}>
+            <SvgIcon name={statusIcons[change]} variant="bare" x={at} y={statusIconTop(baseline)} size={svgIcon} />
+          </g>
+        )
+      })}
+    </>
   )
 }

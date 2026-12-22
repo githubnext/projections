@@ -1,1 +1,1 @@
-Workflow jobs form a needs cycle: build → test → lint → build
+The workflow's jobs need each other in a cycle: fix their needs. First: .github/workflows/ci.yml: Workflow jobs form a needs cycle: build → test → lint → build

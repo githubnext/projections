@@ -2,7 +2,7 @@
 //! the same definition is reused, verified, instead of extracted again.
 //!
 //! Artifacts come from directories the user names (`--artifact DIR`) and,
-//! when downloading is enabled (`--ci`), from the repository's own completed
+//! when downloading is enabled (`--remote`), from the repository's own completed
 //! GitHub Actions runs for the commit, whatever their conclusion (for GitHub's
 //! merge commit of a pull request, its pull request's runs), fetched with `gh`
 //! into the per-user cache
@@ -26,7 +26,7 @@
 mod comparators;
 mod constants;
 mod contract;
-mod github;
+pub(crate) mod github;
 mod index;
 mod renderers;
 
@@ -72,7 +72,20 @@ pub(crate) struct Origin {
     run: u64,
     workflow: Option<String>,
     authentication: Option<&'static str>,
+    /// When it was downloaded with `gh`, and whether this run downloaded it: none for an imported directory.
+    fetched: Option<Fetched>,
 }
+
+/// When a CI artifact was downloaded ([`DOWNLOADED_AT`]), and whether this run downloaded it or found it downloaded
+/// before: what `provenance.execution.fetched` records, so hosts can say "downloaded just now" or "downloaded 18 Dec".
+#[derive(Clone)]
+pub(crate) struct Fetched {
+    at: String,
+    now: bool,
+}
+
+/// The field of a download's record that says when it was downloaded.
+const DOWNLOADED_AT: &str = "downloadedAt";
 
 /// What CI's artifacts hold for one projection at one commit.
 pub enum Lookup {
@@ -163,14 +176,35 @@ impl Artifacts {
             && self.download
             && self.attempted.lock().expect("attempts").insert(commit.to_owned())
         {
-            let downloaded =
-                github::GitHub::new(runner, &self.workflows).and_then(|github| match github.download(commit, &downloads(runner)?)? {
-                    github::Download::Found(directory) => load(&directory, recorded(&directory, &self.workflows, Some(github.origin()))),
+            let downloaded = match origin(runner) {
+                // Without a GitHub origin there is no CI to look in, which is no failure: `--remote` also covers what
+                // isn't CI's, such as a commit's installs, so the commit is extracted here, saying why.
+                Err(error) => {
+                    let reason = format!("{error:#}").replacen("This checkout", "this checkout", 1);
+                    self.absent.lock().expect("absent").insert(commit.to_owned(), reason);
+                    Ok(Index::default())
+                }
+                Ok(_) => github::GitHub::new(
+                    runner,
+                    &self.workflows,
+                    &format!("looking up CI's extraction of {}", crate::runtime::short(commit)),
+                )
+                .and_then(|github| match github.download(commit, &downloads(runner)?)? {
+                    github::Download::Found(directory, now) => load(
+                        &directory,
+                        recorded(&directory, &self.workflows, Some(github.origin())).map(|mut origin| {
+                            if let Some(fetched) = &mut origin.fetched {
+                                fetched.now = now;
+                            }
+                            origin
+                        }),
+                    ),
                     github::Download::Absent(reason) => {
                         self.absent.lock().expect("absent").insert(commit.to_owned(), reason);
                         Ok(Index::default())
                     }
-                });
+                }),
+            };
             match downloaded {
                 Ok(loaded) => index.as_mut().expect("index").extend(loaded),
                 // Downloading only tried to authenticate a usable import.
@@ -250,6 +284,9 @@ impl Artifacts {
             "official": origin.authentication.is_some(),
             "ci": ci,
         });
+        if let Some(fetched) = &origin.fetched {
+            execution["fetched"] = json!({"at": fetched.at, "now": fetched.now});
+        }
         for field in [
             "tree",
             "strategy",
@@ -281,14 +318,15 @@ impl Artifacts {
         if self.download {
             "no artifact of the Projections workflow holds it".to_owned()
         } else {
-            "no artifact passed with --artifact holds it, and without --ci none is downloaded".to_owned()
+            "no artifact passed with --artifact holds it, and without --remote none is downloaded".to_owned()
         }
     }
 
     /// The extractions of the named directories (authenticated by their
     /// attestations when downloading is enabled) and of earlier downloads.
     fn load_all(&self, runner: &Runner) -> Result<Index> {
-        let github = (self.download && !self.directories.is_empty()).then(|| github::GitHub::new(runner, &self.workflows));
+        let github = (self.download && !self.directories.is_empty())
+            .then(|| github::GitHub::new(runner, &self.workflows, "verifying the attestations of the --artifact directories"));
         let mut held = Index::default();
         for directory in &self.directories {
             let manifest_path = directory.join(&CONTRACT.manifest);
@@ -302,6 +340,7 @@ impl Artifacts {
                 run: manifest["run"]["id"].as_u64().unwrap_or(0).max(1),
                 workflow: None,
                 authentication: None,
+                fetched: None,
             };
             let origin = match &github {
                 Some(Ok(github)) => github.attested(&manifest_path, &manifest).unwrap_or_else(|error| {
@@ -365,6 +404,10 @@ fn recorded(directory: &Path, workflows: &[String], current: Option<(&str, &str)
         run: record["run"].as_u64().filter(|run| *run > 0)?,
         workflow: Some(workflow),
         authentication: Some("download"),
+        fetched: record[DOWNLOADED_AT].as_str().map(|at| Fetched {
+            at: at.to_owned(),
+            now: false,
+        }),
     })
 }
 

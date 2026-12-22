@@ -172,11 +172,15 @@ async function straightness(target: Page, selector: string): Promise<number> {
       const away = [0, 1, 2].reduce((sum, channel) => sum + Math.abs((data[at + channel] ?? 0) - (data[channel] ?? 0)), 0)
       return away > 120
     }
+    // A run may cross one pixel of a join: where the text's strike meets the one its last word (an inline block) draws
+    // itself, at a fractional device pixel, each paints part of that pixel's column, which can read lighter than ink. A
+    // strike on another row is a step of several pixels' rows, and still ends the run.
     let longest = 0
     for (let y = 0; y < image.height; y++) {
       let run = 0
       for (let x = 0; x < image.width; x++) {
-        run = ink(x, y) ? run + 1 : 0
+        const joined = !ink(x, y) && x > 0 && x + 1 < image.width && ink(x - 1, y) && ink(x + 1, y)
+        run = ink(x, y) || joined ? run + 1 : 0
         longest = Math.max(longest, run)
       }
     }

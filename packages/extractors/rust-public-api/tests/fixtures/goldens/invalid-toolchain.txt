@@ -1,1 +1,1 @@
-`inputs.toolchain` must name a rustup toolchain
+inputs.toolchain isn't a rustup toolchain: set it to an installed one's name, such as nightly-2026-09-17. First: `inputs.toolchain` must name a rustup toolchain

@@ -18,7 +18,7 @@
 
 use super::Origin;
 use crate::{
-    artifact,
+    artifact, network,
     runtime::{ProcessFailure, Runner},
 };
 use anyhow::{Context, Result, ensure};
@@ -33,10 +33,14 @@ use std::{
 /// The events the Projections Action runs on.
 const EVENTS: [&str; 2] = ["push", "pull_request"];
 
+/// How long one `gh` call may run.
+const GH_TIMEOUT_MS: u64 = 60_000;
+
 /// What looking for a commit's artifact found.
 pub enum Download {
-    /// The downloaded artifact's directory.
-    Found(PathBuf),
+    /// The downloaded artifact's directory, and whether this run downloaded it (rather than finding an earlier
+    /// download).
+    Found(PathBuf, bool),
     /// Why there is none: a run still queued or in progress, one that finished
     /// without publishing it, a run of a workflow file using the Action that
     /// wasn't counted as the Projections workflow ([`Unrecognized`]), or no
@@ -83,6 +87,8 @@ impl Stage {
 /// `gh` for this checkout's `origin` repository.
 pub struct GitHub<'a> {
     runner: &'a Runner,
+    /// The gate's permit for what it was made to do ([`GitHub::new`]).
+    permit: network::Permit,
     host: String,
     repository: String,
     program: String,
@@ -128,9 +134,12 @@ fn file_revisions(rejected: &[Rejected]) -> Vec<&Rejected> {
 impl<'a> GitHub<'a> {
     /// `gh` for the `origin` repository, accepting the workflow files
     /// `workflows` names (paths or file names), or, when it names none, those
-    /// that use the Projections Action on the default branch.
-    pub fn new(runner: &'a Runner, workflows: &'a [String]) -> Result<Self> {
+    /// that use the Projections Action on the default branch. It reaches
+    /// GitHub only when remote use is on, saying first what for: `purpose`
+    /// ("looking up CI's extraction of 3f2a1c0"), which the repository follows.
+    pub fn new(runner: &'a Runner, workflows: &'a [String], purpose: &str) -> Result<Self> {
         let (host, repository) = super::origin(runner)?;
+        let permit = network::allow(runner, network::Basis::Remote, format!("{purpose} in {host}/{repository} with gh"))?;
         let environment = runner.environment(&[
             "HOME".into(),
             "GH_TOKEN".into(),
@@ -141,12 +150,12 @@ impl<'a> GitHub<'a> {
             "APPDATA".into(),
             "LOCALAPPDATA".into(),
             "USERPROFILE".into(),
-            "PROJECTIONS_GH".into(),
+            network::GH_OVERRIDE.into(),
         ])?;
-        // `PROJECTIONS_GH` names another gh executable.
-        let program = environment.get("PROJECTIONS_GH").cloned().unwrap_or_else(|| "gh".into());
+        let program = network::gh_program(&environment);
         Ok(Self {
             runner,
+            permit,
             host,
             repository,
             program,
@@ -163,13 +172,20 @@ impl<'a> GitHub<'a> {
     }
 
     fn gh(&self, arguments: &[&str]) -> Result<String> {
-        let mut argv = vec![self.program.clone()];
-        argv.extend(arguments.iter().map(|argument| (*argument).to_owned()));
-        Ok(self
-            .runner
-            .run_argv(&argv, &self.root, None, 60_000, &self.environment)
-            .with_context(|| format!("gh {} failed", arguments.join(" ")))?
-            .stdout)
+        self.gh_permitted(&self.permit, arguments)
+    }
+
+    fn gh_permitted(&self, permit: &network::Permit, arguments: &[&str]) -> Result<String> {
+        network::gh(
+            self.runner,
+            permit,
+            &self.program,
+            arguments,
+            &self.root,
+            &self.environment,
+            GH_TIMEOUT_MS,
+        )
+        .with_context(|| format!("gh {} failed", arguments.join(" ")))
     }
 
     fn api(&self, path: &str) -> Result<Value> {
@@ -309,8 +325,8 @@ impl<'a> GitHub<'a> {
                     Stage::Completed(conclusion) => conclusion,
                 };
                 match self.download_run(id, &workflow, basis, base)? {
-                    Some(directory) if projected(&directory) == Some(commit.to_owned()) => {
-                        return Ok(Download::Found(directory));
+                    Some((directory, now)) if projected(&directory) == Some(commit.to_owned()) => {
+                        return Ok(Download::Found(directory, now));
                     }
                     // It projected another commit: an earlier merge commit of the same pull request, say.
                     Some(_) => {}
@@ -326,8 +342,9 @@ impl<'a> GitHub<'a> {
     }
 
     /// Downloads run `id`'s `projections` artifact into `base/<id>` (once),
-    /// recording the run beside it; `None` when the run has no such artifact.
-    fn download_run(&self, id: u64, workflow: &str, basis: Basis, base: &Path) -> Result<Option<PathBuf>> {
+    /// recording the run beside it, and when it was downloaded; `None` when the
+    /// run has no such artifact. Whether this call downloaded it comes too.
+    fn download_run(&self, id: u64, workflow: &str, basis: Basis, base: &Path) -> Result<Option<(PathBuf, bool)>> {
         let artifacts = self.api(&format!("repos/{}/actions/runs/{id}/artifacts?name=projections", self.repository))?;
         let available = artifacts["artifacts"]
             .as_array()
@@ -339,22 +356,31 @@ impl<'a> GitHub<'a> {
         }
         let target = base.join(id.to_string());
         crate::cache::private_directory(base)?;
-        if !target.join(&super::CONTRACT.manifest).is_file() {
+        let now = !target.join(&super::CONTRACT.manifest).is_file();
+        if now {
             let staging = tempfile::Builder::new().prefix(".staging-").tempdir_in(base)?;
             let directory = staging.path().to_string_lossy().into_owned();
             let repository = format!("{}/{}", self.host, self.repository);
             let run = id.to_string();
-            self.gh(&[
-                "run",
-                "download",
-                &run,
-                "--repo",
-                &repository,
-                "--name",
-                "projections",
-                "--dir",
-                &directory,
-            ])?;
+            let permit = network::allow(
+                self.runner,
+                network::Basis::Remote,
+                format!("downloading CI run {id}'s projections artifact from {repository} with gh"),
+            )?;
+            self.gh_permitted(
+                &permit,
+                &[
+                    "run",
+                    "download",
+                    &run,
+                    "--repo",
+                    &repository,
+                    "--name",
+                    "projections",
+                    "--dir",
+                    &directory,
+                ],
+            )?;
             let staged = staging.keep();
             if fs::rename(&staged, &target).is_err() {
                 let _ = fs::remove_dir_all(&staged);
@@ -368,10 +394,20 @@ impl<'a> GitHub<'a> {
         );
         // The record, not the artifact's own manifest, says whose run it is,
         // and on what basis its workflow was accepted.
-        let record = json!({"host": self.host, "repository": self.repository, "run": id,
+        // When it was downloaded: now, or as an earlier record of this download says.
+        let earlier = fs::read(super::record_path(&target))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+            .and_then(|record| record[super::DOWNLOADED_AT].as_str().map(str::to_owned));
+        // A download an earlier version made recorded no time, and none is made up for it.
+        let at = if now { Some(crate::runtime::utc_now()) } else { earlier };
+        let mut record = json!({"host": self.host, "repository": self.repository, "run": id,
             "workflow": workflow, "basis": basis.as_str()});
+        if let Some(at) = at {
+            record[super::DOWNLOADED_AT] = json!(at);
+        }
         fs::write(super::record_path(&target), serde_json::to_vec(&record)?)?;
-        Ok(Some(target))
+        Ok(Some((target, now)))
     }
 
     /// The run that published the imported artifact whose manifest is at
@@ -426,6 +462,7 @@ impl<'a> GitHub<'a> {
             run: id,
             workflow: Some(workflow),
             authentication: Some("attestation"),
+            fetched: None,
         })
     }
 }
@@ -504,7 +541,7 @@ impl Unrecognized {
                 format!("name it in `ciWorkflows` or with `--ci-workflow {name}`"),
             ),
         };
-        format!("run {id} of `{workflow}` ran for it, but {why}, so `--ci` doesn't count it as the Projections workflow: {remedy}")
+        format!("run {id} of `{workflow}` ran for it, but {why}, so `--remote` doesn't count it as the Projections workflow: {remedy}")
     }
 }
 

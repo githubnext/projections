@@ -367,8 +367,8 @@ Building a solid diff mode takes seven steps:
      `old → new` or `↳ new` under the old
      ([change arrows](renderer-kit-components.md#change-arrows)).
    - `ChangePills({items, label, onSelect?, selectedId?})` renders changed list
-     items as `+` / `−` / `~` chips (`Chip`), worded, beside plain unchanged
-     ones. Pills with an `entityId` are selectable parts.
+     items as chips (`Chip`) signed with their change's icon, worded, beside
+     plain unchanged ones. Pills with an `entityId` are selectable parts.
    - `fieldChanges(before, after, {fields})` and
      `fieldLines(row, {fields, exclude, object})` extract differing fields,
      those you don't usually list too (`formatValue` writes literals, never

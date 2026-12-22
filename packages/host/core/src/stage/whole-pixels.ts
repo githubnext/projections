@@ -20,8 +20,11 @@ export function drawnScale(element: HTMLElement): number {
 /**
  * Keeps an element the stage floats over its frames (the utility bar, a pane chip) on whole pixels: a stage that rests
  * at a fractional offset in its page (under a host's header), a centred bar, or a sticky one the page scrolls under,
- * would otherwise draw its edges between pixels. It nudges the element by the fraction (`translate`), measured again as
- * it, its parent or the page resizes, as the page scrolls, and as fonts finish loading. Under a page's transform that
+ * would otherwise draw its edges between pixels. It nudges the element by the fraction, measured again as it, its parent
+ * or the page resizes, as the page scrolls, and as fonts finish loading: one laid out in the flow (`position: static`,
+ * the summary bar's foot) by a relative offset, which the boxes inside it follow on whole pixels too, where a
+ * fractional transform would set every one of them half a pixel off (an icon's straight stroke over two pixels at half
+ * ink); one placed already (absolute, sticky), whose `left` and `top` are its place, by `translate`. Under a page's transform that
  * scales the stage, a CSS pixel isn't a screen pixel and the element's box as drawn isn't its box as laid out, so there
  * are no whole pixels to keep it on: it is left as laid out.
  */
@@ -29,8 +32,19 @@ export function useWholePixels(ref: RefObject<HTMLElement | null>, {width: round
   useLayoutEffect(() => {
     const element = ref.current
     if (!element) return undefined
+    const inFlow = getComputedStyle(element).position === 'static'
+    // Relative throughout, so a nudge never changes what its placed descendants are placed in.
+    if (inFlow) element.style.position = 'relative'
+    const nudge = (x: string, y: string) => {
+      if (!inFlow) {
+        element.style.translate = x || y ? `${x} ${y}` : ''
+        return
+      }
+      element.style.left = x
+      element.style.top = y
+    }
     const align = () => {
-      element.style.translate = ''
+      nudge('', '')
       if (Math.abs(drawnScale(element) - 1) > 1e-6) {
         if (round) element.style.width = ''
         return
@@ -45,7 +59,7 @@ export function useWholePixels(ref: RefObject<HTMLElement | null>, {width: round
       const {left, top} = element.getBoundingClientRect()
       const x = Math.round(left) - left,
         y = Math.round(top) - top
-      if (Math.abs(x) > 0.01 || Math.abs(y) > 0.01) element.style.translate = `${x}px ${y}px`
+      if (Math.abs(x) > 0.01 || Math.abs(y) > 0.01) nudge(`${x}px`, `${y}px`)
     }
     align()
     // Observers report after layout and before paint, and the page's scroll once a frame, so aligning straight away
@@ -64,6 +78,10 @@ export function useWholePixels(ref: RefObject<HTMLElement | null>, {width: round
     fonts?.addEventListener('loadingdone', align)
     void fonts?.ready.then(align)
     return () => {
+      if (inFlow) {
+        nudge('', '')
+        element.style.position = ''
+      }
       observer.disconnect()
       text.disconnect()
       view?.removeEventListener('scroll', align, {capture: true})

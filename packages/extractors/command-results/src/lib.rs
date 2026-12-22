@@ -25,14 +25,15 @@
 //! }
 //! ```
 
+mod failure;
 mod options;
 mod pipeline;
 
 pub use options::{Options, options, read_commands};
 pub use pipeline::{Pipeline, ResultsFamily, STAGE_COMMANDS, STAGE_ENTITIES, STAGE_RUN, Stage, commands, defaults, entities, run_stage};
 
-use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{Context, LabelFormat, extraction, label_format, object};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, LabelFormat, extraction, fail, label_format};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
@@ -110,7 +111,7 @@ pub struct Command {
 impl Command {
     /// The ID of `value`, the command at `index`: [`Command::read`]'s first check.
     pub fn read_id(value: &Value, index: usize) -> Result<&str> {
-        object(value, &format!("inputs.commands[{index}]"))?;
+        options::command_object(value, index)?;
         options::command_id(&value["id"], index)
     }
 
@@ -118,15 +119,12 @@ impl Command {
     /// that isn't valid is the error.
     pub fn read(value: &Value, index: usize) -> Result<Self> {
         let id = Command::read_id(value, index)?.to_owned();
-        let label = options::command_label(&value["label"])?.to_owned();
+        let label = options::command_label(&value["label"], index)?.to_owned();
         let presentation = match value.get("presentation") {
             None => Presentation::default(),
-            Some(name) => {
-                let name = name.as_str().context("command.presentation must be prose or formatted")?;
-                Presentation::parse(name).with_context(|| format!("inputs.commands[{index}].presentation must be prose or formatted"))?
-            }
+            Some(name) => options::command_presentation(name, index)?,
         };
-        let argv = options::command_argv(&value["command"])?;
+        let argv = options::command_argv(&value["command"], index)?;
         Ok(Command {
             id,
             label,
@@ -151,11 +149,18 @@ pub fn is_control(c: char) -> bool {
 
 /// Fails unless `output`, what the command `id` printed, is at most [`MAX_OUTPUT_BYTES`] of text ([`is_control`]).
 pub fn check_output(id: &str, output: &str) -> Result<()> {
-    ensure!(output.len() <= MAX_OUTPUT_BYTES, "Output for \"{id}\" exceeds 256 KiB");
-    ensure!(
-        !output.chars().any(is_control),
-        "Output for \"{id}\" contains non-text control characters"
-    );
+    if output.len() > MAX_OUTPUT_BYTES {
+        return Err(fail(
+            "A command printed more than 256 KiB: have it print less, or split its output between commands",
+            Some(Diagnostic::new(format!("Output for \"{id}\" exceeds 256 KiB"))),
+        ));
+    }
+    if output.chars().any(is_control) {
+        return Err(fail(
+            "A command printed control characters, which an extraction can't hold: have it print plain text, without terminal formatting",
+            Some(Diagnostic::new(format!("Output for \"{id}\" contains non-text control characters"))),
+        ));
+    }
     Ok(())
 }
 
@@ -167,7 +172,13 @@ pub fn run(cx: &Context, command: &Command) -> Result<String> {
         .argv
         .split_first()
         .map_or(("", &[][..]), |(program, args)| (program.as_str(), args));
-    let output = cx.tool(program).args(args.iter().cloned()).envs(ENVIRONMENT).run()?.stdout;
+    let output = cx
+        .tool(program)
+        .args(args.iter().cloned())
+        .envs(ENVIRONMENT)
+        .purpose("Running a command in inputs.commands")
+        .run()?
+        .stdout;
     check_output(&command.id, &output)?;
     Ok(output)
 }
@@ -280,5 +291,5 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
 /// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
 pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
 }

@@ -119,8 +119,8 @@ its change's hue (`ValueMark`, `ValueList`, `Fact`, `ValueChange`, `Chip`). A
 green card means added everywhere. The modes differ in what they mark and how a
 value reads:
 
-- **Diff**: every change. A changed value reads `old → new`, with signs (`+`,
-  `−`, `~`) and the old value struck through.
+- **Diff**: every change. A changed value reads `old → new`, with signs (the
+  change's icon, never a text `+`, `−` or `~`) and the old value struck through.
 - **Side by side** and **swipe**: each pane marks only its side's changes.
   Before marks removed and modified items, After added and modified ones, and
   unchanged items are neutral in both, so a removed item is marked only in
@@ -144,13 +144,13 @@ its label's ink. No sign is drawn in a held pane, a chip's included, whatever
 
 ## Growing signs
 
-A chip's sign (`+`, `−`, `~`) is change emphasis too, so it can't be drawn at
-Before or After. `sign={true}` draws it whole, for the diff. On a timeline, pass
-`sign={props.sign(row)}` (`stepSigns`): the sign grows in place from nothing at
-Before while the change's step plays, and shrinks back to nothing by After, on
-the same progress clock as everything else and whatever the host's highlighting.
-At both endpoints the chip is drawn exactly as an unchanged one, with no sign
-and no room for one.
+A chip's sign (its change's icon) is change emphasis too, so it can't be drawn
+at Before or After. `sign={true}` draws it whole, for the diff. On a timeline,
+pass `sign={props.sign(row)}` (`stepSigns`): the sign grows in place from
+nothing at Before while the change's step plays, and shrinks back to nothing by
+After, on the same progress clock as everything else and whatever the host's
+highlighting. At both endpoints the chip is drawn exactly as an unchanged one,
+with no sign and no room for one.
 
 The chip changes width as its sign grows; nothing around it does. `Chips` keeps
 the layout of its widest state, measured once for each width and set of chips:

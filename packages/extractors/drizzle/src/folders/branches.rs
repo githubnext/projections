@@ -1,5 +1,6 @@
 use super::{Migration, history};
-use anyhow::{Context as _, Result, bail, ensure};
+use anyhow::{Context as _, Result, ensure};
+use projections_extractor_sdk::{Diagnostic, fail};
 use serde::Deserialize;
 use std::collections::{BTreeSet, HashMap};
 
@@ -58,11 +59,17 @@ fn check_writes(left: &[(&str, Footprint)], right: &[(&str, Footprint)]) -> Resu
                 if statement.same_change(other) {
                     continue;
                 }
-                bail!(
-                    "PostgreSQL migrations {path} and {other_path} conflict on {} {}. Run `drizzle-kit check` for details",
-                    statement.statement_target[0],
-                    statement.statement_target[1..].join(".")
-                );
+                return Err(fail(
+                    "Two unmerged PostgreSQL migrations conflict: merge them, as drizzle-kit check says",
+                    Some(
+                        Diagnostic::new(format!(
+                            "PostgreSQL migrations {path} and {other_path} conflict on {} {}. Run `drizzle-kit check` for details",
+                            statement.statement_target[0],
+                            statement.statement_target[1..].join(".")
+                        ))
+                        .at(*path, None),
+                    ),
+                ));
             }
         }
     }

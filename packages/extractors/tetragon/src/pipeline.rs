@@ -1,7 +1,7 @@
 //! Stages: the steps that turn a revision's manifests into the extraction. [`defaults`] is the `tetragon-policies`
 //! built-in; an extension is the defaults with stages of its own put before or after a named one, or one replaced.
 
-use crate::{Database, Options, Sources};
+use crate::{Database, Options, Sources, WorkloadKind, workload_kinds};
 use projections_extractor_sdk::pipeline;
 
 /// Finds the manifests to read: rendered ones, a chart or kustomization rendered with trust, or the YAML files that
@@ -58,15 +58,17 @@ pub fn kernels_stage(path: Option<String>) -> Stage {
     Stage::new(STAGE_KERNELS, move |database| database.add_kernels(path.as_deref()))
 }
 
-/// The workloads stage ([`STAGE_WORKLOADS`]): the workloads in the files `patterns` selects
-/// ([`Options::workload_paths`]), a namespaced one without a namespace in `namespace` ([`Options::namespace`]).
-pub fn workloads_stage(patterns: Option<Vec<String>>, namespace: Option<String>) -> Stage {
+/// The workloads stage ([`STAGE_WORKLOADS`]): the workloads of `kinds` ([`workload_kinds`], with a team's own) in the
+/// files `patterns` selects ([`Options::workload_paths`]), a namespaced one without a namespace in `namespace`
+/// ([`Options::namespace`]).
+pub fn workloads_stage(patterns: Option<Vec<String>>, namespace: Option<String>, kinds: Vec<WorkloadKind>) -> Stage {
     Stage::new(STAGE_WORKLOADS, move |database| {
-        database.add_workloads(patterns.as_deref(), namespace.as_deref())
+        database.add_workloads(patterns.as_deref(), namespace.as_deref(), &kinds)
     })
 }
 
-/// The `tetragon-policies` built-in: its stages, in order, each given its part of [`Options`].
+/// The `tetragon-policies` built-in: its stages, in order, each given its part of [`Options`], and the workloads stage
+/// Kubernetes' workload kinds.
 pub fn defaults(options: &Options) -> Pipeline {
     Pipeline::from(vec![
         sources_stage(options.sources.clone()),
@@ -74,6 +76,6 @@ pub fn defaults(options: &Options) -> Pipeline {
         policies(options.namespace.clone()),
         agent_stage(options.agent_values_path.clone()),
         kernels_stage(options.kernel_profiles_path.clone()),
-        workloads_stage(options.workload_paths.clone(), options.namespace.clone()),
+        workloads_stage(options.workload_paths.clone(), options.namespace.clone(), workload_kinds()),
     ])
 }

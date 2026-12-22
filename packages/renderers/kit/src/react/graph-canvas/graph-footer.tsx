@@ -82,23 +82,26 @@ export function GraphFooter(props: {
         </Interactive>
       )}
       {picked && (
-        <div className="shared-routes picked-routes">
-          <ul ref={choices} className="shared-routes-list" aria-label="Relationships drawn as one arrow">
-            {picked.map(member => (
-              <li key={member.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onPicked?.()
-                    onSelect(member.id)
-                  }}
-                >
-                  <span className="pk-label">{member.name}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+        // Its choices select one relationship of an arrow a person picked, which no still image has.
+        <Interactive>
+          <div className="shared-routes picked-routes">
+            <ul ref={choices} className="shared-routes-list" aria-label="Relationships drawn as one arrow">
+              {picked.map(member => (
+                <li key={member.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onPicked?.()
+                      onSelect(member.id)
+                    }}
+                  >
+                    <span className="pk-label">{member.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Interactive>
       )}
     </div>
   )

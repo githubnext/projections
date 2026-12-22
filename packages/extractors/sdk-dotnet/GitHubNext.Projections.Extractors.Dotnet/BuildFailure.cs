@@ -26,10 +26,26 @@ internal static class BuildFailure
     /// <summary>What separates a project's path from the global properties it was built with in MSBuild's suffix.</summary>
     private const string BuildContext = "::";
 
+    /// <summary>The summary of a build that failed without an error MSBuild located.</summary>
+    internal const string BuildFailed = "The project's build failed: make it build with this dotnet where extraction runs";
+
+    /// <summary>
+    /// The failure of the build of <paramref name="project" /> whose <paramref name="error" /> locates no error: the
+    /// requirement it says this machine doesn't meet (<see cref="Dotnet.Reported" />), else that the build failed, at the
+    /// project, with what <c>dotnet</c> said, abridged.
+    /// </summary>
+    private static Exception Unlocated(string project, Exception error)
+    {
+        var abridged = DotnetOutput.Abridged(error);
+        return Chains.Requirement(abridged) is not null
+            ? Dotnet.Reported(abridged)
+            : Extractor.Extractor.Fail(BuildFailed, new Diagnostic { Message = abridged.Message, Path = project });
+    }
+
     /// <summary>
     /// The failure report for the failed build in <paramref name="error" />'s chain of <paramref name="project" />
-    /// (relative to the project directory), when MSBuild reported an error line; <paramref name="error" />, abridged,
-    /// otherwise. What the build said goes to <paramref name="diagnostics" />, errors first.
+    /// (relative to the project directory), when MSBuild reported an error line; otherwise, the requirement it says this
+    /// machine doesn't meet, or that the build failed. What the build said goes to <paramref name="diagnostics" />, errors first.
     /// </summary>
     internal static Exception Build(Request request, string project, Exception error, TextWriter diagnostics)
     {
@@ -41,14 +57,14 @@ internal static class BuildFailure
 
         if (failure is null)
         {
-            return DotnetOutput.Abridged(error);
+            return Unlocated(project, error);
         }
 
         var said = $"{Text.Decoded(failure.Stdout)}\n{DotnetOutput.StderrOf(failure)}";
         var errors = Errors(said);
         if (errors.Count == 0)
         {
-            return DotnetOutput.Abridged(error);
+            return Unlocated(project, error);
         }
 
         var first = errors[0];

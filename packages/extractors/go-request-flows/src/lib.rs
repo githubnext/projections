@@ -8,7 +8,7 @@
 //! extractor that composes its own stages on top.
 
 use anyhow::Result;
-use projections_extractor_go_support::{module, package_sources, run_program};
+use projections_extractor_go_support::{invalid_module, module, package_sources, run_program};
 use projections_extractor_sdk::{Context, Descriptor, Trust, exported, extraction, path};
 use serde_json::{Value, json};
 
@@ -45,6 +45,11 @@ pub fn descriptor() -> Descriptor {
 
 pub fn requires_trust(_inputs: &Value) -> bool {
     true
+}
+
+/// What its tools reach over the network: the Go module proxy, for modules no module cache holds.
+pub fn network(_inputs: &Value) -> Option<projections_extractor_sdk::Network> {
+    Some(projections_extractor_sdk::Network::registry("the Go module proxy (go)"))
 }
 
 /// The files whose changes may change what it shows, given `inputs`: the module's Go sources its `patterns` match,
@@ -117,7 +122,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     }
     // The module must stay inside the repository, without symlinks on the way; the program reads it from the request.
     if let Some(module) = &module {
-        path(cx.root(), module, false, true)?;
+        path(cx.root(), module, false, true).map_err(invalid_module)?;
     }
     let request = serde_json::to_string(cx.request())?;
     exported(run_program(cx, PROGRAM, vec![], Some(&request))?, "architecture/v0")

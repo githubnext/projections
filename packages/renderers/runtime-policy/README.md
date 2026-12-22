@@ -86,11 +86,11 @@ and cards, so a scrubbed transition would only pop rows in and out; it declares
 no `animated` or `swipe` mode.
 
 - **Diff.** One static view draws every policy, hook, rule and subject of both
-  revisions once, in place, with a sign in the gutter (`+`, `−`, `~`). A
-  modified item shows its old value struck before its new one, behind text
-  diff's removed and added word highlights while the change is emphasized: a
-  rule's conditions or effect, a policy's mode or nodes. A scope change is the
-  old workloads chip struck and the new one beside it.
+  revisions once, in place, with its change's icon in the gutter. A modified
+  item shows its old value struck before its new one, behind text diff's removed
+  and added word highlights while the change is emphasized: a rule's conditions
+  or effect, a policy's mode or nodes. A scope change is the old workloads chip
+  struck and the new one beside it.
 - **Side by side.** Each pane draws one revision.
 - **Change marks.** A changed row is filled and edged (a border, one stroke wide
   on every side) in its change's hue, and its change column states the change as

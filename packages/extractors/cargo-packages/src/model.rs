@@ -4,7 +4,7 @@
 use crate::constants::{LOCAL, METADATA_VERSION, NORMAL, PREFIX};
 use anyhow::{Context as _, Result, ensure};
 use projections_extractor_sdk::redaction::url_without_credentials;
-use projections_extractor_sdk::{array, key, object, percent, stable, strings, text};
+use projections_extractor_sdk::{Diagnostic, array, fail, key, object, percent, stable, strings, text};
 use serde_json::{Value, json};
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
@@ -68,10 +68,12 @@ pub struct Model {
 /// `resolve`) describes. Metadata in another format, without its resolve graph (`--no-deps`), or that names a package
 /// it doesn't describe, fails.
 pub fn model(metadata: &Value) -> Result<Model> {
-    ensure!(
-        metadata["version"] == METADATA_VERSION,
-        "Unsupported Cargo metadata version; expected version 1"
-    );
+    if metadata["version"] != METADATA_VERSION {
+        return Err(fail(
+            "The cargo metadata isn't format version 1: export it with cargo metadata --format-version 1",
+            Some(Diagnostic::new("Unsupported Cargo metadata version; expected version 1")),
+        ));
+    }
     let workspace = text(&metadata["workspace_root"], "workspace_root")?;
     let mut packages = vec![];
     for p in array(&metadata["packages"], "Cargo packages")? {
@@ -106,7 +108,12 @@ pub fn model(metadata: &Value) -> Result<Model> {
     for (package, id) in packages.iter_mut().zip(identities) {
         package.id = id;
     }
-    object(&metadata["resolve"], "Cargo resolve (a resolved metadata graph is required)")?;
+    object(&metadata["resolve"], "Cargo resolve (a resolved metadata graph is required)").map_err(|error| {
+        fail(
+            "The cargo metadata has no resolve graph: export it without --no-deps",
+            Some(Diagnostic::new(format!("{error:#}"))),
+        )
+    })?;
     let mut dependencies: Vec<Dependency> = vec![];
     // Where each dependency, by its dependent, target and name, is in `dependencies`: copies merged into one package
     // make one dependency of the two that named them, with the kinds of both.
@@ -258,10 +265,14 @@ pub fn package_ids(packages: &[Package]) -> Result<Vec<String>> {
                 id
             }
         };
-        ensure!(
-            seen.insert(id.clone()),
-            "Cargo resolved {name} {version} more than once from {source}"
-        );
+        if !seen.insert(id.clone()) {
+            return Err(fail(
+                "Cargo resolved one version of a package more than once from one source, which this extractor can't tell apart: depend on one revision of it",
+                Some(Diagnostic::new(format!(
+                    "Cargo resolved {name} {version} more than once from {source}"
+                ))),
+            ));
+        }
         result.push(id);
     }
     Ok(result)

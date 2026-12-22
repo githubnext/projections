@@ -18,8 +18,14 @@ function hiddenWithin(part: Element, unit: Element): boolean {
   return false
 }
 
-/** Whether `part` shows text: visible text of its own, not only what it says to assistive technology or in a title. */
-const shows = (part: Element) => paintOf(part).text.trim() !== ''
+/** The change icons (the kit's `statusIcons`): a capability gained or lost in a matrix cell is shown by its icon alone. */
+const changeIcons = ['added', 'removed', 'modified', 'renamed'].map(name => `[data-icon="${name}"]`).join(', ')
+
+/**
+ * Whether `part` shows something: visible text of its own, not only what it says to assistive technology or in a title,
+ * or a change icon, which stands where a text sign did (decision 0044).
+ */
+const shows = (part: Element) => paintOf(part).text.trim() !== '' || [...part.querySelectorAll(changeIcons)].some(icon => visible(icon))
 
 /**
  * Whether a part shows its item's change: the nearest mark at or around it in the item names no items, or names the item,

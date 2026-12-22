@@ -23,6 +23,7 @@ import {
   listChange,
   listDiff,
   listMembers,
+  nlcstSplitter,
   proseDiff,
   textBreaks,
   textSegments,
@@ -32,7 +33,16 @@ import {
   wrapText,
   sameValue,
 } from '../dist/index.js'
-import {ChangePills, HeldPane, PassageDiff, ProseDiff, SvgValueChange, ValueChange, ValueList} from '../dist/react.js'
+import {
+  ChangePills,
+  HeldPane,
+  PassageDiff,
+  ProseDiff,
+  SentenceSplitterProvider,
+  SvgValueChange,
+  ValueChange,
+  ValueList,
+} from '../dist/react.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
 import {plain} from './markup.mjs'
 
@@ -125,11 +135,11 @@ test('a changed list of strings is drawn as the members it gained and lost, not 
   const values = card.lines.filter(item => item.className === 'node-field-value').map(item => item.spans)
   assert.deepEqual(values, [
     [
-      {text: '− ', tone: 'arrow'},
+      {text: '\u00a0\u00a0', tone: 'sign', sign: 'removed'},
       {text: 'psr/http-client', tone: 'was'},
     ],
     [
-      {text: '+ ', tone: 'arrow'},
+      {text: '\u00a0\u00a0', tone: 'sign', sign: 'added'},
       {text: 'illuminate/image', tone: 'now'},
     ],
   ])
@@ -152,7 +162,7 @@ test('a changed list of strings is drawn as the members it gained and lost, not 
   })
   assert.deepEqual(
     skipped.lines.filter(item => item.className === 'node-field-value').map(item => item.spans.map(span => span.text).join('')),
-    ['+ short', 'and 1 more'],
+    ['\u00a0\u00a0short', 'and 1 more'],
   )
 })
 
@@ -365,18 +375,22 @@ test('change pills are chips carrying their sign, their change in words and, whe
     }),
   )
   assert.match(markup, /^<ul class="pk-chips" aria-label="Dependencies"><li class="pk-chip-item">/u)
-  assert.equal(plain(markup), 'ILogger+Added: IClock−Removed: ICache~Modified: IStore')
+  assert.equal(plain(markup), 'ILoggerAdded: IClockRemoved: ICacheModified: IStore')
+  assert.deepEqual(
+    [...markup.matchAll(/class="pk-icon pk-chip-sign" data-icon="(\w+)"/gu)].map(([, icon]) => icon),
+    ['added', 'removed', 'modified'],
+  )
   assert.match(
     markup,
     /<button type="button" class="pk-chip pk-part selected" data-projections-surface="chip" data-change="added" data-chip-change="added" data-projections-changed-value="" data-entity-id="service:IClock" aria-pressed="true">/u,
   )
   assert.match(
     markup,
-    /<span class="pk-chip" data-projections-surface="chip" data-change="removed" data-chip-change="removed" data-projections-changed-value=""><span class="pk-chip-body"><span class="pk-chip-sign pk-label" aria-hidden="true">−<\/span>/u,
+    /<span class="pk-chip" data-projections-surface="chip" data-change="removed" data-chip-change="removed" data-projections-changed-value=""><span class="pk-chip-body"><span class="pk-icon pk-chip-sign" data-icon="removed" data-icon-variant="bare" aria-hidden="true"><\/span>/u,
   )
   assert.match(
     markup,
-    /data-change="modified" data-chip-change="modified"[^>]*><span class="pk-chip-body"><span class="pk-chip-sign pk-label" aria-hidden="true">~<\/span>/u,
+    /data-change="modified" data-chip-change="modified"[^>]*><span class="pk-chip-body"><span class="pk-icon pk-chip-sign" data-icon="modified" data-icon-variant="bare" aria-hidden="true"><\/span>/u,
   )
   assert.match(
     markup,
@@ -888,7 +902,10 @@ test('ValueList lines draw a reworded item as a word diff with its sign, its lin
   )
   assert.match(lines, /data-layout="lines"/u)
   // The sign alone takes the modified hue; the words changed in it are marked inside a neutral line.
-  assert.match(lines, /class="pk-value-sign" data-change-hue="modified" aria-hidden="true">~</u)
+  assert.match(
+    lines,
+    /class="pk-icon pk-value-sign" data-icon="modified" data-icon-variant="bare" aria-hidden="true" data-change-hue="modified"><\/span>/u,
+  )
   assert.match(lines, /<ins class="pk-value-mark" data-change="added"[^>]*><span class="sr-only">Added: <\/span>draft /u)
   assert.doesNotMatch(lines, /data-change="modified"/u)
   // Prose items set their backtick spans as code, with no separators between lines.
@@ -977,6 +994,46 @@ test('PassageDiff draws a long passage where it changed as one paragraph, counti
   const huge = Array.from({length: 200_000}, (_, index) => `w${String(index)}`).join(' ')
   const vast = renderToStaticMarkup(createElement(PassageDiff, {before: `Step one runs. ${huge}.`, after: `Step two runs. ${huge}.`}))
   assert.match(vast, /w199999\./u)
+})
+
+test('PassageDiff splits its passages with the sentenceSplitter given', () => {
+  const before = 'One stays. Two goes. Three stays. Four stays.'
+  const after = 'One stays. Two went. Three stays. Four stays.'
+  assert.match(plain(renderToStaticMarkup(createElement(PassageDiff, {before, after}))), /… 1 sentence unchanged …$/u)
+  // One boundary, after "Two goes.": the first two sentences are one, and only "Three stays. Four stays." is counted.
+  const atTwo = text => [text.indexOf('Three')]
+  assert.equal(
+    plain(renderToStaticMarkup(createElement(PassageDiff, {before, after, sentenceSplitter: atTwo, context: 0}))),
+    'One stays. Two Removed: goes Added: went. … 1 sentence unchanged …',
+  )
+})
+
+/** An nlcst parser's class, as `parse-english`'s `ParseEnglish` is, whose only sentence boundary is before "Three". */
+class ParseAtThree {
+  boundary = 'Three'
+
+  parse(text) {
+    const end = text.indexOf(this.boundary)
+    const sentence = offset => ({type: 'SentenceNode', children: [], position: {end: {offset}}})
+    return {type: 'RootNode', children: [{type: 'ParagraphNode', children: [sentence(end), sentence(text.length)]}]}
+  }
+}
+
+test("PassageDiff takes an nlcst parser's class through nlcstSplitter, its own or its provider's", () => {
+  const before = 'One stays. Two goes. Three stays. Four stays.'
+  const after = 'One stays. Two went. Three stays. Four stays.'
+  const atThree = 'One stays. Two Removed: goes Added: went. … 1 sentence unchanged …'
+  const drawn = element => plain(renderToStaticMarkup(element))
+  const diff = props => createElement(PassageDiff, {before, after, context: 0, ...props})
+  assert.equal(drawn(diff({sentenceSplitter: nlcstSplitter(ParseAtThree)})), atThree)
+  // A provider splits every passage inside it; one without a splitter leaves the one around it.
+  const provided = (splitter, child) => createElement(SentenceSplitterProvider, {splitter}, child)
+  assert.equal(drawn(provided(nlcstSplitter(ParseAtThree), diff({}))), atThree)
+  assert.equal(drawn(provided(nlcstSplitter(ParseAtThree), provided(undefined, diff({})))), atThree)
+  // A component's own splitter wins over its provider's.
+  const everyPeriod = text => Array.from(text.matchAll(/\. /gu), match => match.index + 1)
+  assert.equal(drawn(provided(everyPeriod, diff({sentenceSplitter: nlcstSplitter(ParseAtThree)}))), atThree)
+  assert.notEqual(drawn(provided(everyPeriod, diff({}))), atThree)
 })
 
 /** What `Prose` draws for text with one code span at its end. */

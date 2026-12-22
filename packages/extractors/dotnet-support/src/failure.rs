@@ -3,9 +3,32 @@
 //! rather than the raw MSBuild line with the workspace's absolute paths. Errors a build can't resolve names for are
 //! often code the repository generates before it builds, which a workspace doesn't run unless prepare steps do.
 
-use projections_extractor_sdk::{Context, Diagnostic, Failure, fail, slashed};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, fail, slashed};
 use std::collections::BTreeSet;
 use std::path::Path;
+
+/// `error` reported as failing for `summary`, its own text the first error's message, at `path` when it names one. An
+/// error that already reports a failure is kept, so the more precise summary wins
+/// (.decisions/0034-failure-summaries-are-the-sdks-words.md).
+pub(crate) fn failing(summary: &str, path: Option<&str>, error: anyhow::Error) -> anyhow::Error {
+    // A failure added as context is found by the error, not by its chain.
+    if error.downcast_ref::<Failed>().is_some() || error.chain().any(|cause| cause.is::<Failed>()) {
+        return error;
+    }
+    let mut first = Diagnostic::new(format!("{error:#}"));
+    if let Some(path) = path {
+        first = first.at(path, None);
+    }
+    fail(summary, Some(first))
+}
+
+/// The failure of `inputs.<name>` that isn't a nonempty string, for `error`.
+pub(crate) fn invalid_input(name: &str, error: anyhow::Error) -> anyhow::Error {
+    failing(&format!("inputs.{name} isn't a nonempty string: set it to one"), None, error)
+}
+
+/// The summary of a build that failed without an error MSBuild located.
+const BUILD_FAILED: &str = "The project's build failed: make it build with this dotnet where extraction runs";
 
 /// Compiler errors that a name the sources use doesn't exist: C#'s missing name (`CS0103`), type or namespace
 /// (`CS0246`, `CS0234`), and Visual Basic's and F#'s. Most often the name is one the repository generates before it
@@ -31,7 +54,7 @@ struct Error {
 /// MSBuild reported an error line; `error`, abridged, otherwise. What the build said stays on stderr, as diagnostics.
 pub(crate) fn build(cx: &Context, project: &str, error: anyhow::Error) -> anyhow::Error {
     let Some(failure) = error.chain().find_map(|cause| cause.downcast_ref::<Failure>()) else {
-        return crate::abridged(error);
+        return unlocated(project, error);
     };
     let said = format!(
         "{}\n{}",
@@ -40,7 +63,7 @@ pub(crate) fn build(cx: &Context, project: &str, error: anyhow::Error) -> anyhow
     );
     let errors = errors(&said);
     let Some(first) = errors.first() else {
-        return crate::abridged(error);
+        return unlocated(project, error);
     };
     let roots = Roots {
         project: cx.root(),
@@ -80,6 +103,13 @@ pub(crate) fn build(cx: &Context, project: &str, error: anyhow::Error) -> anyhow
     // What MSBuild said, errors first, for the log.
     cx.diagnose(&format!("{:#}", crate::abridged(error)));
     fail(summary, Some(located))
+}
+
+/// The failure of the build of `project` whose `error` locates no error: a requirement of the toolchain's as the
+/// toolchain reports it ([`crate::reported`]), else that the build failed, at the project, with what `dotnet` said.
+fn unlocated(project: &str, error: anyhow::Error) -> anyhow::Error {
+    let error = crate::toolchain::reported(crate::abridged(error));
+    failing(BUILD_FAILED, Some(project), error)
 }
 
 /// The distinct errors the failed `dotnet` command in `error`'s chain reported, in order, from all it said

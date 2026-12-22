@@ -200,13 +200,22 @@ test("strings, raw strings, comments and character literals don't hide or invent
   assert.equal(guardedLines(text)[0]?.to, text.split('\n').indexOf('}') + 1)
 })
 
-test("turbofish generics, a block followed by another or an index, a field's arrow type and a final literal stay guarded", () => {
+test('turbofish and nested generics, blocks that follow blocks, arrows, literals, raw and tuple fields and long visibilities stay guarded', () => {
   const cases: [string, string[], number][] = [
     ['a turbofish over lines', ['fn f() {', '    #[cfg(unix)]', '    choose::<A,', '        B>();', '}'], 4],
     ['a block then the body', ['fn f() {', '    #[cfg(unix)]', '    if unsafe { ready() } {', '        go();', '    }', '}'], 5],
     ['a block then an index', ['fn f() {', '    #[cfg(unix)]', '    let value = { make() }', '        [index];', '}'], 4],
     ['an arrow in a field', ['struct S {', '    #[cfg(unix)]', '    callback: fn() ->', '        Result<u8, u8>,', '}'], 4],
     ['a final multi-line string', ['fn f() {', '    vec![', '        #[cfg(unix)]', '        "a', '        b"', '    ];', '}'], 5],
+    ['a field named constructor', ['struct S {', '    #[cfg(unix)]', '    constructor: fn(', '        u8,', '    ),', '}'], 5],
+    ['nested turbofish arguments', ['fn f() {', '    #[cfg(unix)]', '    choose::<Vec<A>,', '        B>();', '}'], 4],
+    ['a raw field name', ['struct S {', '    #[cfg(unix)]', '    r#type: Result<u8,', '        u8>,', '}'], 4],
+    ['a tuple field', ['struct S(', '    #[cfg(unix)]', '    Result<u8,', '        u8>,', ');'], 4],
+    [
+      'a long visibility',
+      ['mod m {', '    #[cfg(unix)]', '    pub(in crate::outer) fn f<A,', '        B>() {', '        go();', '    }', '}'],
+      6,
+    ],
   ]
   for (const [name, lines, to] of cases) assert.equal(guardedLines(lines.join('\n'))[0]?.to, to, name)
 })

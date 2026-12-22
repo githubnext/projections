@@ -37,12 +37,20 @@ const continues = new Set(['else', 'as', '.', '?', '=', '!', '<', '>', '&', '|',
  * compares.
  */
 function kind(first: readonly Token[]): {item: boolean; statement: boolean; generics: boolean} {
-  let index = first[0]?.text === 'pub' ? 1 : 0
-  if (index === 1 && first[1]?.text === '(') index = first.findIndex((token, at) => at > 1 && token.text === ')') + 1
+  const index = headIndex(first)
   const head = first[index]
   const item = head?.word === true && itemKeywords.has(head.text) && !(head.text === 'unsafe' && first[index + 1]?.text === '{')
   const typed = head?.word === true && first[index + 1]?.text === ':' && first[index + 2]?.text !== ':'
   return {item, statement: head?.text === 'let', generics: typed}
+}
+
+/** Where an attribute's target starts, past a visibility: `pub`, `pub(crate)`, `pub(in crate::outer)`. */
+function headIndex(first: readonly Token[]): number {
+  if (first[0]?.text !== 'pub') return 0
+  if (first[1]?.text !== '(') return 1
+  const close = first.findIndex(token => token.text === ')')
+  if (close < 0) return first.length
+  return close + 1
 }
 
 /**
@@ -82,7 +90,8 @@ export function itemEnd(lines: readonly string[], after: Place): number {
   const first: Token[] = []
   for (let next = stream.next(); !next.done; next = stream.next()) {
     first.push(next.value)
-    if (first.length === attributeLookahead) break
+    // Enough to read the head past its visibility, however long `pub(in …)` is.
+    if (first.length >= headIndex(first) + attributeLookahead) break
   }
   const all = (function* () {
     yield* first

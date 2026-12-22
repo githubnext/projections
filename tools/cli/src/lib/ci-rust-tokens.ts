@@ -80,6 +80,13 @@ function word(cursor: Cursor): Token & {rawEnd?: string} {
   const value = text.slice(column, end)
   cursor.column = end
   const plain = {text: value, word: true, line, column, end: line}
+  // A raw identifier (`r#type`) is one word, and never a keyword.
+  if (value === 'r' && text[end] === '#' && wordChar.test(text[end + 1] ?? '')) {
+    let after = end + 1
+    while (after < text.length && wordChar.test(text[after] ?? '')) after++
+    cursor.column = after
+    return {...plain, text: text.slice(column, after)}
+  }
   if (!['r', 'br', 'cr'].includes(value)) return plain
   const hashes = /^#*/u.exec(text.slice(end))?.[0] ?? ''
   if (text[end + hashes.length] !== '"') return plain

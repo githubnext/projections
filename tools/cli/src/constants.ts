@@ -209,8 +209,8 @@ export const browserDeathLinesShown = 20
 
 /** Lines of context around a changed line that the CI rules' `contains` reads, as Git's default hunks show them (ci-guards.ts). */
 export const hunkContext = 3
-/** Tokens ci-rust.ts reads after an OS guard to tell what it applies to: a visibility, `pub(crate)`, a name and its `:`. */
-export const attributeLookahead = 8
+/** Tokens ci-rust-extent.ts reads past a visibility to tell what an OS guard applies to: a name, its `:`, and a `::`. */
+export const attributeLookahead = 4
 /** Lines at a Go file's start where a build constraint (`//go:build`) may be, after its copyright header (ci-guards.ts). */
 export const goBuildLines = 5
 

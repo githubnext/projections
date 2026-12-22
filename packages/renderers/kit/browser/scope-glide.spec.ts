@@ -27,7 +27,7 @@ function glidePage() {
     })
     const chunks = (Array.isArray(output) ? output : [output]).flatMap(result => ('output' in result ? result.output : []))
     const script = chunks.flatMap(chunk => (chunk.type === 'chunk' ? [chunk.code] : [])).join('\n')
-    return `<!doctype html><html><head><style>.striped > li:nth-child(even of .item) { background: rgb(200, 0, 0) } .moded[data-mode="all"] > div { color: rgb(0, 0, 200) }</style></head><body style="margin:0"><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
+    return `<!doctype html><html><head><style>.striped > li:nth-child(even of .item) { background: rgb(200, 0, 0) } .moded[data-mode="all"] > div { color: rgb(0, 0, 200) } .page > [data-entity-id="leaves"] { color: rgb(0, 120, 0) }</style></head><body style="margin:0"><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
   })()
   return built
 }
@@ -158,7 +158,11 @@ test('what leaves is drawn as it was: through a wrapper, at its scale, in its pl
     const faint = ghost('faint')
     const clipped = ghost('clipped')
     const moded = ghost('moded')
+    const ownClip = ghost('own-clip')
+    const leaves = ghost('leaves')
     return {
+      ownClip: ownClip ? [getComputedStyle(ownClip).clipPath, getComputedStyle(ownClip).maskSize] : undefined,
+      leaves: leaves ? getComputedStyle(leaves).color : undefined,
       clipped: clipped ? getComputedStyle(clipped).clipPath : undefined,
       moded: moded ? getComputedStyle(moded).color : undefined,
       wrapped: ghost('wrapped') !== null,
@@ -174,6 +178,9 @@ test('what leaves is drawn as it was: through a wrapper, at its scale, in its pl
   expect(ghosts.faint, 'no more present than it was').toBeLessThanOrEqual(0.51)
   expect(ghosts.clipped, 'clipped as what it sat in clipped it').toContain('150px')
   expect(ghosts.moded, 'styled by what it sat in as that was then').toBe('rgb(0, 0, 200)')
+  expect(ghosts.ownClip?.[0], 'its own clip kept').toBe('inset(0px 0px 5px)')
+  expect(ghosts.ownClip?.[1], 'and clipped as what held it clipped it').toBe('50px 20px')
+  expect(ghosts.leaves, 'styled through the page root, as it was').toBe('rgb(0, 120, 0)')
 })
 
 test('what leaves keeps what it refers to inside it, and a block inside a scaled one keeps its size', async ({page}) => {

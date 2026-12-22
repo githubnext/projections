@@ -86,7 +86,7 @@ function View({scoped, reducedMotion, pending}: Drawn) {
     {value: reportLanding},
     h(
       'div',
-      {ref: page},
+      {ref: page, className: 'page'},
       h('div', {style: {height: scoped ? 0 : 200}}),
       h('div', {id: 'block', style: {height: 40, width: 100}}, 'Block'),
       // Drawn at half size by its own transform: its glide's offset is the screen's, not halved.
@@ -112,6 +112,11 @@ function View({scoped, reducedMotion, pending}: Drawn) {
         'div',
         {style: {overflow: 'hidden', width: 50, height: 20}},
         scoped ? null : h('div', {'data-entity-id': 'clipped', style: {width: 200, height: 20}}, 'Clipped'),
+      ),
+      h(
+        'div',
+        {style: {overflow: 'hidden', width: 50, height: 20}},
+        scoped ? null : h('div', {'data-entity-id': 'own-clip', style: {width: 200, height: 20, clipPath: 'inset(0px 0px 5px)'}}, 'Own'),
       ),
       h(
         'div',

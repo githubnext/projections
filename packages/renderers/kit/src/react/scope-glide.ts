@@ -6,7 +6,7 @@ import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/inter
 import {glideFrames, planGlide, type GlideBox, type GlideItem} from '../scope-glide.js'
 import {glideElementLimit, viewMorphLeastFrames} from '../constants.js'
 import {glideGhostAttribute} from '../constants/glide-ghosts.js'
-import {drawGhosts} from './scope-ghosts.js'
+import {drawGhosts, layerOf} from './scope-ghosts.js'
 
 /** The page's blocks as the old view drew them: each element's box, its item, and what each closed fold presented. */
 export interface GlideCapture {
@@ -134,19 +134,9 @@ function stopMoves(root: Element): void {
 }
 
 /** A layer under `root` to draw what leaves in, over the page, taking no room and no pointer. */
-function ghostLayer(root: Element): HTMLElement {
-  const layer = root.ownerDocument.createElement('div')
+function ghostLayer(root: Element): HTMLElement | SVGElement {
+  const layer = layerOf(root)
   layer.setAttribute(glideGhostAttribute, '')
-  layer.setAttribute('aria-hidden', 'true')
-  Object.assign(layer.style, {
-    position: 'absolute',
-    left: '0',
-    top: '0',
-    width: '0',
-    height: '0',
-    overflow: 'visible',
-    pointerEvents: 'none',
-  })
   root.appendChild(layer)
   return layer
 }

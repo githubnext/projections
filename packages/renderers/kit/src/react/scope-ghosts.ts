@@ -4,7 +4,7 @@
 // contents`, so the page's styles still reach it), among hidden stand-ins for its old siblings, clipped as it was, and
 // each of its own blocks placed where the old view had it, so it looks as it did.
 import {departureFrames, type GlideBox} from '../scope-glide.js'
-import {glideGhostIdPrefix, glideGhostLimit} from '../constants/glide-ghosts.js'
+import {ghostLayerStyle, glideGhostIdPrefix, glideGhostLimit} from '../constants/glide-ghosts.js'
 
 /** What a ghost needs of the old view (`GlideCapture`). */
 export interface GhostCapture {
@@ -24,6 +24,8 @@ export interface Ghost {
 
 /** Attributes a ghost doesn't copy: an element's `id` is its own, and a copy isn't focused, announced or selected. */
 const uncopied = new Set(['id', 'tabindex', 'role', 'aria-label', 'aria-labelledby', 'aria-describedby', 'data-entity-aliases'])
+/** What a ghost layer doesn't take of the root it stands in for: what names it as an item, and its own style. */
+const unlayered = new Set(['data-entity-id', 'style'])
 
 /** The nearest block `element` sat in that draws a box: through any between that draws none (`display: contents`). */
 function boxedHolder(captured: GhostCapture, element: Element): Element | undefined {
@@ -44,6 +46,22 @@ export function departedBlocks(captured: GhostCapture): Element[] {
     if (!element.isConnected && boxedHolder(captured, element)?.isConnected) departed.push(element)
   }
   return departed
+}
+
+/**
+ * A layer to draw ghosts in under `root`, standing in for it: a shallow copy of it (its tag and attributes, so styles
+ * that read the root, `.page > .row`, still reach a ghost row in it), drawing nothing itself, taking no room or pointer,
+ * hidden from assistive technology.
+ */
+export function layerOf(root: Element): HTMLElement | SVGElement {
+  const layer = root.ownerDocument.createElementNS(root.namespaceURI, root.localName)
+  for (const {name, value} of root.attributes) if (!uncopied.has(name) && !unlayered.has(name)) layer.setAttribute(name, value)
+  layer.setAttribute('aria-hidden', 'true')
+  if (!(layer instanceof HTMLElement || layer instanceof SVGElement)) {
+    throw new TypeError(`A ${root.localName} can't hold a scope switch's ghosts`)
+  }
+  layer.setAttribute('style', ghostLayerStyle)
+  return layer
 }
 
 /** A shallow copy of `element` as the old view drew it (`captured`), with `style` after its own. */
@@ -129,7 +147,21 @@ function clipTo(ghost: HTMLElement | SVGElement, was: GlideBox, clip: GlideBox, 
   const right = Math.max(0, was.x + was.width - (clip.x + clip.width)) / scale.x
   const bottom = Math.max(0, was.y + was.height - (clip.y + clip.height)) / scale.y
   const left = Math.max(0, clip.x - was.x) / scale.x
-  ghost.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px)`
+  const own = getComputedStyle(ghost)
+  if (own.clipPath === 'none') {
+    ghost.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px)`
+    return
+  }
+  // Clipped already (its own clip, mask or shape): clipped to what held it by a mask instead, so both apply.
+  if (own.maskImage !== 'none') return
+  const [width, height] = [was.width / scale.x - left - right, was.height / scale.y - top - bottom]
+  Object.assign(ghost.style, {
+    maskImage: 'linear-gradient(#000, #000)',
+    maskRepeat: 'no-repeat',
+    maskPosition: `${left}px ${top}px`,
+    maskSize: `${Math.max(0, width)}px ${Math.max(0, height)}px`,
+    maskOrigin: 'border-box',
+  })
 }
 
 let ghostIds = 0
@@ -296,7 +328,7 @@ function placeChildren(ghost: HTMLElement | SVGElement, element: Element, captur
  */
 export function drawGhosts(
   root: Element,
-  layer: HTMLElement,
+  layer: HTMLElement | SVGElement,
   captured: GhostCapture,
   folds: ReadonlyMap<string, GlideBox>,
   duration: number,

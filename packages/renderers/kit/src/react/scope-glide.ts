@@ -7,6 +7,9 @@ import {glideFrames, planGlide, type GlideBox, type GlideItem} from '../scope-gl
 import {glideElementLimit, viewMorphLeastFrames} from '../constants.js'
 import {glideGhostAttribute} from '../constants/glide-ghosts.js'
 import {drawGhosts, layerOf} from './scope-ghosts.js'
+import {dropReturning, glides, leaving, stopMoves} from './glide-stop.js'
+
+export {stopGlide} from './glide-stop.js'
 
 /** The page's blocks as the old view drew them: each element's box, its item, and what each closed fold presented. */
 export interface GlideCapture {
@@ -118,25 +121,6 @@ export function captureGlide(root: Element): GlideCapture | undefined {
   return {boxes, ids, folds, parents, children, attributes, clips, opacities}
 }
 
-/**
- * The animations the page's glide started: a renderer's own view change carries `viewChangeAnimationId` too, so a check
- * waits for it, and the glide stops only its own.
- */
-const glides = new WeakSet<Animation>()
-/** The animations of what a glide draws leaving: a glide that replaces it lets them finish (`playGlide`). */
-const leaving = new WeakSet<Animation>()
-
-/** Cancels the glide under `root`, if one plays: its blocks drawn where the view puts them, what it drew leaving gone. A renderer's own moves play on. */
-export function stopGlide(root: Element): void {
-  for (const animation of root.getAnimations({subtree: true})) if (glides.has(animation)) animation.cancel()
-  for (const layer of root.querySelectorAll(`:scope > [${glideGhostAttribute}]`)) layer.remove()
-}
-
-/** Cancels the moves of the glide under `root`, letting what it draws leaving go on fading out: a glide replaces it. */
-function stopMoves(root: Element): void {
-  for (const animation of root.getAnimations({subtree: true})) if (glides.has(animation) && !leaving.has(animation)) animation.cancel()
-}
-
 /** A layer under `root` to draw what leaves in, over the page, taking no room and no pointer. */
 function ghostLayer(root: Element, captured: GlideCapture): HTMLElement | SVGElement {
   const layer = layerOf(root, captured)
@@ -153,6 +137,7 @@ function ghostLayer(root: Element, captured: GlideCapture): HTMLElement | SVGEle
  */
 export function playGlide(root: Element, captured: GlideCapture): void {
   stopMoves(root)
+  dropReturning(root)
   const found = blocks(root)
   if (!found) return
   const items: GlideItem<Element>[] = []
@@ -189,7 +174,12 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   for (const {element, frames} of ghosts) {
     const {x: sx, y: sy} = drawnScale(root)
     const animation = element.animate(
-      frames.map(({offset, x, y, opacity}) => ({offset, translate: `${x / sx}px ${y / sy}px`, opacity})),
+      frames.map(({offset, x, y, opacity, maskPosition}) => ({
+        offset,
+        translate: `${x / sx}px ${y / sy}px`,
+        opacity,
+        ...(maskPosition === undefined ? {} : {maskPosition}),
+      })),
       // Held at its end once finished, gone, until its layer is removed: unfilled, it would be drawn whole a frame.
       {duration, id: viewChangeAnimationId, fill: 'forwards'},
     )

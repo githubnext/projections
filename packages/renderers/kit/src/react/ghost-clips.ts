@@ -4,36 +4,60 @@ import type {GlideBox} from '../scope-glide.js'
 import type {GhostCapture} from './scope-ghosts.js'
 
 /**
- * Where what `element` sat in clipped it (`captured.clips`), on screen: their old boxes, met, or none. Its ghost sits
- * in copies that draw no box, so it is clipped to this instead.
+ * Where what `element` sat in clipped it (`captured.clips`), on screen: their old boxes, met, or none; and the nearest
+ * of them, whose move the clip follows as the page glides (`holder`). Its ghost sits in copies that draw no box, so it
+ * is clipped to this instead.
  */
-export function clipOf(element: Element, captured: Pick<GhostCapture, 'parents' | 'boxes' | 'clips'>): GlideBox | undefined {
+export function clipOf(
+  element: Element,
+  captured: Pick<GhostCapture, 'parents' | 'boxes' | 'clips'>,
+): {box: GlideBox; holder: Element} | undefined {
   let clip: GlideBox | undefined
+  let holder: Element | undefined
   for (let each = captured.parents.get(element); each; each = captured.parents.get(each)) {
     const box = captured.clips.has(each) ? captured.boxes.get(each) : undefined
     if (!box) continue
+    holder ??= each
     const [x, y] = [Math.max(box.x, clip?.x ?? box.x), Math.max(box.y, clip?.y ?? box.y)]
     const right = Math.min(box.x + box.width, clip ? clip.x + clip.width : Infinity)
     const bottom = Math.min(box.y + box.height, clip ? clip.y + clip.height : Infinity)
     clip = {x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y)}
   }
-  return clip
+  return clip && holder ? {box: clip, holder} : undefined
 }
 
-/** Clips `ghost`, drawn at `was`, to `clip`, on screen, in its own units (`scale`). */
-export function clipTo(ghost: HTMLElement | SVGElement, was: GlideBox, clip: GlideBox, scale: {x: number; y: number}): void {
+/**
+ * Where a moving ghost's mask is, `mix` of the way through the change, as it moves `x`, `y` px on screen from where it
+ * was: its `mask-position`, so the clip of what held it moves with that, not with the ghost.
+ */
+export type MaskAt = (x: number, y: number, mix: number) => string
+
+/**
+ * Clips `ghost`, drawn at `was`, to `clip`, on screen, in its own units (`scale`). A ghost that `moves` (into the fold
+ * that now presents it) is masked instead, and its mask's place as it moves is returned: the clip moves as what made
+ * it does (`moved`, from where it was to where it is), not as the ghost does.
+ */
+export function clipTo(
+  ghost: HTMLElement | SVGElement,
+  was: GlideBox,
+  clip: GlideBox,
+  scale: {x: number; y: number},
+  moved?: {x: number; y: number},
+): MaskAt | undefined {
   const top = Math.max(0, clip.y - was.y) / scale.y
   const right = Math.max(0, was.x + was.width - (clip.x + clip.width)) / scale.x
   const bottom = Math.max(0, was.y + was.height - (clip.y + clip.height)) / scale.y
   const left = Math.max(0, clip.x - was.x) / scale.x
   const own = getComputedStyle(ghost)
-  if (own.clipPath === 'none') {
+  if (own.clipPath === 'none' && !moved) {
     ghost.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px)`
-    return
+    return undefined
   }
-  // Clipped already by its own clip: clipped to what held it by a mask instead, so both apply.
+  // Clipped already by its own clip, or moving: clipped to what held it by a mask, so both apply, and it can stay put.
   const [width, height] = [was.width / scale.x - left - right, was.height / scale.y - top - bottom]
-  maskTo(ghost, {left, top, width: Math.max(0, width), height: Math.max(0, height)})
+  const theirs = maskTo(ghost, {left, top, width: Math.max(0, width), height: Math.max(0, height)})
+  const [hx, hy] = [moved?.x ?? 0, moved?.y ?? 0]
+  return (x, y, mix) => `${left - (x - hx * mix) / scale.x}px ${top - (y - hy * mix) / scale.y}px${theirs ? `, ${theirs}` : ''}`
 }
 
 /** A comma-separated CSS list's items, split only at the commas outside parentheses. */
@@ -56,9 +80,9 @@ function listItems(value: string): string[] {
 /**
  * Masks `ghost` to `rect` (its own px from its border box's corner) as well as by any mask of its own: a layer on top
  * of its own, intersected with them (`mask-composite`), each of its layer properties' lists repeated to its layer count
- * first, as CSS repeats them.
+ * first, as CSS repeats them. Returns its own layers' `mask-position` list, after ours: empty when it has none.
  */
-function maskTo(ghost: HTMLElement | SVGElement, rect: {left: number; top: number; width: number; height: number}): void {
+function maskTo(ghost: HTMLElement | SVGElement, rect: {left: number; top: number; width: number; height: number}): string {
   const own = getComputedStyle(ghost)
   const ours: Record<string, string> = {
     'mask-image': 'linear-gradient(#000, #000)',
@@ -72,13 +96,12 @@ function maskTo(ghost: HTMLElement | SVGElement, rect: {left: number; top: numbe
   }
   const image = own.getPropertyValue('mask-image')
   const layers = image === 'none' || image === '' ? 0 : listItems(image).length
-  for (const [property, value] of Object.entries(ours)) {
-    if (!layers) {
-      ghost.style.setProperty(property, value)
-      continue
-    }
+  const theirsOf = (property: string) => {
     const items = listItems(own.getPropertyValue(property))
-    const theirs = Array.from({length: layers}, (_, index) => items[index % items.length] ?? '').join(', ')
-    ghost.style.setProperty(property, `${value}, ${theirs}`)
+    return Array.from({length: layers}, (_, index) => items[index % items.length] ?? '').join(', ')
   }
+  for (const [property, value] of Object.entries(ours)) {
+    ghost.style.setProperty(property, layers ? `${value}, ${theirsOf(property)}` : value)
+  }
+  return layers ? theirsOf('mask-position') : ''
 }

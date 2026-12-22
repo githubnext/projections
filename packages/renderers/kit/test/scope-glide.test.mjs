@@ -61,8 +61,8 @@ test("a glide's frames start where the block was, ease to where it is and fade a
 test("a departure's frames fade it out where it was, early, as an arrival fades in late; one closing into a fold goes in", () => {
   const frames = departureFrames(box(40), undefined, 500)
   assert.equal(frames.length, glideKeyframes + 1)
-  assert.deepEqual(frames[0], {offset: 0, x: 0, y: 0, opacity: 1})
-  assert.deepEqual(frames.at(-1), {offset: 1, x: 0, y: 0, opacity: 0})
+  assert.deepEqual(frames[0], {offset: 0, x: 0, y: 0, opacity: 1, mix: 0})
+  assert.deepEqual(frames.at(-1), {offset: 1, x: 0, y: 0, opacity: 0, mix: 1})
   for (let index = 1; index < frames.length; index += 1) assert.ok(frames[index].opacity <= frames[index - 1].opacity, 'never comes back')
   assert.equal(departurePresence(0.7, false), 0, 'gone before the rest lands')
   assert.equal(departurePresence(0.3, false), arrivalPresence(0.7, false), 'an arrival played backwards')

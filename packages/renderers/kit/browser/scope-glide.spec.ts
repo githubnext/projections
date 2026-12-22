@@ -213,6 +213,45 @@ test('what leaves keeps what it refers to inside it, and a block inside a scaled
   expect(Math.abs((ghost.part ?? 0) - (was ?? Number.NaN)), 'drawn as wide as it was').toBeLessThan(1)
 })
 
+test('a block closing into its fold is clipped where what held it clipped it, however far it moves', async ({page}) => {
+  await switchToChanges(page)
+  const frames = await page.evaluate(() => {
+    globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}})
+    const ghost = document.querySelector('[data-projections-glide-ghosts] [data-entity-id="folded"]')
+    const [animation] = ghost?.getAnimations() ?? []
+    const keyframes = animation?.effect instanceof KeyframeEffect ? animation.effect.getKeyframes() : []
+    return keyframes.map(frame => [String(frame.translate), String(frame.maskPosition)])
+  })
+  expect(frames.length, 'drawn leaving').toBeGreaterThan(1)
+  expect(frames[0], 'where it was').toEqual(['0px', '0px 0px'])
+  // The box that held it glides with the page; the ghost moves with it and 20 px further, into its fold. Its mask goes
+  // 20 px up on it, so the clip moves as the box does, not as the ghost does.
+  expect(frames.at(-1)?.[1], 'the clip moving with what made it').toBe('0px -20px')
+  expect(frames.at(-1)?.[0], 'into its fold').not.toBe('0px')
+})
+
+test('past the limit of blocks drawn leaving, those in view are drawn first', async ({page}) => {
+  await page.evaluate(() => globalThis.scopeGlide.render({scoped: false, reducedMotion: false, pending: {a: false, b: false}, many: true}))
+  await switchToChanges(page)
+  const near = await page.evaluate(() => {
+    globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}, many: true})
+    // Drawn leaving: a copy of it that fades out, not a hidden stand-in for its place.
+    return (document.querySelector('[data-projections-glide-ghosts] [data-entity-id="near"]')?.getAnimations().length ?? 0) > 0
+  })
+  expect(near, 'the block in view, after 400 out of it, is drawn leaving').toBe(true)
+})
+
+test('a switch reversed mid-fade takes away the ghost of what comes back, and only that', async ({page}) => {
+  await switchToChanges(page)
+  const drawn = await page.evaluate(() => {
+    globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}})
+    globalThis.scopeGlide.send({type: 'filter', query: '', changesOnly: false, ids: null, scope: null})
+    globalThis.scopeGlide.render({scoped: false, reducedMotion: false, pending: {a: false, b: false}})
+    return document.querySelectorAll('[data-entity-id="leaves"]').length
+  })
+  expect(drawn, 'drawn once, not with its ghost too').toBe(1)
+})
+
 test('a block drawn leaving stays gone once its fade ends, until the glide takes it away', async ({page}) => {
   await switchToChanges(page)
   const ended = await page.evaluate(async () => {

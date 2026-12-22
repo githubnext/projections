@@ -18,6 +18,8 @@ interface Drawn {
   scoped: boolean
   reducedMotion: boolean
   pending: {a: boolean; b: boolean}
+  /** Whether All also draws more blocks than a change draws leaving, out of view, before one in view. */
+  many?: boolean
 }
 
 declare global {
@@ -78,7 +80,7 @@ function Own({scoped}: {scoped: boolean}) {
 }
 
 /** A block 200 px further down in All than in Changes, so a switch moves it. */
-function View({scoped, reducedMotion, pending}: Drawn) {
+function View({scoped, reducedMotion, pending, many = false}: Drawn) {
   const page = useRef<HTMLDivElement>(null)
   const {reportLanding} = useScopeGlide(page, client, scoped ? {} : undefined, {reducedMotion})
   return h(
@@ -132,6 +134,30 @@ function View({scoped, reducedMotion, pending}: Drawn) {
               'Masked',
             ),
       ),
+      // A block that closes into the fold presenting it in Changes, 20 px below, inside a box that clips it.
+      h(
+        'div',
+        {style: {overflow: 'hidden', width: 50, height: 40, position: 'relative'}},
+        scoped
+          ? h(
+              'div',
+              {key: 'fold', 'data-entity-aliases': '["folded"]', style: {position: 'absolute', top: 20, width: 50, height: 20}},
+              '1 more',
+            )
+          : h('div', {key: 'folded', 'data-entity-id': 'folded', style: {width: 200, height: 20}}, 'Folded'),
+      ),
+      ...(many && !scoped
+        ? [
+            ...Array.from({length: 400}, (_, index) =>
+              h(
+                'div',
+                {key: `far${index}`, 'data-entity-id': `far${index}`, style: {position: 'absolute', top: -10_000, height: 4}},
+                'Far',
+              ),
+            ),
+            h('div', {key: 'near', 'data-entity-id': 'near', style: {height: 20, width: 100}}, 'Near'),
+          ]
+        : []),
       h(
         'div',
         {className: 'moded', 'data-mode': scoped ? 'changes' : 'all'},

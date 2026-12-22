@@ -4,7 +4,7 @@
 // contents`, so the page's styles still reach it), among hidden stand-ins for its old siblings, clipped as it was, and
 // each of its own blocks placed where the old view had it, so it looks as it did.
 import {departureFrames, type GlideBox} from '../scope-glide.js'
-import {clipOf, clipTo} from './ghost-clips.js'
+import {clipOf, clipTo, type MaskAt} from './ghost-clips.js'
 import {ghostLayerStyle, glideGhostIdPrefix, glideGhostLimit} from '../constants/glide-ghosts.js'
 
 /** What a ghost needs of the old view (`GlideCapture`). */
@@ -20,7 +20,8 @@ export interface GhostCapture {
 /** A ghost drawn, and its frames over the change: as `departureFrames`, `x` and `y` from where it was, on screen. */
 export interface Ghost {
   element: Element
-  frames: {offset: number; x: number; y: number; opacity: number}[]
+  /** As `departureFrames`, with where its mask is in each, where it is clipped as it moves (`MaskAt`). */
+  frames: {offset: number; x: number; y: number; opacity: number; maskPosition?: string}[]
 }
 
 /** Attributes a ghost doesn't copy: an element's `id` is its own, and a copy isn't focused, announced or selected. */
@@ -35,16 +36,18 @@ function boxedHolder(captured: GhostCapture, element: Element): Element | undefi
 
 /**
  * The blocks the old view drew that the new one doesn't (`captured`): each removed from the page while the nearest
- * block it sat in that draws a box stays, outermost first, up to `glideGhostLimit`. One whose holder left too is drawn
- * with it.
+ * block it sat in that draws a box stays, outermost first, up to `glideGhostLimit`, those in `view` first. One whose
+ * holder left too is drawn with it.
  */
-export function departedBlocks(captured: GhostCapture): Element[] {
-  const departed: Element[] = []
-  for (const element of captured.boxes.keys()) {
-    if (departed.length >= glideGhostLimit) break
-    if (!element.isConnected && boxedHolder(captured, element)?.isConnected) departed.push(element)
+export function departedBlocks(captured: GhostCapture, view?: {width: number; height: number}): Element[] {
+  const departed = [...captured.boxes.keys()].filter(element => !element.isConnected && boxedHolder(captured, element)?.isConnected)
+  if (departed.length <= glideGhostLimit || !view) return departed.slice(0, glideGhostLimit)
+  // Past the limit, those in view first: one out of view going at once is seen by no one.
+  const seen = (element: Element) => {
+    const box = captured.boxes.get(element)
+    return box !== undefined && box.x < view.width && box.x + box.width > 0 && box.y < view.height && box.y + box.height > 0
   }
-  return departed
+  return [...departed.filter(seen), ...departed.filter(element => !seen(element))].slice(0, glideGhostLimit)
 }
 
 /**
@@ -121,6 +124,8 @@ class GhostFrames {
   private fill(copy: Element, element: Element): void {
     for (const child of this.captured.children.get(element) ?? []) {
       const standIn = copyOf(child, this.captured, 'display:none')
+      // A placeholder for its place, not the item: nothing finds it as one.
+      standIn.removeAttribute('data-entity-id')
       copy.appendChild(standIn)
       this.standIns.set(child, standIn)
     }
@@ -226,7 +231,8 @@ function copyBlock(
   frames: GhostFrames,
   captured: GhostCapture,
   ground: Ground,
-): [HTMLElement | SVGElement, GlideBox] | undefined {
+  moves: boolean,
+): [HTMLElement | SVGElement, MaskAt | undefined] | undefined {
   const holder = frames.holder(element)
   if (!holder) return undefined
   const ghost = element.cloneNode(true)
@@ -237,8 +243,11 @@ function copyBlock(
   frames.seat(holder, element, ghost)
   place(ghost, was, ground)
   const clip = clipOf(element, captured)
-  if (clip) clipTo(ghost, was, clip, ground.scale)
-  return [ghost, was]
+  if (!clip) return [ghost, undefined]
+  // How far what made the clip has moved, as the page now draws it: the clip moves with it.
+  const [then, now] = [captured.boxes.get(clip.holder), clip.holder.isConnected ? clip.holder.getBoundingClientRect() : undefined]
+  const moved = moves && then && now ? {x: now.x - then.x, y: now.y - then.y} : undefined
+  return [ghost, clipTo(ghost, was, clip.box, ground.scale, moves ? (moved ?? {x: 0, y: 0}) : undefined)]
 }
 
 /** `element`'s own transform, about its origin, in its own px: identity when it has none. */
@@ -297,7 +306,8 @@ export function drawGhosts(
   duration: number,
   scale: {x: number; y: number},
 ): Ghost[] {
-  const departed = departedBlocks(captured)
+  const view = root.ownerDocument.defaultView
+  const departed = departedBlocks(captured, view ? {width: view.innerWidth, height: view.innerHeight} : undefined)
   if (!departed.length) return []
   const {x, y} = layer.getBoundingClientRect()
   const ground = {origin: {x, y}, scale}
@@ -307,14 +317,19 @@ export function drawGhosts(
   const ghosts = departed.flatMap(element => {
     const was = captured.boxes.get(element)
     if (!was) return []
-    const ghost = copyBlock(element, was, holders, captured, ground)?.[0]
+    const id = element.getAttribute('data-entity-id')
+    const into = id === null ? undefined : folds.get(id)
+    const [ghost, maskAt] = copyBlock(element, was, holders, captured, ground, into !== undefined) ?? []
     if (!ghost) return []
     placed.push([ghost, was, scale])
     copies.push([ghost, element])
-    const id = element.getAttribute('data-entity-id')
     const presence = captured.opacities.get(element) ?? 1
-    const frames = departureFrames(was, id === null ? undefined : folds.get(id), duration)
-    return [{element: ghost, frames: frames.map(each => ({...each, opacity: each.opacity * presence}))}]
+    const frames = departureFrames(was, into, duration).map(each => ({
+      ...each,
+      opacity: each.opacity * presence,
+      ...(maskAt ? {maskPosition: maskAt(each.x, each.y, each.mix)} : {}),
+    }))
+    return [{element: ghost, frames}]
   })
   untransform(placed)
   // Then each ghost's own blocks, read through its transform as now drawn, and then theirs.

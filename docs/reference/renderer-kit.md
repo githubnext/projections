@@ -1789,11 +1789,12 @@ The attribute a density cut carries (`densityCut`), which the `wrap-before-cut` 
 ### `departureFrames`
 
 ```ts
-departureFrames(was: GlideBox, into: GlideBox | undefined, duration: number): Array<{ offset: number; opacity: number; x: number; y: number }>
+departureFrames(was: GlideBox, into: GlideBox | undefined, duration: number): Array<{ mix: number; offset: number; opacity: number; x: number; y: number }>
 ```
 
 A block that leaves: drawn where the old view had it (`was`), fading out, and moving into the fold that now presents
-it (`into`), where there is one. Its frames over the change, as `glideFrames`: `x` and `y` how far from where it was.
+it (`into`), where there is one. Its frames over the change, as `glideFrames`: `x` and `y` how far from where it was,
+and `mix` how far through the change it is (0 to 1).
 
 ### `departurePresence`
 

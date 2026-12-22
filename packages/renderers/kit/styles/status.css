@@ -223,17 +223,21 @@
   white-space: nowrap;
 }
 /*
- * A footer strip is one line high, reserved whether or not it shows anything, so a status there never wraps. Where its
- * parts don't fit, each keeps its icon and its word ends in an ellipsis (its whole status is the strip's tooltip), so
- * no part is cut off unseen.
+ * A footer strip is one line high, reserved whether or not it shows anything, so a status there never wraps; nor does a
+ * card's status in its name row (`EntityCard` `statusPlacement="name"`), a cell one title line high. Where its parts
+ * don't fit, each keeps its icon and its word ends in an ellipsis (its whole status is the tooltip), so no part is cut
+ * off unseen.
  */
-.pk-change-footer .pk-status-part {
+.pk .pk-entity-card-status > .pk-status-text {
+  flex-wrap: nowrap;
+}
+:is(.pk-change-footer, .pk-entity-card-status) .pk-status-part {
   min-width: 0;
 }
-.pk-change-footer .pk-status-part > .pk-icon {
+:is(.pk-change-footer, .pk-entity-card-status) .pk-status-part > .pk-icon {
   flex: none;
 }
-.pk-change-footer .pk-status-word {
+:is(.pk-change-footer, .pk-entity-card-status) .pk-status-word {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

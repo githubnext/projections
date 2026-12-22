@@ -6,11 +6,13 @@ import {createElement as h} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
 import {ChangeGlyph, ChangeStatus} from '../src/react/components.js'
-import {ContentView} from '../src/react/layout-components.js'
+import {ContentView, EntityCard} from '../src/react/layout-components.js'
+import {Comparing} from '../src/react/shell/frame.js'
 import '../react.css'
 
 declare global {
   var showStatuses: (fontSize: string, inherit?: boolean) => void
+  var showCardStatus: () => void
 }
 
 const changes = ['added', 'removed', 'modified'] as const
@@ -34,6 +36,35 @@ globalThis.showStatuses = (fontSize, inherit = false) => {
               ' Arrange submenu ',
               h(ChangeStatus, {change: {status: change}, emphasis: 1}),
             ),
+          ),
+        }),
+      ),
+    )
+  })
+}
+
+// A narrow card renamed and changed, its status in its name row (`statusPlacement="name"`): more words than its cell holds.
+globalThis.showCardStatus = () => {
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', 'data-mode': 'comparison', style: {width: '220px'}},
+        h(Comparing, {
+          value: true,
+          children: h(
+            'ul',
+            {className: 'pk-card-grid'},
+            h(EntityCard, {
+              id: 'card',
+              label: 'engine/verified',
+              titleFont: 'code',
+              selected: false,
+              onSelect: () => undefined,
+              change: {status: 'modified', renamed: true},
+              statusPlacement: 'name',
+              emphasis: 1,
+            }),
           ),
         }),
       ),

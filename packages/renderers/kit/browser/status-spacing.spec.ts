@@ -133,3 +133,22 @@ test('the spacing check lets spacing beside text off whole pixels, and holds spa
   expect.soft(of('hidden-words')).toEqual(['div.hidden-words margin-top 2.75px'])
   expect.soft(of('trimmed-label')).toEqual(['span.trimmed-label padding-top 3px', 'span.trimmed-label padding-bottom 3px'])
 })
+
+test("a card's status in its name row stays on one line, its words cut short with the whole status in its tooltip", async ({
+  page: target,
+}) => {
+  await target.setContent(await statusPage())
+  await target.evaluate(() => globalThis.showCardStatus())
+  await target.evaluate(() => document.fonts.ready)
+  const cell = target.locator('.pk-entity-card-status')
+  const text = cell.locator('.pk-status-text')
+  await expect(text).toHaveAttribute('title', 'Renamed, Modified')
+  const measured = await cell.evaluate(element => {
+    const parts = [...element.querySelectorAll('.pk-status-part')].map(part => part.getBoundingClientRect())
+    const box = element.getBoundingClientRect()
+    return {tops: [...new Set(parts.map(part => Math.round(part.top)))], overflows: parts.some(part => part.bottom > box.bottom + 0.5)}
+  })
+  // Both parts on one line, inside the cell: neither wraps below the title's line.
+  expect(measured.tops).toHaveLength(1)
+  expect(measured.overflows).toBe(false)
+})

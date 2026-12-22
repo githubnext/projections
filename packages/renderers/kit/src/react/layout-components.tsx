@@ -393,7 +393,7 @@ export function EntityCard({
         <span className="pk-entity-card-top">
           {has(kind) ? <KindLine kind={kind} icon={icon} /> : name}
           {has(aside) && <span className="pk-entity-card-aside pk-type-meta">{aside}</span>}
-          {spots.name && <ChangeStatus className="pk-entity-card-status" change={spots.name} emphasis={footerEmphasis} />}
+          {spots.name && <ChangeStatus className="pk-entity-card-status" change={spots.name} emphasis={footerEmphasis} line />}
         </span>
         {has(kind) && name}
         {identifier !== undefined && <Identifier className="pk-entity-card-id">{identifier}</Identifier>}

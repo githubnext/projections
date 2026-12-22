@@ -7769,7 +7769,7 @@ context. Each says its change to assistive technology. Pills with an `entityId` 
 ### `ChangeStatus`
 
 ```ts
-ChangeStatus({ change, emphasis, className }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; className?: string; emphasis: number }): Element
+ChangeStatus({ change, emphasis, className, line }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; className?: string; emphasis: number; line?: boolean }): Element
 ```
 
 A change-status cell of fixed width, for table-like rows that keep their

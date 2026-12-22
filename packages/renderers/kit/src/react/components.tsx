@@ -164,11 +164,22 @@ export function ChangeFooter({
  * status in a column: reserved on every row, filled while the change is
  * emphasized. `width` defaults to room for one part (`~ Modified`).
  */
-export function ChangeStatus({change, emphasis, className}: {change: StatusChange; emphasis: number; className?: string}) {
+export function ChangeStatus({
+  change,
+  emphasis,
+  className,
+  line = false,
+}: {
+  change: StatusChange
+  emphasis: number
+  className?: string
+  /** Kept to one line, as a footer is: its words cut short with an ellipsis where they don't fit, whole in its tooltip. */
+  line?: boolean
+}) {
   return (
     <span className={`pk-change-status${className ? ` ${className}` : ''}`} data-change-footer="" {...surfaceMark('status')}>
       {/* Its parts wrap where its holder grows (status.css), so they're laid out even while not drawn. */}
-      <StatusText change={change} emphasis={emphasis} reserve />
+      <StatusText change={change} emphasis={emphasis} reserve boxed={line} />
     </span>
   )
 }

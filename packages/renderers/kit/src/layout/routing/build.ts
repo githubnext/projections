@@ -1,4 +1,5 @@
-// Builds one segment's route: one S through a clear gap, else a corridor between cards, else ELK's course.
+// Builds one segment's route: one S through a clear gap, else a corridor between cards, else ELK's course; among
+// boundaries round cards, only a route that keeps to them, or one round them on their grid.
 import {arrowHeadReach} from '../../arrowhead.js'
 import type {Point} from '../../edge-arrows.js'
 import {gappedBend, routeRadius, routeTail} from '../../routes/s-bend.js'
@@ -81,7 +82,9 @@ interface Corridor {
 
 /**
  * Draws a segment's route from its plan, against the cards and every other route, without changing anything: one S
- * through a clear gap, else a corridor between cards, else ELK's course (see `build`).
+ * through a clear gap, else a corridor between cards, else ELK's course (see `build`). Among boundaries round cards,
+ * each keeps to them (`RoutingGeometry.keeps`) or isn't taken, and a plan that says so (`RoutePlan.grid`) goes round
+ * them on their grid.
  */
 export function draw(ctx: RoutingContext, segment: Segment): Drawing {
   const {along, axis, clear, firstGap} = ctx
@@ -89,6 +92,10 @@ export function draw(ctx: RoutingContext, segment: Segment): Drawing {
     end = segment.end!
   // A card's only route out leaves across from its port: its drawn route leaves there, not at its plan's start.
   const drawnAt = (drawn: DrawnRoute): DrawnRoute => (segment.slides ? {...drawn, start} : drawn)
+  if (segment.grid !== undefined) {
+    const around = ctx.gridRoute(segment, segment.grid, start)
+    if (around) return {drawn: drawnAt({route: around})}
+  }
   const own = [segment.from, segment.to]
   // One S, turning in the gap right after its source (so every route leaving one card the same way turns together:
   // one trunk), then running straight to its target; or across the whole span, or through the widest gap between
@@ -116,7 +123,7 @@ export function draw(ctx: RoutingContext, segment: Segment): Drawing {
     const freedom = Math.max(0, (to - from) / 2 - routeRadius)
     const track = segment.run === undefined ? 0 : Math.max(-freedom, Math.min(freedom, segment.run - (from + to) / 2))
     const route = gappedBend(start, end, axis, from, to, {lead: segment.lead, track, joined: !ctx.cards.has(segment.from)})
-    if (route && clear(route, own)) {
+    if (route && clear(route, own) && ctx.keeps(segment, route)) {
       return {drawn: drawnAt({route, bend: [from, span - to], band: [from, to], ...(track ? {track} : {})}), corridor: found}
     }
   }
@@ -162,7 +169,10 @@ function corridor(ctx: RoutingContext, segment: Segment, start: Point, own: read
   const end = segment.end!
   const memo = `${start.x},${start.y},${end.x},${end.y},${segment.late ?? ''}`
   const known = ctx.state.corridors.get(segment)
-  return {memo, route: known?.memo === memo ? known.route : corridorRoute(ctx, segment, start, own)}
+  if (known?.memo === memo) return {memo, route: known.route}
+  const found = corridorRoute(ctx, segment, start, own)
+  // A corridor that runs along or through a boundary is no corridor for this route.
+  return {memo, route: found && ctx.keeps(segment, found) ? found : undefined}
 }
 
 /** ELK's course, moved onto this segment's ports where its first and last legs run along the axis. */
@@ -183,6 +193,10 @@ function elkCourse(ctx: RoutingContext, segment: Segment, start: Point, own: rea
     course[n - 1] = end
   }
   const moved = smoothRoute(course, axis, {lead: segment.lead})
-  // A leg moved onto a port must stay clear of cards; otherwise ELK's own course is kept.
-  return moved && clear(moved, own) ? moved : (smoothRoute(polyline, axis, {lead: segment.lead}) ?? roundedSpline(polyline))
+  // A leg moved onto a port must stay clear of cards and keep to the boundaries round them.
+  if (moved && clear(moved, own) && ctx.keeps(segment, moved)) return moved
+  // Among boundaries, the course round the cards and boundaries on their grid, which keeps to them and to the port;
+  // failing that, the moved course where it is clear of cards, else ELK's own.
+  const elk = smoothRoute(polyline, axis, {lead: segment.lead}) ?? roundedSpline(polyline)
+  return ctx.gridRoute(segment, 0, start) ?? (moved && clear(moved, own) ? moved : elk)
 }

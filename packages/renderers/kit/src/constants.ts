@@ -681,6 +681,8 @@ export const staggerLimit = 48
 
 /** The most places a route's run is tried at to move it off another's. */
 export const unhideAttempts = 12
+/** How many tracks either side of the gaps' middles a route round the boundaries tries, to leave another's. */
+export const unhideLanes = 2
 
 // layout/self-loops.ts
 

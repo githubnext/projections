@@ -95,6 +95,7 @@ const opensAcrossFrom: Record<string, StageWidth | 'pans'> = {
   'graph/service-containers': 'pans',
   'graph/service-platform': 748,
   'graph/service-platform-priority': 748,
+  'graph/subnet-tiers': 'pans',
   'graph/terraform-database-replacement': 1280,
   'graph/terraform-modules-nat-per-az': 'pans',
   'graph/terraform-plan-snapshot': 1280,

@@ -58,7 +58,7 @@ const scopeJumps: Record<string, string> = {
  */
 const unsettledScopeJumps: Record<string, string> = {
   ...Object.fromEntries(
-    ['drizzle-library', 'enum-value', 'ecto-storefront', 'go-orm-forge', 'prisma-shop', 'sql-circulation'].map(id => [
+    ['drizzle-library', 'enum-value', 'ecto-storefront', 'go-orm-forge', 'prisma-shop', 'sql-circulation', 'sql-commerce'].map(id => [
       `database/${id}`,
       "Switching scope, the schema draws a key's marker, a constraint row, a link or a table at its new place at once, in the frame it lays out the new scope in; the check reads it only when that frame is short enough.",
     ]),
@@ -219,6 +219,7 @@ const routeShapeIssues: Readonly<Partial<Record<string, string>>> = {
   'database/sql-billing': databaseCorners,
   // Until database links take the kit's one route primitive (#821, part 2).
   'database/sql-circulation': databaseCorners,
+  'database/sql-commerce': databaseCorners,
   'graph/aspire-branches': averagedArrow,
   'graph/aspire-ordering': averagedArrow,
 }

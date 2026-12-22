@@ -100,6 +100,8 @@ export interface Context {
   read: (path: string) => string | undefined
   /** Whether a change to a file edits a line an OS guard covers (ci-guards.ts's editsGuarded). */
   guarded: (path: string) => boolean
+  /** Globs of the module files an OS guard covers from the file that declares them. */
+  osModules: readonly string[]
 }
 
 function group(context: Context, name: string): Set<string> {
@@ -119,7 +121,7 @@ export function holds(when: When, context: Context): boolean {
   if (when === 'always') return true
   if (when === 'never') return false
   if (when === 'docsOnly') return context.docsOnly
-  if (when === 'osGuarded') return context.codePaths.some(path => context.guarded(path))
+  if (when === 'osGuarded') return context.codePaths.some(path => matches(path, context.osModules) || context.guarded(path))
   if ('any' in when) return when.any.some(item => holds(item, context))
   if ('not' in when) return !holds(when.not, context)
   if ('if' in when) {

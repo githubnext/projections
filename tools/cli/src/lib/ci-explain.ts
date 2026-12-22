@@ -5,6 +5,7 @@ import type {RepoFacts} from './ci-facts.ts'
 import {selects} from './ci-modes.ts'
 import {executions, type CiPlan, type Execution} from './ci-plan.ts'
 import {changes, holds, resolveGroups, type CiRules, type Context, type When} from './ci-rules.ts'
+import {matches} from './repo.ts'
 import {changedPathsShown, fewItems} from '../constants.ts'
 
 export interface Trace {
@@ -66,6 +67,7 @@ export function planContext(
     codePaths: plan.files.filter(file => file.class === 'code').map(file => file.path),
     read: read ?? (() => undefined),
     guarded: guarded ?? (() => false),
+    osModules: facts.osModules,
   }
 }
 
@@ -75,7 +77,7 @@ export function trace(when: When, context: Context, plan: CiPlan): Trace {
   if (when === 'never') return leaf('never: full runs only')
   if (when === 'docsOnly') return leaf('every changed file is documentation')
   if (when === 'osGuarded') {
-    const hits = context.codePaths.filter(path => context.guarded(path))
+    const hits = context.codePaths.filter(path => matches(path, context.osModules) || context.guarded(path))
     return leaf(hits.length ? `edits code guarded for one OS: ${few(hits)}` : 'edits code guarded for one OS')
   }
   if ('any' in when) return {holds: holds(when, context), text: 'any of', children: when.any.map(item => trace(item, context, plan))}

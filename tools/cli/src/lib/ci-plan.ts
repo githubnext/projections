@@ -107,6 +107,7 @@ function evaluate(
     codePaths: files.filter(file => file.class === 'code').map(file => file.path),
     read,
     guarded,
+    osModules: facts.osModules,
   }
 }
 

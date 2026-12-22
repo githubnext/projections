@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
 import test from 'node:test'
-import {editsGuarded, guardedLines} from '../src/lib/ci-guards.ts'
+import {editsGuarded, guardedLines, guardedModules} from '../src/lib/ci-guards.ts'
 import {changedText, differingLines, hunkLines} from '../src/lib/ci-lines.ts'
 import {repoFacts} from '../src/lib/ci-facts.ts'
 import {ciPlan} from '../src/lib/ci-plan.ts'
@@ -98,4 +98,27 @@ test("changed lines come from Git's -U0 hunks, or one region without them", () =
   const text = present(changedText({before: () => lines.join('\n'), after: () => changed.join('\n')}, 'x'), 'text')
   assert.ok(text.includes('line 7') && text.includes('changed') && text.includes('line 13'))
   assert.ok(!text.includes('line 6\n') && !text.includes('line 14'))
+})
+
+test('a module an OS guard declares out of line is guarded whole, from the file that declares it', () => {
+  // browser/mod.rs declares `#[cfg(unix)] mod unix;`; nothing in browser/unix.rs says it's Unix-only.
+  assert.ok(plan('packages/cli/src/browser/unix.rs', 54).platforms.length > 0)
+  assert.deepEqual(guardedModules('src/browser/mod.rs', '#[cfg(unix)]\nmod unix;\nmod shared;\n'), [
+    'src/browser/unix.rs',
+    'src/browser/unix/**',
+  ])
+  assert.deepEqual(guardedModules('src/view.rs', '#[cfg(windows)]\npub(crate) mod pipes;\n'), ['src/view/pipes.rs', 'src/view/pipes/**'])
+  assert.deepEqual(guardedModules('tests/native.rs', '#[cfg(unix)]\nmod helpers;\n'), ['tests/helpers.rs', 'tests/helpers/**'])
+  // A `#[path]` module and a whole-file guard's modules are shared with other crates: not followed.
+  assert.deepEqual(guardedModules('tests/native.rs', '#[cfg(unix)]\n#[path = "../src/x.rs"]\nmod x;\n'), [])
+  assert.deepEqual(guardedModules('tests/windows.rs', '#![cfg(windows)]\nmod support;\n'), [])
+})
+
+test("a semicolon inside an item's signature doesn't end its guard", () => {
+  const rust = ['#[cfg(unix)]', 'fn slow(revisions: [bool; 7]) -> Vec<(u8, u8)> {', '    let x = 1;', '    x', '}', 'fn after() {}'].join(
+    '\n',
+  )
+  assert.deepEqual(guardedLines(rust), [{from: 1, to: 5}])
+  // authoring.rs's Unix-only timing_out_repository(slow: [bool; 7]), edited in its body.
+  assert.ok(plan('packages/cli/tests/authoring.rs', 2966).platforms.length > 0)
 })

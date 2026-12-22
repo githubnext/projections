@@ -11,6 +11,7 @@
 // reads the changed lines (ci-lines.ts).
 import type {Contents} from './ci-files.ts'
 import {changedLines, type Range} from './ci-lines.ts'
+import {closing, itemEnd, moduleFiles} from './ci-rust.ts'
 import {goBuildLines} from '../constants.ts'
 
 /** Names that make a `cfg` an OS guard, standing alone: not in a feature string such as "unix-sockets". */
@@ -20,58 +21,31 @@ const outerGuard = /^\s*#\[cfg\(/u
 /** A Go build constraint (the file's first lines) naming an OS. */
 const goBuild = /^\/\/go:build .*\b(?:windows|linux|darwin|freebsd|openbsd|netbsd|dragonfly|unix|android|ios|solaris|aix|plan9)\b/mu
 
-/** Where a balanced run of brackets that opens on `line` at `column` closes: its line and column. */
-function closing(lines: readonly string[], line: number, column: number, open: string, close: string): {line: number; column: number} {
-  let depth = 0
-  for (let index = line; index < lines.length; index++) {
-    const text = lines[index] ?? ''
-    let quoted = false
-    for (let at = index === line ? column : 0; at < text.length; at++) {
-      const char = text[at]
-      if (quoted) {
-        if (char === '\\') at++
-        else if (char === '"') quoted = false
-      } else if (char === '"') quoted = true
-      else if (char === '/' && text[at + 1] === '/') break
-      else if (char === open) depth++
-      else if (char === close && --depth === 0) return {line: index, column: at}
-    }
-  }
-  return {line: lines.length - 1, column: 0}
-}
-
-/** The line the item an attribute applies to ends on (its block's closing line, or its `;`), from where it ends. */
-function itemEnd(lines: readonly string[], {line, column}: {line: number; column: number}): number {
-  for (let index = line; index < lines.length; index++) {
-    const start = index === line ? column + 1 : 0
-    const text = (lines[index] ?? '').slice(start).replace(/\/\/.*$/u, '')
-    const brace = text.indexOf('{')
-    const semicolon = text.indexOf(';')
-    if (semicolon >= 0 && (brace < 0 || semicolon < brace)) return index
-    if (brace >= 0) return closing(lines, index, start + brace, '{', '}').line
-  }
-  return lines.length - 1
-}
-
-/** The lines (1-based) a file's OS guards cover. */
-export function guardedLines(text: string): Range[] {
+/** A file's OS guards: whether one covers it whole, and the items outer guards cover. */
+function guards(text: string): {whole: boolean; items: Range[]} {
   const lines = text.split('\n')
-  if (goBuild.test(lines.slice(0, goBuildLines).join('\n'))) return [{from: 1, to: lines.length}]
-  const ranges: Range[] = []
+  if (goBuild.test(lines.slice(0, goBuildLines).join('\n'))) return {whole: true, items: []}
+  const items: Range[] = []
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index] ?? ''
     const inner = innerGuard.test(line)
     if (!inner && !outerGuard.test(line)) continue
-    const end = closing(lines, index, line.indexOf('('), '(', ')')
+    const end = closing(lines, {line: index, column: line.indexOf('(')}, '(', ')')
     if (!osTerm.test(lines.slice(index, end.line + 1).join('\n'))) continue
-    if (inner) return [{from: 1, to: lines.length}]
-    ranges.push({from: index + 1, to: itemEnd(lines, end) + 1})
+    if (inner) return {whole: true, items: []}
+    items.push({from: index + 1, to: itemEnd(lines, {line: end.line, column: end.column + 1}) + 1})
   }
-  return ranges
+  return {whole: false, items}
 }
 
-const overlaps = (ranges: readonly Range[], guards: readonly Range[]) =>
-  ranges.some(range => guards.some(guard => range.from <= guard.to && guard.from <= range.to))
+/** The lines (1-based) a file's OS guards cover. */
+export function guardedLines(text: string): Range[] {
+  const found = guards(text)
+  return found.whole ? [{from: 1, to: text.split('\n').length}] : found.items
+}
+
+const overlaps = (ranges: readonly Range[], covered: readonly Range[]) =>
+  ranges.some(range => covered.some(guard => range.from <= guard.to && guard.from <= range.to))
 
 /** Whether a change to a file edits a line its OS guards cover, in either version. */
 export function editsGuarded(contents: Contents | undefined, path: string): boolean {
@@ -81,4 +55,13 @@ export function editsGuarded(contents: Contents | undefined, path: string): bool
   if (before === undefined || after === undefined) return guardedLines(after ?? before ?? '').length > 0
   const changed = changedLines(contents, path, before, after)
   return overlaps(changed.before, guardedLines(before)) || overlaps(changed.after, guardedLines(after))
+}
+
+/**
+ * The files of the out-of-line modules a Rust file declares under an item's OS guard (`#[cfg(unix)] mod unix;`), as
+ * globs: each module's file and its own submodules, guarded whole though nothing in them says so. A file guarded whole
+ * (a `#![cfg(windows)]` test) isn't followed: its `mod support;` is a helper other crates share; nor is a `#[path]`.
+ */
+export function guardedModules(path: string, text: string): string[] {
+  return moduleFiles(path, text.split('\n'), guards(text).items)
 }

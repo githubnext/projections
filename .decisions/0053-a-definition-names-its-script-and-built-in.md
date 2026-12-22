@@ -69,18 +69,25 @@ that loads another extractor's module fails, naming both.
   memory ceiling and timeout, with its determinism and scope, and its
   extractions cached by the same key plus the script's bytes. Provenance names
   the built-in.
-- Like a custom extractor, it runs only with `--trust`. Whether a script may run
-  without it is still open (the proposal's decision 5).
+- Like a custom extractor, it runs only with `--trust` (the owner's answer to
+  the proposal's decision 5, 2026-12-21). starlark-rust's maintainers say it
+  "should in general not be considered secure against truly malicious code"
+  ([`evaluator.rs`](https://github.com/facebook/starlark-rust/blob/e6bcc4effd909c006e3843ce2f82167c22f2d909/starlark/src/eval/runtime/evaluator.rs#L975-L978)),
+  and its value heap relies on `unsafe` code, so a bug there could corrupt the
+  extractor's process rather than fail the script. Running scripts in an
+  OS-sandboxed worker is the condition for lifting the requirement.
+- Scripts name stages by the names the extractor already exports
+  (`openapi-spec/operations` and so on), not shorter script-only names.
 - The feature stays experimental
   ([0038](0038-starlark-for-bundled-built-ins.md)).
-- The owner answered the rest of the questions this work raised on 2026-12-21.
+- The owner answered the other questions this work raised on 2026-12-21.
   Starlark stays experimental and is decided after real use.
   `kubernetes-resources` offers scripts next, then the other configuration
   readers one at a time. The script surface is versioned under the extractor's
   semantic version (`@projections/openapi@0` while experimental). Scripts are
-  type-checked statically when they load. Editor support at launch is docs
-  only. The context's methods and the limits (an execution budget and a call
-  depth) stand as built, to be revisited with use.
+  type-checked statically when they load. Editor support at launch is docs only.
+  The context's methods and the limits (an execution budget and a call depth)
+  stand as built, to be revisited with use.
 
 ## Rejected alternatives
 

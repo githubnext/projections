@@ -61,7 +61,11 @@ definition's project:
 reads for its own settings (`includeInternal` here), passed through untouched.
 
 A script runs only with **`--trust`**, like any custom extractor. It's code from
-the repository, and the evaluator isn't a security boundary.
+the repository, and the evaluator isn't a security boundary: its maintainers say
+it shouldn't be considered secure against malicious code, and its memory
+management uses `unsafe` Rust. Running scripts in a sandbox the operating system
+enforces is what would let them run without `--trust`
+([0053](../../.decisions/0053-a-definition-names-its-script-and-built-in.md)).
 
 ## What a script has
 

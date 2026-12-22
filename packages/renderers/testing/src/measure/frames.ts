@@ -53,8 +53,9 @@ function underOutline(fill: Element, frame: Element, frameStyle: CSSStyleDeclara
  * Every HTML box with rounded corners (larger than its edge) and an edge (a border, or an outline inside its box) whose
  * painted contents reach a corner, without its edge drawn over them: there, the fill's curve meets the edge's and
  * dilutes its antialiased pixels, so the arc comes out thinner than the sides, concentric or not. A box draws its edge
- * over its contents with the kit's frame (`pk-frame`, or a `Group`), or as an outline its contents sit under. A box in
- * a subtree marked off the design system (`offSystem`) is passed by, here and in the other frame measurements.
+ * over its contents with the kit's frame (`pk-frame`, or a `Group`), or as an outline its contents sit under. Nothing
+ * in a subtree marked off the design system (`offSystem`) is measured, here and in the other frame measurements: not a
+ * box there, nor what one there paints inside a box outside it.
  */
 export function coveredFrames(root: Element = document.body): CoveredFrame[] {
   const found: CoveredFrame[] = []
@@ -71,7 +72,7 @@ export function coveredFrames(root: Element = document.body): CoveredFrame[] {
     const radii = cornerRadii(element)
     if (Math.max(...radii.values()) <= edge.width) continue
     for (const fill of element.querySelectorAll('*')) {
-      if (fill instanceof SVGElement || !visible(fill)) continue
+      if (fill instanceof SVGElement || exempt(fill) || !visible(fill)) continue
       const fillStyle = getComputedStyle(fill)
       if (!paints(fill, fillStyle)) continue
       const inner = fill.getBoundingClientRect()

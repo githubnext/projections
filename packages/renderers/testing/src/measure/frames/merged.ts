@@ -44,7 +44,7 @@ export function mergedEdges(root: Element = document.body): CoveredFrame[] {
     if (!edged.length) continue
     const box = frame.getBoundingClientRect()
     for (const inner of frame.querySelectorAll('*')) {
-      if (inner instanceof SVGElement || !visible(inner)) continue
+      if (inner instanceof SVGElement || exempt(inner) || !visible(inner)) continue
       const at = inner.getBoundingClientRect()
       // A box beside the frame's side along it: one wholly above or below it (overflowing content) meets no edge.
       if (at.height < mergedEdgeLeast || at.width < mergedEdgeLeast || at.bottom <= box.top || at.top >= box.bottom) continue

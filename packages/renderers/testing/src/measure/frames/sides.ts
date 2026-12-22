@@ -104,7 +104,7 @@ export function undrawnSides(root: Element = document.body): CoveredFrame[] {
     if (parent instanceof SVGElement || parent.childElementCount < leastRows || exempt(parent) || !visible(parent)) continue
     const box = parent.getBoundingClientRect()
     const rows = [...parent.children].filter(row => {
-      if (row instanceof SVGElement || !visible(row)) return false
+      if (row instanceof SVGElement || exempt(row) || !visible(row)) return false
       const at = row.getBoundingClientRect()
       return at.height > 0 && sides.every(side => Math.abs(inward(at, box, side)) <= 1)
     })

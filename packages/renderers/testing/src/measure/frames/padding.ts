@@ -84,10 +84,10 @@ export function unpaddedText(root: Element = document.body): CoveredFrame[] {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node.textContent?.trim()
     const parent = node.parentElement
-    if (!text || !parent || parent.closest('svg, select, textarea') || !visible(parent)) continue
+    if (!text || !parent || parent.closest('svg, select, textarea') || exempt(parent) || !visible(parent)) continue
     if (visuallyHidden(parent, getComputedStyle(parent))) continue
     const frame = frameOf(parent)
-    if (!frame || !(frame instanceof HTMLElement) || !frame.offsetWidth || exempt(frame)) continue
+    if (!frame || !(frame instanceof HTMLElement) || !frame.offsetWidth) continue
     const scale = frame.getBoundingClientRect().width / frame.offsetWidth
     const range = document.createRange()
     range.selectNodeContents(node)

@@ -115,7 +115,7 @@ function lineBoxes(node: Text, region: Element): LineBox[] {
  * above and below (`bandOf`: a table's header and rows) are measured the same way at their top and bottom, so a heading
  * wrapped onto three lines can't touch the header's lines. Text on one line, a row's label centred in its height, is
  * not checked; nor is the end of a line, which an ellipsis may cut, nor an inline-level region (a chip or pill wrapping
- * in its line), nor one in a subtree marked off the design system (`offSystem`).
+ * in its line), nor a region in a subtree marked off the design system (`offSystem`), nor text in one inside a region.
  */
 export function flushText(root: Element = document.body): FlushText[] {
   const regions = new Map<Element, {top: number; bottom: number; left?: number; band?: true}>()
@@ -137,6 +137,7 @@ export function flushText(root: Element = document.body): FlushText[] {
         ? acrossBand(line, box)
         : line.top >= box.top - rectSlop && line.bottom <= box.bottom + rectSlop && line.left >= box.left - rectSlop
     const lines = ownText(region, edges.band === true)
+      .filter(node => !exempt(node))
       .flatMap(node => lineBoxes(node, region))
       .filter(inside)
     const scale = drawnScale(region)

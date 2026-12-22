@@ -8,7 +8,7 @@ import {harnessInspector} from '@githubnext/projections-renderer-harness/playwri
  * (`lookChecks`), which list it with its reason, and still held to the behavior checks. The fixture is ours: content that
  * breaks each look check and two behavior checks, added to every renderer frame of a built-in scenario, once unmarked
  * (each check finds it) and once marked (only the behavior checks do). A new look check fails here until the fixture
- * breaks it too.
+ * breaks it too. Inside a card or frame that isn't marked, a marked subtree is one box: nothing in it is measured.
  */
 const scenario = 'code-statistics/gateway'
 const reason = 'off-system fixture'
@@ -62,8 +62,20 @@ const fixture = `
   <div class="osf-cut" style="width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">A title that should wrap before it is cut</div>
   <div class="osf-wide" style="width: 1200px; height: 4px"></div>`
 
-/** Adds the fixture to every renderer frame (a frame inside the stage page), marked off the design system or not. */
-async function addFixture(page: Page, marked: boolean): Promise<void> {
+/**
+ * A kit card and a rounded frame, neither marked, each holding a subtree (`mark`, its marker or none) that would break
+ * their insets: content with more room below it than above, and text set against the frame's side.
+ */
+const holdingFixture = (mark: string) => `
+  <div class="pk-entity-card osf-holding-card" style="display: flex; flex-direction: column; width: 160px; padding: 8px; border: 1px solid var(--projections-color-border)">
+    <div class="osf-held" ${mark} style="padding-bottom: 20px">Held content</div>
+  </div>
+  <div class="osf-holding-frame" style="width: 160px; margin-top: 8px; padding: 8px; border: 1px solid var(--projections-color-border); border-radius: 12px">
+    <div class="osf-flush" ${mark} style="margin: 0 -8px">Text against the frame</div>
+  </div>`
+
+/** Adds `html` to every renderer frame (a frame inside the stage page), in a root marked with `marker` or not marked. */
+async function addFixture(page: Page, html: string, marker?: string): Promise<void> {
   await page.addInitScript(
     ({html, marker}) => {
       if (globalThis.self === globalThis.top) return
@@ -81,7 +93,7 @@ async function addFixture(page: Page, marked: boolean): Promise<void> {
       new MutationObserver(keep).observe(document, {childList: true, subtree: true})
       document.addEventListener('DOMContentLoaded', keep)
     },
-    {html: fixture, marker: marked ? reason : undefined},
+    {html, marker},
   )
 }
 
@@ -91,9 +103,9 @@ const findings = (result: CheckResult | undefined) =>
 
 const listing = `Exempt (data-projections-off-system): div.osf-root: ${reason}`
 
-async function run(page: Page, marked: boolean): Promise<Map<string, CheckResult>> {
-  await addFixture(page, marked)
-  const results = await checkScenario(page, harnessInspector(), scenario, {checks: [...lookChecks, ...behavior]})
+async function run(page: Page, html: string, checks: readonly CheckId[], marker?: string): Promise<Map<string, CheckResult>> {
+  await addFixture(page, html, marker)
+  const results = await checkScenario(page, harnessInspector(), scenario, {checks: [...checks]})
   return new Map(results.map(result => [result.id, result]))
 }
 
@@ -104,13 +116,13 @@ test.describe('a subtree marked off the design system', () => {
   })
 
   test('unmarked, the fixture breaks every look check and the behavior checks', async ({page}) => {
-    const results = await run(page, false)
+    const results = await run(page, fixture, [...lookChecks, ...behavior])
     const missed = [...lookChecks, ...behavior].filter(id => findings(results.get(id)).length === 0)
     expect(missed, 'checks that found nothing in the unmarked fixture').toEqual([])
   })
 
   test('marked, the look checks pass it by and list it with its reason; the behavior checks still find it', async ({page}) => {
-    const results = await run(page, true)
+    const results = await run(page, fixture, [...lookChecks, ...behavior], reason)
     for (const id of lookChecks) {
       const result = results.get(id)
       expect(findings(result), id).toEqual([])
@@ -120,6 +132,23 @@ test.describe('a subtree marked off the design system', () => {
       const result = results.get(id)
       expect(findings(result).length, id).toBeGreaterThan(0)
       expect(result?.details, id).not.toContain(listing)
+    }
+  })
+
+  const holding = (results: Map<string, CheckResult>, id: CheckId) =>
+    findings(results.get(id)).filter(detail => detail.includes('osf-holding'))
+  const held = ['card-insets', 'frame-edges'] as const satisfies readonly CheckId[]
+
+  test('a card or frame that is not marked finds what it holds unmarked', async ({page}) => {
+    const results = await run(page, holdingFixture(''), held)
+    for (const id of held) expect(holding(results, id).length, id).toBeGreaterThan(0)
+  })
+
+  test('inside a card or frame that is not marked, a marked subtree is one box, measured only from outside', async ({page}) => {
+    const results = await run(page, holdingFixture(`data-projections-off-system="${reason}"`), held)
+    for (const id of held) {
+      expect(holding(results, id), id).toEqual([])
+      expect(results.get(id)?.details, id).toContain(`Exempt (data-projections-off-system): div.osf-held: ${reason}`)
     }
   })
 })

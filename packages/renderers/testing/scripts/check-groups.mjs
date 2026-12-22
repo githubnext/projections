@@ -1,6 +1,6 @@
-// Writes the lists of look and behavior checks into the testing README, between its check-groups markers, from their one
-// source, src/checks/groups.ts; the renderer guide (docs/guides/develop-a-renderer.md) links to them. With --check,
-// writes nothing and fails if the README is out of date.
+// Writes the lists of look and behavior checks into off-system.md, beside the testing README, between its check-groups
+// markers, from their one source, src/checks/groups.ts; the README and the renderer guide
+// (docs/guides/develop-a-renderer.md) link to them. With --check, writes nothing and fails if they're out of date.
 // Usage: node packages/renderers/testing/scripts/check-groups.mjs [--check]
 import {spawnSync} from 'node:child_process'
 import {readFileSync, writeFileSync} from 'node:fs'
@@ -11,7 +11,7 @@ import {behaviorChecks, lookChecks} from '../src/checks/groups.ts'
 
 const testing = join(dirname(fileURLToPath(import.meta.url)), '..')
 const root = join(testing, '..', '..', '..')
-const guides = [join(testing, 'README.md')]
+const guides = [join(testing, 'off-system.md')]
 const [start, end] = ['<!-- check-groups:start -->', '<!-- check-groups:end -->']
 
 // The formatter's own script, run by this Node: npm's `.bin` shims aren't executables on Windows.

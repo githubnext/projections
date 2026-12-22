@@ -10,7 +10,8 @@ import type {CheckId} from '../types/check-id.js'
  *   `data-projections-off-system` deliberately styles itself, so these checks pass it by and list it with its reason.
  * - `behavior`: the check holds what the renderer does and says: what it shows of a comparison, how it answers
  *   selection, hover and focus, what it tells assistive technology and the host, how its frame scrolls and fits, and that
- *   its text reads whole. These apply inside a marked subtree too.
+ *   its text, marks and links read as meant (a link across cards, a sign that reads as part of a word). These apply
+ *   inside a marked subtree too.
  */
 export type CheckGroup = 'look' | 'behavior'
 
@@ -68,6 +69,7 @@ export const checkGroups = {
   touching: 'look',
   'repeated-headers': 'behavior',
   'status-bands': 'look',
+  'status-glyphs': 'behavior',
   'pane-marks': 'behavior',
   'unchecked-surfaces': 'look',
   'chip-density': 'look',

@@ -376,7 +376,7 @@ what broke and where), or skipped:
   system's look (colors, type, spacing, change hues, label centering and drawn
   surfaces) skip it and list your reason; the behavior checks (selection, hover,
   accessibility and the rest) still apply inside it.
-  [Subtrees off the design system](../../packages/renderers/testing/README.md#subtrees-off-the-design-system)
+  [Subtrees off the design system](../../packages/renderers/testing/off-system.md)
   lists which check is which.
 - **Selection round trip** — Clicking an entity must report it to the host,
   clicking it again or clicking the background must clear the selection, and

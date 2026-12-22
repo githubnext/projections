@@ -16,7 +16,8 @@
 import {arrowHeadReach, grownPoint, isGrown, lerpPoint, padSlots, type MorphSlot} from '@githubnext/projections-renderer-kit'
 import {lerp} from './fading.js'
 import type {FrameLink} from './frame.js'
-import {bracketX, type LinkShape} from './links.js'
+import type {LinkShape} from './links.js'
+import {bracketX} from './brackets.js'
 import type {SchemaLayoutMode, SchemaPoint} from './schema.js'
 import {growingBendRoom, selfLoop} from './constants.js'
 

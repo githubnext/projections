@@ -1,7 +1,8 @@
 // Diff mode's links: every relationship of either revision, linked on the union's layout with its change status.
 import {classifyChange, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import type {SchemaLayout} from './schema.js'
-import {bracketRun, bracketX, isBracket, linkEnds, linkPortOffsets, linkTracks} from './links.js'
+import {linkEnds, linkPortOffsets, linkTracks} from './links.js'
+import {bracketRun, bracketX, isBracket} from './brackets.js'
 import type {FrameLink} from './frame.js'
 import type {Analysis} from './diff-states.js'
 import {presenceStatus} from '@githubnext/projections-renderer-kit/policy'

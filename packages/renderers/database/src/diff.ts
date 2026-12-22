@@ -4,7 +4,7 @@ import {compareIds, statusParts, type ComparisonModel} from '@githubnext/project
 import {layoutStates} from './layout.js'
 import {frameGroups} from './groups.js'
 import {schemaMetrics, type SchemaLayout} from './schema.js'
-import {loopRoom} from './links.js'
+import {loopRoom} from './brackets.js'
 import type {MeasureText, TextChrome, TextRole, TextArea} from './text.js'
 import type {FrameColumn, FrameTable, FrameTag, SchemaFrame} from './frame.js'
 import {baseType} from './types.js'

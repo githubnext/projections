@@ -54,9 +54,9 @@ test("the pane-marks probe reads a card's edge and band, and a held pane's cards
   const fixtures = new Map(
     (await stage.measure<PaneMark[]>('paneMarks')).filter(mark => mark.id.startsWith('fixture-')).map(mark => [mark.id, mark]),
   )
-  expect(fixtures.get('fixture-stripe')).toMatchObject({card: true, shown: ['Added'], edge: [], band: ['added']})
+  expect(fixtures.get('fixture-stripe')).toMatchObject({card: true, shown: ['Added'], edge: [], band: ['added'], banded: true})
   expect(fixtures.get('fixture-region')).toMatchObject({shown: ['Added'], edge: ['added'], band: ['added']})
-  expect(fixtures.get('fixture-badge')).toMatchObject({shown: ['Modified'], edge: [], band: []})
+  expect(fixtures.get('fixture-badge')).toMatchObject({shown: ['Modified'], edge: [], band: [], banded: false})
   // A name that contains a status word isn't status; a word alone in its text is, though nothing else marks it.
   expect(fixtures.get('fixture-named')).toMatchObject({words: ['Removed'], shown: ['Removed']})
   // Status said only to assistive technology counts, but it shows nothing for a band to agree with.

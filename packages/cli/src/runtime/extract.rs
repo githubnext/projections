@@ -81,9 +81,9 @@ impl Runner {
             .transpose()?;
         // A commit's official extraction is the run its CI published: it comes
         // first, then this machine's cache. CI ran it with the commit's own
-        // environment file, so it doesn't stand for a run with another one.
+        // environment file, so it doesn't stand for a run with another one, nor for one that holds the extractor fixed.
         let mut unprojected = None;
-        if examined.is_commit() && self.same_environment(examined, program)? {
+        if examined.is_commit() && self.same_environment(examined, program)? && !self.held_for(examined, definition)? {
             match self.artifacts.find(
                 self,
                 examined.repository["commit"].as_str().unwrap_or_default(),

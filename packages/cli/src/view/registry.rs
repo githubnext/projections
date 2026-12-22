@@ -24,6 +24,8 @@ pub struct Record {
     pub control: Option<String>,
     pub pid: u32,
     pub trust: bool,
+    /// It holds the extractor fixed (`--hold-extractor`, [`crate::runtime::hold`]).
+    pub hold_extractor: bool,
 }
 
 impl Record {
@@ -31,6 +33,9 @@ impl Record {
         let mut value = json!({"format": "projections.viewer", "version": 1, "url": self.url, "pid": self.pid, "trust": self.trust});
         if let Some(control) = &self.control {
             value["control"] = json!(control);
+        }
+        if self.hold_extractor {
+            value["holdExtractor"] = json!(true);
         }
         value
     }
@@ -63,6 +68,7 @@ impl Record {
             control: value["control"].as_str().map(str::to_owned),
             pid: u32::try_from(value["pid"].as_u64()?).ok()?,
             trust: value["trust"].as_bool()?,
+            hold_extractor: value["holdExtractor"].as_bool().unwrap_or(false),
         })
     }
 }
@@ -281,11 +287,22 @@ mod tests {
             control: Some("k".into()),
             pid: 7,
             trust: true,
+            hold_extractor: false,
         };
         assert_eq!(Record::parse(&record.json()), Some(record.clone()));
         // An earlier version's record, without a control key, still names its viewer.
-        let earlier = Record { control: None, ..record };
+        let earlier = Record {
+            control: None,
+            ..record.clone()
+        };
         assert_eq!(Record::parse(&earlier.json()), Some(earlier));
+        // One that holds the extractor fixed says so, and a record without it doesn't.
+        let held = Record {
+            hold_extractor: true,
+            ..record
+        };
+        assert_eq!(held.json()["holdExtractor"], true);
+        assert_eq!(Record::parse(&held.json()), Some(held));
         assert_eq!(Record::parse(&json!({"format": "other"})), None);
     }
 
@@ -296,6 +313,7 @@ mod tests {
             control: None,
             pid: 7,
             trust: false,
+            hold_extractor: false,
         };
         assert_eq!(record("http://127.0.0.1:4100/ab12/").address(), Some((4100, "ab12".to_owned())));
         assert_eq!(record("http://127.0.0.1:4100/../").address(), None);
@@ -310,6 +328,7 @@ mod tests {
             control,
             pid,
             trust: false,
+            hold_extractor: false,
         };
         // An earlier version's record has no control key: while its process runs, it is kept and nothing is sent.
         assert_eq!(verdict(&record(None, std::process::id()), limit).await, Verdict::Earlier);

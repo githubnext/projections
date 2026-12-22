@@ -98,6 +98,12 @@ pub(super) async fn stop_replaced(root: &Path, replaced: Option<Replaced>) -> Re
     Ok(None)
 }
 
+/// Whether a viewer this command starts, with `trust` or not, replaces the running one `record` names: one without
+/// trust when it has it, and one that holds the extractor fixed when this command doesn't, or the other way round.
+pub(super) fn replaces(record: &registry::Record, trust: bool) -> bool {
+    (trust && !record.trust) || record.hold_extractor != crate::runtime::hold::held()
+}
+
 /// Starts `projections view` in the background for this project of `root`,
 /// stopping itself when idle, and returns its URL once it is recorded and
 /// answers, with the record that says how to reach it. With `trust`, it replaces a viewer running without trust. It
@@ -119,6 +125,13 @@ pub(super) async fn start_viewer(root: &Path, trust: bool, port: Option<u16>) ->
         .stderr(std::process::Stdio::null());
     if trust {
         command.arg("--trust");
+    }
+    // This command's switches, which the viewer's own runs need as much as its: the variables are inherited.
+    if crate::runtime::hold::held() {
+        command.arg("--hold-extractor");
+    }
+    if crate::network::offline() {
+        command.arg("--offline");
     }
     if let Some(port) = port {
         // Said here, since the viewer's own output goes nowhere.

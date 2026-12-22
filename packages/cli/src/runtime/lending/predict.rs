@@ -42,6 +42,6 @@ impl Runner {
             return Ok(false);
         }
         let differing = self.borrowed_lockfiles_for(examined, definition)?;
-        Ok(!(self.trust && self.node_install(examined, definition, &differing).is_some()))
+        Ok(!(self.trust && !self.holds_extractor() && self.node_install(examined, definition, &differing).is_some()))
     }
 }

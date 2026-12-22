@@ -1709,7 +1709,8 @@ fn a_failed_node_install_says_why_error_first_and_its_log_keeps_what_it_wrote() 
 
 #[test]
 fn a_comparison_that_needs_an_install_fails_without_remote_and_installs_nothing() {
-    let (repository, bin) = yarn_repository(Some("touch \"$HOME/yarn-ran\"\n"));
+    // Only a shell builtin records it: PATH holds the stand-ins alone.
+    let (repository, bin) = yarn_repository(Some(": > \"$HOME/yarn-ran\"\n"));
     let home = tempfile::tempdir().unwrap();
     let cache = tempfile::tempdir().unwrap();
     let run = |args: &[&str]| {
@@ -1738,17 +1739,21 @@ fn a_comparison_that_needs_an_install_fails_without_remote_and_installs_nothing(
     assert!(!home.path().join("yarn-ran").exists(), "nothing installs");
 
     // Holding the extractor fixed compares, labeled, and still installs nothing.
-    let (succeeded, stdout) = run(&[
-        "compare",
-        "HEAD~2..HEAD~1",
-        "-p",
-        "probe",
-        "--trust",
-        "--no-cache",
-        "--hold-extractor",
-    ]);
+    let held = ["compare", "HEAD~2..HEAD~1", "-p", "probe", "--trust", "--hold-extractor", "--json"];
+    let (succeeded, stdout) = run(&held);
     assert!(succeeded, "{stdout}");
+    assert!(stdout.contains("held fixed"), "{stdout}");
     assert!(!home.path().join("yarn-ran").exists(), "nothing installs");
+
+    // With --remote, each commit installs its own, and its extraction is cached; held again, neither the cache nor the
+    // workspace's install stands in for the working tree's packages.
+    let (succeeded, stdout) = run(&["compare", "HEAD~2..HEAD~1", "-p", "probe", "--trust", "--remote", "--json"]);
+    assert!(succeeded, "{stdout}");
+    assert!(home.path().join("yarn-ran").exists(), "{stdout}");
+    assert!(!stdout.contains("held fixed"), "{stdout}");
+    let (succeeded, stdout) = run(&held);
+    assert!(succeeded, "{stdout}");
+    assert!(stdout.contains("held fixed"), "{stdout}");
 }
 
 #[test]

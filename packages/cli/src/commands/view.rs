@@ -12,7 +12,7 @@ use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 
 use super::serve::repository_options;
-use super::view_process::{open_browser, running_viewer, same_port, start_viewer, stop_replaced, stop_viewer, take_socket};
+use super::view_process::{open_browser, replaces, running_viewer, same_port, start_viewer, stop_replaced, stop_viewer, take_socket};
 use super::{FocusOn, ImageMode, Sources, Theme};
 use crate::{
     assets, help_text,
@@ -378,8 +378,9 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
         same_port(record, port)?;
     }
     let record = match (running, start) {
-        // Asked for trust, a viewer running without it is replaced at its URL (its port, which `same_port` checked).
-        (Some(record), Some((true, _))) if !record.trust => start_viewer(root, true, None).await?,
+        // Asked for trust, a viewer running without it is replaced at its URL (its port, which `same_port` checked), as
+        // is one that holds the extractor fixed when this command doesn't, or the other way round.
+        (Some(record), Some((trust, _))) if replaces(&record, trust) => start_viewer(root, trust || record.trust, None).await?,
         (Some(record), _) => record,
         (None, Some((trust, port))) => start_viewer(root, trust, port).await?,
         (None, None) => bail!(
@@ -470,7 +471,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         same_port(record, args.port)?;
     }
     match running {
-        Some(record) if args.trust && !record.trust => replace = Some(record),
+        Some(record) if replaces(&record, args.trust) => replace = Some(record),
         Some(record) => {
             let mut url = record.url.clone();
             if asked {
@@ -535,6 +536,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
             control: Some(viewer.control_key().to_owned()),
             pid: std::process::id(),
             trust: args.trust,
+            hold_extractor: crate::runtime::hold::held(),
         },
     )?;
     // A named viewer's page is the server's URL with its name.

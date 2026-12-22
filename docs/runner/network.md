@@ -100,6 +100,8 @@ packages, and so with the extractor they hold, rather than its own. Nothing
 installs, and nothing goes online. The extraction is `approximate` and says so:
 "the extractor was held fixed (--hold-extractor), so the working tree's
 installed packages, and the extractor they hold, ran over this commit's files".
+No extraction made with the commit's own packages stands in for it: the cache
+and CI's extraction are passed over, and a viewer started with it holds it too.
 
 Without it, a trusted comparison whose side needs its own packages installed
 fails when the install can't run: remote use is off, or `--offline` and the

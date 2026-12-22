@@ -5,6 +5,11 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use anyhow::Result;
+use serde_json::Value;
+
+use super::{Runner, revision::Revision};
+
 /// The variable that holds the extractor fixed, as `--hold-extractor` does, when it is set to anything but empty, `0`,
 /// `false`, `no` or `off`.
 pub const HOLD_EXTRACTOR_VARIABLE: &str = "PROJECTIONS_HOLD_EXTRACTOR";
@@ -20,4 +25,17 @@ pub fn set(hold: bool) {
 /// Whether this process holds the extractor fixed: `--hold-extractor`, or [`HOLD_EXTRACTOR_VARIABLE`].
 pub fn held() -> bool {
     HOLD_FLAG.load(Ordering::SeqCst) || std::env::var(HOLD_EXTRACTOR_VARIABLE).is_ok_and(|value| crate::network::truthy(&value))
+}
+
+impl Runner {
+    /// Whether this run holds the extractor fixed for `examined`: a commit whose own Node packages it would otherwise
+    /// install runs over the working tree's instead, so no extraction made with its own (the cache's, or CI's) stands
+    /// for it.
+    pub(super) fn held_for(&self, examined: &Revision, definition: &Value) -> Result<bool> {
+        Ok(self.holds_extractor()
+            && examined.is_commit()
+            && self
+                .node_install(examined, definition, &self.borrowed_lockfiles_for(examined, definition)?)
+                .is_some())
+    }
 }

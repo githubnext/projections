@@ -97,6 +97,7 @@ impl Views {
             control: Some(viewer.control_key().to_owned()),
             pid: std::process::id(),
             trust: self.service.trusted(),
+            hold_extractor: crate::runtime::hold::held(),
         };
         if let Err(error) = registry::write(&root, &record) {
             eprintln!("projections: the viewer isn't recorded for other processes: {error:#}");

@@ -133,10 +133,19 @@ test('an exported page holds its load event until its view has drawn, so what ca
 
 test("Chrome's one-shot headless capture of an exported page sees the drawn view, not its startup", ({browserName}) => {
   test.skip(browserName !== 'chromium', "A capture by Chrome's own command line")
-  // As `chrome --headless --dump-dom` (or `--screenshot`) is run on a file: it captures once the page has loaded.
+  // As `chrome --headless --dump-dom` (or `--screenshot`) is run on a file: it captures once the page has loaded. It
+  // keeps away from the system keychain, as Playwright's own launches do.
   const profile = mkdtempSync(join(tmpdir(), 'projections-html-capture-'))
   try {
-    const flags = ['--headless', '--no-sandbox', '--disable-gpu', `--user-data-dir=${profile}`, '--dump-dom']
+    const flags = [
+      '--headless',
+      '--no-sandbox',
+      '--disable-gpu',
+      '--use-mock-keychain',
+      '--password-store=basic',
+      `--user-data-dir=${profile}`,
+      '--dump-dom',
+    ]
     const captured = spawnSync(chromium.executablePath(), [...flags, pathToFileURL(page).href], {
       encoding: 'utf8',
       timeout: 60_000,
@@ -455,6 +464,9 @@ test('a pull request artifact of a comparison its definition never made is refus
     {timeout: 30_000},
   )
   await expect(tab.locator('iframe.ph-frame')).toHaveCount(0)
+  // The loading indicator gives way to the refusal rather than covering it.
+  await expect(tab.locator('.projections-loading')).toHaveCount(0)
+  await expect(tab.locator('.pi-error')).toBeVisible()
 })
 
 test.describe('a pull request artifact of a projection with a custom comparator', () => {

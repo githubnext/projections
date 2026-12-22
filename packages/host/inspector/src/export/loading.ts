@@ -8,11 +8,15 @@ import {loadingMachine} from './loading-lifecycle.js'
 /** The stage's renderer has drawn, or won't: `data-renderer-status` other than `loading` (`RendererStatus`). */
 const drawn = (status: string | null | undefined) => status !== null && status !== undefined && status !== 'loading'
 
-/** Whether the view has drawn, or shown its own failure (`data-projections-stage="failed"`, see `mount.tsx`). */
-function settled(document: Document): boolean {
+/**
+ * Whether the view in `document` has drawn, or says it can't: startup failed (`data-projections-stage="failed"`, see
+ * `mount.tsx`), the comparison failed (`ComparisonFailure`, `.ph-error`) or was refused (`.pi-error`), without a stage.
+ */
+function viewSettled(document: Document): boolean {
   return (
     document.documentElement.dataset.projectionsStage === 'failed' ||
-    drawn(document.querySelector('.ph')?.getAttribute('data-renderer-status'))
+    drawn(document.querySelector('.ph')?.getAttribute('data-renderer-status')) ||
+    document.querySelector('.ph-error, .pi-error') !== null
   )
 }
 
@@ -40,7 +44,7 @@ export function watchLoading(document: Document): ((message: string) => void) | 
     activities: {
       watch: (_activity, {send}) => {
         const check = () => {
-          if (settled(document)) send({type: 'drawn'})
+          if (viewSettled(document)) send({type: 'drawn'})
         }
         const watch = new MutationObserver(check)
         watch.observe(document.documentElement, {

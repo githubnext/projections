@@ -122,12 +122,15 @@ export function squareSpline(corners: readonly Point[], lead: number): Spline {
   const atPoints = [0, ...radii, 0]
   let spline: Spline = [start]
   let cursor = start
+  // Where the last brief S drawn ends, while nothing has been drawn after it.
+  let briefEnd: Point | undefined
   for (let index = 1; index < points.length - 1; index++) {
     const jog = briefJog(points, index, atPoints, cursor, {lead: reach, centered: true})
     if (jog) {
       if (length(cursor, jog.from) > positionTolerance) spline = joinSplines(spline, lineSpline(cursor, jog.from))
       spline = joinSplines(spline, briefSpline(jog.from, jog.axis, jog.side, jog.shape))
       cursor = spline.at(-1) ?? jog.to
+      briefEnd = cursor
       index++
       continue
     }
@@ -139,8 +142,12 @@ export function squareSpline(corners: readonly Point[], lead: number): Spline {
     const handle = radius * quarterCircleHandle
     spline = joinSplines(spline, [enter, toward(enter, corner, handle), toward(leave, corner, handle), leave])
     cursor = leave
+    briefEnd = undefined
   }
   const finish = toward(end, cursor, reach)
-  if (leads && length(cursor, finish) > positionTolerance) spline = joinSplines(spline, lineSpline(cursor, finish))
-  return joinSplines(spline, lineSpline(leads ? finish : cursor, end))
+  // Under a turn's worth of run between a brief S and the lead-in is drawn with the lead-in, as at rest: on its own it
+  // would read as a sliver of the S's last bend, stretching the S.
+  const split = leads && length(cursor, finish) > positionTolerance && !(briefEnd && length(cursor, finish) < routeRadius)
+  if (split) spline = joinSplines(spline, lineSpline(cursor, finish))
+  return joinSplines(spline, lineSpline(split ? finish : cursor, end))
 }

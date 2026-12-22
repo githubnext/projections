@@ -555,7 +555,7 @@ test('cards with no relationships and nothing else make a grid, in ID order', as
   }
 })
 
-test('a grid of cards with no relationships keeps one gap between its layers, however deep each layer is', async () => {
+test('a grid of cards with no relationships keeps one gap between its layers, however deep each layer is, and keeps them where it hints', async () => {
   for (const orientation of ['horizontal', 'vertical']) {
     const [flowStart, flowEnd] = orientation === 'horizontal' ? ['left', 'right'] : ['top', 'bottom']
     // Ten cards in four layers (3, 3, 2 and 2); the deep ones only in the first two, the last two all shallow.
@@ -566,11 +566,8 @@ test('a grid of cards with no relationships keeps one gap between its layers, ho
       orientation === 'horizontal'
         ? {width: deep.has(id) ? 460 : cardWidth, height: 76}
         : {width: cardWidth, height: deep.has(id) ? 460 : 76}
-    const layout = await layoutGraph(
-      ids.map(id => ({...entity(id), ...sized(id)})),
-      [],
-      {orientation},
-    )
+    const nodes = ids.map(id => ({...entity(id), ...sized(id)}))
+    const layout = await layoutGraph(nodes, [], {orientation})
     const layers = new Map()
     for (const id of ids) {
       const card = box(layout, id)
@@ -580,6 +577,19 @@ test('a grid of cards with no relationships keeps one gap between its layers, ho
     assert.equal(starts.length, 4, `${orientation}: √10 rounded up layers`)
     const gaps = starts.slice(1).map((start, index) => start - layers.get(starts[index]))
     for (const gap of gaps) assert.ok(Math.abs(gap - layerGap) < 0.5, `${orientation}: layers ${gaps} apart, not ${layerGap}`)
+    // Laid out again where it hints (a transition's step, a held pane), every card keeps its place, its row included;
+    // so do the step's smaller cards, each at the start of its row.
+    const hinted = {orientation, hints: layout.points, hintSizes: layout.sizes, layerGap: layout.layerGap, columnPitch: layout.columnPitch}
+    const again = await layoutGraph(nodes, [], hinted)
+    for (const id of ids) assert.deepEqual(box(again, id), box(layout, id), `${orientation}: ${id} keeps its place where it hints`)
+    const step = await layoutGraph(
+      ids.map(id => ({...entity(id), width: cardWidth, height: 76})),
+      [],
+      hinted,
+    )
+    for (const id of ids) {
+      assert.equal(box(step, id)[flowStart], box(layout, id)[flowStart], `${orientation}: ${id} keeps its row in a step`)
+    }
   }
 })
 

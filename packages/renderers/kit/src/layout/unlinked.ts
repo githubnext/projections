@@ -4,6 +4,7 @@ import {layerGap, nodeSpacing, rootPadding} from './placement.js'
 import type {ElkInput} from './elk-input.js'
 import type {Point} from '../edge-arrows.js'
 import {alignColumns} from './unlinked-columns.js'
+import {gridLayers, hintedSpans, mergedLayers} from './unlinked-layers.js'
 import {columnLine, type Grid} from './grid.js'
 import {pixelTolerance, layerCostParts, penultimate} from '../constants.js'
 
@@ -14,7 +15,7 @@ export interface Box {
   height: number
 }
 
-interface Span {
+export interface Span {
   start: number
   end: number
 }
@@ -76,13 +77,13 @@ export function placeUnlinked(
   const axes: Axes =
     direction === 'DOWN' ? {flow: 'y', across, depth: 'height', breadth: 'width'} : {flow: 'x', across, depth: 'width', breadth: 'height'}
   const {flow, depth, breadth} = axes
-  const slots = layerSlots(input, boxes, axes)
-  const blocks = obstacles(input, boxes, polylines, axes)
   const sizes = new Map(
     ordered
       .filter(node => unlinked.has(node.id))
       .map(node => [node.id, {width: node.width ?? cardWidth, height: node.height ?? cardHeight(node.kind)}]),
   )
+  const slots = layerSlots(input, boxes, sizes, axes)
+  const blocks = obstacles(input, boxes, polylines, axes)
   const extent = {flow: size[depth], across: size[breadth]}
   const hinted = [...unlinked]
     .filter(id => hints.has(id))
@@ -182,28 +183,6 @@ function gridPlace(
   return {flow: slots[layer]!.start, across: grid ? columnLine(grid, after, true) : after, cost: []}
 }
 
-/**
- * The layers of a grid of `ids` with nothing else (see `gridPlace`, which puts the card at each index in layer index
- * modulo `layers`): each as deep as its own deepest card and `layerGap` after the one before, so a layer of shallow
- * cards after deep ones (in a comparison, cards with fewer changes after cards with many) leaves no empty band.
- */
-function gridLayers(
-  ids: readonly string[],
-  sizes: ReadonlyMap<string, {width: number; height: number}>,
-  layers: number,
-  depth: Axes['depth'],
-): Span[] {
-  const deepest = Array.from({length: layers}, (_, layer) =>
-    Math.max(0, ...ids.flatMap((id, index) => (index % layers === layer ? [sizes.get(id)?.[depth] ?? 0] : []))),
-  )
-  let start = rootPadding
-  return deepest.map(layer => {
-    const slot = {start, end: start + layer}
-    start += layer + layerGap
-    return slot
-  })
-}
-
 /** Gives the places `ids` took to them again in ID order, read along the flow then across, among cards of one size. */
 function inReadingOrder(ids: readonly string[], placed: Map<string, Box>, {flow, across}: Axes): void {
   const bySize = new Map<string, string[]>()
@@ -248,22 +227,24 @@ function relativeHints(input: ElkInput, boxes: ReadonlyMap<string, Box>) {
 }
 
 /**
- * The layers: the spans along the flow that the laid-out cards occupy, continued at the same pitch to at least √n
- * layers for n unlinked cards, so many of them fill a few layers rather than one long one.
+ * The layers: the spans along the flow that the laid-out cards occupy (with nothing else laid out, those the cards
+ * took in the reference layout their hints come from), continued at the same pitch to at least √n layers for n
+ * unlinked cards, so many of them fill a few layers rather than one long one.
  */
-function layerSlots(input: ElkInput, boxes: ReadonlyMap<string, Box>, {flow, depth}: Axes): Span[] {
+function layerSlots(
+  input: ElkInput,
+  boxes: ReadonlyMap<string, Box>,
+  sizes: ReadonlyMap<string, {width: number; height: number}>,
+  axes: Axes,
+): Span[] {
   const {groups, laid, elkId, unlinked} = input
-  const layers: Span[] = []
-  for (const extent of laid
+  const {flow, depth} = axes
+  const spans = laid
     .filter(node => !groups.has(node.id))
     .map(node => boxes.get(elkId.get(node.id)!)!)
     .map(box => ({start: box[flow], end: box[flow] + box[depth]}))
-    .toSorted((a, b) => a.start - b.start || a.end - b.end)) {
-    const layer = layers.at(-1)
-    if (layer && extent.start < layer.end) layer.end = Math.max(layer.end, extent.end)
-    else layers.push({...extent})
-  }
-  // With nothing else laid out, the cards make their own first layer.
+  const layers = mergedLayers(spans.length ? spans : hintedSpans(input, sizes, axes))
+  // With nothing else laid out and no hints, the cards make their own first layer.
   if (!layers.length) {
     const deepest = Math.max(
       ...input.ordered

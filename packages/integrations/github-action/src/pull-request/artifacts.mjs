@@ -22,6 +22,10 @@ const unstartable = /^[^\p{L}\p{N}]+/u
 const unendable = /[^\p{L}\p{N}\p{M}]+$/u
 /** A title that already ends with the noun, as a word of its own in any case: `Code Projection`. */
 const endsWithNoun = new RegExp(`(?:^|[ ._-])${artifactNoun}$`, 'iu')
+/** The noun as every name this command gives has it, a word that ends the name or comes before a space. */
+const givenNoun = new RegExp(`(?:^|[ ._-])${artifactNoun}(?: |$)`, 'iu')
+/** Separators in a title, which only ever come before an ID in a name. */
+const separators = / (?:- )+/gu
 
 /** The noun anywhere in a suffix, in any case. */
 const nounWithin = new RegExp(artifactNoun, 'iu')
@@ -52,10 +56,11 @@ function nameText(text) {
  */
 export function titledArtifactName(title, id, {suffix = '', disambiguate = false} = {}) {
   const label = nameText(typeof title === 'string' ? title : '') || nameText(id)
-  // The title's own closing noun is kept whole with the rest of the tail; only what comes before it is shortened.
+  // The title's own closing noun is kept whole with the rest of the tail; only what comes before it is shortened. Read
+  // from its end, a name is then unambiguous: the noun, the suffix (which has neither), then ` - <id>` when it has one.
   const own = endsWithNoun.exec(label)
   const noun = own?.[0] ?? ` ${artifactNoun}`
-  const body = label.slice(0, own?.index ?? label.length)
+  const body = nameText(label.slice(0, own?.index ?? label.length).replaceAll(separators, ' '))
   const tail = [noun, suffix && ` ${suffix}`, disambiguate ? `${artifactIdSeparator}${id}` : ''].join('')
   const room = maxArtifactName - tail.length
   const name = `${fitted(body, room)}${tail}`
@@ -111,7 +116,9 @@ export function artifactPlan(index, existing, {prefix, suffix = '', creator}) {
       claim(named(title, projection.id, false), projection.id)
       claim(named(title, projection.id, true), projection.id)
     }
-    claim(`${prefix}.${projection.id}`, projection.id)
+    // An old name that reads as a new one could be another configuration's.
+    const old = `${prefix}.${projection.id}`
+    if (!givenNoun.test(old)) claim(old, projection.id)
   }
   // A name any other projection could have, ignoring case, is never published over: its artifact may be that one's.
   const free = (name, id) => Boolean(name) && [...(claimed.get(fold(name)) ?? [])].every(other => other === id)

@@ -82,6 +82,14 @@ test("an artifact is named after its projection's title, as GitHub's names allow
     titledArtifactName('Shared', 'api', {suffix: 'for docs - api'}),
   )
   assert.ok(!validArtifactSuffix('for docs - api') && !validArtifactSuffix('Projection docs') && validArtifactSuffix('for docs-api'))
+  // Nor can a title: a separator in it is a space, so ` - ` only ever comes before an ID.
+  assert.equal(
+    titledArtifactName('Shared', 'projection', {suffix: 'for docs', disambiguate: true}),
+    'Shared projection for docs - projection',
+  )
+  assert.equal(titledArtifactName('Shared projection for docs - projection', 'x'), 'Shared projection for docs projection')
+  assert.equal(titledArtifactName('Routes - v2 - - api', 'x'), 'Routes v2 api projection')
+  assert.equal(titledArtifactName('Routes -projection', 'x'), 'Routes-projection')
 })
 
 test("a long title is shortened to fit GitHub's length limit, keeping the rest of the name whole", () => {
@@ -109,18 +117,14 @@ test('projections whose titles give the same name each add their IDs, and a name
     plan.publish.map(item => item.name),
     ['Code breakdown projection - self-code-breakdown', 'code BREAKDOWN projection - code-breakdown', 'SDK API projection'],
   )
-  // Disambiguated or not, a name two projections would share is published for neither second one.
+  // IDs that differ only in case can still give one name, ignoring case: neither is published over the other's.
   const clash = comparison([
-    {id: 'a', title: 'A projection - projection', status: 'changed', notable: true, prArtifact: page('a')},
-    {id: 'projection', title: 'A', status: 'changed', notable: true, prArtifact: page('projection')},
-    {id: 'c', title: 'A', status: 'changed', notable: true, prArtifact: page('c')},
+    {id: 'Api', title: 'Same', status: 'changed', notable: true, prArtifact: page('Api')},
+    {id: 'api', title: 'Same', status: 'changed', notable: true, prArtifact: page('api')},
   ])
   const clashed = artifactPlan(clash, [], {prefix: 'projections', creator: bot})
-  assert.deepEqual(
-    clashed.publish.map(item => item.name),
-    ['A projection - projection - a', 'A projection - c'],
-  )
-  assert.equal(clashed.skipped.length, 1)
+  assert.deepEqual(clashed.publish, [])
+  assert.equal(clashed.skipped.length, 2)
   // Only an ID that can't end a name, with no other name to take, is skipped.
   const trailing = comparison([
     {id: 'trailing-', title: 'Same', status: 'changed', notable: true, prArtifact: page('trailing-')},
@@ -143,6 +147,8 @@ test("a renamed projection's old artifact, and one named the way they were befor
     // Still changes, but has no page this time: its old artifact stays until a new one replaces it.
     {id: 'services', title: 'Services', status: 'changed', notable: true},
     {id: 'broken', title: 'Broken', status: 'failed', notable: false},
+    // Its old name reads as a new one, which could be another configuration's: it's left alone.
+    {id: 'legacy-projection', title: 'Legacy', status: 'unchanged', notable: false},
   ])
   const existing = [
     artifact('Public API projection', 1),
@@ -151,6 +157,7 @@ test("a renamed projection's old artifact, and one named the way they were befor
     artifact('projections.services', 4),
     artifact('projections.broken', 5),
     // A person's in the old format, another prefix's, and an ID the index doesn't list: never touched.
+    artifact('projections.legacy-projection', 10),
     artifact('projections.teams', 6, 'octocat'),
     artifact('coverage.teams', 7),
     artifact('projections.unlisted', 8),

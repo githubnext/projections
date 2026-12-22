@@ -554,6 +554,33 @@ fn frames_record_the_playback_loop_back_and_forth() {
         rgba(shown, apng_channels) == rgba(expected, channels),
         "the animated PNG opens on the first frame"
     );
+    // Both themes from one recording, each beside FILE with its theme before the extension, the first as recorded alone.
+    let themed = output.path().join("themed.png");
+    succeeded(&cli(
+        repo.path(),
+        &browser,
+        &[
+            "compare",
+            &range,
+            "-p",
+            "files",
+            "--width",
+            "320",
+            "--height",
+            "240",
+            "--fps",
+            "4",
+            "--theme",
+            "light,dark",
+            "--apng",
+            &themed.to_string_lossy(),
+        ],
+    ));
+    assert!(!themed.exists());
+    let light = fs::read(output.path().join("themed.light.png")).unwrap();
+    let dark = fs::read(output.path().join("themed.dark.png")).unwrap();
+    assert!(light == animated, "the light recording is the one recorded alone");
+    assert!(dark != light, "the dark recording is drawn in its theme");
     // Only an animated comparison has playback.
     let still = cli(
         repo.path(),
@@ -1482,10 +1509,9 @@ fn a_workflow_taller_than_its_frame_widens_to_its_own_width() {
 }
 
 /// A playback long enough to have run the renderer frame out of memory records whole: the release pipeline's three steps
-/// at the default 12 frames a second, drawn by the graph renderer. Each frame is a navigation, and the browser keeps the
-/// renderer frame's process across them; without the recorder's memory pressure between frames, the garbage of the
-/// earlier frames' documents piled up there faster than it was collected, until the frame ran out of memory partway
-/// through and never painted.
+/// at the default 12 frames a second, drawn by the graph renderer. When each frame was a navigation, the garbage of the
+/// earlier frames' documents piled up in the renderer frame's process faster than it was collected, until the frame ran
+/// out of memory partway through and never painted; frames are now steps of one page, which must hold up as long.
 #[test]
 fn a_long_playback_records_every_frame_at_the_default_rate() {
     let Some(browser) = prerequisites("snapshot of a long playback") else {

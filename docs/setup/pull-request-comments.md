@@ -147,19 +147,20 @@ PNGs, such as an email client, shows the first frame, the before side. A reader
 who asks for reduced motion sees the light still image in place of the
 animation, whatever their theme. A projection drawn at the head alone (new, or
 redefined) doesn't play, so it stays still. It's off by default because it costs
-time: each theme is a recording of its own, about a second for each frame it
-records at 12 frames a second, so a few minutes a projection. The
-[saved comparison example](../../examples/saved-comparison/README.md), 111
-frames a theme, took four minutes for both on a busy machine. compare starts no
-recording after 15 minutes, so the job finishes with its stills well within its
-30-minute timeout; later projections stay still, with a note. The files are
-small, since each frame after the first holds only what changed: that example's
-are 79 KB and 76 KB, and a 22-job CI graph's 136 frames are 266 KB, though a
-very wide diagram's can be several MB. An animation over the 10 MB publish
-commits of one image, or past the 100 MB it commits at once, stays in the
-artifact, and the comment shows that projection still, saying why. It needs
-Projections 0.7.0 or later: with an older CLI, the comment notes it wasn't
-animated.
+time: the CLI opens the comparison once, steps it through the playback at 12
+frames a second, then records it again in the other theme on the same page, so
+each frame costs a repaint and a capture. compare records once every
+projection's stills are drawn, and the changed projections share 15 minutes of
+recording: each gets an equal share of what is left, and time one doesn't use
+goes to those after it, so the job finishes with its stills well within its
+30-minute timeout. A projection that runs out of its share, or one that starts
+once the 15 minutes are spent, stays still, with a note. The files are small,
+since each frame after the first holds only what changed: that example's are 79
+KB and 76 KB, and a 22-job CI graph's 136 frames are 266 KB, though a very wide
+diagram's can be several MB. An animation over the 10 MB publish commits of one
+image, or past the 100 MB it commits at once, stays in the artifact, and the
+comment shows that projection still, saying why. It needs Projections 0.7.0 or
+later: with an older CLI, the comment notes it wasn't animated.
 
 **In the Artifacts tab.** With `pr-artifacts: true`, the workflow also publishes
 each projection the pull request changes as a

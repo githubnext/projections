@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {playbackRequest} from '../dist/ui/snapshot/playback.js'
 import {snapshotScope} from '../dist/ui/snapshot/scope.js'
 import {customRendererPrefix, snapshotSettings} from '../dist/ui/snapshot/settings.js'
 
@@ -89,6 +90,23 @@ test('snapshot settings reject anything the CLI never sends', () => {
   assert.throws(() => snapshotSettings('?frame=page&hug=1'), /hug their content/u)
   assert.throws(() => snapshotSettings('?direction=sideways'), /direction/u)
   for (const turn of ['0', '', 'NaN', '1001']) assert.throws(() => snapshotSettings(`?turn=${turn}`), /turn/u)
+})
+
+test('a recording steps the playback in place only with a progress, a direction and a name for the step', () => {
+  assert.deepEqual(playbackRequest({progress: 0.25, direction: 'backward', step: '7'}), {progress: 0.25, direction: -1, step: '7'})
+  assert.deepEqual(playbackRequest({progress: 1, direction: 'forward', step: '1'}), {progress: 1, direction: 1, step: '1'})
+  for (const detail of [
+    undefined,
+    'light',
+    {progress: 2, direction: 'forward', step: '1'},
+    {progress: Number.NaN, direction: 'forward', step: '1'},
+    {progress: 0.5, direction: 'sideways', step: '1'},
+    {progress: 0.5, direction: 'forward', step: ''},
+    {progress: 0.5, direction: 'forward', step: 'x'.repeat(65)},
+    {progress: 0.5, direction: 'forward'},
+  ]) {
+    assert.equal(playbackRequest(detail), undefined, JSON.stringify(detail))
+  }
 })
 
 test('the custom renderer prefix must be a same-origin directory, and is absent when the server serves none', () => {

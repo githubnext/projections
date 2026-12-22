@@ -87,6 +87,10 @@ fn same_frames(name: &str, recorded: &[super::PlaybackFrame], expected: &[super:
     }
 }
 
+/// The most entries a page's navigation history keeps, which is what counts its navigations: a recording that opens the
+/// page more often than this can't be counted.
+const HISTORY_ENTRIES: usize = 50;
+
 /// A recording opens the page a fixed number of times, however many frames it draws, and steps it in place
 /// through the playback, drawing each frame as opening the page at it draws it; its other theme is drawn on the
 /// same page, as a recording in that theme alone draws it, opening nothing more.
@@ -95,33 +99,42 @@ async fn a_recording_steps_one_page_through_its_playback_and_draws_what_opening_
     let Some(browser) = prerequisites() else {
         return;
     };
-    let reopened = record(&browser, Theme::Light, &[], 4.0, Stepping::Reload).await;
-    let stepped = record(&browser, Theme::Light, &[], 4.0, Stepping::InPlace).await;
+    let reopened = record(&browser, Theme::Light, &[], 2.0, Stepping::Reload).await;
+    let stepped = record(&browser, Theme::Light, &[], 2.0, Stepping::InPlace).await;
     same_frames("stepped in place", &stepped.frames, &reopened.frames);
     assert!(stepped.frames.len() > 4, "{} frames", stepped.frames.len());
+    assert!(
+        reopened.navigations < HISTORY_ENTRIES,
+        "{} navigations fill the history",
+        reopened.navigations
+    );
     assert!(
         reopened.navigations >= stepped.navigations + stepped.frames.len() - 1,
         "opened again for every frame: {} navigations against {}",
         reopened.navigations,
         stepped.navigations
     );
-    let fewer = record(&browser, Theme::Light, &[Theme::Dark], 2.0, Stepping::InPlace).await;
+    let fewer = record(&browser, Theme::Light, &[Theme::Dark], 1.0, Stepping::InPlace).await;
     assert!(fewer.frames.len() < stepped.frames.len());
     assert_eq!(
         fewer.navigations, stepped.navigations,
         "fewer frames and another theme open the page no more often"
     );
-    let both = record(&browser, Theme::Light, &[Theme::Dark], 4.0, Stepping::InPlace).await;
+    let both = record(&browser, Theme::Light, &[Theme::Dark], 2.0, Stepping::InPlace).await;
     assert_eq!(both.navigations, stepped.navigations);
     same_frames("light, then dark", &both.frames, &stepped.frames);
-    let dark = record(&browser, Theme::Dark, &[], 4.0, Stepping::InPlace).await;
+    let dark = record(&browser, Theme::Dark, &[], 2.0, Stepping::InPlace).await;
     assert_eq!(both.others.len(), 1);
     same_frames("dark from the same page", &both.others[0], &dark.frames);
 }
 
 /// How many items the budget's synthetic model graph has: large enough that opening the page takes seconds, small
 /// enough to record in CI time.
-const BUDGET_MODELS: usize = 600;
+const BUDGET_MODELS: usize = 400;
+/// The size the budget's frames are drawn at, CSS px: exact, so each capture is cheap and the time is the page's.
+const BUDGET_SIZE: [u32; 2] = [1280, 800];
+/// The frames a second the budget's recording samples playback at.
+const BUDGET_FPS: f64 = 2.0;
 /// The most documents a recording may load, however many frames it draws: one to plan the loop, the hugging card's
 /// openings and the sized page, and once more when a later frame needs a larger size.
 const BUDGET_NAVIGATIONS: usize = 8;
@@ -205,7 +218,7 @@ async fn recording_a_large_comparison_opens_its_page_a_fixed_number_of_times_and
         fitted: true,
         frame: Frame::Card,
         matte: None,
-        size: Size::hug(),
+        size: Size::exact(BUDGET_SIZE[0], BUDGET_SIZE[1]),
         scale: 1.0,
         browser: browser.clone(),
         transport: browser::Transport::default(),
@@ -217,7 +230,9 @@ async fn recording_a_large_comparison_opens_its_page_a_fixed_number_of_times_and
     crate::snapshot::render(request(Some(0.5))).await.unwrap();
     let fresh = opened.elapsed().as_secs_f64();
     let started = std::time::Instant::now();
-    let recording = record_stepping(request(None), 1000.0 / 8.0, &[], Stepping::InPlace).await.unwrap();
+    let recording = record_stepping(request(None), 1000.0 / BUDGET_FPS, &[], Stepping::InPlace)
+        .await
+        .unwrap();
     let per_frame = started.elapsed().as_secs_f64() / recording.frames.len() as f64;
     eprintln!(
         "{} frames, {} navigations, {per_frame:.2} s a frame, {fresh:.2} s to open and draw once",

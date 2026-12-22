@@ -428,9 +428,9 @@ viewer loops it at 1× speed (forward from base to head, a hold, backward, and a
 hold, with direction-specific motion, pacing, and per-step holds) as one looping
 animated PNG: each hold is one frame with its full duration, starting at the
 base hold, and both endpoints omit change highlighting. It keeps full color and
-alpha, so the rounded card sits cleanly on any background, and plays in browsers
-and on GitHub; other viewers show its first frame. Repeated frames join, and
-later frames hold only the region that changed.
+alpha, so it sits cleanly on any background, and plays in browsers and on
+GitHub. Repeated frames join, and later ones hold only what changed. The page
+opens once and steps through it; `light,dark` records each theme on that page.
 
 ```sh
 projections compare main..HEAD -p files --theme dark --scale 2 --apng change-dark.png

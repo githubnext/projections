@@ -65,16 +65,17 @@ const budgets = [
  * renderer, the working tree alone and HEAD → the working tree. `projections check` runs both for a new projection, so
  * a check that slows down on a small document slows every new projection's first check (#881); each is timed on its own.
  *
- * On a workstation the checks take about 8.5 s and 24 s (an Apple-silicon Mac); the budgets sit about a third above. On
- * CI, over five runs in December 2026, they took 13.5-13.6 s and 38.2-38.7 s on runners calibrated at 1.08-1.13, and
- * 11.0-11.7 s and 30.6-32.7 s on runners at 0.74-0.79. Much of their time is the checks' fixed waits (a scope switch is
- * watched 1.6 s), so they follow the runner's speed far less than the calibration does: scaled down by it, the fastest
- * runner's budget would leave a fifth to spare. So a runner's calibration stretches these budgets when it is slow but
- * never shrinks them when it is fast, and CI's sit about a third above the slowest run.
+ * On a workstation the checks take about 8 s and 20 s (an Apple-silicon Mac); the budgets sit about a third above. On
+ * CI they took 9.9-10.8 s and 26.1-29.1 s over three runs in December 2026, on runners calibrated at 0.98-1.09. Earlier
+ * runs (on an older fixture and main) took about 80% as long on runners at 0.74-0.79 as on those at 1.08-1.13: much of
+ * their time is the checks waiting on frames and on moves that run on a clock, so they follow the runner's speed far
+ * less than the calibration does, and scaled down by it the fastest runner's budget would leave a fifth to spare. So a
+ * runner's calibration stretches these budgets when it is slow but never shrinks them when it is fast, and CI's sit
+ * about a third above the slowest run.
  */
 const scaffoldBudgets = [
-  {key: 'scaffold/now', name: 'working tree', budgetMs: 12_000, ciMs: 18_000},
-  {key: 'scaffold/compared', name: 'HEAD → working tree', budgetMs: 32_000, ciMs: 52_000},
+  {key: 'scaffold/now', name: 'working tree', budgetMs: 11_000, ciMs: 15_000},
+  {key: 'scaffold/compared', name: 'HEAD → working tree', budgetMs: 27_000, ciMs: 39_000},
 ]
 
 /**

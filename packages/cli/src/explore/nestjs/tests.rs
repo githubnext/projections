@@ -82,7 +82,7 @@ fn routes_with_a_computed_global_prefix_need_configuration() {
         ),
         (
             "src/main.ts",
-            "const app = await NestFactory.create(AppModule); app.setGlobalPrefix(config.get('prefix'), {exclude: ['/']});",
+            "import {NestFactory} from '@nestjs/core'; const app = await NestFactory.create(AppModule); app.setGlobalPrefix(config.get('prefix'), {exclude: ['/']});",
         ),
     ] {
         let path = root.join(file);
@@ -105,21 +105,30 @@ fn routes_with_a_computed_global_prefix_need_configuration() {
 #[test]
 fn routes_only_need_a_prefix_for_selected_computed_calls_without_an_override() {
     let root = tempfile::tempdir().unwrap();
+    let app = "import {NestFactory} from '@nestjs/core'; const app = await NestFactory.create(AppModule);";
+    let main = format!("{app} app.setGlobalPrefix(config.get('prefix'), {{exclude: ['/']}});");
+    let spec = format!("{app} app.setGlobalPrefix(computed);");
+    // NestJS's own implementation of the method sets no application's prefix.
+    let framework = "export class NestApplication { setGlobalPrefix(prefix) { this.config.setGlobalPrefix(prefix); } }";
     for (file, text) in [
-        ("src/main.ts", "app.setGlobalPrefix(config.get('prefix'), {exclude: ['/']});"),
+        ("src/main.ts", main.as_str()),
         ("src/literal.ts", "app.setGlobalPrefix('api'); // app.setGlobalPrefix(computed)"),
-        ("src/main.spec.ts", "app.setGlobalPrefix(computed);"),
+        ("src/main.spec.ts", spec.as_str()),
+        ("src/nest-application.ts", framework),
     ] {
         let path = root.path().join(file);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, text).unwrap();
     }
-    let files: Vec<String> = ["src/main.ts", "src/literal.ts", "src/main.spec.ts"].map(str::to_owned).into();
+    let files: Vec<String> = ["src/main.ts", "src/literal.ts", "src/main.spec.ts", "src/nest-application.ts"]
+        .map(str::to_owned)
+        .into();
     let needs = |inputs: Value| routes(root.path(), &files, &json!({"inputs": inputs}));
     assert!(needs(json!({})).is_some());
     assert!(needs(json!({"globalPrefix": "api"})).is_none());
     assert!(needs(json!({"globalPrefix": ""})).is_none());
     assert!(needs(json!({"sources": "src/literal.ts"})).is_none());
+    assert!(needs(json!({"sources": "src/nest-application.ts"})).is_none());
     assert!(needs(json!({"sources": "src/main.ts"})).is_some());
     assert!(needs(json!({"sources": "src"})).is_some());
     assert!(needs(json!({"sources": "**/*.spec.ts"})).is_some());

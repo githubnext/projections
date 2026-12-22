@@ -9,7 +9,7 @@ use crate::constants::CONFIGURES;
 use crate::controllers::{NEST_CORE, Nest};
 use crate::modules::{module_paths, registers};
 use crate::routes::Unresolved;
-use crate::scan::Call;
+use crate::scan::{Call, Scanned};
 use crate::{Routing, SourceFile};
 use anyhow::Result;
 
@@ -146,7 +146,8 @@ impl Routing<'_> {
         packages.push(NEST_CORE.to_owned());
         let core: Vec<Nest> = self.files.iter().map(|file| Nest::of(&file.scanned.imports, &packages)).collect();
         let mut applications = bootstrapped(&self.files, &core);
-        let on_applications = application::on_applications(&self.files, &core);
+        let scanned: Vec<&Scanned> = self.files.iter().map(|file| &file.scanned).collect();
+        let on_applications = application::on_applications(&scanned, &core);
         // Only a call on an application configures one: NestJS's own `this.config.setGlobalPrefix(prefix)`, or a test
         // module's application, configures none.
         let calls: Vec<(Located<'_>, &Nest)> = self

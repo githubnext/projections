@@ -3,9 +3,8 @@
 //! an application it creates (or a helper it's passed to), in its directory, give every route of its controllers its
 //! global prefix and versioning.
 
-use crate::SourceFile;
 use crate::controllers::{Nest, Versions};
-use crate::scan::Call;
+use crate::scan::{Call, Scanned};
 use crate::syntax::Expr;
 use std::collections::HashSet;
 use std::ops::Range;
@@ -151,17 +150,17 @@ fn holds(holders: &[Holder], name: &str, at: usize) -> bool {
         .any(|(holder, scope)| holder == name && scope.as_ref().is_none_or(|scope| scope.contains(&at)))
 }
 
-/// Whether each of each file's calls is on an application `NestFactory` created (`core` gives each file's names for
-/// `@nestjs/core`'s exports): on the name a bootstrapping `create` call's result is assigned to, anywhere in its
+/// Whether each of each file's calls is on an application `NestFactory` created (`files` are what each file declares,
+/// `core` each file's names for `@nestjs/core`'s exports): on the name a bootstrapping `create` call's result is assigned to, anywhere in its
 /// file, or, in a function's body, on its parameter that an application is passed to, through any number of helpers.
 /// A function is matched by its name, in any file: `configure(app)` passes the application to every function named
 /// `configure`.
-pub fn on_applications(files: &[SourceFile], core: &[Nest]) -> Vec<Vec<bool>> {
+pub fn on_applications(files: &[&Scanned], core: &[Nest]) -> Vec<Vec<bool>> {
     let mut holders: Vec<Vec<Holder>> = files
         .iter()
         .zip(core)
         .map(|(file, core)| {
-            let created = file.scanned.calls.iter().filter(|call| bootstraps(call, core));
+            let created = file.calls.iter().filter(|call| bootstraps(call, core));
             created.filter_map(|call| call.assigned.clone()).map(|name| (name, None)).collect()
         })
         .collect();
@@ -170,7 +169,7 @@ pub fn on_applications(files: &[SourceFile], core: &[Nest]) -> Vec<Vec<bool>> {
     loop {
         let mut changed = false;
         for (file, holders) in files.iter().zip(&holders) {
-            for invocation in &file.scanned.invocations {
+            for invocation in &file.invocations {
                 for (index, argument) in invocation.arguments.iter().enumerate() {
                     if argument.as_deref().is_some_and(|argument| holds(holders, argument, invocation.at)) {
                         changed |= passed.insert((invocation.name.clone(), index));
@@ -179,7 +178,7 @@ pub fn on_applications(files: &[SourceFile], core: &[Nest]) -> Vec<Vec<bool>> {
             }
         }
         for (file, holders) in files.iter().zip(&mut holders) {
-            for function in &file.scanned.functions {
+            for function in &file.functions {
                 for (index, parameter) in function.parameters.iter().enumerate() {
                     let Some(parameter) = parameter else {
                         continue;
@@ -199,13 +198,7 @@ pub fn on_applications(files: &[SourceFile], core: &[Nest]) -> Vec<Vec<bool>> {
     files
         .iter()
         .zip(&holders)
-        .map(|(file, holders)| {
-            file.scanned
-                .calls
-                .iter()
-                .map(|call| holds(holders, call.receiver(), call.at))
-                .collect()
-        })
+        .map(|(file, holders)| file.calls.iter().map(|call| holds(holders, call.receiver(), call.at)).collect())
         .collect()
 }
 

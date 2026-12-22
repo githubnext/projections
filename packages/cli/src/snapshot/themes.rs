@@ -188,6 +188,16 @@ fn capture_others(browser: &mut Browser, session: &str, options: &mut Capture, r
     others
 }
 
+/// Switches the page to `theme` in place for what is drawn next, as a recording draws its playback again in each other
+/// theme (`recording`): `options.theme` becomes it, and the page is ready in it (`ready_in`) within the capture's time.
+pub(super) fn redraw_in(browser: &mut Browser, session: &str, options: &mut Capture, theme: Theme) -> Result<()> {
+    options.theme = theme;
+    let deadline = Instant::now() + options.timeout;
+    switch(browser, session, theme, deadline)
+        .and_then(|()| ready_in(browser, session, options, deadline))
+        .map_err(|error| late::past(error, options, deadline))
+}
+
 /// Draws the capture the page was just captured as, `png` in the first theme, in its other themes (`Capture::also`),
 /// on the page as it stands (see the module).
 pub(super) fn captured(browser: &mut Browser, session: &str, options: &mut Capture, png: &[u8]) -> Result<()> {

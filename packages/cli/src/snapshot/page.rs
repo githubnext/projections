@@ -58,6 +58,7 @@ pub async fn page(request: PageRequest) -> Result<Snapshot> {
         framed: false,
         missed: false,
         snapshot: false,
+        step: None,
         also: Vec::new(),
         themed: Vec::new(),
         lent: Duration::ZERO,

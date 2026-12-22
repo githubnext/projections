@@ -119,6 +119,11 @@ export const quiet = 250
 /** The longest a snapshot's turn frame may be, ms. */
 export const maxTurnFrameMs = 1000
 
+// snapshot/playback.ts
+
+/** The longest name a recording may give a playback step, characters. */
+export const maxPlaybackStepLength = 64
+
 // sweep/grid.tsx
 
 /** How many changes the sweep grid shows by default, and at most. */

@@ -1302,18 +1302,26 @@ if (args.includes('--png')) {
   for (const file of files) writeFileSync(file, Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1'))
 }
 if (args.includes('--apng')) {
-  // STAND_IN_APNG: old refuses --apng as a CLI from before it does; fail-<theme> fails recording that theme.
+  // STAND_IN_APNG: old refuses --apng as a CLI from before it does; one-theme refuses two themes for it as a CLI from
+  // before recording both in one run does; fail-<theme> fails recording that theme.
   if (process.env.STAND_IN_APNG === 'old') {
     process.stderr.write("error: unexpected argument '--apng' found\\n")
     process.exit(2)
   }
-  if (process.env.STAND_IN_APNG === 'fail-' + themes[0]) {
+  if (process.env.STAND_IN_APNG === 'one-theme' && themes.length > 1) {
+    process.stderr.write('projections: --frames and --apng draw one --theme\\n')
+    process.exit(1)
+  }
+  if (themes.some(theme => process.env.STAND_IN_APNG === 'fail-' + theme)) {
     process.stderr.write('projections: The renderer did not finish painting\\n')
     process.exit(1)
   }
   const bytes = Buffer.alloc(Number(process.env.STAND_IN_APNG_BYTES || 16))
   Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1').copy(bytes)
-  writeFileSync(args[args.indexOf('--apng') + 1], bytes)
+  // With more than one theme, the CLI writes each theme's recording beside --apng, the theme before its extension.
+  const apng = args[args.indexOf('--apng') + 1]
+  const files = themes.length > 1 ? themes.map(theme => apng.replace(/\\.png$/u, '.' + theme + '.png')) : [apng]
+  for (const file of files) writeFileSync(file, bytes)
 }
 if (args.includes('--html') && process.env.STAND_IN_HTML === 'fail') {
   process.stderr.write('projections: the viewer could not be written\\n')
@@ -1522,18 +1530,11 @@ test(
     assert.doesNotMatch(read(off, snapshotIndex), /animat/u)
     assert.deepEqual(off.outputs, {...unset.outputs, directory: off.outputs.directory, 'html-directory': off.outputs['html-directory']})
 
-    // On: the changed projection's playback, one theme a run, capped at max-width as its images are.
+    // On: the changed projection's playback, both themes in one run, capped at max-width as its images are.
     const on = await render('on', {INPUT_APNG: 'true', INPUT_MAX_WIDTH: '1600'})
     assert.equal(on.status, 0, on.stderr)
-    for (const theme of ['light', 'dark']) {
-      assert.match(
-        on.stdout,
-        new RegExp(
-          `^projections show --from \\S+teams\\.json --apng \\S+teams\\.${theme}\\.animated\\.png --theme ${theme} --max-width 1600$`,
-          'mu',
-        ),
-      )
-    }
+    assert.equal(on.stdout.match(/ --apng /gu).length, 1)
+    assert.match(on.stdout, /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --theme light,dark --max-width 1600$/mu)
     assert.doesNotMatch(on.stdout, /--apng \S+services/u)
     assert.match(on.stdout, /^Animated 1 of 2 projections, 0\.0 MB in \d+ s$/mu)
     const index = JSON.parse(read(on, comparisonIndex))
@@ -1592,10 +1593,28 @@ test(
     const oldIndex = JSON.parse(read(old, comparisonIndex))
     assert.deepEqual(oldIndex.notes, ['Not animated: apng needs Projections 0.7.0 or later, and this comparison used 0.5.0.'])
     assert.ok(oldIndex.projections.every(projection => !projection.animations && projection.images.length === 2))
+    // A CLI that records one theme a run records each on its own, under the same names.
+    const oneTheme = await render('one-theme', {INPUT_APNG: 'true', STAND_IN_APNG: 'one-theme'})
+    assert.equal(oneTheme.status, 0, oneTheme.stderr)
+    for (const theme of ['light', 'dark']) {
+      assert.match(
+        oneTheme.stdout,
+        new RegExp(`^projections show --from \\S+teams\\.json --apng \\S+teams\\.${theme}\\.animated\\.png --theme ${theme}$`, 'mu'),
+      )
+    }
+    assert.match(oneTheme.stdout, /^This CLI records one theme a run, so each theme is recorded on its own$/mu)
+    const oneThemeTeams = JSON.parse(read(oneTheme, comparisonIndex)).projections.find(projection => projection.id === 'teams')
+    assert.deepEqual(
+      oneThemeTeams.animations.map(recorded => recorded.path),
+      ['teams.light.animated.png', 'teams.dark.animated.png'],
+    )
     // A theme that fails records neither: both themes' readers see the stills, with a note why.
     const failed = await render('failed', {INPUT_APNG: 'true', STAND_IN_APNG: 'fail-dark'})
     assert.equal(failed.status, 0, failed.stderr)
-    assert.match(failed.stdout, /::warning title=Projection teams::Couldn't animate it \(dark\): The renderer did not finish painting/u)
+    assert.match(
+      failed.stdout,
+      /::warning title=Projection teams::Couldn't animate it \(light and dark\): The renderer did not finish painting/u,
+    )
     const failedTeams = JSON.parse(read(failed, comparisonIndex)).projections.find(projection => projection.id === 'teams')
     assert.equal(failedTeams.animations, undefined)
     assert.ok(failedTeams.notes.includes("Couldn't animate it: The renderer did not finish painting"))
@@ -1628,7 +1647,19 @@ test(
     assert.equal(timeouts.length, 1)
     assert.ok(timeouts[0] > 0 && timeouts[0] <= 60_000, `timeout ${timeouts[0]}`)
     assert.equal(overrun.animations, undefined)
-    assert.deepEqual(overrunNotes, ["Couldn't animate it: it was still recording at the end of the comparison's 15 minutes of recording"])
+    assert.deepEqual(overrunNotes, [
+      "Couldn't animate it: it was still recording at the end of its share of the comparison's 15 minutes of recording",
+    ])
+    // Several still to record share what is left equally, this one included: the first can't spend the others' time.
+    const shared = []
+    const sharing = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}
+    const timed = async (drawing, {timeout}) => {
+      shared.push(timeout)
+      return {status: null, signal: 'SIGTERM', timedOut: true, stdout: '', stderr: ''}
+    }
+    await animateProjection(directory, sharing, timed, {notes: [], failure: cliFailure, spent: maxAnimationSeconds - 600, sharing: 4})
+    assert.equal(shared.length, 1)
+    assert.ok(shared[0] > 149_000 && shared[0] <= 150_000, `timeout ${shared[0]}`)
     // One stopped by anything else says so, in words: never the run's result itself.
     const killedNotes = []
     const killed = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}

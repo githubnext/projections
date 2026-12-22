@@ -13,7 +13,7 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {drawThemes, predatesPlainPrArtifact, predatesRendererBundle, projectionId, refusedOption, sha256, snapshotIndex} from '../lib.mjs'
 import {maxWidthInput} from '../max-width.mjs'
-import {animateProjection, publishedAnimations} from './animations.mjs'
+import {animatesProjection, animateProjections, publishedAnimations} from './animations.mjs'
 import {
   annotation,
   artifactManifest,
@@ -203,6 +203,12 @@ async function draw(id, document) {
   return {images, text, notes}
 }
 
+/** Has `show` draw with `renderer`'s custom renderer, when it has one that is drawable (`rendererArguments`). */
+function useRenderer(renderer) {
+  const {directory} = drawable(renderer)
+  rendererArguments = directory ? ['--renderer-bundle', path.join(inputs, directory)] : []
+}
+
 /** A CLI from before --apng: it animates nothing for the rest of the run, which the comment's notes say. */
 function refuseAnimation() {
   animates = false
@@ -256,7 +262,8 @@ const projections = []
 const withheld = new Set(plan.base.withheld ?? [])
 const ids = plan.base.missing ? [] : [...new Set([...heads.keys(), ...bases.keys()])].toSorted()
 let drawn = 0
-let animationSeconds = 0
+// The changed projections to record once every projection is drawn, with what each needs to record (see below).
+const recordings = []
 for (const id of ids) {
   const head = heads.get(id)
   const base = bases.get(id)
@@ -274,8 +281,7 @@ for (const id of ids) {
     revision: plan.base.revision,
     extractions,
   })
-  const {directory} = drawable(renderer)
-  rendererArguments = directory ? ['--renderer-bundle', path.join(inputs, directory)] : []
+  useRenderer(renderer)
   const titled = headDocument ?? baseDocument
   const saved = titled ? savedDocument(titled) : {}
   if (saved.problem) console.log(annotation('warning', `Projection ${id}`, `Its saved document isn't JSON: ${saved.problem}`))
@@ -327,18 +333,9 @@ for (const id of ids) {
     const {images, text, notes} = await draw(id, drawing)
     if (images.length) projection.images = images
     if (text && projection.status === 'changed') projection.text = changeList(text).slice(0, maxChangeText)
-    if (animates) {
-      const recorded = await animateProjection(out, projection, (options, limits) => show(drawing, [...options, ...testFps], limits), {
-        maxWidth,
-        notes,
-        failure,
-        spent: animationSeconds,
-      })
-      if (recorded.refused) refuseAnimation()
-      animationSeconds += recorded.seconds
-    }
     notes.unshift(...drawable(renderer).notes)
     if (notes.length) projection.notes = notes
+    if (animates && animatesProjection(projection)) recordings.push({projection, drawing, renderer, notes})
     if (exportsHtml) {
       const viewer = await exportHtml(id, drawing)
       if (viewer) projection.html = viewer
@@ -351,6 +348,17 @@ for (const id of ids) {
   }
   projections.push(projection)
 }
+
+// Recorded once every projection is drawn, so the run's recording time is shared fairly (animateProjections).
+const animationSeconds = await animateProjections(out, recordings, {
+  maxWidth,
+  failure,
+  refuse: refuseAnimation,
+  show: ({drawing, renderer}) => {
+    useRenderer(renderer)
+    return (options, limits) => show(drawing, [...options, ...testFps], limits)
+  },
+})
 
 const animated = publishedAnimations(out, projections, animationSeconds)
 

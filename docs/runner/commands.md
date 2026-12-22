@@ -320,14 +320,14 @@ stdout so scripts and agents can handle them programmatically:
 }
 ```
 
-The `code` field is one of `TRUST_REQUIRED`, `EXTRACTOR_FAILED` (with `stderr`),
-`INVALID_EXTRACTION`, `INVALID_INPUT`, `INVALID_DEFINITION`, or `ERROR`. Failed
-processes are identified by filename (or extractor ID for built-ins), never by
-the absolute path they ran from. The Inspector and VS Code extension surface the
-extractor's own error once—picking the key stderr line (an `Extractor <id>:`
-message, the first `Error:`-style line, the last line of a Python traceback, or
-a Rust panic message) without source excerpts—while tucking the full stderr
-under **Raw output**.
+The `code` field is one of `TRUST_REQUIRED`, `INSTALL_NEEDS_NETWORK`,
+`EXTRACTOR_FAILED` (with `stderr`), `INVALID_EXTRACTION`, `INVALID_INPUT`,
+`INVALID_DEFINITION`, or `ERROR`. Failed processes are named by filename (or a
+built-in's extractor ID), never by the absolute path they ran from. The
+Inspector and VS Code extension show the extractor's own error once, as its key
+stderr line (an `Extractor <id>:` message, the first `Error:`-style line, the
+last line of a Python traceback, or a Rust panic message) without source
+excerpts, with the full stderr under **Raw output**.
 
 ## Output
 

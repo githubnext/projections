@@ -34,9 +34,12 @@ The CLI never checks for updates and sends no telemetry.
 `--remote` lets Projections go online for what it can't compute on this machine:
 CI's extractions of a commit, and, with `--trust`, a commit's own Node packages
 when its lockfiles differ from the working tree's. Without it, such a commit's
-extraction borrows the working tree's packages and is labelled `approximate`,
-naming `--remote` as the remedy. A workspace that already holds the commit's
-install reuses it without going online.
+trusted extraction fails rather than use packages that aren't its own, naming
+both remedies: `--remote`, or
+[holding the extractor fixed](#holding-the-extractor-fixed). A workspace that
+already holds the commit's install reuses it without going online. Without
+`--trust`, nothing installs, and the commit borrows the working tree's packages,
+labeled `approximate`, as before.
 
 The commands that extract take it, and so do `serve`, `view` and `mcp`, and
 `explore --sweep` and `adopt` for their installs. `--remote` alone is
@@ -80,10 +83,30 @@ themselves: they ask the CLI, which goes online as above.
 configuration turns every access in the table's first six rows off. Each one
 that would have happened fails instead, saying which switch refused it: "Not
 listing this repository's open pull requests with gh: it needs the network,
-which --offline turns off". An install doesn't run, so the side borrows the
-working tree's packages and is labelled `approximate`. In a partial clone, the
-batched fetch is skipped and the runner's Git runs with `GIT_NO_LAZY_FETCH=1`,
-so reading a file the clone lacks fails, saying the clone doesn't have it.
+which --offline turns off". A commit's own Node packages install from the
+package manager's cache instead (`npm ci --offline`, `pnpm install --offline`,
+`yarn install --offline`, or Yarn Berry with `YARN_ENABLE_OFFLINE_MODE`); when
+that fails, or with bun, which has no offline install, the commit fails, naming
+`--offline` and [holding the extractor fixed](#holding-the-extractor-fixed). In
+a partial clone, the batched fetch is skipped and the runner's Git runs with
+`GIT_NO_LAZY_FETCH=1`, so reading a file the clone lacks fails, saying the clone
+doesn't have it.
+
+## Holding the extractor fixed
+
+`--hold-extractor`, or `PROJECTIONS_HOLD_EXTRACTOR=1`, runs a commit whose
+lockfiles differ from the working tree's over the working tree's installed
+packages, and so with the extractor they hold, rather than its own. Nothing
+installs, and nothing goes online. The extraction is `approximate` and says so:
+"the extractor was held fixed (--hold-extractor), so the working tree's
+installed packages, and the extractor they hold, ran over this commit's files".
+
+Without it, a trusted comparison whose side needs its own packages installed
+fails when the install can't run: remote use is off, or `--offline` and the
+package manager's cache doesn't hold them. The failure names the commit, its
+lockfiles and both remedies, and `--json` reports it as `INSTALL_NEEDS_NETWORK`.
+A failed install for any other reason, or a missing package manager, still
+borrows, labeled `approximate`.
 
 ## Extractors and other repository code
 

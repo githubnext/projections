@@ -46,7 +46,7 @@ signed in to the checkout's GitHub host) choose otherwise. `"remote"` in your
 every run, or for one repository's, when the command line doesn't. Otherwise it
 is off, except in the commands that serve a host (`serve`, `view` and `mcp`,
 which the VS Code extension, the viewer and the Copilot canvas run): there it is
-`auto`, so a person signed in to GitHub sees CI's extractions, each labelled as
+`auto`, so a person signed in to GitHub sees CI's extractions, each labeled as
 it is shown. `--ci`, and the configuration's `"ci"`, are its deprecated names:
 they still turn it on, with a warning, for one more minor release.
 

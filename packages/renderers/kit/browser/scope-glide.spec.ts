@@ -161,6 +161,7 @@ test('what leaves is drawn as it was: through a wrapper, at its scale, in its pl
     const ownClip = ghost('own-clip')
     const leaves = ghost('leaves')
     return {
+      named: document.querySelectorAll('[data-renderer="glide"]').length,
       ownClip: ownClip ? [getComputedStyle(ownClip).clipPath, getComputedStyle(ownClip).maskSize] : undefined,
       leaves: leaves ? getComputedStyle(leaves).color : undefined,
       clipped: clipped ? getComputedStyle(clipped).clipPath : undefined,
@@ -181,6 +182,7 @@ test('what leaves is drawn as it was: through a wrapper, at its scale, in its pl
   expect(ghosts.ownClip?.[0], 'its own clip kept').toBe('inset(0px 0px 5px)')
   expect(ghosts.ownClip?.[1], 'and clipped as what held it clipped it').toBe('50px 20px')
   expect(ghosts.leaves, 'styled through the page root, as it was').toBe('rgb(0, 120, 0)')
+  expect(ghosts.named, 'the layer names nothing the root names it by').toBe(1)
 })
 
 test('what leaves keeps what it refers to inside it, and a block inside a scaled one keeps its size', async ({page}) => {

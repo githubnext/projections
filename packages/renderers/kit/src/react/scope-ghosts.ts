@@ -24,8 +24,6 @@ export interface Ghost {
 
 /** Attributes a ghost doesn't copy: an element's `id` is its own, and a copy isn't focused, announced or selected. */
 const uncopied = new Set(['id', 'tabindex', 'role', 'aria-label', 'aria-labelledby', 'aria-describedby', 'data-entity-aliases'])
-/** What a ghost layer doesn't take of the root it stands in for: what names it as an item, and its own style. */
-const unlayered = new Set(['data-entity-id', 'style'])
 
 /** The nearest block `element` sat in that draws a box: through any between that draws none (`display: contents`). */
 function boxedHolder(captured: GhostCapture, element: Element): Element | undefined {
@@ -49,13 +47,14 @@ export function departedBlocks(captured: GhostCapture): Element[] {
 }
 
 /**
- * A layer to draw ghosts in under `root`, standing in for it: a shallow copy of it (its tag and attributes, so styles
- * that read the root, `.page > .row`, still reach a ghost row in it), drawing nothing itself, taking no room or pointer,
- * hidden from assistive technology.
+ * A layer to draw ghosts in under `root`, standing in for it: its tag and classes, so styles that read the root by
+ * them (`.page > .row`) still reach a ghost row in it, but none of its other attributes, which may name it to the host
+ * or a check (`data-renderer`); drawing nothing itself, taking no room or pointer, hidden from assistive technology.
  */
 export function layerOf(root: Element): HTMLElement | SVGElement {
   const layer = root.ownerDocument.createElementNS(root.namespaceURI, root.localName)
-  for (const {name, value} of root.attributes) if (!uncopied.has(name) && !unlayered.has(name)) layer.setAttribute(name, value)
+  const classes = root.getAttribute('class')
+  if (classes) layer.setAttribute('class', classes)
   layer.setAttribute('aria-hidden', 'true')
   if (!(layer instanceof HTMLElement || layer instanceof SVGElement)) {
     throw new TypeError(`A ${root.localName} can't hold a scope switch's ghosts`)

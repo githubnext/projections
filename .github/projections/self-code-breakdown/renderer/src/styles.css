@@ -25,10 +25,26 @@
   background: var(--projections-color-bg-inset);
 }
 
-/* Diff mode's Before bar, over a changed card's After one: thinner and lighter, so the After bar leads. */
+/*
+ * Diff mode's Before bar, over a changed card's After one: thinner, so the After bar leads, and in full color, so each
+ * of its segments stands against the card as the After bar's do.
+ */
 .cb-bar[data-quiet] {
   height: var(--projections-space-2);
-  opacity: 0.6;
+}
+
+/* The project's card names its two bars, in a column before them: the area cards' pairs read the same way. */
+.cb-bars[data-captioned] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--projections-space-2);
+}
+
+.cb-caption {
+  font-size: var(--projections-font-size-xs);
+  line-height: 1;
+  color: var(--projections-color-fg-muted);
 }
 
 /*
@@ -49,6 +65,7 @@
   );
 }
 
+/* A line of counts: their words muted, so the figures (`.cb-figure`) and the card's name lead. */
 .cb-line {
   display: flex;
   flex-wrap: wrap;
@@ -56,7 +73,7 @@
   margin: 0;
   font-size: var(--projections-font-size-sm);
   line-height: var(--projections-line-height);
-  color: var(--projections-color-fg);
+  color: var(--projections-color-fg-muted);
 }
 
 /* The other lines' facts are body lines too: the counts' size, one line apart as a count line's lines are. */
@@ -88,8 +105,8 @@
   margin-inline-end: 0.3em;
 }
 
-.cb-count strong {
-  font-weight: var(--projections-font-weight-semibold);
+.cb-figure {
+  color: var(--projections-color-fg);
 }
 
 .cb-quiet {

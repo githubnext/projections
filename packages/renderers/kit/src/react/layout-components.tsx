@@ -21,7 +21,7 @@ import {cardMemberMark} from './changed-value.js'
 import {statusRoomFor, useComparing, useHeldPane, useSelectable} from './shell/frame.js'
 import {useSelectControl} from './select-control.js'
 import {mixedChange, type ChangeClassification} from '../emphasis.js'
-import {cardMarks} from './card-marks.js'
+import {cardMarks, statusSpots} from './card-marks.js'
 import {GridBand, GridFoldCard, GridFoldsProvider, useGridFolds, useGridSlot} from './grid-folds.js'
 import {DrawnContext, useDrawnCard, useDrawnGroup} from './drawn-report.js'
 import {flushClass, GroupBody} from './group-body.js'
@@ -282,6 +282,15 @@ export interface EntityCardProps {
    * `emphasis` (in a held pane, only for a change on its side).
    */
   change?: StatusChange
+  /**
+   * Where the card states `change` in words: `footer` (the default), a band across its foot, reserved on every card in a
+   * comparison, the card's edge and tint in the change's hue; or `name`, a status cell at the end of its first line,
+   * and the card itself neutral (edge, tint and body), so the status is the one place its change's hue is drawn, as a
+   * badge beside the name. For cards a band across the foot would weigh down. The cell is reserved on every card while a
+   * transition plays, as a group's is, so a card looks the same at either end whether it changes; in the diff
+   * (`mark`), where each card's change is fixed, only on a changed card, so an unchanged one's name keeps the line.
+   */
+  statusPlacement?: 'footer' | 'name'
   /** The host's emphasis for this change (`props.emphasis(row)`): 0 at both endpoints and before its step. */
   emphasis?: number
   /** In diff mode: the change this card marks, filled and edged in its hue (`changeMark`). */
@@ -305,7 +314,8 @@ export interface EntityCardProps {
 /**
  * One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
  * identifier, and (given `change`, in a comparison) its change status in words, in a footer band across its bottom whose
- * space is always reserved there, as a graph card's is; a single extraction reserves none (`statusRoomFor`).
+ * space is always reserved there, as a graph card's is, or at the end of its first line (`statusPlacement`); a single
+ * extraction reserves none (`statusRoomFor`).
  * A changed card is a change region in every mode, as a graph card is: its edge, fill
  * and band in its change's hue. In diff mode (`mark`) at the host's highlighting; in a transition as its step
  * emphasizes it (`emphasis`, 0 at both endpoints); in a held pane at the host's highlighting, only for a change on its
@@ -325,6 +335,7 @@ export function EntityCard({
   selected,
   onSelect,
   change: given,
+  statusPlacement = 'footer',
   emphasis = 0,
   mark,
   presence = 1,
@@ -336,6 +347,7 @@ export function EntityCard({
   const selectControl = useSelectControl()
   const pane = useHeldPane()
   const {region, footerEmphasis} = cardMarks(change, mark, emphasis, pane)
+  const spots = statusSpots(change, statusPlacement, mark)
   const place = useGridSlot(id, change ?? (typeof mark === 'object' ? mark : undefined), presence, emphasis)
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? 'visible' : 'hidden'} : {})}
   const name = (
@@ -356,6 +368,8 @@ export function EntityCard({
         'pk-entity-card',
         // A card that shows status is a frame, so its edge is drawn over the band's corners.
         change && 'pk-frame',
+        // Stated in its name row, its status is the card's only hue: its edge, tint and body stay neutral.
+        spots.inName && 'pk-status-in-name',
         // Renamed and changed: no one hue is right, so the card is neutral and each status word takes its own.
         change && mixedChange(change) && 'pk-mixed-change',
         region !== undefined && 'pk-region',
@@ -379,6 +393,7 @@ export function EntityCard({
         <span className="pk-entity-card-top">
           {has(kind) ? <KindLine kind={kind} icon={icon} /> : name}
           {has(aside) && <span className="pk-entity-card-aside pk-type-meta">{aside}</span>}
+          {spots.name && <ChangeStatus className="pk-entity-card-status" change={spots.name} emphasis={footerEmphasis} />}
         </span>
         {has(kind) && name}
         {identifier !== undefined && <Identifier className="pk-entity-card-id">{identifier}</Identifier>}
@@ -389,9 +404,9 @@ export function EntityCard({
         )}
       </button>
       <DrawnContext value={reportWithin}>{children}</DrawnContext>
-      {change && (
+      {spots.foot && (
         <div className="pk-entity-card-foot">
-          <ChangeFooter change={change} emphasis={footerEmphasis} />
+          <ChangeFooter change={spots.foot} emphasis={footerEmphasis} />
         </div>
       )}
     </li>

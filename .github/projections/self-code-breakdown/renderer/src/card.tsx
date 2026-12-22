@@ -37,6 +37,8 @@ export interface CardProps {
   /** Diff mode: the change the card marks, and the Before bar drawn over the After one. */
   mark?: Parameters<typeof EntityCard>[0]['mark']
   label: string
+  /** The project's totals rather than an area: named in words, not as a path, its bars captioned Before and After. */
+  whole?: boolean
   emphasis: number
   presence?: number
   selected: boolean
@@ -53,6 +55,13 @@ function otherNote(b: Breakdown): string | undefined {
     .map(([kind]) => OTHER_KIND_WORDS[kind] ?? kind)
     .join(', ')
 }
+
+/** A bar's name beside it, on the project's card, where the two bars it draws need telling apart. */
+const BarCaption = ({children}: {children: string}) => (
+  <span className="cb-caption" aria-hidden="true">
+    {children}
+  </span>
+)
 
 /** A field line's count, written as the card writes counts. */
 const countText = (text: string | undefined) => (text === undefined ? undefined : lines(Number(text)))
@@ -93,22 +102,26 @@ export function BreakdownCard(props: CardProps) {
   const redrawn = props.mark !== undefined && both && drawnChanged(before, after)
   // Every count is keyed by its dot, unless it is none on both sides: a dot keys what the bar (or the legend) draws.
   const keyed = (key: Count, segment: Segment['key']) => (before[key] || after[key] || shows[key] ? swatch(segment) : undefined)
+  const captioned = redrawn && props.whole === true
   return (
     <EntityCard
       id={props.id}
       label={props.label}
-      titleFont="code"
+      titleFont={props.whole ? 'text' : 'code'}
       selected={props.selected}
       onSelect={props.onSelect}
       change={row}
+      statusPlacement="name"
       emphasis={props.emphasis}
       presence={props.presence}
       mark={props.mark}
     >
       <div className="cb-body" data-reserve-line={verified.length > 0 && named.length === 0 ? '' : undefined}>
         {code && (
-          <span className="cb-bars">
+          <span className="cb-bars" data-captioned={captioned ? '' : undefined}>
+            {captioned && <BarCaption>Before</BarCaption>}
             {redrawn && <StackedBar breakdown={before} quiet label="Before" />}
+            {captioned && <BarCaption>After</BarCaption>}
             <StackedBar breakdown={shows} label={redrawn ? 'After' : undefined} />
           </span>
         )}
@@ -117,11 +130,11 @@ export function BreakdownCard(props: CardProps) {
             <>
               <span className="cb-count">
                 {keyed('product', 'unverified')}
-                <strong>{value('product')}</strong> product
+                <span className="cb-figure">{value('product')}</span> product
               </span>
               <span className="cb-count">
                 {keyed('test', 'test')}
-                <strong>{value('test')}</strong> test
+                <span className="cb-figure">{value('test')}</span> test
               </span>
             </>
           )}
@@ -144,7 +157,7 @@ export function BreakdownCard(props: CardProps) {
             {named.map(level => (
               <span key={level.key} className="cb-count">
                 {swatch(level.key)}
-                <strong>{value(level.key)}</strong> {level.words}
+                <span className="cb-figure">{value(level.key)}</span> {level.words}
                 <span className="cb-quiet"> {percent(shows[level.key], shows.product)}</span>
               </span>
             ))}

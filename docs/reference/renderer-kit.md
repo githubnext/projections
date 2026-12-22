@@ -8105,12 +8105,13 @@ and `children` explaining why, for example that a search matched nothing.
 ### `EntityCard`
 
 ```ts
-EntityCard({ id, aliases, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change: given, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
+EntityCard({ id, aliases, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change: given, statusPlacement, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
 ```
 
 One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
 identifier, and (given `change`, in a comparison) its change status in words, in a footer band across its bottom whose
-space is always reserved there, as a graph card's is; a single extraction reserves none (`statusRoomFor`).
+space is always reserved there, as a graph card's is, or at the end of its first line (`statusPlacement`); a single
+extraction reserves none (`statusRoomFor`).
 A changed card is a change region in every mode, as a graph card is: its edge, fill
 and band in its change's hue. In diff mode (`mark`) at the host's highlighting; in a transition as its step
 emphasizes it (`emphasis`, 0 at both endpoints); in a held pane at the host's highlighting, only for a change on its
@@ -8142,6 +8143,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | `onSelect` | `onSelect: (id: string) => void` | Selects the entity (the renderer's `onSelect`) with `id`, when the card's button is activated. |
 | `presence` | `presence?: number` | Presence 0..1 while an entity is added or removed by the playing step (`timeline.presence`); 1 by default. |
 | `selected` | `selected: boolean` | Whether the entity is the host's selection (`props.selectedId === id`): the card's button is pressed. |
+| `statusPlacement` | `statusPlacement?: "footer" \| "name"` | Where the card states `change` in words: `footer` (the default), a band across its foot, reserved on every card in a comparison, the card's edge and tint in the change's hue; or `name`, a status cell at the end of its first line, and the card itself neutral (edge, tint and body), so the status is the one place its change's hue is drawn, as a badge beside the name. For cards a band across the foot would weigh down. The cell is reserved on every card while a transition plays, as a group's is, so a card looks the same at either end whether it changes; in the diff (`mark`), where each card's change is fixed, only on a changed card, so an unchanged one's name keeps the line. |
 | `subtitle` | `subtitle?: ReactNode` | One muted line under the name (the `meta` role): its most telling secondary facts ("6 runs · fail-fast off"). |
 | `subtitleFont` | `subtitleFont?: TextFont` | The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in monospace, its text breaking only between its words (`inFont`); `text` (the default) for secondary facts in words. |
 | `titleFont` | `titleFont?: TextFont` | The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. |

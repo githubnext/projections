@@ -419,6 +419,24 @@
   flex: none;
   margin-inline-start: auto;
 }
+/*
+ * A card's status on its first line (`EntityCard` `statusPlacement="name"`): a status cell at the line's end, after any
+ * aside, its words against the card's inset as a group's status is against its band's. It is one title line tall at the
+ * line's top, whether it shows its words or not, so the line never grows or moves as its status fades; on one line, its
+ * parts cut short with an ellipsis rather than wrapping. Its width is reserved whether it shows its words, so nothing
+ * moves as a change is emphasized.
+ */
+.pk .pk-entity-card-status {
+  align-self: flex-start;
+  justify-content: flex-end;
+  height: calc(var(--projections-font-size) * var(--projections-line-height-tight));
+  min-height: 0;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.pk .pk-entity-card-aside + .pk-entity-card-status {
+  margin-inline-start: 0;
+}
 .pk .pk-entity-card-subtitle {
   overflow-wrap: anywhere;
 }
@@ -502,13 +520,15 @@
   --pk-band-edge: var(--violet-border);
 }
 /*
- * Neutral wherever a card is drawn neutral (nesting.css): marked holding changes, holding changed parts, or changed two
- * ways (`pk-mixed-change`, renamed and changed, as a graph card is), its body and edge as well as its band.
+ * Neutral wherever a card is drawn neutral (nesting.css): marked holding changes, holding changed parts, changed two
+ * ways (`pk-mixed-change`, renamed and changed, as a graph card is), or stating its status in its name row
+ * (`pk-status-in-name`, whose status cell is then its one hue), its body and edge as well as its band.
  */
 .pk
   .pk-entity-card:is(
     .pk-holds-changes,
     .pk-mixed-change,
+    .pk-status-in-name,
     :is([data-change], [data-status]):has(:is([data-change]:not(.pk-status-tab), .pk-svg-was, .pk-svg-now, .pk-svg-own))
   ) {
   --pk-region-fill: transparent;
@@ -523,7 +543,7 @@
  * the light amber, and its body neutral.
  */
 .pk
-  .pk-entity-card:is([data-change='modified'], [data-status='modified']):not(.pk-mixed-change):is(
+  .pk-entity-card:is([data-change='modified'], [data-status='modified']):not(.pk-mixed-change, .pk-status-in-name):is(
     .pk-holds-changes,
     :has(:is([data-change]:not(.pk-status-tab), .pk-svg-was, .pk-svg-now, .pk-svg-own))
   ) {

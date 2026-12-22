@@ -129,11 +129,21 @@ function View({scoped, reducedMotion, pending, many = false}: Drawn) {
               'div',
               {
                 'data-entity-id': 'own-mask',
-                style: {width: 200, height: 20, clipPath: 'inset(0px 0px 5px)', maskImage: 'linear-gradient(#000, transparent)'},
+                style: {
+                  width: 200,
+                  height: 20,
+                  clipPath: 'inset(0px 0px 5px)',
+                  maskImage: 'linear-gradient(#000, transparent)',
+                  maskPosition: '5px 0px',
+                },
               },
               'Masked',
             ),
       ),
+      // A region that names nothing itself, holding an item.
+      scoped
+        ? null
+        : h('div', {key: 'region', className: 'region', style: {padding: 2}}, h('div', {'data-entity-id': 'regioned'}, 'Regioned')),
       // A block that closes into the fold presenting it in Changes, 20 px below, inside a box that clips it.
       h(
         'div',

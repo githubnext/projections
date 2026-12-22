@@ -163,7 +163,12 @@ test('what leaves is drawn as it was: through a wrapper, at its scale, in its pl
     const ownMask = ghost('own-mask')
     return {
       ownMask: ownMask
-        ? [getComputedStyle(ownMask).clipPath, getComputedStyle(ownMask).maskImage, getComputedStyle(ownMask).maskSize]
+        ? [
+            getComputedStyle(ownMask).clipPath,
+            getComputedStyle(ownMask).maskImage,
+            getComputedStyle(ownMask).maskSize,
+            getComputedStyle(ownMask).maskPosition,
+          ]
         : undefined,
       named: document.querySelectorAll('[data-renderer="glide"]').length,
       ownClip: ownClip ? [getComputedStyle(ownClip).clipPath, getComputedStyle(ownClip).maskSize] : undefined,
@@ -176,22 +181,23 @@ test('what leaves is drawn as it was: through a wrapper, at its scale, in its pl
       faint: faint ? Number(getComputedStyle(faint).opacity) : undefined,
     }
   })
-  expect.soft(ghosts.wrapped, 'a block whose wrapper drew no box').toBe(true)
+  expect(ghosts.wrapped, 'a block whose wrapper drew no box').toBe(true)
   expect(Math.abs((ghosts.shrunk ?? 0) - (was.shrunk?.width ?? Number.NaN)), 'at the scale it was drawn').toBeLessThan(1)
   expect(was.striped?.background, 'striped as the second of its list').toBe('rgb(200, 0, 0)')
-  expect.soft(ghosts.striped, 'still the second of its list').toBe('rgb(200, 0, 0)')
-  expect.soft(ghosts.faint, 'no more present than it was').toBeLessThanOrEqual(0.51)
-  expect.soft(ghosts.clipped, 'clipped as what it sat in clipped it').toContain('150px')
-  expect.soft(ghosts.moded, 'styled by what it sat in as that was then').toBe('rgb(0, 0, 200)')
-  expect.soft(ghosts.ownClip?.[0], 'its own clip kept').toBe('inset(0px 0px 5px)')
-  expect.soft(ghosts.ownClip?.[1], 'and clipped as what held it clipped it').toBe('50px 20px')
-  expect.soft(ghosts.leaves, 'styled through the page root, as it was').toBe('rgb(0, 120, 0)')
-  expect.soft(ghosts.named, 'the layer names nothing the root names it by').toBe(1)
-  expect.soft(ghosts.ownMask?.[0], 'its own clip kept beside its mask').toBe('inset(0px 0px 5px)')
+  expect(ghosts.striped, 'still the second of its list').toBe('rgb(200, 0, 0)')
+  expect(ghosts.faint, 'no more present than it was').toBeLessThanOrEqual(0.51)
+  expect(ghosts.clipped, 'clipped as what it sat in clipped it').toContain('150px')
+  expect(ghosts.moded, 'styled by what it sat in as that was then').toBe('rgb(0, 0, 200)')
+  expect(ghosts.ownClip?.[0], 'its own clip kept').toBe('inset(0px 0px 5px)')
+  expect(ghosts.ownClip?.[1], 'and clipped as what held it clipped it').toBe('50px 20px')
+  expect(ghosts.leaves, 'styled through the page root, as it was').toBe('rgb(0, 120, 0)')
+  expect(ghosts.named, 'the layer names nothing the root names it by').toBe(1)
+  expect(ghosts.ownMask?.[0], 'its own clip kept beside its mask').toBe('inset(0px 0px 5px)')
   expect
     .soft(ghosts.ownMask?.[1], 'its own mask kept, under the mask of what held it')
     .toMatch(/^linear-gradient\(.*\), linear-gradient\(.*rgba\(0, 0, 0, 0\)\)$/u)
-  expect.soft(ghosts.ownMask?.[2]?.split(',')[0], 'clipped as what held it clipped it').toBe('50px 20px')
+  expect(ghosts.ownMask?.[2]?.split(',')[0], 'clipped as what held it clipped it').toBe('50px 20px')
+  expect(ghosts.ownMask?.[3], 'its own mask where it was').toBe('0px 0px, 5px 0px')
 })
 
 test('what leaves keeps what it refers to inside it, and a block inside a scaled one keeps its size', async ({page}) => {
@@ -247,9 +253,13 @@ test('a switch reversed mid-fade takes away the ghost of what comes back, and on
     globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}})
     globalThis.scopeGlide.send({type: 'filter', query: '', changesOnly: false, ids: null, scope: null})
     globalThis.scopeGlide.render({scoped: false, reducedMotion: false, pending: {a: false, b: false}})
-    return document.querySelectorAll('[data-entity-id="leaves"]').length
+    const visible = (id: string) =>
+      [...document.querySelectorAll(`[data-entity-id="${id}"]`)].filter(element => element.checkVisibility({visibilityProperty: true}))
+        .length
+    return {leaves: visible('leaves'), regioned: visible('regioned')}
   })
-  expect(drawn, 'drawn once, not with its ghost too').toBe(1)
+  expect(drawn.leaves, 'drawn once, not with its ghost too').toBe(1)
+  expect(drawn.regioned, 'an item in a region drawn leaving, drawn once').toBe(1)
 })
 
 test('a block drawn leaving stays gone once its fade ends, until the glide takes it away', async ({page}) => {

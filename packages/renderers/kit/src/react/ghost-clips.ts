@@ -96,12 +96,15 @@ function maskTo(ghost: HTMLElement | SVGElement, rect: {left: number; top: numbe
   }
   const image = own.getPropertyValue('mask-image')
   const layers = image === 'none' || image === '' ? 0 : listItems(image).length
-  const theirsOf = (property: string) => {
-    const items = listItems(own.getPropertyValue(property))
-    return Array.from({length: layers}, (_, index) => items[index % items.length] ?? '').join(', ')
-  }
+  // Read before any is set: the computed style is live.
+  const theirs = new Map(
+    Object.keys(ours).map(property => {
+      const items = listItems(own.getPropertyValue(property))
+      return [property, Array.from({length: layers}, (_, index) => items[index % items.length] ?? '').join(', ')] as const
+    }),
+  )
   for (const [property, value] of Object.entries(ours)) {
-    ghost.style.setProperty(property, layers ? `${value}, ${theirsOf(property)}` : value)
+    ghost.style.setProperty(property, layers ? `${value}, ${theirs.get(property) ?? ''}` : value)
   }
-  return layers ? theirsOf('mask-position') : ''
+  return layers ? (theirs.get('mask-position') ?? '') : ''
 }

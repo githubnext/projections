@@ -21,22 +21,30 @@ export function stopMoves(root: Element): void {
   for (const animation of root.getAnimations({subtree: true})) if (glides.has(animation) && !leaving.has(animation)) animation.cancel()
 }
 
+/** Whether the page under `root` draws the item `id` itself, outside what a glide draws leaving. */
+const drawsAgain = (root: Element, id: string) =>
+  [...root.querySelectorAll(`[data-entity-id="${CSS.escape(id)}"]`)].some(element => !element.closest(`[${glideGhostAttribute}]`))
+
 /**
- * Takes away each ghost still fading out under `root` whose item the page draws again (a switch reversed mid-fade),
- * so the item isn't drawn twice; what else is leaving fades on.
+ * Takes away what a ghost still fading out under `root` draws of an item the page draws again (a switch reversed
+ * mid-fade), so the item isn't drawn twice: the ghost, where it is that item; else the part of it that is, hidden in
+ * place, so the rest of the ghost (a region's other items) fades on as it was. Other ghosts fade on.
  */
 export function dropReturning(root: Element): void {
   for (const layer of root.querySelectorAll(`:scope > [${glideGhostAttribute}]`)) {
-    for (const ghost of layer.querySelectorAll('[data-entity-id]')) {
+    for (const ghost of layer.querySelectorAll('*')) {
       const animations = ghost.getAnimations().filter(animation => leaving.has(animation))
+      if (!animations.length) continue
       const id = ghost.getAttribute('data-entity-id')
-      if (!animations.length || id === null) continue
-      const drawn = [...root.querySelectorAll(`[data-entity-id="${CSS.escape(id)}"]`)].some(
-        element => !element.closest(`[${glideGhostAttribute}]`),
-      )
-      if (!drawn) continue
-      for (const animation of animations) animation.cancel()
-      ghost.remove()
+      if (id !== null && drawsAgain(root, id)) {
+        for (const animation of animations) animation.cancel()
+        ghost.remove()
+        continue
+      }
+      for (const part of ghost.querySelectorAll('[data-entity-id]')) {
+        const named = part.getAttribute('data-entity-id')
+        if (named !== null && part instanceof HTMLElement && drawsAgain(root, named)) part.style.visibility = 'hidden'
+      }
     }
   }
 }

@@ -7,6 +7,7 @@ import type {
   ProjectionEngine,
 } from '@githubnext/projections-schemas'
 import {comparisonComparator} from './applied.js'
+import {recordedExtractor} from './extractor.js'
 import {validateComparisonDocument, validateExtractionDocument, type SchemaValidator} from './validators.js'
 import {artifactByteLimit} from '../constants.js'
 import {EngineError} from '../transport.js'
@@ -84,7 +85,7 @@ async function verifyExtraction(document: ExtractionDocument, engine: Projection
     )
   }
   await verifyRevision(document, engine, prefix)
-  const extractor = typeof definition.extractor === 'string' ? definition.extractor : 'executable'
+  const extractor = recordedExtractor(definition.extractor)
   if (document.provenance.extractor.id !== extractor) {
     throw new ArtifactError(
       'ARTIFACT_PROVENANCE',

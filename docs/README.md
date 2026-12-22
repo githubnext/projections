@@ -57,8 +57,11 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [estimate tokens](guides/token-estimates.md) in it), then
   [write an extractor in TypeScript](guides/write-an-extractor.md) as a pipeline
   of named stages that teams can add to, and
-  [test it](guides/test-an-extractor.md) with fixtures and golden files. Keep
-  the [TypeScript extractor SDK API](reference/typescript-extractor-sdk.md), the
+  [test it](guides/test-an-extractor.md) with fixtures and golden files. To add
+  a team's conventions to `openapi-spec` without a toolchain,
+  [customize it with a Starlark script](guides/starlark-scripts.md)
+  (experimental). Keep the
+  [TypeScript extractor SDK API](reference/typescript-extractor-sdk.md), the
   [extractor SDK API](reference/extractor-sdk.md) (Rust), the
   [Go extractor SDK API](reference/go-extractor-sdk.md), the
   [Python extractor SDK API](reference/python-extractor-sdk.md) and the

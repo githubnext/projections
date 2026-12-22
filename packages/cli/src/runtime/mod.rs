@@ -44,6 +44,7 @@ mod reasons;
 mod remedies;
 mod revision;
 pub mod scope;
+mod scripted;
 mod shared;
 pub mod sizes;
 mod stale_outputs;

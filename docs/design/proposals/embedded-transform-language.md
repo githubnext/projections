@@ -1,10 +1,15 @@
 # Proposal: an embedded transform language for built-in extractors
 
-Status: **decision 1 taken, the rest proposed; nothing here is implemented.**
-The bundled Rust built-ins offer Starlark, `openapi-spec` first, marked
-experimental, once the `openapi` and `kubernetes` crates' stage-factory fix
-lands ([0038](../../../.decisions/0038-starlark-for-bundled-built-ins.md)).
-Where CEL ends and a script begins is
+Status: **decision 1 taken, the rest proposed; `openapi-spec` offers scripts,
+experimentally.** The bundled Rust built-ins offer Starlark, `openapi-spec`
+first, marked experimental
+([0038](../../../.decisions/0038-starlark-for-bundled-built-ins.md)); the
+stage-factory fix it waited on has landed, and
+[customize a built-in with a Starlark script](../../guides/starlark-scripts.md)
+documents what's implemented, on the recommended defaults of decisions 5 to 7
+and the choices
+[0053](../../../.decisions/0053-a-definition-names-its-script-and-built-in.md)
+records. Where CEL ends and a script begins is
 [0039](../../../.decisions/0039-cel-and-starlark-boundary.md). Decisions 2 to 8
 are [open](#decisions-for-the-owner). It builds on the extractor model in
 [#1309](https://github.com/githubnext/projections/pull/1309) (the

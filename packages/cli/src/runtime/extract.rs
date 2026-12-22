@@ -196,6 +196,7 @@ impl Runner {
                 );
                 extractors::command(self, builtin)?
             }
+            None if extractors::script(definition).is_some() => self.script_argv(definition, program, placement)?,
             None => {
                 let mut argv: Vec<String> = definition["extractor"]["command"]
                     .as_array()
@@ -333,6 +334,8 @@ impl Runner {
         // `node`, `@githubnext/projections-sdk/extractor`; built-ins run their own
         // helpers, beside code that may have a `projections` of its own.
         let custom = !definition["extractor"].is_string();
+        // A built-in composed by a script runs as the built-in does, in its own process under its memory ceiling.
+        let builtin = extractors::builtin(definition).is_some();
         let python = custom.then(|| self.python_module()).flatten();
         let node = (custom && argv.first().is_some_and(|program| program == "node"))
             .then(|| self.node_module())
@@ -343,8 +346,8 @@ impl Runner {
         let log = super::limits::extraction_log(self, definition);
         // A built-in extractor's own process, run here, may hold only so much memory: its conventions' hooks run in
         // it, bounded by their cost budget in work but not in what CEL allocates. A container has its own limits.
-        let memory = match (custom, &self.isolation) {
-            (false, None) => Some(super::limits::extractor_memory()?),
+        let memory = match (builtin, &self.isolation) {
+            (true, None) => Some(super::limits::extractor_memory()?),
             _ => None,
         };
         let bounds = super::process::Bounds {
@@ -518,7 +521,7 @@ const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 pub fn timeout_ms(definition: &Value) -> u64 {
     definition["execution"]["timeoutMs"]
         .as_u64()
-        .or_else(|| definition["extractor"].as_str().and_then(extractors::default_timeout_ms))
+        .or_else(|| extractors::builtin(definition).and_then(extractors::default_timeout_ms))
         .unwrap_or(DEFAULT_TIMEOUT_MS)
 }
 
@@ -538,10 +541,7 @@ pub fn timeout_text(milliseconds: u64) -> String {
 pub fn determinism(definition: &Value) -> projections_extractor_sdk::Determinism {
     use projections_extractor_sdk::Determinism;
     let declared = definition["execution"]["determinism"].as_str().and_then(Determinism::parse);
-    match definition["extractor"]
-        .as_str()
-        .and_then(|id| extractors::determinism(id, &definition["inputs"]))
-    {
+    match extractors::builtin(definition).and_then(|id| extractors::determinism(id, &definition["inputs"])) {
         Some(builtin) => declared.map_or(builtin, |declared| declared.max(builtin)),
         None => declared.unwrap_or(Determinism::Environmental),
     }
@@ -554,7 +554,7 @@ pub fn determinism(definition: &Value) -> projections_extractor_sdk::Determinism
 pub fn effective_scope(definition: &Value) -> Option<Vec<String>> {
     let paths = definition_scope(definition)
         .or_else(|| {
-            let builtin = definition["extractor"].as_str()?;
+            let builtin = extractors::builtin(definition)?;
             let scope = extractors::scope(builtin, &definition["inputs"])?;
             artifact::scope(&json!(scope)).ok().map(|value| {
                 value

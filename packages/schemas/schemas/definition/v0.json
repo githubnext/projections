@@ -35,6 +35,24 @@
             },
             "sources": {"$ref": "#/$defs/sources"}
           }
+        },
+        {
+          "description": "A built-in extractor composed by a Starlark script (experimental): docs/guides/starlark-scripts.md.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["builtin", "script"],
+          "properties": {
+            "builtin": {
+              "description": "The built-in extractor the script composes, which must offer scripts: `openapi-spec`, for now.",
+              "type": "string",
+              "minLength": 1
+            },
+            "script": {
+              "description": "The Starlark script, relative to the definition's project, such as `.github/projections/<id>/extract.star`: its `pipeline(options, inputs)` returns the built-in's pipeline with stages of its own. Experimental: it runs only with `--trust`, and its surface may change in any release.",
+              "allOf": [{"$ref": "#/$defs/path"}]
+            },
+            "sources": {"$ref": "#/$defs/sources"}
+          }
         }
       ]
     },

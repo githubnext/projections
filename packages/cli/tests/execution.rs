@@ -3837,3 +3837,82 @@ fn a_renderer_package_output_the_job_did_not_produce_is_not_produced() {
     let batch = repository.runner().show_all(&head, &["probe".into()]).unwrap();
     assert_eq!(batch["results"][0]["renderer"]["status"], "not-produced", "{batch}");
 }
+
+/// A repository whose `api` projection is `openapi-spec` composed by a Starlark script (experimental) that leaves out
+/// operations marked `x-internal`, with `drop` the script's condition.
+fn scripted_repository(drop: &str) -> tempfile::TempDir {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    fs::write(
+        root.path().join("openapi.yaml"),
+        "openapi: 3.0.3\ninfo: {title: Pets, version: '1'}\npaths:\n  /pets:\n    get:\n      operationId: listPets\n      responses: {'200': {description: ok}}\n  /reindex:\n    post:\n      operationId: reindex\n      x-internal: true\n      responses: {'202': {description: queued}}\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/api.json"),
+        serde_json::to_vec(&json!({"id": "api", "renderer": "api", "inputs": {"document": "openapi.yaml"},
+            "extractor": {"builtin": "openapi-spec", "script": "scripts/api.star"}}))
+        .unwrap(),
+    )
+    .unwrap();
+    write_script(root.path(), drop);
+    root
+}
+
+fn write_script(root: &Path, drop: &str) {
+    fs::create_dir_all(root.join("scripts")).unwrap();
+    fs::write(
+        root.join("scripts/api.star"),
+        format!(
+            "load('@projections/openapi', 'openapi')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return openapi.defaults(options).after(openapi.OPERATIONS, stage('acme/internal', internal))\n\ndef internal(context):\n    for operation in context.declarations(kind = 'operation'):\n        if {drop}:\n            context.remove(operation['id'])\n"
+        ),
+    )
+    .unwrap();
+}
+
+fn operations(document: &Value) -> Vec<&str> {
+    document["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "operation")
+        .map(|entity| entity["label"].as_str().unwrap())
+        .collect()
+}
+
+#[test]
+fn a_built_in_composed_by_a_script_runs_with_trust_and_its_script_is_part_of_the_definition() {
+    let root = scripted_repository("context.object(operation['id']).get('x-internal') == True");
+    let head = commit(root.path());
+    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let refused = untrusted.show("api", &head, None).unwrap_err();
+    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
+
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let committed = runner.show("api", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
+    assert_eq!(operations(&committed).len(), 1, "{:?}", operations(&committed));
+    assert_eq!(committed["provenance"]["extractor"]["id"], "openapi-spec");
+    assert_eq!(committed["provenance"]["execution"]["determinism"], "pure");
+    let in_place = runner.show("api", "working-tree", None).unwrap();
+    assert_eq!(committed["extraction"], in_place["extraction"]);
+
+    // The script is one of the definition's sources: a changed script is a changed definition, never a cached run.
+    write_script(root.path(), "False");
+    let changed = runner.show("api", &head, Some("working-tree")).unwrap();
+    assert_eq!(operations(&changed).len(), 2, "{:?}", operations(&changed));
+    assert_ne!(
+        changed["provenance"]["definitionDigest"],
+        committed["provenance"]["definitionDigest"]
+    );
+}
+
+#[test]
+fn a_failing_script_points_at_its_line() {
+    let root = scripted_repository("operation['data']['verb'] == 'POST'");
+    let head = commit(root.path());
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let error = format!("{:#}", runner.show("api", &head, None).unwrap_err());
+    assert!(error.contains("scripts/api.star:9"), "{error}");
+    assert!(error.contains("acme/internal"), "{error}");
+}

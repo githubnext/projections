@@ -256,3 +256,25 @@ fn a_built_ins_conventions_are_checked_when_its_definition_loads() {
     assert_eq!(error_pointer(&error).as_deref(), Some("/extractor/upstream"));
     assert!(error.to_string().contains("composing its stages"), "{error}");
 }
+
+#[test]
+fn a_definition_names_a_script_with_the_built_in_it_composes() {
+    let scripted = |extractor: Value| {
+        validate_definition(&json!({"id": "x", "renderer": "api", "extractor": extractor,
+        "inputs": {"document": "openapi.yaml", "includeInternal": true}}))
+    };
+    let normalized = scripted(json!({"builtin": "openapi-spec", "script": "api/extract.star"})).unwrap();
+    assert_eq!(
+        normalized["extractor"],
+        json!({"builtin": "openapi-spec", "script": "api/extract.star"})
+    );
+    // The script's own inputs pass through.
+    assert_eq!(normalized["inputs"]["includeInternal"], true);
+    assert_eq!(crate::artifact::extraction_sources(&normalized), vec!["api/extract.star"]);
+    let error = scripted(json!({"builtin": "rust-public-api", "script": "x.star"})).unwrap_err();
+    assert_eq!(error_pointer(&error).as_deref(), Some("/extractor/builtin"));
+    assert!(error.to_string().contains("only openapi-spec does"), "{error}");
+    assert!(scripted(json!({"builtin": "openapi-spec"})).is_err());
+    assert!(scripted(json!({"builtin": "openapi-spec", "script": "/etc/x.star"})).is_err());
+    assert!(scripted(json!({"builtin": "openapi-spec", "script": "x.star", "command": ["node"]})).is_err());
+}

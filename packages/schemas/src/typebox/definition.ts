@@ -105,6 +105,25 @@ export const CommandExtractorSchema = Closed({
   ),
   sources: Type.Optional(Sources),
 })
+/**
+ * The JSON Schema of a `ScriptedExtractor` (experimental): a `builtin` extractor that offers Starlark scripts, composed
+ * by the `script` at a path in the project, with up to 256 more `sources`.
+ */
+export const ScriptedExtractorSchema = Closed(
+  {
+    builtin: Type.String({
+      minLength: 1,
+      description: 'The built-in extractor the script composes, which must offer scripts: `openapi-spec`, for now.',
+    }),
+    script: Type.Unsafe<string>({
+      description:
+        "The Starlark script, relative to the definition's project, such as `.github/projections/<id>/extract.star`: its `pipeline(options, inputs)` returns the built-in's pipeline with stages of its own. Experimental: it runs only with `--trust`, and its surface may change in any release.",
+      allOf: [RepositoryPath],
+    }),
+    sources: Type.Optional(Sources),
+  },
+  {description: 'A built-in extractor composed by a Starlark script (experimental): docs/guides/starlark-scripts.md.'},
+)
 /** The JSON Schema of a `DefaultComparator`, `{options?}`. */
 export const DefaultComparatorSchema = Closed(
   {options: Type.Optional(DefaultComparatorOptionsSchema)},
@@ -407,7 +426,7 @@ export const DefinitionSchema = define(
       id: Identifier,
       title: Type.Optional(NonEmpty),
       description: Type.Optional(NonEmpty),
-      extractor: Type.Union([NonEmpty, CommandExtractorSchema]),
+      extractor: Type.Union([NonEmpty, CommandExtractorSchema, ScriptedExtractorSchema]),
       comparator: Type.Optional(
         Type.Union([BuiltinComparatorId, ComparatorFilePath, BuiltinComparatorSchema, CustomComparatorSchema, DefaultComparatorSchema], {
           description:

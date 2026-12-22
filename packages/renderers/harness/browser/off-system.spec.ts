@@ -6,14 +6,15 @@ import {harnessInspector} from '@githubnext/projections-renderer-harness/playwri
 /**
  * A subtree marked `data-projections-off-system="<reason>"` is passed by every check of the design system's look
  * (`lookChecks`), which list it with its reason, and still held to the behavior checks. The fixture is ours: content that
- * breaks each look check and two behavior checks, added to every renderer frame of a built-in scenario, once unmarked
+ * breaks each look check and three behavior checks (`link-routes` among them: a link drawn across cards hides them
+ * whatever its style), added to every renderer frame of a built-in scenario, once unmarked
  * (each check finds it) and once marked (only the behavior checks do). A new look check fails here until the fixture
  * breaks it too. Inside a card or frame that isn't marked, a marked subtree is one box: nothing in it is measured.
  */
 const scenario = 'code-statistics/gateway'
 const reason = 'off-system fixture'
 /** Behavior checks the fixture breaks, which find it marked or not. */
-const behavior = ['phone-overflow', 'wrap-before-cut'] as const satisfies readonly CheckId[]
+const behavior = ['phone-overflow', 'wrap-before-cut', 'link-routes'] as const satisfies readonly CheckId[]
 
 /** What breaks each check: every element's first class starts `osf-`, so its findings name it. */
 const fixture = `

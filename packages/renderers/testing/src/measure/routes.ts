@@ -9,7 +9,7 @@ import {offSystem} from './off-system.js'
  * Each routed link drawn now: its key (its `data-entity-id`, else its `data-edge-key`, with `data-link-key` apart
  * where one relationship draws several links, and `#n` for a repeat), its ID and its drawn line's path data. A link fading in
  * or out (at most `shownOpacity`) isn't drawn yet, so it is passed by, as is one in a subtree marked off the design system
- * (`offSystem`), here and in `linkRoutes`.
+ * (`offSystem`): its shape is the subtree's own (`link-shape` is a look check).
  */
 export function shownRoutes(root: Element = document.body): {key: string; id: string; d: string}[] {
   const cache: OpacityCache = new Map()
@@ -53,11 +53,12 @@ function pointsPath(shape: SVGGeometryElement | undefined): string | undefined {
  * The routed links a renderer marks (`data-projections-route`): how many go around the cards, and each that had to
  * cross some (`crossing`), with the IDs of the cards it crosses (`data-projections-route-crosses`), those that crowd
  * their arrowhead or a boundary round cards (`craft`, see `routeCraft`) and those whose shape breaks the kit's
- * (`shape`, see `routeShapeOf`).
+ * (`shape`, see `routeShapeOf`). A link drawn across cards hides what they say whatever its style, so `count` and
+ * `crossing` (`link-routes`, a behavior check) include links in a subtree marked off the design system; `craft` and
+ * `shape` (look checks) pass them by.
  */
 export function linkRoutes(root: Element = document.body): RouteMeasurement {
-  const exempt = offSystem(root)
-  const routed = [...root.querySelectorAll('[data-projections-route]')].filter(element => !exempt(element))
+  const routed = [...root.querySelectorAll('[data-projections-route]')]
   return {
     count: routed.length,
     crossing: routed

@@ -62,7 +62,7 @@ export const checkGroups = {
   'subject-icons': 'behavior',
   'label-lines': 'behavior',
   'wrap-before-cut': 'behavior',
-  'link-routes': 'look',
+  'link-routes': 'behavior',
   'link-craft': 'look',
   'link-shape': 'look',
   touching: 'look',

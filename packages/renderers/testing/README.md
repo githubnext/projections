@@ -425,20 +425,20 @@ else. The groups are `checkGroups` (with `lookChecks` and `behaviorChecks`):
 
 - **Look**, which pass a marked subtree by and list it: `card-insets`,
   `centred-pixels`, `chip-density`, `code-font`, `dashes-removed`,
-  `frame-edges`, `identifiers`, `label-centring`, `link-craft`, `link-routes`,
-  `link-shape`, `mixed-treatments`, `nested-accents`, `palette`,
-  `region-insets`, `spacing`, `stage-surface`, `status-bands`, `touching`,
-  `type-scale`, `unchecked-surfaces`.
+  `frame-edges`, `identifiers`, `label-centring`, `link-craft`, `link-shape`,
+  `mixed-treatments`, `nested-accents`, `palette`, `region-insets`, `spacing`,
+  `stage-surface`, `status-bands`, `touching`, `type-scale`,
+  `unchecked-surfaces`.
 - **Behavior**, which hold a marked subtree too: `affordances`, `change-values`,
   `changes-shown`, `content-top`, `diff-changes`, `diff-clipping`,
   `diff-neutral`, `drawn-reported`, `extraction-status`, `foot-clear`,
   `header-counts`, `highlight-scope`, `kind-lines`, `label-lines`, `legend`,
-  `neutral-endpoints`, `opens-fitted`, `pane-marks`, `phone-overflow`,
-  `quiet-endpoints`, `read-only`, `relationships`, `repeated-headers`, `rings`,
-  `scope-hidden`, `scope-switch`, `selection`, `stable-layout`, `stage-frame`,
-  `stage-insets`, `stage-overflow`, `status-text`, `step-holds`,
-  `still-controls`, `subject-icons`, `summary`, `text-breaks`,
-  `wrap-before-cut`.
+  `link-routes`, `neutral-endpoints`, `opens-fitted`, `pane-marks`,
+  `phone-overflow`, `quiet-endpoints`, `read-only`, `relationships`,
+  `repeated-headers`, `rings`, `scope-hidden`, `scope-switch`, `selection`,
+  `stable-layout`, `stage-frame`, `stage-insets`, `stage-overflow`,
+  `status-text`, `step-holds`, `still-controls`, `subject-icons`, `summary`,
+  `text-breaks`, `wrap-before-cut`.
 
 <!-- check-groups:end -->
 

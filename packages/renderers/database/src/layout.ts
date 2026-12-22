@@ -8,7 +8,6 @@ import {layoutPlan, stackGutter} from './layout-plan.js'
 import {gapGrowth, widenGaps} from './links.js'
 import {wrapRanks} from './wrapped-ranks.js'
 import {bandsOf, crossesNamespaces, sharedOrder, withGroups} from './groups.js'
-import {groupMetrics} from './constants.js'
 
 /**
  * Relationship-aware layout for `database/v0`: tables become ERD cards, ranked
@@ -101,8 +100,9 @@ export function layoutStates(
     }
     return result
   }
-  // Namespaces' boxes take their padding on both sides of the cards (`withGroups`).
-  const plan = layoutPlan(order ? available - 2 * groupMetrics.pad : available, {
+  // Namespaces' boxes add their padding round the cards (`withGroups`), which the view's fit takes up: a box's edge
+  // never stacks a schema whose ranks fit.
+  const plan = layoutPlan(available, {
     ranks,
     need,
     floor: openingFloorPx / (chrome ?? defaultChrome).smallestText,

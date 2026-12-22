@@ -305,6 +305,9 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
   const style = comparing ? statusWidth : undefined
   const compact = whole.length > compactRows
   const wholeIds = useMemo(() => new Set(whole.map(row => row.id)), [whole])
+  // The sections All draws: a row past All's limit in one of them fits the column All's rows make; a section All doesn't
+  // draw at all has no other names to size its column, so its rows do.
+  const wholeSections = useMemo(() => new Set(whole.map(sectionOf)), [whole, sectionOf])
   const root = useRef<HTMLDivElement>(null)
   // A compact name wraps where its row has room, and is cut only where wrapping would make a one-line row taller:
   // measured again whenever what the list draws changes.
@@ -385,7 +388,7 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
       routePrefix: prefix,
       routes,
       compact,
-      unsized: !wholeIds.has(item.id),
+      unsized: !wholeIds.has(item.id) && wholeSections.has(sectionOf(item)),
     }
     if (diff) {
       const pill = routePill(item, routes)

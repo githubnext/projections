@@ -329,6 +329,24 @@ test('a list is as dense, and its name column as wide, in the Changes scope as i
   expect(changes.lastIsSizer, 'the last of its list is what it draws (`:last-child`), never a hidden name').toBe(false)
 })
 
+test("past the list's limit, a section All doesn't draw at all sizes its name column by its own rows in Changes", async ({page}) => {
+  // 500 routes, the last of them changed, then one unchanged function: All's limit leaves the whole function section out.
+  const routes = Array.from({length: 500}, (_, index) => declaration(`GET /r${String(index).padStart(3, '0')}`, 'handler', 'route'))
+  const lone = declaration('aFunctionNameLongEnoughToRead', 'aFunctionNameLongEnoughToRead(): void')
+  const was = extraction('api/v0', [...routes, lone])
+  const now = extraction('api/v0', [...routes.slice(0, -1), declaration('GET /r499', 'changedHandler', 'route'), lone])
+  const renderer = await openRenderer(page, {
+    renderer: 'api',
+    before: was,
+    after: now,
+    filter: {query: '', changesOnly: true, ids: null, scope: null},
+  })
+  const name = renderer.frame.locator(`[data-entity-id="${lone.id}"] .api-declaration-name`)
+  await expect(name).toBeVisible()
+  // Its own column, as wide as its name, not collapsed to nothing.
+  expect((await name.boundingBox())?.width ?? 0, 'its name column holds its name').toBeGreaterThan(100)
+})
+
 test("past the list's limit, a name the Changes scope keeps but All doesn't draw leaves the name column as it is", async ({page}) => {
   // 500 unchanged rows first, then a change, a long unchanged name and a change: All draws both changes and 498 of the
   // rest, so not the long name; the Changes scope keeps it, alone between the two changes.

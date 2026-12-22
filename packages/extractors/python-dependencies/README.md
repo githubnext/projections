@@ -88,7 +88,8 @@ root's setuptools files without running anything, as setuptools merges them:
   them whose keys are extras (`extra:marker` adds the marker; `:marker` declares
   dependencies under it). `setup.py` is tokenized, never run, so a value it
   computes (a name, a call, `[...] + extra`, an f-string) isn't read. A keyword
-  `setup.py` passes overrides `setup.cfg`'s.
+  `setup.py` passes overrides `setup.cfg`'s, unless it is empty, which
+  setuptools fills from `setup.cfg`.
 - **`setup.cfg`**: `[options] install_requires` and `[options.extras_require]`,
   one requirement per line (a value on one line is split at `;`, as setuptools
   splits it), or a `file:` directive's files.

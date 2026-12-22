@@ -203,3 +203,76 @@ fn a_project_table_decides_what_setuptools_takes_from_outside_it() {
     let (declarations, declares, unread) = declared(Some("[tool.poetry]\nname = \"demo\"\n"), &[setup]);
     assert!(declarations.is_empty() && !declares && unread.is_empty());
 }
+
+#[test]
+fn an_empty_setup_py_literal_is_filled_from_setup_cfg_as_setuptools_fills_it() {
+    let cfg = (
+        "setup.cfg",
+        "[options]\ninstall_requires = numpy\n[options.extras_require]\nplot = matplotlib\n",
+    );
+    let py = (
+        "setup.py",
+        "from setuptools import setup\nsetup(install_requires=[], extras_require={})\n",
+    );
+    let (declarations, ..) = declared(None, &[cfg, py]);
+    assert_eq!(
+        declarations,
+        [
+            "dependencies - numpy - - @setup.cfg:2",
+            "optionalDependencies plot matplotlib - - @setup.cfg:4"
+        ]
+    );
+    // Without setup.cfg, an empty list declares no dependencies, which isn't a missing source.
+    let (declarations, declares, unread) = declared(None, &[py]);
+    assert!(declarations.is_empty() && declares && unread.is_empty(), "{unread:?}");
+}
+
+#[test]
+fn keywords_setup_py_may_pass_unread_are_said_for_extras_too() {
+    let py = (
+        "setup.py",
+        "from setuptools import setup\nsetup(install_requires=['numpy'], **metadata)\n",
+    );
+    let (declarations, _, unread) = declared(None, &[py]);
+    assert_eq!(declarations, ["dependencies - numpy - - @setup.py:2"]);
+    assert_eq!(unread.len(), 1);
+    assert!(
+        unread[0].starts_with("setup.py:2 setup.py passes setup() keyword arguments with ** (line 2), so any extras_require among"),
+        "{unread:?}"
+    );
+    let cfg = ("setup.cfg", "[options]\ninstall_requires = numpy\n");
+    let (_, _, unread) = declared(None, &[cfg, ("setup.py", "import build\nbuild.run()\n")]);
+    assert_eq!(unread.len(), 1);
+    assert!(
+        unread[0].contains("has no setup() call") && unread[0].contains("any extras_require it passes"),
+        "{unread:?}"
+    );
+    // Only the optional dependencies are dynamic: setup.py's ** may hold extras_require alone.
+    let dynamic = "[project]\nname = \"demo\"\ndependencies = []\ndynamic = [\"optional-dependencies\"]\n";
+    let (_, _, unread) = declared(Some(dynamic), &[("setup.py", "from setuptools import setup\nsetup(**metadata)\n")]);
+    assert_eq!(unread.len(), 1);
+    assert!(unread[0].contains("so any extras_require among them"), "{unread:?}");
+}
+
+#[test]
+fn a_file_directive_names_files_over_several_lines() {
+    let cfg = "[options]\ninstall_requires = file: base.txt,\n    extra.txt\n";
+    let files = [("setup.cfg", cfg), ("base.txt", "numpy\n"), ("extra.txt", "pandas\n")];
+    let (declarations, _, unread) = declared(None, &files);
+    assert_eq!(
+        declarations,
+        ["dependencies - numpy - - @base.txt:1", "dependencies - pandas - - @extra.txt:1"]
+    );
+    assert!(unread.is_empty(), "{unread:?}");
+}
+
+#[test]
+fn setup_cfg_values_continue_only_deeper_than_their_option_past_comments() {
+    let cfg =
+        "[options]\n  install_requires =\n      numpy\n# between requirements\n  ; and indented\n\n      pandas\n  zip_safe = False\n";
+    let (declarations, ..) = declared(None, &[("setup.cfg", cfg)]);
+    assert_eq!(
+        declarations,
+        ["dependencies - numpy - - @setup.cfg:3", "dependencies - pandas - - @setup.cfg:7"]
+    );
+}

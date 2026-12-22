@@ -37,30 +37,26 @@ impl SetupCfg {
 }
 
 /// Reads `setup.cfg` as Python's `configparser` does for setuptools: sections, `key = value` (or `key: value`) with
-/// keys in any case and `-` for `_`, indented continuation lines, and whole-line `#` and `;` comments.
+/// keys in any case and `-` for `_`, and whole-line `#` and `;` comments, which (like blank lines) don't end a value.
+/// A line indented deeper than its option's continues its value; one indented no deeper starts the next option.
 pub(super) fn setup_cfg(text: &str) -> SetupCfg {
     let mut cfg = SetupCfg::default();
     let mut section = String::new();
-    let mut current: Option<(String, CfgValue)> = None;
+    // The option being read, and how deep its own line is indented.
+    let mut current: Option<(String, CfgValue, usize)> = None;
     for (index, raw) in text.lines().enumerate() {
         let number = index + 1;
         let trimmed = raw.trim();
-        if trimmed.is_empty() {
+        if trimmed.is_empty() || trimmed.starts_with(['#', ';']) {
             continue;
         }
-        if raw.starts_with([' ', '\t'])
-            && let Some((_, value)) = current.as_mut()
-        {
-            if !trimmed.starts_with(['#', ';']) {
-                value.lines.push((number, without_comment(trimmed).to_owned()));
-                value.multiline = true;
-            }
+        let indent = raw.len() - raw.trim_start().len();
+        if let Some((_, value, _)) = current.as_mut().filter(|(.., depth)| indent > *depth) {
+            value.lines.push((number, without_comment(trimmed).to_owned()));
+            value.multiline = true;
             continue;
         }
-        cfg.finish(&section, current.take());
-        if trimmed.starts_with(['#', ';']) {
-            continue;
-        }
+        cfg.finish(&section, current.take().map(|(key, value, _)| (key, value)));
         if let Some(name) = trimmed.strip_prefix('[').and_then(|rest| rest.strip_suffix(']')) {
             section = name.trim().to_lowercase();
             continue;
@@ -74,8 +70,8 @@ pub(super) fn setup_cfg(text: &str) -> SetupCfg {
             lines: vec![(number, without_comment(&trimmed[at + 1..]).to_owned())],
             multiline: false,
         };
-        current = Some((key, value));
+        current = Some((key, value, indent));
     }
-    cfg.finish(&section, current.take());
+    cfg.finish(&section, current.take().map(|(key, value, _)| (key, value)));
     cfg
 }

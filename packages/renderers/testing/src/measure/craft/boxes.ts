@@ -3,6 +3,7 @@ import {familyOf, type familyHues} from '../accents/hues.js'
 import {colorAlpha, describe, px} from '../paint.js'
 import {changeMark, shown} from './shared.js'
 import {facingOverlap, paintedAlpha, pillLines, pillWidthShare, roughPxQuoteScale, touchingGap} from '../../constants.js'
+import {offSystem} from '../off-system.js'
 
 /** What isn't a value box although it may look like one: table cells and controls (what they hold still counts). */
 const notAValue = 'td, th, [role="cell"], [role="gridcell"], [role="columnheader"], [role="rowheader"], input, select, textarea'
@@ -40,12 +41,13 @@ export interface Box {
   selectable: boolean
 }
 
-/** The outermost small boxes around text in a unit: chips, pills, tags. */
+/** The outermost small boxes around text in a unit (chips, pills, tags), outside subtrees off the design system. */
 export function boxesIn(unit: Element, hues: ReturnType<typeof familyHues>): Box[] {
   const width = unit.getBoundingClientRect().width
   const found: Box[] = []
+  const exempt = offSystem(unit)
   for (const element of unit.querySelectorAll<HTMLElement>('*')) {
-    if (!(element instanceof HTMLElement) || element.matches(notAValue) || element.closest(noValues)) continue
+    if (!(element instanceof HTMLElement) || element.matches(notAValue) || element.closest(noValues) || exempt(element)) continue
     if (found.some(box => box.element.contains(element))) continue
     if (!element.textContent.trim() || !shown(element)) continue
     const style = getComputedStyle(element)

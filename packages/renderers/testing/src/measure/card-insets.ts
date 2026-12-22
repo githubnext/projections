@@ -2,6 +2,7 @@
 import type {CardInsets} from '../types.js'
 import {cardInsetSteps, lineEdgeReach, uniformLineSlack} from '../constants.js'
 import {colorAlpha, describe, visible, visuallyHidden} from './paint.js'
+import {offSystem} from './off-system.js'
 
 /** The kit's cards (`EntityCard`): flex columns, so each child keeps its own margins and the children stack in order. */
 const cardSelector = '.pk-entity-card'
@@ -213,11 +214,13 @@ function bodyEnd(card: HTMLElement, foot: HTMLElement | null, scale: number): nu
  * Each visible kit card's insets, CSS px: from its inner top edge to the top of what it draws first (a line box of
  * text, or a box it paints), and from the bottom of what it draws last to where its body ends (`bodyEnd`: its inner
  * bottom edge, or its status band in a comparison), less any room a row of cards stretched it by, which belongs to the
- * row's alignment, not the card. A card drawn scaled (a fitted canvas) is measured at its own size.
+ * row's alignment, not the card. A card drawn scaled (a fitted canvas) is measured at its own size. A card in a subtree
+ * marked off the design system (`offSystem`) is passed by.
  */
 export function cardInsets(): CardInsets[] {
+  const exempt = offSystem()
   return [...document.querySelectorAll<HTMLElement>(cardSelector)].flatMap(card => {
-    if (!visible(card) || !card.offsetHeight) return []
+    if (exempt(card) || !visible(card) || !card.offsetHeight) return []
     const box = card.getBoundingClientRect()
     const scale = box.height / card.offsetHeight
     const foot = card.querySelector<HTMLElement>(footSelector)

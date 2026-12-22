@@ -2,6 +2,7 @@
 import type {CoveredFrame} from '../../types.js'
 import {colorAlpha, describe, px, visible} from '../paint.js'
 import {leastRows, noLength, paintedAlpha, rowCellSlack} from '../../constants.js'
+import {offSystem} from '../off-system.js'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 
@@ -98,8 +99,9 @@ function drawnAround(element: Element, side: Side): boolean {
  */
 export function undrawnSides(root: Element = document.body): CoveredFrame[] {
   const found: CoveredFrame[] = []
+  const exempt = offSystem(root)
   for (const parent of root.querySelectorAll('*')) {
-    if (parent instanceof SVGElement || parent.childElementCount < leastRows || !visible(parent)) continue
+    if (parent instanceof SVGElement || parent.childElementCount < leastRows || exempt(parent) || !visible(parent)) continue
     const box = parent.getBoundingClientRect()
     const rows = [...parent.children].filter(row => {
       if (row instanceof SVGElement || !visible(row)) return false

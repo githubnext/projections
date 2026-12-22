@@ -4,6 +4,7 @@ import {describe, visible, visuallyHidden} from './paint.js'
 import {paintedAlpha} from '../constants.js'
 import {familyHues, familyOf, paintsOf, type Paint} from './accents/hues.js'
 import {backgroundOf, covers, inside, round, svgFill} from './accents/surfaces.js'
+import {offSystem} from './off-system.js'
 
 interface Painted {
   element: Element
@@ -63,8 +64,8 @@ const onOwnBackground = (paint: Paint) => paint.property === 'color'
  * last filled shape drawn before it whose shape holds it, else the HTML beneath its drawing. A neutral background in
  * between ends the search, so a hue may be drawn round a neutral surface that holds other hues: an edge, a border or an
  * outline is never a background. Every hue a background paints counts (a gradient's stops each). A categorical part's
- * fill or background (`data-projections-category`) is a neutral background here; focus and selection rings (outlines)
- * and host chrome aren't paints.
+ * fill or background (`data-projections-category`) is a neutral background here; focus and selection rings (outlines),
+ * host chrome and subtrees marked off the design system (`offSystem`) aren't paints.
  */
 export function nestedAccents(root: Element = document.body): NestedAccent[] {
   const hues = familyHues()
@@ -72,8 +73,10 @@ export function nestedAccents(root: Element = document.body): NestedAccent[] {
   const backgrounds = new Map<Element, Surface[]>()
   const fills: Surface[] = []
   let order = 0
+  const exempt = offSystem(root)
   const walk = (element: Element) => {
     if (
+      exempt(element) ||
       element.hasAttribute('data-projections-host-overlay') ||
       ['SCRIPT', 'STYLE', 'TEMPLATE', 'HEAD', 'defs', 'DEFS', 'title', 'desc', 'mask', 'clipPath', 'marker', 'pattern'].includes(
         element.tagName,

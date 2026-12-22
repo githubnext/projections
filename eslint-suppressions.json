@@ -4579,9 +4579,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "ternaries/no-returned-after-if": {
-      "count": 1
     }
   },
   "packages/renderers/testing/src/checks/support.ts": {

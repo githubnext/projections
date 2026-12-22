@@ -5,6 +5,7 @@ import {codeIn, readsAsProse, type CodeShape} from './code-text.js'
 import {declaredFontAttribute, labelRunAttribute, wholeTextAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import {shown} from './shared.js'
 import {quotedLine} from '../../constants.js'
+import {offSystem} from '../off-system.js'
 
 /** One run of text in the wrong font: where it is, what it says, and what kind of code it looks like. */
 export interface FontFinding {
@@ -92,16 +93,17 @@ function verbatim(element: Element, container: Element): boolean {
  * short is judged by its whole text, where its element gives it (`wholeTextAttribute`). A run of an item's label
  * (`labelRunAttribute`) is judged on its own, its finding naming the format its label declares. A document's own text, quoted as written
  * (`verbatim`), is a run of its own and left out: it is neither code nor words of the renderer's. Text only assistive
- * technology hears, or that isn't painted, is left out.
+ * technology hears, or that isn't painted, is left out, as is text in a subtree off the design system (`offSystem`).
  */
 export function codeFonts(root: Element = document.body): FontFinding[] {
   const monospace = monospaceTest()
   const runs: {container: Element; mono: boolean; quoted: boolean; text: string; label: Element | null}[] = []
+  const exempt = offSystem(root)
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement
     const text = node.textContent ?? ''
-    if (!parent || !text || parent.closest('script, style, title, desc')) continue
+    if (!parent || !text || parent.closest('script, style, title, desc') || exempt(parent)) continue
     // Text marked with its whole text (`wholeTextAttribute`) is a run of its own, inline or not, judged by that text.
     const container = parent.closest(`[${wholeTextAttribute}]`) ?? containerOf(parent)
     // A font the renderer declared says what its text is: a message in words that quotes `v0.32.0` is still words.

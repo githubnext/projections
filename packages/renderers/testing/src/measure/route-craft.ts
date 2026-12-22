@@ -4,6 +4,7 @@ import {effectiveOpacity, type OpacityCache} from './opacity.js'
 import {boundaryOf, crossesHeading, crossings, longestAlong, passesThrough, type Boundary} from './route-craft/boundaries.js'
 import {approachLeeway, approachPrecision, routeCraftLimits, shortestRoute, shownOpacity} from './route-craft/constants.js'
 import {measureOf, samplesOf, straightRun} from './route-craft/samples.js'
+import {offSystem} from './off-system.js'
 
 export {routeCraftLimits}
 
@@ -79,12 +80,13 @@ function linkCraft(id: string, path: SVGGeometryElement, boundaries: readonly Bo
  */
 export function routeCraft(root: Element = document.body): RouteCraft[] {
   const cache: OpacityCache = new Map()
+  const exempt = offSystem(root)
   const boundaries = [...root.querySelectorAll('[data-projections-surface="group"]')]
-    .filter(element => effectiveOpacity(element, cache) > shownOpacity)
+    .filter(element => !exempt(element) && effectiveOpacity(element, cache) > shownOpacity)
     .flatMap(element => boundaryOf(element) ?? [])
   const found: RouteCraft[] = []
   for (const link of root.querySelectorAll('[data-projections-route]')) {
-    if (effectiveOpacity(link, cache) <= shownOpacity) continue
+    if (exempt(link) || effectiveOpacity(link, cache) <= shownOpacity) continue
     const path = strokeOf(link, cache)
     if (!path) continue
     const id =

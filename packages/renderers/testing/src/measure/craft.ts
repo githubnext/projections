@@ -11,16 +11,18 @@ import {looseStatuses} from './craft/bands.js'
 import {codeFonts} from './craft/fonts.js'
 import {shown} from './craft/shared.js'
 import {craftExamples, selectableBoxWeight} from '../constants.js'
+import {offSystem} from './off-system.js'
 
 const unitSelector = '[data-projections-unit], [data-entity-id]'
 
-/** The text a unit shows, outside nested units, `sr-only` text and SVG. */
+/** The text a unit shows, outside nested units, `sr-only` text, SVG and subtrees off the design system. */
 function textLength(unit: Element): number {
   let length = 0
+  const exempt = offSystem(unit)
   const walker = document.createTreeWalker(unit, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement
-    if (!parent || parent.closest('svg') || !shown(parent)) continue
+    if (!parent || parent.closest('svg') || exempt(parent) || !shown(parent)) continue
     length += node.textContent?.trim().length ?? 0
   }
   return length
@@ -28,10 +30,14 @@ function textLength(unit: Element): number {
 
 /**
  * Each top-level unit's craft measurements, outermost units only, the document's tables that repeat their headings, its
- * card status that no kit band, status cell or chip holds, and its text in the wrong font.
+ * card status that no kit band, status cell or chip holds, and its text in the wrong font. Everything but the tables
+ * (`repeated-headers`, a behavior check) passes subtrees marked off the design system by (`offSystem`).
  */
 export function craft(root: Element = document.body): CraftReport {
-  const units = [...root.querySelectorAll(unitSelector)].filter(unit => !unit.parentElement?.closest(unitSelector) && shown(unit))
+  const exempt = offSystem(root)
+  const units = [...root.querySelectorAll(unitSelector)].filter(
+    unit => !unit.parentElement?.closest(unitSelector) && !exempt(unit) && shown(unit),
+  )
   const hues = familyHues()
   return {
     units: units.map(unit => {

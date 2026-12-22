@@ -4,6 +4,7 @@ import {framePaddingFloor, framePaddingQuote, framePaddingSteps, overflowSlack} 
 import {describe, px, visible, visuallyHidden} from '../paint.js'
 import {paddingBox} from '../text-geometry.js'
 import {drawsSide, type Side} from './sides.js'
+import {offSystem} from '../off-system.js'
 
 /** The sides a line of text is measured from: its start and end. Above and below, a line box's leading is its room. */
 const lineSides = ['left', 'right'] as const
@@ -78,6 +79,7 @@ function gapTo(line: DOMRect, frame: Element, side: Side, scale: number): number
  */
 export function unpaddedText(root: Element = document.body): CoveredFrame[] {
   const found = new Map<string, CoveredFrame>()
+  const exempt = offSystem(root)
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node.textContent?.trim()
@@ -85,7 +87,7 @@ export function unpaddedText(root: Element = document.body): CoveredFrame[] {
     if (!text || !parent || parent.closest('svg, select, textarea') || !visible(parent)) continue
     if (visuallyHidden(parent, getComputedStyle(parent))) continue
     const frame = frameOf(parent)
-    if (!frame || !(frame instanceof HTMLElement) || !frame.offsetWidth) continue
+    if (!frame || !(frame instanceof HTMLElement) || !frame.offsetWidth || exempt(frame)) continue
     const scale = frame.getBoundingClientRect().width / frame.offsetWidth
     const range = document.createRange()
     range.selectNodeContents(node)

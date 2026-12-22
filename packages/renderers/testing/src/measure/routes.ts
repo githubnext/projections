@@ -3,18 +3,21 @@ import {effectiveOpacity, type OpacityCache} from './opacity.js'
 import {routeCraft, strokeOf} from './route-craft.js'
 import {shownOpacity} from './route-craft/constants.js'
 import {routeShapeOf} from './route-shape.js'
+import {offSystem} from './off-system.js'
 
 /**
  * Each routed link drawn now: its key (its `data-entity-id`, else its `data-edge-key`, with `data-link-key` apart
  * where one relationship draws several links, and `#n` for a repeat), its ID and its drawn line's path data. A link fading in
- * or out (at most `shownOpacity`) isn't drawn yet, so it is passed by.
+ * or out (at most `shownOpacity`) isn't drawn yet, so it is passed by, as is one in a subtree marked off the design system
+ * (`offSystem`), here and in `linkRoutes`.
  */
 export function shownRoutes(root: Element = document.body): {key: string; id: string; d: string}[] {
   const cache: OpacityCache = new Map()
   const routes: {key: string; id: string; d: string}[] = []
   const seen = new Map<string, number>()
+  const exempt = offSystem(root)
   for (const link of root.querySelectorAll('[data-projections-route]')) {
-    if (effectiveOpacity(link, cache) <= shownOpacity) continue
+    if (exempt(link) || effectiveOpacity(link, cache) <= shownOpacity) continue
     const path = strokeOf(link, cache)
     const d = path?.getAttribute('d') ?? pointsPath(path)
     if (!d) continue
@@ -53,7 +56,8 @@ function pointsPath(shape: SVGGeometryElement | undefined): string | undefined {
  * (`shape`, see `routeShapeOf`).
  */
 export function linkRoutes(root: Element = document.body): RouteMeasurement {
-  const routed = [...root.querySelectorAll('[data-projections-route]')]
+  const exempt = offSystem(root)
+  const routed = [...root.querySelectorAll('[data-projections-route]')].filter(element => !exempt(element))
   return {
     count: routed.length,
     crossing: routed

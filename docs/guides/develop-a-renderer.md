@@ -372,8 +372,12 @@ what broke and where), or skipped:
   The kit's components satisfy these rules automatically, and any failure points
   to the offending element, its computed value, and the nearest token. If a
   subtree genuinely needs custom styling—such as a data-driven heat map—mark it
-  with `data-projections-off-system="<reason>"` so the check skips it and lists
-  your reason.
+  with `data-projections-off-system="<reason>"`. The checks of the design
+  system's look (colors, type, spacing, change hues, label centering and drawn
+  surfaces) skip it and list your reason; the behavior checks (selection, hover,
+  accessibility and the rest) still apply inside it.
+  [Subtrees off the design system](../../packages/renderers/testing/README.md#subtrees-off-the-design-system)
+  lists which check is which.
 - **Selection round trip** — Clicking an entity must report it to the host,
   clicking it again or clicking the background must clear the selection, and
   selections pushed from the host must display and clear cleanly. Renderers

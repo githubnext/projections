@@ -4,6 +4,7 @@ import type {UnremovedDash} from '../types.js'
 import {familyHues, familyOf} from './accents/hues.js'
 import {colorAlpha, describe, effectiveOpacity, px, visible} from './paint.js'
 import {cssDashLength, paintedAlpha, percentScale, pxQuoteScale} from '../constants.js'
+import {offSystem} from './off-system.js'
 
 /** The longest dash that still reads as a dot, in CSS px: a dotted line may mean anything. */
 export const dotted = 2
@@ -98,15 +99,16 @@ export function focusRings(root: Element): (element: Element) => boolean {
  * dashed border or outline (of an element or its `::before` or `::after`). Dashes mean removed; dots (dashes of 2px or
  * less) may mean anything. A line is marked removed when it, or something around it, carries `data-change="removed"` or
  * a `removed` class, or when it is drawn in the removed hue. Focus rings are exempt: a `:focus-visible` element's, and the
- * SDK's on the edges of the unit with keyboard focus.
+ * SDK's on the edges of the unit with keyboard focus; so are subtrees marked off the design system (`offSystem`).
  */
 export function unremovedDashes(root: Element = document.body): UnremovedDash[] {
   const hues = familyHues()
   const found: UnremovedDash[] = []
   const removedHue = (color: string) => familyOf(color, hues) === 'removed'
   const focusRing = focusRings(root)
+  const exempt = offSystem(root)
   for (const element of root.querySelectorAll('*')) {
-    if (markedRemoved(element) || focusRing(element)) continue
+    if (exempt(element) || markedRemoved(element) || focusRing(element)) continue
     const opacity = effectiveOpacity(element)
     if (opacity <= paintedAlpha) continue
     const style = getComputedStyle(element)

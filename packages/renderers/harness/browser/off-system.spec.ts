@@ -1,0 +1,125 @@
+import {expect, test, type Page} from '@playwright/test'
+import {lookChecks} from '@githubnext/projections-renderer-testing'
+import {checkScenario, type CheckId, type CheckResult} from '@githubnext/projections-renderer-testing/playwright'
+import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
+
+/**
+ * A subtree marked `data-projections-off-system="<reason>"` is passed by every check of the design system's look
+ * (`lookChecks`), which list it with its reason, and still held to the behavior checks. The fixture is ours: content that
+ * breaks each look check and two behavior checks, added to every renderer frame of a built-in scenario, once unmarked
+ * (each check finds it) and once marked (only the behavior checks do). A new look check fails here until the fixture
+ * breaks it too.
+ */
+const scenario = 'code-statistics/gateway'
+const reason = 'off-system fixture'
+/** Behavior checks the fixture breaks, which find it marked or not. */
+const behavior = ['phone-overflow', 'wrap-before-cut'] as const satisfies readonly CheckId[]
+
+/** What breaks each check: every element's first class starts `osf-`, so its findings name it. */
+const fixture = `
+  <div class="osf-corner" style="position: fixed; top: 0; left: 0; width: 24px; height: 24px; background: #fbfaf8"></div>
+  <p><span class="osf-palette" style="color: #d32f2f">Aa</span> <span class="osf-type" style="font: 17px Georgia, serif">Type</span></p>
+  <div class="osf-spacing" style="display: inline-block; padding: 5px; border: 3px solid var(--projections-color-border); border-radius: 3px">
+    <span class="osf-dot" style="display: block; width: 8px; height: 8px; background: var(--projections-color-fg)"></span>
+  </div>
+  <div class="osf-accent-bg" style="padding: 8px; background: var(--projections-color-added-muted)">
+    <span class="osf-accent-text" style="color: var(--projections-color-removed)">Removed on added</span>
+  </div>
+  <div class="osf-dash" style="width: 60px; height: 20px; margin: 8px 0; border: 2px dashed var(--projections-color-fg)"></div>
+  <div class="osf-frame" style="width: 120px; overflow: hidden; border: 1px solid var(--projections-color-border); border-radius: 12px">
+    <div class="osf-frame-fill" style="height: 24px; background: var(--projections-color-accent-muted)"></div>
+  </div>
+  <div data-change="added" class="osf-region" style="width: 96px; margin: 8px 0; background: var(--projections-color-added-muted); border: 1px solid var(--projections-color-added)">
+    Text that runs to several lines against its edge
+  </div>
+  <span class="osf-label" style="display: inline-block; padding: 1px 8px 5px; line-height: 16px; background: var(--projections-color-accent-muted)">Label</span>
+  <span class="osf-holder" style="display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 25px; background: var(--projections-color-accent-muted)">
+    <span class="osf-mark" style="width: 8px; height: 8px; background: var(--projections-color-accent)"></span>
+  </span>
+  <p><span class="osf-ident" data-projections-identifier style="font-family: Georgia, serif">orderService</span></p>
+  <div class="osf-unit" data-projections-unit="osf" style="width: 600px; padding: 8px">
+    <p class="osf-code">See src/app/main.ts for the handler</p>
+    <p><code class="osf-mixed" style="font-weight: 700; color: var(--projections-color-accent)">emphasized</code> code</p>
+    <p><span class="osf-touch-a" style="border: 1px solid var(--projections-color-border); border-radius: 4px; padding: 0 4px">one</span><span class="osf-touch-b" style="border: 1px solid var(--projections-color-border); border-radius: 4px; padding: 0 4px">two</span></p>
+    <p>${['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+      .map(
+        name =>
+          `<span class="osf-chip" style="margin-right: 8px; border: 1px solid var(--projections-color-border); border-radius: 4px; padding: 0 4px">${name}</span>`,
+      )
+      .join(' ')}</p>
+    <p><span class="pk-status-text osf-status">Added</span></p>
+  </div>
+  <div class="pk-entity-card osf-card" style="display: flex; flex-direction: column; width: 160px; padding: 2px 8px 20px; border: 1px solid var(--projections-color-border)">
+    <span>Uneven card</span>
+  </div>
+  <svg class="osf-svg" width="240" height="140" style="display: block">
+    <g data-projections-surface="group" class="osf-boundary"><rect x="90" y="70" width="60" height="60" style="fill: none; stroke: var(--projections-color-border)" /></g>
+    <path data-projections-route="crossing" data-edge-key="osf-crossing" d="M 10 20 H 230" style="fill: none; stroke: var(--projections-color-fg-muted)" />
+    <path data-projections-route="" data-edge-key="osf-diagonal" d="M 10 40 L 230 60" style="fill: none; stroke: var(--projections-color-fg-muted)" />
+    <path data-projections-route="" data-edge-key="osf-through" d="M 10 100 H 230" style="fill: none; stroke: var(--projections-color-fg-muted)" />
+    <line class="osf-line" x1="10" y1="135" x2="230" y2="135" style="stroke: var(--projections-color-fg)" />
+  </svg>
+  <div class="osf-cut" style="width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">A title that should wrap before it is cut</div>
+  <div class="osf-wide" style="width: 1200px; height: 4px"></div>`
+
+/** Adds the fixture to every renderer frame (a frame inside the stage page), marked off the design system or not. */
+async function addFixture(page: Page, marked: boolean): Promise<void> {
+  await page.addInitScript(
+    ({html, marker}) => {
+      if (globalThis.self === globalThis.top) return
+      const root = document.createElement('div')
+      root.className = 'osf-root'
+      root.style.padding = '8px'
+      if (marker !== undefined) root.setAttribute('data-projections-off-system', marker)
+      root.innerHTML = html
+      // Kept at the end of the body, whatever the renderer does to it.
+      const keep = () => {
+        // No body yet while the document starts loading.
+        const body = document.querySelector('body')
+        if (body && root.parentElement !== body) body.append(root)
+      }
+      new MutationObserver(keep).observe(document, {childList: true, subtree: true})
+      document.addEventListener('DOMContentLoaded', keep)
+    },
+    {html: fixture, marker: marked ? reason : undefined},
+  )
+}
+
+/** What a result found in the fixture, without the subtrees it lists as exempt. */
+const findings = (result: CheckResult | undefined) =>
+  (result?.details ?? []).filter(detail => detail.includes('osf-') && !detail.startsWith('Exempt'))
+
+const listing = `Exempt (data-projections-off-system): div.osf-root: ${reason}`
+
+async function run(page: Page, marked: boolean): Promise<Map<string, CheckResult>> {
+  await addFixture(page, marked)
+  const results = await checkScenario(page, harnessInspector(), scenario, {checks: [...lookChecks, ...behavior]})
+  return new Map(results.map(result => [result.id, result]))
+}
+
+test.describe('a subtree marked off the design system', () => {
+  test.beforeEach(({page: _page}, info) => {
+    test.skip(info.project.name.endsWith('-mobile'), 'The checks size their own frames, so desktop covers them.')
+    test.slow()
+  })
+
+  test('unmarked, the fixture breaks every look check and the behavior checks', async ({page}) => {
+    const results = await run(page, false)
+    const missed = [...lookChecks, ...behavior].filter(id => findings(results.get(id)).length === 0)
+    expect(missed, 'checks that found nothing in the unmarked fixture').toEqual([])
+  })
+
+  test('marked, the look checks pass it by and list it with its reason; the behavior checks still find it', async ({page}) => {
+    const results = await run(page, true)
+    for (const id of lookChecks) {
+      const result = results.get(id)
+      expect(findings(result), id).toEqual([])
+      expect(result?.details, id).toContain(listing)
+    }
+    for (const id of behavior) {
+      const result = results.get(id)
+      expect(findings(result).length, id).toBeGreaterThan(0)
+      expect(result?.details, id).not.toContain(listing)
+    }
+  })
+})

@@ -6,6 +6,7 @@ import {drawsSide, undrawnSides, type Side} from './frames/sides.js'
 import {mergedEdges} from './frames/merged.js'
 import {unpaddedText} from './frames/padding.js'
 import {decimalRadix, paintedAlpha, roundingSlack} from '../constants.js'
+import {offSystem} from './off-system.js'
 
 const transparent = (color: string) => colorAlpha(color) <= paintedAlpha
 
@@ -52,12 +53,16 @@ function underOutline(fill: Element, frame: Element, frameStyle: CSSStyleDeclara
  * Every HTML box with rounded corners (larger than its edge) and an edge (a border, or an outline inside its box) whose
  * painted contents reach a corner, without its edge drawn over them: there, the fill's curve meets the edge's and
  * dilutes its antialiased pixels, so the arc comes out thinner than the sides, concentric or not. A box draws its edge
- * over its contents with the kit's frame (`pk-frame`, or a `Group`), or as an outline its contents sit under.
+ * over its contents with the kit's frame (`pk-frame`, or a `Group`), or as an outline its contents sit under. A box in
+ * a subtree marked off the design system (`offSystem`) is passed by, here and in the other frame measurements.
  */
 export function coveredFrames(root: Element = document.body): CoveredFrame[] {
   const found: CoveredFrame[] = []
+  const exempt = offSystem(root)
   for (const element of root.querySelectorAll('*')) {
-    if (element instanceof SVGElement || element.hasAttribute('data-projections-host-overlay') || !visible(element)) continue
+    if (element instanceof SVGElement || element.hasAttribute('data-projections-host-overlay') || exempt(element) || !visible(element)) {
+      continue
+    }
     const style = getComputedStyle(element)
     const edge = edgeOf(style)
     if (!edge) continue

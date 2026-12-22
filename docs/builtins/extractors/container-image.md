@@ -9,8 +9,8 @@ Dockerfile diff hides: a base image that loses its digest, a tool whose version
 moves (or whose checksum changes while its version doesn't), a check that
 disappears, and a package added without a pin.
 
-**It shows what the files declare, not a built image.** Nothing is built,
-pulled or fetched, and it needs no `--trust`.
+**It shows what the files declare, not a built image.** Nothing is built, pulled
+or fetched, and it needs no `--trust`.
 
 <!-- generated: facts -->
 
@@ -21,8 +21,7 @@ pulled or fetched, and it needs no `--trust`.
 - Needs `--trust`: No (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/Dockerfile`, `**/Dockerfile.*`,
-  `**/*.Dockerfile`, `**/*.dockerfile`, `**/Containerfile`,
-  `**/Containerfile.*`
+  `**/*.Dockerfile`, `**/*.dockerfile`, `**/Containerfile`, `**/Containerfile.*`
 
 <!-- end generated: facts -->
 
@@ -98,9 +97,8 @@ packages.
 
 - It reads the files itself rather than asking a builder, because no builder
   reports what a Containerfile pins without building it. What BuildKit would
-  resolve at build time doesn't show: build arguments passed with
-  `--build-arg`, `ONBUILD` triggers of a base image, and what a base image
-  already contains.
+  resolve at build time doesn't show: build arguments passed with `--build-arg`,
+  `ONBUILD` triggers of a base image, and what a base image already contains.
 - Variables expand only from the defaults the file declares. One without a
   default reads as written (`${BASE}`) and is listed in `unresolved`.
 - `RUN` commands inside `if`, `for`, `while` and `case` aren't read, and only
@@ -108,8 +106,8 @@ packages.
   `sha256sum -c` (or `sha512sum`, `shasum`), `ADD` of a URL, `apt-get install`
   and `apk add`. A team's own install script needs a recognizer of its own (see
   [Build your own](#build-your-own)).
-- A checksum check is matched to a download by the file it names, or to the
-  only download in the same `RUN`.
+- A checksum check is matched to a download by the file it names, or to the only
+  download in the same `RUN`.
 - A download is named by its file's name without version and extension, so
   renaming the file shows as one download removed and another added.
 - Layers and sizes aren't shown: they need the registry.

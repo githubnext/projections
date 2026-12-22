@@ -5,8 +5,8 @@ description: "The core of container-image, public so a team composes its own Con
 # Containerfile
 
 The core of the [`container-image`](../container-image/README.md) built-in,
-public so a team can add its own conventions without forking it. The built-in
-is its default composition:
+public so a team can add its own conventions without forking it. The built-in is
+its default composition:
 
 ```rust
 projections_extractor_containerfile::collect(cx, defaults)
@@ -32,8 +32,8 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   digest), its instructions (keyword, line, flags, arguments, declared
   variables) and, for a `RUN`, the simple commands its shell would run, read
   with [`brush-parser`](https://crates.io/crates/brush-parser). Records and
-  lists only, no handles or callbacks, so a stage (or a script) reads it
-  without the parsers.
+  lists only, no handles or callbacks, so a stage (or a script) reads it without
+  the parsers.
 - **Variables** are expanded only from the defaults `ARG` and `ENV` declare in
   the file. One without a default stays as written (`${BASE}`), and an image
   reference lists it in `unresolved`.
@@ -47,15 +47,15 @@ is made by a public factory; the recognizers are pure functions in
 `recognizers`, from a read file to `Fact`s, which `Image::add` turns into
 entities and relationships.
 
-| Stage                            | Factory               | Adds                                                                                   |
-| -------------------------------- | --------------------- | -------------------------------------------------------------------------------------- |
-| `container-image/base-images`    | `base_images()`       | Each stage's base image (`base-image`), or `builds-on` an earlier stage                |
-| `container-image/copies`         | `copies()`            | `copies-from` for each `COPY --from` an earlier stage                                  |
-| `container-image/registries`     | `registries(list)`    | `data.approvedRegistry` on each base image, when `inputs.approvedRegistries` names any |
-| `container-image/curl-downloads` | `curl_downloads()`    | Files `RUN` downloads with `curl` or `wget`, and whether `sha256sum -c` checks them    |
-| `container-image/add-downloads`  | `add_downloads()`     | URLs `ADD` downloads, checked with `--checksum`                                        |
-| `container-image/apt-packages`   | `apt_packages()`      | Packages `apt-get install` installs, pinned with `=version` or not                     |
-| `container-image/apk-packages`   | `apk_packages()`      | Packages `apk add` installs, pinned or constrained, or not                             |
+| Stage                            | Factory            | Adds                                                                                   |
+| -------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
+| `container-image/base-images`    | `base_images()`    | Each stage's base image (`base-image`), or `builds-on` an earlier stage                |
+| `container-image/copies`         | `copies()`         | `copies-from` for each `COPY --from` an earlier stage                                  |
+| `container-image/registries`     | `registries(list)` | `data.approvedRegistry` on each base image, when `inputs.approvedRegistries` names any |
+| `container-image/curl-downloads` | `curl_downloads()` | Files `RUN` downloads with `curl` or `wget`, and whether `sha256sum -c` checks them    |
+| `container-image/add-downloads`  | `add_downloads()`  | URLs `ADD` downloads, checked with `--checksum`                                        |
+| `container-image/apt-packages`   | `apt_packages()`   | Packages `apt-get install` installs, pinned with `=version` or not                     |
+| `container-image/apk-packages`   | `apk_packages()`   | Packages `apk add` installs, pinned or constrained, or not                             |
 
 `recognizer(name, function)` makes a stage of any function of the same shape.
 
@@ -110,8 +110,8 @@ fn main() -> std::process::ExitCode {
 }
 ```
 
-A stage of the team's own uses its own ID prefixes for any entity it adds, so
-it can't collide with the built-in's (`stage:`, `base-image:`, `download:`,
+A stage of the team's own uses its own ID prefixes for any entity it adds, so it
+can't collide with the built-in's (`stage:`, `base-image:`, `download:`,
 `package:`).
 
 ## Tests

@@ -13,23 +13,24 @@ default composition, `collect(cx, defaults)`; this crate only describes it.
 ## Why it reads the source itself
 
 The extractor guide prefers what an ecosystem's own tool produces. For a
-Containerfile, no tool reports what the file pins without building the image,
-so this built-in is a deliberate exception: it parses the file with the
-maintained [`tree-sitter-containerfile`](https://crates.io/crates/tree-sitter-containerfile)
-grammar, and each `RUN` with [`brush-parser`](https://crates.io/crates/brush-parser),
-rather than a reader of its own. What that misses is listed under
-**Limitations** on its [docs page](../../../docs/builtins/extractors/container-image.md).
+Containerfile, no tool reports what the file pins without building the image, so
+this built-in is a deliberate exception: it parses the file with the maintained
+[`tree-sitter-containerfile`](https://crates.io/crates/tree-sitter-containerfile)
+grammar, and each `RUN` with
+[`brush-parser`](https://crates.io/crates/brush-parser), rather than a reader of
+its own. What that misses is listed under **Limitations** on its
+[docs page](../../../docs/builtins/extractors/container-image.md).
 
 ## Inputs
 
-| Input                | Default                                     | Meaning                                                    |
-| -------------------- | ------------------------------------------- | ---------------------------------------------------------- |
-| `paths`              | `DEFAULT_PATHS` (Dockerfile, Containerfile) | Globs of the files to read                                 |
-| `exclude`            | none                                        | Globs of files to skip                                     |
-| `approvedRegistries` | none                                        | Registries base images may come from; marks the rest       |
+| Input                | Default                                     | Meaning                                              |
+| -------------------- | ------------------------------------------- | ---------------------------------------------------- |
+| `paths`              | `DEFAULT_PATHS` (Dockerfile, Containerfile) | Globs of the files to read                           |
+| `exclude`            | none                                        | Globs of files to skip                               |
+| `approvedRegistries` | none                                        | Registries base images may come from; marks the rest |
 
-Each input builds a stage, or selects what the loader reads: `approvedRegistries`
-is `registries(list)`.
+Each input builds a stage, or selects what the loader reads:
+`approvedRegistries` is `registries(list)`.
 
 ## What is extracted
 

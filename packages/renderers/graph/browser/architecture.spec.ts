@@ -84,6 +84,8 @@ for (const name of ['aspire-before', 'aspire-frontend-before', 'aspire-branches-
   test(`every pill covers only its own arrow, never another arrow or a card, as ${name.replace('-before', '')} plays`, async ({page}) => {
     // A pill may lie on the arrow it labels, which is what ties it to that arrow; another arrow or a card under it would
     // make it read as theirs. Checked in client pixels, every arrow sampled along its length, in every frame scrubbed.
+    // Mid-reflow, a pill its transition hangs at both ends may be crowded (`data-edge-label-crowded`) rather than jump;
+    // at rest, never.
     const renderer = await openRenderer(page, {
       renderer: 'architecture',
       before: fixture(name),
@@ -94,7 +96,9 @@ for (const name of ['aspire-before', 'aspire-frontend-before', 'aspire-branches-
       renderer.frame.locator('.pk').evaluate(root => {
         const shown = (element: Element) => Number(element.getAttribute('opacity') ?? 1) > 0
         const problems: string[] = []
-        const pills = [...root.querySelectorAll<SVGGElement>('[data-edge-label-of]')].filter(shown)
+        const drawn = [...root.querySelectorAll<SVGGElement>('[data-edge-label-of]')].filter(shown)
+        const crowded = drawn.filter(pill => pill.hasAttribute('data-edge-label-crowded')).length
+        const pills = drawn.filter(pill => !pill.hasAttribute('data-edge-label-crowded'))
         const cards = [...root.querySelectorAll<SVGGElement>('.graph-node:not(.graph-group)')].filter(shown)
         const arrows = [...root.querySelectorAll<SVGGElement>('.graph-link')].filter(shown)
         for (const pill of pills) {
@@ -123,7 +127,7 @@ for (const name of ['aspire-before', 'aspire-frontend-before', 'aspire-branches-
             }
           }
         }
-        return {pills: pills.length, problems}
+        return {pills: pills.length, crowded, problems}
       })
     let pills = 0
     await renderer.scrub(
@@ -132,6 +136,7 @@ for (const name of ['aspire-before', 'aspire-frontend-before', 'aspire-branches-
         const frame = await covered()
         pills += frame.pills
         expect(frame.problems, `at ${progress}`).toEqual([])
+        if (progress === 0 || progress === 1) expect(frame.crowded, `crowded at rest, at ${progress}`).toBe(0)
       },
     )
     expect(pills).toBeGreaterThan(0)

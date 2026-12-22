@@ -236,9 +236,9 @@ export function transitionHidden(transition: GraphTransition, context: EndContex
 }
 
 /**
- * The labels hung from their arrows (`PlacedEdgeLabel.hang`) at either end of an animated transition: in the frames
- * between, each hangs wherever it can (`EdgeLabelObstacles.hung`), so it doesn't hop between centered and hung while
- * cards reflow.
+ * The labels hung from their arrows (`PlacedEdgeLabel.hang`) at either end of an animated transition that can hang,
+ * with room, at both: in every frame of it each hangs (`EdgeLabelObstacles.hung`), so it never hops between centered
+ * and hung while cards reflow.
  */
 export function transitionHung(transition: GraphTransition, context: EndContext): Set<string> {
   return transitionEnds(transition, context).hung
@@ -258,10 +258,11 @@ function transitionEnds(
   const cached = endpointCache.get(transition)
   if (cached?.inputs.length === inputs.length && cached.inputs.every((input, index) => input === inputs[index])) return cached.ends
   const placed = [0, 1].map(progress => labelledAt(transition(progress), context))
-  const ends = {
-    hidden: endpointHidden(placed),
-    hung: new Set(placed.flatMap(end => end.placed.filter(pill => pill.hang > 0).map(pill => pill.label.key))),
-  }
+  // Hung at either end, then kept only if hanging there leaves it room at both (never crowded at rest).
+  const tried = new Set(placed.flatMap(end => end.placed.filter(pill => pill.hang > 0).map(pill => pill.label.key)))
+  const hanging = tried.size ? [0, 1].map(progress => labelledAt(transition(progress), {...context, hung: tried})) : []
+  const crowded = new Set(hanging.flatMap(end => end.placed.filter(pill => pill.crowded).map(pill => pill.label.key)))
+  const ends = {hidden: endpointHidden(placed), hung: new Set([...tried].filter(key => !crowded.has(key)))}
   endpointCache.set(transition, {inputs, ends})
   return ends
 }
@@ -319,8 +320,8 @@ const moveCache = new WeakMap<GraphFrame, {inputs: readonly unknown[]; labels: M
  * changes at most once in the move, as it starts.
  */
 export function moveLabels(from: GraphFrame, to: GraphFrame, context: EndContext): MoveLabels {
-  const {model, labelsIn, borders, frame} = context
-  const inputs = [to, model, labelsIn, borders.normal, borders.strong, frame?.x, frame?.y, frame?.width, frame?.height]
+  const {model, labelsIn, borders, frame, hung} = context
+  const inputs = [to, model, labelsIn, borders.normal, borders.strong, frame?.x, frame?.y, frame?.width, frame?.height, hung]
   const cached = moveCache.get(from)
   if (cached?.inputs.length === inputs.length && cached.inputs.every((input, index) => input === inputs[index])) return cached.labels
   const [leaving, landing] = [labelledAt(from, context), labelledAt(to, context)]

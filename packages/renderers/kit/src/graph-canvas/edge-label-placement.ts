@@ -33,6 +33,11 @@ export interface PlacedEdgeLabel {
    * move carries it from one to the other.
    */
   hang: number
+  /**
+   * Whether it is drawn hung where it has no room, as a transition that hangs it at both ends does in the frames between
+   * (`EdgeLabelObstacles.hung`), rather than jumping to another place mid-reflow.
+   */
+  crowded?: true
 }
 
 /** Where a pill sits along its arrow: how far along, as a share of its length (`shareAlong`), and how far it hangs. */
@@ -165,8 +170,9 @@ export interface EdgeLabelObstacles {
    */
   pinned?: ReadonlyMap<string, PillAlong>
   /**
-   * Labels, by key, hung from their arrows at either end of a transition (`transitionHung`): placed in the second pass,
-   * hung first wherever they can be, so one doesn't hop between centered and hung while cards reflow.
+   * Labels, by key, hung from their arrows at both ends of a transition (`transitionHung`): placed in the second pass,
+   * hung wherever they can be, and with no room hung all the same (`PlacedEdgeLabel.crowded`), so one never hops
+   * between centered and hung, or out, while cards reflow.
    */
   hung?: ReadonlySet<string>
 }
@@ -232,10 +238,13 @@ export function placeEdgeLabels(
     const clear = (box: LabelBox) => [request.route[0], request.route.at(-1)].every(end => !end || !inside(end, grown(box, endClearance)))
     const centered = [...centres(request.route, at.size), ...anywhereCentres(request.route)].map(point => at(point, 0))
     const hung = hangPoints(request.route).map(point => at(point, 1))
-    // A label hung at either end of a transition hangs wherever it can; any other is centered wherever it can be first.
-    const candidates = obstacles.hung?.has(request.label.key) ? [...hung, ...centered] : [...centered, ...hung]
-    const pill = candidates.find(candidate => clear(candidate.box) && fits(candidate.box, own, borderClearance))
+    const free = (candidate: Omit<PlacedEdgeLabel, 'label'>) => clear(candidate.box) && fits(candidate.box, own, borderClearance)
+    // A label a transition hangs at both ends hangs in every frame between: where it can, else where it first could.
+    const settledHang = obstacles.hung?.has(request.label.key) === true && hung.length > 0
+    const crowded = settledHang ? (hung.find(candidate => clear(candidate.box)) ?? hung[0]) : undefined
+    const pill = settledHang ? hung.find(free) : [...centered, ...hung].find(free)
     if (pill) placed.push({label: request.label, ...pill})
+    else if (crowded) placed.push({label: request.label, ...crowded, crowded: true})
     else hidden.push(request.label)
   }
   const keyed = (a: {key: string}, b: {key: string}) => a.key.localeCompare(b.key)

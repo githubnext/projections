@@ -218,7 +218,7 @@ export const edgeLabelMetrics = {
   hangSteepness: 0.9,
   /**
    * How far past its box a pill placed off its run (`placeEdgeLabels`' second pass) keeps from every other line, in
-   * layout units: its border's width, so its 1 px border never touches another relationship's line.
+   * layout units: a border's width, so a pill drawn off its usual place never reads as touching another arrow.
    */
   borderClearance: 1,
 } as const

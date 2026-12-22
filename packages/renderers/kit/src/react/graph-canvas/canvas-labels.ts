@@ -65,13 +65,13 @@ export function useCanvasLabels(input: CanvasLabelsInput): LabelledLinks {
   const placing = {...context, frame: leaving ? undefined : frame}
   const ends = {comparing: context.comparing, model: context.model, borders: context.borders, frame, drawing, labelsIn}
   const stepped = labelled && !diff ? transitionHidden(transition, ends) : undefined
-  const settled = labelled && leaving ? moveLabels(leaving, target, ends) : undefined
+  // A label its transition hangs (`transitionHung`) is placed hung at rest, so a move lands it hung too.
+  const hung = labelled && !diff ? transitionHung(transition, ends) : undefined
+  const settled = labelled && leaving ? moveLabels(leaving, target, {...ends, hung}) : undefined
   /* eslint-disable react-hooks/refs -- the pills drawn as this move started, which it settles and carries from */
   const starts = leaving && (origin.current?.from === leaving ? origin.current.shares : startShares(drawn.current, atRest.current))
   const kept = settled && starts && keptFrom(settled, starts)
   const hidden = settled ? new Set([...(stepped ?? []), ...settled.hidden, ...[...settled.kept].filter(key => !kept?.has(key))]) : stepped
-  // While it plays, a label hung at either end hangs wherever it can; a move carries each pill as it is (`pinned`).
-  const hung = labelled && !diff && !leaving ? transitionHung(transition, ends) : undefined
   const labels = labelLinks(links, {...placing, hidden, kept, hung, pinned: settled && starts && pinnedShares(settled, mix, starts)})
   /* eslint-enable react-hooks/refs */
   const shares = pillShares(labels)

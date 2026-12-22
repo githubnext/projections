@@ -545,18 +545,24 @@
   /* Decoration over the lines: the pointer reaches the relationship under a label. */
   pointer-events: none;
 }
+.pk-edge-label {
+  /* The shares of its arrow's color in a pill's fill and border (`.pk-edge-label-back`, `.pk-edge-label-border`). */
+  --pk-edge-label-fill-share: 16%;
+  --pk-edge-label-border-share: 25%;
+}
 .pk-edge-label-back {
   /*
    * Every pill has a background: a light tint of its arrow's own color (`--pk-edge-label-ink`, set from the arrow's
    * paint) on the stage, with a 1 px border a little stronger, so it reads as part of its arrow and never as a card. In
    * the dark theme the same share of the stage gives a subdued tint.
    */
-  --pk-edge-label-fill-share: 16%;
-  --pk-edge-label-border-share: 25%;
   fill: color-mix(in srgb, var(--pk-edge-label-ink, var(--edge)) var(--pk-edge-label-fill-share), var(--graph-bg));
+}
+/* Its border, painted inside the pill's box: twice the width, clipped to the pill's shape (`PillShape`). */
+.pk-edge-label-border {
+  fill: none;
   stroke: color-mix(in srgb, var(--pk-edge-label-ink, var(--edge)) var(--pk-edge-label-border-share), var(--graph-bg));
-  stroke-width: var(--projections-border-width);
-  vector-effect: non-scaling-stroke;
+  stroke-width: calc(2 * var(--projections-border-width));
 }
 .pk-edge-label-text {
   font-size: var(--projections-font-size-xs);

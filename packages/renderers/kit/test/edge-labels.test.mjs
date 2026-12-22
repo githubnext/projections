@@ -166,6 +166,28 @@ test('a label with no room centered on its line hangs from it, its first letter 
   assert.equal(centered.centre.x, 0)
 })
 
+test('a label a transition hangs at both ends hangs in every frame between, crowded rather than jumping to another place', () => {
+  const measure = text => text.length * 6
+  const route = lineSpline({x: 0, y: 0}, {x: 0, y: 200})
+  const request = [{label: label('a', 'waits for'), route}]
+  // Mid-reflow, another line runs through every place it could hang (its pill reaching right, -9 to 57), but leaves room
+  // centered (-33 to 33).
+  const blocking = new Map([
+    ['a', route],
+    ['z', lineSpline({x: 45, y: 0}, {x: 45, y: 200})],
+  ])
+  const free = placeEdgeLabels(request, {cards: [], lines: blocking, measure}).placed[0]
+  assert.equal(free.hang, 0, 'otherwise centered')
+  const [hung] = placeEdgeLabels(request, {cards: [], lines: blocking, measure, hung: new Set(['a'])}).placed
+  assert.equal(hung.hang, 1, 'still hung')
+  assert.equal(hung.crowded, true)
+  assert.equal(hung.box.x + 6 + measure('w') / 2, 0, 'its first letter on its own line')
+  // With room to hang, it hangs freely.
+  const [room] = placeEdgeLabels(request, {cards: [], lines: new Map([['a', route]]), measure, hung: new Set(['a'])}).placed
+  assert.equal(room.hang, 1)
+  assert.equal(room.crowded, undefined)
+})
+
 test('a label placed off its run never pushes out one placed as before, and a move carries how far it hangs', () => {
   const measure = text => text.length * 6
   const routes = new Map([

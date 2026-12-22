@@ -1,8 +1,9 @@
 // Edge labels as drawn (#739): pills on their routes, and a note under a drawing whose labels didn't all fit.
 import {labelText, type EdgeLabel, type EdgeLabelPart} from '../../graph-canvas/edge-labels.js'
-import type {PlacedEdgeLabel} from '../../graph-canvas/edge-label-placement.js'
+import type {LabelBox, PlacedEdgeLabel} from '../../graph-canvas/edge-label-placement.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {edgeLabelMetrics} from '../../constants/react.js'
+import {pathPrecision} from '../../constants.js'
 import {changeTextFill} from '../../emphasis.js'
 import {useRef, type CSSProperties} from 'react'
 import {useFilteredWith} from './filtered-with.js'
@@ -40,19 +41,20 @@ export function EdgeLabelLayer({
   if (!placed.length) return null
   return (
     <g ref={layer} className="pk-edge-labels" aria-hidden="true">
-      {placed.map(({label, box, centre, hang}) => (
+      {placed.map(({label, box, centre, hang, crowded}) => (
         <g
           key={label.key}
           className={`pk-edge-label${recedes(label.key) ? ' receded' : ''}`}
           opacity={opacityOf(label.key)}
           style={inkStyle(inkOf(label.key))}
           {...(hang ? {'data-edge-label-hang': hang} : {})}
+          {...(crowded ? {'data-edge-label-crowded': ''} : {})}
           data-edge-label-of={label.key}
           data-projections-label={label.key}
           data-edge-label-centre={`${centre.x},${centre.y}`}
         >
           <title>{labelText(label)}</title>
-          <rect className="pk-edge-label-back" x={box.x} y={box.y} width={box.width} height={box.height} rx={box.height / 2} />
+          <PillShape box={box} />
           <text
             className="pk-edge-label-text"
             x={box.x + box.width / 2}
@@ -68,6 +70,25 @@ export function EdgeLabelLayer({
         </g>
       ))}
     </g>
+  )
+}
+
+/**
+ * A pill's fill, and its border painted inside its box, at any zoom: a stroke twice the border's width, clipped to the
+ * pill's own shape, so what is drawn never reaches past the box placement keeps clear of other lines and cards. The clip
+ * is named by its geometry, not render order, so a frame's markup is the same however it was reached (as cards' are).
+ */
+function PillShape({box}: {box: LabelBox}) {
+  const shape = {x: box.x, y: box.y, width: box.width, height: box.height, rx: box.height / 2}
+  const id = `pk-edge-label-shape-${[box.x, box.y, box.width, box.height].map(value => String(Math.round(value * pathPrecision) / pathPrecision).replaceAll(/[^0-9-]/gu, '_')).join('-')}`
+  return (
+    <>
+      <rect className="pk-edge-label-back" {...shape} />
+      <clipPath id={id}>
+        <rect {...shape} />
+      </clipPath>
+      <rect className="pk-edge-label-border" {...shape} clipPath={`url(#${id})`} />
+    </>
   )
 }
 

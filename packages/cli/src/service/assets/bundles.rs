@@ -145,7 +145,8 @@ pub(super) fn inject_probe(html: Vec<u8>, probe: &str) -> Vec<u8> {
 const RAW_TEXT: [&[u8]; 4] = [b"style", b"title", b"textarea", b"noscript"];
 
 /// Where the probe goes: the first `<script` start tag or `</head>`, outside comments, the attributes of other tags,
-/// raw-text elements and (inert) templates; else 0.
+/// raw-text elements and (inert) templates; else after a leading doctype (`doctype_end`), so the page stays in
+/// standards mode.
 fn probe_position(html: &[u8]) -> usize {
     let mut index = 0;
     while index < html.len() {
@@ -156,16 +157,15 @@ fn probe_position(html: &[u8]) -> usize {
             return index;
         } else if is_tag(rest, b"<template") {
             index += template_end(rest);
-        } else if let Some(name) = RAW_TEXT.iter().find(|name| is_tag(rest, &[b"<", **name].concat())) {
-            let close = [b"</", *name].concat();
-            index += find_ignoring_case(rest, &close).map_or(rest.len(), |end| end + close.len());
+        } else if let Some(length) = raw_text_end(rest) {
+            index += length;
         } else if rest.len() > 1 && rest[0] == b'<' && rest[1].is_ascii_alphabetic() {
             index += tag_end(rest);
         } else {
             index += 1;
         }
     }
-    0
+    doctype_end(html)
 }
 
 /// The length of the tag `rest` starts with, to just past its `>`, its attributes' quoted values skipped whole.
@@ -191,6 +191,8 @@ fn template_end(rest: &[u8]) -> usize {
         let here = &rest[index..];
         if here.starts_with(b"<!--") {
             index += find(here, b"-->").map_or(here.len(), |end| end + 3);
+        } else if let Some(length) = raw_text_end(here) {
+            index += length;
         } else if is_tag(here, b"<template") {
             depth += 1;
             index += tag_end(here);
@@ -207,6 +209,27 @@ fn template_end(rest: &[u8]) -> usize {
         }
     }
     rest.len()
+}
+
+/// The length of the script or raw-text element `rest` starts with, to just past its end tag, if it starts with one:
+/// its body is text, whatever tags it holds.
+fn raw_text_end(rest: &[u8]) -> Option<usize> {
+    let name = std::iter::once(b"script".as_slice())
+        .chain(RAW_TEXT)
+        .find(|name| is_tag(rest, &[b"<", *name].concat()))?;
+    let close = [b"</", name].concat();
+    Some(find_ignoring_case(rest, &close).map_or(rest.len(), |end| end + close.len()))
+}
+
+/// Just past a doctype the document starts with (after any whitespace), or 0 without one.
+fn doctype_end(html: &[u8]) -> usize {
+    let start = html.iter().position(|byte| !byte.is_ascii_whitespace()).unwrap_or(html.len());
+    let rest = &html[start..];
+    if rest.len() >= 9 && rest[..9].eq_ignore_ascii_case(b"<!doctype") {
+        start + tag_end(rest)
+    } else {
+        0
+    }
 }
 
 /// Whether `rest` starts with the tag opening `tag` (any case), followed by the end of its name.
@@ -264,6 +287,18 @@ mod tests {
                 r#"<head><meta content="Use <script> here"><template><template><script>x()</script></template><script>y()</script></template><script>z()</script></head>"#
             ),
             r#"<head><meta content="Use <script> here"><template><template><script>x()</script></template><script>y()</script></template><script>probe()</script><script>z()</script></head>"#,
+        );
+        // A template's tag-like strings in CSS or a script are text, not markup.
+        assert_eq!(
+            injected(
+                "<head><template><style>a::after{content:'</template>'}</style><script>let t = '<template>'</script></template><script>z()</script></head>"
+            ),
+            "<head><template><style>a::after{content:'</template>'}</style><script>let t = '<template>'</script></template><script>probe()</script><script>z()</script></head>",
+        );
+        // Nowhere to go but the start: after the doctype, so the page stays in standards mode.
+        assert_eq!(
+            injected("<!DOCTYPE html><template>"),
+            "<!DOCTYPE html><script>probe()</script><template>"
         );
         // Not a script tag: a longer name.
         assert_eq!(

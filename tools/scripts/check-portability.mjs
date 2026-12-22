@@ -110,21 +110,29 @@ export function shipped(path) {
 export function code(path, lines) {
   if (/\.ya?ml$/u.test(path)) return lines.map(line => (line.trimStart().startsWith('#') ? '' : line))
   if (!(script.test(path) || rust.test(path))) return lines
-  let block = false
+  // Rust's block comments nest; JavaScript's end at the first */.
+  const nests = rust.test(path)
+  let depth = 0
   return lines.map(line => {
     let rest = line
     for (;;) {
-      if (block) {
-        const end = rest.indexOf('*/')
-        if (end < 0) return ''
-        rest = rest.slice(end + 2)
-        block = false
+      while (depth > 0) {
+        const close = rest.indexOf('*/')
+        const open = nests ? rest.indexOf('/*') : -1
+        if (close < 0 && open < 0) return ''
+        if (open >= 0 && (close < 0 || open < close)) {
+          depth += 1
+          rest = rest.slice(open + 2)
+        } else {
+          depth -= 1
+          rest = rest.slice(close + 2)
+        }
       }
       const start = rest.trimStart()
       if (start.startsWith('//')) return ''
       if (!start.startsWith('/*')) return rest
       rest = start.slice(2)
-      block = true
+      depth = 1
     }
   })
 }

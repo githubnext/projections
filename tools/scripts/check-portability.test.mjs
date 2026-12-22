@@ -91,6 +91,9 @@ test('comments are not read, but code before a comment is', () => {
     [5],
   )
   assert.deepEqual(rulesIn('packages/x/src/a.ts', "/* '/bin/sh' */ spawn('/usr/bin/env')"), ['posix-shell'])
+  assert.deepEqual(rulesIn('packages/x/src/a.ts', "/* a /* b */ spawn('/bin/sh')"), ['posix-shell'])
+  assert.deepEqual(rulesIn('packages/x/src/a.rs', '/* outer /* inner */ // text */ Command::new("sh");'), ['posix-shell'])
+  assert.deepEqual(rulesIn('packages/x/src/a.rs', '/* outer\n/* inner */\nCommand::new("sh");\n*/'), [])
   assert.deepEqual(rulesIn('packages/x/src/a.ts', "spawn('/bin/sh') // a shell"), ['posix-shell'])
   assert.deepEqual(rulesIn('packages/x/src/a.rs', 'Command::new("sh") // a shell'), ['posix-shell'])
   assert.deepEqual(rulesIn('action.yml', "      # '/usr/bin/env node' is not portable\n      run: node install.mjs"), [])

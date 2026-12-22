@@ -51,12 +51,18 @@ fn routes(root: &Path, files: &[String], definition: &Value) -> Option<Vec<Value
         return None;
     }
     let project = crate::project::directory(root);
+    let scope = crate::runtime::effective_scope(definition);
     let computed = files
         .iter()
         .filter(|file| nestjs_routes::source_file(file) && selected(file, inputs.get("sources")))
+        .filter(|file| {
+            scope
+                .as_ref()
+                .is_none_or(|scope| crate::runtime::scope::within(scope, &crate::project::path(file)))
+        })
+        .take(MOST_READ)
         .filter_map(|file| super::files::whole(&project, file, MAX_SOURCE_BYTES).map(|source| (file, source)))
         .filter(|(_, source)| source.contains("setGlobalPrefix"))
-        .take(MOST_READ)
         .find_map(|(file, source)| nestjs_routes::computed_global_prefix(&source).ok()?.then_some(file));
     computed.map(|file| {
         vec![json!({"kind": "configuration", "message": format!(

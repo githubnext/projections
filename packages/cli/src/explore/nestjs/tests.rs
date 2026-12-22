@@ -123,6 +123,14 @@ fn routes_only_need_a_prefix_for_selected_computed_calls_without_an_override() {
     assert!(needs(json!({"sources": "src/main.ts"})).is_some());
     assert!(needs(json!({"sources": "src"})).is_some());
     assert!(needs(json!({"sources": "**/*.spec.ts"})).is_some());
+    let scoped = |scope: Value| routes(root.path(), &files, &json!({"extractor": ROUTES, "execution": {"scope": scope}}));
+    assert!(scoped(json!(["src/literal.ts"])).is_none());
+    assert!(scoped(json!(["src/main.ts"])).is_some());
+    assert!(scoped(json!(["other/**"])).is_none());
+    assert!(scoped(json!(["src/*.ts"])).is_some());
+    let mut many = vec!["src/literal.ts".to_owned(); MOST_READ];
+    many.push("src/main.ts".to_owned());
+    assert!(routes(root.path(), &many, &json!({"extractor": ROUTES})).is_none());
     std::fs::remove_file(root.path().join("src/main.ts")).unwrap();
     assert!(needs(json!({})).is_none());
 }

@@ -2300,7 +2300,7 @@ What a label must keep clear of (`placeEdgeLabels`).
 | `cards` | `cards: ReadonlyArray<LabelBox>` | Cards' boxes: a label keeps `edgeLabelMetrics.gap` from each. |
 | `frame` | `frame?: LabelBox` | The drawing's bounds: a pill lies wholly inside them, so the view never cuts it off; with no room there, none. |
 | `hidden` | `hidden?: ReadonlySet<string>` | Labels, by key, left out throughout a transition (`endpointHidden`), so a label doesn't appear and vanish as room opens and closes while cards reflow. |
-| `hung` | `hung?: ReadonlySet<string>` | Labels, by key, hung from their arrows at either end of a transition (`transitionHung`): placed in the second pass, hung first wherever they can be, so one doesn't hop between centered and hung while cards reflow. |
+| `hung` | `hung?: ReadonlySet<string>` | Labels, by key, hung from their arrows at both ends of a transition (`transitionHung`): placed in the second pass, hung wherever they can be, and with no room hung all the same (`PlacedEdgeLabel.crowded`), so one never hops between centered and hung, or out, while cards reflow. |
 | `kept` | `kept?: ReadonlySet<string>` | Labels, by key, shown throughout a move because both its ends show them (`moveLabels`): one with no place free of the rest for a frame is drawn at its route's first place all the same, so it never blinks out and back. |
 | `lines` | `lines: ReadonlyMap<string, Spline>` | Every drawn relationship's route, by key: a label covers no line but its own. |
 | `measure` | `measure?: TextMeasure` | Measures the pill's text (`canvasTextMeasure`); the kit's estimate by default. |
@@ -5051,6 +5051,7 @@ A label placed on its route as a pill.
 | `anchor` | `anchor: Point` | The point of its route it is drawn at: its center, or, for a hung pill, the point under its first letter. |
 | `box` | `box: LabelBox` | Its pill's box. |
 | `centre` | `centre: Point` | Where its text is centered: on its route, or beside it for a pill hung from its first letter. |
+| `crowded` | `crowded?: true` | Whether it is drawn hung where it has no room, as a transition that hangs it at both ends does in the frames between (`EdgeLabelObstacles.hung`), rather than jumping to another place mid-reflow. |
 | `hang` | `hang: number` | How far it hangs off its route (`hangShift`): 0 centered on it, 1 hung from its first letter, and between while a move carries it from one to the other. |
 | `label` | `label: EdgeLabel` | The label placed. |
 

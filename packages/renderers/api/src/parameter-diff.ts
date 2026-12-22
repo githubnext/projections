@@ -6,6 +6,7 @@ import {alignSequences} from '@githubnext/projections-renderer-sdk/presentation'
 import type {WrittenParameter, WrittenParameters} from './written.js'
 import type {Side} from './signature.js'
 import {pushMovedSeparator, pushSeparator, tokenSegments, type Push} from './token-segments.js'
+import {loneGap, type GapItem} from './lone-gap.js'
 
 /** One revision's overload: its text and where its parameters are written in it. */
 interface Written {
@@ -33,12 +34,6 @@ function parameterKeys(before: readonly WrittenParameter[], after: readonly Writ
     }
   }
   return [beforeKeys, afterKeys]
-}
-
-/** A gap's items on one side: each parameter only that side has, and whether it moved (its key is on the other side too). */
-interface GapItem {
-  written: WrittenParameter
-  moved: boolean
 }
 
 /**
@@ -107,6 +102,19 @@ export function parameterSegments(before: string, was: WrittenParameters, after:
     const leading = !next && previous !== undefined
     const side = (written: Written, items: readonly GapItem[], at: 'before' | 'after') =>
       gapParts(written.text, previous?.[at].end ?? written.list.open, next?.[at].start ?? written.list.close, items, leading)
+    const range = (written: Written, at: 'before' | 'after') =>
+      [previous?.[at].end ?? written.list.open, next?.[at].start ?? written.list.close] as const
+    // Only one side's parameters, none moved: its text around them is compared with the other side's whole gap.
+    const lone = (gapBefore.length === 0) !== (gapAfter.length === 0) && ![...gapBefore, ...gapAfter].some(item => item.moved)
+    if (lone) {
+      const [mine, theirs, items, at] = gapBefore.length ? ([a, b, gapBefore, 'before'] as const) : ([b, a, gapAfter, 'after'] as const)
+      const [from, to] = range(mine, at)
+      const [otherFrom, otherTo] = range(theirs, at === 'before' ? 'after' : 'before')
+      loneGap(mine.text, from, to, items, theirs.text.slice(otherFrom, otherTo), at, push)
+      gapBefore = []
+      gapAfter = []
+      return
+    }
     const one = side(a, gapBefore, 'before'),
       other = side(b, gapAfter, 'after')
     // Beside a parameter added or removed, the joint changes only because it was (`self` gaining `, timeout`).

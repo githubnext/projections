@@ -73,7 +73,7 @@ export function tokenSegments(before: string, after: string, push: Push, joint =
 }
 
 /** Whether a token only separates or spaces: a `,`, `;`, `|` or white space. */
-const separating = (token: string) => separator.test(token) || space.test(token)
+export const separating = (token: string) => separator.test(token) || space.test(token)
 
 /**
  * The separator a parameter added, removed or moved brings with it (`, `), quiet; anything else in it is no separator

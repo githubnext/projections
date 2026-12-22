@@ -729,6 +729,11 @@ fn a_declarations_written_form_joins_to_its_signature_and_points_into_its_contra
     // Its shape is checked on every declaration, not only those whose `signature` is required (a GraphQL `field`).
     let field = domain("api/v0", "field", json!({"signature": "f", "written": [{"text": "f", "of": 7}]}));
     rejects(&field, "invalid-type", "/x/entities/0/data/written/0/of");
+    // A written form needs the signature it joins to, even where `signature` is optional: its text is compared there.
+    let unsigned = domain("api/v0", "field", json!({"written": [{"text": "f: String"}]}));
+    let message = rejects(&unsigned, "invalid-domain-value", "/x/entities/0/data/written");
+    assert_eq!(message, "A written form needs the signature it joins to");
+    accepts(&domain("api/v0", "field", json!({"written": []})));
 }
 
 #[test]

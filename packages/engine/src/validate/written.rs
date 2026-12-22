@@ -152,14 +152,16 @@ pub(crate) fn check_written(data: &Fields, path: &str) -> Result<(), Failure> {
             ));
         }
     }
-    // A kind whose `signature` is optional may write itself without one; with one, the two agree.
-    let signature = data.get("signature").and_then(Datum::as_str);
-    if signature.is_some_and(|signature| joined != signature) {
-        return Err(invalid(
+    // Presentation shows facts held elsewhere: its text is compared through `signature`, so it writes one, even on a
+    // kind whose `signature` is optional.
+    match data.get("signature").and_then(Datum::as_str) {
+        None => Err(invalid(&written_path, "A written form needs the signature it joins to")),
+        Some(signature) if joined != signature => Err(invalid(
             &written_path,
             "The written fragments, joined, are not the declaration's signature",
-        ));
-    }
+        )),
+        Some(_) => Ok(()),
+    }?;
     Ok(())
 }
 

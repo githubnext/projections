@@ -1,13 +1,19 @@
 // Whether a single quote in a signature opens a string or writes a lifetime.
 
 /**
- * What can come before a single-quoted string (`= ''`, `Literal['a', 'b']`, `value: 'a,b'`, a union's `| 'b'`): a
- * lifetime follows anything else (`&'a`, `+ 'a`), or a `,` or `:` inside a generic (`<'a, 'b>`, `<T: 'static>`).
+ * What can come before a single-quoted string outside a generic (`= ''`, `Literal['a', 'b']`, `value: 'a,b'`, a union's
+ * `| 'b'`): a lifetime follows anything else (`&'a`, `+ 'a`).
  */
 const beforeString = /[=([{,:|]/u
 
 /** What can come right before a generic's `<` (`Array<T>`, `f<T>`): an operator (`a < b`) follows a space. */
 const generic = /[\p{L}\p{N}_$]/u
+
+/** A string's prefix written against its quote: Python's `r'…'`, `b'…'`, `f'…'`, `rb'…'`, or Rust's byte `b'…'`. */
+const prefix = /(?:^|[^\p{L}\p{N}_$])([rbfu]{1,2})$/iu
+
+/** A character that continues a name: a quote right before one starts a lifetime (`'b` in `<'a, 'b>`), not a string's end. */
+const continuesName = /[\p{L}\p{N}_$]/u
 
 /** The last non-space character before `at`. */
 function previousCharacter(text: string, at: number): string {
@@ -17,13 +23,17 @@ function previousCharacter(text: string, at: number): string {
 }
 
 /**
- * Whether a `'` at `at` opens a string: after `=`, `|`, an opening bracket, or a `,` or `:` outside a generic, with a `'` after
- * it on its line. Anywhere else it is a lifetime (`&'a str`, `<'a, 'b>`, `<T: 'static>`).
+ * Whether a `'` at `at` opens a string, closed by a `'` on its line that no name continues (so `'a, 'b` is two
+ * lifetimes): after `=`, `|`, an opening bracket, or a `,` or `:` outside a generic, with or without a prefix written
+ * against it (`r'a,b'`); or anywhere inside a generic (`Box<'a,b'>`). Anywhere else it is a lifetime (`&'a str`,
+ * `<T: 'static>`).
  */
 function opensString(text: string, at: number, innermost: string | undefined): boolean {
-  const previous = previousCharacter(text, at)
-  if (!beforeString.test(previous) || ((previous === ',' || previous === ':') && innermost === '<')) return false
-  return closingQuote(text, at) !== undefined
+  const end = closingQuote(text, at)
+  if (end === undefined || continuesName.test(text.charAt(end + 1))) return false
+  if (innermost === '<') return true
+  const written = prefix.exec(text.slice(0, at))?.[1] ?? ''
+  return beforeString.test(previousCharacter(text, at - written.length))
 }
 
 /** Where the string a `'` at `at` opens closes: the next `'` on its line that no backslash escapes. */

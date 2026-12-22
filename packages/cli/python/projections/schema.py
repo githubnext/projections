@@ -402,9 +402,10 @@ ApiExportData = TypedDict(
         "signature": str,
         # The facts compatibility rules read about the declaration, in terms every ecosystem shares.
         "contract": "ApiContract",
-        # The declaration as its language writes it, as ordered fragments joined to exactly its `signature` when it has
-        # one, each pointing into `contract` at the structure it writes: each structure's fragments are contiguous, and
-        # a parameter list's run holds one for each parameter. Presentation: a difference in it is never a change.
+        # The declaration as its language writes it, as ordered fragments joined to exactly its `signature` (which a
+        # declaration with a written form always has), each pointing into `contract` at the structure it writes: each
+        # structure's fragments are contiguous, and a parameter list's run holds one for each parameter. Presentation: a
+        # difference in it is never a change.
         "written": list["ApiWrittenFragment"],
     },
     total=False,

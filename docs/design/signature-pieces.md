@@ -108,8 +108,9 @@ A fragment:
 3. **Coverage**: an overload with a parameter-list run has a nonempty run for
    each of its parameters. Other structures are covered as far as the extractor
    chooses, which can grow without any change to the schema.
-4. Joined, the texts equal `data.signature`, byte for byte, when the declaration
-   has one (a kind whose `signature` is optional may write itself without one).
+4. Joined, the texts equal `data.signature`, byte for byte. A declaration with a
+   nonempty `written` has a `signature`, even where `signature` is optional, so
+   a change to the text is always compared there.
 
 A declaration either has valid `written` or none: a reader never guesses from a
 partial one.

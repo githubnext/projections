@@ -276,7 +276,12 @@ test('without a written form, the token diff still never marks a separator alone
   // Punctuation inside a single-quoted value is value, not a separator.
   assert.deepEqual(marks(signatureSegments("def f(sep: str = 'a,b') -> None", "def f(sep: str = 'c;d') -> None")), ['-a,b', '+c;d'])
   // So is punctuation inside a union's single-quoted member.
-  assert.deepEqual(marks(signatureSegments("type Mode = 'a' | 'b,c'", "type Mode = 'a' | 'b.d'")), ['-,c', '+.d'])
+  assert.deepEqual(marks(signatureSegments("type Mode = 'a' | 'b,c'", "type Mode = 'a' | 'b;d'")), ['-,c', '+;d'])
+  // And in a prefixed string, or a generic's quoted argument.
+  assert.deepEqual(marks(signatureSegments("def f(sep: str = r'a,b') -> None", "def f(sep: str = r'c;d') -> None")), ['-a,b', '+c;d'])
+  assert.deepEqual(marks(signatureSegments("type T = Box<'a,b'>", "type T = Box<'c;d'>")), ['-a,b', '+c;d'])
+  // A lifetime is no string: the comma before an added one is still a separator.
+  assert.deepEqual(marks(signatureSegments("fn f<'a>(x: &'a str)", "fn f<'a, 'b>(x: &'a str)")), ["+'b"])
   // An escaped quote doesn't close the value.
   assert.deepEqual(marks(signatureSegments("def f(sep: str = 'can\\'t,a') -> None", "def f(sep: str = 'can\\'t;b') -> None")), [
     '-,a',
@@ -347,6 +352,17 @@ test("a receiver the contract leaves out doesn't make the separator after it a c
   assert.deepEqual(marks(merged('def close⟨(self, «timeout: int»)⟩ -> None', ['timeout'], 'def close⟨(self)⟩ -> None', [])), [
     '-timeout: int',
   ])
+})
+
+test('a parameter removed or added beside a keyword-only marker both keep leaves the marker plain', () => {
+  assert.deepEqual(
+    marks(merged('def f⟨(«a: A», «b: B», *, «c: C»)⟩ -> None', ['a', 'b', 'c'], 'def f⟨(«a: A», *, «c: C»)⟩ -> None', ['a', 'c'])),
+    ['-b: B'],
+  )
+  assert.deepEqual(
+    marks(merged('def f⟨(«a: A», *, «c: C»)⟩ -> None', ['a', 'c'], 'def f⟨(«a: A», «b: B», *, «c: C»)⟩ -> None', ['a', 'b', 'c'])),
+    ['+b: B'],
+  )
 })
 
 test('a keyword-only marker lost with a move still shows as removed', () => {

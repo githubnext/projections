@@ -263,6 +263,6 @@ export const apiWritten = {
     },
   },
   description:
-    "The declaration as its language writes it, as ordered fragments joined to exactly its `signature` when it has one, each pointing into `contract` at the structure it writes: each structure's fragments are contiguous, and a parameter list's run holds one for each parameter.",
+    "The declaration as its language writes it, as ordered fragments joined to exactly its `signature` (which a declaration with a written form always has), each pointing into `contract` at the structure it writes: each structure's fragments are contiguous, and a parameter list's run holds one for each parameter.",
   presentation: true,
 } as const

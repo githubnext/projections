@@ -1,5 +1,7 @@
 // A signature's overloads: where one ends and the next begins.
 
+import {singleQuoted} from './single-quotes.js'
+
 /** One overload of a signature (`f(a: string): string; f(a: number): number`), with the separator before it. */
 export interface Overload {
   text: string
@@ -16,10 +18,12 @@ const generic = /[\p{L}\p{N}_$]/u
  * A signature's overloads: the parts between `;` or line breaks outside brackets and double-quoted or backticked text
  * (an object type's members, `{ a: string; b: number }`, stay in their overload). A `<` opens a bracket only right
  * after a name, so a comparison operator's overload (`static func < (lhs: A, rhs: A) -> Bool`) closes none, and a `>`
- * closes only a `<`, so an arrow (`=>`, `->`) closes nothing. A single quote is as likely a lifetime (`&'a str`) as a
- * string, so it quotes nothing. One overload for a signature without any.
+ * closes only a `<`, so an arrow (`=>`, `->`) closes nothing. A single quote quotes where it opens a string rather than
+ * a lifetime (`singleQuoted`): `Literal['a;b']` is one overload, `&'a str` quotes nothing. One overload for a signature
+ * without any.
  */
 export function overloadsOf(signature: string): Overload[] {
+  const quoted = singleQuoted(signature)
   const overloads: Overload[] = []
   const open: string[] = []
   let quote = '',
@@ -39,7 +43,12 @@ export function overloadsOf(signature: string): Overload[] {
       // Closes its own bracket, and any generic left open inside it.
       const at = open.findLastIndex(bracket => closers[bracket] === character)
       if (at >= 0) open.length = at
-    } else if (!open.length && (character === ';' || character === '\n') && match.index + text.length < signature.length) {
+    } else if (
+      !open.length &&
+      (character === ';' || character === '\n') &&
+      !quoted[match.index] &&
+      match.index + text.length < signature.length
+    ) {
       overloads.push({text: signature.slice(start, match.index), separator})
       separator = text
       start = match.index + text.length

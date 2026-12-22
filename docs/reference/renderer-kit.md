@@ -1069,11 +1069,13 @@ What a Changes scope shows: the changes it is about and the unchanged items that
 ### `changeTextFill`
 
 ```ts
-changeTextFill(change: ChangeClassification, emphasis: number, base?: string): string
+changeTextFill(change: ChangeClassification, emphasis: number, base?: string, textShare?: string): string
 ```
 
 Text paint for a change, blended from `base` (muted text) toward its change color by emphasis, as `edgePaint` blends
 its relationship's line: an edge label is as highlighted as the arrow it names, and muted without emphasis.
+`textShare`, a CSS percentage, first blends that much of the text color into the change color, so words on a ground
+tinted with their own hue (an edge label's pill) keep their contrast.
 
 ### `clampZoom`
 

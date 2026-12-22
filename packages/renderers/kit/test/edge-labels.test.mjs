@@ -349,7 +349,14 @@ test("a pill recedes with its arrow outside a focus, and an animated drawing kee
   const {renderToStaticMarkup} = await import('react-dom/server')
   const {EdgeLabelLayer, EdgeLabelNote} = await import('../dist/react/graph-canvas/edge-labels.js')
   const pill = key => ({
-    label: {key, members: [key], parts: [{text: 'references', tone: 'muted', emphasis: 0}]},
+    label: {
+      key,
+      members: [key],
+      parts: [
+        {text: 'references', tone: 'muted', emphasis: 0},
+        {text: 'waits for', tone: 'added', emphasis: 1},
+      ],
+    },
     box: {x: 0, y: 0, width: 80, height: 16},
     centre: {x: 40, y: 8},
     anchor: {x: 40, y: 8},
@@ -370,6 +377,12 @@ test("a pill recedes with its arrow outside a focus, and an animated drawing kee
   // Each pill is tinted from its arrow's color, which the stylesheet mixes into its fill and border.
   assert.match(markup, /class="pk-edge-label" opacity="1" style="--pk-edge-label-ink:var\(--green\)" data-edge-label-of="a"/u)
   assert.match(markup, /class="pk-edge-label receded" opacity="1" data-edge-label-of="b"/u)
+  // A changed word's hue takes the pill's share of the text color, so it reads on a pill tinted with that hue.
+  assert.match(markup, /<tspan class="pk-edge-label-muted">references<\/tspan>/u)
+  assert.match(
+    markup,
+    /class="pk-edge-label-added" style="fill:color-mix\(in srgb, var\(--muted\) 0%, color-mix\(in srgb, var\(--text\) var\(--pk-edge-label-word-share, 0%\), var\(--green\)\) 100%\)">waits for/u,
+  )
   // Nothing hidden: reserved, the band is drawn, hidden and unannounced; else nothing.
   const reserved = renderToStaticMarkup(createElement(EdgeLabelNote, {hidden: [], reserved: true}))
   assert.match(reserved, /class="pk-edge-label-note graph-notice-reserved" aria-hidden="true"/u)

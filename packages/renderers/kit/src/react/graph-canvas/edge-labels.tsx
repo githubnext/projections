@@ -8,10 +8,13 @@ import {changeTextFill} from '../../emphasis.js'
 import {useRef, type CSSProperties} from 'react'
 import {useFilteredWith} from './filtered-with.js'
 
-/** A part's paint: muted text by its class, or its change hue blended in by its emphasis (`changeTextFill`). */
+/**
+ * A part's paint: muted text by its class, or its change hue blended in by its emphasis (`changeTextFill`), with the
+ * stylesheet's share of the text color in that hue (`--pk-edge-label-word-share`) so it reads on its tinted pill.
+ */
 function partFill(part: EdgeLabelPart): {fill: string} | undefined {
   if (part.tone === 'muted') return undefined
-  return {fill: changeTextFill(part.tone, part.emphasis)}
+  return {fill: changeTextFill(part.tone, part.emphasis, undefined, 'var(--pk-edge-label-word-share, 0%)')}
 }
 
 /**

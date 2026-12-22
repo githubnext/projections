@@ -49,7 +49,12 @@ test('an edit outside every OS guard of a file that has some runs neither macOS 
   ] as const) {
     assert.deepEqual(plan(path, line).platforms, [], `${path}:${line}`)
   }
-  assert.ok(plan('packages/cli/src/python.rs', 125).platforms.length > 0)
+  // The search-path separator's `cfg!(windows)` line, found by its text so the file can grow above it.
+  const separator = (readText(root, 'packages/cli/src/python.rs') ?? '')
+    .split('\n')
+    .findIndex(text => text.startsWith('pub const SEPARATOR'))
+  assert.ok(separator >= 0)
+  assert.ok(plan('packages/cli/src/python.rs', separator + 1).platforms.length > 0)
 })
 
 test('a guard spans its whole item: a multi-line attribute, a same-line item, a block, and a whole file', () => {

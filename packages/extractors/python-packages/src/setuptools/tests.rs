@@ -6,7 +6,16 @@ use std::collections::BTreeMap;
 
 /// What `files` (path to text) declare through setuptools beside the `pyproject.toml` `manifest`, if any: each
 /// declaration as `kind extra name specifier marker @file:line`, and each unread message.
+/// Every file is read the same with CRLF line endings, as a checkout on Windows writes them.
 fn declared(manifest: Option<&str>, files: &[(&str, &str)]) -> (Vec<String>, bool, Vec<String>) {
+    let read = declared_as_written(manifest, files);
+    let crlf: Vec<(&str, String)> = files.iter().map(|(path, text)| (*path, text.replace('\n', "\r\n"))).collect();
+    let crlf: Vec<(&str, &str)> = crlf.iter().map(|(path, text)| (*path, text.as_str())).collect();
+    assert_eq!(declared_as_written(manifest, &crlf), read, "with CRLF line endings");
+    read
+}
+
+fn declared_as_written(manifest: Option<&str>, files: &[(&str, &str)]) -> (Vec<String>, bool, Vec<String>) {
     let files: BTreeMap<String, String> = files.iter().map(|(path, text)| (path.to_string(), text.to_string())).collect();
     let manifest = manifest.map(|text| Manifest {
         path: "pyproject.toml".into(),

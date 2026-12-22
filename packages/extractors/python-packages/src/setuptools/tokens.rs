@@ -114,10 +114,17 @@ fn string(characters: &[char], at: &mut usize, line: &mut usize, prefix: &str) -
             value.push(character);
             continue;
         }
-        let Some(&escaped) = characters.get(*at) else {
+        let Some(&next) = characters.get(*at) else {
             break;
         };
         *at += 1;
+        // A backslash before CRLF continues the line, as one before LF does.
+        let escaped = if next == '\r' && characters.get(*at) == Some(&'\n') {
+            *at += 1;
+            '\n'
+        } else {
+            next
+        };
         if escaped == '\n' {
             *line += 1;
         }

@@ -91,6 +91,7 @@ function Declaration({
   routePrefix,
   routes,
   compact,
+  unsized = false,
   side,
   children,
 }: {
@@ -118,6 +119,11 @@ function Declaration({
    * and cut at its start when it doesn't fit, its whole name in the tooltip.
    */
   compact: boolean
+  /**
+   * A row the All scope doesn't draw (past the list's limit, kept by the Changes scope): its name doesn't widen the
+   * shared name column, so the column is as wide in either scope.
+   */
+  unsized?: boolean
   /** The revision a pane shows, whose names it uses; none in the diff. */
   side?: Side | undefined
   children: ReactNode
@@ -129,6 +135,7 @@ function Declaration({
   return (
     <section
       className={`api-declaration${selected ? ' selected' : ''}`}
+      {...(unsized ? {'data-unsized': ''} : {})}
       data-entity-id={row.id}
       {...{[stripeAttribute]: ''}}
       {...listedMark()}
@@ -297,6 +304,7 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
   const statusWidth: Style = {'--pk-status-width': parts > 1 ? '21ch' : '11ch'}
   const style = comparing ? statusWidth : undefined
   const compact = whole.length > compactRows
+  const wholeIds = useMemo(() => new Set(whole.map(row => row.id)), [whole])
   const root = useRef<HTMLDivElement>(null)
   // A compact name wraps where its row has room, and is cut only where wrapping would make a one-line row taller:
   // measured again whenever what the list draws changes.
@@ -377,6 +385,7 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
       routePrefix: prefix,
       routes,
       compact,
+      unsized: !wholeIds.has(item.id),
     }
     if (diff) {
       const pill = routePill(item, routes)
@@ -450,8 +459,9 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
                 {...(comparing && !compatibility ? {'data-status-column': ''} : {})}
                 {...(compact ? {'data-density': 'compact'} : {})}
               >
-                {sectionEntries.map(row)}
+                {/* First, so a row's place among its section's rows (`:last-child`) is as it would be without them. */}
                 <NameSizers cells={sizersOf(section.id)} />
+                {sectionEntries.map(row)}
               </div>
             </Group>
           ))}

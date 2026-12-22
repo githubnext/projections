@@ -65,7 +65,10 @@
  * centred down the row, as the kit's `DataTable` centres its cells. A name in words, or in words and code, is set at
  * that size too.
  */
-.api-declarations[data-density='compact'] > .api-declaration .api-declaration-head :is([data-projections-identifier], .api-compact-name) {
+.api-declarations[data-density='compact']
+  > :is(.api-declaration, .api-name-sizer)
+  .api-declaration-head
+  :is([data-projections-identifier], .api-compact-name) {
   font-size: var(--projections-font-size-xs);
 }
 .api-declarations[data-density='compact'][data-status-column] > .api-declaration > .api-declaration-footer {
@@ -82,6 +85,13 @@
   grid-column: 3;
   grid-row: 1;
   align-self: start;
+}
+/*
+ * A row the All scope doesn't draw (past the limit, kept by the Changes scope) doesn't widen the shared name column, so
+ * the column is as wide in either scope: its name fits the column the others make.
+ */
+.api-declarations > .api-declaration[data-unsized] > .api-declaration-name {
+  contain: inline-size;
 }
 /*
  * A name the whole list draws that this scope leaves out, hidden, so the name column is as wide in either scope

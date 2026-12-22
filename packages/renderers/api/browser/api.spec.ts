@@ -303,10 +303,20 @@ test('a list is as dense, and its name column as wide, in the Changes scope as i
     const name = renderer.frame.locator('[data-entity-id="hello"] .api-declaration-name')
     await expect(name).toBeVisible()
     const list = renderer.frame.locator('.api-declarations').filter({has: name})
+    const fontOf = (scope: string) =>
+      list.evaluate((element, inside) => {
+        const found = element.querySelector(
+          `:scope > ${inside} .api-declaration-head :is([data-projections-identifier], .api-compact-name)`,
+        )
+        return found ? getComputedStyle(found).fontSize : undefined
+      }, scope)
     return {
       density: await list.getAttribute('data-density'),
       nameWidth: (await name.boundingBox())?.width,
       sizers: await renderer.frame.locator('.api-name-sizer').count(),
+      rowFont: await fontOf('.api-declaration'),
+      sizerFont: await fontOf('.api-name-sizer'),
+      lastIsSizer: await list.evaluate(element => element.lastElementChild?.classList.contains('api-name-sizer') ?? false),
     }
   }
   const all = await drawn(false)
@@ -315,6 +325,46 @@ test('a list is as dense, and its name column as wide, in the Changes scope as i
   expect(changes.density, 'compact in the Changes scope too').toBe('compact')
   expect(Math.abs((changes.nameWidth ?? 0) - (all.nameWidth ?? Number.NaN)), 'the name column as wide').toBeLessThan(0.5)
   expect(all.sizers, 'All draws every name itself').toBe(0)
+  expect(changes.sizerFont, 'a hidden name is set as the compact rows set theirs').toBe(changes.rowFont)
+  expect(changes.lastIsSizer, 'the last of its list is what it draws (`:last-child`), never a hidden name').toBe(false)
+})
+
+test("past the list's limit, a name the Changes scope keeps but All doesn't draw leaves the name column as it is", async ({page}) => {
+  // 500 unchanged rows first, then a change, a long unchanged name and a change: All draws both changes and 498 of the
+  // rest, so not the long name; the Changes scope keeps it, alone between the two changes.
+  const long = 'bLongUnchangedNameThatAllLeavesOutPastItsLimit'
+  const leading = Array.from({length: 500}, (_, index) => declaration(`a${String(index).padStart(3, '0')}`, 'a(): void'))
+  const was = extraction('api/v0', [
+    ...leading,
+    declaration('b0', 'b0(): void'),
+    declaration(long, `${long}(): void`),
+    declaration('c0', 'c0(): void'),
+  ])
+  const now = extraction('api/v0', [
+    ...leading,
+    declaration('b0', 'b0(x: number): void'),
+    declaration(long, `${long}(): void`),
+    declaration('c0', 'c0(x: number): void'),
+  ])
+  const width = async (changesOnly: boolean) => {
+    const renderer = await openRenderer(page, {
+      renderer: 'api',
+      before: was,
+      after: now,
+      filter: {query: '', changesOnly, ids: null, scope: null},
+    })
+    const name = renderer.frame.locator('[data-entity-id="b0"] .api-declaration-name')
+    await expect(name).toBeVisible()
+    return {
+      width: (await name.boundingBox())?.width,
+      kept: await renderer.frame.locator(`[data-entity-id="${long}"]`).count(),
+    }
+  }
+  const all = await width(false)
+  const changes = await width(true)
+  expect(all.kept, 'All leaves the long name out, past its limit').toBe(0)
+  expect(changes.kept, 'the Changes scope keeps it').toBe(1)
+  expect(Math.abs((changes.width ?? 0) - (all.width ?? Number.NaN)), 'the name column as wide').toBeLessThan(0.5)
 })
 
 test('a compact name wraps where its row has room, and is a density cut only where wrapping would grow a one-line row', async ({page}) => {

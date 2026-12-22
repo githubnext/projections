@@ -177,7 +177,11 @@ export function ChangeStatus({
   line?: boolean
 }) {
   return (
-    <span className={`pk-change-status${className ? ` ${className}` : ''}`} data-change-footer="" {...surfaceMark('status')}>
+    <span
+      className={`pk-change-status${line ? ' pk-change-status-line' : ''}${className ? ` ${className}` : ''}`}
+      data-change-footer=""
+      {...surfaceMark('status')}
+    >
       {/* Its parts wrap where its holder grows (status.css), so they're laid out even while not drawn. */}
       <StatusText change={change} emphasis={emphasis} reserve boxed={line} />
     </span>

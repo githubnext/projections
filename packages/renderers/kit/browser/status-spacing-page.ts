@@ -13,6 +13,7 @@ import '../react.css'
 declare global {
   var showStatuses: (fontSize: string, inherit?: boolean) => void
   var showCardStatus: () => void
+  var showLineStatus: () => void
 }
 
 const changes = ['added', 'removed', 'modified'] as const
@@ -67,6 +68,19 @@ globalThis.showCardStatus = () => {
             }),
           ),
         }),
+      ),
+    )
+  })
+}
+
+// A status kept to one line on its own (`ChangeStatus` `line`), renamed and changed, in a cell narrower than its words.
+globalThis.showLineStatus = () => {
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', 'data-mode': 'comparison'},
+        h(ChangeStatus, {change: {status: 'modified', renamed: true}, emphasis: 1, line: true}),
       ),
     )
   })

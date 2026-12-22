@@ -432,7 +432,6 @@
   height: calc(var(--projections-font-size) * var(--projections-line-height-tight));
   min-height: 0;
   margin-inline-start: auto;
-  white-space: nowrap;
 }
 .pk .pk-entity-card-aside + .pk-entity-card-status {
   margin-inline-start: 0;

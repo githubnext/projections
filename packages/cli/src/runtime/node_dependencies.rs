@@ -69,7 +69,9 @@ impl Runner {
             if refused == Some(crate::network::Refusal::Offline) {
                 refused = None;
                 offline = true;
-                blocked = super::not_installed::offline(install).err().map(Blocked::OfflineUnsupported);
+                blocked = super::not_installed::offline(install, &keys, records)
+                    .err()
+                    .map(Blocked::OfflineUnsupported);
             }
             if refused.is_some() || blocked.is_some() {
                 // Refused, or no offline install: the side fails, below.

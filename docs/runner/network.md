@@ -102,6 +102,9 @@ installs, and nothing goes online. The extraction is `approximate` and says so:
 installed packages, and the extractor they hold, ran over this commit's files".
 No extraction made with the commit's own packages stands in for it: the cache
 and CI's extraction are passed over, and a viewer started with it holds it too.
+A running viewer whose `--hold-extractor` or `--offline` differs from the
+command's is replaced by `view show`, and `view refresh` and `view screenshot`
+say so rather than run with the viewer's.
 
 Without it, a trusted comparison whose side needs its own packages installed
 fails when the install can't run: remote use is off, or `--offline` and the
@@ -138,10 +141,10 @@ built-in's tools have no offline mode (a live service, an application's startup,
 refused, naming the saved-result input to use instead. Every other extractor,
 prepare step and renderer build runs with the ecosystems' offline variables
 (`CARGO_NET_OFFLINE`, `GOPROXY=off` with `GONOPROXY=none`, `npm_config_offline`,
-`YARN_ENABLE_OFFLINE_MODE`, `PIP_NO_INDEX`, `UV_OFFLINE`,
-`COMPOSER_DISABLE_NETWORK`, `MAVEN_ARGS=--offline` and `GIT_NO_LAZY_FETCH`).
-Outside a container that is best effort: a tool that reads none of them still
-reaches the network.
+`YARN_ENABLE_OFFLINE_MODE`, `COREPACK_ENABLE_NETWORK=0`, `PIP_NO_INDEX`,
+`UV_OFFLINE`, `COMPOSER_DISABLE_NETWORK`, `MAVEN_ARGS=--offline` and
+`GIT_NO_LAZY_FETCH`). Outside a container that is best effort: a tool that reads
+none of them still reaches the network.
 [Container isolation](environments.md#optional-container-isolation) enforces it.
 
 ## Checking it in CI

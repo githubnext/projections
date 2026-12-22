@@ -12,7 +12,9 @@ use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 
 use super::serve::repository_options;
-use super::view_process::{open_browser, replaces, running_viewer, same_port, start_viewer, stop_replaced, stop_viewer, take_socket};
+use super::view_process::{
+    matching, open_browser, replaces, running_viewer, same_port, start_viewer, stop_replaced, stop_viewer, take_socket,
+};
 use super::{FocusOn, ImageMode, Sources, Theme};
 use crate::{
     assets, help_text,
@@ -381,7 +383,9 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
         // Asked for trust, a viewer running without it is replaced at its URL (its port, which `same_port` checked), as
         // is one that holds the extractor fixed when this command doesn't, or the other way round.
         (Some(record), Some((trust, _))) if replaces(&record, trust) => start_viewer(root, trust || record.trust, None).await?,
-        (Some(record), _) => record,
+        // One that refreshes or screenshots extracts with its own switches, which this command mustn't differ on.
+        (Some(record), None) => matching(record)?,
+        (Some(record), Some(_)) => record,
         (None, Some((trust, port))) => start_viewer(root, trust, port).await?,
         (None, None) => bail!(
             "No viewer is running for this repository: start one with projections view, or show a projection with projections view show"
@@ -537,6 +541,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
             pid: std::process::id(),
             trust: args.trust,
             hold_extractor: crate::runtime::hold::held(),
+            offline: crate::network::offline(),
         },
     )?;
     // A named viewer's page is the server's URL with its name.

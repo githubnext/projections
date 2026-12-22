@@ -98,6 +98,7 @@ impl Views {
             pid: std::process::id(),
             trust: self.service.trusted(),
             hold_extractor: crate::runtime::hold::held(),
+            offline: crate::network::offline(),
         };
         if let Err(error) = registry::write(&root, &record) {
             eprintln!("projections: the viewer isn't recorded for other processes: {error:#}");

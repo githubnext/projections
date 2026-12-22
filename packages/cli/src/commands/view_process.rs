@@ -99,9 +99,33 @@ pub(super) async fn stop_replaced(root: &Path, replaced: Option<Replaced>) -> Re
 }
 
 /// Whether a viewer this command starts, with `trust` or not, replaces the running one `record` names: one without
-/// trust when it has it, and one that holds the extractor fixed when this command doesn't, or the other way round.
+/// trust when it has it, and one whose `--hold-extractor` or `--offline` differs from this command's ([`mismatch`]).
 pub(super) fn replaces(record: &registry::Record, trust: bool) -> bool {
-    (trust && !record.trust) || record.hold_extractor != crate::runtime::hold::held()
+    (trust && !record.trust) || mismatch(record).is_some()
+}
+
+/// Why the running viewer `record` names can't run this command's extractions: the switch it was started with, or
+/// without, that this command differs on. Its runs take their switches from it, not from the command that asks.
+fn mismatch(record: &registry::Record) -> Option<String> {
+    let said = |switch: &str, running: bool| {
+        let (it, this) = if running { ("with", "without") } else { ("without", "with") };
+        format!(
+            "The running viewer was started {it} {switch}, and this command runs {this} it: run projections view show {this} it to restart the viewer, or this command {it} it"
+        )
+    };
+    if record.hold_extractor != crate::runtime::hold::held() {
+        return Some(said("--hold-extractor", record.hold_extractor));
+    }
+    (record.offline != crate::network::offline()).then(|| said("--offline", record.offline))
+}
+
+/// The running viewer `record` names, for a command that uses it as it is: a failure, saying why, when it differs from
+/// this command's switches ([`mismatch`]).
+pub(super) fn matching(record: registry::Record) -> Result<registry::Record> {
+    match mismatch(&record) {
+        Some(mismatch) => bail!("{mismatch}"),
+        None => Ok(record),
+    }
 }
 
 /// Starts `projections view` in the background for this project of `root`,
@@ -205,4 +229,34 @@ pub(super) fn open_browser(url: &str) -> Result<()> {
         .spawn()
         .context("Cannot open the default browser")?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// This process neither holds the extractor fixed nor is offline, as a test runs.
+    #[test]
+    fn a_viewer_whose_switches_differ_is_replaced_and_isnt_used_as_it_is() {
+        let record = |hold_extractor: bool, offline: bool| registry::Record {
+            url: "http://127.0.0.1:1/t/".into(),
+            control: None,
+            pid: 7,
+            trust: true,
+            hold_extractor,
+            offline,
+        };
+        assert!(mismatch(&record(false, false)).is_none());
+        assert!(!replaces(&record(false, false), true));
+        assert!(matching(record(false, false)).is_ok());
+        let held = format!("{:#}", matching(record(true, false)).unwrap_err());
+        assert!(
+            held.contains("started with --hold-extractor") && held.contains("without it"),
+            "{held}"
+        );
+        assert!(replaces(&record(true, false), false));
+        let offline = mismatch(&record(false, true)).unwrap();
+        assert!(offline.contains("started with --offline"), "{offline}");
+        assert!(replaces(&record(false, true), false));
+    }
 }

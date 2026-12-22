@@ -112,15 +112,28 @@ impl std::fmt::Display for InstallNeedsNetwork {
 impl std::error::Error for InstallNeedsNetwork {}
 
 /// Makes `install`'s steps install offline, from each package manager's cache, for a run that is offline: `Err` with
-/// the package manager that has none (bun). Yarn Berry has no flag for it, and installs offline with the
+/// the package manager that has none (bun), when a step that will run needs it (the first due one, by `keys` and the
+/// runs `records` holds, and every step after it). Yarn Berry has no flag for it, and installs offline with the
 /// `YARN_ENABLE_OFFLINE_MODE` an offline run's prepare steps get ([`crate::network::declared`]).
-pub(super) fn offline(install: &mut super::install::Install) -> Result<(), &'static str> {
+pub(super) fn offline(
+    install: &mut super::install::Install,
+    keys: &std::collections::BTreeMap<String, String>,
+    records: &crate::environment::Records,
+) -> Result<(), &'static str> {
+    let recorded = records.load();
+    let due = |step: &&crate::environment::Step| !crate::environment::current(&recorded["steps"][&step.id], &keys[&step.id]);
     let tool = |step: &crate::environment::Step| {
         std::path::Path::new(&step.run[0])
             .file_stem()
             .map(|stem| stem.to_string_lossy().to_ascii_lowercase())
     };
-    if install.environment.prepare.iter().any(|step| tool(step).as_deref() == Some("bun")) {
+    if install
+        .environment
+        .prepare
+        .iter()
+        .skip_while(|step| !due(step))
+        .any(|step| tool(step).as_deref() == Some("bun"))
+    {
         return Err("bun");
     }
     for step in &mut install.environment.prepare {

@@ -230,3 +230,12 @@ export const groupMetrics = {pad: 14, heading: 28, gap: 22, headingBaseline: 22}
 
 /** How far, CSS px, a namespace's band may still move before `columnsLayout` counts its bands settled. */
 export const bandTolerance = 0.5
+
+/**
+ * How present a card is, as a share of whole, when its namespace's box reaches all the way round it (`encloseMembers`):
+ * a box grows to a card fading in, and shrinks from one fading out, while it is still faint.
+ */
+export const groupReach = 0.2
+
+/** The word a namespace's heading follows its name with. */
+export const namespaceNoun = ' schema'

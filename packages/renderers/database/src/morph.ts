@@ -133,6 +133,6 @@ export function morphSchemaFrame(from: SchemaFrame, to: SchemaFrame, mix: number
         return {...link, points: carried(link, start!, end!), opacity: link.opacity * leaving(mix)}
       }),
   ]
-  const groups = morphGroups(from.groups, to.groups, mix)
+  const groups = morphGroups(from.groups, to.groups, mix, tables)
   return {...to, width: lerp(from.width, to.width, mix), height: lerp(from.height, to.height, mix), tables, links, groups}
 }

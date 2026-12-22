@@ -141,3 +141,83 @@ test('the diff draws each namespace round the union of both revisions’ tables'
   assert.ok(inside(frame.tables.find(table => table.change.id === 'table:billing.tax_rates').box, groups.get('billing')))
   assert.ok(inside(frame.tables.find(table => table.change.id === 'table:catalog.tax_rates').box, groups.get('catalog')))
 })
+
+/** commerce's Before with billing.tax_rates, keeping its ID, in a namespace of its own. */
+function movedInPlace() {
+  return {
+    ...commerceBefore,
+    entities: commerceBefore.entities.map(entity =>
+      entity.id === 'table:billing.tax_rates' ? {...entity, data: {...entity.data, namespace: 'reference'}} : entity,
+    ),
+  }
+}
+
+test('a table that keeps its ID and moves to a namespace of its own leaves one box and enters the other smoothly, both ways', async () => {
+  const moved = movedInPlace()
+  for (const [a, b] of [
+    [commerceBefore, moved],
+    [moved, commerceBefore],
+  ]) {
+    const transition = await transitionOf(a, b, 1600)
+    let previous
+    for (let index = 0; index <= 1000; index++) {
+      const frame = transition(index / 1000)
+      const card = frame.tables.find(table => table.change.id === 'table:billing.tax_rates')
+      assert.ok(card && card.opacity > 0.99, `the moving table is drawn whole at ${index / 1000}`)
+      const groups = new Map(frame.groups.map(group => [group.name, group]))
+      if (previous) {
+        for (const name of new Set([...groups.keys(), ...previous.keys()])) {
+          const [now, was] = [groups.get(name), previous.get(name)]
+          const step = Math.abs((now?.opacity ?? 0) - (was?.opacity ?? 0))
+          assert.ok(step < 0.1, `${name}'s box jumps from ${was?.opacity ?? 0} to ${now?.opacity ?? 0} at ${index / 1000}`)
+          if (now && was) assert.ok(Math.hypot(now.box.x - was.box.x, now.box.y - was.box.y) < 8, `${name}'s box jumps at ${index / 1000}`)
+        }
+      }
+      previous = groups
+    }
+  }
+})
+
+test("a namespace's box is at least as wide as its heading, and the frame holds it, however narrow", async () => {
+  const name = 'billing_and_subscriptions_reporting_warehouse_archive'
+  const rename = extraction => JSON.parse(JSON.stringify(extraction).replaceAll('"namespace":"billing"', `"namespace":"${name}"`))
+  const {headingWidth} = await import('../node_modules/.cache/test/groups.js')
+  const {createTextSizer} = await import('../node_modules/.cache/test/text.js')
+  const sizer = createTextSizer(
+    () => [],
+    () => [],
+  )
+  for (const available of [390, 1600]) {
+    const frame = (await transitionOf(rename(commerceBefore), rename(commerceAfter), available))(1)
+    const box = frame.groups.find(group => group.name === name).box
+    assert.ok(box.width >= headingWidth(sizer, name), `at ${available}px`)
+    for (const group of frame.groups) assert.ok(group.box.x + group.box.width <= frame.width + 1e-6, `${group.name} at ${available}px`)
+  }
+})
+
+test('a view change that reveals or hides tables keeps each visible one inside its namespace’s box, both ways', async () => {
+  const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
+  const hidden = id => id.includes('audit.retention_policies') || id.includes('audit.event_payloads')
+  // Two views of one schema: the narrower leaves out two of audit's three tables, so audit's box grows as they appear.
+  const without = {
+    ...commerceAfter,
+    entities: commerceAfter.entities.filter(entity => !hidden(entity.id)),
+    relationships: commerceAfter.relationships.filter(relationship => ![relationship.id, relationship.from, relationship.to].some(hidden)),
+  }
+  const a = (await transitionOf(without, without, 1600))(1)
+  const b = (await transitionOf(commerceAfter, commerceAfter, 1600))(1)
+  for (const [from, to] of [
+    [a, b],
+    [b, a],
+  ]) {
+    for (let index = 0; index <= 200; index++) {
+      const frame = morphSchemaFrame(from, to, index / 200)
+      const groups = new Map(frame.groups.map(group => [group.name, group.box]))
+      for (const table of frame.tables) {
+        const name = namespaceOf(table.entity)
+        if (!name || table.opacity < 0.2) continue
+        assert.ok(inside(table.box, groups.get(name)), `${table.change.id} outside ${name} at ${index / 200}`)
+      }
+    }
+  }
+})

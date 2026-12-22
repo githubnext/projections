@@ -96,7 +96,7 @@ export function createDatabaseTransition(
     const tables = frameTables(staged, t, stage, placed)
     const links = frameLinks(staged, t, stage, tables, placed)
     const tags = frameTags(staged, t, stage)
-    return {mode, width, height, tables, links, tags, stage, groups: frameGroups(layouts, stage, tables)}
+    return {mode, width, height, tables, links, tags, stage, groups: frameGroups(layouts, models, stage, tables)}
   }) as DatabaseTransition
   transition.timeline = timeline
   transition.models = models

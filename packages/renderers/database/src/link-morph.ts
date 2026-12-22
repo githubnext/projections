@@ -186,7 +186,9 @@ export function drawnRoute(
   bracketTrack?: number,
 ) {
   if (loop && mode === 'columns') {
-    const x = bracketTrack === undefined ? start.x + selfLoop : bracketX(start, end, bracketTrack)
+    // A bracket's route stands at its gap's far side (`drawnLinks`), which its track counts from.
+    const gap = route[0] ? route[0].x - start.x : undefined
+    const x = bracketTrack === undefined ? start.x + selfLoop : bracketX(start, end, bracketTrack, gap)
     return [
       {x, y: start.y},
       {x, y: end.y},

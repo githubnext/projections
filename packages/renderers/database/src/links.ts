@@ -10,7 +10,7 @@ import {
   type SchemaPoint,
 } from './schema.js'
 import type {FrameLink} from './frame.js'
-import {bracketRun, isBracket} from './brackets.js'
+import {bracketRun, gapRight, isBracket} from './brackets.js'
 import {
   selfLoop,
   rowPortInset,
@@ -216,11 +216,13 @@ function drawnLinks(links: readonly SchemaLink[], layout: SchemaLayout) {
     const fromY = anchor(source, link.dependent, link.dependentColumn)
     const toY = anchor(target, link.principal, link.principalColumn)
     const start = {x: sideX(source, sides[0]), y: fromY}
+    // A loop's upright: a self link's beside its card; a bracket's at its gap's far side, which its track counts from.
+    const reach = isBracket(link, sides, layout.mode) ? gapRight(layout, start.x) : selfLoop
     const route =
       (self || sides[0] === sides[1]) && layout.mode === 'columns'
         ? [
-            {x: start.x + selfLoop, y: fromY},
-            {x: start.x + selfLoop, y: toY},
+            {x: start.x + reach, y: fromY},
+            {x: start.x + reach, y: toY},
           ]
         : (layout.routes.get(link.key) ?? [])
     return [{link, source, target, self, sides, fromY, toY, start, route}]
@@ -270,7 +272,7 @@ function rankedLinks(ported: ReturnType<typeof portedLinks>, mode: SchemaLayoutM
     .filter(({self}) => !self)
     .map(({link, sides, route, from, to}) => {
       if (isBracket(link, sides, mode)) {
-        const run = bracketRun(from, to)
+        const run = bracketRun(from, to, (route[0]?.x ?? from.x + schemaMetrics.rankGap) - from.x)
         return {key: link.key, points: [run.start, run.end], axis: run.axis}
       }
       return {key: link.key, points: [from, ...route, to], axis: {x: sides[0] === 'left' ? -1 : 1, y: 0}}

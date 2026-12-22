@@ -158,7 +158,7 @@ export function createDatabaseDiff(
       links,
       tags,
       stage: {from: 0, to: 0, mix: 0},
-      groups: frameGroups([layout], {from: 0, to: 0, mix: 0}, tables),
+      groups: frameGroups([layout], [analysis.union], {from: 0, to: 0, mix: 0}, tables),
     },
     layout,
     tagStages: [

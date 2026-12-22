@@ -2,7 +2,7 @@
 import {classifyChange, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import type {SchemaLayout} from './schema.js'
 import {linkEnds, linkPortOffsets, linkTracks} from './links.js'
-import {bracketRun, bracketX, isBracket} from './brackets.js'
+import {bracketRun, bracketX, gapRight, isBracket} from './brackets.js'
 import type {FrameLink} from './frame.js'
 import type {Analysis} from './diff-states.js'
 import {presenceStatus} from '@githubnext/projections-renderer-kit/policy'
@@ -88,7 +88,7 @@ export function diffLinks(model: ComparisonModel, {before, after, union}: Analys
     ...brackets.flatMap(link => {
       const [start, end] = [link.points[0], link.points.at(-1)]
       if (!start || !end) return []
-      const run = bracketRun(start, end)
+      const run = bracketRun(start, end, gapRight(layout, start.x))
       return [{key: link.key, points: [run.start, run.end], axis: run.axis}]
     }),
   ])
@@ -96,7 +96,7 @@ export function diffLinks(model: ComparisonModel, {before, after, union}: Analys
   for (const link of brackets) {
     const [start, end] = [link.points[0], link.points.at(-1)]
     if (!start || !end) continue
-    const x = bracketX(start, end, link.tracks[0] ?? 0)
+    const x = bracketX(start, end, link.tracks[0] ?? 0, gapRight(layout, start.x))
     link.points = [start, {x, y: start.y}, {x, y: end.y}, end]
   }
   return links

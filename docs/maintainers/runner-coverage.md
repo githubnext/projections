@@ -132,7 +132,9 @@ helper on Windows too.
 
 `npm run check:portability` (included in `npm run check`) scans all shipped code
 — everything under `packages/` outside tests, fixtures, and snapshots (including
-CLI templates), plus the GitHub Action — for OS-specific assumptions:
+CLI templates), plus the GitHub Action — for OS-specific assumptions. It skips
+lines that start with a comment (`//`, `/* */` blocks, or `#` in the Action),
+since comments never run, but still reads code before a trailing comment:
 
 | Rule                       | Flags                                                                                              |
 | -------------------------- | -------------------------------------------------------------------------------------------------- |

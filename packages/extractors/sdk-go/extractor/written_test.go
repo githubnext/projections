@@ -1,6 +1,9 @@
 package extractor
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 func TestAWrittenFormsSignatureIsItsFragmentsTextAndAStructuresTextIsItsFragments(t *testing.T) {
 	const parameters = "/signatures/0/parameters"
@@ -44,5 +47,13 @@ func TestAWrittenFormsSignatureIsItsFragmentsTextAndAStructuresTextIsItsFragment
 		if got := WrittenText(fragments, of); got != want {
 			t.Errorf("WrittenText(%q) = %q, want %q", of, got, want)
 		}
+	}
+}
+
+func TestAnEmptyWrittenFormIsAnEmptyListNotNull(t *testing.T) {
+	var written Written
+	encoded, err := json.Marshal(written.Push("", "", "").Fragments())
+	if err != nil || string(encoded) != "[]" {
+		t.Fatalf("got %s, %v; want []", encoded, err)
 	}
 }

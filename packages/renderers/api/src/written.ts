@@ -110,8 +110,9 @@ function writtenList(
   }
   parameters.sort((a, b) => a.start - b.start)
   const {open, close} = listEnds(fragments, pointer, list)
-  // A list whose opening and closing can't be told apart (`()` as one fragment) is compared as text.
-  if (!parameters.length && open === close && list.end > list.start) return undefined
+  // A list whose opening and closing can't be told apart (`()` as one fragment, so no opening of its own) is compared as
+  // text; `(` and `)` written apart enclose an empty list.
+  if (!parameters.length && open === close && open === list.start && list.end > list.start) return undefined
   return {open: open - start, close: close - start, parameters}
 }
 

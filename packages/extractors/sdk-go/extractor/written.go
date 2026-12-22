@@ -36,7 +36,7 @@ func (w *Written) Signature() string {
 
 // Fragments is a copy of the fragments so far, in order: data.written.
 func (w *Written) Fragments() []WrittenFragment {
-	return append([]WrittenFragment(nil), w.fragments...)
+	return append([]WrittenFragment{}, w.fragments...)
 }
 
 // belongsTo is whether a fragment belonging to of belongs to structure: that pointer, or one inside it.

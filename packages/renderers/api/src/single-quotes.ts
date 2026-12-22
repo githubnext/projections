@@ -1,10 +1,10 @@
 // Whether a single quote in a signature opens a string or writes a lifetime.
 
 /**
- * What can come before a single-quoted string (`= ''`, `Literal['a', 'b']`, `value: 'a,b'`): a lifetime follows anything
- * else (`&'a`, `+ 'a`), or a `,` or `:` inside a generic (`<'a, 'b>`, `<T: 'static>`).
+ * What can come before a single-quoted string (`= ''`, `Literal['a', 'b']`, `value: 'a,b'`, a union's `| 'b'`): a
+ * lifetime follows anything else (`&'a`, `+ 'a`), or a `,` or `:` inside a generic (`<'a, 'b>`, `<T: 'static>`).
  */
-const beforeString = /[=([{,:]/u
+const beforeString = /[=([{,:|]/u
 
 /** What can come right before a generic's `<` (`Array<T>`, `f<T>`): an operator (`a < b`) follows a space. */
 const generic = /[\p{L}\p{N}_$]/u
@@ -17,7 +17,7 @@ function previousCharacter(text: string, at: number): string {
 }
 
 /**
- * Whether a `'` at `at` opens a string: after `=`, an opening bracket, or a `,` or `:` outside a generic, with a `'` after
+ * Whether a `'` at `at` opens a string: after `=`, `|`, an opening bracket, or a `,` or `:` outside a generic, with a `'` after
  * it on its line. Anywhere else it is a lifetime (`&'a str`, `<'a, 'b>`, `<T: 'static>`).
  */
 function opensString(text: string, at: number, innermost: string | undefined): boolean {

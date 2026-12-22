@@ -275,6 +275,8 @@ test('without a written form, the token diff still never marks a separator alone
   assert.deepEqual(marks(signatureSegments('{ a: A, b: B }', '{ a: A; b: B }')), ['-,', '+;'])
   // Punctuation inside a single-quoted value is value, not a separator.
   assert.deepEqual(marks(signatureSegments("def f(sep: str = 'a,b') -> None", "def f(sep: str = 'c;d') -> None")), ['-a,b', '+c;d'])
+  // So is punctuation inside a union's single-quoted member.
+  assert.deepEqual(marks(signatureSegments("type Mode = 'a' | 'b,c'", "type Mode = 'a' | 'b.d'")), ['-,c', '+.d'])
   // An escaped quote doesn't close the value.
   assert.deepEqual(marks(signatureSegments("def f(sep: str = 'can\\'t,a') -> None", "def f(sep: str = 'can\\'t;b') -> None")), [
     '-,a',
@@ -334,6 +336,8 @@ test('a parameter both moved and changed is removed and added, so neither versio
 test('a parameter added to an empty list marks only the parameter, not the brackets', () => {
   assert.deepEqual(marks(merged('f⟨()⟩: void', [], 'f⟨(«a: A»)⟩: void', ['a'])), ['+a: A'])
   assert.deepEqual(marks(merged('f⟨(«a: A»)⟩: void', ['a'], 'f⟨()⟩: void', [])), ['-a: A'])
+  // A parameter with brackets of its own is still added whole, not matched against the list's.
+  assert.deepEqual(marks(merged('f⟨()⟩: void', [], 'f⟨(«cb: () => void»)⟩: void', ['cb'])), ['+cb: () => void'])
 })
 
 test("a receiver the contract leaves out doesn't make the separator after it a change", () => {

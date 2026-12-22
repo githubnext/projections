@@ -6,7 +6,6 @@ import {alignSequences} from '@githubnext/projections-renderer-sdk/presentation'
 import type {WrittenParameter, WrittenParameters} from './written.js'
 import type {Side} from './signature.js'
 import {pushMovedSeparator, pushSeparator, tokenSegments, type Push} from './token-segments.js'
-import {unlimited} from './tokens.js'
 
 /** One revision's overload: its text and where its parameters are written in it. */
 interface Written {
@@ -78,13 +77,17 @@ function pushItems(parts: ReturnType<typeof gapParts>['parts'], side: Side, lead
  * changed, token by token within the parameter (`f(x: string)` to `f(x: number)` marks the type). A parameter only one
  * revision has is removed or added whole, and one kept but out of order moved, at its place in each revision. A
  * separator is only ever quiet. `was` and `now` are where each overload's written form puts its list and parameters.
- * False, having pushed nothing, when two parameters of one revision share a name.
+ * False, having pushed nothing, when two parameters of one revision share a name, or the lists are past the alignment's
+ * work budget.
  */
 export function parameterSegments(before: string, was: WrittenParameters, after: string, now: WrittenParameters, push: Push): boolean {
   const keys = parameterKeys(was.parameters, now.parameters)
   if (!keys) return false
   const [beforeKeys, afterKeys] = keys
-  const steps = alignSequences(beforeKeys, afterKeys, String, unlimited).steps
+  // Within the text diff's own work budget: lists too long or too different to align are compared as text.
+  const alignment = alignSequences(beforeKeys, afterKeys, String)
+  if (!alignment.minimal) return false
+  const steps = alignment.steps
   // A key both revisions have, its text the same: a parameter that, outside their common order, moved. One that also
   // changed is removed from its old place and added at its new one, so neither version is hidden.
   const texts = (text: string, list: WrittenParameters, keyed: readonly string[]) =>

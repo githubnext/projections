@@ -144,7 +144,8 @@ pub(super) fn inject_probe(html: Vec<u8>, probe: &str) -> Vec<u8> {
 /// Elements whose content is text, not markup, so a `<script` inside one isn't a script: skipped whole.
 const RAW_TEXT: [&[u8]; 4] = [b"style", b"title", b"textarea", b"noscript"];
 
-/// Where the probe goes: the first `<script` start tag or `</head>`, outside comments and raw-text elements; else 0.
+/// Where the probe goes: the first `<script` start tag or `</head>`, outside comments, the attributes of other tags,
+/// raw-text elements and (inert) templates; else 0.
 fn probe_position(html: &[u8]) -> usize {
     let mut index = 0;
     while index < html.len() {
@@ -153,14 +154,59 @@ fn probe_position(html: &[u8]) -> usize {
             index += find(rest, b"-->").map_or(rest.len(), |end| end + 3);
         } else if is_tag(rest, b"<script") || is_tag(rest, b"</head") {
             return index;
+        } else if is_tag(rest, b"<template") {
+            index += template_end(rest);
         } else if let Some(name) = RAW_TEXT.iter().find(|name| is_tag(rest, &[b"<", **name].concat())) {
             let close = [b"</", *name].concat();
             index += find_ignoring_case(rest, &close).map_or(rest.len(), |end| end + close.len());
+        } else if rest.len() > 1 && rest[0] == b'<' && rest[1].is_ascii_alphabetic() {
+            index += tag_end(rest);
         } else {
             index += 1;
         }
     }
     0
+}
+
+/// The length of the tag `rest` starts with, to just past its `>`, its attributes' quoted values skipped whole.
+fn tag_end(rest: &[u8]) -> usize {
+    let mut quote = None;
+    for (offset, &byte) in rest.iter().enumerate() {
+        match quote {
+            Some(open) if byte == open => quote = None,
+            Some(_) => {}
+            None if byte == b'"' || byte == b'\'' => quote = Some(byte),
+            None if byte == b'>' => return offset + 1,
+            None => {}
+        }
+    }
+    rest.len()
+}
+
+/// The length of the `<template>` element `rest` starts with, to just past its matching `</template>`.
+fn template_end(rest: &[u8]) -> usize {
+    let mut depth = 0usize;
+    let mut index = 0;
+    while index < rest.len() {
+        let here = &rest[index..];
+        if here.starts_with(b"<!--") {
+            index += find(here, b"-->").map_or(here.len(), |end| end + 3);
+        } else if is_tag(here, b"<template") {
+            depth += 1;
+            index += tag_end(here);
+        } else if is_tag(here, b"</template") {
+            depth -= 1;
+            index += tag_end(here);
+            if depth == 0 {
+                return index;
+            }
+        } else if here[0] == b'<' && here.get(1).is_some_and(u8::is_ascii_alphabetic) {
+            index += tag_end(here);
+        } else {
+            index += 1;
+        }
+    }
+    rest.len()
 }
 
 /// Whether `rest` starts with the tag opening `tag` (any case), followed by the end of its name.
@@ -211,6 +257,13 @@ mod tests {
                 "<head><!-- <script>x</script> --><style>a::after{content:'<script>'}</style><title><script></title><script src=a.js></script></head>"
             ),
             "<head><!-- <script>x</script> --><style>a::after{content:'<script>'}</style><title><script></title><script>probe()</script><script src=a.js></script></head>",
+        );
+        // In a quoted attribute, or an inert template however nested.
+        assert_eq!(
+            injected(
+                r#"<head><meta content="Use <script> here"><template><template><script>x()</script></template><script>y()</script></template><script>z()</script></head>"#
+            ),
+            r#"<head><meta content="Use <script> here"><template><template><script>x()</script></template><script>y()</script></template><script>probe()</script><script>z()</script></head>"#,
         );
         // Not a script tag: a longer name.
         assert_eq!(

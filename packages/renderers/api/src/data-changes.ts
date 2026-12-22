@@ -24,6 +24,9 @@ export interface DataChange {
 /** Whether a value is an object of fields, or absent: an object only one side has is compared with an empty one, field by field. */
 const record = (value: unknown): value is Record<string, unknown> | undefined => value === undefined || isRecord(value)
 
+/** The `data` fields a row draws itself (`signature`, `attributes`) or that only say how it reads (`written`). */
+const drawnByRow: ReadonlySet<string> = new Set(['signature', 'attributes', 'written'])
+
 /**
  * What changed in a modified declaration's `data` besides its signature and attributes, which the row draws itself: every other field
  * (a `description`), and the `contract` facts too when the signature is the same, since then nothing else shows the
@@ -56,8 +59,9 @@ export function dataChanges(before: Entity, after: Entity): DataChange[] {
   const a = before.data ?? {},
     b = after.data ?? {}
   for (const key of [...new Set([...Object.keys(a), ...Object.keys(b)])].toSorted()) {
-    // The row draws its signature and its attributes itself.
-    if (key === 'signature' || key === 'attributes' || (key === 'contract' && signatureChanged)) continue
+    // The row draws its signature and its attributes itself, and its written form is how that signature reads: presentation,
+    // never a change of its own.
+    if (drawnByRow.has(key) || (key === 'contract' && signatureChanged)) continue
     walk(key, a[key], b[key])
   }
   if (details.length) changes.push({path: 'contract', before: undefined, after: undefined, details})

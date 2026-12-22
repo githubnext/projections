@@ -32,6 +32,7 @@ mod source;
 pub mod testing;
 mod tools;
 mod values;
+mod written;
 mod yaml;
 
 pub use context::{ComparisonRequest, Context, EXTRACTOR_CACHE, Invocation, MAX_REQUEST_BYTES, TOOLCHAIN_CACHES};
@@ -59,4 +60,5 @@ pub use values::{
     LabelFormat, array, database_extraction, exported, extraction, input, key, label_format, label_parts, normalize_extraction, object,
     parse_json, percent, pre_exported_schema, pre_exported_snapshot, relationship, review, stable, strings, text, unique_relationships,
 };
+pub use written::{Written, written_text};
 pub use yaml::{parse_yaml, parse_yaml_documents};

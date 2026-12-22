@@ -348,8 +348,8 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
     return first ? sectionOf(first) : 'declarations'
   }
   // The drawn entries, section by section. Each header counts the rows its section lists (kit `listedCount`): a pane's
-  // revision's declarations, or in the diff both revisions', a removed declaration too, each folded one counted; and past
-  // the limit, of how many the section holds.
+  // revision's declarations, or in the diff both revisions', a removed declaration too (which the header then names, as
+  // the summary bar counts only After's), each folded one counted; and past the limit, of how many the section holds.
   const groups = sectionOrder.flatMap(id => {
     const inSection = entries.filter(entry => sectionOfEntry(entry) === id)
     if (!inSection.length) return []
@@ -363,6 +363,7 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
       all.filter(row => sectionOf(row) === id),
       props.locale,
       noun,
+      diff,
     )
     const prefix = compact && id === 'routes' ? routePrefix : undefined
     return [{section: apiSection(id, entities), entries: inSection, count, prefix}]

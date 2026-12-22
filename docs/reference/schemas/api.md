@@ -18,7 +18,7 @@ The engine checks every typed field, and reports a violation at its path. Other 
 |---|---|---|---|---|
 | `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property`, `enum` | `data.signature` | string | Yes | The declaration as source shows it, such as `(a: string) => void`. |
 | Every kind | `data.contract` | [`contract`](#contract) |  | The facts compatibility rules read about the declaration, in terms every ecosystem shares. |
-| Every kind | `data.written` | array of [`writtenFragment`](#writtenfragment) |  | The declaration as its language writes it, as ordered fragments joined to exactly its `signature` when it has one, each pointing into `contract` at the structure it writes: each structure's fragments are contiguous, and a parameter list's run holds one for each parameter. Presentation: a difference in it is never a change. |
+| Every kind | `data.written` | array of [`writtenFragment`](#writtenfragment) |  | The declaration as its language writes it, as ordered fragments joined to exactly its `signature` (which a declaration with a written form always has), each pointing into `contract` at the structure it writes: each structure's fragments are contiguous, and a parameter list's run holds one for each parameter. Presentation: a difference in it is never a change. |
 
 ## Definitions
 

@@ -5,7 +5,8 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import test from 'node:test'
 import {loadCiRules} from '../src/lib/ci-rules.ts'
-import {checkoutPlanner, loadPlanner, mergedCommits, price, PRICES, replay} from '../src/lib/ci-replay.ts'
+import {checkoutPlanner, loadPlanner, mergedCommits, replay} from '../src/lib/ci-replay.ts'
+import {price, PRICES} from '../src/lib/ci-price.ts'
 import {git} from '../src/lib/repo.ts'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -29,8 +30,8 @@ test('a replay finds what a rules change runs differently, by check, and prices 
     assert.equal(result.files?.changed, 1)
     const [kind] = result.files.kinds
     assert.deepEqual(kind?.examples, ['packages/renderers/database/src/styles.css'])
-    assert.ok(kind.added.includes('browser (packages/renderers/harness, webkit-desktop, 6/6)'))
-    assert.ok(kind.removed.includes('browser (packages/renderers/harness, webkit-desktop (database))'))
+    assert.ok(kind.added.includes('browser (packages/renderers/harness, chromium-desktop, 7/7)'))
+    assert.ok(kind.removed.includes('browser (packages/renderers/harness, chromium-desktop (database))'))
     assert.ok(result.files.minutes > 100)
     assert.deepEqual(result.unpriced, [])
   } finally {

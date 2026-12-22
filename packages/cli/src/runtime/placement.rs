@@ -12,6 +12,7 @@ use super::{
     in_place::Check,
     lending::{self, Lent},
     listing,
+    not_installed::{NotInstalled, borrowed_note},
     revision::{Revision, named_paths, unwritable_limitation},
     short,
 };
@@ -350,10 +351,17 @@ impl Runner {
                 let install = self.node_install(examined, definition, &differing);
                 let mut checkout = repository.clone();
                 let mut failure = None;
+                let mut refused = None;
                 if let Some(install) = install.as_ref().filter(|_| self.trust) {
                     let path = self.environment(&[])?.get("PATH").map(std::ffi::OsString::from);
                     let keys = self.prepare_keys(examined, &install.environment)?;
-                    if let Some(unavailable) = install.unavailable(path.as_deref(), &keys, &records) {
+                    let due = install.due(&keys, &records);
+                    // Installing may download from the registry, so it needs remote use; a workspace that holds the
+                    // commit's install already needs nothing.
+                    refused = due.then(|| crate::network::refusal(self, crate::network::Basis::Remote)).flatten();
+                    if refused.is_some() {
+                        // Refused: the side borrows the working tree's packages, saying why, below.
+                    } else if let Some(unavailable) = install.unavailable(path.as_deref(), &keys, &records) {
                         // Nothing to run: say which tool is missing, once, rather than fail the same way each time.
                         self.install_failed(super::InstallFailure {
                             commit: commit.to_owned(),
@@ -364,6 +372,17 @@ impl Runner {
                         });
                         failure = Some(unavailable);
                     } else {
+                        if due {
+                            crate::network::allow(
+                                self,
+                                crate::network::Basis::Remote,
+                                format!(
+                                    "installing {}'s Node packages with {} (they may download from your registry)",
+                                    super::short(commit),
+                                    install.commands()
+                                ),
+                            )?;
+                        }
                         match crate::environment::prepare(
                             self,
                             &root,
@@ -396,8 +415,14 @@ impl Runner {
                     }
                 }
                 if checkout == repository {
-                    borrowed = borrowed_note(&differing, failure.as_deref(), install.is_some() && !self.trust);
-                    if let Some(reason) = failure {
+                    let why = match (&failure, refused) {
+                        (Some(reason), _) => NotInstalled::Failed(reason.as_str()),
+                        (None, Some(refusal)) => NotInstalled::Refused(refusal),
+                        (None, None) if install.is_some() && !self.trust => NotInstalled::Untrusted,
+                        (None, None) => NotInstalled::Undeclared,
+                    };
+                    borrowed = borrowed_note(&differing, &why);
+                    if let Some(reason) = &failure {
                         fidelity = "approximate";
                         install_failed = true;
                         limitations.push(format!(
@@ -406,11 +431,7 @@ impl Runner {
                         ));
                     } else if !differing.is_empty() {
                         fidelity = "approximate";
-                        let remedy = if install.is_some() {
-                            "Pass --trust to install this commit's own Node packages with scripts disabled, or declare prepare steps in"
-                        } else {
-                            "Declare prepare steps in"
-                        };
+                        let remedy = why.remedy();
                         limitations.push(format!(
                             "Approximate: dependencies were borrowed from the working tree, whose lockfiles differ from this commit's ({}). {remedy} {} so a workspace installs this commit's own.",
                             named_paths(&differing),
@@ -572,31 +593,10 @@ impl Runner {
     }
 }
 
-/// What a failed run says it borrowed (see [`Placement::borrowed`]): the working tree's installed packages, for a
-/// commit whose lockfiles (`differing`) differ from them, and why: its own failed to install (`failure`), or an
-/// untrusted run doesn't install them (`untrusted`, when it could), or nothing declares how. `None` when they match.
-fn borrowed_note(differing: &[String], failure: Option<&str>, untrusted: bool) -> Option<String> {
-    if differing.is_empty() {
-        return None;
-    }
-    let lockfiles = named_paths(differing);
-    Some(match (failure, untrusted) {
-        (Some(reason), _) => format!(
-            "This commit's lockfiles differ from the working tree's ({lockfiles}), and installing its own packages failed ({reason}), so it used the working tree's."
-        ),
-        (None, true) => format!(
-            "This commit's lockfiles differ from the working tree's ({lockfiles}), and it used the working tree's packages, as an untrusted run doesn't install its own: --trust installs them."
-        ),
-        (None, false) => format!(
-            "This commit's lockfiles differ from the working tree's ({lockfiles}), and it used the working tree's packages: declare prepare steps in .github/projections/environment.json so a workspace installs its own."
-        ),
-    })
-}
-
 /// Every way to extract a commit no workspace strategy may hold: see [`super::remedies`].
 fn without_workspace(remedies: &super::remedies::Remedies<'_>) -> String {
     format!(
-        "Extract it in place (check it out), reuse CI's extraction (--ci or --artifact DIR), or choose a strategy: {}",
+        "Extract it in place (check it out), reuse CI's extraction (--remote or --artifact DIR), or choose a strategy: {}",
         super::remedies::strategies(remedies)
     )
 }

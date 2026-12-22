@@ -131,7 +131,7 @@ export const slideSpan = 0.5
 /** A row that changes order fades out over this first share of the change and back in over the same last share. */
 export const jumpFadeSpan = 0.25
 
-// row-parts.tsx, table.tsx
+// row-edges.ts, row-parts.tsx, table.tsx
 
 /** Half a CSS pixel: a height within this of a measure is that measure, apart from layout's rounding (as the kit's). */
 export const pixelTolerance = 0.5

@@ -2,6 +2,15 @@ import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {chromium, webkit} from 'playwright'
 
+/**
+ * The browsers to test, of `names`: those PROJECTIONS_BROWSERS lists (comma-separated, such as `chromium`, as CI's pull
+ * requests run), or all of them.
+ */
+export function testedBrowsers(names) {
+  const chosen = (process.env.PROJECTIONS_BROWSERS ?? '').split(',').filter(Boolean)
+  return chosen.length ? names.filter(name => chosen.includes(name.toLowerCase())) : names
+}
+
 export async function browserHarness(engine = 'chromium') {
   const server = createServer(async (request, response) => {
     const path = new URL(request.url, 'http://localhost').pathname

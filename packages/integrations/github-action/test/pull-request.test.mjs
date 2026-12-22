@@ -1745,6 +1745,27 @@ test(
 )
 
 test(
+  "the index keeps a renamed projection's base title beside its title, which names its pull request artifact",
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const titled = title => JSON.stringify({projection: {title}})
+    const indexed = async (name, base) => {
+      const result = await script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(path.join(directory, name), [['sdk', titled('SDK API')]], 1, {base: [['sdk', base]]}),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+      })
+      assert.equal(result.status, 0, result.stderr)
+      const [projection] = JSON.parse(readFileSync(path.join(result.outputs.directory, comparisonIndex), 'utf8')).projections
+      return {title: projection.title, baseTitle: projection.baseTitle}
+    }
+    assert.deepEqual(await indexed('renamed', titled('Public API')), {title: 'SDK API', baseTitle: 'Public API'})
+    assert.deepEqual(await indexed('same', titled('SDK API')), {title: 'SDK API', baseTitle: undefined})
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test(
   'a CLI from before --renderer-bundle draws with the built-in renderer, and the comment says so',
   {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
   async () => {

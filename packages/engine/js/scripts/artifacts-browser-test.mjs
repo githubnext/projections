@@ -4,6 +4,7 @@ import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {chromium, webkit} from 'playwright'
 import {createNativeEngine} from '../dist/native.js'
+import {testedBrowsers} from './harness.mjs'
 
 const engine = createNativeEngine()
 const initial = {protocolVersion: 0, schema: 'graph/v0', entities: [{id: 'service', kind: 'service', label: 'Before'}], relationships: []}
@@ -104,10 +105,12 @@ const server = createServer((request, response) => {
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 try {
-  for (const [name, browserType] of [
+  const browsers = new Map([
     ['Chromium', chromium],
     ['WebKit', webkit],
-  ]) {
+  ])
+  for (const name of testedBrowsers([...browsers.keys()])) {
+    const browserType = browsers.get(name)
     const browser = await browserType.launch({headless: true})
     try {
       const page = await browser.newPage()

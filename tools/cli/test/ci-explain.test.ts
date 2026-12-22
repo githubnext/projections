@@ -24,19 +24,17 @@ test("explain names each file's rule, the chain that reached each unit, and why 
     'packages/host/inspector',
     'packages/renderers/database',
   ])
-  // A skipped job shows every predicate that didn't hold; one that ran, the one that did.
-  assert.deepEqual(why(explanation, 'windows'), [
-    `✗ rust: ${rules.conditions.rust?.description}`,
-    '  ✗ any of',
-    '    ✗ changes **/*.rs, **/Cargo.toml, **/Cargo.lock, rust-toolchain.toml',
-    '    ✗ touches crates',
-  ])
+  // A skipped job shows every predicate that didn't hold; one that ran, the one that did. A platform job without the
+  // platforms says so first.
+  assert.deepEqual(why(explanation, 'verus'), ['✗ touches engine'])
+  assert.deepEqual(why(explanation, 'windows'), [`✗ macOS, Windows and WebKit don't run: ${rules.platforms.description}`])
+  assert.deepEqual(explanation.platforms, [])
   assert.ok(
     why(explanation, 'package')?.includes('  ✓ reaches cli: packages/cli (through packages/host/inspector ← packages/renderers/database)'),
   )
   assert.ok(why(explanation, 'packages/renderers/harness')?.some(line => line.startsWith('narrowed to database')))
   assert.deepEqual(explanation.checks, executions(plan, rules))
-  assert.equal(explanation.jobs.length, 20)
+  assert.equal(explanation.jobs.length, 21)
 })
 
 test('explain says a full run runs everything, and why', () => {
@@ -44,8 +42,24 @@ test('explain says a full run runs everything, and why', () => {
   assert.deepEqual(why(explanation, 'verus'), ['Everything runs: the ci:full label'])
   assert.deepEqual(
     explanation.jobs.filter(job => !job.runs).map(job => job.check),
-    [],
+    ['quick'],
   )
+  assert.deepEqual(why(explanation, 'quick'), ['✗ drafts alone run it'])
+})
+
+test("explain says what a draft and a push's smoke set leave out, and the platform-dependent code that runs the platforms", () => {
+  const draft = explain(ciPlan(facts, rules, {paths: ['packages/engine/src/lib.rs'], draft: true}), rules, facts)
+  assert.equal(draft.mode, 'draft')
+  assert.deepEqual(why(draft, 'verus'), [`✗ a draft runs only ${rules.draft.jobs.join(', ')}`])
+  assert.ok(draft.jobs.find(job => job.check === 'quick')?.runs)
+  const push = explain(ciPlan(facts, rules, {paths: ['packages/engine/src/lib.rs'], event: 'push'}), rules, facts)
+  assert.equal(push.mode, 'smoke')
+  assert.deepEqual(why(push, 'verus'), ['✗ the smoke set leaves it out'])
+  assert.deepEqual(why(push, 'public-product (ubuntu-latest, Rust)'), [`✓ ${rules.smoke.description}`])
+  const contents = {before: () => undefined, after: () => '#[cfg(windows)]\nfn job_object() {}\n'}
+  const plan = ciPlan(facts, rules, {paths: ['packages/cli/src/doctor.rs'], contents})
+  assert.equal(plan.platforms[0], rules.conditions['platform-dependent']?.description)
+  assert.equal(plan.jobs.windows, true)
 })
 
 test('explain says a job limited to other events is left out for that reason, not by its `when`', () => {

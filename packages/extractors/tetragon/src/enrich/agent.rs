@@ -1,6 +1,7 @@
 //! The Tetragon agent's Helm values, and the policies its settings stop from loading.
 
 use super::{finding, lookup};
+use crate::options::nonempty;
 use crate::policy::{ENGINE, Model};
 use crate::terms::Terms;
 use anyhow::{Result, bail};
@@ -9,8 +10,10 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 /// The Tetragon agent's configuration from its Helm values file
-/// (`install/kubernetes/tetragon/values.yaml` keys), with the chart's defaults.
+/// (`install/kubernetes/tetragon/values.yaml` keys), with the chart's defaults. `path` is checked as
+/// `inputs.agentValuesPath` is before it's read.
 pub fn agent(model: &mut Model, root: &Path, path: &str) -> Result<()> {
+    nonempty(path, "inputs.agentValuesPath")?;
     let source = read_source(root, path).map_err(|error| {
         crate::failure::failing(
             "The Tetragon agent's Helm values can't be read: save them as UTF-8, at most 32 MiB, or leave out inputs.agentValuesPath",

@@ -2299,9 +2299,11 @@ What a label must keep clear of (`placeEdgeLabels`).
 | `cards` | `cards: ReadonlyArray<LabelBox>` | Cards' boxes: a label keeps `edgeLabelMetrics.gap` from each. |
 | `frame` | `frame?: LabelBox` | The drawing's bounds: a pill lies wholly inside them, so the view never cuts it off; with no room there, none. |
 | `hidden` | `hidden?: ReadonlySet<string>` | Labels, by key, left out throughout a transition (`endpointHidden`), so a label doesn't appear and vanish as room opens and closes while cards reflow. |
+| `kept` | `kept?: ReadonlySet<string>` | Labels, by key, shown throughout a move because both its ends show them (`moveLabels`): one with no place free of the rest for a frame is drawn at its route's first place all the same, so it never blinks out and back. |
 | `lines` | `lines: ReadonlyMap<string, Spline>` | Every drawn relationship's route, by key: a label covers no line but its own. |
 | `measure` | `measure?: TextMeasure` | Measures the pill's text (`canvasTextMeasure`); the kit's estimate by default. |
 | `outlines` | `outlines?: ReadonlyArray<LabelBox>` | Boundaries' outlines: a label lies wholly inside or wholly outside each, never across its outline. |
+| `pinned` | `pinned?: ReadonlyMap<string, number>` | Labels, by key, a move carries along their routes: each pill centred this share of the way along its route (`shareAlong`), wherever that is, so it travels with its arrow rather than hopping between free places. |
 | `scale` | `scale?: number` | How much larger than `edgeLabelMetrics.fontSize` the pill's text is (`canvasTextScale`); 1 by default. |
 
 ### `EdgeLabelPart`
@@ -5058,7 +5060,7 @@ then trying shorter runs (or, on a route with no straight run long enough, point
 out), at the first place where it keeps `edgeLabelMetrics.gap` from every card and every label already placed,
 covers no other relationship's line and crosses no boundary's outline. Labels are placed by key, so a frame places
 them the same way every time. A label with no such place is never shrunk: it is left out (`hidden`), and the drawing
-says so.
+says so; but one a move keeps (`EdgeLabelObstacles.kept`) is drawn at its first place.
 
 ### `placingContext`
 

@@ -546,6 +546,9 @@ export const transientNetworkErrors: readonly string[] = ['net::ERR_NO_BUFFER_SP
 export const motionBand = 1
 /** The least an item's corner moves across a scope switch, CSS px, for the `scope-switch` check to read how it moved. */
 export const motionLeastMovePx = 8
+
+/** A recorded box's width and its height, by their index in it (`[x, y, width, height]`): the sides `scope-switch` reads. */
+export const boxSides = [2, 3] as const
 /** The part of its path an item is drawn in for a frame to count as part-way along it: strictly between its ends. */
 export const motionBetween = {from: 0.05, to: 0.95} as const
 /**
@@ -555,6 +558,22 @@ export const motionBetween = {from: 0.05, to: 0.95} as const
  * the kit's quickest view change (400 ms, `settle`d) takes to cross most of its path (about 260 ms).
  */
 export const motionJumpMs = 200
+/** The least a label moves in one frame, CSS px, for `scope-switch` to read it as hopping along its arrow. */
+export const motionLabelHopPx = 24
+/**
+ * How many times faster than in the frames either side a label moves in one frame to hop, rather than travel with its
+ * arrow: speeds, so a frame a slow machine paints late isn't read as a hop.
+ */
+export const motionHopRatio = 3
+/** The least speed, px per ms, a hop is measured against: a label at rest either side moves this slowly at least. */
+export const motionHopFloor = 0.05
+/** How far, CSS px, a label may move in a frame and still count as not drawn anew: a frame its renderer hadn't drawn yet. */
+export const motionStillPx = 0.5
+/**
+ * How long, ms, a moving label may stay put and still be read as stalled, not stopped: its next step catches up with
+ * the frames it missed, a busy machine's late drawing rather than a hop, and is timed from where it last moved.
+ */
+export const motionStallMs = 100
 /**
  * The most an item's opacity (its own times its ancestors') may be drawn at and count as fading, in or out: an item
  * that fades out where it was and back in where it goes, drawn in no frame between, is drawn again rather than moved.

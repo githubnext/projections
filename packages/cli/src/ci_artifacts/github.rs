@@ -18,7 +18,7 @@
 
 use super::Origin;
 use crate::{
-    artifact,
+    artifact, network,
     runtime::{ProcessFailure, Runner},
 };
 use anyhow::{Context, Result, ensure};
@@ -32,6 +32,9 @@ use std::{
 
 /// The events the Projections Action runs on.
 const EVENTS: [&str; 2] = ["push", "pull_request"];
+
+/// How long one `gh` call may run.
+const GH_TIMEOUT_MS: u64 = 60_000;
 
 /// What looking for a commit's artifact found.
 pub enum Download {
@@ -83,6 +86,8 @@ impl Stage {
 /// `gh` for this checkout's `origin` repository.
 pub struct GitHub<'a> {
     runner: &'a Runner,
+    /// The gate's permit for what it was made to do ([`GitHub::new`]).
+    permit: network::Permit,
     host: String,
     repository: String,
     program: String,
@@ -128,9 +133,12 @@ fn file_revisions(rejected: &[Rejected]) -> Vec<&Rejected> {
 impl<'a> GitHub<'a> {
     /// `gh` for the `origin` repository, accepting the workflow files
     /// `workflows` names (paths or file names), or, when it names none, those
-    /// that use the Projections Action on the default branch.
-    pub fn new(runner: &'a Runner, workflows: &'a [String]) -> Result<Self> {
+    /// that use the Projections Action on the default branch. It reaches
+    /// GitHub only when remote use is on, saying first what for: `purpose`
+    /// ("looking up CI's extraction of 3f2a1c0"), which the repository follows.
+    pub fn new(runner: &'a Runner, workflows: &'a [String], purpose: &str) -> Result<Self> {
         let (host, repository) = super::origin(runner)?;
+        let permit = network::allow(runner, network::Basis::Remote, format!("{purpose} in {host}/{repository} with gh"))?;
         let environment = runner.environment(&[
             "HOME".into(),
             "GH_TOKEN".into(),
@@ -141,12 +149,12 @@ impl<'a> GitHub<'a> {
             "APPDATA".into(),
             "LOCALAPPDATA".into(),
             "USERPROFILE".into(),
-            "PROJECTIONS_GH".into(),
+            network::GH_OVERRIDE.into(),
         ])?;
-        // `PROJECTIONS_GH` names another gh executable.
-        let program = environment.get("PROJECTIONS_GH").cloned().unwrap_or_else(|| "gh".into());
+        let program = network::gh_program(&environment);
         Ok(Self {
             runner,
+            permit,
             host,
             repository,
             program,
@@ -163,13 +171,20 @@ impl<'a> GitHub<'a> {
     }
 
     fn gh(&self, arguments: &[&str]) -> Result<String> {
-        let mut argv = vec![self.program.clone()];
-        argv.extend(arguments.iter().map(|argument| (*argument).to_owned()));
-        Ok(self
-            .runner
-            .run_argv(&argv, &self.root, None, 60_000, &self.environment)
-            .with_context(|| format!("gh {} failed", arguments.join(" ")))?
-            .stdout)
+        self.gh_permitted(&self.permit, arguments)
+    }
+
+    fn gh_permitted(&self, permit: &network::Permit, arguments: &[&str]) -> Result<String> {
+        network::gh(
+            self.runner,
+            permit,
+            &self.program,
+            arguments,
+            &self.root,
+            &self.environment,
+            GH_TIMEOUT_MS,
+        )
+        .with_context(|| format!("gh {} failed", arguments.join(" ")))
     }
 
     fn api(&self, path: &str) -> Result<Value> {
@@ -344,17 +359,25 @@ impl<'a> GitHub<'a> {
             let directory = staging.path().to_string_lossy().into_owned();
             let repository = format!("{}/{}", self.host, self.repository);
             let run = id.to_string();
-            self.gh(&[
-                "run",
-                "download",
-                &run,
-                "--repo",
-                &repository,
-                "--name",
-                "projections",
-                "--dir",
-                &directory,
-            ])?;
+            let permit = network::allow(
+                self.runner,
+                network::Basis::Remote,
+                format!("downloading CI run {id}'s projections artifact from {repository} with gh"),
+            )?;
+            self.gh_permitted(
+                &permit,
+                &[
+                    "run",
+                    "download",
+                    &run,
+                    "--repo",
+                    &repository,
+                    "--name",
+                    "projections",
+                    "--dir",
+                    &directory,
+                ],
+            )?;
             let staged = staging.keep();
             if fs::rename(&staged, &target).is_err() {
                 let _ = fs::remove_dir_all(&staged);
@@ -504,7 +527,7 @@ impl Unrecognized {
                 format!("name it in `ciWorkflows` or with `--ci-workflow {name}`"),
             ),
         };
-        format!("run {id} of `{workflow}` ran for it, but {why}, so `--ci` doesn't count it as the Projections workflow: {remedy}")
+        format!("run {id} of `{workflow}` ran for it, but {why}, so `--remote` doesn't count it as the Projections workflow: {remedy}")
     }
 }
 

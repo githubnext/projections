@@ -17,4 +17,16 @@ export interface MotionFrame {
   routes?: Record<string, string>
   /** The keys of items drawn part-transparent, fading in or out (`motionFadingOpacity`). */
   fading?: string[]
+  /**
+   * The keys of items drawn inside a picture the renderer moves itself (under the SDK's `ownViewChange`), whose size
+   * it moves too: the kit's page glide moves the rest by where they are, not how big.
+   */
+  own?: string[]
+  /**
+   * The labels drawn and visible near the view (`data-projections-label`), each by its key, as its box on screen, CSS
+   * px: `[x, y, width, height]`, where any are.
+   */
+  labels?: Record<string, [number, number, number, number]>
+  /** The keys of labels drawn part-transparent, fading out or in with their relationships (`motionFadingOpacity`). */
+  fadingLabels?: string[]
 }

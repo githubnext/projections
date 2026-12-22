@@ -530,9 +530,9 @@ with `BUILD_OUTPUTS_UNAVAILABLE`, naming the globs. An extraction without its
 inputs would describe a revision that never existed, so it's reported as
 unavailable rather than as an empty projection. In CI, the GitHub Action reports
 a projection whose build outputs the job didn't produce as
-[not produced](../setup/ci.md#not-produced) rather than failing. Locally, `--ci`
-reuses the extraction a commit's CI run made in place, and says when CI hasn't
-produced it.
+[not produced](../setup/ci.md#not-produced) rather than failing. Locally,
+`--remote` reuses the extraction a commit's CI run made in place, and says when
+CI hasn't produced it.
 
 In place, the files must also be the checkout's own. Git leaves ignored files
 alone when it checks out another commit, so build output written before then was

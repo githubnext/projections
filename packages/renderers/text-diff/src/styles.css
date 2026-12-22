@@ -186,11 +186,17 @@
 /*
  * A changed After line owns the line between the columns, so it gives that line the change's hue rather than drawing
  * beside it, and a changed Before line beside it leaves that line to it; beside an unchanged After line, the Before
- * line's edge lies on that line, and a removed Before line gives it its hue.
+ * line's edge lies on that line, and a removed Before line gives it its hue. Its edges start at that line, not inside
+ * it, so its top and bottom edges cross it, over the side of a Before line under or over it
+ * (`--pk-layer-change-crossing`): where they meet it, two of the lines there are the After line's.
  */
 .pk .td-split .td-side-after.pk-region-run[data-change] {
   border-left-color: var(--pk-region-line);
   --pk-run-out-left: 0px;
+}
+.pk .td-split .td-side-after.pk-region-run[data-change]::before {
+  left: calc(-1 * var(--projections-border-width));
+  z-index: var(--pk-layer-change-crossing);
 }
 .pk .td-split .td-side-before.pk-region-run[data-change]:has(+ .td-side-after.pk-region-run[data-change]) {
   --pk-run-out-right: 0px;

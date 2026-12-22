@@ -27,6 +27,7 @@ import {baseType, columnType, declaredType, typeFont} from './types.js'
 import type {FrameColumn, SchemaFrame} from './frame.js'
 import {ChangeLines, describeColumn, GlyphStatus, oneLine, type Wrap} from './row-parts.js'
 import {placeAttributes, rowPlaces, runAttributes, type RowPlace} from './row-edges.js'
+import {presentsChange} from './drawn.js'
 import {FoldIcon, isOpenFold, useFoldAttributes} from './mass-folds.js'
 import {pixelTolerance} from './constants.js'
 
@@ -345,7 +346,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
     classifyChange(markerChange) === classifyChange(column)
   // A column that stays while its key changes, or it gains or loses a key role, is modified: the row never claims the
   // key's own arrival or departure (that is the marker's), and its lines say what changed (`Now a foreign key to Order`).
-  const keyed = !isChanged(column) && (markerChanged || roleSource !== undefined)
+  const keyed = !isChanged(column) && presentsChange(row)
   const shown: EntityChange<Entity> = keyed ? {...column, status: 'modified'} : column
   // In the step of the key that changed: its marker's, else the change that gives or takes the role.
   const keyEmphasis = () => (markerChanged ? markerEmphasis : props.emphasis(shown, roleSource))

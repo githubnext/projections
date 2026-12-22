@@ -105,10 +105,7 @@ pub fn options(definition: &Value) -> Result<Options> {
         crd_paths,
         agent_values_path: file("agentValuesPath")?,
         kernel_profiles_path: file("kernelProfilesPath")?,
-        workload_paths: given("workloadPaths")
-            .map(|paths| strings(paths, "inputs.workloadPaths"))
-            .transpose()
-            .map_err(|error| invalid("inputs.workloadPaths", &error))?,
+        workload_paths: given("workloadPaths").map(workload_paths).transpose()?,
     };
     check(&options)?;
     Ok(options)
@@ -231,6 +228,14 @@ pub(crate) fn check_sources(sources: &Sources) -> Result<()> {
     }
     globs(Some(&json!(exclude)), "inputs.exclude").map_err(|error| invalid("inputs.exclude", &error))?;
     Ok(())
+}
+
+/// `value`, the workload globs, as `inputs.workloadPaths` must be: a list of nonempty strings without NULs, else the
+/// failure an invalid one reports. [`crate::workloads`] checks its globs so too.
+pub(crate) fn workload_paths(value: &Value) -> Result<Vec<String>> {
+    let paths = strings(value, "inputs.workloadPaths").map_err(|error| invalid("inputs.workloadPaths", &error))?;
+    entries(&paths, "inputs.workloadPaths")?;
+    Ok(paths)
 }
 
 /// That each of `values` is a nonempty string without NULs, as an entry of the input `label` must be.

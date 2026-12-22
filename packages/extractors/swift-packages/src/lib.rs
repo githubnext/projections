@@ -112,7 +112,7 @@ impl<'c> Dependencies<'c> {
         };
         self.present = self.cx.subject_exists(&declared)?;
         if self.present {
-            self.packages = read(self.cx, &self.root, &self.mode)?;
+            self.packages = read(self.cx, root, &self.mode)?;
         }
         Ok(())
     }

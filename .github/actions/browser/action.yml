@@ -1,5 +1,5 @@
 name: Projections browser suites
-description: Build the workspace and run browser suites on native Chromium and WebKit
+description: Build the workspace and run browser suites on native Chromium and WebKit, or Chromium alone
 inputs:
   workspace:
     description: Workspace path relative to the repository checkout
@@ -18,6 +18,9 @@ inputs:
     default: ''
   sharded:
     description: With suite `rest`, the workspace directories whose browser suites it leaves out (they run in their own jobs, or the change doesn't reach them)
+    default: ''
+  browsers:
+    description: The browsers to run, `chromium` for Chromium alone (the Playwright projects whose names start with chromium, and PROJECTIONS_BROWSERS for the suites that launch browsers themselves); empty runs every browser the suites test
     default: ''
   prebuilt:
     description: The name of this run's browser-build artifact (.github/actions/browser-build) to test instead of building; empty builds here. The build must be this run's, from this commit, on this runner's OS image and architecture, or the job fails
@@ -102,6 +105,7 @@ runs:
         GREP_INVERT: ${{ inputs.grep-invert }}
         SHARDED: ${{ inputs.sharded }}
         PREBUILT: ${{ inputs.prebuilt }}
+        BROWSERS: ${{ inputs.browsers }}
         # The renderer harness writes each test's duration here (its playwright/timings.ts), for dealing shards by time.
         BROWSER_TIMINGS: ${{ inputs.suite == 'packages/renderers/harness' && format('{0}/browser-timings.json', runner.temp) || '' }}
       run: |
@@ -118,7 +122,15 @@ runs:
         else
           npm ci --no-audit --no-fund
         fi
-        tools/scripts/install-browsers.sh chromium webkit
+        # Chromium alone: a job's own project, or every project named for Chromium; workspaces.mjs gives `rest`'s
+        # Playwright suites the same, and the suites that launch browsers themselves read PROJECTIONS_BROWSERS.
+        if [ "$BROWSERS" = chromium ]; then
+          export PROJECTIONS_BROWSERS=chromium
+          tools/scripts/install-browsers.sh chromium
+          PROJECT=${PROJECT:-chromium*}
+        else
+          tools/scripts/install-browsers.sh chromium webkit
+        fi
         if [ "$SUITE" = rest ]; then
           npm run test:browser -- --except "$SHARDED"
         elif [ -n "$SHARD" ] && [ "$SUITE" = packages/renderers/harness ]; then

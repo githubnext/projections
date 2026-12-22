@@ -2,6 +2,7 @@
 //! config options and symbol lists.
 
 use super::availability;
+use crate::options::nonempty;
 use crate::policy::Model;
 use anyhow::{Context, Result, bail, ensure};
 use projections_extractor_sdk::{key, parse_yaml_documents, read_source, text};
@@ -47,8 +48,9 @@ fn version(value: &str) -> Option<(u64, u64)> {
 }
 
 /// Kernel profiles of the nodes policies load on, and which hooks and actions
-/// each can't support.
+/// each can't support. `path` is checked as `inputs.kernelProfilesPath` is before it's read.
 pub fn kernels(model: &mut Model, root: &Path, path: &str) -> Result<()> {
+    nonempty(path, "inputs.kernelProfilesPath")?;
     let source = read_source(root, path).map_err(|error| {
         crate::failure::failing(
             "The kernel profiles can't be read: save them as UTF-8, at most 32 MiB, or leave out inputs.kernelProfilesPath",

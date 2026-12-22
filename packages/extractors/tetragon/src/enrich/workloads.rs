@@ -1,7 +1,7 @@
 //! The repository's Kubernetes workloads, and which policies' scopes cover them.
 
 use crate::failure::failing;
-use crate::options::invalid;
+use crate::options::{invalid, nonempty, workload_paths};
 use crate::policy::Model;
 use crate::scope::{Workloads, matches};
 use anyhow::{Result, anyhow};
@@ -47,6 +47,8 @@ pub fn workload_kinds() -> Vec<WorkloadKind> {
 }
 
 /// The repository's Kubernetes workloads of `kinds`, in the files `patterns` select, and which policies cover them.
+/// `namespace` and `patterns` are checked as `inputs.namespace` and `inputs.workloadPaths` are, in that order, before
+/// anything is read.
 pub fn workloads(
     model: &mut Model,
     root: &Path,
@@ -55,6 +57,10 @@ pub fn workloads(
     namespace: Option<&str>,
     kinds: &[WorkloadKind],
 ) -> Result<()> {
+    if let Some(namespace) = namespace {
+        nonempty(namespace, "inputs.namespace")?;
+    }
+    workload_paths(patterns)?;
     let include = globs(Some(patterns), "inputs.workloadPaths").map_err(|error| invalid("inputs.workloadPaths", &error))?;
     let mut matched: Vec<&String> = files.iter().filter(|file| include.iter().any(|glob| glob.is_match(file))).collect();
     matched.sort();

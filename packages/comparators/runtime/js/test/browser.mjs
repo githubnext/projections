@@ -27,7 +27,9 @@ await new Promise(resolve => {
 const origin = `http://127.0.0.1:${server.address().port}`
 
 try {
-  for (const browserType of [chromium, webkit]) {
+  // PROJECTIONS_BROWSERS (comma-separated, such as `chromium`, as CI's pull requests run) limits the browsers.
+  const chosen = (process.env.PROJECTIONS_BROWSERS ?? '').split(',').filter(Boolean)
+  for (const browserType of [chromium, webkit].filter(type => !chosen.length || chosen.includes(type.name()))) {
     const browser = await browserType.launch({headless: true})
     try {
       const page = await browser.newPage()

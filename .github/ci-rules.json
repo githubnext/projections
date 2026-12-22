@@ -2,9 +2,40 @@
   "$schema": "./ci-rules.schema.json",
   "description": "What the Projections workflow (.github/workflows/ci.yml) runs for a change. Each changed file gets one class (see `files`); a full run runs every job and suite; otherwise each job runs when its `when` holds against the changed paths and the workspaces and crates the change touches and reaches (tools/cli/src/lib/ci-facts.ts reads the graph). See CONTRIBUTING.md#what-ci-runs.",
   "full": {
-    "description": "Pushes to main, the nightly run, a manual run and the ci:full label run everything",
-    "events": ["push", "schedule", "workflow_dispatch"],
+    "description": "The nightly run, a manual run and the ci:full label run everything, on every platform; so does a pull request with a full file (CI itself, a toolchain, a root manifest)",
+    "events": ["schedule", "workflow_dispatch"],
     "labels": ["ci:full"]
+  },
+  "smoke": {
+    "description": "A push to main runs a Linux smoke set: the build, the checks and the Node and Rust suites, the advisory scan and the workflow lockfile, and the CLI's and the minimal example renderer's browser suites in Chromium. The merged pull request ran its plan; the nightly run runs everything",
+    "events": ["push"],
+    "full": {
+      "description": "A push that changes the root Cargo.toml, where the release version is: the release commit's own full run (docs/maintainers/releasing.md)",
+      "when": {"changes": ["Cargo.toml"]}
+    },
+    "jobs": {
+      "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"],
+      "advisories": true,
+      "actions-lock": true
+    },
+    "suites": ["packages/cli", "examples/renderers/minimal"]
+  },
+  "platforms": {
+    "description": "macOS, Windows and WebKit run in full runs (nightly included), with the ci:platforms label, and for platform-dependent code; a break on them alone is caught nightly (decision 0051)",
+    "labels": ["ci:platforms"],
+    "when": {"if": "platform-dependent"},
+    "jobs": {
+      "public-product": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, Node"],
+      "windows": true,
+      "windows-node": true,
+      "windows-integration": ["browser", "VS Code"]
+    },
+    "projects": ["webkit-desktop", "webkit-mobile"]
+  },
+  "draft": {
+    "description": "A draft pull request runs its cheap checks alone: format, lint, cargo check, a typecheck and the repository rules over what changed, documentation's checks and the workflow lockfile. Marking it ready for review runs its plan",
+    "jobs": ["docs", "quick", "actions-lock"],
+    "only": ["quick"]
   },
   "files": [
     {
@@ -13,7 +44,7 @@
       "class": "lockfile"
     },
     {
-      "description": "CI itself, a toolchain, a root manifest, or the repository's tooling: run everything",
+      "description": "CI itself (its workflows and actions, these rules, the planner, the scripts the jobs run and what they import), a toolchain or a root manifest: run everything",
       "paths": [
         ".github/workflows/**",
         ".github/actions/**",
@@ -26,10 +57,14 @@
         ".npmrc",
         ".cargo/**",
         ".config/nextest.toml",
-        "tools/cli/**",
-        "tools/scripts/**",
-        "tools/sdkgen/**",
-        ".sdks/**"
+        "tools/cli/src/ci.ts",
+        "tools/cli/src/lib/**",
+        "tools/cli/src/constants.ts",
+        "tools/cli/src/commands/work/ci.ts",
+        "tools/scripts/ci-*.mjs",
+        "tools/scripts/install-browsers.sh",
+        "tools/scripts/browser-diagnostics.mjs",
+        "tools/scripts/workspaces.mjs"
       ],
       "class": "full"
     },
@@ -51,31 +86,36 @@
         "rustfmt.toml",
         ".github/actionlint.yaml",
         ".github/dependabot.yml",
+        ".dollarlint.toml",
         ".github/projections/**",
         ".projections-bookmarks.json",
-        "action.yml",
         "dist-workspace.toml",
-        ".github/release-build-setup.yml"
+        ".github/release-build-setup.yml",
+        "**/action.yml"
+      ],
+      "class": "code"
+    },
+    {
+      "description": "The repository's tooling and data its checks read (the other tools scripts, the SDK generator and its definitions, the built-ins' records, comparators' snapshots and the embedding example): the workspaces and crates reading them, and the Linux checks, which run every script's tests and generator's check",
+      "paths": [
+        "tools/scripts/**",
+        "tools/sdkgen/**",
+        ".sdks/**",
+        ".built-ins/**",
+        "packages/comparators/*/snapshots/**",
+        "packages/comparators/*/fixtures/**",
+        "packages/comparators/*/*.comparator.test.yaml",
+        "examples/comparators/*/snapshots/**",
+        "examples/embedding/**"
       ],
       "class": "code"
     }
   ],
   "groups": {
-    "crates": {
-      "description": "Every Cargo crate",
-      "include": [
-        {
-          "kind": "crate"
-        }
-      ]
-    },
+    "crates": {"description": "Every Cargo crate", "include": [{"kind": "crate"}]},
     "dotnet": {
       "description": "Every .NET solution: the .NET extractor SDK",
-      "include": [
-        {
-          "kind": "dotnet"
-        }
-      ]
+      "include": [{"kind": "dotnet"}]
     },
     "engine": {
       "description": "The core Engine and the crate Verus proves",
@@ -83,11 +123,7 @@
     },
     "coverage": {
       "description": "The crates whose coverage gates (.cargo/coverage.json) run when a change reaches them",
-      "include": [
-        {
-          "facts": "coverage"
-        }
-      ]
+      "include": [{"facts": "coverage"}]
     },
     "browser-only": {
       "description": "Workspaces whose code runs only in a browser",
@@ -98,14 +134,8 @@
       "include": ["**"],
       "exclude": ["@browser-only"]
     },
-    "cli": {
-      "description": "The CLI",
-      "include": ["packages/cli"]
-    },
-    "sdk": {
-      "description": "The SDK, @githubnext/projections-sdk",
-      "include": ["packages/sdk"]
-    },
+    "cli": {"description": "The CLI", "include": ["packages/cli"]},
+    "sdk": {"description": "The SDK, @githubnext/projections-sdk", "include": ["packages/sdk"]},
     "inspector": {
       "description": "The Inspector, whose stage the renderer harness draws every renderer in",
       "include": ["packages/host/inspector"]
@@ -116,48 +146,68 @@
     },
     "harness-renderers": {
       "description": "The built-in renderers the renderer harness tests",
-      "include": [
-        {
-          "facts": "harnessRenderers"
-        }
-      ]
+      "include": [{"facts": "harnessRenderers"}]
     }
   },
   "conditions": {
     "rust": {
       "description": "Rust: a Rust source, manifest, lockfile or toolchain, or any file of a crate",
       "when": {
-        "any": [
-          {
-            "changes": ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml"]
-          },
-          {
-            "touches": "crates"
-          }
-        ]
+        "any": [{"changes": ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml"]}, {"touches": "crates"}]
       }
     },
     "os-specific": {
       "description": "Rust, the GitHub Action or the CLI's packaging scripts: what macOS checks beyond Linux",
       "when": {
-        "changes": ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml", "action.yml", "packages/cli/scripts/**"]
+        "changes": ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml", "**/action.yml", "packages/cli/scripts/**"]
+      }
+    },
+    "platform-dependent": {
+      "description": "Code whose behaviour depends on the operating system: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the SDK's processes, tools and paths, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
+      "when": {
+        "any": [
+          {
+            "changes": [
+              "packages/cli/src/supervision**",
+              "packages/cli/src/stdio/**",
+              "packages/cli/src/signals.rs",
+              "packages/cli/src/runtime/process**",
+              "packages/cli/src/runtime/executables.rs",
+              "packages/cli/src/runtime/portable**",
+              "packages/cli/src/runtime/lending**",
+              "packages/cli/src/toolchain_caches**",
+              "packages/extractors/sdk/src/process**",
+              "packages/extractors/sdk/src/tools**",
+              "packages/extractors/sdk/src/paths.rs",
+              "packages/cli/scripts/**",
+              "**/action.yml",
+              "packages/integrations/github-action/**",
+              "packages/integrations/vscode/**",
+              "**/windows.rs",
+              "**/windows/**",
+              "**/*_windows.*",
+              "packages/cli/tests/environment.rs",
+              "packages/cli/tests/execution.rs",
+              "packages/cli/tests/generated.rs",
+              "**/*_linux*.go",
+              "**/*_darwin*.go",
+              "**/*_bsd*.go",
+              "**/*_unix*.go"
+            ]
+          },
+          {
+            "contains": [
+              "\\bcfg(?:_attr)?!?\\([^)]*?(?<![\\w\"-])(?:windows|unix)(?![\\w\"-])|\\btarget_(?:os|family)\\b\\s*=",
+              "\\b(?:process\\.platform|path\\.win32|os\\.EOL|runtime\\.GOOS|sys\\.platform|RuntimeInformation\\.IsOSPlatform|OperatingSystem\\.Is(?:Windows|Linux|MacOS))\\b|\\b(?:os\\.platform|platform\\.system)\\(\\)|^[ +-]?//go:build\\b"
+            ]
+          },
+          "osGuarded"
+        ]
       }
     },
     "platform": {
       "description": "Code that runs outside a browser: Rust, the GitHub Action, or a workspace or crate with code outside a browser",
-      "when": {
-        "any": [
-          {
-            "if": "rust"
-          },
-          {
-            "changes": ["action.yml"]
-          },
-          {
-            "touches": "not-browser-only"
-          }
-        ]
-      }
+      "when": {"any": [{"if": "rust"}, {"changes": ["**/action.yml"]}, {"touches": "not-browser-only"}]}
     }
   },
   "jobs": {
@@ -165,103 +215,67 @@
       "description": "Documentation alone: format, lint, file standards, boundaries, casing, READMEs and links, with no build",
       "when": "docsOnly"
     },
+    "quick": {
+      "description": "A draft's cheap checks, with no build: `tools check --fast` over what changed (format, lint, cargo check, the typecheck of changed workspaces whose dependencies need no build, the repository rules) and the changelog check",
+      "when": {"not": "docsOnly"}
+    },
     "public-product": {
       "description": "The full check: static checks, types and lint, the Node and Rust suites, generated documentation and the self-projection. Each runner's parts run as parallel jobs (three on Linux, three on macOS, where the Rust suites, CPU-bound on its three cores, run in two nextest slices), so none is the run's long pole.",
       "matrix": [
         {
           "name": "ubuntu-latest, checks",
           "description": "Every change but documentation alone: the static checks, types, lint, the Storybook build, the self-projection and structural verification",
-          "when": {
-            "not": "docsOnly"
-          },
-          "with": {
-            "os": "ubuntu-latest",
-            "part": "checks"
-          }
+          "when": {"not": "docsOnly"},
+          "with": {"os": "ubuntu-latest", "part": "checks"}
         },
         {
           "name": "ubuntu-latest, Node",
           "description": "Every change but documentation alone: the Node suites, the installed CLI proofs, the GitHub Action end to end and the generated reference docs",
-          "when": {
-            "not": "docsOnly"
-          },
-          "with": {
-            "os": "ubuntu-latest",
-            "part": "node"
-          }
+          "when": {"not": "docsOnly"},
+          "with": {"os": "ubuntu-latest", "part": "node"}
         },
         {
           "name": "ubuntu-latest, Rust",
           "description": "Every change but documentation alone: the Rust suites, the native tool suites and the container proof",
-          "when": {
-            "not": "docsOnly"
-          },
-          "with": {
-            "os": "ubuntu-latest",
-            "part": "rust"
-          }
+          "when": {"not": "docsOnly"},
+          "with": {"os": "ubuntu-latest", "part": "rust"}
         },
         {
           "name": "macos-latest, Rust 1/2",
           "description": "Rust, the GitHub Action or the CLI's packaging scripts: the build and nextest's first slice of the Rust suites, then the doctests, rules coverage, rustfmt and Clippy",
-          "when": {
-            "if": "os-specific"
-          },
-          "with": {
-            "os": "macos-latest",
-            "part": "rust",
-            "partition": "slice:1/2"
-          }
+          "when": {"if": "os-specific"},
+          "with": {"os": "macos-latest", "part": "rust", "partition": "slice:1/2"}
         },
         {
           "name": "macos-latest, Rust 2/2",
           "description": "Rust, the GitHub Action or the CLI's packaging scripts: the build and nextest's second slice of the Rust suites",
-          "when": {
-            "if": "os-specific"
-          },
-          "with": {
-            "os": "macos-latest",
-            "part": "rust",
-            "partition": "slice:2/2"
-          }
+          "when": {"if": "os-specific"},
+          "with": {"os": "macos-latest", "part": "rust", "partition": "slice:2/2"}
         },
         {
           "name": "macos-latest, Node",
           "description": "Rust, the GitHub Action or the CLI's packaging scripts: the checks, the Node suites and the installed CLI",
-          "when": {
-            "if": "os-specific"
-          },
-          "with": {
-            "os": "macos-latest",
-            "part": "checks node"
-          }
+          "when": {"if": "os-specific"},
+          "with": {"os": "macos-latest", "part": "checks node"}
         }
       ]
     },
     "dotnet": {
       "description": "The .NET solutions' build with warnings as errors, dotnet format and tests, on the .NET SDK their global.json pins: a .NET solution",
-      "when": {
-        "touches": "dotnet"
-      }
+      "when": {"touches": "dotnet"}
     },
     "verus": {
       "description": "Verus proofs of the Engine's verified crate: the Engine's crates",
-      "when": {
-        "touches": "engine"
-      }
+      "when": {"touches": "engine"}
     },
     "windows": {
       "description": "The Rust suites on Windows, in 2 shards: each one nextest slice, the doctests with the first",
-      "when": {
-        "if": "rust"
-      },
+      "when": {"if": "rust"},
       "shards": 2
     },
     "windows-node": {
       "description": "The Node suites and file-system checks on Windows",
-      "when": {
-        "if": "platform"
-      }
+      "when": {"if": "platform"}
     },
     "windows-integration": {
       "description": "The CLI's browser suite, a renderer smoke test, the VS Code extension and the GitHub Action on Windows, as two parallel jobs",
@@ -269,40 +283,20 @@
         {
           "name": "browser",
           "description": "The CLI's browser suite, a renderer smoke test and the GitHub Action",
-          "when": {
-            "if": "platform"
-          },
-          "with": {
-            "part": "browser"
-          }
+          "when": {"if": "platform"},
+          "with": {"part": "browser"}
         },
         {
           "name": "VS Code",
           "description": "The VS Code extension's smoke test",
-          "when": {
-            "if": "platform"
-          },
-          "with": {
-            "part": "vscode"
-          }
+          "when": {"if": "platform"},
+          "with": {"part": "vscode"}
         }
       ]
     },
     "package": {
       "description": "@githubnext/projections-sdk as published, with a scaffolded renderer the CLI checks in the Inspector: the SDK, Rust, or the CLI and what it serves",
-      "when": {
-        "any": [
-          {
-            "if": "rust"
-          },
-          {
-            "reaches": "sdk"
-          },
-          {
-            "reaches": "cli"
-          }
-        ]
-      }
+      "when": {"any": [{"if": "rust"}, {"reaches": "sdk"}, {"reaches": "cli"}]}
     },
     "release-config": {
       "description": "The release workflow matches dist-workspace.toml, dist plans the release, and an untagged release's notes fit a GitHub release: the release configuration and notes dist reads",
@@ -312,38 +306,22 @@
           ".github/release-build-setup.yml",
           "**/Cargo.toml",
           "CHANGELOG.md",
-          "tools/scripts/release-notes.mjs"
+          "tools/scripts/release-notes.mjs",
+          "tools/scripts/dist.mjs"
         ]
       }
     },
     "coverage": {
       "description": "The coverage gates (.cargo/coverage.json): the Engine's, the default and rules comparators' and the CLI's structural verification",
-      "when": {
-        "any": [
-          {
-            "reaches": "coverage"
-          },
-          {
-            "changes": {
-              "facts": "coverage"
-            }
-          }
-        ]
-      }
+      "when": {"any": [{"reaches": "coverage"}, {"changes": {"facts": "coverage"}}]}
     },
     "renderer-coverage": {
       "description": "Line, branch and function coverage of the renderer workspaces' Node tests (`tools test --coverage`), report only: a change to a renderer workspace",
-      "when": {
-        "touches": "renderers"
-      }
+      "when": {"touches": "renderers"}
     },
     "mutants-diff": {
       "description": "Mutation testing of the changed files the cargo-mutants configurations (.cargo/mutants*.toml) examine, on pull requests (it diffs against the base branch), in 6 shards",
-      "when": {
-        "changes": {
-          "facts": "mutants"
-        }
-      },
+      "when": {"changes": {"facts": "mutants"}},
       "shards": 6,
       "events": ["pull_request"]
     },
@@ -368,28 +346,24 @@
       }
     },
     "actions-lock": {
-      "description": "The workflow dependency lockfile verifies upstream: in full runs only",
-      "when": "never"
+      "description": "The workflow dependency lockfile verifies upstream: a change to a workflow or an action, and full runs",
+      "when": {"changes": [".github/workflows/**", ".github/actions/**", "**/action.yml"]}
     }
   },
   "browser": {
-    "description": "The browser suites: each workspace with a test:browser script. A suite runs when the change reaches it or a workspace its script builds, or when its own `when` holds. Those with shards run in their own jobs; every other affected suite runs in `browser (rest)`.",
+    "description": "The browser suites: each workspace with a test:browser script. A suite runs when the change reaches it or a workspace its script builds, or when its own `when` holds. Those with shards run in their own jobs; every other affected suite runs in `browser (rest)`. Without the platforms they run in Chromium alone, in each suite's chromiumShards.",
     "suites": {
-      "packages/host/core": {
-        "description": "The host's default UI",
-        "shards": 3
-      },
-      "tools/storybook": {
-        "description": "The Storybook",
-        "shards": 3
+      "packages/host/core": {"description": "The host's default UI", "shards": 3, "chromiumShards": 2},
+      "tools/storybook": {"description": "The Storybook", "shards": 3, "chromiumShards": 2},
+      "packages/cli": {
+        "description": "The CLI's view server, starter renderer, Inspector and embedding bridge, whose spec loads the embedding example",
+        "when": {"changes": ["examples/embedding/**"]}
       },
       "packages/renderers/harness": {
         "description": "Every built-in renderer in the Inspector's stage. It runs for what it tests (renderers, kit, SDK and protocol, schemas, Engine), the Inspector and host it draws in and the CLI's PNG snapshots, not the rest of the CLI. Shards follow measured time (about 64, 72, 40 and 70 test-minutes per project); the timed checks (performance) run alone. macOS runs WebKit, as Safari.",
         "when": {
           "any": [
-            {
-              "reaches": "inspector"
-            },
+            {"reaches": "inspector"},
             {
               "changes": [
                 "packages/cli/src/snapshot.rs",
@@ -407,30 +381,23 @@
           "webkit-mobile": 4,
           "performance": 1
         },
-        "macos": {
-          "webkit-desktop": 7
-        },
+        "macos": {"webkit-desktop": 7},
         "narrow": {
           "description": "A change to some built-in renderers alone leaves the other renderers' tests out (--grep-invert)",
           "group": "harness-renderers",
-          "projects": {
-            "performance": ["database", "graph"]
-          },
+          "projects": {"performance": ["database", "graph"]},
           "full": ["graph"]
         }
       },
       "packages/host/inspector": {
         "description": "The Inspector, against the CLI's backend, exploring and extracting from repositories",
-        "when": {
-          "reaches": "cli"
-        },
-        "shards": 2
+        "when": {"reaches": "cli"},
+        "shards": 2,
+        "chromiumShards": 1
       },
       "examples/renderers/minimal": {
         "description": "The minimal example renderer, against the CLI's backend in fixtures mode",
-        "when": {
-          "reaches": "cli"
-        }
+        "when": {"reaches": "cli"}
       }
     }
   }

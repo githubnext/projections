@@ -3,7 +3,7 @@
 
 use anyhow::Result;
 use projections_extractor_sdk::{Diagnostic, fail, strings, text};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// The built-in's inputs: which manifests to read and the namespace of objects that name none. The default reads every
 /// `.yaml` and `.yml` file ([`crate::DEFAULT_PATHS`]) without a namespace for objects that name none.
@@ -24,6 +24,26 @@ pub struct Options {
     pub helm: Option<Value>,
 }
 
+/// The input the namespace of objects that name none is.
+const NAMESPACE: &str = "inputs.namespace";
+
+/// `value`, the namespace of objects that name none, as `inputs.namespace` must be: a nonempty string without NULs, else
+/// the failure an invalid one reports.
+fn namespace(value: &Value) -> Result<&str> {
+    text(value, NAMESPACE).map_err(|error| {
+        invalid(
+            "inputs.namespace isn't a namespace: set it to the namespace of the objects that name none",
+            &error,
+        )
+    })
+}
+
+/// That `namespace` is what `inputs.namespace` must be, failing as an invalid input does. [`crate::extract`] checks it
+/// so too.
+pub(crate) fn check_namespace(given: &str) -> Result<()> {
+    namespace(&json!(given)).map(|_| ())
+}
+
 /// The built-in's inputs, read from the definition, failing as the built-in does on an invalid one.
 pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
@@ -33,12 +53,7 @@ pub fn options(definition: &Value) -> Result<Options> {
         given("namespace"),
         helm.and_then(|helm| helm.get("namespace")).filter(|value| !value.is_null()),
     ) {
-        (Some(value), _) => Some(text(value, "inputs.namespace").map_err(|error| {
-            invalid(
-                "inputs.namespace isn't a namespace: set it to the namespace of the objects that name none",
-                &error,
-            )
-        })?),
+        (Some(value), _) => Some(namespace(value)?),
         (None, Some(value)) => Some(
             text(value, "inputs.helm.namespace")
                 .map_err(|error| invalid("inputs.helm.namespace isn't a namespace: set it, or leave it out", &error))?,

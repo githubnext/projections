@@ -3,6 +3,7 @@ import type {FrameColumn, FrameLink, FrameTable, FrameTag, SchemaFrame} from './
 import {sideX} from './links.js'
 import {carriedRoute, morphedRoute} from './switch-routes.js'
 import {turnFit} from './interpolate-links.js'
+import {crampedPresence} from './constants.js'
 import type {SchemaBox, SchemaPoint} from './schema.js'
 
 /** How present something only one frame has is: what leaves fades out as the move starts, what arrives fades in as it settles. */
@@ -110,9 +111,10 @@ export function morphSchemaFrame(from: SchemaFrame, to: SchemaFrame, mix: number
     attach(link.points.at(-1)!, link.sides[1], link.principal, link.principalColumn, own),
   ]
   const carried = (link: FrameLink, start: SchemaPoint, end: SchemaPoint) => carriedRoute(link.points, start, end)
-  // A link only one scope draws is only as present as its turns have room where its cards are now (as the comparison's).
+  // A link only one scope draws is only as present as its turns have room where its cards are now (as the comparison's),
+  // and stays faint (`crampedPresence`) rather than gone where the move leaves them none from one frame to the next.
   const fitting = (link: FrameLink, points: readonly SchemaPoint[]) =>
-    link.shape === 'curved' && link.dependent !== link.principal ? turnFit(points, link.sides, noRuns) : 1
+    link.shape === 'curved' && link.dependent !== link.principal ? Math.max(crampedPresence, turnFit(points, link.sides, noRuns)) : 1
   // Each link and the one it was: by its key, else the same relationship drawn another way (between rows in one layout
   // and between the tables' headers in the other, as when its column folds).
   const keys = new Set(to.links.map(link => link.key))

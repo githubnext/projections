@@ -35,6 +35,11 @@ export const VISIBLE = 1e-6
 export const selfLoop = 20
 /** Room along a gap below which a link's S fades (fully gone at half of it): a table moving into a gap never bends a link backwards. */
 export const turnRoom = 32
+/**
+ * How present, of its fade with the scope, a link only one scope draws stays while a switch leaves its turns no room:
+ * faint, but never gone in a frame (the scope switch fades out what leaves rather than dropping it).
+ */
+export const crampedPresence = 0.3
 /** Least distance from a link's port to its row's top or bottom, when several links meet one row on one side. */
 export const rowPortInset = 6
 /**

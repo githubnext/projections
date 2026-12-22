@@ -12,13 +12,10 @@
   --pk-edge-label-border-share: 25%;
   /*
    * The share of the text color in a changed label's words (`partFill`): on a light pill tinted with their own hue, the
-   * hue alone is under 4.5:1, so it takes a quarter of the text color (5:1 or more).
+   * hue alone is under 4.5:1, so it takes a quarter of the text color (5:1 or more). The dark theme takes the same share,
+   * as a theme color is one mix in both modes, which lifts its words a little further clear of the subdued tint.
    */
   --pk-edge-label-word-share: 25%;
-}
-/* A dark pill's subdued tint leaves the hue well clear of 4.5:1 (5.6:1 or more), so its words keep their full hue. */
-[data-color-mode='dark'] .pk-edge-label {
-  --pk-edge-label-word-share: 0%;
 }
 .pk-edge-label-back {
   /*

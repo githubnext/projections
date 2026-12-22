@@ -37,11 +37,10 @@ a pair a kind of which no vocabulary names keeps an arrow each and no label.
 
 **A pill covers only its own arrow.** Every pill has a background: its arrow's
 own color mixed into the stage, with a 1 px border a little stronger, the words
-in their change hue. On a light pill a quarter of the text color goes into that
-hue (`--pk-edge-label-word-share`), so the words keep 4.5:1 on a ground tinted
-with their own color; a dark pill's tint is subdued enough for the full hue. A
-pill may lie on the arrow it names, never on another arrow or a card, so where
-it sits says which arrow it labels.
+in their change hue with a quarter of the text color in it
+(`--pk-edge-label-word-share`), so they keep 4.5:1 on a ground tinted with their
+own color. A pill may lie on the arrow it names, never on another arrow or a
+card, so where it sits says which arrow it labels.
 
 **Placement.** `placeEdgeLabels` first puts the pill on its route's longest
 straight run (`straightRuns`), sliding along it and then trying shorter runs,

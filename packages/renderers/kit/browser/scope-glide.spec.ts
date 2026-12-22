@@ -250,6 +250,22 @@ test('past the limit of blocks drawn leaving, those in view are drawn first', as
   expect(near, 'the block in view, after 400 out of it, is drawn leaving').toBe(true)
 })
 
+test('a page with more elements than a glide measures still glides each item, both ways', async ({page}) => {
+  // 4,500 elements holding no item below the rest: past the limit, each such block is measured without what it holds.
+  const drawn = (scoped: boolean) => ({scoped, reducedMotion: false, pending: {a: false, b: false}, crowded: true})
+  await page.evaluate(all => globalThis.scopeGlide.render(all), drawn(false))
+  await switchToChanges(page)
+  const leaving = await page.evaluate(changes => {
+    globalThis.scopeGlide.render(changes)
+    return (document.querySelector('[data-projections-glide-ghosts] [data-entity-id="leaves"]')?.getAnimations().length ?? 0) > 0
+  }, drawn(true))
+  expect(await playing(page, 'block'), 'glides to Changes').toBe(1)
+  expect(leaving, 'what only All drew fades out').toBe(true)
+  await page.evaluate(() => globalThis.scopeGlide.send({type: 'filter', query: '', changesOnly: false, ids: null, scope: null}))
+  await page.evaluate(all => globalThis.scopeGlide.render(all), drawn(false))
+  expect(await playing(page, 'block'), 'glides back to All').toBe(1)
+})
+
 test('a switch reversed mid-fade takes away the ghost of what comes back, and only that', async ({page}) => {
   await switchToChanges(page)
   const drawn = await page.evaluate(() => {

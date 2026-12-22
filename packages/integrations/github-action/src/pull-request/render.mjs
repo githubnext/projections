@@ -220,7 +220,7 @@ async function exportHtml(id, document) {
 }
 
 /**
- * Writes `document`'s page for the pull request's Artifacts tab (`writePrArtifact`); the CLI draws its stills itself.
+ * Writes `document`'s page for the pull request's Artifacts tab (`writePrArtifact`).
  * Without pr-artifact-art, a CLI from before `--no-pr-artifact-art` writes the page without it: its pages have no mark.
  */
 function exportPrArtifact(id, document) {

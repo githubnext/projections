@@ -201,20 +201,18 @@ test("selecting an item or a relationship in an exported page opens the view's d
 
 /**
  * The most a typical pull request artifact page may weigh: one comparison drawn by the graph renderer, the largest
- * built-in one, with its two stills. GitHub shows nothing until it has the whole page, so a page that grows past this
- * opens later for every reader; it was 2.8 MB when this was set, and 4.5 MB before its script, stills and fonts shrank.
+ * built-in one. GitHub shows nothing until it has the whole page, so a page that grows past this opens later for every
+ * reader; it was 2.8 MB when this was set with two still images, and 4.5 MB before its script, stills and fonts shrank.
  */
 const typicalPageBytes = 3_000_000
 
-test('a typical pull request artifact page stays within its size budget', () => {
-  const html = readFileSync(artifact, 'utf8')
-  // The budget counts the stills: without them, the page would pass for the wrong reason.
-  expect(html.match(/data:image\/png;base64,/gu)).toHaveLength(2)
+test('a typical pull request artifact page stays within its size budget, holding no picture of its own', () => {
+  expect(readFileSync(artifact, 'utf8')).not.toMatch(/data:image\/png;base64,/u)
   expect(statSync(artifact).size).toBeLessThanOrEqual(typicalPageBytes)
 })
 
-/** How long a pull request artifact page's loading indicators wait while it holds a still (INDICATOR_DELAY). */
-const indicatorDelayMs = 600
+/** What a pull request artifact page's loading indicator says while it loads (the CLI's `LOADING_LABEL`). */
+const loadingLabel = 'Loading projection…'
 
 /** GitHub's policy for an `embedded_html` artifact's preview frame, as measured from its response. */
 const previewPolicy =
@@ -240,55 +238,84 @@ test("a pull request artifact page starts its viewer when GitHub's preview inser
   await expect(frames.first().contentFrame().locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
 })
 
-test("a pull request artifact page's still shows only on the stage's box, where the drawing lands, with no loading screen before it", async ({
-  page: tab,
+test('a pull request artifact page shows its loading indicator from its first paint, with no script, until the renderer has drawn', async ({
+  browser,
 }) => {
-  // Each frame while the still shows: its box and the stage's, as the view lays out and the notices above it arrive.
-  await tab.addInitScript(delayMs => {
+  // Before any script runs, the indicator is there in the page's HTML, below the toolbar's band.
+  const scriptless = await browser.newContext({javaScriptEnabled: false})
+  const first = await scriptless.newPage()
+  await first.goto(pathToFileURL(artifact).href)
+  const indicator = first.getByRole('status').filter({hasText: loadingLabel})
+  await expect(indicator).toBeVisible()
+  await expect(first.locator('.projections-loading-spinner')).toBeVisible()
+  await expect(first.locator('.projections-loading-hourglass')).toBeHidden()
+  await expect(first.getByText('This is taking longer than usual.')).toBeHidden()
+  await scriptless.close()
+
+  // Each frame while the page starts: whether the indicator shows, where it is, and whether the renderer has drawn.
+  const context = await browser.newContext()
+  const tab = await context.newPage()
+  await tab.addInitScript(() => {
     const seen: string[] = []
-    Reflect.set(globalThis, 'stillFrames', seen)
-    const box = (element: Element | null) => {
-      const rect = element?.getBoundingClientRect()
-      return rect ? [rect.left, rect.top, rect.width, rect.height].map(Math.round).join(',') : 'none'
-    }
+    Reflect.set(globalThis, 'loadingFrames', seen)
     const sample = () => {
-      const layer = document.querySelector('.projections-placeholder')
-      if (layer && getComputedStyle(layer).visibility === 'visible') {
-        seen.push(`${box(layer)} ${box(document.querySelector('.ph-workspace'))}`)
-      }
-      // While a still is coming or held, the view's own loading indicators wait (INDICATOR_DELAY) rather than flash before
-      // it; one under the placed still, in the stage, isn't seen at all.
-      const placed = layer && getComputedStyle(layer).visibility === 'visible' ? layer.getBoundingClientRect() : undefined
-      const covered = (element: Element) => {
-        const rect = element.getBoundingClientRect()
-        return (
-          placed !== undefined &&
-          rect.left >= placed.left &&
-          rect.top >= placed.top &&
-          rect.right <= placed.right &&
-          rect.bottom <= placed.bottom
-        )
-      }
-      const shown = [...document.querySelectorAll('.ph-loading')].find(
-        element => getComputedStyle(element).visibility === 'visible' && !covered(element),
+      const layer = document.querySelector('.projections-loading')
+      // The label: the spinner's own box turns with it.
+      const label = layer?.querySelector('.projections-loading-label')?.getBoundingClientRect()
+      const shown = layer !== null && getComputedStyle(layer).visibility === 'visible' && getComputedStyle(layer).opacity === '1'
+      const drawn = document.querySelector('.ph')?.getAttribute('data-renderer-status') === 'ready'
+      seen.push(
+        `${shown ? 'shown' : 'none'} ${label && shown ? `${Math.round(label.left)},${Math.round(label.top)}` : '-'} ${drawn ? 'drawn' : 'loading'}`,
       )
-      if (layer && shown && performance.now() < delayMs) seen.push(`loading ${shown.textContent}`)
-      if (seen.length < 2000) requestAnimationFrame(sample)
+      if (seen.length < 5000) requestAnimationFrame(sample)
     }
     requestAnimationFrame(sample)
-  }, indicatorDelayMs)
+  })
   await tab.goto(pathToFileURL(artifact).href)
-  await expect(tab.locator('iframe.ph-frame').first()).toHaveAttribute('srcdoc', /.+/u, {timeout: 30_000})
-  await expect(tab.locator('.projections-placeholder')).toHaveCount(0, {timeout: 30_000})
+  await expect(tab.locator('iframe.ph-frame').first().contentFrame().locator('[data-entity-id^="package:"]').first()).toBeVisible({
+    timeout: 30_000,
+  })
+  // Gone once the renderer has drawn, taken out of the page.
+  await expect(tab.locator('.projections-loading')).toHaveCount(0)
   const frames = await tab.evaluate(() => {
-    const seen: unknown = Reflect.get(globalThis, 'stillFrames')
+    const seen: unknown = Reflect.get(globalThis, 'loadingFrames')
     return Array.isArray(seen) ? seen.filter((frame): frame is string => typeof frame === 'string') : []
   })
-  expect(frames.length).toBeGreaterThan(0)
-  for (const frame of frames) {
-    const [still, stage] = frame.split(' ')
-    expect(still, 'the still is on the stage').toBe(stage)
-  }
+  // It shows from the first frame the page paints until the renderer has drawn, and never moves.
+  expect(frames[0]).toMatch(/^shown /u)
+  const shown = frames.filter(frame => frame.startsWith('shown'))
+  expect(new Set(shown.map(frame => frame.split(' ')[1])).size).toBe(1)
+  expect(frames.findIndex(frame => frame.startsWith('none'))).toBeGreaterThanOrEqual(frames.findIndex(frame => frame.endsWith('drawn')))
+  // The view loading again (another comparison mode's frames) never brings it back.
+  await tab.getByRole('radiogroup', {name: 'Comparison mode'}).getByRole('radio', {name: 'Side by side'}).click()
+  await expect(tab.locator('iframe.ph-frame')).toHaveCount(2)
+  await expect(tab.locator('.projections-loading')).toHaveCount(0)
+  await context.close()
+})
+
+test('a pull request artifact page shows a still indicator under reduced motion', async ({browser}) => {
+  const context = await browser.newContext({javaScriptEnabled: false, reducedMotion: 'reduce'})
+  const tab = await context.newPage()
+  await tab.goto(pathToFileURL(artifact).href)
+  await expect(tab.getByRole('status').filter({hasText: loadingLabel})).toBeVisible()
+  await expect(tab.locator('.projections-loading-hourglass')).toBeVisible()
+  await expect(tab.locator('.projections-loading-spinner')).toBeHidden()
+  await context.close()
+})
+
+test("a pull request artifact page that can't start says why in place of its loading indicator", async ({page: tab}) => {
+  const broken = join(root, 'broken.artifact.html')
+  writeFileSync(
+    broken,
+    readFileSync(artifact, 'utf8').replace('"format":"projections.html-export"', '"format":"projections.not-an-export"'),
+  )
+  await tab.goto(pathToFileURL(broken).href)
+  const failure = tab.getByRole('alert')
+  await expect(failure).toContainText("This projection couldn't load.")
+  await expect(failure).toContainText('The exported page holds no projection it can read')
+  await expect(tab.getByText(loadingLabel)).toBeHidden()
+  // The reason is the indicator's, not loose text in the page.
+  await expect(tab.locator('#root')).toHaveText('')
 })
 
 test("a pull request artifact page presents the comparison from disk in GitHub's policy, its details docked beside the view", async ({
@@ -303,9 +330,9 @@ test("a pull request artifact page presents the comparison from disk in GitHub's
   await expect(frames.first()).toHaveAttribute('srcdoc', /.+/u)
   const renderer = frames.first().contentFrame()
   await expect(renderer.locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
-  // The still held over the stage while the view started has faded into the drawing, and the fallback is gone.
-  await expect(tab.locator('.projections-placeholder')).toHaveCount(0)
-  await expect(tab.locator('.projections-still')).toHaveCount(0)
+  // The loading indicator has gone with the renderer's first drawing, and the fallback with the page's start.
+  await expect(tab.locator('.projections-loading')).toHaveCount(0)
+  await expect(tab.locator('.projections-fallback')).toHaveCount(0)
   await tab.getByRole('radiogroup', {name: 'Scope'}).getByRole('radio', {name: /^All/u}).click()
   const panel = tab.locator('[data-detail-panel]')
   const surfaces = tab.locator('[data-detail-card], [data-detail-panel], aside[aria-label="Details"]')
@@ -349,16 +376,20 @@ test('which saved files were compared is never a band, on the exported page or a
   }
 })
 
-test('a pull request artifact page whose scripts never run shows its still and its change list, after a moment', async ({browser}) => {
+test('a pull request artifact page whose scripts never run says so and shows its change list, after a moment', async ({browser}) => {
   const context = await browser.newContext({javaScriptEnabled: false})
   const tab = await context.newPage()
   await tab.goto(pathToFileURL(artifact).href)
-  const fallback = tab.locator('.projections-still')
-  // Not at once: a page whose scripts run never shows it.
+  const fallback = tab.locator('.projections-fallback')
+  // Not at once: a page whose scripts run never shows it, and its loading indicator shows meanwhile.
   await expect(fallback).toBeHidden()
+  await expect(tab.getByRole('status').filter({hasText: loadingLabel})).toBeVisible()
   await expect(fallback).toBeVisible({timeout: 5000})
-  await expect(fallback.locator('img')).toHaveAttribute('width', /^\d+$/u)
+  await expect(fallback).toContainText('This projection needs JavaScript to draw.')
   await expect(fallback.locator('pre')).toContainText('change')
+  await expect(fallback.locator('img')).toHaveCount(0)
+  // The indicator gives way to it, so nothing spins for ever.
+  await expect(tab.getByText(loadingLabel)).toBeHidden()
   await context.close()
 })
 

@@ -2444,14 +2444,14 @@ fn html_pages_hold_custom_renderers_under_the_trust_rule() {
     assert!(marked(&custom, "changed"), "the renderer of the definition that applied");
 }
 
-/// `--pr-artifact` leaves a custom renderer out and draws the page's stills with the built-in renderer for the
-/// extraction's schema, as the page's own view draws it, from the document as saved: the stills are there for a
-/// projection with a custom renderer too, with --trust or without.
+/// `--pr-artifact` writes a page that draws in the reader's browser and holds no picture of its own: it opens on its
+/// loading indicator, for a projection with a custom renderer too, with --trust or without, and it runs no browser to
+/// make it.
 #[test]
-fn a_pr_artifact_of_a_custom_renderer_has_its_stills() {
-    let Some(browser) = prerequisites("pull request artifact of a custom renderer") else {
+fn a_pr_artifact_of_a_custom_renderer_opens_on_its_loading_indicator_without_a_browser() {
+    if prerequisites("pull request artifact of a custom renderer").is_none() {
         return;
-    };
+    }
     let (repo, _, _) = repository();
     let path = repo.path();
     fs::create_dir_all(path.join("ui")).unwrap();
@@ -2469,6 +2469,7 @@ fn a_pr_artifact_of_a_custom_renderer_has_its_stills() {
     git(path, &["add", "--all"]);
     git(path, &["commit", "--quiet", "-m", "a file"]);
     let output = tempfile::tempdir().unwrap();
+    let browser = output.path().join("no-browser");
     for (name, trust) in [("untrusted.html", &[][..]), ("trusted.html", &["--trust"][..])] {
         let page = output.path().join(name);
         let result = cli(
@@ -2482,13 +2483,10 @@ fn a_pr_artifact_of_a_custom_renderer_has_its_stills() {
         );
         succeeded(&result);
         let stderr = String::from_utf8_lossy(&result.stderr);
-        assert!(!stderr.contains("no still images"), "{stderr}");
+        assert!(!stderr.contains("warning"), "{stderr}");
         let html = fs::read_to_string(&page).unwrap();
-        assert_eq!(
-            html.matches("data:image/png;base64,").count(),
-            2,
-            "{name} has its light and dark stills"
-        );
+        assert_eq!(html.matches("data:image/png;base64,").count(), 0, "{name} holds no still");
+        assert!(html.contains("Loading projection…"), "{name} opens on its loading indicator");
     }
 }
 

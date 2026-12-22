@@ -1,7 +1,7 @@
 {
   "id": "kit-routing",
   "title": "Kit routing",
-  "description": "Every routed relationship in the built-in renderers' scenarios, as this revision draws them: in each view its turns, course length, crossings and the arrows joining its cards; its edge label, placed or left out; and an animated edge's least opacity. Rules fail a label left out or an edge that fades out mid-animation, unless listed as known.",
+  "description": "Every routed relationship in the built-in renderers' scenarios, as this revision draws them: in each view its turns, course length, crossings and the arrows joining its cards; its edge label, placed or left out; and an animated edge's least opacity. Rules fail a label left out or an edge that fades out mid-animation, unless known or passing a card on opposite sides.",
   "extractor": {
     "command": ["node", ".github/projections/kit-routing/extract.mjs"],
     "sources": [
@@ -10,7 +10,8 @@
       ".github/projections/kit-routing/extract.mjs",
       ".github/projections/kit-routing/geometry.mjs",
       ".github/projections/kit-routing/page.mjs",
-      ".github/projections/kit-routing/rows.mjs"
+      ".github/projections/kit-routing/rows.mjs",
+      "packages/renderers/kit/browser/invariants/scrub.ts"
     ]
   },
   "renderer": "api",

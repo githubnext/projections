@@ -73,11 +73,12 @@ rules:
     description: >-
       A relationship an animated comparison draws at both ends stays fully drawn throughout: its opacity never falls
       below 0.999 at any 1% step of the animation (the kit's scrub suite's own bar), unless the kit's known fades list
-      it (`knownFade`, its reason).
+      it (`knownFade`, its reason), or every drop is where the layouts held either side run it past a card both draw,
+      on opposite sides (`roundCard`, decision 0054): any route between would cross the card, so it fades instead.
     enforcement: required
     must:
       select: drawn-throughout
-      expression: has(item.data.knownFade) || item.data.leastOpacity >= 0.999
+      expression: has(item.data.knownFade) || has(item.data.roundCard) || item.data.leastOpacity >= 0.999
       message: >-
         prose.code(item.data.signature) + ' in ' + prose.code(item.data.scenario) + ' fades to opacity '
         + string(item.data.leastOpacity) + ' mid-animation though it is drawn at both ends (edges-continuous).'

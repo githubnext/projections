@@ -59,7 +59,32 @@ export function readDrawing(spacing) {
   const hidden = [...document.querySelectorAll('[data-edge-labels-hidden]')].flatMap(element =>
     (element.getAttribute('data-edge-labels-hidden') ?? '').split(' ').filter(Boolean),
   )
-  return {routes, placed, hidden}
+  // The cards drawn in full, in the same coordinates as the routes' points: what a route passes on one side or the other.
+  const cards = [...document.querySelectorAll('.graph-node:not(.graph-group), .hierarchy-row')].flatMap(node => {
+    const surface = node.querySelector('.node-surface') ?? node
+    const svg = typeof surface.getBBox === 'function' ? outermost(surface) : undefined
+    if (!svg || opacity(node) < 0.999) return []
+    const box = surface.getBBox()
+    const matrix = svg
+      .getScreenCTM()
+      ?.inverse()
+      .multiply(surface.getScreenCTM() ?? new DOMMatrix())
+    const corners = [new DOMPoint(box.x, box.y), new DOMPoint(box.x + box.width, box.y + box.height)].map(point =>
+      matrix ? point.matrixTransform(matrix) : point,
+    )
+    const [a, b] = corners
+    return [
+      {
+        id: node.getAttribute('data-entity-id') ?? '',
+        drawing: svgs.indexOf(svg),
+        left: Math.min(a.x, b.x),
+        top: Math.min(a.y, b.y),
+        right: Math.max(a.x, b.x),
+        bottom: Math.max(a.y, b.y),
+      },
+    ]
+  })
+  return {routes, placed, hidden, cards}
 }
 
 /** Each routed relationship's opacity, by key, as `readDrawing` reads it: what an animation frame is sampled for. */

@@ -18,6 +18,7 @@ import {
   workers,
 } from './constants.mjs'
 import {estimateText, presence, readDrawing, readOpacities} from './page.mjs'
+import {heldWithin} from '../../../packages/renderers/kit/browser/invariants/scrub.ts'
 
 /**
  * Each document a stage draws: its frame and the frames nested in it (the gallery's examples), with a name each and how
@@ -48,7 +49,7 @@ async function documents(stage) {
 
 /** What a stage draws now: its routes, placed and hidden labels, across its documents, keys prefixed by document. */
 async function drawn(stage) {
-  const result = {routes: [], placed: [], hidden: []}
+  const result = {routes: [], placed: [], hidden: [], cards: []}
   for (const {frame, name, shown} of await documents(stage)) {
     const prefix = name ? `${name}/` : ''
     const read = await frame.evaluate(readDrawing, sampleSpacing)
@@ -66,6 +67,7 @@ async function drawn(stage) {
       })),
     )
     result.placed.push(...read.placed.map(label => ({...label, key: prefix + label.key})))
+    result.cards.push(...read.cards.map(card => ({...card, id: scoped(card.id), drawing: `${name}#${card.drawing}`})))
     result.hidden.push(...read.hidden.map(key => prefix + key))
   }
   return result
@@ -115,13 +117,18 @@ async function drawScenario(page, inspector, openStage, key) {
     const stage = await open({progress: 0, comparisonMode: 'animated'})
     await stage.measure('settle')
     const steps = []
+    // Where the layouts hold still (either end, and each step): drawn in full, for the round-card exception (rows.mjs).
+    const holds = [0, ...(await stage.state()).steps, 1]
+    const held = []
     for (let step = 0; step <= animationSteps; step++) {
       const progress = step / animationSteps
       await stage.seek(progress)
       steps.push(await opacities(stage))
       if (progress === midway) scenario.midway = await drawn(stage)
+      if (holds.some(hold => Math.abs(hold - progress) < heldWithin)) held.push({progress, ...(await drawn(stage))})
     }
     scenario.steps = steps
+    scenario.held = held
   }
   return scenario
 }

@@ -1467,8 +1467,8 @@ test('a printed declaration that changed shows the lines it lost and gained, and
     ...declaration('Widget', 'class Widget'),
     data: {signature: 'class Widget', ...(fragments ? {written: fragments} : {})},
   })
-  const api = {protocolVersion: 0, schema: 'api/v0', entities: [], relationships: []}
-  const presentation = presentationFields({before: api, after: api}).of('entities', written(undefined), written(undefined))
+  const empty = {protocolVersion: 0, schema: 'api/v0', entities: [], relationships: []}
+  const presentation = presentationFields({before: empty, after: empty}).of('entities', written(undefined), written(undefined))
   assert.deepEqual([...presentation], ['written'])
   assert.deepEqual(dataChanges(written(undefined), written([{text: 'class Widget'}]), presentation), [])
   assert.deepEqual(

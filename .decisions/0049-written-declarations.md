@@ -76,8 +76,8 @@ putting presentation in `contract`.
   runs aren't contiguous, whose parameter list leaves out a parameter, or whose
   text doesn't equal `signature`.
 - `api/v0`'s data rules mark `written` as presentation (0052), so the Engine
-  ignores it when deciding whether a declaration changed, and
-  readers are released before any built-in writes it.
+  ignores it when deciding whether a declaration changed, and readers are
+  released before any built-in writes it.
 - `api-compatibility` and `printed` are unchanged.
 - Each SDK an API extractor uses has a builder that writes `signature` and
   `written` from one call ([0021](0021-built-ins-from-public-parts.md)).

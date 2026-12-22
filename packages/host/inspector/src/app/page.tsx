@@ -27,7 +27,7 @@ import {keyed, presenceLabel, type SubjectPresence} from '@githubnext/projection
 const pathStart = /(?:^|[\s("'\x60])(?:\/|~\/|\.{1,2}\/|[A-Za-z]:\\)/u
 
 /**
- * Where each shown side came from when the CLI downloaded it from the network, labelled as the pair labels it ("Base:
+ * Where each shown side came from when the CLI downloaded it from the network, labeled as the pair labels it ("Base:
  * CI run 4242 of owner/repo, downloaded just now"), for About this projection.
  */
 export function sidesFromNetwork(pair: Pick<ComparisonPair, 'outcome'>, labels: {before?: string; after?: string}): string[] {

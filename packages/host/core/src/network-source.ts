@@ -39,7 +39,7 @@ export function networkSource(document: unknown, now: Date = new Date()): string
   return `CI run ${typeof run === 'number' ? String(run) : '?'}${origin}, ${when}`
 }
 
-/** Each side's {@link networkSource}, labelled ("Base: CI run 4242 of owner/repo, downloaded just now"), for those that have one. */
+/** Each side's {@link networkSource}, labeled ("Base: CI run 4242 of owner/repo, downloaded just now"), for those that have one. */
 export function networkSources(sides: readonly {label: string; document: unknown}[], now: Date = new Date()): string[] {
   return sides.flatMap(({label, document}) => {
     const source = networkSource(document, now)

@@ -25,7 +25,7 @@ test('a side extracted here, or imported from a directory, came from no network'
   assert.equal(networkSource(undefined, now), undefined)
 })
 
-test('each side that came from the network is labelled', () => {
+test('each side that came from the network is labeled', () => {
   const sides = [
     {label: 'Base', document: fromCi({at: '2026-12-21T11:59:00Z', now: true})},
     {label: 'Head', document: {provenance: {execution: {source: 'local-in-place'}}}},

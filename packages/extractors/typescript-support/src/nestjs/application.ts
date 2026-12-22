@@ -1,10 +1,11 @@
+import {realpathSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import path from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import type {ResolvedPackage} from '../toolchain.js'
 import type {Format} from './loader.js'
-import {ExtractorFailure} from '../report.js'
-import {describe, slash, type Graph, type NestModule, type SerializedGraph} from './model.js'
+import {ExtractorFailure, type Diagnostic} from '../report.js'
+import {describe, slash, sourceFile, within, type Graph, type NestModule, type SerializedGraph} from './model.js'
 
 const LIMITATIONS = 'https://github.com/githubnext/projections/blob/main/docs/builtins/extractors/nestjs-di.md#limitations'
 
@@ -21,6 +22,8 @@ interface NestCore {
 
 export interface Application {
   root: string
+  /** The repository checkout the application's packages are installed in. */
+  checkout: string
   core: ResolvedPackage
   moduleFile: string
   moduleName: string
@@ -77,24 +80,80 @@ function typeImport(error: unknown): string {
     : ''
 }
 
+/** A stack frame's place, `at name (file:line:column)` or `at file:line:column`, its file a path or a `file:` URL. */
+const FRAME = /^\s*at (?:.*? \()?(.+?):(\d+):(\d+)\)?$/u
+/** The helper's own directory: its frames are Projections', never the repository's. */
+const HELPER = path.dirname(fileURLToPath(import.meta.url))
+
+type Place = Pick<Diagnostic, 'path' | 'line' | 'column'>
+
+/** The file a stack frame names, when it names one by an absolute path or a `file:` URL (not `node:` or an eval). */
+function frameFile(location: string): string | undefined {
+  if (!location.startsWith('file:')) {
+    return path.isAbsolute(location) ? location : undefined
+  }
+  // A URL that names another host's file names none here.
+  const url = URL.parse(location)
+  if (url?.protocol === 'file:' && !url.host) return fileURLToPath(url)
+  return undefined
+}
+
+/**
+ * Where in the repository `error` was thrown: the first frame of its stack in a file under one of `directories` (the
+ * revision and the checkout its packages are installed in), relative to it, skipping Node's own frames and the helper's.
+ * A TypeScript source is named without a line: Node ran it compiled, without a source map, so the stack's line is the
+ * compiled code's.
+ */
+function thrownAt(error: unknown, directories: readonly string[]): Place {
+  if (!(error instanceof Error) || typeof error.stack !== 'string') return {}
+  // The frames follow the message, which can hold text shaped like one.
+  const start = error.message ? error.stack.indexOf(error.message) : -1
+  const frames = start === -1 ? error.stack : error.stack.slice(start + error.message.length)
+  for (const frame of frames.split('\n')) {
+    const [, location = '', line, column] = FRAME.exec(frame) ?? []
+    const file = frameFile(location)
+    if (!file || within(HELPER, file)) continue
+    const directory = directories.find(candidate => within(candidate, file))
+    if (directory === undefined) continue
+    const relative = slash(path.relative(directory, file))
+    if (sourceFile.test(file)) return {path: relative}
+    return {path: relative, line: Number(line), column: Number(column)}
+  }
+  return {}
+}
+
+/** `directories` as given and as their real paths, which Node names the files it loads by. */
+function withRealPaths(directories: readonly string[]): string[] {
+  const real = (directory: string): string => {
+    try {
+      return realpathSync(directory)
+    } catch {
+      return directory
+    }
+  }
+  return [...new Set(directories.flatMap(directory => [directory, real(directory)]))]
+}
+
 /**
  * The failure `summary` names, where the application threw `error`: what the application said is the failure's first
  * error, which the run's log shows and shared diagnostics leave out, since it can quote what the application read from
- * its configuration. `explained` adds what else the log says, which the summary can't quote either.
+ * its configuration, located at `place`, where the repository threw it, when known. `explained` adds what else the log
+ * says, which the summary can't quote either.
  */
-function applicationFailure(summary: string, error: unknown, explained = ''): ExtractorFailure {
+function applicationFailure(summary: string, error: unknown, explained = '', place: Place = {}): ExtractorFailure {
   const said = describe(error)
-  return new ExtractorFailure(summary, {message: said}, `${summary}: ${said}${explained}`, {cause: error})
+  return new ExtractorFailure(summary, {message: said, ...place}, `${summary}: ${said}${explained}`, {cause: error})
 }
 
 /** Loads the root module, composes it in preview mode with the repository's `@nestjs/core`, and reads its container. */
 export async function composeApplication<T>(
-  {root, core, moduleFile, moduleName, entry, include, format, loaded}: Application,
+  {root, checkout, core, moduleFile, moduleName, entry, include, format, loaded}: Application,
   read: (container: Container) => T | Promise<T>,
 ): Promise<T> {
   const load = createRequire(path.join(core.directory, 'package.json'))
   const nest = load(core.directory) as NestCore
   const relative = slash(path.relative(root, moduleFile))
+  const repository = withRealPaths([root, checkout])
   let exported: unknown
   if (format.kind === 'module') {
     try {
@@ -103,6 +162,8 @@ export async function composeApplication<T>(
       throw applicationFailure(
         `Cannot load the root module ${relative} as a native ES module (${format.reason})${typeImport(error)}`,
         error,
+        '',
+        thrownAt(error, repository),
       )
     }
   } else {
@@ -116,7 +177,7 @@ export async function composeApplication<T>(
       const esModule = esModuleFailure(error)
         ? `. ${relative} runs as CommonJS, and Node loaded an ES module it requires as one: requiring an ES module package needs Node.js 20.19, 22.12 or newer, and one with top-level await can't be required at all; see ${LIMITATIONS}`
         : ''
-      throw applicationFailure(`Cannot load the root module ${relative}${unread}${esModule}`, error, problem)
+      throw applicationFailure(`Cannot load the root module ${relative}${unread}${esModule}`, error, problem, thrownAt(error, repository))
     }
   }
   const rootClass: unknown = typeof exported === 'object' && exported !== null ? Reflect.get(exported, moduleName) : undefined

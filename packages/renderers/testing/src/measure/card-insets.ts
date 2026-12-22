@@ -2,7 +2,7 @@
 import type {CardInsets} from '../types.js'
 import {cardInsetSteps, lineEdgeReach, uniformLineSlack} from '../constants.js'
 import {colorAlpha, describe, visible, visuallyHidden} from './paint.js'
-import {offSystem} from './off-system.js'
+import {offSystem, offSystemRoots} from './off-system.js'
 
 /** The kit's cards (`EntityCard`): flex columns, so each child keeps its own margins and the children stack in order. */
 const cardSelector = '.pk-entity-card'
@@ -174,18 +174,25 @@ function paintedExtents(element: Element): Extent[] {
  * subtree off the design system (`exempt`) counts as its whole box: what it draws inside isn't measured.
  */
 function paintedBoxes(card: Element, foot: Element | null, exempt: (node: Node) => boolean): Extent[] {
-  return [...card.querySelectorAll('*')].flatMap(element => {
+  const drawn = [...card.querySelectorAll('*')].filter(element => !exempt(element))
+  const painted = drawn.flatMap(element => {
     if (element.parentElement?.closest('svg') || !visible(element) || foot?.contains(element)) return []
-    if (exempt(element)) {
-      if (element.parentElement && exempt(element.parentElement)) return []
-      const {top, bottom, height} = element.getBoundingClientRect()
-      return height ? [{top, bottom}] : []
-    }
     if (visuallyHidden(element, getComputedStyle(element))) return []
     if (!element.matches(bandSelector)) return paintedExtents(element)
-    const {top, bottom, height} = element.getBoundingClientRect()
-    return height ? [{top, bottom}] : []
+    return wholeBox(element)
   })
+  return [
+    ...painted,
+    ...offSystemRoots(card)
+      .filter(element => visible(element))
+      .flatMap(wholeBox),
+  ]
+}
+
+/** An element's whole box, when it has any height. */
+function wholeBox(element: Element): Extent[] {
+  const {top, bottom, height} = element.getBoundingClientRect()
+  return height ? [{top, bottom}] : []
 }
 
 /** How much taller than its children a row of cards stretched a card, CSS px: free room no child or gap takes. */
@@ -226,8 +233,9 @@ function bodyEnd(card: HTMLElement, foot: HTMLElement | null, scale: number): nu
  */
 export function cardInsets(): CardInsets[] {
   const exempt = offSystem()
-  return [...document.querySelectorAll<HTMLElement>(cardSelector)].flatMap(card => {
-    if (exempt(card) || !visible(card) || !card.offsetHeight) return []
+  const cards = [...document.querySelectorAll<HTMLElement>(cardSelector)].filter(card => !exempt(card))
+  return cards.flatMap(card => {
+    if (!visible(card) || !card.offsetHeight) return []
     const box = card.getBoundingClientRect()
     const scale = box.height / card.offsetHeight
     const foot = card.querySelector<HTMLElement>(footSelector)

@@ -4604,11 +4604,6 @@
       "count": 1
     }
   },
-  "packages/renderers/testing/src/measure/card-insets.ts": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
   "packages/renderers/testing/src/measure/change-value-texts.ts": {
     "ternaries/no-returned-after-if": {
       "count": 2

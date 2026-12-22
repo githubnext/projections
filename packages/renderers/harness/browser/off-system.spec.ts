@@ -77,13 +77,13 @@ const holdingFixture = (mark: string) => `
 /** Adds `html` to every renderer frame (a frame inside the stage page), in a root marked with `marker` or not marked. */
 async function addFixture(page: Page, html: string, marker?: string): Promise<void> {
   await page.addInitScript(
-    ({html, marker}) => {
+    ({markup, mark}) => {
       if (globalThis.self === globalThis.top) return
       const root = document.createElement('div')
       root.className = 'osf-root'
       root.style.padding = '8px'
-      if (marker !== undefined) root.setAttribute('data-projections-off-system', marker)
-      root.innerHTML = html
+      if (mark !== undefined) root.setAttribute('data-projections-off-system', mark)
+      root.innerHTML = markup
       // Kept at the end of the body, whatever the renderer does to it.
       const keep = () => {
         // No body yet while the document starts loading.
@@ -93,7 +93,7 @@ async function addFixture(page: Page, html: string, marker?: string): Promise<vo
       new MutationObserver(keep).observe(document, {childList: true, subtree: true})
       document.addEventListener('DOMContentLoaded', keep)
     },
-    {html, marker},
+    {markup: html, mark: marker},
   )
 }
 

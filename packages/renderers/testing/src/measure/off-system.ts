@@ -21,12 +21,17 @@ export function offSystem(root: ParentNode = document): (node: Node) => boolean 
   }
 }
 
+/** The outermost marked subtrees in `root`: those no other marked subtree holds. */
+export function offSystemRoots(root: ParentNode = document): Element[] {
+  return [...root.querySelectorAll(marked)].filter(element => !element.parentElement?.closest(marked))
+}
+
 /**
  * The outermost marked subtrees the document draws (outside host chrome), each with the reason it gives, as the runner
  * lists them for a look check.
  */
 export function offSystemSubtrees(root: ParentNode = document): OffSystemSubtree[] {
-  return [...root.querySelectorAll(marked)]
-    .filter(element => !element.parentElement?.closest(marked) && !element.closest('[data-projections-host-overlay]') && visible(element))
+  return offSystemRoots(root)
+    .filter(element => !element.closest('[data-projections-host-overlay]') && visible(element))
     .map(element => ({element: describe(element), reason: element.getAttribute(offSystemAttribute)?.trim() ?? ''}))
 }

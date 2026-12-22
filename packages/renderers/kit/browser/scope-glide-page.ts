@@ -3,7 +3,8 @@
 // and a subtree that moves its own view (`ownViewChange`), its own move started as the scope changes, and a block only
 // All draws, which leaves as the page switches to Changes; and, only All draws them too, a block inside a wrapper that
 // draws no box, a block drawn at half size by its own transform, the second of a striped list's items (a fold between),
-// a block drawn half transparent, a block clipped by what it sits in, and a block in one whose attribute is All's.
+// a block drawn half transparent, a block clipped by what it sits in, a block in one whose attribute is All's, a drawing
+// whose name runs along an arc it defines, and a block at half size by its own transform holding a block of its own.
 import {createElement as h, useLayoutEffect, useRef} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
@@ -117,6 +118,21 @@ function View({scoped, reducedMotion, pending}: Drawn) {
         {className: 'moded', 'data-mode': scoped ? 'changes' : 'all'},
         scoped ? null : h('div', {'data-entity-id': 'moded'}, 'Moded'),
       ),
+      scoped
+        ? null
+        : h(
+            'svg',
+            {'data-entity-id': 'arced', width: 100, height: 40},
+            h('defs', null, h('path', {id: 'arc', d: 'M 0 30 A 50 50 0 0 1 100 30'})),
+            h('text', null, h('textPath', {href: '#arc'}, 'Arced')),
+          ),
+      scoped
+        ? null
+        : h(
+            'div',
+            {'data-entity-id': 'halved', style: {width: 200, transform: 'scale(0.5)', transformOrigin: '0 0'}},
+            h('div', {'data-entity-id': 'halved-part', style: {width: 200, height: 20}}),
+          ),
     ),
   )
 }

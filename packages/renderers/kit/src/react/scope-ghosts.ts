@@ -4,7 +4,7 @@
 // contents`, so the page's styles still reach it), among hidden stand-ins for its old siblings, clipped as it was, and
 // each of its own blocks placed where the old view had it, so it looks as it did.
 import {departureFrames, type GlideBox} from '../scope-glide.js'
-import {glideGhostLimit} from '../constants/glide-ghosts.js'
+import {glideGhostIdPrefix, glideGhostLimit} from '../constants/glide-ghosts.js'
 
 /** What a ghost needs of the old view (`GlideCapture`). */
 export interface GhostCapture {
@@ -132,10 +132,46 @@ function clipTo(ghost: HTMLElement | SVGElement, was: GlideBox, clip: GlideBox, 
   ghost.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px)`
 }
 
-/** Every element under `element`, it included, without what is not its own (`id`) or makes it focusable. */
-function strip(element: Element): void {
-  for (const each of [element, ...element.querySelectorAll('*')]) for (const name of uncopied) each.removeAttribute(name)
+let ghostIds = 0
+
+/** `value` with each reference to an ID `fresh` renames (`#id`, `url(#id)`) pointed at the new ID. */
+function renamed(value: string, fresh: ReadonlyMap<string, string>): string {
+  return value.replaceAll(/#([^\s"')]+)/gu, (whole, id: string) => {
+    const name = fresh.get(id)
+    return name === undefined ? whole : `#${name}`
+  })
 }
+
+/**
+ * Every element under `element`, it included, without what is not its own or makes it focusable. An ID that something
+ * in the copy refers to (an SVG `textPath`'s arc, a mask, a clip) is renamed, fresh, with each reference to it, so the
+ * copy draws as the block did; every other ID goes.
+ */
+function strip(element: Element): void {
+  const all = [element, ...element.querySelectorAll('*')]
+  const ids = new Set(all.flatMap(each => each.getAttribute('id') ?? []))
+  const fresh = new Map<string, string>()
+  for (const each of all) {
+    for (const {value} of each.attributes) {
+      for (const [, id] of value.matchAll(/#([^\s"')]+)/gu)) {
+        if (id && ids.has(id) && !fresh.has(id)) fresh.set(id, `${glideGhostIdPrefix}${(ghostIds += 1)}`)
+      }
+    }
+  }
+  for (const each of all) {
+    const id = each.getAttribute('id')
+    for (const name of uncopied) each.removeAttribute(name)
+    const name = id === null ? undefined : fresh.get(id)
+    if (name !== undefined) each.setAttribute('id', name)
+    if (!fresh.size) continue
+    for (const {name: attribute, value} of each.attributes) {
+      if (attribute !== 'id' && value.includes('#')) each.setAttribute(attribute, renamed(value, fresh))
+    }
+  }
+}
+
+/** A copy placed, the box it is drawn at on screen, and how much larger than its own px what it sits in is drawn. */
+type Placed = readonly [element: HTMLElement | SVGElement, box: GlideBox, unit: {x: number; y: number}]
 
 /** Where a ghost is drawn from: its layer's top left on screen, and how much larger than its layout the layer is drawn. */
 interface Ground {
@@ -158,22 +194,23 @@ function place(element: HTMLElement | SVGElement, box: GlideBox, {origin, scale}
 
 /**
  * Draws each copy placed (`placed`) that its own transform draws at another size than its box at that box: its box
- * was measured with the transform, which the copy keeps. Resized, then moved, all copies at once each time.
+ * was measured with the transform, which the copy keeps. Resized, then moved by its offset on screen in the px of what
+ * it sits in (`unit`, how much larger than them it is drawn), all copies at once each time.
  */
-function untransform(placed: readonly (readonly [HTMLElement | SVGElement, GlideBox])[], {scale}: Ground): void {
+function untransform(placed: readonly Placed[]): void {
   const skewed = placed.filter(([element]) => getComputedStyle(element).transform !== 'none')
   const drawn = skewed.map(([element]) => element.getBoundingClientRect())
   skewed.forEach(([element, box], index) => {
     const {width, height} = drawn[index] ?? box
-    if (width > 0) element.style.width = `${(box.width / scale.x) * (box.width / width)}px`
-    if (height > 0) element.style.height = `${(box.height / scale.y) * (box.height / height)}px`
+    if (width > 0) element.style.width = `${Number.parseFloat(element.style.width) * (box.width / width)}px`
+    if (height > 0) element.style.height = `${Number.parseFloat(element.style.height) * (box.height / height)}px`
   })
   const resized = skewed.map(([element]) => element.getBoundingClientRect())
-  skewed.forEach(([element, box], index) => {
+  skewed.forEach(([element, box, unit], index) => {
     const at = resized[index]
     if (!at) return
-    element.style.left = `${Number.parseFloat(element.style.left) + (box.x - at.x) / scale.x}px`
-    element.style.top = `${Number.parseFloat(element.style.top) + (box.y - at.y) / scale.y}px`
+    element.style.left = `${Number.parseFloat(element.style.left) + (box.x - at.x) / unit.x}px`
+    element.style.top = `${Number.parseFloat(element.style.top) + (box.y - at.y) / unit.y}px`
   })
 }
 
@@ -186,7 +223,7 @@ const placeable = (element: Node | undefined): element is HTMLElement | SVGEleme
 
 /**
  * Copies `element` into the copy of what it sat in (`frames`), in its place among its siblings, clipped as it was, and
- * places it, and its own blocks, where the old view had them. Returns what it placed, each with its box.
+ * places it where the old view had it. Returns the copy and its box.
  */
 function copyBlock(
   element: Element,
@@ -194,11 +231,11 @@ function copyBlock(
   frames: GhostFrames,
   captured: GhostCapture,
   ground: Ground,
-): [HTMLElement | SVGElement, GlideBox][] {
+): [HTMLElement | SVGElement, GlideBox] | undefined {
   const holder = frames.holder(element)
-  if (!holder) return []
+  if (!holder) return undefined
   const ghost = element.cloneNode(true)
-  if (!placeable(ghost)) return []
+  if (!placeable(ghost)) return undefined
   strip(ghost)
   ghost.setAttribute('aria-hidden', 'true')
   ghost.setAttribute('inert', '')
@@ -206,26 +243,49 @@ function copyBlock(
   place(ghost, was, ground)
   const clip = clipOf(element, captured)
   if (clip) clipTo(ghost, was, clip, ground.scale)
-  const placed: [HTMLElement | SVGElement, GlideBox][] = [[ghost, was]]
-  if (holdsText(element)) return placed
-  // Its own blocks where they were, inside its border, so a row of a grid or a table keeps its cells' places.
+  return [ghost, was]
+}
+
+/** `element`'s own transform, about its origin, in its own px: identity when it has none. */
+function ownTransform(element: Element): DOMMatrix {
+  const style = getComputedStyle(element)
+  if (style.transform === 'none' || style.transform === '') return new DOMMatrix()
+  const [x = 0, y = 0] = style.transformOrigin.split(' ').map(Number.parseFloat)
+  return new DOMMatrix().translate(x, y).multiply(new DOMMatrix(style.transform)).translate(-x, -y)
+}
+
+/**
+ * Places the copies of `element`'s own blocks in its ghost (`ghost`, already drawn where it was) where the old view had
+ * them, so a row of a grid or a table keeps its cells' places: each box, measured on screen through the ghost's own
+ * transform, read back into the ghost's own px inside its border. Returns them, each with its box and how much larger
+ * than their own px they are drawn.
+ */
+function placeChildren(ghost: HTMLElement | SVGElement, element: Element, captured: GhostCapture, ground: Ground): Placed[] {
   const style = getComputedStyle(ghost)
-  const inside = {
-    origin: {
-      x: was.x + Number.parseFloat(style.borderLeftWidth || '0') * ground.scale.x,
-      y: was.y + Number.parseFloat(style.borderTopWidth || '0') * ground.scale.y,
-    },
-    scale: ground.scale,
-  }
+  const inverse = ownTransform(ghost).inverse()
+  const [left, top] = [Number.parseFloat(ghost.style.left), Number.parseFloat(ghost.style.top)]
+  const [borderLeft, borderTop] = [Number.parseFloat(style.borderLeftWidth || '0'), Number.parseFloat(style.borderTopWidth || '0')]
+  const local = (x: number, y: number) =>
+    inverse.transformPoint(new DOMPoint((x - ground.origin.x) / ground.scale.x - left, (y - ground.origin.y) / ground.scale.y - top))
+  const drawn = ownTransform(ghost)
+  const unit = {x: ground.scale.x * Math.hypot(drawn.a, drawn.b), y: ground.scale.y * Math.hypot(drawn.c, drawn.d)}
   const copies = [...ghost.children]
-  for (const [index, original] of [...element.children].entries()) {
+  return [...element.children].flatMap((original, index): Placed[] => {
     const box = captured.boxes.get(original)
     const child = copies[index]
-    if (!box || !placeable(child)) continue
-    place(child, box, inside)
-    placed.push([child, box])
-  }
-  return placed
+    if (!box || !placeable(child)) return []
+    const [start, end] = [local(box.x, box.y), local(box.x + box.width, box.y + box.height)]
+    Object.assign(child.style, {
+      position: 'absolute',
+      left: `${Math.min(start.x, end.x) - borderLeft}px`,
+      top: `${Math.min(start.y, end.y) - borderTop}px`,
+      width: `${Math.abs(end.x - start.x)}px`,
+      height: `${Math.abs(end.y - start.y)}px`,
+      margin: '0',
+      boxSizing: 'border-box',
+    })
+    return [[child, box, unit]]
+  })
 }
 
 /**
@@ -246,20 +306,24 @@ export function drawGhosts(
   if (!departed.length) return []
   const {x, y} = layer.getBoundingClientRect()
   const ground = {origin: {x, y}, scale}
-  const placed: [HTMLElement | SVGElement, GlideBox][] = []
+  const placed: Placed[] = []
   const holders = new GhostFrames(captured, root, layer)
+  const copies: (readonly [HTMLElement | SVGElement, Element])[] = []
   const ghosts = departed.flatMap(element => {
     const was = captured.boxes.get(element)
     if (!was) return []
-    const drawn = copyBlock(element, was, holders, captured, ground)
-    const ghost = drawn[0]?.[0]
+    const ghost = copyBlock(element, was, holders, captured, ground)?.[0]
     if (!ghost) return []
-    placed.push(...drawn)
+    placed.push([ghost, was, scale])
+    copies.push([ghost, element])
     const id = element.getAttribute('data-entity-id')
     const presence = captured.opacities.get(element) ?? 1
     const frames = departureFrames(was, id === null ? undefined : folds.get(id), duration)
     return [{element: ghost, frames: frames.map(each => ({...each, opacity: each.opacity * presence}))}]
   })
-  untransform(placed, ground)
+  untransform(placed)
+  // Then each ghost's own blocks, read through its transform as now drawn, and then theirs.
+  const children = copies.flatMap(([ghost, element]) => (holdsText(element) ? [] : placeChildren(ghost, element, captured, ground)))
+  untransform(children)
   return ghosts
 }

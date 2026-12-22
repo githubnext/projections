@@ -27,6 +27,10 @@ test('a row only the old layout has fades out where it was as its card shrinks, 
   const leaving = tenth.columns.find(item => item.change.id === 'index')
   assert.ok(leaving.opacity > 0.5 && leaving.opacity < 1, `opacity ${leaving.opacity}`)
   assert.ok(tenth.box.height > 360 + 32 * leaving.opacity - 1, `card ${tenth.box.height}`)
+  // A move that starts from this one mid-way (another fold changing) starts at the card's height as drawn.
+  const midway = morphSchemaFrame(from, to, 0.3)
+  const again = morphSchemaFrame(midway, to, 0).tables[0].box.height
+  assert.ok(Math.abs(again - midway.tables[0].box.height) < 1e-9, `restarts at ${again}, not ${midway.tables[0].box.height}`)
   // The card closes in step: never taller than it was, on its way to its new height as the row goes.
   let last = 400
   for (let step = 1; step <= 20; step++) {

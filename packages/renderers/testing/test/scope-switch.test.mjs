@@ -220,6 +220,9 @@ test('an item drawn another way the next frame, a link between other rows of its
   // Its element still drawn where it was, no longer naming it (a key marker the new scope keeps), it is still drawn.
   const unnamed = [frames[0], {ms: 16, items: {}, unnamed: ['rel→table']}]
   assert.deepEqual(vanishedItems(unnamed, viewport), [])
+  // Drawn another way, then gone at once in turn, it vanishes.
+  const thenGone = [...frames, {ms: 32, items: {}}]
+  assert.deepEqual(vanishedItems(thenGone, viewport), [{item: 'rel→table', ms: 16}])
   // Another item's new drawing doesn't keep it.
   const other = [frames[0], {ms: 16, items: {'fk→column': [10, 120, 200, 30]}, drawings: {'fk→column': 'fk'}}]
   assert.deepEqual(vanishedItems(other, viewport), [{item: 'rel→table', ms: 0}])

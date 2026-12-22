@@ -43,12 +43,15 @@ function morphColumns(from: readonly FrameColumn[], to: readonly FrameColumn[], 
 }
 
 /**
- * A card's box while it moves (`box`), kept tall enough for the rows only its old layout has (`from`, not in `to`) as
- * they fade out: its edge, which clips what it holds, follows them in as they go, rather than cutting a row still drawn.
+ * A card's box while it moves (`box`, from `was`), kept tall enough for the rows only its old layout has (`from`, not
+ * in `to`) as they fade out: its edge, which clips what it holds, follows them in as they go, rather than cutting a row
+ * still drawn.
  */
-function closing(box: SchemaBox, from: readonly FrameColumn[], to: readonly FrameColumn[], mix: number): SchemaBox {
+function closing(box: SchemaBox, was: SchemaBox, from: readonly FrameColumn[], to: readonly FrameColumn[], mix: number): SchemaBox {
   const kept = new Set(to.map(row => row.change.id))
-  const foot = Math.max(0, ...from.filter(row => !kept.has(row.change.id)).map(row => row.top + row.height))
+  const leavingRows = from.filter(row => !kept.has(row.change.id) && row.opacity > 0)
+  // No taller than the card was drawn as the move starts: a move that starts mid-move holds what was still drawn.
+  const foot = Math.min(was.height, Math.max(0, ...leavingRows.map(row => row.top + row.height)))
   return foot > box.height ? {...box, height: box.height + (foot - box.height) * leaving(mix)} : box
 }
 
@@ -78,7 +81,7 @@ export function morphSchemaFrame(from: SchemaFrame, to: SchemaFrame, mix: number
     ...to.tables.map(table => {
       const old = before.get(table.change.id)
       if (!old) return {...table, opacity: table.opacity * arriving(mix)}
-      const box = closing(lerpBox(old.box, table.box, mix), old.columns, table.columns, mix)
+      const box = closing(lerpBox(old.box, table.box, mix), old.box, old.columns, table.columns, mix)
       return {
         ...table,
         box,

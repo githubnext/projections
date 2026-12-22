@@ -176,6 +176,25 @@ test('what leaves is drawn as it was: through a wrapper, at its scale, in its pl
   expect(ghosts.moded, 'styled by what it sat in as that was then').toBe('rgb(0, 0, 200)')
 })
 
+test('what leaves keeps what it refers to inside it, and a block inside a scaled one keeps its size', async ({page}) => {
+  const part = () => page.evaluate(() => document.querySelector('[data-entity-id="halved-part"]')?.getBoundingClientRect().width)
+  const was = await part()
+  await switchToChanges(page)
+  const ghost = await page.evaluate(() => {
+    globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}})
+    const layer = document.querySelector('[data-projections-glide-ghosts]')
+    const arc = layer?.querySelector('[data-entity-id="arced"] textPath')?.getAttribute('href') ?? ''
+    return {
+      arc: arc.startsWith('#') && layer?.querySelector(`[id="${arc.slice(1)}"]`)?.tagName === 'path',
+      pageArc: document.querySelectorAll('[id="arc"]').length,
+      part: layer?.querySelector('[data-entity-id="halved-part"]')?.getBoundingClientRect().width,
+    }
+  })
+  expect(ghost.arc, 'its name still runs along its own arc').toBe(true)
+  expect(ghost.pageArc, 'the page has no second element of an ID').toBe(0)
+  expect(Math.abs((ghost.part ?? 0) - (was ?? Number.NaN)), 'drawn as wide as it was').toBeLessThan(1)
+})
+
 test('a block drawn leaving stays gone once its fade ends, until the glide takes it away', async ({page}) => {
   await switchToChanges(page)
   const ended = await page.evaluate(async () => {

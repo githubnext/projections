@@ -85,6 +85,11 @@ test("a long title is shortened to fit GitHub's length limit, keeping the rest o
   assert.match(name, /^word0 word1 .* word\d+ projection for docs - long$/u, 'cut between words')
   const unbroken = titledArtifactName('x'.repeat(300), 'long')
   assert.equal(unbroken, `${'x'.repeat(220)} projection`)
+  // A title's own closing "projection" stays whole too: only what comes before it is shortened.
+  const suffix = 's'.repeat(50)
+  const own = titledArtifactName(`${'x'.repeat(189)} Projection`, 'long', {suffix})
+  assert.equal(own, `${'x'.repeat(169)} Projection ${suffix}`)
+  assert.equal(own.length, 231)
 })
 
 test('projections whose titles give the same name each add their IDs, and a name still shared is skipped', () => {
@@ -107,7 +112,7 @@ test('projections whose titles give the same name each add their IDs, and a name
   const clashed = artifactPlan(clash, [], {prefix: 'projections', creator: bot})
   assert.deepEqual(
     clashed.publish.map(item => item.name),
-    ['A projection - projection', 'A projection - c'],
+    ['A projection - projection - a', 'A projection - c'],
   )
   assert.equal(clashed.skipped.length, 1)
   // Only an ID that can't end a name, with no other name to take, is skipped.
@@ -172,6 +177,23 @@ test('a name two projections could have is removed only when neither still chang
     [[], [{name: 'Old projection', number: 2}]],
   )
   assert.deepEqual(plan.prune, [])
+})
+
+test('a page is never published over an artifact another projection could keep, and nothing is claimed for a title no side had', () => {
+  const index = comparison([
+    // Renamed from Shared, but not drawn this time: its Shared projection artifact stays its own.
+    {id: 'renamed', title: 'Renamed', baseTitle: 'Shared', status: 'redefined', notable: true},
+    {id: 'shared', title: 'Shared', status: 'changed', notable: true, prArtifact: page('shared')},
+    // Its base's title is its title: no name from its ID is its own.
+    {id: 'sdk', title: 'Public API', status: 'unchanged', notable: false},
+  ])
+  const existing = [artifact('Shared projection', 1), artifact('sdk projection', 2), artifact('Public API projection', 3)]
+  const plan = artifactPlan(index, existing, {prefix: 'projections', creator: bot})
+  assert.deepEqual(
+    plan.publish.map(({name, replaces}) => ({name, replaces})),
+    [{name: 'Shared projection - shared', replaces: []}],
+  )
+  assert.deepEqual(plan.prune, [{id: 'sdk', name: 'Public API projection', number: 3}])
 })
 
 test("each configuration's suffix keeps its artifacts apart from another's", () => {

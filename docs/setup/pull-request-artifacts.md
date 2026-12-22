@@ -34,8 +34,10 @@ so any other character in a title becomes a space. A title that already ends
 with "projection" isn't given a second one. A projection without a title is
 named after its ID (`api-routes projection`). When two projections' titles give
 the same name, each adds its ID:
-`Code breakdown projection - self-code-breakdown`. A name over GitHub's
-231-character limit has its title shortened.
+`Code breakdown projection - self-code-breakdown`. So does a projection whose
+name another one had before the pull request renamed it, so it never replaces
+that one's artifact. A name over GitHub's 231-character limit has its title
+shortened.
 
 The artifact is the Projections viewer, in GitHub's look, light or dark with the
 reader's system, with the selected item's details docked beside the view. It's

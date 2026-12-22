@@ -43,10 +43,13 @@ function nameText(text) {
  */
 export function titledArtifactName(title, id, {suffix = '', disambiguate = false} = {}) {
   const label = nameText(typeof title === 'string' ? title : '') || nameText(id)
-  const noun = endsWithNoun.test(label) ? '' : ` ${artifactNoun}`
+  // The title's own closing noun is kept whole with the rest of the tail; only what comes before it is shortened.
+  const own = endsWithNoun.exec(label)
+  const noun = own?.[0] ?? ` ${artifactNoun}`
+  const body = label.slice(0, own?.index ?? label.length)
   const tail = [noun, suffix && ` ${suffix}`, disambiguate ? `${artifactIdSeparator}${id}` : ''].join('')
   const room = maxArtifactName - tail.length
-  const name = `${fitted(label, room)}${tail}`
+  const name = `${fitted(body, room)}${tail}`
   return artifactName.test(name) && name.length <= maxArtifactName ? name : undefined
 }
 
@@ -64,7 +67,8 @@ function fitted(label, room) {
  * base compared (`index.base.missing` unset).
  *
  * - Each projection with a page (`prArtifact`) is published under its title (titledArtifactName): `Code breakdown
- *   projection`. When two projections' titles give the same name, ignoring case, both add their IDs.
+ *   projection`. When another projection could have the same name, ignoring case (two share a title, or one was
+ *   renamed from it), it adds its ID; when even that name could be another's, it isn't published.
  * - An artifact is ours only when `creator` published it and its name is exactly one this command gives a projection
  *   the index lists: from its head's title or its base's (`baseTitle`), with its ID or without, or the name it had
  *   before, `<prefix>.<id>`. Every other artifact, a person's, another workflow's, another configuration's or one for a
@@ -82,25 +86,34 @@ function fitted(label, room) {
 export function artifactPlan(index, existing, {prefix, suffix = '', creator}) {
   const fold = name => name.toLowerCase()
   const named = (title, id, disambiguate) => titledArtifactName(title, id, {suffix, disambiguate})
-  // How many projections each name stands for, by their current titles: a name shared is disambiguated.
-  const shared = new Map()
+  // Each name this command could have given a listed projection, with the projections it stands for: from its title
+  // (its ID when it has none), from its base's when that differs, and the name it had before.
+  const claims = new Map()
+  const claimed = new Map()
+  const claim = (name, id) => {
+    if (!name) return
+    claims.set(name, new Set([...(claims.get(name) ?? []), id]))
+    claimed.set(fold(name), new Set([...(claimed.get(fold(name)) ?? []), id]))
+  }
   for (const projection of index.projections) {
-    const name = named(projection.title, projection.id, false)
-    if (name) shared.set(fold(name), (shared.get(fold(name)) ?? 0) + 1)
+    const titles = projection.baseTitle === undefined ? [projection.title] : [projection.title, projection.baseTitle]
+    for (const title of titles) {
+      claim(named(title, projection.id, false), projection.id)
+      claim(named(title, projection.id, true), projection.id)
+    }
+    claim(`${prefix}.${projection.id}`, projection.id)
   }
-  const nameOf = projection => {
-    const plain = named(projection.title, projection.id, false)
-    if (plain && shared.get(fold(plain)) === 1) return plain
-    return named(projection.title, projection.id, true)
-  }
+  // A name any other projection could have, ignoring case, is never published over: its artifact may be that one's.
+  const free = (name, id) => Boolean(name) && [...(claimed.get(fold(name)) ?? [])].every(other => other === id)
 
   const skipped = []
   const publish = []
   const taken = new Set()
   for (const projection of index.projections) {
     if (!projection.prArtifact) continue
-    const name = nameOf(projection)
-    if (!name || taken.has(fold(name)) || projection.prArtifact.path !== prArtifactPath(projection.id)) {
+    const plain = named(projection.title, projection.id, false)
+    const name = free(plain, projection.id) ? plain : named(projection.title, projection.id, true)
+    if (!free(name, projection.id) || taken.has(fold(name)) || projection.prArtifact.path !== prArtifactPath(projection.id)) {
       skipped.push(`${projection.id} can't be named as an artifact${name ? ` (${name})` : ''}; it isn't published`)
       continue
     }
@@ -109,18 +122,6 @@ export function artifactPlan(index, existing, {prefix, suffix = '', creator}) {
     publish.push({id: projection.id, name, path, sha256, replaces: []})
   }
 
-  // Each name this command could have given a listed projection, with the projections it stands for.
-  const claims = new Map()
-  const claim = (name, id) => {
-    if (name) claims.set(name, new Set([...(claims.get(name) ?? []), id]))
-  }
-  for (const projection of index.projections) {
-    for (const title of [projection.title, projection.baseTitle]) {
-      claim(named(title, projection.id, false), projection.id)
-      claim(named(title, projection.id, true), projection.id)
-    }
-    claim(`${prefix}.${projection.id}`, projection.id)
-  }
   const unchanged = new Set(index.projections.filter(projection => projection.status === 'unchanged').map(projection => projection.id))
   const published = new Map(publish.map(item => [item.id, item]))
   const prune = []

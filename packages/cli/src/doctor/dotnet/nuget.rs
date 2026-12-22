@@ -293,6 +293,12 @@ mod tests {
         for (label, extra, trace) in [
             ("first", vec![], false),
             ("second", vec![], false),
+            ("with HOME", vec![("HOME", "/tmp")], false),
+            (
+                "no workload update check",
+                vec![("DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE", "1")],
+                false,
+            ),
             (
                 "host trace",
                 vec![("COREHOST_TRACE", "1"), ("COREHOST_TRACE_VERBOSITY", "3")],

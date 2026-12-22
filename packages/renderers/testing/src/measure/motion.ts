@@ -133,8 +133,15 @@ export function motionFrames(): Promise<void> {
   return afterFrames(2)
 }
 
-/** Where every item (and every route, where the recording reads them) is drawn in a frame, to compare frames by. */
-const drawnPlaces = (frame: MotionFrame | undefined) => JSON.stringify([frame?.items, frame?.routes])
+/**
+ * Everything a frame records but when it was drawn (items, routes, labels and what fades), to compare frames by: a
+ * label that moves or fades while its cards stand still is still part of the move.
+ */
+const drawnPlaces = (frame: MotionFrame | undefined) => {
+  if (!frame) return ''
+  const {ms: _ms, ...drawn} = frame
+  return JSON.stringify(drawn)
+}
 
 /** Marks the view change the recording watches as landed now: `motionQuiet` counts its quiet from here at the earliest. */
 export function motionLanded(): void {
@@ -149,8 +156,8 @@ export interface MotionQuiet {
 }
 
 /**
- * How long the recorded view has drawn every item (and every route, where the recording reads them) where it drew them
- * last, ms: from the last frame that drew any of them elsewhere, or from when it landed (`motionLanded`) if that was
+ * How long the recorded view has drawn everything a frame records (items, routes, labels and what fades) as it drew
+ * it last, ms: from the last frame that drew any of them elsewhere, or from when it landed (`motionLanded`) if that was
  * later, to the latest frame recorded; and how many frames since then have drawn them so. Both count only frames drawn,
  * so a view whose frames have stalled isn't quiet however long it waits. Nothing quiet without a recording.
  */
@@ -178,7 +185,7 @@ export async function motionStill(): Promise<boolean> {
   if (!recording) return false
   await afterFrames(motionStillFrames)
   const last = recording.frames.slice(-motionStillFrames)
-  // Its routes too, where it records them: a route can still be moving into place round cards at rest.
+  // Its routes and labels too: a route or label can still be moving into place round cards at rest.
   const first = drawnPlaces(last[0])
   return last.length === motionStillFrames && last.every(frame => drawnPlaces(frame) === first)
 }

@@ -344,6 +344,28 @@ test('a view whose frames stall after it lands is not quiet, however long it wai
   }
 })
 
+test('a label that moves or fades while its cards stand still keeps a switch from being quiet', async () => {
+  const {motionLanded, motionQuiet} = await import('../dist/src/measure/motion.js')
+  mock.method(performance, 'now', () => 0)
+  try {
+    const frame = (ms, label = {}) => ({ms, items: {row: [10, 100, 200, 30]}, ...label})
+    const frames = [frame(0)]
+    globalThis.projectionsMotion = {frames, start: 0, stop: () => undefined, drawn: frame, changed: {checked: 0, index: 0}}
+    motionLanded()
+    for (let ms = 16; ms <= 400; ms += 16) frames.push(frame(ms))
+    assert.equal(motionQuiet().quietMs, 400)
+    frames.push(frame(416, {labels: {'a->b': [40, 60, 30, 12]}}))
+    assert.deepEqual(motionQuiet(), {quietMs: 0, stillFrames: 0}, 'a label shown resets the count')
+    frames.push(frame(432, {labels: {'a->b': [44, 60, 30, 12]}}))
+    assert.deepEqual(motionQuiet(), {quietMs: 0, stillFrames: 0}, 'a label that moves resets it')
+    frames.push(frame(448, {labels: {'a->b': [44, 60, 30, 12]}, fadingLabels: ['a->b']}))
+    assert.deepEqual(motionQuiet(), {quietMs: 0, stillFrames: 0}, 'a label that starts to fade resets it')
+  } finally {
+    globalThis.projectionsMotion = undefined
+    mock.restoreAll()
+  }
+})
+
 test('link-shape reads the routes drawn while a switch moves them, and fails a renderer whose routes are square at rest', async () => {
   const {runChecks} = await import('../dist/src/checks/runner.js')
   const extraction = ids => ({

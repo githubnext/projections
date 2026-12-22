@@ -5,6 +5,7 @@ import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
 import {comparisonModel, extractionModel, stepEmphasis} from '@githubnext/projections-renderer-kit'
+import {presentationFields} from '@githubnext/projections-schemas'
 import {compatibilityOf} from '../node_modules/.cache/test/compatibility.js'
 import {
   attributeChanges,
@@ -1461,13 +1462,19 @@ test('a printed declaration that changed shows the lines it lost and gained, and
   )
   assert.deepEqual(dataChanges(printed(undefined), printed('export declare class Widget {\n}', true)), [
     {path: 'contract.readonly', before: undefined, after: true},
-  ]) // A written form only says how the signature reads: never a change of its own, written on one side or tagged anew.
+  ]) // A written form only says how the signature reads: api/v0 marks it presentation, never a change of its own, written on one side or tagged anew.
   const written = fragments => ({
     ...declaration('Widget', 'class Widget'),
     data: {signature: 'class Widget', ...(fragments ? {written: fragments} : {})},
   })
-  assert.deepEqual(dataChanges(written(undefined), written([{text: 'class Widget'}])), [])
-  assert.deepEqual(dataChanges(written([{text: 'class Widget'}]), written([{text: 'class', kind: 'keyword'}, {text: ' Widget'}])), [])
+  const api = {protocolVersion: 0, schema: 'api/v0', entities: [], relationships: []}
+  const presentation = presentationFields({before: api, after: api}).of('entities', written(undefined), written(undefined))
+  assert.deepEqual([...presentation], ['written'])
+  assert.deepEqual(dataChanges(written(undefined), written([{text: 'class Widget'}]), presentation), [])
+  assert.deepEqual(
+    dataChanges(written([{text: 'class Widget'}]), written([{text: 'class', kind: 'keyword'}, {text: ' Widget'}]), presentation),
+    [],
+  )
 })
 
 test('a modified declaration shows what changed besides its signature', async () => {

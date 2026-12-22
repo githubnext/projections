@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {identifier, stripeAttribute, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {identifier, presentationFields, stripeAttribute, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
 import {
   changeMark,
@@ -284,6 +284,8 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
   const breakingOnly = Boolean(compatibility && controls.breakingOnly === true)
   // Each declaration's section (Routes, the other declarations, Security schemes), by its outermost container's kind.
   const sections = useMemo(() => ({before: declarationSections(model.before), after: declarationSections(model.after)}), [model])
+  // The `data` fields that only say how a declaration reads (its `written` form), never a change of their own.
+  const presentation = useMemo(() => presentationFields(model), [model])
   const sectionOf = useCallback((row: EntityChange<Entity>) => rowSection(row, sections, diff ? undefined : side), [sections, diff, side])
   const all = useMemo(() => {
     // Every row stays in order, section by section: under the Changes scope, which folds what it doesn't show, and past
@@ -412,7 +414,12 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
             <DiffSignature row={item} />
             <Attributes row={item} emphasized={emphasisOf(item) > 0} />
           </div>
-          <DataChanges row={item} emphasis={emphasisOf(item)} methods={pill} />
+          <DataChanges
+            row={item}
+            emphasis={emphasisOf(item)}
+            methods={pill}
+            presentation={presentation.of('entities', item.before, item.after)}
+          />
         </Declaration>
       )
     }

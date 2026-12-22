@@ -34,6 +34,8 @@ import {
   projectionPlan,
   failureText,
   maxFailureText,
+  maxNotices,
+  maxNoticeText,
 } from '../src/pull-request/lib.mjs'
 import {checkRenderers, rendererChoice, rendererStates, stageRenderers} from '../src/pull-request/renderers.mjs'
 import {rendererCopy} from '../src/artifact.mjs'
@@ -1554,6 +1556,17 @@ test(
     assert.equal(added.text, 'Added in this change: 7 items.')
     assert.deepEqual(added.notices, [lead])
 
+    // A lead the CLI allows (five configuration paths of up to 256 bytes, then its other clauses) stays whole, past the
+    // length of a note, in the index and the comment.
+    const paths = Array.from({length: 5}, (_, digit) => `\`${String(digit).repeat(233)}.yml\``).join(', ')
+    const long = `The extractor's configuration changed (${paths}); the extractor writes IDs differently: these 51 changes may come from them rather than from the code.`
+    assert.ok(long.length > 1000 && long.length <= maxNoticeText)
+    const whole = await render('whole', {comparison: {changes}, notices: [long]}, '51 changes in 2 steps: 35 removed, 16 modified.')
+    assert.equal(whole.status, 0, whole.stderr)
+    const kept = checkIndex(JSON.parse(readFileSync(path.join(whole.outputs.directory, comparisonIndex), 'utf8')))
+    assert.deepEqual(kept.projections[0].notices, [long])
+    assert.match(comparisonComment(kept), /> \*\*Note:\*\* The extractor's configuration changed .*rather than from the code\.\n/u)
+
     // A comparison without notices, as a CLI from before them saves it, adds none.
     const plain = await render('plain', {comparison: {changes}}, '51 changes in 2 steps: 35 removed, 16 modified.')
     assert.equal(plain.status, 0, plain.stderr)
@@ -1563,6 +1576,12 @@ test(
     rmSync(directory, {recursive: true, force: true})
   },
 )
+
+test("the comment keeps as many notices, each as long, as the comparison document's schema allows", () => {
+  const schema = JSON.parse(readFileSync(path.join(root, 'packages/schemas/schemas/comparison-document/v0.json'), 'utf8'))
+  assert.equal(maxNotices, schema.properties.notices.maxItems)
+  assert.equal(maxNoticeText, schema.properties.notices.items.maxLength)
+})
 
 test(
   'render records each changed projection as an animated PNG with apng, and changes nothing without it',

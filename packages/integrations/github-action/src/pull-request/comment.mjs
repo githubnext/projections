@@ -4,7 +4,7 @@ import {commentLimit, commitSha, htmlText, markdownCode, markdownText, projectio
 import {baseState, invalidBaseField} from './base-state.mjs'
 import {invalidPrArtifact} from './artifacts.mjs'
 import {picture} from './picture.mjs'
-import {animationName, htmlName, imageName, listsImages, maxChangeText, maxNoteText, maxNotes} from './lib.mjs'
+import {animationName, htmlName, imageName, listsImages, maxChangeText, maxNoteText, maxNotes, maxNotices, maxNoticeText} from './lib.mjs'
 
 /** Starts the sticky comment, so a later run finds and updates it. */
 export const comparisonMarker = '<!-- projections:pull-request-comparison -->'
@@ -112,13 +112,16 @@ const resultLines = {
 }
 
 /**
- * Notes as the comment quotes them, after a blank line: at most `maxNotes`, each escaped and at most `maxNoteText`
- * characters, after `label`. None for none.
+ * Notes as the comment quotes them, after a blank line: at most `count`, each escaped and at most `length` characters,
+ * after `label`. None for none.
  */
-function quoted(notes, label = '') {
-  const lines = (notes ?? []).slice(0, maxNotes).map(note => `> ${label}${markdownText(String(note).slice(0, maxNoteText))}`)
+function quoted(notes, {label = '', count = maxNotes, length = maxNoteText} = {}) {
+  const lines = (notes ?? []).slice(0, count).map(note => `> ${label}${markdownText(String(note).slice(0, length))}`)
   return lines.length ? ['', ...lines] : []
 }
+
+/** How the comment quotes a compared projection's notices: each whole, as the CLI's text says it (`Note: …`). */
+const noticeQuoting = {label: '**Note:** ', count: maxNotices, length: maxNoticeText}
 
 /** How the table of projections the comment doesn't show describes each. */
 const tableResult = {
@@ -189,7 +192,7 @@ export function comparisonComment(
       resultLines[projection.status]?.(projection) ?? '',
       // A compared projection's notices qualify every change it shows, such as a changed extractor configuration: they
       // lead, under its result and before its images, each as the CLI's text says it (`Note: …`).
-      ...quoted(projection.notices, '**Note:** '),
+      ...quoted(projection.notices, noticeQuoting),
       ...picture(projection, published ? images : undefined),
       ...(prArtifacts && Object.hasOwn(prArtifacts, projection.id)
         ? ['', `[Open in the Artifacts tab](${prArtifacts[projection.id]}) to explore it interactively.`]

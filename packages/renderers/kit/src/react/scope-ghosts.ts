@@ -4,6 +4,7 @@
 // contents`, so the page's styles still reach it), among hidden stand-ins for its old siblings, clipped as it was, and
 // each of its own blocks placed where the old view had it, so it looks as it did.
 import {departureFrames, type GlideBox} from '../scope-glide.js'
+import {clipOf, clipTo} from './ghost-clips.js'
 import {ghostLayerStyle, glideGhostIdPrefix, glideGhostLimit} from '../constants/glide-ghosts.js'
 
 /** What a ghost needs of the old view (`GlideCapture`). */
@@ -47,13 +48,16 @@ export function departedBlocks(captured: GhostCapture): Element[] {
 }
 
 /**
- * A layer to draw ghosts in under `root`, standing in for it: its tag and classes, so styles that read the root by
+ * A layer to draw ghosts in under `root`, standing in for it: its tag and classes as the old view drew it (`captured`),
+ * so styles that read the root by
  * them (`.page > .row`) still reach a ghost row in it, but none of its other attributes, which may name it to the host
  * or a check (`data-renderer`); drawing nothing itself, taking no room or pointer, hidden from assistive technology.
  */
-export function layerOf(root: Element): HTMLElement | SVGElement {
+export function layerOf(root: Element, captured: Pick<GhostCapture, 'attributes'>): HTMLElement | SVGElement {
   const layer = root.ownerDocument.createElementNS(root.namespaceURI, root.localName)
-  const classes = root.getAttribute('class')
+  // As the old view drew the root: the new scope may have changed its classes since.
+  const was = captured.attributes.get(root)?.find(([name]) => name === 'class')
+  const classes = was ? was[1] : root.getAttribute('class')
   if (classes) layer.setAttribute('class', classes)
   layer.setAttribute('aria-hidden', 'true')
   if (!(layer instanceof HTMLElement || layer instanceof SVGElement)) {
@@ -121,46 +125,6 @@ class GhostFrames {
       this.standIns.set(child, standIn)
     }
   }
-}
-
-/**
- * Where what `element` sat in clipped it (`captured.clips`), on screen: their old boxes, met, or none. Its ghost sits
- * in copies that draw no box, so it is clipped to this instead.
- */
-function clipOf(element: Element, captured: GhostCapture): GlideBox | undefined {
-  let clip: GlideBox | undefined
-  for (let each = captured.parents.get(element); each; each = captured.parents.get(each)) {
-    const box = captured.clips.has(each) ? captured.boxes.get(each) : undefined
-    if (!box) continue
-    const [x, y] = [Math.max(box.x, clip?.x ?? box.x), Math.max(box.y, clip?.y ?? box.y)]
-    const right = Math.min(box.x + box.width, clip ? clip.x + clip.width : Infinity)
-    const bottom = Math.min(box.y + box.height, clip ? clip.y + clip.height : Infinity)
-    clip = {x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y)}
-  }
-  return clip
-}
-
-/** Clips `ghost`, drawn at `was`, to `clip`, on screen, in its own units (`scale`). */
-function clipTo(ghost: HTMLElement | SVGElement, was: GlideBox, clip: GlideBox, scale: {x: number; y: number}): void {
-  const top = Math.max(0, clip.y - was.y) / scale.y
-  const right = Math.max(0, was.x + was.width - (clip.x + clip.width)) / scale.x
-  const bottom = Math.max(0, was.y + was.height - (clip.y + clip.height)) / scale.y
-  const left = Math.max(0, clip.x - was.x) / scale.x
-  const own = getComputedStyle(ghost)
-  if (own.clipPath === 'none') {
-    ghost.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px)`
-    return
-  }
-  // Clipped already (its own clip, mask or shape): clipped to what held it by a mask instead, so both apply.
-  if (own.maskImage !== 'none') return
-  const [width, height] = [was.width / scale.x - left - right, was.height / scale.y - top - bottom]
-  Object.assign(ghost.style, {
-    maskImage: 'linear-gradient(#000, #000)',
-    maskRepeat: 'no-repeat',
-    maskPosition: `${left}px ${top}px`,
-    maskSize: `${Math.max(0, width)}px ${Math.max(0, height)}px`,
-    maskOrigin: 'border-box',
-  })
 }
 
 let ghostIds = 0

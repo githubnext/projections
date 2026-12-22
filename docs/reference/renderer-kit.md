@@ -8274,7 +8274,7 @@ The page's blocks as the old view drew them: each element's box, its item, and w
 
 | Member | Signature | Description |
 |---|---|---|
-| `attributes` | `attributes: ReadonlyMap<Element, ReadonlyArray<readonly [string, string]>>` | Each block's attributes as the old view drew it: a ghost and what it sits in are drawn as they were. |
+| `attributes` | `attributes: ReadonlyMap<Element, ReadonlyArray<readonly [string, string]>>` | Each block's attributes, and the root's, as the old view drew it: a ghost and what it sits in are drawn as they were. |
 | `boxes` | `boxes: ReadonlyMap<Element, GlideBox>` | Each element's box. |
 | `children` | `children: ReadonlyMap<Element, ReadonlyArray<Element>>` | The blocks in each block (and the root), in order: a ghost is drawn among stand-ins for its old siblings. |
 | `clips` | `clips: ReadonlySet<Element>` | The blocks that clipped what they held (`overflow`): a ghost is clipped to their old boxes, as it was. |

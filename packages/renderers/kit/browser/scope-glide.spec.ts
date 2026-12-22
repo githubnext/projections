@@ -27,7 +27,7 @@ function glidePage() {
     })
     const chunks = (Array.isArray(output) ? output : [output]).flatMap(result => ('output' in result ? result.output : []))
     const script = chunks.flatMap(chunk => (chunk.type === 'chunk' ? [chunk.code] : [])).join('\n')
-    return `<!doctype html><html><head><style>.striped > li:nth-child(even of .item) { background: rgb(200, 0, 0) } .moded[data-mode="all"] > div { color: rgb(0, 0, 200) } .page > [data-entity-id="leaves"] { color: rgb(0, 120, 0) }</style></head><body style="margin:0"><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
+    return `<!doctype html><html><head><style>.striped > li:nth-child(even of .item) { background: rgb(200, 0, 0) } .moded[data-mode="all"] > div { color: rgb(0, 0, 200) } .page.all > [data-entity-id="leaves"] { color: rgb(0, 120, 0) }</style></head><body style="margin:0"><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
   })()
   return built
 }
@@ -160,7 +160,11 @@ test('what leaves is drawn as it was: through a wrapper, at its scale, in its pl
     const moded = ghost('moded')
     const ownClip = ghost('own-clip')
     const leaves = ghost('leaves')
+    const ownMask = ghost('own-mask')
     return {
+      ownMask: ownMask
+        ? [getComputedStyle(ownMask).clipPath, getComputedStyle(ownMask).maskImage, getComputedStyle(ownMask).maskSize]
+        : undefined,
       named: document.querySelectorAll('[data-renderer="glide"]').length,
       ownClip: ownClip ? [getComputedStyle(ownClip).clipPath, getComputedStyle(ownClip).maskSize] : undefined,
       leaves: leaves ? getComputedStyle(leaves).color : undefined,
@@ -172,17 +176,22 @@ test('what leaves is drawn as it was: through a wrapper, at its scale, in its pl
       faint: faint ? Number(getComputedStyle(faint).opacity) : undefined,
     }
   })
-  expect(ghosts.wrapped, 'a block whose wrapper drew no box').toBe(true)
+  expect.soft(ghosts.wrapped, 'a block whose wrapper drew no box').toBe(true)
   expect(Math.abs((ghosts.shrunk ?? 0) - (was.shrunk?.width ?? Number.NaN)), 'at the scale it was drawn').toBeLessThan(1)
   expect(was.striped?.background, 'striped as the second of its list').toBe('rgb(200, 0, 0)')
-  expect(ghosts.striped, 'still the second of its list').toBe('rgb(200, 0, 0)')
-  expect(ghosts.faint, 'no more present than it was').toBeLessThanOrEqual(0.51)
-  expect(ghosts.clipped, 'clipped as what it sat in clipped it').toContain('150px')
-  expect(ghosts.moded, 'styled by what it sat in as that was then').toBe('rgb(0, 0, 200)')
-  expect(ghosts.ownClip?.[0], 'its own clip kept').toBe('inset(0px 0px 5px)')
-  expect(ghosts.ownClip?.[1], 'and clipped as what held it clipped it').toBe('50px 20px')
-  expect(ghosts.leaves, 'styled through the page root, as it was').toBe('rgb(0, 120, 0)')
-  expect(ghosts.named, 'the layer names nothing the root names it by').toBe(1)
+  expect.soft(ghosts.striped, 'still the second of its list').toBe('rgb(200, 0, 0)')
+  expect.soft(ghosts.faint, 'no more present than it was').toBeLessThanOrEqual(0.51)
+  expect.soft(ghosts.clipped, 'clipped as what it sat in clipped it').toContain('150px')
+  expect.soft(ghosts.moded, 'styled by what it sat in as that was then').toBe('rgb(0, 0, 200)')
+  expect.soft(ghosts.ownClip?.[0], 'its own clip kept').toBe('inset(0px 0px 5px)')
+  expect.soft(ghosts.ownClip?.[1], 'and clipped as what held it clipped it').toBe('50px 20px')
+  expect.soft(ghosts.leaves, 'styled through the page root, as it was').toBe('rgb(0, 120, 0)')
+  expect.soft(ghosts.named, 'the layer names nothing the root names it by').toBe(1)
+  expect.soft(ghosts.ownMask?.[0], 'its own clip kept beside its mask').toBe('inset(0px 0px 5px)')
+  expect
+    .soft(ghosts.ownMask?.[1], 'its own mask kept, under the mask of what held it')
+    .toMatch(/^linear-gradient\(.*\), linear-gradient\(.*rgba\(0, 0, 0, 0\)\)$/u)
+  expect.soft(ghosts.ownMask?.[2]?.split(',')[0], 'clipped as what held it clipped it').toBe('50px 20px')
 })
 
 test('what leaves keeps what it refers to inside it, and a block inside a scaled one keeps its size', async ({page}) => {

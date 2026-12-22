@@ -23,7 +23,7 @@ export interface GlideCapture {
   parents: ReadonlyMap<Element, Element>
   /** The blocks in each block (and the root), in order: a ghost is drawn among stand-ins for its old siblings. */
   children: ReadonlyMap<Element, readonly Element[]>
-  /** Each block's attributes as the old view drew it: a ghost and what it sits in are drawn as they were. */
+  /** Each block's attributes, and the root's, as the old view drew it: a ghost and what it sits in are drawn as they were. */
   attributes: ReadonlyMap<Element, readonly (readonly [name: string, value: string])[]>
   /** The blocks that clipped what they held (`overflow`): a ghost is clipped to their old boxes, as it was. */
   clips: ReadonlySet<Element>
@@ -111,6 +111,10 @@ export function captureGlide(root: Element): GlideCapture | undefined {
     ids.set(element, element.getAttribute('data-entity-id'))
     for (const id of presents(element)) folds.set(id, drawn)
   }
+  attributes.set(
+    root,
+    [...root.attributes].map(({name, value}) => [name, value] as const),
+  )
   return {boxes, ids, folds, parents, children, attributes, clips, opacities}
 }
 
@@ -134,8 +138,8 @@ function stopMoves(root: Element): void {
 }
 
 /** A layer under `root` to draw what leaves in, over the page, taking no room and no pointer. */
-function ghostLayer(root: Element): HTMLElement | SVGElement {
-  const layer = layerOf(root)
+function ghostLayer(root: Element, captured: GlideCapture): HTMLElement | SVGElement {
+  const layer = layerOf(root, captured)
   layer.setAttribute(glideGhostAttribute, '')
   root.appendChild(layer)
   return layer
@@ -177,7 +181,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   // Each block the new view drops, drawn leaving: into the fold that now presents it, where one does.
   const folds = new Map<string, GlideBox>()
   for (const {key, now} of items) for (const id of presents(key)) folds.set(id, now)
-  const layer = ghostLayer(root)
+  const layer = ghostLayer(root, captured)
   const ghosts = drawGhosts(root, layer, captured, folds, duration, drawnScale(root))
   if (!ghosts.length) layer.remove()
   if (!steps.length && !ghosts.length) return

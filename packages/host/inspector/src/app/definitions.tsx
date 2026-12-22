@@ -104,7 +104,7 @@ export function projectionTrust(definitions: InspectorDefinitionList | undefined
   // What runs to extract a revision, as a person would type it.
   const runExtractor = runDefinition?.extractor
   const runCommand =
-    runExtractor && typeof runExtractor !== 'string' && 'command' in runExtractor
+    typeof runExtractor === 'object' && 'command' in runExtractor
       ? runExtractor.command.map(arg => (/\s/u.test(arg) ? JSON.stringify(arg) : arg)).join(' ')
       : undefined
   return {policy, extractorFrom, runPolicy, rendererPolicy, usesOwnRenderer, authorized, trusted, needsTrust, runCommand}

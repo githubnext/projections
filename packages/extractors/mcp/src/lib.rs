@@ -287,8 +287,8 @@ fn relative_value(value: &mut Value, directories: &[(String, String)]) {
     }
 }
 
-/// `text` with each directory replaced by its project-relative path: `<dir>/x` by `x` (or `<relative>/x`), and `<dir>`
-/// alone by `.` (or `<relative>`).
+/// `text` with each directory replaced by its project-relative path: `<dir>/x` (or `<dir>\x`) by `x` (or
+/// `<relative>/x`), and `<dir>` alone by `.` (or `<relative>`).
 fn relative_text(text: &str, directories: &[(String, String)]) -> String {
     let mut text = text.to_owned();
     for (directory, relative) in directories {
@@ -301,7 +301,9 @@ fn relative_text(text: &str, directories: &[(String, String)]) -> String {
             format!("{relative}/")
         };
         let itself = if relative.is_empty() { ".".to_owned() } else { relative.clone() };
+        // Windows names what is inside it after a backslash.
         text = text.replace(&format!("{directory}/"), &inside);
+        text = text.replace(&format!("{directory}\\"), &inside);
         text = replace_whole(&text, directory, &itself);
     }
     text

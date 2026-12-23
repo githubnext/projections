@@ -3,7 +3,7 @@
 //! keeps one, so an invocation init rejects leaves the working tree as it was.
 //! Each check follows the decisions `install` and `claude::mirror` make.
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use std::{
     fs, io,
     path::{Path, PathBuf},
@@ -24,7 +24,12 @@ pub fn check(root: &Path, options: &Options) -> Result<String> {
     let directory = skills_directory(root, options, &mut Vec::new())?;
     let skill = format!("{directory}/{NAME}");
     check_owned(root, &skill, &contents)?;
-    if !claude_reads(root, &directory) {
+    if !claude_reads(root, &directory)? {
+        let mirror_path = format!("{CLAUDE}/{NAME}");
+        ensure!(
+            !skill.starts_with(&format!("{mirror_path}/")),
+            "--skills-dir must not be inside {mirror_path}, where init keeps Claude Code's copy of the skill"
+        );
         mirror(root, &skill, options.claude, &contents)?;
     }
     Ok(format!("{skill}/{FILE}"))
@@ -62,33 +67,41 @@ fn creatable(root: &Path, relative: &str) -> Result<()> {
 
 /// Whether Claude Code will read `directory` once the skill is in it: it is
 /// `.claude/skills`, or both lead to the same place. Where that can't be told,
-/// it counts as yes, so nothing that would work is rejected.
-fn claude_reads(root: &Path, directory: &str) -> bool {
+/// it counts as yes, so nothing that would work is rejected; a symlink loop is
+/// an error, since install can't read through it either.
+fn claude_reads(root: &Path, directory: &str) -> Result<bool> {
     if directory == CLAUDE {
-        return true;
+        return Ok(true);
     }
     match (
-        resolved(&root.join(CLAUDE), MAX_SYMLINKS),
-        resolved(&root.join(directory), MAX_SYMLINKS),
+        resolved(&root.join(CLAUDE), MAX_SYMLINKS)?,
+        resolved(&root.join(directory), MAX_SYMLINKS)?,
     ) {
-        (Some(claude), Some(directory)) => claude == directory,
-        _ => true,
+        (Some(claude), Some(directory)) => Ok(claude == directory),
+        _ => Ok(true),
     }
 }
 
 /// Where `path` will lead once the directories missing from it are made: its
-/// canonical form, following symlinks, even ones that lead nowhere yet.
-fn resolved(path: &Path, symlinks: usize) -> Option<PathBuf> {
+/// canonical form, following symlinks, even ones that lead nowhere yet. `None`
+/// where that can't be told; an error for a symlink loop.
+fn resolved(path: &Path, symlinks: usize) -> Result<Option<PathBuf>> {
     if let Ok(path) = path.canonicalize() {
-        return Some(path);
+        return Ok(Some(path));
     }
     if let Ok(target) = fs::read_link(path) {
-        let parent = path.parent()?;
-        return symlinks
-            .checked_sub(1)
-            .and_then(|symlinks| resolved(&parent.join(target), symlinks));
+        let Some(parent) = path.parent() else {
+            return Ok(None);
+        };
+        let Some(symlinks) = symlinks.checked_sub(1) else {
+            bail!("{} is a symlink loop", path.display());
+        };
+        return resolved(&parent.join(target), symlinks);
     }
-    Some(resolved(path.parent()?, symlinks)?.join(path.file_name()?))
+    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+        return Ok(None);
+    };
+    Ok(resolved(parent, symlinks)?.map(|parent| parent.join(name)))
 }
 
 /// Checks that `claude::mirror` can do what it decides to.

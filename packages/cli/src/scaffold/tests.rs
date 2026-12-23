@@ -977,7 +977,22 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
         init(options(root, Some(".agents/skills"))).unwrap();
         assert!(root.join(".agents/skills/projections/SKILL.md").is_file());
         assert!(!root.join(".github/skills/projections").exists());
+        // Claude Code's directory a symlink loop.
+        let repository = tempfile::tempdir().unwrap();
+        fs::create_dir(repository.path().join(".claude")).unwrap();
+        std::os::unix::fs::symlink("skills", repository.path().join(".claude/skills")).unwrap();
+        let error = init(options(repository.path(), None)).err().unwrap().to_string();
+        assert!(error.contains("symlink loop"), "{error}");
+        assert!(!repository.path().join(".github").exists());
+        assert!(!repository.path().join(".agents").exists());
     }
+    // The skill inside Claude Code's copy of it.
+    let repository = tempfile::tempdir().unwrap();
+    let mut inside = options(repository.path(), Some(".claude/skills/projections/SKILL.md"));
+    inside.skills.claude = Some(crate::skill::install::Claude::Copy);
+    let error = init(inside).err().unwrap().to_string();
+    assert!(error.contains("Claude Code's copy"), "{error}");
+    assert!(unchanged(repository.path()).is_empty());
     // A skills directory inside a file init writes.
     let repository = tempfile::tempdir().unwrap();
     let error = init(options(repository.path(), Some(".github/projections/demo/projection.json")))

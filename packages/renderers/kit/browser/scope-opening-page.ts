@@ -102,7 +102,16 @@ const cardScope = {changes: new Set([focusedCard]), context: new Set(languages),
  * What the page draws: a table, a table wider than its frame, a table whose Changes scope ends in a long fold (as wide
  * as its frame, or wider), a table whose rows rewrap when All restores a row, or groups of cards for the scope's items.
  */
-export type ScopeOpeningPage = 'table' | 'wide' | 'trailing' | 'wideTrailing' | 'rewrap' | 'rewrapBeside' | 'rewrapScaled' | 'cards'
+export type ScopeOpeningPage =
+  | 'table'
+  | 'wide'
+  | 'trailing'
+  | 'wideTrailing'
+  | 'rewrap'
+  | 'rewrapBeside'
+  | 'rewrapScaled'
+  | 'grouped'
+  | 'cards'
 
 /** The items the page opens on, by what it draws. */
 const focusOf: Record<ScopeOpeningPage, string> = {
@@ -113,6 +122,7 @@ const focusOf: Record<ScopeOpeningPage, string> = {
   rewrap: focused,
   rewrapBeside: focused,
   rewrapScaled: focused,
+  grouped: focused,
   cards: focusedCard,
 }
 /** The scope of Changes, by what the page draws. */
@@ -124,6 +134,7 @@ const scopeOf: Record<ScopeOpeningPage, typeof scope> = {
   rewrap: scope,
   rewrapBeside: scope,
   rewrapScaled: scope,
+  grouped: scope,
   cards: cardScope,
 }
 /**
@@ -156,6 +167,8 @@ function placed(page: ScopeOpeningPage, table: ReturnType<typeof h>) {
     )
   }
   if (page === 'rewrapScaled') return h('div', {style: {scale: String(tableScale), transformOrigin: '0 0'}}, table)
+  // A padded group holds the table in its body, so, unlike a group whose body is the table, it clips it.
+  if (page === 'grouped') return h(Group, {title: 'Options', padded: true, children: table})
   return table
 }
 
@@ -163,6 +176,14 @@ function placed(page: ScopeOpeningPage, table: ReturnType<typeof h>) {
 const widePages = new Set<ScopeOpeningPage>(['wide', 'wideTrailing'])
 
 declare global {
+  /**
+   * A table of plain rows, each a given height, glided by hand from one list of rows to the next (`captureGlide`,
+   * `playGlide`), for heights no DataTable lays out on cue.
+   */
+  var plainTable: {
+    show: (plain: readonly (readonly [id: string, height: number])[]) => void
+    switchTo: (plain: readonly (readonly [id: string, height: number])[]) => void
+  }
   var scopeOpening: {
     /**
      * Mounts the page anew in the scope given, drawing `page` (default `table`); the host's scope sent before the first
@@ -353,5 +374,45 @@ globalThis.scopeOpening = {
     item.remove()
     playGlide(stage, capture)
     return {left, right, top, bottom}
+  },
+}
+
+/**
+ * The plain table's rows, drawn into the table under `plainRoot`, each its height and nothing else: a row it already
+ * draws keeps its element, so the glide moves it.
+ */
+function drawPlainRows(table: Element, plain: readonly (readonly [string, number])[]) {
+  const kept = new Map([...table.children].map(row => [row.getAttribute('data-entity-id'), row]))
+  table.replaceChildren(
+    ...plain.map(([id, height]) => {
+      const row = kept.get(id) ?? document.createElement('div')
+      row.className = 'pk-table-row'
+      row.setAttribute('data-entity-id', id)
+      if (row instanceof HTMLElement) row.style.cssText = `display: block; height: ${height}px; margin: 0; border: 0`
+      row.textContent = id
+      return row
+    }),
+  )
+}
+let plainRoot: HTMLElement | undefined
+globalThis.plainTable = {
+  show(plain) {
+    root?.unmount()
+    root = undefined
+    plainRoot = document.createElement('div')
+    plainRoot.className = 'pk'
+    plainRoot.innerHTML =
+      '<div class="pk-table-frame"><div class="pk-table-scroll"><div class="pk-table" style="display: block"></div></div></div>' +
+      '<div data-entity-id="test:tail">After the table</div>'
+    container.replaceChildren(plainRoot)
+    const table = plainRoot.querySelector('.pk-table')
+    if (table) drawPlainRows(table, plain)
+  },
+  switchTo(plain) {
+    const table = plainRoot?.querySelector('.pk-table')
+    if (!plainRoot || !table) throw new Error('No plain table is shown')
+    const captured = captureGlide(plainRoot)
+    drawPlainRows(table, plain)
+    if (captured) playGlide(plainRoot, captured)
   },
 }

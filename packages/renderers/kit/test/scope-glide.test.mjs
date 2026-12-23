@@ -74,6 +74,22 @@ test('an arrival made to wait (`waitingFrames`) stays hidden through that frame,
   assert.equal(waitingPresence(1, 1), 1)
 })
 
+test('an arrival that may show only at the end stays hidden between the last two frames, as a player interpolates them', () => {
+  const step = {key: 'row', offset: {x: 0, y: 0}, arrives: true, opens: false}
+  const frames = waitingFrames(glideFrames(step, 500), 500, 1, 1)
+  // Linear interpolation between the frames around `offset`, as the Web Animations API plays them: at a frame written
+  // twice, the first until it is reached.
+  const opacityAt = offset => {
+    const after = frames.findIndex(frame => frame.offset >= offset)
+    const [from, to] = [frames[after - 1], frames[after]]
+    if (!from || to.offset === from.offset) return to.opacity
+    return from.opacity + ((to.opacity - from.opacity) * (offset - from.offset)) / (to.offset - from.offset)
+  }
+  const last = (glideKeyframes - 1) / glideKeyframes
+  for (const offset of [last, (last + 1) / 2, 0.999]) assert.equal(opacityAt(offset), 0, `hidden at ${offset}`)
+  assert.equal(frames.at(-1).opacity, 1, 'whole as it lands')
+})
+
 test("a departure's frames fade it out where it was, early, as an arrival fades in late; one closing into a fold goes in", () => {
   const frames = departureFrames(box(40), undefined, 500)
   assert.equal(frames.length, glideKeyframes + 1)

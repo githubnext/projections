@@ -333,6 +333,62 @@ test('content after a half-size table whose rows rewrap taller keeps to the gap 
   expect(Math.max(...off), 'the gap keeps pace with the glide').toBeLessThanOrEqual(2)
 })
 
+test('a table whose height stays the same grows its box while a shared row glides taller from lower down', async ({page}) => {
+  await page.setContent(await openingPage())
+  // The same total height before and after: a row folds away above `c`, which takes its room and wraps taller.
+  await page.evaluate(() =>
+    globalThis.plainTable.show([
+      ['a', 240],
+      ['b', 30],
+      ['c', 30],
+    ]),
+  )
+  const result = await page.evaluate(
+    ({steps, id}) => {
+      const scroll = document.querySelector('.pk-table-scroll')
+      const tail = document.querySelector('[data-entity-id="test:tail"]')
+      if (!scroll || !tail) throw new Error('The plain table is missing')
+      const clock = globalThis.requestAnimationFrame
+      globalThis.requestAnimationFrame = () => 0
+      const before = scroll.getBoundingClientRect().height
+      globalThis.plainTable.switchTo([
+        ['a', 240],
+        ['c', 60],
+      ])
+      globalThis.requestAnimationFrame = clock
+      const glide = document.getAnimations().filter(animation => animation.id === id)
+      const duration = Math.max(...glide.map(animation => Number(animation.effect?.getComputedTiming().duration)))
+      const cut: number[] = []
+      const gaps: number[] = []
+      for (let step = 0; step <= steps; step++) {
+        for (const animation of glide) animation.currentTime = (step / steps) * duration
+        const box = scroll.getBoundingClientRect()
+        const row = document.querySelector('[data-entity-id="c"]')?.getBoundingClientRect()
+        if (row && row.bottom > box.bottom + 1) cut.push(step / steps)
+        gaps.push(tail.getBoundingClientRect().top - box.bottom)
+      }
+      for (const animation of glide) animation.finish()
+      return {before, after: scroll.getBoundingClientRect().height, cut, gaps}
+    },
+    {steps: scrubSteps, id: viewChangeAnimationId},
+  )
+  expect(result.after, 'the table keeps its height').toBeCloseTo(result.before, 0)
+  expect(result.cut, 'the shared row is never past the box').toEqual([])
+  expect(Math.min(...result.gaps), 'the following content never overlaps the table').toBeGreaterThanOrEqual(-1)
+  expect(Math.max(...result.gaps), 'the following content never separates from the table').toBeLessThanOrEqual(1)
+})
+
+test('a shrinking table in a padded group keeps its gliding rows in view', async ({page}) => {
+  const viewport = page.viewportSize()
+  if (viewport) await page.setViewportSize({...viewport, height: wholeTable})
+  await page.setContent(await openingPage())
+  await page.evaluate(() => globalThis.scopeOpening.show(false, true, 'grouped', true))
+  await settled(page)
+  const result = await switchAndReadRows(page, {wide: false, scoped: false, rewrap: false})
+  expect(result.samples, 'rows were inspected during the switch').toBeGreaterThan(0)
+  expect(result.failures, 'no gliding row is clipped by the box or the group around it').toEqual([])
+})
+
 test('a table box of fractional height shrinks from exactly where it was, with the content after it', async ({page}) => {
   await page.setContent(await openingPage())
   await page.addStyleTag({content: fractionalTable})

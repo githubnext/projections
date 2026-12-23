@@ -26,9 +26,14 @@ export function waitingPresence(mix: number, shows: number): number {
 
 /**
  * An arrival's frames (`glideFrames`, over `duration`) made to wait until `shows` of the way through the change,
- * fading in to its own `opacity`.
+ * fading in to its own `opacity`. Each frame it waits at draws it at 0, so a player interpolating between frames shows
+ * none of it before then; one that may show only at the end has its end written twice, hidden then whole, so it
+ * appears as it lands rather than fading in over the last interval while what clips it still cuts it.
  */
 export function waitingFrames<F extends {opacity: number}>(frames: readonly F[], duration: number, shows: number, opacity: number): F[] {
   const mixes = glideMixes(duration)
-  return frames.map((frame, index) => ({...frame, opacity: waitingPresence(mixes[index] ?? 1, shows) * opacity}))
+  const waited = frames.map((frame, index) => ({...frame, opacity: waitingPresence(mixes[index] ?? 1, shows) * opacity}))
+  const last = waited.at(-1)
+  if (shows < 1 || !last) return waited
+  return [...waited.slice(0, -1), {...last, opacity: 0}, last]
 }

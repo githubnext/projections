@@ -39,6 +39,10 @@ test("an arrow whose end sweeps past its fixed start's side moves, though its bo
     }))
   const sweep = [610, 610, 611, 645, 680, 715, 745, 765, 776, 776].map((x, index) => [x, 525 + index])
   assert.deepEqual(moved(arrow(sweep)), [])
+  // Its end half its way a frame: the near side crosses in one step and the far side in the next, so the box never
+  // goes there whole in one.
+  const staggered = [610, 610, 640, 670, 670].map(x => [x, 525])
+  assert.deepEqual(moved(arrow(staggered)), [])
   // Drawn at its new end at once, both sides cross together: it jumps.
   const leap = [610, 610, 610, 776, 776].map((x, index) => [x, index < 3 ? 525 : 533])
   assert.deepEqual(moved(arrow(leap)), [{item: 'arrow', px: 30, ms: 33}])

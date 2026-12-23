@@ -97,6 +97,13 @@ changes touched most, counted from Git without extracting anything, and lists
 the rest as not swept along with those counts. Pass `--all` to sweep every
 candidate, or `-p <id>` to sweep the ones you name.
 
+A few extractors that read one library at a time (`python-public-api`,
+`php-public-api`) are proposed for at most eight libraries below the root. They
+propose the libraries most likely to be published first: those outside test,
+fixture, example, docs and vendored directories, then those whose manifest names
+them, then shallower ones, then those with more source files, then by path.
+Explore lists the rest as not proposed, each with where it ranked and why.
+
 Each projection is tried only on changes that touch the files it reads: one that
 declares `execution.scope` the changes to the paths it names, and any other the
 changes to its relevance hints, the files its definition's `relevance` names.
@@ -141,6 +148,14 @@ It can't run here as defined, whether or not explore predicted what it needs, so
 it is never `ready` and `quiet`, and `adopt` skips it. A projection that fails
 the same way on 3 consecutive revisions has the rest of its revisions skipped,
 by the sweep and by `adopt` alike, and each says so in a note.
+
+Explore also proposes a projection as `blocked`, without sweeping it, when it
+can tell the projection can't read what it should as proposed, and its blocking
+need says why and what to set. For example, `sql-schema` with several
+`schema.sql` files needs `inputs.schema` to choose one, and one whose
+`schema.sql` is an old baseline (the repository has since changed its schema
+through JavaScript or TypeScript migrations, which `sql-schema` doesn't read)
+needs `inputs.schema` set to a current dump, or leaving out.
 
 In a busy repository, the last 20 changes might cover only a few hours, so every
 projection looks quiet. Pass `--since` to widen the window:

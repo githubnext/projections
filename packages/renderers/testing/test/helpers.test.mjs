@@ -503,8 +503,8 @@ test('quiet-endpoints reads a status word that ends a segment of an identifier t
       call === 'samples'
         ? drawn.map(sample => ({box: [0, 0, 10, 10], opacity: 1, paint: 'plain', parts: [], categories: {}, status: [], ...sample}))
         : []
-    const subject = {mode: 'comparison', before: settings, after: settings, comparison: {protocolVersion: 0, changes: [], steps: []}}
-    return (await runChecks(driver, subject, {checks: ['quiet-endpoints']}))[0]
+    const compared = {mode: 'comparison', before: settings, after: settings, comparison: {protocolVersion: 0, changes: [], steps: []}}
+    return (await runChecks(driver, compared, {checks: ['quiet-endpoints']}))[0]
   }
   // A code cell breaks an identifier between its segments, so its text reads "…ForDate Added": the word is the name's.
   const named = await run([{key: setting, id: setting, text: 'UseFileCreationTimeForDate Added'}])

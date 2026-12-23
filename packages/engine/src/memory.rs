@@ -14,8 +14,8 @@
 //! which counts it, put off collecting: when the collector started marking
 //! during a grow, it kept the old copy until long after the load (#1642's
 //! larger peak). So a request also reserves memory for the work it brings
-//! ([`crate::RESERVED_PER_REQUEST_BYTE`] times its length, up to
-//! [`crate::MAX_RESERVED_BYTES`]): the grow it needs takes the memory there at
+//! ([`RESERVED_PER_REQUEST_BYTE`] times its length, up to
+//! [`MAX_RESERVED_BYTES`]): the grow it needs takes the memory there at
 //! once, and a page's first request, its document, grows a small heap once.
 //!
 //! If WebAssembly refuses the larger step, the grow asks for exactly what
@@ -40,6 +40,16 @@ compile_error!("the Engine's allocator assumes a single-threaded Wasm module");
 const PAGE_BYTES: usize = 64 * 1024;
 /// The most a grow adds beyond what dlmalloc asked for.
 const MAX_STEP_BYTES: usize = 64 * 1024 * 1024;
+/// The memory a request reserves per byte of it. Handling a request held about
+/// 9 times it to parse JSON, 16 to normalize, 22 to canonicalize and 11 to
+/// validate a comparison. A page's first request is its whole document, twice
+/// each side the later ones send, and a heap that has handled one needed up to
+/// 15 times that document to load it, so 16 times holds the load. Too little
+/// leaves a late grow, which can keep a dead copy of a large heap; too much
+/// only delays the page's next collection.
+const RESERVED_PER_REQUEST_BYTE: usize = 16;
+/// The most memory one request reserves: a step wasm2js can't allocate throws.
+const MAX_RESERVED_BYTES: usize = 1024 * 1024 * 1024;
 
 /// The bytes to grow by when dlmalloc needs `needed`: the memory's own size,
 /// at most [`MAX_STEP_BYTES`], `needed` if that's more, or what takes the
@@ -60,11 +70,9 @@ static RESERVED: Reserved = Reserved(Cell::new(0));
 /// Sizes the memory's next grow for a request of `length` bytes, so a large
 /// request grows the memory once, not in steps that copy an ever larger heap.
 pub fn reserve_for_request(length: usize) {
-    RESERVED.0.set(
-        length
-            .saturating_mul(crate::RESERVED_PER_REQUEST_BYTE)
-            .min(crate::MAX_RESERVED_BYTES),
-    );
+    RESERVED
+        .0
+        .set(length.saturating_mul(RESERVED_PER_REQUEST_BYTE).min(MAX_RESERVED_BYTES));
 }
 
 /// Grows the memory by `bytes`, whole pages, and returns the new region.

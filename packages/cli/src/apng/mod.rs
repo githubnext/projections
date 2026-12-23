@@ -176,7 +176,9 @@ fn decode(png: &[u8]) -> Result<Canvas> {
     let rgba = match info.color_type {
         ColorType::Rgba => buffer,
         ColorType::GrayscaleAlpha => buffer
-            .chunks_exact(2)
+            .as_chunks::<2>()
+            .0
+            .iter()
             .flat_map(|pixel| [pixel[0], pixel[0], pixel[0], pixel[1]])
             .collect(),
         other => bail!("A frame decoded as {other:?}, not RGBA"),

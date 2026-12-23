@@ -146,7 +146,7 @@ allocation failure/trap is an explicit transport failure.
 
 ## Build and verification
 
-From the candidate public repository root, using Node >=26.15.1, Rust >=1.85 and
+From the candidate public repository root, using Node >=26.15.1, Rust >=1.100 and
 the locked dependency manifests:
 
 ```sh

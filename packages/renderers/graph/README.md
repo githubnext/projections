@@ -270,8 +270,9 @@ the structure that explains a change and summarizes the rest:
   wider than their widest line needs. While emphasized, a version change names
   the part that moved (Major upgrade, Patch downgrade), as Diff mode's footer
   does, beside the `upgraded` or `downgraded` icon, in the card's reserved
-  status footer (Modified when the versions can't be ordered), and its
-  accessible name says so; the summary label is sans.
+  status footer (Modified when the versions can't be ordered: SemVer and PEP 440
+  versions, `1.2.2.post1` → `1.3.0` a Minor upgrade, can), and its accessible
+  name says so; the summary label is sans.
 - **Sources:** a package whose source changed (`src/dependencies/sources.ts`,
   reading workspace-dependencies' `data.source`, `data.sources` (every installed
   copy's, where they differ) and `data.integrity`) says so before anything else:
@@ -295,16 +296,25 @@ the structure that explains a change and summarizes the rest:
   Cargo's `source` text, which is listed as a field like any other) shows none.
 - **Declared ranges:** a package with no resolved version in either revision (no
   lockfile, or one that doesn't record it) shows the ranges its dependents
-  declare (`^1.2`, or `^1.2, ~1.4` when they differ) where a version would be,
-  from the whole comparison, so every scope shows the same ranges. When a
-  declaration changes its range, or one is added or removed, the package is
-  modified with it: its card reads `^1.2 → ^1.3`, it is counted with the
-  upgrades and downgrades (or as changed otherwise), and it changes in the first
-  step that changes one of its declarations (`src/dependencies/ranges.ts`). A
-  declaration moved to another group (an extra becoming a dependency group, say)
-  with the same dependent and range doesn't modify the package: its dependent
-  still declares the same ranges, and the edge shows the move, removed and
-  added.
+  declare (`^1.2`, or `^1.2, ~1.4` when they differ, a compound range such as
+  `(<2, >=1)` in parentheses beside others) where a version would be, from the
+  whole comparison, so every scope shows the same ranges. When the set of ranges
+  it is declared with changes (a declaration changes its range, or one is added
+  or removed, to or from a range no other dependent declares, or keeps its range
+  but declares another package, which takes the range from one and gives it to
+  the other), the package is modified with it: its card reads `^1.2 → ^1.3`, it
+  is counted with the upgrades and downgrades (or as changed otherwise), and it
+  changes in the first step that brings in a range it gains or takes away the
+  last declaration of one it loses, so a range two dependents drop in separate
+  steps goes with the second; played backward, the same holds from After
+  (`src/dependencies/ranges.ts`, `src/dependencies/range-steps.ts`). A
+  declaration added, removed, moved to another group (an extra becoming a
+  dependency group, say) or updated to a range the package is already declared
+  with doesn't modify the package, since its card would show the same ranges on
+  both sides: the change shows on the edge alone. A declaration whose range
+  varies only within the comparison's tolerance (unchanged, or changed in
+  another field) counts its After range, or none when After has none, in both
+  revisions, on the card too.
 - **Aliases:** a package a dependency installs under another name (an npm alias,
   `"web-vitals-soft-navs": "npm:web-vitals@6.2.1"`, or a pnpm or Bun workspace
   alias), whose dependency records that name as `data.alias`, says it under its

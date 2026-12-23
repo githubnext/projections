@@ -74,6 +74,10 @@ pub(super) const MOST_SCANNED_OWN_FILES: usize = 5_000;
 /// on ([`super::own_files`]): beyond it, every workspace package lent to the copy counts as one it may load.
 pub(super) const MOST_READ_MANIFESTS: usize = 10_000;
 
+/// The most names and files a failed extraction says it couldn't find that are looked up for that: the first errors
+/// say why it failed.
+pub(super) const MOST_MISSING_READ: usize = 32;
+
 /// The most bytes of paths one Git command line carries after its `--` ([`super::Runner::git_paths`]); a longer list is
 /// split across several runs. Linux caps a command line and its environment together at a quarter of the stack limit
 /// (often 2 MiB, never less than 128 KiB), macOS at 1 MiB, and Windows at 32,767 characters, so a scope that matches

@@ -1,6 +1,7 @@
 //! A failed build, reported as the extractor protocol's failure report (docs/contracts/extractors.md#failures-and-warnings):
-//! how many errors the compiler reported and the first, at its file, line and column relative to the project, rather
-//! than the end of what SwiftPM said. SwiftPM prints each failed compiler command line, which can be longer than the end
+//! how many errors the compiler reported and where the first is, at its file, line and column relative to the project,
+//! rather than the end of what SwiftPM said. What reaches the report is in the extractor's own words
+//! (.decisions/0034-failure-summaries-are-the-sdks-words.md): the compiler's text stays in the run's log. SwiftPM prints each failed compiler command line, which can be longer than the end
 //! of the output a failure keeps, after the compiler's errors, so that end is only `error: Build failed`.
 
 use projections_extractor_sdk::redaction::without_credentials;
@@ -16,6 +17,12 @@ const MISSING_MODULE: &str = "no such module";
 
 /// What a build whose first error is a missing module ([`MISSING_MODULE`]) adds to its summary.
 const MISSING_MODULE_HINT: &str = "a module it imports isn't available with this toolchain (an Apple framework on Linux, say): guard the import with #if canImport, or extract where the module is available";
+
+/// The longest module name a missing module's first error names: a longer one isn't named.
+const MAX_MODULE_NAME: usize = 64;
+
+/// The first error's message for a compiler error other than a missing module, whose text stays in the run's log.
+const COMPILER_ERROR: &str = "a compiler error";
 
 /// What a build's summary ends with otherwise.
 const MAKE_IT_BUILD: &str = "make it build with this swift where extraction runs";
@@ -34,8 +41,8 @@ struct CompilerError {
 /// `error`, the failure of `swift package dump-symbol-graph` for a package in the project at `root` (as the compiler
 /// sees it), reported by the compiler errors it said. All it said goes to the run's log whole
 /// ([`Context::diagnose_whole`]), where the failure says the whole error is; when the compiler located an error, the
-/// failure is that the build failed with how many, the first one its first error, at its file in the project. Otherwise
-/// `error` is kept.
+/// failure is that the build failed with how many, its first error what kind the first is ([`authored`]), at its file
+/// when that is in the project. Otherwise `error` is kept.
 pub(crate) fn failed(cx: &Context, root: &str, error: anyhow::Error) -> anyhow::Error {
     if error.downcast_ref::<Failed>().is_some() || error.chain().any(|cause| cause.is::<Failed>()) {
         return error;
@@ -63,16 +70,37 @@ pub(crate) fn failed(cx: &Context, root: &str, error: anyhow::Error) -> anyhow::
     } else {
         MAKE_IT_BUILD
     };
-    let diagnostic = if first.in_project {
-        let located = Diagnostic::new(&first.message).at(&first.path, Some(first.line));
-        match first.column {
-            Some(column) => located.column(column),
-            None => located,
+    let mut diagnostic = Diagnostic::new(authored(&first.message));
+    if first.in_project {
+        diagnostic = diagnostic.at(&first.path, Some(first.line));
+        if let Some(column) = first.column {
+            diagnostic = diagnostic.column(column);
         }
-    } else {
-        Diagnostic::new(format!("{}:{}: {}", first.path, first.line, first.message))
-    };
+    }
     fail(format!("The package's build failed with {count}: {advice}"), Some(diagnostic))
+}
+
+/// A compiler error `message` in the extractor's words, never the compiler's text: `no such module Network` for a
+/// missing module whose name is a Swift identifier ([`MAX_MODULE_NAME`] characters at most), `no such module` for
+/// another, and [`COMPILER_ERROR`] for any other error.
+fn authored(message: &str) -> String {
+    let Some(module) = message.strip_prefix(MISSING_MODULE) else {
+        return COMPILER_ERROR.to_owned();
+    };
+    let module = module.trim().trim_matches('\'');
+    if identifier(module) {
+        format!("{MISSING_MODULE} {module}")
+    } else {
+        MISSING_MODULE.to_owned()
+    }
+}
+
+/// Whether `name` is a Swift identifier of [`MAX_MODULE_NAME`] characters at most: `[A-Za-z_][A-Za-z0-9_]*`.
+fn identifier(name: &str) -> bool {
+    let mut characters = name.chars();
+    name.len() <= MAX_MODULE_NAME
+        && characters.next().is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+        && characters.all(|character| character.is_ascii_alphanumeric() || character == '_')
 }
 
 /// The distinct located compiler errors in what a build said, in order, for a project at `root`.
@@ -190,6 +218,10 @@ mod tests {
                 ("/elsewhere/A.swift", false, 3, None, "expected '}'"),
             ]
         );
+        assert_eq!(authored("no such module 'Network'"), "no such module Network");
+        assert_eq!(authored("no such module 'Net work'"), "no such module");
+        assert_eq!(authored(&format!("no such module '{}'", "N".repeat(65))), "no such module");
+        assert_eq!(authored("cannot find 'token-s3cr3t' in scope"), "a compiler error");
         assert_eq!(without_progress("[1 / 2] App C:\\w\\A.swift"), "C:\\w\\A.swift");
     }
 }

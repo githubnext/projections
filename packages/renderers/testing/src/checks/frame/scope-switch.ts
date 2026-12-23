@@ -53,6 +53,12 @@ function measureJump(
 /**
  * How `item`'s top left corner crossed its path from `was` to `now`, along the axis it moves farther on: how far it
  * went, CSS px, and how long it took, ms, if it jumped; undefined if it moved, or moved less than `motionLeastMovePx`.
+ *
+ * The box goes there at once only when its far side along that axis (its right, or its bottom) does too, where that
+ * side moves at least `motionLeastMovePx`: a box whose sides move apart is changing shape, and its near side alone
+ * needn't be where the item is. An arrow from a fixed start whose other end sweeps past the start's side is drawn in a
+ * box whose near side is the nearer of its two ends: that side stops at the start as the end crosses it, a few px in a
+ * frame of a move that takes the whole view change, while the far side follows the end the rest of the way.
  */
 function placeJump(frames: readonly MotionFrame[], item: string, was: Box, now: Box): {px: number; ms: number} | undefined {
   const [dx, dy] = [now[0] - was[0], now[1] - was[1]]
@@ -60,6 +66,9 @@ function placeJump(frames: readonly MotionFrame[], item: string, was: Box, now: 
   const axis = Math.abs(dx) >= Math.abs(dy) ? 0 : 1
   const ms = measureJump(frames, item, box => box[axis], was[axis], now[axis])
   if (ms === undefined) return undefined
+  const far = (box: Box) => box[axis] + box[boxSides[axis]]
+  const farMoved = Math.abs(far(now) - far(was)) >= motionLeastMovePx
+  if (farMoved && measureJump(frames, item, far, far(was), far(now)) === undefined) return undefined
   return {px: Math.round(Math.hypot(dx, dy)), ms: Math.round(ms)}
 }
 
@@ -120,7 +129,7 @@ const ownItems = (frames: readonly MotionFrame[]): Set<string> => new Set(frames
  * The items a recorded view change (`frames`, its first drawn before the change and its last once it rests) moves
  * or resizes without moving through the frames between: each both ends draw, in `viewport` at either end, whose top
  * left corner moves at least `motionLeastMovePx` from where it was to where it goes from one frame to the next
- * (`jumpMs`), or is drawn where it goes before a later frame draws it back; and, in `resized`, each inside a picture
+ * (`jumpMs`), its far side with it (`placeJump`), or is drawn where it goes before a later frame draws it back; and, in `resized`, each inside a picture
  * the renderer moves itself whose width or height changes as much at once (the kit's page glide moves what it lays
  * out by where it is, not by how big). Frames too far apart to tell (a machine that paints few) don't count, so a
  * quick move drawn on a slow machine isn't read as a jump. Farthest first.

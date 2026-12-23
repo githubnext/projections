@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
+import {sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import test from 'node:test'
 import ts from 'typescript'
@@ -9,8 +10,9 @@ import ts from 'typescript'
 // so a renderer that follows it compiles: `Text` takes a `variant`, never a `font`.
 
 const skill = fileURLToPath(new URL('../templates/SKILL.md', import.meta.url))
-// A file beside this one, so the SDK resolves from the CLI's own dependencies; it is never written.
-const probe = fileURLToPath(new URL('./skill-fonts.probe.ts', import.meta.url))
+// A file beside this one, so the SDK resolves from the CLI's own dependencies; it is never written. With forward
+// slashes, as TypeScript passes paths to its host on Windows too.
+const probe = fileURLToPath(new URL('./skill-fonts.probe.ts', import.meta.url)).replaceAll(sep, '/')
 /** How much of the prose around a mention a failure quotes, before and after it, in characters. */
 const contextBefore = 60
 const contextAfter = 100

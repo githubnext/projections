@@ -99,6 +99,18 @@
 .api-declaration-footer {
   grid-column: 1 / -1;
 }
+.api-operation-parameters {
+  margin-top: var(--projections-space-2);
+}
+.api-operation-parameters > summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.api-operation-parameter {
+  display: grid;
+  gap: var(--projections-space-1);
+  margin-top: var(--projections-space-2);
+}
 /* The name line: a long or renamed name truncates. */
 .api-declaration-head {
   display: flex;

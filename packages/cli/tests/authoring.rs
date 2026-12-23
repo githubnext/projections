@@ -71,6 +71,44 @@ fn fail_printing(output: Output) -> String {
 }
 
 #[test]
+fn explore_reports_ambiguous_workspace_package_manager_as_configuration() {
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    fs::write(root.join("package-lock.json"), "{}").unwrap();
+    fs::write(root.join("bun.lock"), "{}").unwrap();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    let needs = || {
+        let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+        listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|candidate| candidate["extractor"] == "workspace-dependencies")
+            .unwrap_or_else(|| panic!("{listed}"))["needs"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+    };
+    let found = needs();
+    assert!(
+        found.iter().any(|need| {
+            let message = need["message"].as_str().unwrap();
+            need["kind"] == "configuration"
+                && need["blocking"] == true
+                && message.contains("inputs.packageManager")
+                && message.contains("package-lock.json")
+                && message.contains("bun.lock")
+        }),
+        "{found:?}"
+    );
+    fs::write(root.join("package.json"), r#"{"packageManager":"npm@10.0.0"}"#).unwrap();
+    assert!(needs().is_empty());
+    fs::write(root.join("package.json"), "{}").unwrap();
+    fs::remove_file(root.join("bun.lock")).unwrap();
+    assert!(needs().is_empty());
+}
+
+#[test]
 fn init_scaffolds_an_extractor_with_a_built_in_renderer_that_runs_from_a_subdirectory() {
     let repo = repository(Some("package.json"));
     let root = repo.path();
@@ -5180,6 +5218,98 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
         "{row}"
     );
     assert_eq!(row["needs"][0]["kind"], "install", "{row}");
+}
+
+/// A Go module whose `go.mod` requires a newer Go than the one installed: the Go built-ins run it with
+/// `GOTOOLCHAIN=local`, so every extraction would fail. Explore reports it as an install need naming the version and both
+/// fixes, read from `go.mod` and the `go` asked only for its version, and the sweep leaves the candidate out.
+#[cfg(unix)]
+#[test]
+fn explore_reports_a_go_older_than_the_module_requires_as_an_install_need() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(root.join("go.mod"), "module example.com/lib\n\ngo 1.27.5\n").unwrap();
+    fs::write(root.join("lib.go"), "package lib\n\nfunc One() int { return 1 }\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(
+        root.join("lib.go"),
+        "package lib\n\nfunc One() int { return 1 }\n\nfunc Two() int { return 2 }\n",
+    )
+    .unwrap();
+    git(root, &["commit", "--quiet", "-am", "Add Two (#2)"]);
+    // Go 1.27.4 is installed: it says so when asked, with GOTOOLCHAIN=local, and records anything else it's asked.
+    let tools = tempfile::tempdir().unwrap();
+    let go = tools.path().join("go");
+    let asked = tools.path().join("asked");
+    fs::write(
+        &go,
+        format!(
+            "#!/bin/sh\nif [ \"$1 $2\" = 'env GOVERSION' ] && [ \"$GOTOOLCHAIN\" = local ]; then echo go1.27.4; else echo \"$@\" >> '{}'; exit 1; fi\n",
+            asked.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&go, fs::Permissions::from_mode(0o755)).unwrap();
+    let path =
+        std::env::join_paths(std::iter::once(tools.path().to_owned()).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())))
+            .unwrap();
+    let run = |args: &[&str]| -> Value {
+        let output = cli_with(root, args, &path);
+        serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&output.stderr)))
+    };
+
+    let listed = run(&["explore", "--list", "--json"]);
+    let api = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["extractor"] == "go-public-api")
+        .unwrap_or_else(|| panic!("{listed}"));
+    let id = api["id"].as_str().unwrap();
+    let install = api["needs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|need| need["kind"] == "install")
+        .unwrap_or_else(|| panic!("{api}"));
+    let message = install["message"].as_str().unwrap();
+    assert!(
+        message.starts_with(&format!("go.mod requires Go 1.27.5, but {} is Go 1.27.4", go.display())),
+        "{message}"
+    );
+    assert!(message.contains("install Go 1.27.5 and put it first on PATH"), "{message}");
+    assert!(
+        message.contains("set GOTOOLCHAIN=auto and grant it through execution.environment"),
+        "{message}"
+    );
+
+    let swept = run(&["explore", "--sweep", "--json"]);
+    let row = swept["projections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["projection"] == id)
+        .unwrap_or_else(|| panic!("{swept}"));
+    assert_eq!(row["status"], "blocked", "{row}");
+    let error = row["error"].as_str().unwrap();
+    assert!(error.contains("requires Go 1.27.5") && !error.contains("go.sum"), "{row}");
+    assert!(
+        !swept["cells"].as_array().unwrap().iter().any(|cell| cell["projection"] == id),
+        "{swept}"
+    );
+    assert!(!asked.exists(), "go was asked more than its version");
+}
+
+fn cli_with(cwd: &Path, args: &[&str], path: &std::ffi::OsStr) -> Output {
+    crate::support::projections()
+        .args(args)
+        .current_dir(cwd)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("PATH", path)
+        .output()
+        .unwrap()
 }
 
 /// A repository whose `schema.sql` files leave sql-schema a need explore marks blocking, whose TypeScript package can't

@@ -96,11 +96,10 @@ The same kind gets the same glyph in headings and in the band.
 ### `arrivalPresence`
 
 ```ts
-arrivalPresence(mix: number, opens: boolean, shows?: number): number
+arrivalPresence(mix: number, opens: boolean): number
 ```
 
-How present a block that arrives is, `mix` of the way through the change: out of its fold, or where it goes, fading in
-from `shows` (`viewChangeArrives` unless what clips it makes room for it later) to the end.
+How present a block that arrives is, `mix` of the way through the change: out of its fold, or where it goes.
 
 ### `ArrowBoundary`
 
@@ -3104,15 +3103,6 @@ One block of the page across a view change, in document order: a block after the
 | `parent` | `parent?: K \| undefined` | The nearest block it sits in, which carries it. |
 | `was` | `was?: GlideBox \| undefined` | Its box in the old view; absent when only the new view draws it. |
 
-### `glideMixes`
-
-```ts
-glideMixes(duration: number): Array<number>
-```
-
-How far through the change (0 to 1) each of a glide's `glideKeyframes` + 1 frames is, evenly spaced in time over
-`duration` on the view change clock (`viewChangeMix`), the last exactly 1.
-
 ### `GlidePlan`
 
 ```ts
@@ -3143,7 +3133,6 @@ it goes, or, when `opens`, out of the fold that stood for it as it moves out of 
 | `key` | `key: K` | The block that moves. |
 | `offset` | `offset: Point` | Where it starts, CSS px from where the new view puts it, relative to the block it sits in. |
 | `opens` | `opens: boolean` | Whether it arrives out of the fold that stood for it. |
-| `shows` | `shows?: number \| undefined` | For a block that arrives where it goes, how far through the change (0 to 1) it may begin to show: later than `viewChangeArrives` when what clips it has yet to grow over its place (`arrivalPresence`). |
 
 ### `GlyphDisc`
 

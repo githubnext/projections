@@ -4,6 +4,7 @@
 import {ownViewChangeAttribute, viewChangeAnimationId} from '@githubnext/projections-renderer-sdk/presentation'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {glideFrames, planGlide, type GlideBox, type GlideItem} from '../scope-glide.js'
+import {waitingFrames} from '../glide-reveal.js'
 import {viewMorphLeastFrames} from '../constants.js'
 import {glideGhostAttribute} from '../constants/glide-ghosts.js'
 import {heldWhole, pageBlocks, unmeasured} from './glide-blocks.js'
@@ -195,12 +196,10 @@ export function playGlide(root: Element, captured: GlideCapture): void {
     void Promise.allSettled(animations.slice(0, ghosts.length).map(animation => animation.finished)).then(() => layer.remove())
   }
   for (const step of steps) {
+    const own = step.arrives ? Number(getComputedStyle(step.key).opacity) : 1
     const shows = reveals.get(step.key)
-    const frames = glideFrames(
-      shows === undefined ? step : {...step, shows},
-      duration,
-      step.arrives ? Number(getComputedStyle(step.key).opacity) : 1,
-    )
+    const glided = glideFrames(step, duration, own)
+    const frames = shows === undefined ? glided : waitingFrames(glided, duration, shows, own)
     const timing = {duration, id: viewChangeAnimationId}
     if (step.offset.x || step.offset.y) {
       // The offset is on screen; a translate is drawn at the scale of what the block sits in (a zoomed stage, say), and,

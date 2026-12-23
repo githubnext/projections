@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {arrivalPresence, departureFrames, departurePresence, glideFrames, glideMixes, planGlide} from '../dist/scope-glide.js'
+import {arrivalPresence, departureFrames, departurePresence, glideFrames, planGlide} from '../dist/scope-glide.js'
+import {glideMixes, waitingFrames, waitingPresence} from '../dist/glide-reveal.js'
 import {viewChangeDuration} from '../dist/graph-canvas/view-change.js'
 import {glideKeyframes} from '../dist/constants.js'
 
@@ -58,18 +59,19 @@ test("a glide's frames start where the block was, ease to where it is and fade a
   assert.ok(arrivalPresence(0.3, true) > 0, 'one opening out of a fold fades in as it leaves it')
 })
 
-test('an arrival made to wait (`shows`) stays hidden through that frame, then fades in fully by the end', () => {
+test('an arrival made to wait (`waitingFrames`) stays hidden through that frame, then fades in fully by the end', () => {
   const mixes = glideMixes(500)
   const shows = mixes[18]
-  const frames = glideFrames({key: 'row', offset: {x: 0, y: 0}, arrives: true, opens: false, shows}, 500)
+  const step = {key: 'row', offset: {x: 0, y: 0}, arrives: true, opens: false}
+  const frames = waitingFrames(glideFrames(step, 500), 500, shows, 1)
   assert.ok(
     frames.slice(0, 19).every(frame => frame.opacity === 0),
     'hidden until the frame it may show at',
   )
   assert.ok(frames[19].opacity > 0 && frames[19].opacity < 1, 'then fading in')
   assert.equal(frames.at(-1).opacity, 1)
-  assert.equal(arrivalPresence(0.99, false, 1), 0, 'one that may show only at the end waits for it')
-  assert.equal(arrivalPresence(1, false, 1), 1)
+  assert.equal(waitingPresence(0.99, 1), 0, 'one that may show only at the end waits for it')
+  assert.equal(waitingPresence(1, 1), 1)
 })
 
 test("a departure's frames fade it out where it was, early, as an arrival fades in late; one closing into a fold goes in", () => {

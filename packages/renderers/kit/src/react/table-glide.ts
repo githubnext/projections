@@ -1,7 +1,8 @@
 // Keep a table's horizontal scroll box around its rows while they glide to a new scope.
 import {viewChangeAnimationId} from '@githubnext/projections-renderer-sdk/presentation'
 import {glideKeyframes, glideLeastMovePx, viewChangeArrives} from '../constants.js'
-import {glideMixes, type GlideBox, type GlideItem, type GlideStep} from '../scope-glide.js'
+import {glideMixes} from '../glide-reveal.js'
+import type {GlideBox, GlideItem, GlideStep} from '../scope-glide.js'
 import {drawnScale, layoutSize} from './layout-size.js'
 
 /** A DataTable's scroll box that the new view draws a different height, measured before the glide draws anything. */
@@ -74,7 +75,7 @@ export function tableClips(items: readonly GlideItem<Element>[], duration: numbe
 }
 
 /**
- * How far through the change (0 to 1) each row that arrives in a growing table may begin to show (`GlideStep.shows`):
+ * How far through the change (0 to 1) each row that arrives in a growing table may begin to show (`waitingFrames`):
  * not before the scroll box has grown over the whole row, above its scrollbar, at one of the frames its height is
  * written at, so no row fades in cut by the box's bottom. Only the rows that wait past `viewChangeArrives` are listed.
  */

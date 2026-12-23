@@ -46,3 +46,13 @@ function namedDeclaration(ts: typeof TypeScript, node: Node): node is TypeScript
     ts.isVariableDeclaration(node)
   )
 }
+
+/**
+ * The literal value a constant declares, as a member name it gives (`const key = "k"`, `const key: "k"`), or none.
+ */
+export function constantOf(ts: typeof TypeScript, declaration: Node): string | undefined {
+  if (!ts.isVariableDeclaration(declaration)) return undefined
+  const type = declaration.type
+  if (type && ts.isLiteralTypeNode(type)) return literalName(ts, type.literal)
+  return declaration.initializer && literalName(ts, declaration.initializer)
+}

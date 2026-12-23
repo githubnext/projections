@@ -528,6 +528,28 @@ const dependents: readonly Dependent[] = [
     values: ['1', '2'],
   },
   {
+    name: "a name a sibling block's private binding shadows only there",
+    source: v =>
+      `export interface Option {}\nexport namespace Option { export const k = ${v}; export namespace Inner { export type K = typeof k } }\nexport namespace Option { export namespace Inner { const k = 9; export type J = typeof k } }\n`,
+    values: ['1', '2'],
+  },
+  {
+    name: 'one declarator of several, through typeof import()',
+    entity: 'Top',
+    source: v => `export interface Top { value: typeof import('./merged.js').Top }\nexport const Top = ${v}, other = 0;\n`,
+    values: ['1', '2'],
+  },
+  {
+    name: 'a static named by a constant',
+    source: v => inOption(`export const key = 'k'; export class C { static readonly [key] = ${v} } export type K = typeof C.k;`),
+    values: ['1', '2'],
+  },
+  {
+    name: 'a variable a kept class extends',
+    source: v => inOption(`export declare const Base: new () => {k: ${v}}; export class Entry extends Base {}`),
+    values: ['1', '2'],
+  },
+  {
     name: 'a computed method name its own parameter shares',
     source: v => inOption(`export const key = ${v}; export interface Keyed { [key](key: string): void }`),
     values: ["'a'", "'b'"],

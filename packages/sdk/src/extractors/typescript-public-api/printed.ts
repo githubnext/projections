@@ -12,6 +12,7 @@ import {normalize, type Normalization, type PrintedOptions} from './printed-orde
 import {Routes} from './printed-routes.ts'
 import {Companions, keyIn} from './printed-companions.ts'
 import {isNeeded, typeDependencies} from './printed-dependencies.ts'
+import {fileOf} from './printed-scopes.ts'
 import {hasTypeSide, shownStatement} from './printed-values.ts'
 import {elementKey, elementsOf, hasNominalMembers, memberKey, valueSide, type MemberKey} from './printed-syntax.ts'
 
@@ -165,7 +166,7 @@ class Printer {
     }
     // Exported only as a type, the values its types reach (`typeof k`) stay: a change to their type changes those types.
     const modules = new Set(declarations.map(declaration => declaration.getSourceFile().fileName))
-    const ownModule = (specifier: string, at: Node) => modules.has(this.#emitter.resolve(specifier, at.getSourceFile()) ?? '')
+    const ownModule = (specifier: string, at: Node) => modules.has(this.#emitter.resolve(specifier, fileOf(ts, at)) ?? '')
     const needed = typeSide
       ? typeDependencies(
           ts,

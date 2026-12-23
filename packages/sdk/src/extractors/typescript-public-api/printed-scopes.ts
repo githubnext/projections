@@ -36,21 +36,58 @@ export function enclosingNamespace(ts: typeof TypeScript, node: Node): TypeScrip
   return undefined
 }
 
-/** A namespace's statements and those of every namespace merged with it, in its enclosing namespace's merged ones too. */
-export function merged(ts: typeof TypeScript, namespace: TypeScript.ModuleDeclaration): readonly TypeScript.Statement[] {
-  return mergedDeclarations(ts, namespace).flatMap(item => namespaceStatements(ts, item))
+/**
+ * The statements a name used in a namespace block sees: the block's own, and those the blocks merged with it export.
+ */
+export function visible(ts: typeof TypeScript, namespace: TypeScript.ModuleDeclaration): TypeScript.Statement[] {
+  return mergedDeclarations(ts, namespace).flatMap(item =>
+    item === namespace ? [...namespaceStatements(ts, item)] : exportedStatements(ts, item),
+  )
 }
 
-/** The declarations of a namespace merged with it: those of its name in each declaration of the namespace around it. */
+/** The statements a namespace's dotted name reaches (`Inner.k`): those each block merged with it exports. */
+export function exported(ts: typeof TypeScript, namespace: TypeScript.ModuleDeclaration): TypeScript.Statement[] {
+  return mergedDeclarations(ts, namespace).flatMap(item => exportedStatements(ts, item))
+}
+
+/**
+ * A namespace block's exported statements: in a declaration file every one, unless the block has emit's `export {}`
+ * marker, when only those written `export`.
+ */
+function exportedStatements(ts: typeof TypeScript, namespace: TypeScript.ModuleDeclaration): TypeScript.Statement[] {
+  const statements = namespaceStatements(ts, namespace)
+  if (!statements.some(statement => isExportMarker(ts, statement))) return [...statements]
+  return statements.filter(statement => ts.canHaveModifiers(statement) && hasExport(ts, statement))
+}
+
+function isExportMarker(ts: typeof TypeScript, statement: TypeScript.Statement): boolean {
+  if (!ts.isExportDeclaration(statement) || statement.moduleSpecifier) return false
+  const clause = statement.exportClause
+  return clause !== undefined && ts.isNamedExports(clause) && !clause.elements.length
+}
+
+function hasExport(ts: typeof TypeScript, statement: TypeScript.HasModifiers): boolean {
+  return (ts.getModifiers(statement) ?? []).some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)
+}
+
+/**
+ * The declarations of a namespace merged with it: those of its name the block around it sees, or, at a file's top
+ * level, in the file.
+ */
 function mergedDeclarations(ts: typeof TypeScript, namespace: TypeScript.ModuleDeclaration): TypeScript.ModuleDeclaration[] {
   const outer = enclosingNamespace(ts, namespace)
   const parent = namespace.parent
   let siblings: readonly Node[] = [namespace]
-  if (outer) siblings = merged(ts, outer)
+  if (outer) siblings = visible(ts, outer)
   else if (ts.isSourceFile(parent)) siblings = parent.statements
   return siblings.filter(
     (item): item is TypeScript.ModuleDeclaration => ts.isModuleDeclaration(item) && item.name.text === namespace.name.text,
   )
+}
+
+/** The file a node was parsed from, read through a factory-updated node to the node it was made from. */
+export function fileOf(ts: typeof TypeScript, node: Node): TypeScript.SourceFile {
+  return ts.getOriginalNode(node).getSourceFile()
 }
 
 /**

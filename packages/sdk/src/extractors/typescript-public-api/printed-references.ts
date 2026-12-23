@@ -8,6 +8,8 @@ type Node = TypeScript.Node
 export interface Reference {
   readonly path: readonly string[]
   readonly module?: string
+  /** Whether it is the base of a class kept for its type side, which only a variable it extends adds to. */
+  readonly typeBase?: boolean
 }
 
 /** An import binding a name: the module it names and the path in it, `[]` for the whole module. */
@@ -18,15 +20,17 @@ export interface Import {
 
 /**
  * The value a node reaches, as a dotted path: a `typeof` query's (`typeof Inner.k`), `typeof import("…")`'s in the
- * module it names (`typeof import("./impl.js").Option.k`) or a computed member name's (`[key]`). Outside the type side,
- * as in a class kept whole, the class a class extends too, whose statics it inherits.
+ * module it names (`typeof import("./impl.js").Option.k`), a computed member name's (`[key]`) or the class a class
+ * extends: kept whole, its statics inherited, for a class kept whole; for its type side, `typeBase`.
  */
 export function referenceOf(ts: typeof TypeScript, node: Node, typeSide: boolean): Reference | undefined {
   let path: string[] | undefined
   if (ts.isTypeQueryNode(node)) path = dottedPath(ts, node.exprName)
   else if (ts.isComputedPropertyName(node)) path = dottedPath(ts, node.expression)
-  else if (!typeSide && ts.isClassDeclaration(node)) path = baseOf(ts, node)
-  else if (ts.isImportTypeNode(node) && node.isTypeOf) return importTypeReference(ts, node)
+  else if (ts.isClassDeclaration(node)) {
+    const base = baseOf(ts, node)
+    return base && {path: base, typeBase: typeSide}
+  } else if (ts.isImportTypeNode(node) && node.isTypeOf) return importTypeReference(ts, node)
   return path && {path}
 }
 

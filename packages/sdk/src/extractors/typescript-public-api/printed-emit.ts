@@ -43,16 +43,21 @@ export class Emitter {
 
   /**
    * The file a module specifier in an emitted declaration file names, resolved from that file's source as its program
-   * resolves it; none when it doesn't resolve.
+   * resolves it: against the files the program loaded, which the analysis may have read from beyond the revision on
+   * disk, and only then against the disk (a `package.json`, say); none when it doesn't resolve.
    */
   resolve(specifier: string, emitted: TypeScript.SourceFile): string | undefined {
+    const ts = this.#ts
     const source = this.#sources.get(emitted) ?? emitted
     const program = this.#api.analysis.project.programs.find(candidate => candidate.getSourceFile(source.fileName) === source)
     if (!program) return undefined
+    const host: TypeScript.ModuleResolutionHost = {
+      fileExists: file => program.getSourceFile(file) !== undefined || ts.sys.fileExists(file),
+      readFile: file => program.getSourceFile(file)?.text ?? ts.sys.readFile(file),
+    }
     const options = program.getCompilerOptions()
     const mode = source.impliedNodeFormat
-    return this.#ts.resolveModuleName(specifier, source.fileName, options, this.#ts.sys, undefined, undefined, mode).resolvedModule
-      ?.resolvedFileName
+    return ts.resolveModuleName(specifier, source.fileName, options, host, undefined, undefined, mode).resolvedModule?.resolvedFileName
   }
 
   /** The statements of `emitted` in the namespaces around `statement`, or none when emit left one out. */

@@ -213,6 +213,39 @@ test('content after a shrinking table stays below its moving rows', async ({page
   expect(Math.max(...gaps), 'the following content never separates from the table').toBeLessThanOrEqual(1)
 })
 
+test('content after a table whose rows rewrap taller stays below the box that holds them', async ({page, isMobile}) => {
+  test.skip(isMobile, "a phone's table scrolls across instead of rewrapping")
+  const viewport = page.viewportSize()
+  if (viewport) await page.setViewportSize({width: Math.min(viewport.width, narrowFrame), height: wholeTable})
+  await page.setContent(await openingPage())
+  await page.evaluate(() => globalThis.scopeOpening.show(true, true, 'rewrap', true))
+  await settled(page)
+  const frames = await page.evaluate(async ms => {
+    const scroll = document.querySelector('.pk-table-scroll')
+    const tail = document.querySelector('[data-entity-id="test:tail"]')
+    const last = document.querySelector('[data-entity-id="option:39"]')
+    if (!scroll || !tail || !last) throw new Error('The table, its last row or following content is missing')
+    const before = last.getBoundingClientRect().height
+    const gaps: number[] = []
+    let reading = true
+    const record = () => {
+      gaps.push(tail.getBoundingClientRect().top - scroll.getBoundingClientRect().bottom)
+      if (reading) requestAnimationFrame(record)
+    }
+    globalThis.scopeOpening.switchTo(false)
+    record()
+    await new Promise(resolve => {
+      setTimeout(resolve, ms)
+    })
+    reading = false
+    return {gaps, before, after: last.getBoundingClientRect().height}
+  }, readMs)
+  expect(frames.after, 'the last row wraps taller in All').toBeGreaterThan(frames.before)
+  expect(frames.gaps.length).toBeGreaterThan(2)
+  expect(Math.min(...frames.gaps), 'the following content never overlaps the table').toBeGreaterThanOrEqual(-1)
+  expect(Math.max(...frames.gaps), 'the following content never separates from the table').toBeLessThanOrEqual(1)
+})
+
 test('a table box of fractional height shrinks from exactly where it was, with the content after it', async ({page}) => {
   await page.setContent(await openingPage())
   await page.addStyleTag({content: fractionalTable})

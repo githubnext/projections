@@ -1,6 +1,6 @@
 // Keep a table's horizontal scroll box around its rows while they glide to a new scope.
 import {viewChangeAnimationId} from '@githubnext/projections-renderer-sdk/presentation'
-import {glideKeyframes, viewChangeArrives} from '../constants.js'
+import {glideKeyframes, glideLeastMovePx, viewChangeArrives} from '../constants.js'
 import {glideMixes, type GlideBox, type GlideItem, type GlideStep} from '../scope-glide.js'
 import {layoutSize} from './layout-size.js'
 
@@ -24,6 +24,8 @@ export interface TableClip {
   heights: number[]
   /** How far above its bottom edge it clips its rows, on screen: its bottom border, and a scrollbar that takes room. */
   inset: number
+  /** How much taller than its eased height it is drawn at each frame, on screen, to hold a row that wraps taller. */
+  grown: number[]
 }
 
 /** How far above a box's bottom edge it clips what it holds, in its layout's px: its bottom border and scrollbar. */
@@ -53,17 +55,20 @@ export function tableClips(items: readonly GlideItem<Element>[], duration: numbe
     const height = Number.parseFloat(getComputedStyle(key).height)
     const inset = bottomInset(key) * scale
     const rows = items.filter(item => item.was && item.key.classList.contains('pk-table-row') && key.contains(item.key))
-    const heights = mixes.map(mix => {
+    const eased = mixes.map(mix => now.height - (now.height - was.height) * (1 - mix))
+    const heights = mixes.map((mix, index) => {
       const rest = 1 - mix
       const top = now.y + (was.y - now.y) * rest
-      let least = now.height - (now.height - was.height) * rest
+      let least = eased[index] ?? now.height
       for (const row of rows) {
         const bottom = row.now.y + row.now.height + ((row.was?.y ?? row.now.y) - row.now.y) * rest
         least = Math.max(least, bottom - top + inset)
       }
       return least
     })
-    clips.push({scroll: key, frame, was, now, height, scale, frameHeight: getComputedStyle(frame).height, heights, inset})
+    const grown = heights.map((drawn, index) => drawn - (eased[index] ?? drawn))
+    const frameHeight = getComputedStyle(frame).height
+    clips.push({scroll: key, frame, was, now, height, scale, frameHeight, heights, inset, grown})
   }
   return clips
 }
@@ -99,18 +104,38 @@ export function tableReveals(
 }
 
 /**
+ * The blocks among `items` below a table's frame that flow after it, outermost only (what they hold moves with them):
+ * what a box drawn taller than its eased height would run into.
+ */
+function following(frame: HTMLElement, bottom: number, items: readonly GlideItem<Element>[]): Element[] {
+  const outermost: Element[] = []
+  const moved = new Set<Element>()
+  for (const {key, parent, now} of items) {
+    if (parent !== undefined && moved.has(parent)) {
+      moved.add(key)
+      continue
+    }
+    if (frame.contains(key) || !(frame.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING)) continue
+    if (now.y < bottom - glideLeastMovePx) continue
+    moved.add(key)
+    outermost.push(key)
+  }
+  return outermost
+}
+
+/**
  * A DataTable's horizontal scroll box also clips vertically. Keep its bottom with the rows gliding to their new places,
  * shrinking or growing, even if a switch reverses partway (`TableClip.heights`). Hold the frame's final layout height
- * while it moves, so later content keeps its own glide, and keep a growing box, shorter than its rows until it lands,
- * from scrolling down: a vertical scrollbar would narrow the columns the rows were measured in. A shrinking box is never
- * shorter than its rows, so it keeps its own overflow (WebKit lays it out once without its scrollbar's room if that
- * changes).
+ * while it moves, so later content keeps its own glide, moved down as far as a row that wraps taller draws the box past
+ * its eased height (`TableClip.grown`), and keep a growing box, shorter than its rows until it lands, from scrolling
+ * down: a vertical scrollbar would narrow the columns the rows were measured in. A shrinking box is never shorter than
+ * its rows, so it keeps its own overflow (WebKit lays it out once without its scrollbar's room if that changes).
  */
-export function tableClipAnimations(clips: readonly TableClip[], duration: number): Animation[] {
-  return clips.flatMap(({scroll, frame, was, now, height, scale, frameHeight, heights}) => {
+export function tableClipAnimations(clips: readonly TableClip[], items: readonly GlideItem<Element>[], duration: number): Animation[] {
+  return clips.flatMap(({scroll, frame, was, now, height, scale, frameHeight, heights, grown}) => {
     const timing = {duration, id: viewChangeAnimationId}
     const overflow = now.height > was.height ? {overflowY: 'hidden'} : {}
-    return [
+    const animations = [
       frame.animate([{height: frameHeight}, {height: frameHeight}], timing),
       scroll.animate(
         heights.map((drawn, index) => ({
@@ -121,5 +146,11 @@ export function tableClipAnimations(clips: readonly TableClip[], duration: numbe
         timing,
       ),
     ]
+    if (Math.max(...grown) < glideLeastMovePx) return animations
+    const pushed = grown.map((by, index) => ({offset: index / glideKeyframes, translate: `0px ${by / scale}px`}))
+    for (const block of following(frame, now.y + now.height, items)) {
+      animations.push(block.animate(pushed, {...timing, composite: 'add'}))
+    }
+    return animations
   })
 }

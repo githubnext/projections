@@ -224,7 +224,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
       )
     }
   }
-  animations.push(...tableClipAnimations(tables, duration))
+  animations.push(...tableClipAnimations(tables, items, duration))
   if (!animations.length) return
   // Until every animation it started, what it draws leaving included, has finished or been cancelled (stopped,
   // replaced or dropped), so no hold outlives the glide.

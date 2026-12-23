@@ -72,6 +72,121 @@ const rowTop = (page: Page) =>
   page.evaluate(() => document.querySelector('[data-entity-id="option:30"]')?.getBoundingClientRect().top ?? Number.NaN)
 
 for (const drawn of ['table', 'wide'] as const) {
+  for (const fromChanges of [false, true]) {
+    test(`rows gliding ${fromChanges ? 'to All' : 'to Changes'} remain visible in the ${drawn} table`, async ({page}) => {
+      await page.setContent(await openingPage())
+      await page.evaluate(({kind, scoped}) => globalThis.scopeOpening.show(scoped, true, kind), {kind: drawn, scoped: fromChanges})
+      await settled(page)
+      const result = await page.evaluate(
+        async ({ms, wide, scoped}) => {
+          const failures: {id: string; top: number; bottom: number; clipTop: number; clipBottom: number; painted: boolean}[] = []
+          const scroll = document.querySelector('.pk-table-scroll')
+          if (!scroll) throw new Error('The table has no scroll box')
+          if (wide) scroll.scrollLeft = 100
+          const left = scroll.scrollLeft
+          const previous = new Set([...scroll.querySelectorAll('[data-entity-id]')].map(row => row.getAttribute('data-entity-id')))
+          let samples = 0
+          let verticalScroll = false
+          let movedAcross = false
+          let reading = true
+          const record = () => {
+            const clip = scroll.getBoundingClientRect()
+            verticalScroll ||= scroll.scrollTop !== 0
+            movedAcross ||= scroll.scrollLeft !== left
+            for (const row of scroll.querySelectorAll('[data-entity-id]')) {
+              if (!previous.has(row.getAttribute('data-entity-id'))) continue
+              const box = row.getBoundingClientRect()
+              if (box.top < 0 || box.bottom > innerHeight || box.height === 0 || Number(getComputedStyle(row).opacity) < 0.01) continue
+              const x = Math.max(0, Math.min(innerWidth - 1, (Math.max(box.left, 0) + Math.min(box.right, innerWidth)) / 2))
+              const atPoint = document.elementFromPoint(x, (box.top + box.bottom) / 2)
+              const painted = !!atPoint && row.contains(atPoint)
+              samples++
+              if (box.top < clip.top - 1 || box.bottom > clip.bottom + 1 || !painted) {
+                failures.push({
+                  id: row.getAttribute('data-entity-id') ?? '',
+                  top: box.top,
+                  bottom: box.bottom,
+                  clipTop: clip.top,
+                  clipBottom: clip.bottom,
+                  painted,
+                })
+              }
+            }
+            if (reading) requestAnimationFrame(record)
+          }
+          record()
+          globalThis.scopeOpening.switchTo(!scoped)
+          await new Promise(resolve => setTimeout(resolve, ms))
+          reading = false
+          return {failures, samples, verticalScroll, movedAcross, left}
+        },
+        {ms: readMs, wide: drawn === 'wide', scoped: fromChanges},
+      )
+      if (drawn === 'wide') expect(result.left, 'the wide table was scrolled across').toBeGreaterThan(0)
+      expect(result.samples, 'rows were inspected during the switch').toBeGreaterThan(0)
+      expect(result.failures, 'a visible row is never clipped by the table scroll box').toEqual([])
+      expect(result.verticalScroll, 'the table never scrolls down').toBe(false)
+      expect(result.movedAcross, 'the table keeps its horizontal scroll position').toBe(false)
+    })
+  }
+}
+
+test('content after a shrinking table stays below its moving rows', async ({page}) => {
+  await page.setContent(await openingPage())
+  await page.evaluate(() => globalThis.scopeOpening.show(false, true, 'table', true))
+  await settled(page)
+  const gaps = await page.evaluate(async ms => {
+    const scroll = document.querySelector('.pk-table-scroll')
+    const tail = document.querySelector('[data-entity-id="test:tail"]')
+    if (!scroll || !tail) throw new Error('The table or its following content is missing')
+    const result: number[] = []
+    let reading = true
+    const record = () => {
+      result.push(tail.getBoundingClientRect().top - scroll.getBoundingClientRect().bottom)
+      if (reading) requestAnimationFrame(record)
+    }
+    record()
+    globalThis.scopeOpening.switchTo(true)
+    await new Promise(resolve => setTimeout(resolve, ms))
+    reading = false
+    return result
+  }, readMs)
+  expect(gaps.length).toBeGreaterThan(2)
+  expect(Math.min(...gaps), 'the following content never overlaps the table').toBeGreaterThanOrEqual(-1)
+  expect(Math.max(...gaps), 'the following content never separates from the table').toBeLessThanOrEqual(1)
+})
+
+test('reversing a table switch mid-glide keeps rows and following content together', async ({page}) => {
+  await page.setContent(await openingPage())
+  await page.evaluate(() => globalThis.scopeOpening.show(false, true, 'table', true))
+  await settled(page)
+  const frames = await page.evaluate(async ms => {
+    const scroll = document.querySelector('.pk-table-scroll')
+    const tail = document.querySelector('[data-entity-id="test:tail"]')
+    const row = document.querySelector('[data-entity-id="option:30"]')
+    if (!scroll || !tail || !row) throw new Error('The table, its row or following content is missing')
+    const result: {top: number; gap: number}[] = []
+    let reading = true
+    const record = () => {
+      result.push({top: row.getBoundingClientRect().top, gap: tail.getBoundingClientRect().top - scroll.getBoundingClientRect().bottom})
+      if (reading) requestAnimationFrame(record)
+    }
+    record()
+    globalThis.scopeOpening.switchTo(true)
+    setTimeout(() => globalThis.scopeOpening.switchTo(false), 100)
+    await new Promise(resolve => setTimeout(resolve, ms))
+    reading = false
+    return result
+  }, readMs)
+  const gaps = frames.map(frame => frame.gap)
+  expect(Math.min(...gaps), 'the following content never overlaps the table').toBeGreaterThanOrEqual(-1)
+  expect(Math.max(...gaps), 'the following content never separates from the table').toBeLessThanOrEqual(1)
+  const steps = frames.slice(1).map((frame, index) => Math.abs(frame.top - (frames[index]?.top ?? frame.top)))
+  const path = steps.reduce((sum, step) => sum + step, 0)
+  expect(Math.max(...steps), 'the row does not jump when the switch is reversed').toBeLessThanOrEqual(Math.max(teleport, path * stepShare))
+})
+
+for (const drawn of ['table', 'wide'] as const) {
   const wide = drawn === 'wide'
   const kind = wide ? 'a table wide enough to scroll across' : 'a table'
   const focused = wide ? 'option:36' : 'option:30'

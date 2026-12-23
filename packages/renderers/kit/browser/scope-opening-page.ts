@@ -95,7 +95,7 @@ declare global {
      * Mounts the page anew in the scope given, drawing `page` (default `table`); the host's scope sent before the first
      * paint, as a host replays it, if `replay`.
      */
-    show: (scoped: boolean, replay: boolean, page?: ScopeOpeningPage) => void
+    show: (scoped: boolean, replay: boolean, page?: ScopeOpeningPage, withTail?: boolean) => void
     /** The host switches to the scope given: its filter, then the renderer drawing it. */
     switchTo: (scoped: boolean) => void
   }
@@ -194,7 +194,7 @@ function Table({scoped, wide}: {scoped: boolean; wide: boolean}) {
 }
 
 /** The shell around the page: its glide across a switch of scope, and its opening on the focused item. */
-function Shell({scoped, page}: {scoped: boolean; page: ScopeOpeningPage}) {
+function Shell({scoped, page, withTail}: {scoped: boolean; page: ScopeOpeningPage; withTail: boolean}) {
   const root = useRef<HTMLDivElement>(null)
   const environment = useMemo(() => ({reducedMotion: false}), [])
   const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scoped ? scopeOf[page] : undefined, environment)
@@ -207,7 +207,9 @@ function Shell({scoped, page}: {scoped: boolean; page: ScopeOpeningPage}) {
     h(
       'div',
       {ref: root, className: 'pk', 'data-mode': 'comparison', ...(scoped ? {'data-scope': 'changes'} : {})},
-      h(ContentView, {children: content}),
+      h(ContentView, {
+        children: withTail ? h('div', null, content, h('div', {'data-entity-id': 'test:tail'}, 'After the table')) : content,
+      }),
     ),
   )
 }
@@ -216,18 +218,20 @@ const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
 let root: Root | undefined
 let drawn: ScopeOpeningPage = 'table'
+let tail = false
 globalThis.scopeOpening = {
-  show(scoped, replay, page = 'table') {
+  show(scoped, replay, page = 'table', withTail = false) {
     root?.unmount()
     root = createRoot(container)
     drawn = page
-    flushSync(() => root?.render(h(Shell, {scoped: false, page})))
+    tail = withTail
+    flushSync(() => root?.render(h(Shell, {scoped: false, page, withTail})))
     // The host's scope arrives right after its documents, before anything is painted.
     if (replay) send(filter(scoped))
-    if (scoped) flushSync(() => root?.render(h(Shell, {scoped, page})))
+    if (scoped) flushSync(() => root?.render(h(Shell, {scoped, page, withTail})))
   },
   switchTo(scoped) {
     send(filter(scoped))
-    flushSync(() => root?.render(h(Shell, {scoped, page: drawn})))
+    flushSync(() => root?.render(h(Shell, {scoped, page: drawn, withTail: tail})))
   },
 }

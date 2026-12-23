@@ -418,6 +418,7 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
             diff
             emphasis={emphasisOf}
             ownerChanged={isChanged(item)}
+            compatibility={compatibility}
             onSelect={onSelect}
             selectedId={selectedId}
           />
@@ -438,6 +439,7 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
           diff={false}
           emphasis={emphasisOf}
           ownerChanged={isChanged(item)}
+          compatibility={compatibility}
           onSelect={onSelect}
           selectedId={selectedId}
         />

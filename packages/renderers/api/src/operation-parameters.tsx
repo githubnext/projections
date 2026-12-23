@@ -1,13 +1,15 @@
-import {useMemo} from 'react'
+import {useMemo, useState} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {isChanged, type ChangesScope, type ComparisonModel} from '@githubnext/projections-renderer-kit'
+import {isAnnounced, isChanged, isDrawn, type ChangesScope, type ComparisonModel} from '@githubnext/projections-renderer-kit'
+import {Prose, useDrawnItem, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {operationParameters, type SectionId} from './sections.js'
 import {Attributes} from './attributes-view.js'
 import {DataChanges} from './data-changes-view.js'
 import {DiffSignature, RevisionSignature} from './signature-view.js'
 import type {Side} from './signature.js'
-import type {Compatibility} from './compatibility.js'
+import {reasonText, type Compatibility} from './compatibility.js'
+import {CompatibilityFooter} from './compatibility-view.js'
 import {sharedRoutePrefix} from './routes.js'
 
 /** The shared route prefix excludes parameters, in the revision whose routes are shown. */
@@ -69,6 +71,7 @@ export function OperationParameters({
   diff,
   emphasis,
   ownerChanged,
+  compatibility,
   onSelect,
   selectedId,
 }: {
@@ -77,25 +80,85 @@ export function OperationParameters({
   diff: boolean
   emphasis: (row: EntityChange<Entity>) => number
   ownerChanged: boolean
+  compatibility: Compatibility | undefined
   onSelect: (id: string) => void
   selectedId: string | null
 }) {
-  if (!rows.length) return null
   const changed = rows.filter(isChanged)
-  const open = changed.some(row => row.before && row.after) || (!ownerChanged && changed.length > 0)
+  const hasSelection = rows.some(row => row.id === selectedId)
+  const initialOpen =
+    changed.some(row => row.before && row.after) ||
+    (!ownerChanged && changed.length > 0) ||
+    changed.some(row => compatibility?.changes.has(row.id)) ||
+    hasSelection
+  const [state, setState] = useState({selection: selectedId, open: initialOpen})
+  const open = state.selection !== selectedId && hasSelection ? true : state.open
+  if (!rows.length) return null
   return (
-    <details className="api-operation-parameters" open={open}>
+    <details
+      className="api-operation-parameters"
+      open={open}
+      onToggle={event => setState({selection: selectedId, open: event.currentTarget.open})}
+    >
       <summary>Parameters{changed.length > 0 ? ` (${changed.length} changed)` : ''}</summary>
       {rows.map(row => (
-        <div className="api-operation-parameter" key={row.id}>
-          <button type="button" className="entity-link" aria-pressed={selectedId === row.id} onClick={() => onSelect(row.id)}>
-            {(diff ? (row.after ?? row.before) : row[side])?.label}
-          </button>
-          {diff ? <DiffSignature row={row} /> : <RevisionSignature row={row} side={side} emphasized={emphasis(row) > 0} />}
-          <Attributes row={row} side={diff ? undefined : side} emphasized={emphasis(row) > 0} />
-          {diff && <DataChanges row={row} emphasis={emphasis(row)} />}
-        </div>
+        <OperationParameter
+          key={row.id}
+          row={row}
+          side={side}
+          diff={diff}
+          emphasis={emphasis(row)}
+          drawn={open}
+          selected={selectedId === row.id}
+          onSelect={onSelect}
+          compatibility={compatibility}
+        />
       ))}
     </details>
+  )
+}
+
+function OperationParameter({
+  row,
+  side,
+  diff,
+  emphasis,
+  drawn,
+  selected,
+  onSelect,
+  compatibility,
+}: {
+  row: EntityChange<Entity>
+  side: Side
+  diff: boolean
+  emphasis: number
+  drawn: boolean
+  selected: boolean
+  onSelect: (id: string) => void
+  compatibility: Compatibility | undefined
+}) {
+  const select = useSelectControl()
+  useDrawnItem(isChanged(row), drawn)
+  const classified = compatibility?.changes.get(row.id)
+  return (
+    <div className="api-operation-parameter" data-entity-id={row.id}>
+      <button type="button" className="entity-link" {...select(selected)} onClick={() => onSelect(row.id)}>
+        {(diff ? (row.after ?? row.before) : row[side])?.label}
+      </button>
+      {diff ? <DiffSignature row={row} /> : <RevisionSignature row={row} side={side} emphasized={emphasis > 0} />}
+      <Attributes row={row} side={diff ? undefined : side} emphasized={emphasis > 0} />
+      {diff && <DataChanges row={row} emphasis={emphasis} />}
+      {diff && classified && (
+        <p
+          className="api-compatibility-reason"
+          data-compatibility={classified.level}
+          style={{visibility: isDrawn(emphasis) ? 'visible' : 'hidden', opacity: Math.min(1, emphasis)}}
+          aria-hidden={!isAnnounced(emphasis)}
+        >
+          <Prose>{reasonText(classified)}</Prose>
+        </p>
+      )}
+      {compatibility && <CompatibilityFooter row={row} emphasis={emphasis} classified={classified} diff={diff} />}
+    </div>
   )
 }

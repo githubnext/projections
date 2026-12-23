@@ -33,6 +33,7 @@ import {packageName, packageNames} from '../node_modules/.cache/test/names.js'
 import {routeMethod, sharedRoutePrefix, withoutRoutePrefix} from '../node_modules/.cache/test/routes.js'
 import {Attributes} from '../node_modules/.cache/test/attributes-view.js'
 import {plain} from '../../kit/test/markup.mjs'
+import {Selectable} from '../../kit/dist/react/shell/frame.js'
 
 const noop = () => undefined
 
@@ -1323,8 +1324,25 @@ test('parameter-only changes keep their operation visible in Changes scope', asy
   const markup = render({...props(model, {diff: true}), scope: {changes, context: new Set(), shown: changes}})
   assert.deepEqual(Object.keys(rowsOf(markup)), ['operation:list'])
   assert.match(markup, /<details class="api-operation-parameters" open="">/u)
+  assert.match(markup, /class="api-operation-parameter" data-entity-id="parameter:filter"/u)
+  assert.match(markup, /data-projections-select="" aria-pressed="false"/u)
   assert.match(plain(markup), /string/u)
   assert.match(plain(markup), /number/u)
+  const readonly = renderToStaticMarkup(createElement(Selectable, {value: false}, createElement(ApiView, props(model, {diff: true}))))
+  assert.match(
+    readonly,
+    /class="api-operation-parameter" data-entity-id="parameter:filter"><button[^>]*tabindex="-1" aria-disabled="true"/u,
+  )
+  const metadata = {compatibility: {version: 0, changes: {'parameter:filter': {level: 'breaking', reason: 'Parameter type changed'}}}}
+  const classifiedMarkup = render({
+    ...props(model, {diff: true}),
+    controls: {breakingOnly: true},
+    init: {mode: 'comparison', comparison: {metadata}},
+  })
+  assert.deepEqual(Object.keys(rowsOf(classifiedMarkup)), ['operation:list'])
+  assert.match(classifiedMarkup, /data-compatibility="breaking"/u)
+  assert.match(plain(classifiedMarkup), /Breaking/u)
+  assert.match(plain(classifiedMarkup), /Parameter type changed/u)
 })
 
 test('removed operation parameters are collapsed when the operation signature shows their removal', async () => {

@@ -56,6 +56,31 @@ const paint = (row: Locator) =>
       .join(';'),
   )
 
+test('a nested parameter reports its selection and its visible change', async ({page}) => {
+  const document = (type: string) =>
+    extraction(
+      'api/v0',
+      [
+        {...declaration('operation:list', 'list(filter)', 'operation'), label: 'GET /items'},
+        {...declaration('parameter:filter', `query filter?: ${type}`, 'parameter'), label: 'filter'},
+      ],
+      [{id: 'contains:filter', kind: 'contains', from: 'operation:list', to: 'parameter:filter'}],
+    )
+  const request = {renderer: 'api', before: document('string'), after: document('number'), comparisonMode: 'diff'} as const
+  const renderer = await openRenderer(page, request)
+  const parameter = renderer.frame.locator('[data-entity-id="parameter:filter"]')
+  await expect(parameter).toBeVisible()
+  await expect.poll(async () => (await renderer.state()).drawn?.changes).toBe(1)
+  await parameter.locator('button').click()
+  await expect.poll(async () => (await renderer.state()).selection).toBe('parameter:filter')
+  await renderer.frame.locator('.api-operation-parameters summary').click()
+  await expect.poll(async () => (await renderer.state()).drawn?.changes).toBe(0)
+  const readonly = await openRenderer(page, {...request, selectable: false})
+  const button = readonly.frame.locator('[data-entity-id="parameter:filter"] button')
+  await expect(button).toHaveAttribute('aria-disabled', 'true')
+  await expect(button).toHaveAttribute('tabindex', '-1')
+})
+
 test('the diff lists every declaration once, with its status as text and inline signature changes', async ({page}) => {
   const renderer = await openRenderer(page, {renderer: 'api', before, after, comparisonMode: 'diff'})
   const state = await renderer.state()

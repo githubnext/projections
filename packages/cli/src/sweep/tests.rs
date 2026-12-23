@@ -2729,7 +2729,7 @@ fn an_aspire_proposal_samples_only_the_changes_that_touch_its_app_host() {
 #[test]
 fn an_aspire_proposal_reads_an_app_host_an_older_revision_holds_elsewhere() {
     let directory = tempfile::tempdir().unwrap();
-    // Without Windows' \\?\ prefix, which Git can't take as a --git-dir.
+    // Without Windows' `\\?\` prefix, which Git doesn't take as a repository's directory.
     let root = projections_extractor_sdk::canonical(directory.path()).unwrap();
     let git = repository(&root);
     let write = |file: &str, text: &str| {

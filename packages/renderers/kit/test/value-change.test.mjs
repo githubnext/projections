@@ -432,6 +432,14 @@ test('a value change sets a long run whole to break at its punctuation, never to
   assert.match(html(createElement(ValueChange, {before: 'documentation', after: 'internationalization'})), /pk-unbreakable/u)
   // Unchanged text set whole is still cut at a line too narrow for it.
   assert.match(html(createElement(BreakableText, {text: after})), /pk-unbreakable/u)
+  // A suffix stays inside the run's last part, long or short, which keeps room for it (Copilot review of #1741).
+  for (const [text, last] of [
+    ['a|internationalization', 'internationalization'],
+    ['internationalization|ab', 'ab'],
+  ]) {
+    const suffixed = html(createElement(BreakableText, {text, cut: false, suffix: ',', suffixLength: 1}))
+    assert.ok(suffixed.includes(`<span class="pk-unbreakable-text">${last}</span>,</span></span>`), suffixed)
+  }
 })
 
 test('two values differing at the end of one long word are excerpted where they differ, not shown whole', () => {

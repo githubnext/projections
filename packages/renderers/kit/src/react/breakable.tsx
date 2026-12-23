@@ -79,11 +79,27 @@ function Unbreakable({
  * of it that is itself a long run of letters or digits, which no line may break inside, is still set whole and cut at a
  * line too narrow for it (`Unbreakable`). Its spaces and line breaks stay outside it, as `Unbreakable` keeps them.
  */
-function Run({segment, title, suffix}: {segment: string; title: string; suffix?: ReactNode}) {
+function Run({
+  segment,
+  title,
+  suffix,
+  suffixLength,
+}: {
+  segment: string
+  title: string
+  suffix?: ReactNode
+  suffixLength?: number | undefined
+}) {
   const word = segment.trim()
   const start = segment.indexOf(word)
   const ends = [0, ...runBreaks(word), word.length]
   const parts = ends.slice(1).map((end, index) => word.slice(ends[index], end))
+  // A suffix stays inside the last part, set whole whatever its length, as `BreakableText` keeps it in its last segment.
+  const draw = (part: string, last: boolean) => {
+    if (last && suffix !== undefined) return <Unbreakable segment={part} title={title} suffix={suffix} suffixLength={suffixLength} />
+    if (part.length >= longSegment) return <Unbreakable segment={part} title={title} />
+    return <Segment segment={part} />
+  }
   return (
     <>
       {segment.slice(0, start)}
@@ -91,10 +107,9 @@ function Run({segment, title, suffix}: {segment: string; title: string; suffix?:
         {keyed(parts, part => part).map(([key, part], index) => (
           <Fragment key={key}>
             {index > 0 && <Break />}
-            {part.length >= longSegment ? <Unbreakable segment={part} title={title} /> : <Segment segment={part} />}
+            {draw(part, index === parts.length - 1)}
           </Fragment>
         ))}
-        {suffix}
       </span>
       {segment.slice(start + word.length)}
     </>
@@ -190,7 +205,7 @@ export function BreakableText({
   }
   const draw = (segment: string, index: number) => {
     const suffixed = inside && index === segments.length - 1
-    if (runs(segment, index)) return <Run segment={segment} title={title} {...(suffixed ? {suffix} : {})} />
+    if (runs(segment, index)) return <Run segment={segment} title={title} {...(suffixed ? {suffix, suffixLength} : {})} />
     if (whole(segment, index)) return <Unbreakable segment={segment} title={title} {...(suffixed ? {suffix, suffixLength} : {})} />
     return <Segment segment={segment} />
   }

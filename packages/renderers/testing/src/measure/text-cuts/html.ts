@@ -63,8 +63,10 @@ export function htmlCuts(root: Element): TextCut[] {
     if (densityCut(element, text)) continue
     const where = describe(element.closest('[data-entity-id]') ?? element)
     if (element.closest(`[${changedValueAttribute}]`)) {
-      const breaks = breakOpportunities(text).length + punctuationBreaks(text.trim()).length
-      if (breaks > 0 && !opaqueHash(text)) found.push({element: where, text: text.trim(), lines: 1, changed: true})
+      // A hash may be cut at its stable start (the hash rule), though digits in it read as punctuation breaks; a break
+      // opportunity around it still counts.
+      const punctuated = !opaqueHash(text) && punctuationBreaks(text.trim()).length > 0
+      if (breakOpportunities(text).length > 0 || punctuated) found.push({element: where, text: text.trim(), lines: 1, changed: true})
       continue
     }
     const room = element.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)

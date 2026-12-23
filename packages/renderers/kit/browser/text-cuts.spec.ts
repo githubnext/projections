@@ -264,17 +264,20 @@ test('the wrap-before-cut measure reports a changed value cut with CSS, though i
         <span data-projections-changed-value="" data-projections-excerpt="">${box(`excerpt${word}`)}</span>
         <span data-projections-changed-value="" data-projections-cut="density" title="dense${word} whole">${box(`dense${word}`)}</span>
         <span data-projections-changed-value="">${box(digest)}</span>
+        <span data-projections-changed-value="">${box(`/${digest}`)}</span>
         <span data-projections-changed-value="">${box('documentationdocumentation')}</span>
       </div>`,
     )
     return globalThis.cuts()
   })
   // A changed value's cut may hide what changed, so one word that could break at its punctuation is no excuse; an
-  // unchanged word, an excerpt, a density cut with its whole text in its title, a digest cut at its stable start and a
-  // run of letters with nowhere to break are passed by.
+  // unchanged word, an excerpt, a density cut with its whole text in its title, a digest alone cut at its stable start
+  // and a run of letters with nowhere to break are passed by.
   expect(cuts.map(found => [found.text, found.changed])).toEqual([
     [String.raw`www|mobile)\.)?(?:`, true],
     [String.raw`removedwww|mobile)\.)?(?:`, true],
+    // A digest the line could have broken before (after its `/`).
+    [`/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`, true],
   ])
 })
 

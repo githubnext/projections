@@ -143,7 +143,10 @@ fn manifests(cx: &Context, options: &Options) -> Result<(Vec<Manifest>, Vec<Stri
     let include = match &options.paths {
         Some(patterns) => {
             for pattern in patterns {
-                cx.subject_matches(pattern, files)?;
+                // A declared one the revision lacks is a missing input even when another is there.
+                if !cx.subject_matches(pattern, files)? {
+                    cx.missing_input(pattern);
+                }
             }
             compiled(patterns).map_err(|error| options::invalid_paths(&error))?
         }

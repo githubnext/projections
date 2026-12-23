@@ -527,14 +527,16 @@ function globExpression(pattern) {
   return new RegExp(`${source}$`, 'u')
 }
 /**
- * `document` with what the extractor found of its subject: the anchors it lacks added to `missingInputs` (their union
- * with those it gives, in byte order), and, when it checked any and `document` doesn't report `presence` itself,
- * `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an array of strings is left as
- * given, for the runner to report. Fails when none exists but `document` has items: an absent subject has none.
+ * `document` with what the extractor found of its subject: when none of the anchors it checked exists, or `document`
+ * reports `presence: absent` itself, the anchors it lacks added to `missingInputs` (their union with those it gives, in
+ * byte order); once one exists, those checked beside it aren't missing. When it checked any and `document` doesn't
+ * report `presence` itself, `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an
+ * array of strings is left as given, for the runner to report. Fails when none exists but `document` has items: an
+ * absent subject has none.
  */
 function withSubject(document) {
   const subject = currentSubject()
-  if (subject.missing.size) {
+  if (subject.missing.size && (!subject.found || document.presence === 'absent')) {
     const given = document.missingInputs
     if (given === void 0 || isStrings(given))
       document.missingInputs = [.../* @__PURE__ */ new Set([...(given ?? []), ...subject.missing])].toSorted(byBytes)
@@ -1350,8 +1352,9 @@ function itemNamed(item) {
  * in, and entities and relationships, given as lists or keyed by ID, in order of ID. Checks each item's basic shape
  * (an ID, unique across both; an entity's `kind` and `label`; a relationship's `kind`, `from` and `to`); the runner
  * checks the rest. When the extractor checked its subject (`request.subjectExists()`, `request.subjectMatches()`),
- * the anchors it lacks are added to `missingInputs`, and `presence` is filled in unless given: `absent` when none
- * exists, which fails if there are items, else `present`.
+ * `presence` is filled in unless given: `absent` when none of the anchors exists, which fails if there are items, else
+ * `present`. The anchors it lacks are added to `missingInputs` when none exists, or when `presence` is given as
+ * `absent`: once one exists, those checked beside it aren't missing.
  */
 function extraction(fields = {}) {
   const {protocolVersion = 0, schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
@@ -3029,9 +3032,10 @@ var Request = class {
   }
   /**
    * Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file),
-   * is one of the project's `files()` or a folder holding some. One that isn't is recorded as a missing input, and
-   * `result()` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then have
-   * no items), else `present`. Don't check inputs whose absence leaves the subject in place this way.
+   * is one of the project's `files()` or a folder holding some. `result()` reports the subject's `presence`: `absent`
+   * when no anchor checked exists (the extraction must then have no items, and names those anchors in
+   * `missingInputs`), else `present`, when anchors checked beside one that exists, such as a fallback location, aren't
+   * missing. Don't check inputs whose absence leaves the subject in place this way.
    */
   subjectExists(path) {
     const name = anchorName(path)
@@ -3043,9 +3047,9 @@ var Request = class {
   }
   /**
    * `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
-   * character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a
-   * path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
-   * within the scope.
+   * character) matches one of the project's `files()`. One that matches none is a missing input when no anchor exists.
+   * Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is
+   * matched within the scope.
    */
   subjectMatches(pattern) {
     const name = anchorName(pattern, {glob: true})

@@ -69,14 +69,13 @@ pub fn matching(cx: &Context, files: &[String], patterns: &[String], label: &str
             cx.subject_matches(pattern, files)?
         } else {
             let glob = projections_extractor_sdk::glob(pattern).map_err(|error| invalid(label, &error))?;
-            let matches = files.iter().any(|file| glob.is_match(file));
-            if !matches {
-                cx.missing_input(pattern);
-            }
-            matches
+            files.iter().any(|file| glob.is_match(file))
         };
+        // Missing even when another pattern selects the policies.
         if matches {
             present.push(pattern.clone());
+        } else {
+            cx.missing_input(pattern);
         }
     }
     Ok(json!(present))

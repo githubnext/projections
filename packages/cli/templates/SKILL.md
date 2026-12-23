@@ -649,7 +649,9 @@ a manifest the revision predates), check it before reading it:
 `subjectMatches` for a glob. If none of the anchors you checked exists, return
 no items. `result()` then writes `presence: "absent"` with the path in
 `missingInputs`, and hosts show the subject as added or removed rather than
-empty. Don't fail, and don't return a bare empty extraction.
+empty. Don't fail, and don't return a bare empty extraction. When one of them
+exists, such as a fallback location checked after the usual one, the extraction
+is `present` and the others aren't listed as missing.
 
 In other languages, write the JSON above, with `"presence": "absent"` and the
 missing path in `missingInputs` when the subject doesn't exist.

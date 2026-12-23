@@ -137,6 +137,10 @@ impl<'c> Api<'c> {
                     |package| package.path.clone(),
                 );
                 cx.subject_found(&anchor, found.is_some());
+                // A declared one the revision lacks is a missing input even when another is there.
+                if found.is_none() {
+                    cx.missing_input(&anchor);
+                }
             }
             self.absent = self.packages.is_empty();
         }

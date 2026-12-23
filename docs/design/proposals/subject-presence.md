@@ -147,12 +147,13 @@ relationships, and has a nonempty `missingInputs`.
 ### SDK helpers
 
 - In Rust, `Context::subject_exists(path)` and
-  `Context::subject_matches(glob, files)` check an anchor of the subject and
-  record a missing one in `missingInputs`. `Context::finish` writes `presence`
-  when any anchor was checked: `absent` when none exists, `present` otherwise.
-  It fails when none exists and the extractor returned items. An extraction that
-  sets `presence` itself keeps its own value. `input_exists` stays for auxiliary
-  inputs and never affects presence.
+  `Context::subject_matches(glob, files)` check an anchor of the subject. When
+  none exists, `Context::finish` records them in `missingInputs`; once one
+  exists, those checked beside it aren't missing. `Context::finish` writes
+  `presence` when any anchor was checked: `absent` when none exists, `present`
+  otherwise. It fails when none exists and the extractor returned items. An
+  extraction that sets `presence` itself keeps its own value. `input_exists`
+  stays for auxiliary inputs and never affects presence.
 - In Node, `request.subjectExists(path)` and `request.subjectMatches(glob)` do
   the same over `request.files()`, and `extraction()` and `result()` fill in
   `presence` and `missingInputs`.

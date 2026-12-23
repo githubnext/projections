@@ -71,6 +71,8 @@ fn selected(cx: &Context, files: &[String], selection: &str) -> Result<(Vec<Stri
     let trimmed = selection.trim_start_matches("./").trim_end_matches('/');
     if glob(trimmed) {
         if !cx.subject_matches(trimmed, files)? {
+            // A declared one the revision lacks is a missing input even when another is there.
+            cx.missing_input(trimmed);
             return Ok((Vec::new(), Vec::new()));
         }
         let pattern = projections_extractor_sdk::glob(trimmed)?;
@@ -79,6 +81,7 @@ fn selected(cx: &Context, files: &[String], selection: &str) -> Result<(Vec<Stri
     }
     // A revision without the file or folder (one before it was added) has nothing there.
     if !cx.subject_exists(trimmed)? {
+        cx.missing_input(trimmed);
         return Ok((Vec::new(), Vec::new()));
     }
     if cx.is_dir(trimmed)? {

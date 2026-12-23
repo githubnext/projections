@@ -104,6 +104,8 @@ pub fn schema_files(cx: &Context, files: &[String], selected: Option<&[String]>)
         };
         // A revision without the file or folder (one before it was added) has no schema there.
         if !cx.subject_exists(trimmed).map_err(unreadable)? {
+            // A declared one the revision lacks is a missing input even when another is there.
+            cx.missing_input(trimmed);
             continue;
         }
         if cx.is_dir(trimmed).map_err(unreadable)? {

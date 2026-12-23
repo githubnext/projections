@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
@@ -148,7 +149,7 @@ func Extract(request *extractor.Request, compose func(Options) Pipeline, visitor
 		}
 		return options.Module + "/" + strings.TrimPrefix(relative, "./")
 	}
-	var present []string
+	var present, missing []string
 	for _, pattern := range options.Patterns {
 		// `./pkg/...` and `./pkg` name a directory; a revision without it (before it was added) has no packages there.
 		// Import paths aren't checked.
@@ -164,6 +165,8 @@ func Extract(request *extractor.Request, compose func(Options) Pipeline, visitor
 		}
 		if exists {
 			present = append(present, pattern)
+		} else {
+			missing = append(missing, inRepository(directory))
 		}
 	}
 	if len(present) == 0 {
@@ -179,7 +182,13 @@ func Extract(request *extractor.Request, compose func(Options) Pipeline, visitor
 	if err != nil {
 		return extractor.Extraction{}, failing("Go can't load the packages inputs.patterns names: fix the patterns, or the problem the first error names", err)
 	}
-	return Run(analysis, directory, composed, stages)
+	extraction, err := Run(analysis, directory, composed, stages)
+	// A declared directory the revision lacks is a missing input even when another pattern's is there.
+	if len(missing) > 0 {
+		extraction.MissingInputs = slices.Sorted(slices.Values(slices.Concat(extraction.MissingInputs, missing)))
+		extraction.MissingInputs = slices.Compact(extraction.MissingInputs)
+	}
+	return extraction, err
 }
 
 // failing is err reported as failing for summary, its message the first error's, unless it already reports a failure,

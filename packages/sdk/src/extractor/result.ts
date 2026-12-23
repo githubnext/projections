@@ -106,8 +106,8 @@ function itemNamed(item: Entity | Relationship): string {
  * (an ID, unique across both; an entity's `kind` and `label`; a relationship's `kind`, `from` and `to`); the runner
  * checks the rest. When the extractor checked its subject (`request.subjectExists()`, `request.subjectMatches()`),
  * `presence` is filled in unless given: `absent` when none of the anchors exists, which fails if there are items, else
- * `present`. Only when none exists are the anchors it lacks added to `missingInputs`; once one exists, those checked
- * beside it aren't missing.
+ * `present`. The anchors it lacks are added to `missingInputs` when none exists, or when `presence` is given as
+ * `absent`: once one exists, those checked beside it aren't missing.
  */
 export function extraction(fields: ExtractionFields = {}): Extraction {
   const {protocolVersion = PROTOCOL_VERSION, schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields

@@ -378,15 +378,19 @@ compares an absent base with a present head and shows it as added.
 
 The helpers do this for you. Check each anchor of the subject, a path or glob
 that names it, with each SDK's subject check (Rust's `subject_exists` and
-`subject_matches`; see [SDK consistency](#sdk-consistency) for the others),
-which records a missing anchor in `missingInputs`. At the end, the extraction is
-`absent` when no anchor checked exists and `present` otherwise. An extractor
-that finds none of its subject but still returns items fails with a message
-naming the anchors. A path, or a glob without a wildcard, outside the
-definition's declared scope is an error, not a missing anchor, since the
-revision's files there aren't listed. An anchor a scope glob holds
-(`repository.declaredScope`) is absent at a revision without it. An anchor
-exists when the revision's listing (`repository.files`, with
+`subject_matches`; see [SDK consistency](#sdk-consistency) for the others). At
+the end, the extraction is `absent` when no anchor checked exists, with those
+anchors in `missingInputs`, and `present` otherwise. Once one exists, the others
+aren't missing: an anchor checked beside it, such as a fallback location, isn't
+added to `missingInputs`. To list one of several declared files that the
+revision lacks while it has the others, also record it as an auxiliary input
+(Rust's `missing_input`). An extractor that reports `presence: "absent"` itself
+has the anchors it lacks added too. An extractor that finds none of its subject
+but still returns items fails with a message naming the anchors. A path, or a
+glob without a wildcard, outside the definition's declared scope is an error,
+not a missing anchor, since the revision's files there aren't listed. An anchor
+a scope glob holds (`repository.declaredScope`) is absent at a revision without
+it. An anchor exists when the revision's listing (`repository.files`, with
 `repository.buildOutputs`) holds it, never because a prepare step left it on
 disk. A glob with a wildcard is matched within the scope's listing. Check
 auxiliary inputs, whose absence leaves the subject in place, with Rust's

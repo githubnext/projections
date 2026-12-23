@@ -182,13 +182,17 @@ impl<'c> Database<'c> {
             }
             Some(paths) => {
                 for path in *paths {
-                    cx.subject_exists(path).map_err(|error| {
+                    let exists = cx.subject_exists(path).map_err(|error| {
                         failure::failing(
                             "A path inputs.paths names can't be read: name a directory or file within the project",
                             None,
                             error,
                         )
                     })?;
+                    // A declared one the revision lacks is a missing input even when another is there.
+                    if !exists {
+                        cx.missing_input(path);
+                    }
                 }
             }
         }

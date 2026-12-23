@@ -26,6 +26,7 @@ fn a_revision_without_the_settings_module_is_absent_and_runs_nothing() {
     let cx = testing::trusted(&root, json!({"id": "schema", "extractor": EXTRACTOR}));
     assert!(settings_exist(&cx, "shop.settings", Some("src")).unwrap());
     assert!(settings_exist(&cx, "shop.settings", Some("./src/.")).unwrap());
+    let cx = testing::trusted(&root, json!({"id": "schema", "extractor": EXTRACTOR}));
     assert!(!settings_exist(&cx, "shop.settings", Some("web")).unwrap());
     assert_eq!(cx.missing_inputs(), ["web/shop/settings.py", "web/shop/settings/__init__.py"]);
 }

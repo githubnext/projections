@@ -36,6 +36,8 @@ fn selected(cx: &Context, files: &[String], selection: &str) -> Result<Vec<Strin
     let trimmed = selection.trim_start_matches("./").trim_end_matches('/');
     if glob(trimmed) {
         if !cx.subject_matches(trimmed, files)? {
+            // A declared one the revision lacks is a missing input even when another is there.
+            cx.missing_input(trimmed);
             return Ok(Vec::new());
         }
         let pattern =
@@ -44,6 +46,7 @@ fn selected(cx: &Context, files: &[String], selection: &str) -> Result<Vec<Strin
     }
     // A revision without the file or folder (one before it was added) has no sources there.
     if !cx.subject_exists(trimmed)? {
+        cx.missing_input(trimmed);
         return Ok(Vec::new());
     }
     if cx.is_dir(trimmed)? {

@@ -46,15 +46,23 @@ pub(super) fn node_bin(file: &str, files: &[String], read: &dyn Fn(&str) -> Opti
 }
 
 /// What in a source file says it starts a stdio MCP server: the official SDKs' stdio server transport
-/// (`StdioServerTransport`, from `@modelcontextprotocol/sdk/server/stdio.js` or `@modelcontextprotocol/server`),
-/// FastMCP started on stdio, or mcp-framework, whose servers serve stdio unless told otherwise. A client's
-/// `StdioClientTransport`, or a server only an HTTP transport serves, isn't one.
-static STDIO_SERVER: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"\bStdioServerTransport\b|\btransportType\s*:\s*["']stdio["']|["']mcp-framework["']"#).expect("valid pattern")
-});
+/// (`StdioServerTransport`, from `@modelcontextprotocol/sdk/server/stdio.js` or `@modelcontextprotocol/server`), or
+/// FastMCP started on stdio. A client's `StdioClientTransport`, or a server only an HTTP transport serves, isn't one.
+static STDIO_SERVER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"\bStdioServerTransport\b|\btransportType\s*:\s*["']stdio["']"#).expect("valid pattern"));
+
+/// An import of mcp-framework, whose servers serve stdio unless their `transport` names another.
+static MCP_FRAMEWORK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"["']mcp-framework["']"#).expect("valid pattern"));
+
+/// The transport an mcp-framework server is given (`transport: { type: "http-stream" }`), captured.
+static FRAMEWORK_TRANSPORT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r#"\btransport\s*:\s*\{\s*type\s*:\s*["']([A-Za-z-]+)["']"#).expect("valid pattern"));
 
 /// The extensions of the JavaScript and TypeScript sources a Node package's server is written in.
 const SOURCE_EXTENSIONS: [&str; 8] = ["js", "mjs", "cjs", "jsx", "ts", "mts", "cts", "tsx"];
+
+/// The names, before their extension, of a package's standalone test files (`test.js`, `tests.ts`, `spec.mjs`).
+const TEST_FILE_STEMS: [&str; 3] = ["test", "tests", "spec"];
 
 /// Directories of a package's dependencies and tests: a stdio server in a test fixture (one a client's tests start to
 /// connect to) isn't the package's.
@@ -71,14 +79,14 @@ const NOT_THE_PACKAGES_SERVER: [&str; 9] = [
 ];
 
 /// Whether the Node package in `directory` starts a stdio server itself: its bin's file (`bin`), or one of its own
-/// JavaScript or TypeScript sources outside its tests and the packages nested in it, uses [`STDIO_SERVER`]. A package
+/// JavaScript or TypeScript sources outside its tests and the packages nested in it, starts one ([`starts_stdio_server`]). A package
 /// that depends on an MCP SDK only to connect to servers (`@modelcontextprotocol/sdk/client/...`), or that serves MCP
 /// over HTTP from a larger application, doesn't, so its `bin` isn't a server explore can start.
 fn serves_stdio(directory: &str, bin: &str, files: &[String], read: &dyn Fn(&str) -> Option<String>) -> bool {
     let nested: Vec<&str> = files
         .iter()
         .filter_map(|file| file.strip_prefix(directory)?.strip_suffix("package.json"))
-        .filter(|nested| !nested.is_empty())
+        .filter(|nested| nested.ends_with('/'))
         .collect();
     let own = |file: &&String| {
         file.strip_prefix(directory)
@@ -86,18 +94,29 @@ fn serves_stdio(directory: &str, bin: &str, files: &[String], read: &dyn Fn(&str
     };
     std::iter::once(bin)
         .chain(files.iter().filter(own).map(String::as_str))
-        .any(|file| read(file).is_some_and(|text| STDIO_SERVER.is_match(&text)))
+        .any(|file| read(file).is_some_and(|text| starts_stdio_server(&text)))
+}
+
+/// Whether a source file's `text` starts a stdio server: it uses [`STDIO_SERVER`], or imports mcp-framework without
+/// giving it a transport other than stdio.
+fn starts_stdio_server(text: &str) -> bool {
+    if STDIO_SERVER.is_match(text) {
+        true
+    } else {
+        MCP_FRAMEWORK.is_match(text) && FRAMEWORK_TRANSPORT.captures_iter(text).all(|transport| &transport[1] == "stdio")
+    }
 }
 
 /// Whether a package-relative file is one of the package's own JavaScript or TypeScript sources: not a test
-/// (`*.test.ts`, `*.spec.js`) or in a directory of its dependencies or tests.
+/// (`*.test.ts`, `*.spec.js`, `test.js`) or in a directory of its dependencies or tests.
 fn own_source(relative: &str) -> bool {
     let mut parts = relative.rsplit('/');
     let name = parts.next().unwrap_or(relative);
     let source = name
         .rsplit_once('.')
         .is_some_and(|(_, extension)| SOURCE_EXTENSIONS.contains(&extension));
-    let test = name.contains(".test.") || name.contains(".spec.");
+    let stem = name.split('.').next().unwrap_or(name);
+    let test = name.contains(".test.") || name.contains(".spec.") || TEST_FILE_STEMS.contains(&stem);
     source && !test && !parts.any(|directory| NOT_THE_PACKAGES_SERVER.contains(&directory))
 }
 

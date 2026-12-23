@@ -329,6 +329,14 @@ mod tests {
             ("packages/agents/bin/app", ""),
             ("packages/agents/src/client.ts", client),
             ("packages/agents/test/fixtures/server.mjs", STDIO),
+            ("packages/agents/test.js", STDIO),
+            // An mcp-framework server given an HTTP transport.
+            ("packages/http/package.json", sdk),
+            ("packages/http/bin/app", ""),
+            (
+                "packages/http/src/index.ts",
+                "import { MCPServer } from \"mcp-framework\";\nnew MCPServer({ transport: { type: \"http-stream\" } }).start();\n",
+            ),
         ];
         assert!(bins(&application).is_empty());
         // A package whose own sources, or whose bin, start one is proposed.
@@ -342,8 +350,17 @@ mod tests {
             ("packages/fast/package.json", sdk),
             ("packages/fast/bin/app", ""),
             ("packages/fast/src/index.ts", "server.start({ transportType: \"stdio\" });\n"),
+            ("packages/framework/package.json", sdk),
+            ("packages/framework/bin/app", ""),
+            (
+                "packages/framework/src/index.ts",
+                "import { MCPServer } from \"mcp-framework\";\nnew MCPServer().start();\n",
+            ),
         ]);
-        assert_eq!(bins(&servers), ["packages/browser", "packages/fast", "packages/notes"]);
+        assert_eq!(
+            bins(&servers),
+            ["packages/browser", "packages/fast", "packages/framework", "packages/notes"]
+        );
     }
 
     #[test]

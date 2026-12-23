@@ -24,9 +24,7 @@ pub fn base_images(file: &Containerfile) -> Vec<Fact> {
     for stage in &file.stages {
         let at = At::new(file, stage, stage.from.line);
         let image = &stage.from.image;
-        let earlier = file.stages[..stage.index]
-            .iter()
-            .find(|earlier| earlier.name.as_deref() == Some(image.name.as_str()));
+        let earlier = file.stages[..stage.index].iter().find(|earlier| earlier.is_named(&image.name));
         if let (Some(earlier), None, None) = (earlier, &image.tag, &image.digest) {
             facts.push(Fact::BuildsOnStage { at, stage: earlier.key() });
         } else if image.name != "scratch" {
@@ -41,14 +39,14 @@ pub fn base_images(file: &Containerfile) -> Vec<Fact> {
     facts
 }
 
-/// Each `COPY --from` (and `ADD --from`) that names an earlier stage, by name or index.
+/// Each `COPY --from` (and `ADD --from`) that names an earlier stage, by name (whatever its case) or index.
 pub fn copies(file: &Containerfile) -> Vec<Fact> {
     let mut facts = vec![];
     for (stage, instruction) in instructions(file) {
         let Some(from) = instruction.flag("from") else { continue };
         let earlier = file.stages[..stage.index]
             .iter()
-            .find(|earlier| earlier.name.as_deref() == Some(from) || earlier.index.to_string() == from);
+            .find(|earlier| earlier.is_named(from) || earlier.index.to_string() == from);
         if let Some(earlier) = earlier {
             facts.push(Fact::CopiesFrom {
                 at: At::new(file, stage, instruction.line),

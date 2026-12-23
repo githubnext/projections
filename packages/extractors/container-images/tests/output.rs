@@ -148,18 +148,18 @@ fn the_revisions_differ_where_a_reviewer_looks() {
     assert_eq!(data("v1", health).unwrap()["version"], data("v2", health).unwrap()["version"]);
     assert_ne!(data("v1", health).unwrap()["checksum"], data("v2", health).unwrap()["checksum"]);
     assert_eq!(
-        changed("download:worker/Containerfile#0/migrate-linux-amd64", "checked"),
+        changed("download:worker/Containerfile#python/migrate-linux-amd64", "checked"),
         (true.into(), false.into())
     );
     assert_eq!(
         (
-            pin("v1", "stage:worker/Containerfile#0")["pin"].clone(),
-            pin("v2", "stage:worker/Containerfile#0")["pin"].clone()
+            pin("v1", "stage:worker/Containerfile#python")["pin"].clone(),
+            pin("v2", "stage:worker/Containerfile#python")["pin"].clone()
         ),
         ("tag".into(), "none".into())
     );
     assert_eq!(
-        changed("package:worker/Containerfile#0/apk/libpq", "pinned"),
+        changed("package:worker/Containerfile#python/apk/libpq", "pinned"),
         (true.into(), false.into())
     );
     assert!(data("v1", "package:Dockerfile#runtime/apt/jq").is_none());

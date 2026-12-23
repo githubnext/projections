@@ -79,7 +79,7 @@ fn base_images_say_how_each_stage_pins_them() {
     assert_eq!(build["to"], "image:registry.example.com/library/node");
     assert_eq!(build["data"]["pin"], "digest");
     assert_eq!(build["data"]["tag"], "22-bookworm");
-    let alpine = builds_on(&extraction, "stage:Dockerfile#1");
+    let alpine = builds_on(&extraction, "stage:Dockerfile#alpine");
     assert_eq!(alpine["to"], "image:docker.io/library/alpine");
     assert_eq!(alpine["data"]["pin"], "tag");
 }
@@ -122,7 +122,7 @@ fn downloads_say_whether_a_checksum_is_checked() {
     assert_eq!((cli["checked"].clone(), cli["via"].clone()), (true.into(), "ADD --checksum".into()));
     let script = &entity(&extraction, "download:Dockerfile#build/install")["data"];
     assert_eq!(script["checked"], false);
-    let helper = &entity(&extraction, "download:Dockerfile#1/helper")["data"];
+    let helper = &entity(&extraction, "download:Dockerfile#alpine/helper")["data"];
     assert_eq!(
         (helper["checked"].clone(), helper["version"].clone()),
         (false.into(), "2.1.0".into())
@@ -137,8 +137,11 @@ fn packages_say_whether_they_are_pinned() {
         "20240203"
     );
     assert_eq!(entity(&extraction, "package:Dockerfile#build/apt/git")["data"]["pinned"], false);
-    assert_eq!(entity(&extraction, "package:Dockerfile#1/apk/curl")["data"]["version"], "8.9.1-r0");
-    assert_eq!(entity(&extraction, "package:Dockerfile#1/apk/jq")["data"]["pinned"], false);
+    assert_eq!(
+        entity(&extraction, "package:Dockerfile#alpine/apk/curl")["data"]["version"],
+        "8.9.1-r0"
+    );
+    assert_eq!(entity(&extraction, "package:Dockerfile#alpine/apk/jq")["data"]["pinned"], false);
     let ids: Vec<&str> = extraction["entities"]
         .as_array()
         .unwrap()
@@ -165,11 +168,11 @@ fn stages_relate_to_what_they_build_on_copy_download_and_install() {
         })
         .collect();
     assert!(
-        edges.contains(&"stage:Dockerfile#1 copies-from stage:Dockerfile#build".to_owned()),
+        edges.contains(&"stage:Dockerfile#alpine copies-from stage:Dockerfile#build".to_owned()),
         "{edges:#?}"
     );
     assert!(edges.contains(&"stage:Dockerfile#build builds-on image:registry.example.com/library/node".to_owned()));
-    assert!(edges.contains(&"stage:Dockerfile#1 installs package:Dockerfile#1/apk/jq".to_owned()));
+    assert!(edges.contains(&"stage:Dockerfile#alpine installs package:Dockerfile#alpine/apk/jq".to_owned()));
 }
 
 #[test]
@@ -257,8 +260,41 @@ fn continuations_join_as_the_builder_joins_them() {
     let env = &file.stages[0].instructions[0].variables[0];
     assert_eq!(env.value.as_deref(), Some("https://downloads.example.com/tool/1.0.0/tool.tgz"));
     let extraction = extract(vec![file], defaults(&Options::default())).unwrap();
-    let download = entity(&extraction, "download:Dockerfile#0/tool");
+    let download = entity(&extraction, "download:Dockerfile#alpine/tool");
     assert_eq!(download["data"]["url"], "https://downloads.example.com/tool/1.0.0/tool.tgz");
-    entity(&extraction, "package:Dockerfile#0/apk/jq");
-    entity(&extraction, "package:Dockerfile#0/apk/git");
+    entity(&extraction, "package:Dockerfile#alpine/apk/jq");
+    entity(&extraction, "package:Dockerfile#alpine/apk/git");
+}
+
+#[test]
+fn stage_ids_survive_a_stage_added_above_and_names_ignore_case() {
+    let keys = |text: &str| -> Vec<String> { parse("Dockerfile", text).unwrap().stages.iter().map(|stage| stage.key()).collect() };
+    let before = keys("FROM alpine:3.20\nFROM alpine:3.20\nFROM scratch\n");
+    let after = keys("FROM golang:1.23 AS Build\nFROM alpine:3.20\nFROM alpine:3.20\nFROM scratch\n");
+    assert_eq!(before, ["alpine", "alpine-2", "scratch"]);
+    assert_eq!(after, ["build", "alpine", "alpine-2", "scratch"]);
+    assert_eq!(keys("FROM node AS node\nFROM node\nFROM ${BASE}\n"), ["node", "node-2", "base"]);
+
+    let extraction = extraction("FROM golang:1.23 AS Build\nFROM BUILD AS test\nFROM alpine:3.20\nCOPY --from=build /out /out\n");
+    let edges: Vec<String> = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|edge| {
+            format!(
+                "{} {} {}",
+                edge["from"].as_str().unwrap(),
+                edge["kind"].as_str().unwrap(),
+                edge["to"].as_str().unwrap()
+            )
+        })
+        .collect();
+    assert!(
+        edges.contains(&"stage:Dockerfile#test builds-on stage:Dockerfile#build".to_owned()),
+        "{edges:?}"
+    );
+    assert!(
+        edges.contains(&"stage:Dockerfile#alpine copies-from stage:Dockerfile#build".to_owned()),
+        "{edges:?}"
+    );
 }

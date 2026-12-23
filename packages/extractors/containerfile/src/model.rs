@@ -21,6 +21,8 @@ pub struct BuildStage {
     pub index: usize,
     /// Its name (`FROM … AS name`), as written.
     pub name: Option<String>,
+    /// How it is named in IDs, set by the reader ([`BuildStage::key`]).
+    pub key: String,
     /// The image it starts from.
     pub from: FromInstruction,
     /// Its instructions after `FROM`, in order.
@@ -28,9 +30,20 @@ pub struct BuildStage {
 }
 
 impl BuildStage {
-    /// How the stage is named in IDs and in other stages' `FROM` and `COPY --from`: its name, else its index.
+    /// How the stage is named in IDs: its name in lower case, as the builder matches stage names; else, for a stage
+    /// without one, the last part of its image's name, with `-2`, `-3`… after it for the second and later such stage
+    /// (`alpine`, `alpine-2`), so a stage added above it doesn't rename it. One the reader didn't set is its index.
     pub fn key(&self) -> String {
-        self.name.clone().unwrap_or_else(|| self.index.to_string())
+        if self.key.is_empty() {
+            self.index.to_string()
+        } else {
+            self.key.clone()
+        }
+    }
+
+    /// Whether `reference`, a `FROM` or `COPY --from`, names this stage: by its name, whatever its case.
+    pub fn is_named(&self, reference: &str) -> bool {
+        self.name.as_deref().is_some_and(|name| name.eq_ignore_ascii_case(reference))
     }
 }
 

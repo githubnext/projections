@@ -36,7 +36,7 @@
           "source": "app/Containerfile"
         }
       ],
-      "id": "package:app/Containerfile#0/apk/curl",
+      "id": "package:app/Containerfile#alpine/apk/curl",
       "kind": "package",
       "label": "curl"
     },
@@ -56,7 +56,7 @@
           "source": "app/Containerfile"
         }
       ],
-      "id": "stage:app/Containerfile#0",
+      "id": "stage:app/Containerfile#alpine",
       "kind": "stage",
       "label": "stage 0"
     }
@@ -82,17 +82,17 @@
         "reference": "alpine:3.20",
         "tag": "3.20"
       },
-      "from": "stage:app/Containerfile#0",
-      "id": "builds-on:stage%3Aapp%2FContainerfile%230:image%3Adocker.io%2Flibrary%2Falpine",
+      "from": "stage:app/Containerfile#alpine",
+      "id": "builds-on:stage%3Aapp%2FContainerfile%23alpine:image%3Adocker.io%2Flibrary%2Falpine",
       "kind": "builds-on",
       "to": "image:docker.io/library/alpine"
     },
     {
       "confidence": "authoritative",
-      "from": "stage:app/Containerfile#0",
-      "id": "installs:stage%3Aapp%2FContainerfile%230:package%3Aapp%2FContainerfile%230%2Fapk%2Fcurl",
+      "from": "stage:app/Containerfile#alpine",
+      "id": "installs:stage%3Aapp%2FContainerfile%23alpine:package%3Aapp%2FContainerfile%23alpine%2Fapk%2Fcurl",
       "kind": "installs",
-      "to": "package:app/Containerfile#0/apk/curl"
+      "to": "package:app/Containerfile#alpine/apk/curl"
     }
   ],
   "schema": "architecture/v0"

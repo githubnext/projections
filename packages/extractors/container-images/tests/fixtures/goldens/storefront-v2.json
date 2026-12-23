@@ -64,7 +64,7 @@
           "source": "worker/Containerfile"
         }
       ],
-      "id": "download:worker/Containerfile#0/migrate-linux-amd64",
+      "id": "download:worker/Containerfile#python/migrate-linux-amd64",
       "kind": "download",
       "label": "migrate-linux-amd64"
     },
@@ -202,7 +202,7 @@
           "source": "worker/Containerfile"
         }
       ],
-      "id": "package:worker/Containerfile#0/apk/libpq",
+      "id": "package:worker/Containerfile#python/apk/libpq",
       "kind": "package",
       "label": "libpq"
     },
@@ -264,7 +264,7 @@
           "source": "worker/Containerfile"
         }
       ],
-      "id": "stage:worker/Containerfile#0",
+      "id": "stage:worker/Containerfile#python",
       "kind": "stage",
       "label": "stage 0"
     }
@@ -314,8 +314,8 @@
         "reference": "python:latest",
         "tag": "latest"
       },
-      "from": "stage:worker/Containerfile#0",
-      "id": "builds-on:stage%3Aworker%2FContainerfile%230:image%3Adocker.io%2Flibrary%2Fpython",
+      "from": "stage:worker/Containerfile#python",
+      "id": "builds-on:stage%3Aworker%2FContainerfile%23python:image%3Adocker.io%2Flibrary%2Fpython",
       "kind": "builds-on",
       "to": "image:docker.io/library/python"
     },
@@ -342,10 +342,10 @@
     },
     {
       "confidence": "authoritative",
-      "from": "stage:worker/Containerfile#0",
-      "id": "downloads:stage%3Aworker%2FContainerfile%230:download%3Aworker%2FContainerfile%230%2Fmigrate-linux-amd64",
+      "from": "stage:worker/Containerfile#python",
+      "id": "downloads:stage%3Aworker%2FContainerfile%23python:download%3Aworker%2FContainerfile%23python%2Fmigrate-linux-amd64",
       "kind": "downloads",
-      "to": "download:worker/Containerfile#0/migrate-linux-amd64"
+      "to": "download:worker/Containerfile#python/migrate-linux-amd64"
     },
     {
       "confidence": "authoritative",
@@ -370,10 +370,10 @@
     },
     {
       "confidence": "authoritative",
-      "from": "stage:worker/Containerfile#0",
-      "id": "installs:stage%3Aworker%2FContainerfile%230:package%3Aworker%2FContainerfile%230%2Fapk%2Flibpq",
+      "from": "stage:worker/Containerfile#python",
+      "id": "installs:stage%3Aworker%2FContainerfile%23python:package%3Aworker%2FContainerfile%23python%2Fapk%2Flibpq",
       "kind": "installs",
-      "to": "package:worker/Containerfile#0/apk/libpq"
+      "to": "package:worker/Containerfile#python/apk/libpq"
     }
   ],
   "schema": "architecture/v0"

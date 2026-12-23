@@ -1,0 +1,57 @@
+// The export statements a program with `stripInternal` leaves out: an entry point's `/** @internal */ export { Foo }`,
+// `export * as ns from …` or `export * from …` is no part of its declaration file, so what it alone exports isn't the
+// package's API, however the declaration it reaches is marked (see `internal.ts`).
+import type * as TypeScript from 'typescript'
+import {entrySource} from '@githubnext/projections-typescript-support/api'
+import type {Api, Export} from './api.ts'
+import {internalDeclaration, stripsInternal} from './internal.ts'
+
+/**
+ * Whether a program with `stripInternal` leaves `item` out of its entry point's declaration file by the statements
+ * exporting it: an `@internal` named or namespace re-export on the way to its declaration, or, for a name the entry
+ * point gets from `export * from …` alone, every such statement of the entry point that exports it.
+ */
+export function strippedExport(api: Api, item: Export): boolean {
+  const {checker, entry, name} = item
+  if (!stripsInternal(api, checker)) return false
+  const ts = api.analysis.compiler
+  const {source} = entrySource(api.analysis.project, entry)
+  const module = checker.getSymbolAtLocation(source)
+  const alias = module && checker.getExportsOfModule(module).find(exported => exported.name === name)
+  if (!alias) return false
+  if (!(alias.flags & ts.SymbolFlags.Alias)) {
+    // A name the entry point declares itself is its own, whatever its stars export.
+    const own = (alias.declarations ?? []).some(declaration => declaration.getSourceFile() === source)
+    return !own && starsOnly(api, checker, source, name)
+  }
+  for (let step: TypeScript.Symbol | undefined = alias; step && step.flags & ts.SymbolFlags.Alias; step = immediate(checker, step)) {
+    if ((step.declarations ?? []).some(declaration => internalStatement(ts, declaration))) return true
+  }
+  return false
+}
+
+/** The symbol an alias names, one step on, or none. */
+function immediate(checker: TypeScript.TypeChecker, alias: TypeScript.Symbol): TypeScript.Symbol | undefined {
+  return checker.getImmediateAliasedSymbol(alias)
+}
+
+/** Whether an alias's declaration is a specifier of, or is, an export statement marked `@internal`. */
+function internalStatement(ts: typeof TypeScript, declaration: TypeScript.Declaration): boolean {
+  if (ts.isExportSpecifier(declaration)) return internalDeclaration(ts, declaration.parent.parent)
+  if (ts.isNamespaceExport(declaration)) return internalDeclaration(ts, declaration.parent)
+  return false
+}
+
+/** Whether every `export * from …` of `source` that exports `name` is marked `@internal`, and there is one. */
+function starsOnly(api: Api, checker: TypeScript.TypeChecker, source: TypeScript.SourceFile, name: string): boolean {
+  const ts = api.analysis.compiler
+  const stars = source.statements.filter(
+    (statement): statement is TypeScript.ExportDeclaration =>
+      ts.isExportDeclaration(statement) && statement.exportClause === undefined && statement.moduleSpecifier !== undefined,
+  )
+  const exporting = stars.filter(statement => {
+    const target = statement.moduleSpecifier && checker.getSymbolAtLocation(statement.moduleSpecifier)
+    return target !== undefined && checker.getExportsOfModule(target).some(exported => exported.name === name)
+  })
+  return exporting.length > 0 && exporting.every(statement => internalDeclaration(ts, statement))
+}

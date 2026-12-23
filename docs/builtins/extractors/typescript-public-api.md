@@ -216,15 +216,16 @@ When your tsconfig sets `stripInternal`, exports and members marked `@internal`
 are left out as the compiler leaves them out of the declaration files it emits,
 so they aren't your API and removing one isn't a change. That covers what
 declaration emit looks at: the comment just before an export (a destructured one
-too), a class's or interface's member, constructor, call, construct or index
-signature, or a constructor's parameter property, or before the class, interface
-or namespace declaring it. A class with private members is nominal only by those
-its declaration file keeps, and a namespace of types holds only the exports it
-keeps. A declaration merged with one that isn't marked stays, as does an
-`@internal` overload or signature beside others that aren't, and members of type
-literals, object literals and declaration files, which the compiler doesn't
-strip. Without `stripInternal`, `@internal` declarations are part of the API, as
-your published declarations include them.
+too) or before the `export { … }`, `export * as` or `export *` statement that
+alone exports it, a class's or interface's member, constructor, call, construct
+or index signature, or a constructor's parameter property, or before the class,
+interface or namespace declaring it. A class with private members is nominal
+only by those its declaration file keeps, and a namespace of types holds only
+the exports it keeps. A declaration merged with one that isn't marked stays, as
+does an `@internal` overload or signature beside others that aren't, and members
+of type literals, object literals and declaration files, which the compiler
+doesn't strip. Without `stripInternal`, `@internal` declarations are part of the
+API, as your published declarations include them.
 
 Exported types, declaration-file types, and types declared in another package
 (such as a sibling workspace package) appear by name in signatures, at any

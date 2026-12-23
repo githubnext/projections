@@ -35,6 +35,7 @@ export type {PrintedOptions} from './printed.ts'
 export {declaredIn, generatedSource, hasTag, reexported, tagsOf} from './conventions.ts'
 export {internalDeclaration, strippedInternal, strippedMember, stripsInternal} from './internal.ts'
 export {withoutInternal} from './internal-facts.ts'
+export {strippedExport} from './internal-exports.ts'
 export type {Tag} from './conventions.ts'
 export {
   declarations,

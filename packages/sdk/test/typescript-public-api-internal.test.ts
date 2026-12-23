@@ -207,3 +207,32 @@ test('under stripInternal, a kept declaration is described as its declaration fi
   assert.deepEqual(native(kept.get('Branded')), {nominalBrand: true, staticNominalBrand: true})
   assert.match(String(kept.get('Types')?.signature), /interface Hidden/u)
 })
+
+const reexports = `import { local } from './reached.js'
+/** @internal */
+export { local }
+/** @internal */
+export { named } from './reached.js'
+/** @internal */
+export * as space from './reached.js'
+/** @internal */
+export * from './starred.js'
+export * from './both.js'
+/** @internal */
+export * from './both.js'
+export { kept } from './reached.js'
+`
+
+test('under stripInternal, what only an @internal export statement exports is no part of the API', async t => {
+  const files = (stripInternal: boolean) => ({
+    'tsconfig.json': tsconfig(stripInternal),
+    'src/index.ts': reexports,
+    'src/reached.ts': 'export const local = 1\nexport const named = 2\nexport const kept = 3\n',
+    'src/starred.ts': 'export const starred = 4\n',
+    'src/both.ts': 'export const both = 5\n',
+  })
+  const stripped = ids(await extract(t, files(true), {printed: false}))
+  assert.deepEqual([...stripped].toSorted(), ['both', 'kept'])
+  const kept = ids(await extract(t, files(false), {printed: false}))
+  assert.deepEqual([...kept].toSorted(), ['both', 'kept', 'local', 'named', 'space', 'starred'])
+})

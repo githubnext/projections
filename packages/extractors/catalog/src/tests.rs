@@ -5,12 +5,41 @@ fn files_only_extractors_leave_repository_urls_inert() {
     use projections_extractor_sdk::Access;
     use projections_extractor_sdk::testing::context;
     use std::fs;
-    use std::io::ErrorKind;
+    use std::io::{ErrorKind, Write};
     use std::net::TcpListener;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    };
+    use std::thread;
+    use std::time::Duration;
 
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let url = format!("http://{}/a.tgz", listener.local_addr().unwrap());
+    let stop = Arc::new(AtomicBool::new(false));
+    let connections = Arc::new(AtomicUsize::new(0));
+    let worker_stop = Arc::clone(&stop);
+    let worker_connections = Arc::clone(&connections);
+    let worker = thread::spawn(move || {
+        loop {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    worker_connections.fetch_add(1, Ordering::SeqCst);
+                    if let Err(error) = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n") {
+                        eprintln!("canary response failed: {error}");
+                    }
+                }
+                Err(error) if error.kind() == ErrorKind::WouldBlock => {
+                    if worker_stop.load(Ordering::SeqCst) {
+                        break;
+                    }
+                    thread::sleep(Duration::from_millis(5));
+                }
+                Err(error) => panic!("canary listener failed: {error}"),
+            }
+        }
+    });
     let scratch = tempfile::tempdir().unwrap();
     let root = scratch.path();
     fs::create_dir_all(root.join(".github/workflows")).unwrap();
@@ -88,12 +117,16 @@ fn files_only_extractors_leave_repository_urls_inert() {
         };
         let cx = context(root, json!({"id": "subject", "extractor": extractor.id, "inputs": inputs}));
         (extractor.collect)(&cx).unwrap_or_else(|error| panic!("{}: {error:#}", extractor.id));
-        match listener.accept() {
-            Err(error) if error.kind() == ErrorKind::WouldBlock => {}
-            Err(error) => panic!("{}: listener failed: {error}", extractor.id),
-            Ok(_) => panic!("{} connected to a repository URL", extractor.id),
-        }
+        assert_eq!(
+            connections.load(Ordering::SeqCst),
+            0,
+            "{} connected to a repository URL",
+            extractor.id
+        );
     }
+    stop.store(true, Ordering::SeqCst);
+    worker.join().unwrap();
+    assert_eq!(connections.load(Ordering::SeqCst), 0, "an extractor connected to a repository URL");
 }
 
 #[test]

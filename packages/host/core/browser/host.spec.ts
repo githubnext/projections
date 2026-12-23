@@ -75,7 +75,7 @@ test('repository URLs stay inert in the graph and architecture renderers', async
             element.getAttribute('href') ?? '',
             element.getAttribute('src') ?? '',
             element.getAttribute('style') ?? '',
-            element.tagName === 'STYLE' ? (element.textContent ?? '') : '',
+            element.tagName === 'STYLE' ? element.textContent : '',
             ...Array.from(style, property => style.getPropertyValue(property)).filter(value => value.includes('url(')),
           ]
         }),

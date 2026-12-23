@@ -81,11 +81,13 @@ function withInertUrls(extraction: Extraction): Extraction {
   const text = params.get('inertUrls')
   if (!text) return extraction
   const urls: unknown = JSON.parse(text)
-  if (!Array.isArray(urls) || !urls.every(url => typeof url === 'string')) throw new Error('inertUrls must be an array of strings')
+  if (!Array.isArray(urls) || !urls.every((url): url is string => typeof url === 'string')) {
+    throw new Error('inertUrls must be an array of strings')
+  }
   return {
     ...extraction,
     entities: extraction.entities.map((entity, index) => {
-      const url = urls[index % urls.length] as string | undefined
+      const url = urls[index % urls.length]
       return url ? {...entity, label: url, data: {...entity.data, url}} : entity
     }),
   }

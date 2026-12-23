@@ -15,6 +15,7 @@ test('network and process dependencies and Tokio features are rejected', () => {
   }
   assert.equal(forbiddenDependency('tokio', 'default,net,rt'), true)
   assert.equal(forbiddenDependency('tokio', 'process'), true)
+  assert.equal(forbiddenDependency('tokio', 'default,net (*)'), true)
   assert.equal(forbiddenDependency('tokio', 'default,rt'), false)
 })
 

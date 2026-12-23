@@ -1,6 +1,6 @@
 // Files-only built-ins and their libraries must not acquire network or process capabilities.
 import {execFileSync} from 'node:child_process'
-import {readFileSync, readdirSync} from 'node:fs'
+import {existsSync, readFileSync, readdirSync} from 'node:fs'
 import {join, relative} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {codeOnly, withoutTests} from './check-network.mjs'
@@ -10,11 +10,17 @@ const forbiddenCrates = new Set([
   'reqwest',
   'ureq',
   'hyper',
+  'hyper-util',
   'isahc',
   'curl',
+  'curl-sys',
   'attohttpc',
   'surf',
   'minreq',
+  'async-net',
+  'async-std',
+  'mio',
+  'socket2',
   'async-process',
   'subprocess',
   'duct',
@@ -34,7 +40,10 @@ export function filesOnly(source) {
 }
 
 export function forbiddenDependency(name, features) {
-  return forbiddenCrates.has(name) || (name === 'tokio' && features.split(',').some(feature => feature === 'net' || feature === 'process'))
+  return (
+    forbiddenCrates.has(name) ||
+    (name === 'tokio' && features.split(',').some(feature => ['net', 'process'].includes(feature.replace(/\s+\(\*\)$/u, '').trim())))
+  )
 }
 
 export function forbiddenSource(source) {
@@ -57,11 +66,17 @@ function rustFiles(directory) {
 }
 
 export function check() {
+  for (const [exception, reason] of exceptions) {
+    if (typeof reason !== 'string' || reason.trim() === '') throw new Error(`Missing reason for isolation exception ${exception}`)
+  }
   const catalog = readFileSync(join(root, 'packages/extractors/catalog/src/lib.rs'), 'utf8')
   const registry = /registry!\s*\(([\s\S]*?)\n\);/u.exec(catalog)
   if (!registry) throw new Error('Cannot find the built-in extractor registry')
-  const names = [...registry[1].matchAll(/\bprojections_extractor_([a-z0-9_]+)\s*=>/gu)].map(match => match[1].replaceAll('_', '-'))
-  if (names.length === 0) throw new Error('The built-in extractor registry is empty')
+  const modules = [...registry[1].matchAll(/^\s*(\w+)\s*=>/gmu)].map(match => match[1])
+  if (modules.length === 0 || modules.some(name => !name.startsWith('projections_extractor_'))) {
+    throw new Error('Cannot identify every extractor in the built-in registry')
+  }
+  const names = modules.map(name => name.slice('projections_extractor_'.length).replaceAll('_', '-'))
   const problems = []
   let checked = 0
   for (const name of names) {
@@ -70,7 +85,21 @@ export function check() {
     checked++
     const tree = execFileSync(
       'cargo',
-      ['tree', '--locked', '-p', `projections-extractor-${name}`, '-e', 'normal,build', '--prefix', 'none', '--format', '{p}\t{f}'],
+      [
+        'tree',
+        '--locked',
+        '-p',
+        `projections-extractor-${name}`,
+        '--all-features',
+        '--target',
+        'all',
+        '-e',
+        'normal,build',
+        '--prefix',
+        'none',
+        '--format',
+        '{p}\t{f}',
+      ],
       {cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
     )
     const directories = new Set()
@@ -87,7 +116,10 @@ export function check() {
       }
     }
     for (const directory of directories) {
-      for (const file of rustFiles(join(directory, 'src'))) {
+      const buildScript = join(directory, 'build.rs')
+      const files = rustFiles(join(directory, 'src'))
+      if (existsSync(buildScript)) files.push(buildScript)
+      for (const file of files) {
         const path = relative(root, file)
         if (forbiddenSource(readFileSync(file, 'utf8')) && !exceptions.has(`${name}:${path}`)) {
           problems.push(`${name}: forbidden std::net or std::process in ${path}`)

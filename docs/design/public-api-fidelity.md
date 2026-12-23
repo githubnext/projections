@@ -363,7 +363,7 @@ too.
   Simple and never silent, but the commonest additive edit, an optional
   parameter added, is no longer called additive.
 - **(b) Narrow the rule beside findings that aren't breaking.** `printed` adds
-  its `unknown` only when the findings provably explain the text's change. A
+  its `unknown` unless the findings provably explain the text's change. A
   sketch, to be measured on the same corpora: compare the tokens the printed
   text gained and lost with those the extractor's own `signature` gained and
   lost, after the normalizations both already apply, and require every one of

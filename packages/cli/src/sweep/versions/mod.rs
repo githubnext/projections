@@ -247,8 +247,14 @@ impl Versions<'_> {
 }
 
 /// What may follow a version's release number: Ruby's patchlevel (`p34`), and PEP 440's pre-release, post-release and
-/// development release (`b0`, `rc1`, `.post1`, `.dev2`).
-const RELEASE_SUFFIX: &str = r"(?:p\d+|[_.]?(?:a|b|c|rc|alpha|beta|pre|preview)\d+)?(?:[_.]?post\d+)?(?:[_.]?dev\d+)?";
+/// development release (`b0`, `rc1`, `.post1`, `.dev2`). PEP 440 lets a version leave out each of their numbers
+/// (`8.5.1.dev` is `8.5.1.dev0`, `2.0rc` is `2.0rc0`), but only where the word ends: a word that only starts like one
+/// (`3.4cache`, `1.0.develop`) is no version's. The cases in packages/schemas/fixtures/pep440-versions.json are each
+/// only a version.
+const RELEASE_SUFFIX: &str = concat!(
+    r"(?:p\d+|[_.]?(?:a|b|c|rc|alpha|beta|pre|preview)(?:\d+|\b))?",
+    r"(?:[_.]?post(?:\d+|\b))?(?:[_.]?dev(?:\d+|\b))?"
+);
 
 /// A version anywhere in a version attribute's value. A commit or digest only as a whole value or after `@` (a pinned
 /// action or image), not any hash in text. A version may name Go's toolchain, a prerelease's too (`go1.24.2`,

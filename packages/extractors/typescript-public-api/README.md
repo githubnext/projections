@@ -281,15 +281,17 @@ top in a custom extractor, without forking or patching the built-in.
   (`make(): Shape;`, `const v = 1;`), as a class's statics are from the class.
   Compound statics use the same path for literal members inside emitted
   intersection types, including parenthesized annotations; their container
-  leaves those members out too. Exported only as a type, it also leaves out what
-  that doesn't export: a class's constructors and statics, and the `const`s,
-  `function`s and namespace values merged into a class, an interface or a type
-  alias, so only a merged namespace's types are left. A change no other fact
-  shows, such as a re-export made `export type` or a merged namespace's value
-  side, changes it, and `api-compatibility` reports it as `unknown`
-  ([decision 0043](../../../.decisions/0043-public-api-fidelity.md)). Its
-  options `unions` and `members` (both on) order union members and members by
-  name, so a reordering doesn't change the text. `defaults(options)` doesn't
+  leaves those members out too, without adding empty-object constraints when the
+  last static is removed. Whole companion values, including branded
+  intersections, keep their own printed text. Exported only as a type, it also
+  leaves out what that doesn't export: a class's constructors and statics, and
+  the `const`s, `function`s and namespace values merged into a class, an
+  interface or a type alias, so only a merged namespace's types are left. A
+  change no other fact shows, such as a re-export made `export type` or a merged
+  namespace's value side, changes it, and `api-compatibility` reports it as
+  `unknown` ([decision 0043](../../../.decisions/0043-public-api-fidelity.md)).
+  Its options `unions` and `members` (both on) order union members and members
+  by name, so a reordering doesn't change the text. `defaults(options)` doesn't
   include it yet: a release that reads the fact comes first.
 - **Changing the API.** A stage after `exports` can filter `api.exports`: an
   export left out there is never read, so an unresolved type or an error in its

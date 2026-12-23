@@ -65,9 +65,7 @@ export class MemberNodes {
     if (!structuredType && typeOnly) return
     const callableValue = !structuredType && !isAlias && !(symbol.flags & ts.SymbolFlags.ValueModule)
     const members = initialMembers(declared, structuredType, isAlias).filter(
-      member =>
-        !callableValue ||
-        member.symbol.declarations?.some(at => writtenValueMember(at) && this.sources.has(native(at.getSourceFile().fileName))),
+      member => !callableValue || member.symbol.declarations?.some(at => this.authored(at)),
     )
     if (!typeOnly && (isClass || ((isInterface || isAlias) && Boolean(symbol.flags & ts.SymbolFlags.Value)))) {
       this.valueSide(exportId, symbol, declaration, isClass, members)
@@ -93,13 +91,16 @@ export class MemberNodes {
       })
     }
     if (isAlias) return
-    for (const index of this.checker.getIndexInfosOfType(declared)) this.index(exportId, declaration, index)
+    for (const index of this.checker.getIndexInfosOfType(declared)) {
+      if (!callableValue || this.authored(index.declaration)) this.index(exportId, declaration, index)
+    }
+    const constructors = declared.getConstructSignatures().filter(call => !callableValue || this.authored(signatureDeclaration(call)))
     const signatureGroups = structuredType
       ? ([
           ['call', declared.getCallSignatures()],
-          ['construct', declared.getConstructSignatures()],
+          ['construct', constructors],
         ] as const)
-      : ([['construct', declared.getConstructSignatures()]] as const)
+      : ([['construct', constructors]] as const)
     for (const [kind, signatures] of signatureGroups) {
       if (!signatures.length) continue
       this.node(exportId, child(exportId, kind), undefined, {
@@ -111,6 +112,10 @@ export class MemberNodes {
         evidence: evidence(this.project, declaration),
       })
     }
+  }
+
+  private authored(declaration: ts.Declaration | undefined): boolean {
+    return declaration !== undefined && writtenValueMember(declaration) && this.sources.has(native(declaration.getSourceFile().fileName))
   }
 
   private valueSide(exportId: string, symbol: ts.Symbol, declaration: ts.Declaration, isClass: boolean, members: Member[]): void {

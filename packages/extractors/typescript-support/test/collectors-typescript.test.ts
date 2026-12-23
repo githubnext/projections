@@ -196,7 +196,11 @@ test('callable exports omit library members while retaining source-authored comp
               withConfig: ${libraryProperty};
               styledComponentId: string;
             }
-            export type Literal = ((props: { id: string }) => string) & { attrs: ${libraryProperty} };
+            export type Literal = ((props: { id: string }) => string) & {
+              attrs: ${libraryProperty};
+              [key: number]: ${libraryProperty};
+              new (value: ${libraryProperty}): {value: ${libraryProperty}};
+            };
           `,
           'index.ts': `
             import {createContext, type Styled, type Literal} from "component-library";

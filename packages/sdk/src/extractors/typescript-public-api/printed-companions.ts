@@ -111,16 +111,18 @@ function variableElements(
   declarator: TypeScript.VariableDeclaration,
 ): CompanionElement[] {
   const type = declarator.type
+  const value = {key: wholeKey(ts, type), node: bare(ts, withDeclarators(ts, statement, [declarator]))}
   const literals = type ? typeLiterals(ts, type) : []
   if (literals.length) {
-    return literals
+    const members = literals
       .flatMap(literal => literal.members)
       .flatMap(member => {
         const key = literalMemberKey(ts, member)
         return key === undefined ? [] : [{key, node: member}]
       })
+    return [...members, value]
   }
-  return [{key: wholeKey(ts, type), node: bare(ts, withDeclarators(ts, statement, [declarator]))}]
+  return [value]
 }
 
 /** Literal types written directly in a value's type, including compound intersections, but not nested property types. */

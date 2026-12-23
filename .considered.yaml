@@ -285,4 +285,4 @@ variances:
     reason: *verus-proofs
     metrics:
       scc.complexity:
-        max: 83
+        max: 82

@@ -73,6 +73,25 @@ export type Literal = {
 }
 
 export type { Declared } from './declared.js'
+export * as other from './other.js'
+
+/** @internal */
+export const { destructured, alsoDestructured } = { destructured: 1, alsoDestructured: 2 }
+
+export interface Callable {
+  /** @internal */
+  (x: string): void
+  /** @internal */
+  new (x: string): Callable
+  /** @internal */
+  [key: string]: unknown
+  shown: string
+}
+
+export class Ctor {
+  /** @internal */
+  constructor(x: string) {}
+}
 `
 
 const declared = `export interface Declared {
@@ -81,7 +100,15 @@ const declared = `export interface Declared {
 }
 `
 
+const other = 'export const value = 1\n'
+
 const internalIds = [
+  'destructured',
+  'alsoDestructured',
+  'Callable:call',
+  'Callable:construct',
+  'Callable:index:string',
+  'Ctor:constructor',
   'ResolveOptions:instance:externalize',
   'ResolveOptions:instance:idOnly',
   'resolveInternal',
@@ -104,11 +131,15 @@ const publishedIds = [
   'Literal',
   'Declared',
   'Declared:instance:kept',
+  'other',
+  'Callable',
+  'Callable:instance:shown',
+  'Ctor',
 ]
 
 /** The package's API extracted under a tsconfig with `stripInternal` as given. */
 async function extracted(t: TestContext, stripInternal: boolean): Promise<Set<string>> {
-  const files = {'tsconfig.json': tsconfig(stripInternal), 'src/index.ts': api, 'src/declared.d.ts': declared}
+  const files = {'tsconfig.json': tsconfig(stripInternal), 'src/index.ts': api, 'src/declared.d.ts': declared, 'src/other.ts': other}
   return ids(await extract(t, files, {printed: false}))
 }
 
@@ -131,4 +162,48 @@ test('under stripInternal, removing an @internal member changes neither the API 
   assert.deepEqual([...ids(before)].toSorted(), ['ResolveOptions', 'ResolveOptions:instance:root'])
   assert.deepEqual(printedTexts(before), printedTexts(after))
   assert.equal(printedTexts(before).get('ResolveOptions'), 'export interface ResolveOptions {\n}')
+})
+
+const facts = `export class Branded {
+  /** @internal */
+  private brand = 1
+  /** @internal */
+  private static registry = 1
+  shown = 1
+}
+
+export class Hashed {
+  /** @internal */
+  #secret = 1
+}
+
+export namespace Types {
+  export interface Shown { a: string }
+  /** @internal */
+  export interface Hidden { b: string }
+}
+`
+
+/** Each entity's data, by its ID after the package and subpath. */
+async function dataOf(t: TestContext, stripInternal: boolean): Promise<Map<string, Record<string, unknown>>> {
+  const prefix = `ts-api:${encodeURIComponent(PACKAGE)}:.:`
+  const extraction = await extract(t, {'tsconfig.json': tsconfig(stripInternal), 'src/index.ts': facts}, {printed: false})
+  return new Map(extraction.entities.map(entity => [entity.id.slice(prefix.length), (entity.data ?? {}) as Record<string, unknown>]))
+}
+
+/** An entity's `contract.native`, or none. */
+function native(data: Record<string, unknown> | undefined): unknown {
+  const contract = data?.contract
+  return typeof contract === 'object' && contract !== null ? Reflect.get(contract, 'native') : undefined
+}
+
+test('under stripInternal, a kept declaration is described as its declaration file is', async t => {
+  const stripped = await dataOf(t, true)
+  // An @internal private member isn't emitted, so it doesn't make the class nominal; a #private field always is.
+  assert.equal(native(stripped.get('Branded')), undefined)
+  assert.deepEqual(native(stripped.get('Hashed')), {nominalBrand: true})
+  assert.equal(stripped.get('Types')?.signature, 'namespace Types { interface Shown { a: string } }')
+  const kept = await dataOf(t, false)
+  assert.deepEqual(native(kept.get('Branded')), {nominalBrand: true, staticNominalBrand: true})
+  assert.match(String(kept.get('Types')?.signature), /interface Hidden/u)
 })

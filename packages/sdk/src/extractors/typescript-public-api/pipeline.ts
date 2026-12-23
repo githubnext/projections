@@ -39,7 +39,7 @@ import {inTurn} from '../turns.ts'
 import {analyzeNow, type Analysis} from './analysis.ts'
 import {options, type Options} from './options.ts'
 import {Api, ENTITY, NAMESPACE, RESERVED, type ApiContext, type Export} from './api.ts'
-import {strippedInternal} from './internal.ts'
+import {strippedInternal, strippedMember, withoutInternal} from './internal.ts'
 
 /** A named step of typescript-public-api's composition. */
 export type ApiStage = Stage<Api>
@@ -228,18 +228,20 @@ export function drawMembers(api: Api, parent: string): void {
 
 /**
  * The strip-internal stage (`TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL`): under a tsconfig that sets `stripInternal`, each
- * drawn export and member the compiler leaves out of its declaration files (`strippedInternal`) is left out, an export
- * with its members.
+ * drawn export and member the compiler leaves out of its declaration files is left out (`strippedInternal`,
+ * `strippedMember`), an export with its members, and a kept export's facts are those its declaration file gives
+ * (`withoutInternal`): a class's nominal brands, a namespace of types' exports.
  */
 export function stripInternal(): ApiStage {
   return own(TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL, context => {
     const api = context.analysis
-    for (const {exported, entity} of api.declarations()) {
-      if (strippedInternal(api, exported.checker, exported.symbol)) api.remove(entity.id)
+    for (const declaration of api.declarations()) {
+      const {checker, symbol} = declaration.exported
+      if (strippedInternal(api, checker, symbol)) api.remove(declaration.entity.id)
+      else withoutInternal(api, declaration)
     }
     for (const member of api.members()) {
-      const parent = api.declaration(member.parent)
-      if (parent && strippedInternal(api, parent.exported.checker, member.symbol)) api.remove(member.entity.id)
+      if (strippedMember(api, member)) api.remove(member.entity.id)
     }
   })
 }

@@ -190,16 +190,20 @@ evidence can change without semantic equality changing.
 
 When the tsconfig a program is read with sets `stripInternal`, what the compiler
 leaves out of the declaration files it emits is left out of the API too, since
-the package never publishes it: an export, or a class's or interface's member (a
-constructor's parameter property included), marked `@internal` in a source file
-where declaration emit looks for the marker (the comment just before it,
+the package never publishes it: an export (a destructured one too), or a class's
+or interface's member (a constructor's parameter property, a constructor, and a
+call, construct or index signature included), marked `@internal` in a source
+file where declaration emit looks for the marker (the comment just before it,
 `/** @internal */` or `// @internal`), or declared in a class, interface or
-namespace that is. A declaration merged with others that aren't marked stays, as
-does a method with an overload that isn't marked; an `@internal` overload, call,
-construct or index signature beside others is kept. A type literal's or object
-literal's members, and declaration files, aren't stripped by the compiler, so
-they aren't here either. Without `stripInternal`, `@internal` declarations are
-the API, as the compiler emits them.
+namespace that is. A class is nominal only by the private members its
+declaration file keeps (a `#private` field always is), and a namespace of types
+is the exports it keeps. A declaration merged with others that aren't marked
+stays, as does a method with an overload that isn't marked; an `@internal`
+overload, or a call, construct or index signature, beside others that aren't is
+kept. A type literal's or object literal's members, and declaration files,
+aren't stripped by the compiler, so they aren't here either. Without
+`stripInternal`, `@internal` declarations are the API, as the compiler emits
+them.
 
 Limitations: this is a static checker surface, not a declaration emitter or
 complete ABI compatibility checker. Overload order is conservatively preserved
@@ -317,15 +321,18 @@ top in a custom extractor, without forking or patching the built-in.
   annotates an entity's `data` or leaves one out with `api.remove(id)` (an
   export with its members).
 - **Utilities.** `tagsOf(symbol)` and `hasTag(symbol, 'internal')` read JSDoc
-  tags; `strippedInternal(api, checker, symbol)` tells whether the compiler's
-  `stripInternal` leaves every declaration of a symbol out of the declaration
-  files it emits (`stripsInternal(api, checker)`, whether its program sets the
-  option, and `internalDeclaration(ts, declaration)`, whether it leaves one
-  declaration out); `generatedSource(file)` tells whether a file says it is
-  generated (`@generated`, `DO NOT EDIT`, `auto-generated`); `reexported(item)`
-  tells whether an entry point re-exports an export from another module, and
-  `declaredIn(api, node)` gives the file declaring it. `declare`, `drawMembers`
-  and `exportsOf` are the built-in's own steps.
+  tags; `strippedInternal(api, checker, symbol)` and
+  `strippedMember(api, member)` tell whether the compiler's `stripInternal`
+  leaves every declaration of a symbol, or a drawn member, out of the
+  declaration files it emits (`stripsInternal(api, checker)`, whether its
+  program sets the option, and `internalDeclaration(ts, declaration)`, whether
+  it leaves one declaration out), and `withoutInternal(api, declaration)`
+  describes a drawn export as its declaration file does; `generatedSource(file)`
+  tells whether a file says it is generated (`@generated`, `DO NOT EDIT`,
+  `auto-generated`); `reexported(item)` tells whether an entry point re-exports
+  an export from another module, and `declaredIn(api, node)` gives the file
+  declaring it. `declare`, `drawMembers` and `exportsOf` are the built-in's own
+  steps.
 - **Identity.** The built-in's entities are in the `ts-api` namespace: an
   export's ID is `exportId(package, subpath, name)`, a member's is below it, and
   each `contains` relationship goes from an export to a member. Draw your own

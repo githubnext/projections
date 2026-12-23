@@ -521,6 +521,23 @@ export const AdoptSkipSchema = define(
   }),
 )
 
+/** A candidate adopt was named but left out, and why. */
+export const AdoptNotAdoptedSchema = define(
+  'cli/adopt',
+  'notAdopted',
+  Closed(
+    {
+      projection: Identifier,
+      reason: Type.Enum(['needs', 'blocked'], {
+        description:
+          "Why: `needs`, explore reports a need that blocks it (such as a setting it can't choose), so it was neither swept nor written; `blocked`, every extraction of it failed, in adopt's sweep or the latest `explore --sweep`.",
+      }),
+      message: Type.String({description: 'What it needs, or the first error, and what to do about it.'}),
+    },
+    {description: 'A named candidate adopt left out. Any makes adopt exit with status 1; the others are still adopted.'},
+  ),
+)
+
 /** The JSON Schema of `projections.adopt`, what `projections adopt --json` prints. */
 export const CliAdoptSchema = define(
   'cli/adopt',
@@ -539,12 +556,15 @@ export const CliAdoptSchema = define(
         {description: 'The definitions and the bookmarks file it writes, or would write.'},
       ),
       digest: annotated(Sha256Digest, {description: "The files' contents before, which a write must still find."}),
-      written: Type.Boolean({description: '`false` for `--dry-run`.'}),
-      adopted: Type.Array(Identifier),
+      written: Type.Boolean({description: '`false` for `--dry-run`, and when nothing was adopted.'}),
+      adopted: Type.Array(Identifier, {description: 'The candidates adopted: those named, less `notAdopted`.'}),
       bookmarked: Type.Array(
         Closed({id: Identifier, projection: Identifier, change: SweepChangeSchema, drawn: Type.Optional(AdoptDrawnSchema)}),
       ),
       skipped: Type.Array(AdoptSkipSchema, {description: 'Changes too large to read, which adopt did not bookmark.'}),
+      notAdopted: Type.Array(AdoptNotAdoptedSchema, {
+        description: 'The candidates named that adopt left out, in the order they were named: empty when it adopted them all.',
+      }),
       notes: Type.Array(AdoptNoteSchema),
     },
     {description: 'The definitions and bookmarks adopting projections writes (`projections adopt --json`).'},

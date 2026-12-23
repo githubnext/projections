@@ -508,6 +508,9 @@ func migrate(db *gorm.DB, caches []*Cache) {
 	} else {
 		db.AutoMigrate(&Flag{})
 	}
+	if tx, err := gorm.Open(dialector, &gorm.Config{}); err == nil {
+		tx.AutoMigrate(&Account{})
+	}
 	if tx, err := gorm.Open(dialector); err != nil {
 		return
 	} else if ready {
@@ -523,7 +526,7 @@ func migrate(db *gorm.DB, caches []*Cache) {
 	db.AutoMigrate(&User{})
 }
 "#;
-        assert_eq!(registered(&[("main.go", main)]), ["Order", "Post", "User"]);
+        assert_eq!(registered(&[("main.go", main)]), ["Account", "Order", "Post", "User"]);
     }
 
     #[test]

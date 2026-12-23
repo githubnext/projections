@@ -28,8 +28,11 @@ pub(super) struct Scopes {
     /// The blocks of `switch` and `select` bodies, and of their clauses.
     switches: BTreeSet<usize>,
     clauses: BTreeSet<usize>,
-    /// The implicit blocks of `if` statements, open until their last branch ends.
+    /// The implicit blocks of `if` statements, open until their last branch ends; the braces that open their branches'
+    /// bodies, and those bodies' blocks.
     ifs: BTreeSet<usize>,
+    branch_braces: BTreeSet<usize>,
+    branches: BTreeSet<usize>,
     pub(super) current: Scope,
 }
 
@@ -39,24 +42,30 @@ impl Scopes {
         match &tokens[at].kind {
             Kind::Punct('{') => {
                 let block = self.bodies.remove(&at).unwrap_or_else(|| self.block());
+                let after_else = at > 0 && tokens[at - 1].is_ident(ELSE);
+                if self.branch_braces.remove(&at) || after_else {
+                    self.branches.insert(block);
+                }
                 self.enter(block);
             }
             Kind::Punct('}') => {
                 if self.open.last().is_some_and(|block| self.clauses.contains(block)) {
                     self.leave();
                 }
-                self.leave();
+                let ended = self.leave();
                 // A branch ends its `if` statement, and an `if` that is an `else` branch the one around it, unless an
-                // `else` follows.
+                // `else` follows. Any other block (a composite literal in the header, say) ends nothing more.
+                let branch = ended.is_some_and(|block| self.branches.contains(&block));
                 let continues = tokens.get(at + 1).is_some_and(|token| token.is_ident(ELSE));
-                while !continues && self.open.last().is_some_and(|block| self.ifs.contains(block)) {
+                while branch && !continues && self.open.last().is_some_and(|block| self.ifs.contains(block)) {
                     self.leave();
                 }
             }
             Kind::Ident(keyword) if keyword == IF => {
-                if statement_body(tokens, at).is_some() {
+                if let Some(brace) = statement_body(tokens, at) {
                     let block = self.block();
                     self.ifs.insert(block);
+                    self.branch_braces.insert(brace);
                     self.enter(block);
                 }
             }
@@ -99,10 +108,11 @@ impl Scopes {
         self.current = Some(block);
     }
 
-    fn leave(&mut self) {
-        if let Some(block) = self.open.pop() {
-            self.current = self.parents[block];
-        }
+    /// Leaves the block open, returning it.
+    fn leave(&mut self) -> Option<usize> {
+        let block = self.open.pop()?;
+        self.current = self.parents[block];
+        Some(block)
     }
 
     /// A new block, within the one open.
@@ -227,7 +237,7 @@ mod tests {
     #[test]
     fn an_if_s_initializer_is_its_branches() {
         let source = tokens(
-            "func f() {\n\tif d := 1; d > 0 {\n\t\tp := 1\n\t} else if e := 2; e > 0 {\n\t\tq := 1\n\t} else {\n\t\tr := 1\n\t}\n\tc := 3\n}\n",
+            "func f() {\n\tif d := (T{}); d > (U{}) {\n\t\tp := 1\n\t} else if e := 2; e > 0 {\n\t\tq := 1\n\t} else {\n\t\tr := 1\n\t}\n\tc := 3\n}\n",
         );
         let mut scopes = Scopes::default();
         let mut found = Vec::new();

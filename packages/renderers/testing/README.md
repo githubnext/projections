@@ -355,8 +355,9 @@ separately from failures. They follow the visual craft rules in the authoring
 guide, though a renderer may have good reason to break them.
 
 - `chip-density`: Use chips sparingly. Reported when a unit has more than six
-  boxed values (excluding change marks), or at least four and one for every 15
-  characters of its text. A selectable chip counts as half.
+  boxed values (excluding change marks, and a route's method pill, the kit's
+  `HttpMethod`, which is part of the route), or at least four and one for every
+  15 characters of its text. A selectable chip counts as half.
 - `mixed-treatments`: One emphasis per line. Reported when a line adds a
   decorative color (a hue other than a change or category color, such as the
   accent) to code or bold, or uses all three. Muted text counts as plain, and

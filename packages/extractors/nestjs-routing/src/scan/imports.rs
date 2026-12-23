@@ -106,6 +106,7 @@ fn named(tokens: &[Token]) -> Result<Vec<(&Token, String)>, String> {
 /// Each call of a method [`CALLS`] names, through a member (`app.setGlobalPrefix(…)`), with its receiver's names.
 pub fn calls(tokens: &[Token]) -> Vec<Call> {
     let mut found = Vec::new();
+    let openers = super::chains::openers(tokens);
     for (at, token) in tokens.iter().enumerate() {
         if token.kind != Kind::Ident || !CALLS.contains(&token.text.as_str()) || at < 2 {
             continue;
@@ -123,10 +124,18 @@ pub fn calls(tokens: &[Token]) -> Vec<Call> {
             names.push(&tokens[start].text);
         }
         names.reverse();
+        // A fluent call is on its chain's names: `app` in `app.enableVersioning().setGlobalPrefix('api')`.
+        let fluent = (start == at && tokens[at - 2].is(")"))
+            .then(|| super::chains::base(tokens, &openers, at - 2))
+            .flatten();
+        let text_start = fluent.as_ref().map_or(start, |(_, first)| *first);
+        if let Some((receiver, _)) = fluent {
+            names.splice(0..0, receiver);
+        }
         found.push(Call {
             callee: names.join("."),
             arguments,
-            text: written(&tokens[start..end]),
+            text: written(&tokens[text_start..end]),
             line: token.line,
             at,
             assigned: super::assigned::assigned(tokens, start),

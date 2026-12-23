@@ -98,23 +98,39 @@ fn body(tokens: &[Token], from: usize) -> Option<Range<usize>> {
 }
 
 /// The name of the function whose parameters start at `start`: `name` in `function name(` and a method's `name(`
-/// (for a block body, not an arrow), and in `name = (…) =>`, `name: (…) =>` and `name = function (…)`, `async` allowed
-/// before the parameters or `function`.
+/// (for a block body, not an arrow), and the binding in `name = (…) =>`, `name: Type = (…) =>`, `name: (…) =>` and
+/// `name = function apply(…)` (rather than the expression's own name), `async` allowed before the parameters or
+/// `function`.
 fn declared(tokens: &[Token], start: usize, arrow: bool) -> Option<String> {
     let mut at = start.checked_sub(1)?;
     let before = &tokens[at];
-    if !arrow && before.kind == Kind::Ident && !HEADS.contains(&before.text.as_str()) && !before.is_word("async") {
-        return Some(before.text.clone());
+    let named = !arrow && before.kind == Kind::Ident && !HEADS.contains(&before.text.as_str()) && !before.is_word("async");
+    let own = named.then(|| before.text.clone());
+    let expression = |at: usize| at.checked_sub(1).is_some_and(|keyword| tokens[keyword].is_word("function"));
+    if own.is_some() && !expression(at) {
+        return own;
     }
-    if !arrow && before.is_word("function") {
-        at = at.checked_sub(1)?;
+    // Past `function` and `async` to what comes before them, the declaration's own name when nothing does.
+    if own.is_some() || (!arrow && before.is_word("function")) {
+        let function = at - usize::from(own.is_some());
+        let Some(previous) = function.checked_sub(1) else {
+            return own;
+        };
+        at = previous;
     }
     if tokens[at].is_word("async") {
-        at = at.checked_sub(1)?;
+        let Some(previous) = at.checked_sub(1) else {
+            return own;
+        };
+        at = previous;
     }
-    let name = &tokens[at.checked_sub(1)?];
-    let assigned = tokens[at].is("=") || tokens[at].is(":");
-    (assigned && name.kind == Kind::Ident).then(|| name.text.clone())
+    if tokens[at].is("=") {
+        let binding = super::assigned::assigned(tokens, at + 1);
+        return binding.map(|name| name.rsplit('.').next().unwrap_or(&name).to_owned()).or(own);
+    }
+    let name = at.checked_sub(1).map(|index| &tokens[index]);
+    let property = tokens[at].is(":") && name.is_some_and(|name| name.kind == Kind::Ident);
+    property.then(|| name.map(|name| name.text.clone())).flatten().or(own)
 }
 
 /// An argument's name or member, `app` or `this.app`, when it is one.

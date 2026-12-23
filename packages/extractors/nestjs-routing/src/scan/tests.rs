@@ -295,3 +295,28 @@ fn generic_functions_and_arrows_without_semicolons() {
     let enable = scanned.calls.iter().find(|call| call.method() == "enableVersioning").unwrap();
     assert!(versions.body.contains(&enable.at), "{versions:?}");
 }
+
+#[test]
+fn bindings_name_function_expressions_and_fluent_calls_are_on_their_chain_s_names() {
+    let source = "const configure = function apply(app) {};\nconst typed: Configure = async (app) => {};\nfunction ready(app): { ready: boolean } { app.setGlobalPrefix('api'); }\nthis.app.use(pipe).enableVersioning().setGlobalPrefix('api');\nfactory().setGlobalPrefix('x');\n";
+    let scanned = scan(source).unwrap();
+    let names: Vec<&str> = scanned.functions.iter().map(|function| function.name.as_str()).collect();
+    assert_eq!(names, ["configure", "typed", "ready"]);
+    // An object return type isn't the function's body.
+    let prefix = &scanned.calls[0];
+    assert!(scanned.functions[2].body.contains(&prefix.at));
+    let callees: Vec<&str> = scanned.calls.iter().map(|call| call.callee.as_str()).collect();
+    assert_eq!(
+        callees,
+        [
+            "app.setGlobalPrefix",
+            "this.app.enableVersioning",
+            "this.app.setGlobalPrefix",
+            "setGlobalPrefix"
+        ]
+    );
+    assert_eq!(
+        scanned.calls[2].text,
+        "this.app.use(pipe).enableVersioning().setGlobalPrefix('api')"
+    );
+}

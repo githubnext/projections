@@ -36,7 +36,8 @@ pub(super) fn return_type_end(tokens: &[Token], from: usize) -> usize {
     while let Some(token) = tokens.get(at) {
         if token.kind == Kind::Ident || token.is(".") || token.is("|") || token.is("&") {
             at += 1;
-        } else if token.is("[") {
+        } else if token.is("[") || (token.is("{") && ["|", "&", ":"].iter().any(|text| tokens[at - 1].is(text))) {
+            // A tuple, or an object type where a type starts: `: { ready: boolean }`.
             at = closing(tokens, at).map_or(tokens.len(), |close| close + 1);
         } else if token.is("<") && skip_angles(tokens, at) > at {
             at = skip_angles(tokens, at);

@@ -258,6 +258,28 @@ fn only_calls_on_an_application_nest_factory_created_configure_it() {
 }
 
 #[test]
+fn helpers_in_every_form_and_fluent_calls_configure_the_application() {
+    let main = "import { NestFactory } from '@nestjs/core';\nimport { configure } from './setup';\nconst app = await NestFactory.create(AppModule);\nconfigure(app);\n";
+    for setup in [
+        "export const configure = function apply(app) {\n  app.setGlobalPrefix('api');\n};\n",
+        "export const configure: Configure = (app) => {\n  app.setGlobalPrefix('api');\n};\n",
+        "export function configure(app: INestApplication): { ready: boolean } {\n  app.setGlobalPrefix('api');\n  return { ready: true };\n}\n",
+        "export function configure(app) {\n  app.useGlobalPipes(pipe).setGlobalPrefix('api');\n}\n",
+    ] {
+        let files = [
+            ("src/main.ts", main),
+            ("src/setup.ts", setup),
+            ("src/orders.controller.ts", CONTROLLER),
+        ];
+        let extraction = extract_files(&files, json!({}));
+        assert_eq!(table(&extraction), ["GET /api/orders OrdersController.list"], "{setup}");
+    }
+    let fluent = "import { NestFactory } from '@nestjs/core';\nconst app = await NestFactory.create(AppModule);\napp.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' }).setGlobalPrefix('api');\n";
+    let extraction = extract_files(&[("src/main.ts", fluent), ("src/orders.controller.ts", CONTROLLER)], json!({}));
+    assert_eq!(table(&extraction), ["GET /api/v1/orders OrdersController.list"]);
+}
+
+#[test]
 fn an_arrow_helper_without_a_semicolon_holds_only_its_own_line() {
     let main = "import { NestFactory } from '@nestjs/core';\nimport { cors } from './setup';\nconst app = await NestFactory.create(AppModule);\ncors(app);\n";
     let setup = "export const cors = app => app.enableCors()\nexport function unused(app) {\n  app.setGlobalPrefix(prefix)\n}\n";

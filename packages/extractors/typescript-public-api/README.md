@@ -188,6 +188,19 @@ nominal branding changes the API without revealing private names, types or
 bodies. Protected members remain because they affect subclass consumers. Source
 evidence can change without semantic equality changing.
 
+When the tsconfig a program is read with sets `stripInternal`, what the compiler
+leaves out of the declaration files it emits is left out of the API too, since
+the package never publishes it: an export, or a class's or interface's member (a
+constructor's parameter property included), marked `@internal` in a source file
+where declaration emit looks for the marker (the comment just before it,
+`/** @internal */` or `// @internal`), or declared in a class, interface or
+namespace that is. A declaration merged with others that aren't marked stays, as
+does a method with an overload that isn't marked; an `@internal` overload, call,
+construct or index signature beside others is kept. A type literal's or object
+literal's members, and declaration files, aren't stripped by the compiler, so
+they aren't here either. Without `stripInternal`, `@internal` declarations are
+the API, as the compiler emits them.
+
 Limitations: this is a static checker surface, not a declaration emitter or
 complete ABI compatibility checker. Overload order is conservatively preserved
 even for disjoint signatures: utility-type inference can observe the last
@@ -267,17 +280,20 @@ top in a custom extractor, without forking or patching the built-in.
   `typescript-public-api/members` (`TYPESCRIPT_PUBLIC_API.MEMBERS`, each class's
   and interface's public members, and the statics of a value merged into an
   interface, a type alias or a function, unless it is exported only as a type),
-  each made by its factory: `entries()`, `exportsStage()`, `declarations()` and
-  `members()`. Put a stage of your own before or after one of them, or replace
-  or remove one, with `before`, `after`, `replace` and `without`. A stage that
-  sets `context.metadata.limitations` adds to the built-in's.
-- **The printed declaration.** `printed(options)`, after `members`
-  (`defaults(options).after(TYPESCRIPT_PUBLIC_API.MEMBERS, printed())`), records
-  each entity's declaration as TypeScript's declaration emit prints it, as
-  `contract.printed`: the re-export hops from its entry point (a hop to one of
-  the package's own modules written `"<module>"`), then every declaration merged
-  into it, without comments or the members drawn as entities of their own: a
-  class's or an interface's, and the statics of a `const`, `function` or
+  then `typescript-public-api/strip-internal`
+  (`TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL`, under `stripInternal`, leaves out the
+  `@internal` exports and members the compiler doesn't emit), each made by its
+  factory: `entries()`, `exportsStage()`, `declarations()`, `members()` and
+  `stripInternal()`. Put a stage of your own before or after one of them, or
+  replace or remove one, with `before`, `after`, `replace` and `without`. A
+  stage that sets `context.metadata.limitations` adds to the built-in's.
+- **The printed declaration.** `printed(options)`, after `strip-internal`
+  (`defaults(options).after(TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL, printed())`),
+  records each entity's declaration as TypeScript's declaration emit prints it,
+  as `contract.printed`: the re-export hops from its entry point (a hop to one
+  of the package's own modules written `"<module>"`), then every declaration
+  merged into it, without comments or the members drawn as entities of their
+  own: a class's or an interface's, and the statics of a `const`, `function` or
   `namespace` merged into it, each printed from that value's emitted declaration
   (`make(): Shape;`, `const v = 1;`), as a class's statics are from the class.
   Compound statics use the same path for literal members inside emitted
@@ -301,9 +317,13 @@ top in a custom extractor, without forking or patching the built-in.
   annotates an entity's `data` or leaves one out with `api.remove(id)` (an
   export with its members).
 - **Utilities.** `tagsOf(symbol)` and `hasTag(symbol, 'internal')` read JSDoc
-  tags; `generatedSource(file)` tells whether a file says it is generated
-  (`@generated`, `DO NOT EDIT`, `auto-generated`); `reexported(item)` tells
-  whether an entry point re-exports an export from another module, and
+  tags; `strippedInternal(api, checker, symbol)` tells whether the compiler's
+  `stripInternal` leaves every declaration of a symbol out of the declaration
+  files it emits (`stripsInternal(api, checker)`, whether its program sets the
+  option, and `internalDeclaration(ts, declaration)`, whether it leaves one
+  declaration out); `generatedSource(file)` tells whether a file says it is
+  generated (`@generated`, `DO NOT EDIT`, `auto-generated`); `reexported(item)`
+  tells whether an entry point re-exports an export from another module, and
   `declaredIn(api, node)` gives the file declaring it. `declare`, `drawMembers`
   and `exportsOf` are the built-in's own steps.
 - **Identity.** The built-in's entities are in the `ts-api` namespace: an

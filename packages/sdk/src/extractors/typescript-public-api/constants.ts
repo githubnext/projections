@@ -12,8 +12,9 @@ export const ELIDED_MODULE = '<module>'
 
 /**
  * The options the `printed` stage's declaration-emitting twin of a program takes over the project's own: declarations
- * only, nothing written beside them, `@internal` declarations kept, since the stages decide what is public, and no
- * module resolution trace, which the compiler writes to stdout, where only the extraction goes.
+ * only, nothing written beside them, and no module resolution trace, which the compiler writes to stdout, where only the
+ * extraction goes. The project's own `stripInternal` stays, so its `@internal` declarations are left out of the text as
+ * the `strip-internal` stage leaves them out of the API.
  */
 export const DECLARATION_EMIT_OPTIONS = {
   declaration: true,
@@ -25,7 +26,6 @@ export const DECLARATION_EMIT_OPTIONS = {
   inlineSourceMap: false,
   composite: false,
   incremental: false,
-  stripInternal: false,
   traceResolution: false,
 } as const
 

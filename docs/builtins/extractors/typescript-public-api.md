@@ -212,6 +212,17 @@ preserve the checker's order. Private members, `#private` fields, and function
 bodies are omitted; classes with private members are marked for nominal
 comparison without exposing those fields.
 
+When your tsconfig sets `stripInternal`, exports and members marked `@internal`
+are left out as the compiler leaves them out of the declaration files it emits,
+so they aren't your API and removing one isn't a change. That covers what
+declaration emit looks at: the comment just before an export, a class's or
+interface's member or a constructor's parameter property, or before the class,
+interface or namespace declaring it. A declaration merged with one that isn't
+marked stays, as does an `@internal` overload beside overloads that aren't, and
+members of type literals, object literals and declaration files, which the
+compiler doesn't strip. Without `stripInternal`, `@internal` declarations are
+part of the API, as your published declarations include them.
+
 Exported types, declaration-file types, and types declared in another package
 (such as a sibling workspace package) appear by name in signatures, at any
 depth: an alias for a union stays named inside another union
@@ -488,12 +499,12 @@ for how the compiler is located.
 The built-in is composable: it is composed from the public library
 `@githubnext/projections-sdk/extractors/typescript-public-api`. When your
 packages follow a convention about what is public that TypeScript doesn't
-record, such as a release tag policy (`@internal`, `@beta`), a barrel that is
-the only public way in, or generated clients that aren't your API, write it as a
-pass of your own and assemble it with the built-in's passes in a small typed
-program, run as a custom extractor, without forking the built-in. The items it
-keeps have the built-in's IDs, so `api-compatibility` compares them as it does
-the built-in's. See
+record, such as a release tag policy (`@beta`, or `@internal` without
+`stripInternal`), a barrel that is the only public way in, or generated clients
+that aren't your API, write it as a pass of your own and assemble it with the
+built-in's passes in a small typed program, run as a custom extractor, without
+forking the built-in. The items it keeps have the built-in's IDs, so
+`api-compatibility` compares them as it does the built-in's. See
 [Extending](../../../packages/extractors/typescript-public-api/README.md#extending).
 
 ## Build your own

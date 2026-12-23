@@ -39,6 +39,7 @@ import {inTurn} from '../turns.ts'
 import {analyzeNow, type Analysis} from './analysis.ts'
 import {options, type Options} from './options.ts'
 import {Api, ENTITY, NAMESPACE, RESERVED, type ApiContext, type Export} from './api.ts'
+import {strippedInternal} from './internal.ts'
 
 /** A named step of typescript-public-api's composition. */
 export type ApiStage = Stage<Api>
@@ -53,6 +54,11 @@ export const TYPESCRIPT_PUBLIC_API = stageNames('typescript-public-api', {
   DECLARATIONS: 'declarations',
   /** Draws the public members of each drawn class and interface. */
   MEMBERS: 'members',
+  /**
+   * Under a tsconfig that sets `stripInternal`, leaves out the exports and members marked `@internal` that the compiler
+   * leaves out of the declaration files it emits, so they are never the package's API.
+   */
+  STRIP_INTERNAL: 'strip-internal',
   /**
    * Records each drawn entity's declaration as TypeScript's declaration emit prints it (`contract.printed`), so a change
    * the other facts miss still shows. Not in `defaults(options)` yet: `printed()` composes it.
@@ -221,11 +227,29 @@ export function drawMembers(api: Api, parent: string): void {
 }
 
 /**
+ * The strip-internal stage (`TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL`): under a tsconfig that sets `stripInternal`, each
+ * drawn export and member the compiler leaves out of its declaration files (`strippedInternal`) is left out, an export
+ * with its members.
+ */
+export function stripInternal(): ApiStage {
+  return own(TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL, context => {
+    const api = context.analysis
+    for (const {exported, entity} of api.declarations()) {
+      if (strippedInternal(api, exported.checker, exported.symbol)) api.remove(entity.id)
+    }
+    for (const member of api.members()) {
+      const parent = api.declaration(member.parent)
+      if (parent && strippedInternal(api, parent.exported.checker, member.symbol)) api.remove(member.entity.id)
+    }
+  })
+}
+
+/**
  * typescript-public-api's default composition, made of its stages' factories. No option changes its stages: the options
  * (the configurations and entry points to read) are the analysis's, and `options` keeps the shape a composition takes.
  */
 export function defaults(_options: Options = {}): Pipeline<Api> {
-  return new Pipeline([entries(), exportsStage(), declarations(), members()])
+  return new Pipeline([entries(), exportsStage(), declarations(), members(), stripInternal()])
 }
 
 /** A failure of an extension's stage, which names the stage and keeps what it threw as its cause. */

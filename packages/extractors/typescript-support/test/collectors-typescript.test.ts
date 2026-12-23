@@ -101,7 +101,8 @@ test('public API resolves barrel aliases, overloads, classes, methods, generics 
 for (const annotated of [true, false]) {
   test(`compound callable exports expose ${annotated ? 'annotated' : 'inferred'} static members through aliases`, async t => {
     const source = (members: boolean, parameter = 'string') => {
-      const annotation = annotated ? `: typeof Impl${members ? ' & { readonly Actions: typeof Action; Link?: typeof Action }' : ''}` : ''
+      const publicType = members ? 'typeof Impl & { readonly Actions: typeof Action; Link?: typeof Action }' : 'typeof Impl'
+      const annotation = annotated ? `: ${publicType}` : ''
       const properties = [...(members ? ['Actions: Action', 'Link: Action'] : []), ...(annotated ? ['Hidden: Action'] : [])]
       return `
         function Impl(props: { title: string }): string { return props.title }

@@ -4530,7 +4530,8 @@ type RendererSourceBuildOptions = Omit<RendererBuildOptions, "accepts" | "compar
 A renderer build whose manifest comes from the package's source `renderer.json` (see `RendererSource`), and whose
 view or entry, JSX settings, stylesheets and capabilities come from code, in the team's Vite config, where its dev
 server reads them too. A manifest field given here as well joins the source's: a field only one of them gives is
-taken from it, and one both give must be the same, or the build fails naming it.
+taken from it, and one both give must be the same, or the build fails naming it. So `{view, name}` is one: its
+`title` comes from the source, and without a source the build fails asking for it.
 
 ### `rendererSourceOptions`
 

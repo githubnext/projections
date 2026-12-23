@@ -45,8 +45,9 @@ test('the development server accepts sandboxed frames and loopback pages only, a
 test('a renderer config takes a view or an entry, and capabilities only for a view', () => {
   const base = {name: 'flags', title: 'Flags'}
   assert.throws(() => rendererConfig(base), /needs a view/u)
-  // Without a renderer.json, the config gives the whole manifest.
-  assert.throws(() => rendererConfig({name: 'flags', view: 'src/view.tsx'}), /needs a title beside its name/u)
+  // Without a renderer.json, the config gives the whole manifest: a missing title fails here, not in the bundle.
+  assert.throws(() => rendererConfig({name: 'flags', view: 'src/view.tsx'}), /needs a name and a title, or a renderer\.json/u)
+  assert.throws(() => rendererConfig({title: 'Flags', view: 'src/view.tsx'}), /needs a name and a title, or a renderer\.json/u)
   assert.throws(() => rendererConfig({...base, view: 'src/view.tsx', entry: 'src/main.tsx'}), /not both/u)
   assert.throws(
     () => rendererConfig({...base, entry: 'src/main.tsx', changeHighlighting: 'none'}),
@@ -391,6 +392,11 @@ test("manifest fields given to rendererConfig join the package's renderer.json; 
       handles: [],
       comparisonModes: ['diff', 'side-by-side'],
     })
+    // A name without a title takes the title from renderer.json.
+    await build({...rendererConfig({entry: 'src/main.js', name: 'messages', outDir: 'named'}), root, configFile: false, logLevel: 'silent'})
+    const named = JSON.parse(readFileSync(join(root, 'named/renderer.json'), 'utf8'))
+    assert.deepEqual([named.name, named.title, named.comparisonModes], ['messages', 'Messages', ['diff', 'side-by-side']])
+    assert.match(readFileSync(join(root, 'named/index.html'), 'utf8'), /<title>Messages<\/title>/u)
     // A field only code gives joins the source's; one set in both must agree.
     const nests = rendererSourceOptions(source, 'renderer.json', {entry: 'src/main.js', nests: ['graph']})
     assert.deepEqual([nests.title, nests.comparisonModes, nests.nests], ['Messages', ['diff', 'side-by-side'], ['graph']])

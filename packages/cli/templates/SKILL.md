@@ -858,9 +858,9 @@ it, and it is the view people review changes in: one static picture of the
 union of both revisions, in the renderer's own form, with everything added,
 removed or changed marked where it is. Get it right, then add side by side and
 animated from the same view if time allows. The starter does this:
-`src/diff.tsx` is its diff, `src/view.tsx` its other modes, and
-`vite.config.ts` declares `comparisonModes: ['diff', 'side-by-side',
-'animated', 'swipe']` (diff first). In diff mode (`props.diff`):
+`src/diff.tsx` is its diff, `src/view.tsx` its other modes, and its
+`renderer.json` declares `comparisonModes: ["diff", "side-by-side",
+"animated", "swipe"]` (diff first). In diff mode (`props.diff`):
 
 - `diffModel(model)` lists every entity of either revision once (`entity`
   is After's version, or Before's for a removed one; `fields` says what

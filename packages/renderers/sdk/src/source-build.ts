@@ -43,7 +43,8 @@ type ManifestOptions = 'name' | 'title' | 'handles' | 'comparisonModes' | 'accep
  * A renderer build whose manifest comes from the package's source `renderer.json` (see `RendererSource`), and whose
  * view or entry, JSX settings, stylesheets and capabilities come from code, in the team's Vite config, where its dev
  * server reads them too. A manifest field given here as well joins the source's: a field only one of them gives is
- * taken from it, and one both give must be the same, or the build fails naming it.
+ * taken from it, and one both give must be the same, or the build fails naming it. So `{view, name}` is one: its
+ * `title` comes from the source, and without a source the build fails asking for it.
  */
 export type RendererSourceBuildOptions = Omit<RendererBuildOptions, ManifestOptions | 'outDir'> &
   Partial<Pick<RendererBuildOptions, ManifestOptions>> & {
@@ -125,17 +126,20 @@ export function rendererSourceOptions(
 
 /**
  * The build options `rendererConfig` builds from: `options` joined with the package's source `renderer.json` (its
- * `source`, default `renderer.json`) when there is one. A package without one, as the built-in renderers are, gives
- * its whole manifest, with a `name`, in `options`.
+ * `source`, default `renderer.json`) when there is one, which gives any manifest field `options` doesn't, `title`
+ * included. A package without one, as the built-in renderers are, gives its whole manifest in `options`.
  *
- * @throws `Error` when the source can't be read or is invalid, or a manifest field differs between the two.
+ * @throws `Error` when there is no source and `options` gives no `name` or no `title`, when the source can't be read or
+ * is invalid, or when a manifest field differs between the two.
  */
 export function rendererBuildOptions(options: RendererBuildOptions | RendererSourceBuildOptions): RendererBuildOptions {
   const {source, ...build} = 'source' in options ? options : {...options, source: undefined}
   const file = source ?? defaultRendererSource
   const {name, title} = build
-  if (source === undefined && name !== undefined && !sourceFileExists(file)) {
-    if (title === undefined) throw new Error(`rendererConfig needs a title beside its name, or a ${file} that holds the manifest`)
+  if (source === undefined && !sourceFileExists(file)) {
+    if (name === undefined || title === undefined) {
+      throw new Error(`rendererConfig needs a name and a title, or a ${file} beside it that holds the manifest; there is no ${file}`)
+    }
     return {...build, name, title}
   }
   return rendererSourceOptions(readRendererSource(file), file, build)

@@ -1,7 +1,9 @@
-// The scope opening page's script (scope-opening.spec.ts bundles it): a renderer of one kit `DataTable` on the
-// `ContentView` stage, as the shell draws it: opened on a changed row far down the page (`useOpeningReveal`), and
-// gliding across the host's switches between Changes and All (`useScopeGlide`). The host's messages are the test's
-// (`send`), and `show` mounts the page anew, a scope the host replays before the first paint included.
+// The scope opening page's script (scope-opening.spec.ts bundles it): a renderer on the `ContentView` stage, as the
+// shell draws it, opened on a changed item far down the page (`useOpeningReveal`) and gliding across the host's
+// switches between Changes and All (`useScopeGlide`). It draws one kit `DataTable` that folds what Changes leaves out,
+// as wide as its frame or wider, or groups of cards drawn only for the items the scope holds (a subset layout). The
+// host's messages are the test's (`send`), and `show` mounts the page anew, a scope the host replays before the first
+// paint included.
 import {createElement as h, useMemo, useRef} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot, type Root} from 'react-dom/client'
@@ -9,7 +11,7 @@ import type {RendererClient} from '@githubnext/projections-renderer-sdk/client'
 import type {HostMessage} from '@githubnext/projections-renderer-sdk/protocol'
 import type {TableRow} from '../src/table.js'
 import {DataTable, type DataTableColumn} from '../src/react/data-table.js'
-import {ContentView} from '../src/react/layout-components.js'
+import {CardGrid, ContentView, EntityCard, Group} from '../src/react/layout-components.js'
 import {useOpeningReveal} from '../src/react/shell/opening-reveal.js'
 import {ScopeLandingContext, useScopeGlide} from '../src/react/shell/scope-glide.js'
 import '../react.css'
@@ -67,14 +69,33 @@ const rows: TableRow<Option>[] = Array.from({length: count}, (_, index) =>
 const shown = new Set([...changed].map(index => `option:${index}`))
 const scope = {changes: shown, context: new Set<string>(), shown}
 
+/**
+ * The subset page's cards, by group, in its order. Changes holds the languages (context around the change) and the
+ * changed grammar; All draws, besides, a group of language servers between them and the other grammars, so the page
+ * grows above the changed card.
+ */
+const languages = Array.from({length: 59}, (_, index) => `language:${index}`).concat('language:haskell')
+const servers = Array.from({length: 40}, (_, index) => `server:${index}`)
+const grammars = ['grammar:haskell', ...Array.from({length: 12}, (_, index) => `grammar:${index}`)]
+/** The changed card the subset page opens on. */
+const focusedCard = 'grammar:haskell'
+const cardScope = {changes: new Set([focusedCard]), context: new Set(languages), shown: new Set([...languages, focusedCard])}
+
+/** What the page draws: a table, a table wider than its frame, or groups of cards for the scope's items. */
+export type ScopeOpeningPage = 'table' | 'wide' | 'cards'
+
+/** The items the page opens on, by what it draws. */
+const focusOf: Record<ScopeOpeningPage, string> = {table: focused, wide: focusedWide, cards: focusedCard}
+/** The scope of Changes, by what the page draws. */
+const scopeOf: Record<ScopeOpeningPage, typeof scope> = {table: scope, wide: scope, cards: cardScope}
+
 declare global {
   var scopeOpening: {
     /**
-     * Mounts the page anew in the scope given; the host's scope sent before the first paint, as a host replays it, if
-     * `replay`; its table as wide as many declarers make it, so its box scrolls across, and opened on a row nearer its
-     * end, if `wide`.
+     * Mounts the page anew in the scope given, drawing `page` (default `table`); the host's scope sent before the first
+     * paint, as a host replays it, if `replay`.
      */
-    show: (scoped: boolean, replay: boolean, wide?: boolean) => void
+    show: (scoped: boolean, replay: boolean, page?: ScopeOpeningPage) => void
     /** The host switches to the scope given: its filter, then the renderer drawing it. */
     switchTo: (scoped: boolean) => void
   }
@@ -120,34 +141,73 @@ const send = (message: HostMessage) => {
 }
 const filter = (changesOnly: boolean): HostMessage => ({type: 'filter', query: '', changesOnly, ids: null, scope: null})
 
-/** The shell around the table: its glide across a switch of scope, and its opening on the focused row. */
-function Shell({scoped, wide}: {scoped: boolean; wide: boolean}) {
+/** One group of the subset page's cards, the changed one marked modified. */
+function CardGroup({title, ids}: {title: string; ids: readonly string[]}) {
+  return h(Group, {
+    title,
+    children: h(CardGrid, {
+      children: ids.map(id =>
+        h(EntityCard, {
+          key: id,
+          id,
+          label: id.slice(id.indexOf(':') + 1),
+          kind: title,
+          selected: false,
+          onSelect: ignore,
+          ...(id === focusedCard ? {mark: 'modified' as const, emphasis: 1} : {}),
+        }),
+      ),
+    }),
+  })
+}
+
+/** The subset page: only the scope's items, in groups; All draws the language servers and the other grammars too. */
+function Cards({scoped}: {scoped: boolean}) {
+  if (scoped) {
+    return [
+      h(CardGroup, {key: 'languages', title: 'Languages', ids: languages}),
+      h(CardGroup, {key: 'grammars', title: 'Grammars', ids: [focusedCard]}),
+    ]
+  }
+  return [
+    h(CardGroup, {key: 'languages', title: 'Languages', ids: languages}),
+    h(CardGroup, {key: 'servers', title: 'Language servers', ids: servers}),
+    h(CardGroup, {key: 'grammars', title: 'Grammars', ids: grammars}),
+  ]
+}
+
+/** The page's table, as wide as its frame or, `wide`, wider. */
+function Table({scoped, wide}: {scoped: boolean; wide: boolean}) {
+  return h(DataTable<Option>, {
+    label: 'Options',
+    noun: 'options',
+    columns: wide ? wideColumns : columns,
+    rows,
+    comparing: true,
+    diff: true,
+    progress: 1,
+    emphasis: () => 1,
+    selectedId: null,
+    onSelect: ignore,
+    ...(scoped ? {scope} : {}),
+  })
+}
+
+/** The shell around the page: its glide across a switch of scope, and its opening on the focused item. */
+function Shell({scoped, page}: {scoped: boolean; page: ScopeOpeningPage}) {
   const root = useRef<HTMLDivElement>(null)
   const environment = useMemo(() => ({reducedMotion: false}), [])
-  const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scoped ? scope : undefined, environment)
-  const ids = useMemo(() => new Set([wide ? focusedWide : focused]), [wide])
-  useOpeningReveal(root, ids, rows, [], client, subscribeSwitch)
+  const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scoped ? scopeOf[page] : undefined, environment)
+  const ids = useMemo(() => new Set([focusOf[page]]), [page])
+  useOpeningReveal(root, ids, page, [], client, subscribeSwitch)
+  const content = page === 'cards' ? h(Cards, {scoped}) : h(Table, {scoped, wide: page === 'wide'})
   return h(
     ScopeLandingContext,
     {value: reportLanding},
     h(
       'div',
       {ref: root, className: 'pk', 'data-mode': 'comparison', ...(scoped ? {'data-scope': 'changes'} : {})},
-      h(ContentView, {
-        children: h(DataTable<Option>, {
-          label: 'Options',
-          noun: 'options',
-          columns: wide ? wideColumns : columns,
-          rows,
-          comparing: true,
-          diff: true,
-          progress: 1,
-          emphasis: () => 1,
-          selectedId: null,
-          onSelect: ignore,
-          ...(scoped ? {scope} : {}),
-        }),
-      }),
+      h(ContentView, {children: content}),
     ),
   )
 }
@@ -155,19 +215,19 @@ function Shell({scoped, wide}: {scoped: boolean; wide: boolean}) {
 const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
 let root: Root | undefined
-let wideTable = false
+let drawn: ScopeOpeningPage = 'table'
 globalThis.scopeOpening = {
-  show(scoped, replay, wide = false) {
+  show(scoped, replay, page = 'table') {
     root?.unmount()
     root = createRoot(container)
-    wideTable = wide
-    flushSync(() => root?.render(h(Shell, {scoped: false, wide})))
+    drawn = page
+    flushSync(() => root?.render(h(Shell, {scoped: false, page})))
     // The host's scope arrives right after its documents, before anything is painted.
     if (replay) send(filter(scoped))
-    if (scoped) flushSync(() => root?.render(h(Shell, {scoped, wide})))
+    if (scoped) flushSync(() => root?.render(h(Shell, {scoped, page})))
   },
   switchTo(scoped) {
     send(filter(scoped))
-    flushSync(() => root?.render(h(Shell, {scoped, wide: wideTable})))
+    flushSync(() => root?.render(h(Shell, {scoped, page: drawn})))
   },
 }

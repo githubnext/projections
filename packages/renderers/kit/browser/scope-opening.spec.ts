@@ -5,13 +5,15 @@ import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
 import {openingRevealDepth} from '../src/constants.js'
 
 /**
- * A renderer of one kit `DataTable` opens on a changed row far down the page (`useOpeningReveal`) and glides across a
+ * A renderer of one kit `DataTable`, or of groups of cards, opens on a changed row far down the page (`useOpeningReveal`) and glides across a
  * switch between Changes and All (`useScopeGlide`). The opening placed the view again whenever the page resized until
  * something else moved it, and a switch to Changes shrinks the page: mid-glide, it scrolled the table's own box (which
  * scrolls across, so down too) to the row the glide still drew where it was, and the row jumped to its new place in one
  * frame. A table too wide for its frame, whose box scrolls across from the start, is the box the opening scrolls first
- * however the glide draws its rows. A switch the person sees ends the opening; a scope the host replays before the first
- * paint doesn't.
+ * however the glide draws its rows. A page of groups drawing only the scope's cards grows above the focused card on a
+ * switch to All, and the opening scrolled the page itself to hold the card a fifth of the way down, mid-glide, so the
+ * cards above it jumped. A switch the person sees ends the opening; a scope the host replays before the first paint
+ * doesn't.
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
 
@@ -69,14 +71,15 @@ async function settled(page: Page): Promise<void> {
 const rowTop = (page: Page) =>
   page.evaluate(() => document.querySelector('[data-entity-id="option:30"]')?.getBoundingClientRect().top ?? Number.NaN)
 
-for (const wide of [false, true]) {
+for (const drawn of ['table', 'wide'] as const) {
+  const wide = drawn === 'wide'
   const kind = wide ? 'a table wide enough to scroll across' : 'a table'
   const focused = wide ? 'option:36' : 'option:30'
   test(`switching All to Changes glides the focused changed row of ${kind} from where it was, never jumping in one frame`, async ({
     page,
   }) => {
     await page.setContent(await openingPage())
-    await page.evaluate(across => globalThis.scopeOpening.show(false, true, across), wide)
+    await page.evaluate(table => globalThis.scopeOpening.show(false, true, table), drawn)
     if (wide) {
       expect(
         await page.evaluate(() => {
@@ -134,4 +137,39 @@ test("the host's scope replayed before the first paint leaves the opening to pla
   await page.setViewportSize({width, height: tall})
   await settled(page)
   expect(await rowTop(page), 'placed again for the taller frame').toBeCloseTo(tall * openingRevealDepth, 0)
+})
+
+test('switching Changes to All on a page of groups that grows above the focused changed card never scrolls the page mid-glide', async ({
+  page,
+}) => {
+  await page.setContent(await openingPage())
+  await page.evaluate(() => globalThis.scopeOpening.show(true, true, 'cards'))
+  await settled(page)
+  expect(await page.evaluate(() => document.scrollingElement?.scrollTop), 'the page opens scrolled down to the card').toBeGreaterThan(0)
+  const frames = await page.evaluate(async ms => {
+    const read: {focused: number; context: number; scroll: number}[] = []
+    let reading = true
+    const top = (id: string) => document.querySelector(`[data-entity-id="${id}"]`)?.getBoundingClientRect().top ?? Number.NaN
+    const record = () => {
+      read.push({focused: top('grammar:haskell'), context: top('language:haskell'), scroll: document.scrollingElement?.scrollTop ?? 0})
+      if (reading) requestAnimationFrame(record)
+    }
+    record()
+    globalThis.scopeOpening.switchTo(false)
+    await new Promise(resolve => {
+      setTimeout(resolve, ms)
+    })
+    reading = false
+    return read
+  }, readMs)
+  expect(
+    frames.map(frame => frame.scroll),
+    'the page stays scrolled where it was',
+  ).toEqual(frames.map(() => frames[0]?.scroll))
+  const steps = (top: (frame: (typeof frames)[number]) => number) =>
+    frames.slice(1).map((frame, index) => Math.abs(top(frame) - top(frames[index] ?? frame)))
+  expect(Math.max(...steps(frame => frame.context)), 'the context card above stays where it was').toBeLessThanOrEqual(teleport)
+  const glide = steps(frame => frame.focused)
+  const most = Math.max(teleport, glide.reduce((sum, step) => sum + step, 0) * stepShare)
+  expect(Math.max(...glide), `no frame moves the focused card further than ${Math.round(most)} px`).toBeLessThanOrEqual(most)
 })

@@ -525,18 +525,21 @@ fn an_id_built_by_a_function_the_migration_can_t_read_is_the_model_s_key() {
                 "from django.db import migrations, models\n",
                 "from django.db import migrations, models\nfrom vision.fields import uuid_id as _uuid_id\n",
             )
-            .replace("def _uuid_id()", "def _unused()"),
+            .replace("def _uuid_id()", "def _unused()")
+            .replace(r#"("id", _uuid_id())]"#, r#"("id", _uuid_id(db_column="uuid"))]"#),
     );
     let extraction = extract_at(&root, json!({})).unwrap();
     normalize_extraction(&extraction).unwrap();
     let entities = entities(&extraction);
-    for table in ["vision_scanner", "vision_feedgroup"] {
-        let data = &entities[&format!("column:table%3A{table}/id")]["data"];
+    for (table, column) in [("vision_scanner", "uuid"), ("vision_feedgroup", "id")] {
+        let data = &entities[&format!("column:table%3A{table}/{column}")]["data"];
         assert_eq!(data["fieldClass"], "vision.fields.uuid_id");
         assert_eq!(data["custom"], true);
         assert_eq!(data["primaryKey"], true);
-        assert!(entities.contains_key(&format!("constraint:table%3A{table}/primary-key/%5B%22id%22%5D")));
     }
+    // A declared `id` keeps its own column, and its key names that column.
+    assert!(entities.contains_key("constraint:table%3Avision_scanner/primary-key/%5B%22uuid%22%5D"));
+    assert!(entities.contains_key("constraint:table%3Avision_feedgroup/primary-key/%5B%22id%22%5D"));
     let opaque: Vec<&str> = extraction["metadata"]["opaque"]
         .as_array()
         .unwrap()

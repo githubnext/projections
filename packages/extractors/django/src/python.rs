@@ -177,9 +177,9 @@ pub struct Module {
 pub struct Function {
     pub name: String,
     pub line: usize,
-    /// What it returns, when it takes no parameters, has no decorator and
-    /// its whole body (a docstring aside) is one `return` of a readable
-    /// expression, as Django's generated helpers (`def _uuid_id(): return
+    /// The call it returns, when it takes no parameters, has no decorator
+    /// and its whole body (a docstring aside) is one `return` of a readable
+    /// call, as Django's generated helpers (`def _uuid_id(): return
     /// models.UUIDField(…)`) are; otherwise `None`.
     pub returns: Option<Expr>,
 }
@@ -289,20 +289,30 @@ pub fn parse(source: &str, path: &str, package: &str) -> Result<Module> {
 }
 
 /// The names a statement may rebind or change, with its line: those it
-/// assigns to (`a = b = …`, `a += …`, `a[0] = …`), deletes or loops over,
-/// and one whose method it calls (`a.append(…)`).
+/// assigns to (`a = b = …`, `a += …`, `a[0] = …`), deletes, loops over,
+/// defines (`def`, `class`), imports or binds with `as`, and one whose
+/// method it calls (`a.append(…)`).
 fn touched(line: &Line) -> Vec<(String, usize)> {
     let tokens = &line.tokens;
     let at = tokens[0].line;
     let names = |tokens: &[lex::Token]| -> Vec<(String, usize)> {
         tokens
             .iter()
-            .filter(|t| t.kind == Kind::Name)
+            .filter(|t| t.kind == Kind::Name && t.text != "as")
             .map(|t| (t.text.clone(), at))
             .collect()
     };
     match tokens[0].text.as_str() {
         "del" => return names(&tokens[1..]),
+        "def" | "class" => return names(&tokens[1..tokens.len().min(2)]),
+        // Every name after `import`: more than it binds (`import a.b` binds only `a`), never less.
+        "import" | "from" => {
+            let start = tokens
+                .iter()
+                .position(|t| t.kind == Kind::Name && t.text == "import")
+                .map_or(tokens.len(), |index| index + 1);
+            return names(&tokens[start..]);
+        }
         "for" | "async" => {
             let end = tokens
                 .iter()
@@ -330,6 +340,12 @@ fn touched(line: &Line) -> Vec<(String, usize)> {
     let mut touched = last.map_or_else(Vec::new, |last| names(&tokens[..last]));
     if tokens[0].kind == Kind::Name && tokens.get(1).is_some_and(|t| t.kind == Kind::Op && t.text == ".") {
         touched.push((tokens[0].text.clone(), at));
+    }
+    // `with … as name:` and `except … as name:`.
+    for pair in tokens.windows(2) {
+        if pair[0].kind == Kind::Name && pair[0].text == "as" && pair[1].kind == Kind::Name {
+            touched.push((pair[1].text.clone(), at));
+        }
     }
     touched
 }

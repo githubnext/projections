@@ -176,6 +176,27 @@ def rebound():
 
 rebound = other
 
+def redefined():
+    return models.UUIDField()
+
+if FLAG:
+    def redefined():
+        return models.BigAutoField()
+
+def imported():
+    return models.UUIDField()
+
+try:
+    from app.fields import imported
+except ImportError:
+    pass
+
+def chosen():
+    return models.UUIDField() if FLAG else models.TextField()
+
+def named():
+    return FIELD
+
 class M:
     x = 1
 ";
@@ -186,7 +207,17 @@ class M:
     };
     assert_eq!(call("key"), "models.UUIDField");
     assert_eq!(call("inline"), "models.TextField");
-    for unread in ["takes", "decorated", "computed", "rebound", "missing"] {
+    for unread in [
+        "takes",
+        "decorated",
+        "computed",
+        "rebound",
+        "redefined",
+        "imported",
+        "chosen",
+        "named",
+        "missing",
+    ] {
         assert_eq!(call(unread), "None", "{unread}");
     }
     // A call before the function is defined can't use it.

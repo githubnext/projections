@@ -35,8 +35,8 @@ pub(super) fn function(header: &Line, body: Option<&[Line]>, source: &str, path:
     })
 }
 
-/// What a function returns, when it takes no parameters and its whole body
-/// (a docstring aside) is one `return` of an expression the parser reads.
+/// The call a function returns, when it takes no parameters and its whole
+/// body (a docstring aside) is one `return` of a call the parser reads.
 fn returned(header: &Line, body: &[Line], source: &str, path: &str) -> Option<Expr> {
     let tokens = &header.tokens;
     let op = |index: usize, text: &str| tokens.get(index).is_some_and(|t| t.kind == Kind::Op && t.text == text);
@@ -90,6 +90,10 @@ fn returned(header: &Line, body: &[Line], source: &str, path: &str) -> Option<Ex
         source,
         path,
     };
-    let expr = parser.expression().ok()?;
-    (parser.position == value.len()).then_some(expr)
+    // Only a call inlines as a field or operation; anything else (a name, an
+    // expression kept as its text) leaves the helper's call to stand as it is.
+    match parser.expression().ok()? {
+        call @ Expr::Call(_) if parser.position == value.len() => Some(call),
+        _ => None,
+    }
 }

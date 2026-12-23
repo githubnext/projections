@@ -82,7 +82,8 @@ pub(super) fn keys(builder: &mut Builder, model: &Model, columns: &mut Columns) 
     }
     // The automatic key, or a declared `id` that doesn't show it is the key: Django makes it the key.
     if !builder.declares_primary_key(model) {
-        builder.constraint(&table, "primary-key", &["id".into()], None, Map::new(), &model.origin, &known)?;
+        let key = column_of(builder, model, "id");
+        builder.constraint(&table, "primary-key", &[key], None, Map::new(), &model.origin, &known)?;
     }
     for (group, origin) in &model.unique_together {
         let group: Vec<String> = group.iter().map(|f| column_of(builder, model, f)).collect();

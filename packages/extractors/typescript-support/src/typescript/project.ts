@@ -139,9 +139,14 @@ function programSources(files: SourceFiles, programs: Project['programs']): Proj
 /**
  * The project a request reads. For the public API (`api`), a request that can't identify one fails before any program
  * is built: no manifest declares it and `inputs.entrypoints` names none (`declaresApi`). Read alone (`--only`), one
- * tsconfig that holds none of it adds nothing instead, as building its programs finds.
+ * tsconfig that holds none of it adds nothing instead, as building its programs finds. Without `check` (syntax first),
+ * its programs aren't type-checked as a whole (see `buildPrograms`), so `errors` holds only options, global and
+ * syntax errors.
  */
-export async function projectFor(requested: ExtractorContext, {api = false}: {api?: boolean} = {}): Promise<Project> {
+export async function projectFor(
+  requested: ExtractorContext,
+  {api = false, check = true}: {api?: boolean; check?: boolean} = {},
+): Promise<Project> {
   const root = await sourcePath(requested, '.')
   const files = new SourceFiles(requested, root)
   await loadTracked(requested, files)
@@ -166,7 +171,7 @@ export async function projectFor(requested: ExtractorContext, {api = false}: {ap
   }
   const libraries = await readLibraries()
   const hosts = createHosts(files, libraries)
-  const {programs, errors, roots, ownRoots} = await buildPrograms(files, hosts, configs, entryFiles, owners, adopt, requested.only)
+  const {programs, errors, roots, ownRoots} = await buildPrograms(files, hosts, configs, entryFiles, owners, adopt, requested.only, check)
   // The group's packages, chosen from all its roots, of those the programs built own.
   const packages = apiPackages(files, ownRoots, entryFiles, configs, roots)
   // Without entry points, the API packages found, not the stand-in for the repository root `apiPackages` adds when none

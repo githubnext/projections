@@ -13,7 +13,7 @@ import {
   type Unresolved,
 } from '@githubnext/projections-typescript-support/api'
 import type {Context} from '../../extractor/pipeline.ts'
-import type {Analysis} from './analysis.ts'
+import {ANALYSIS, type Analysis} from './analysis.ts'
 
 /** The namespace of the built-in's entities: an export's ID is `ts-api:<package>:<subpath>:<name>`, a member's below it. */
 export const NAMESPACE = 'ts-api'
@@ -41,6 +41,8 @@ export interface Export {
   readonly declaration: ts.Declaration | undefined
   /** Whether the entry point exports it only as a type (`export type`), omitting its runtime value binding. */
   readonly typeOnly?: boolean
+  /** Where the entry point's module exports it (its export specifier or declaration), whether or not it resolved. */
+  readonly site?: ts.Declaration
   /**
    * Whether this entry reports it: a declaration a wildcard subpath (`./*`) reaches is reported once, under a subpath
    * of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first
@@ -98,6 +100,8 @@ export class Api {
   private readonly drawn = new Map<string, Declaration>()
   private readonly memberships = new Map<string, Member>()
   private readonly renderers = new Map<Entry, Renderer>()
+  private readonly marks = new Map<string, Unresolved[]>()
+  private readonly unread = new Set<string>()
   private owners: ((file: string) => string) | undefined
 
   constructor(analysis: Analysis) {
@@ -127,6 +131,7 @@ export class Api {
       file => this.packageOf(file) === home,
       this.qualified,
       program && untypedModules(program),
+      this.analysis.mode === ANALYSIS.syntaxFirst,
     )
     this.renderers.set(entry, created)
     return created
@@ -138,6 +143,16 @@ export class Api {
     this.nodes.set(declaration.entity.id, declaration.entity)
   }
 
+  /**
+   * Draw an export whose target didn't resolve (syntax first), marked with what didn't: it has no declaration to read,
+   * so no stage that reads declarations sees it.
+   */
+  drawUnresolved(entity: Entity, unresolved: readonly Unresolved[]): void {
+    this.nodes.set(entity.id, entity)
+    this.unread.add(entity.id)
+    this.mark(entity.id, unresolved)
+  }
+
   /** Draw a member of the export `parent`, and the `contains` relationship to it. */
   member(parent: string, entity: Entity, symbol: ts.Symbol | undefined): void {
     this.nodes.set(entity.id, entity)
@@ -147,7 +162,7 @@ export class Api {
 
   /** Whether an export with this ID is drawn. */
   has(id: string): boolean {
-    return this.drawn.has(id)
+    return this.drawn.has(id) || this.unread.has(id)
   }
 
   /** The drawn export with this ID. */
@@ -169,6 +184,8 @@ export class Api {
   remove(id: string): void {
     const removed = new Set([id, ...(this.drawn.has(id) ? this.members(id).map(member => member.entity.id) : [])])
     for (const item of removed) {
+      this.marks.delete(item)
+      this.unread.delete(item)
       this.nodes.delete(item)
       this.drawn.delete(item)
       this.memberships.delete(item)
@@ -185,6 +202,20 @@ export class Api {
   /** The built-in's relationships as drawn. */
   relationships(): Relationship[] {
     return [...this.edges]
+  }
+
+  /**
+   * Mark a drawn entity as using types that didn't resolve (syntax first): what rendering it met. Marking it again adds
+   * to its marks; nothing marks it with none.
+   */
+  mark(id: string, unresolved: readonly Unresolved[]): void {
+    if (!unresolved.length) return
+    this.marks.set(id, [...(this.marks.get(id) ?? []), ...unresolved])
+  }
+
+  /** The types that didn't resolve each marked entity uses, by its ID, as `mark` recorded them. */
+  marked(): ReadonlyMap<string, readonly Unresolved[]> {
+    return this.marks
   }
 
   /** Every type the rendered declarations use that didn't resolve. */

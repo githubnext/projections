@@ -139,7 +139,8 @@ function configurations(
  * files of all of them (`roots`), built or not (see `only`), and those of the programs built (`ownRoots`). Neither
  * lists the ambient type packages a narrowed program keeps as roots: they add globals, not API. Each pass builds them
  * from the loaded texts and loads what the compiler asked for; the passes repeat
- * until resolution settles.
+ * until resolution settles. Without `check` (syntax first), no program is type-checked as a whole: only its options,
+ * globals and syntax are, and the checker answers only what the stages ask of the public API's declarations.
  */
 export async function buildPrograms(
   files: SourceFiles,
@@ -149,6 +150,7 @@ export async function buildPrograms(
   owners?: Map<string, string>,
   adopt = false,
   only?: string,
+  check = true,
 ): Promise<{programs: ts.Program[]; errors: ts.Diagnostic[]; roots: string[]; ownRoots: string[]}> {
   // Read alone (`--only`), every selected tsconfig is still parsed, so origins, owners and adoption are the group's,
   // but only the programs that tsconfig is the origin of are built: the others are what ran out of memory.
@@ -190,7 +192,7 @@ export async function buildPrograms(
     // Should it ever consult a file resolution missed, the pass simply repeats.
     for (const program of programs) {
       diagnostics.push(...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics(), ...program.getSyntacticDiagnostics())
-      diagnostics.push(...program.getSemanticDiagnostics())
+      if (check) diagnostics.push(...program.getSemanticDiagnostics())
     }
     if (!(await files.loadRequested())) {
       settled = true

@@ -144,3 +144,8 @@ export function memberName(symbol: ts.Symbol): string {
   const written = /^__@(.+)@\d+$/u.exec(symbol.name)?.[1] ?? symbol.name
   return spaced(`[${WELL_KNOWN.has(written) ? `Symbol.${written}` : written}]`)
 }
+
+/** A symbol's name as code writes it: a member keyed by a unique symbol by that symbol, never the compiler's id for it. */
+export function displayName(symbol: ts.Symbol): string {
+  return String(symbol.escapedName).startsWith('__@') ? memberName(symbol) : symbol.name
+}

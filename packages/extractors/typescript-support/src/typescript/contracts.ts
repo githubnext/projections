@@ -5,6 +5,7 @@ import {signatureDeclaration, typeText, type TypeText} from './text.js'
 import type {UntypedModule} from './untyped.js'
 import {annotation, unwrap} from './written.js'
 import {textOrder} from './printing.js'
+import {unresolvedType} from './errors.js'
 
 /** api/v0 contract facts without the ones that are false or empty, which mean the same as absent ones. */
 export function facts(values: Record<string, Json | undefined>): Json {
@@ -82,19 +83,46 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
       .toSorted((a, b) => textOrder(a.text, b.text))
     return {text: written, union}
   }
-  /**
-   * A type as compatibility compares it: the checker's text and its union constituents, or, for the type a declaration
-   * writes (`node`) by reference, that reference.
-   */
-  const fact = (value: ts.Type, expand?: ts.Symbol, node?: ts.TypeNode): Json => {
-    const written = node ? writtenFact(node) : undefined
-    if (written !== undefined) return written
+  /** A type as the checker gives it: its text and its union constituents. */
+  const checkerFact = (value: ts.Type, expand?: ts.Symbol): {text: string; union: ReturnType<typeof constituent>[]} => {
     // As signatures write them: an enum spelled by name is one constituent, so a member added to it changes it alone.
     const constituents = value.isUnion() ? text.constituents(value.types) : [value]
     // A type alias's one constituent is the type it names, written out as its text is, not by the alias's name.
     const alias = !value.isUnion() && expand !== undefined && (expand.flags & ts.SymbolFlags.TypeAlias) !== 0
     const union = constituents.map(item => constituent(item, alias ? expand : undefined)).toSorted((a, b) => textOrder(a.text, b.text))
     return {text: type(value, new Set(), expand), union}
+  }
+  /**
+   * Syntax first: the type a declaration writes (`node`) as it writes it. Its constituents are the checker's, which
+   * compatibility judges, unless a name in it didn't resolve: then each of the union the declaration writes, as written,
+   * with what the checker knows of those that resolved (their primitive and array kind). Nothing for an annotation the
+   * checker writes (see `syntaxWrittenOf`).
+   */
+  const syntaxFact = (value: ts.Type, expand: ts.Symbol | undefined, node: ts.TypeNode): Json | undefined => {
+    const {value: written, unresolved} = text.collect(() => text.written(node, new Set()))
+    if (written === undefined) return undefined
+    if (!unresolved.length) return {...checkerFact(value, expand), text: written}
+    const whole = unwrap(node)
+    const union = (ts.isUnionTypeNode(whole) ? whole.types : [whole])
+      .map(member => {
+        const memberText = text.written(member, new Set()) ?? written
+        const memberType = checker.getTypeFromTypeNode(member)
+        if (unresolvedType(memberType)) return {text: memberText}
+        return {...text.quietly(() => constituent(memberType)), text: memberText}
+      })
+      .toSorted((a, b) => textOrder(a.text, b.text))
+    return {text: written, union}
+  }
+  /**
+   * A type as compatibility compares it: the checker's text and its union constituents, or, for the type a declaration
+   * writes (`node`) by reference, that reference; syntax first, the type it writes (`syntaxFact`).
+   */
+  const fact = (value: ts.Type, expand?: ts.Symbol, node?: ts.TypeNode): Json => {
+    const syntax = text.syntaxFirst && node ? syntaxFact(value, expand, node) : undefined
+    if (syntax !== undefined) return syntax
+    const written = node && !text.syntaxFirst ? writtenFact(node) : undefined
+    if (written !== undefined) return written
+    return checkerFact(value, expand)
   }
   const textFact = (written: string): Json => ({text: written, union: [{text: written}]})
   const named = (node: ts.TypeNode): string => text.written(node, new Set()) ?? type(checker.getTypeFromTypeNode(node), new Set())
@@ -149,7 +177,7 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
 /**
  * Declaration text and contract facts for the types `checker` sees; `local` says which files are the API's own package,
  * `qualified` names namespace members by their namespace, and `untyped` which module specifiers resolved to JavaScript
- * the compiler types as an implicit `any`.
+ * the compiler types as an implicit `any`. `syntaxFirst` writes annotations from their syntax (see `typeText`).
  */
 export function renderer(
   checker: ts.TypeChecker,
@@ -157,8 +185,9 @@ export function renderer(
   local?: (file: string) => boolean,
   qualified?: ReadonlyMap<ts.Symbol, string>,
   untyped?: UntypedModule,
+  syntaxFirst = false,
 ) {
-  const text = typeText(checker, exported, local, qualified, untyped)
+  const text = typeText(checker, exported, local, qualified, untyped, syntaxFirst)
   return {...text, ...typeFacts(checker, text)}
 }
 

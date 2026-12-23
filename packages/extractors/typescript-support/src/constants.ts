@@ -76,3 +76,9 @@ export const MAX_TYPE_DEPTH = 24
 export const EXPANSION_BUDGET = 320
 /** The largest code point one UTF-16 code unit holds; a larger one takes two, a surrogate pair. */
 export const MAX_SINGLE_UNIT_CODE_POINT = 0xffff
+
+/**
+ * What a syntax-first signature writes for a type the checker couldn't give and no declaration writes: one inferred from
+ * code that doesn't type-check. Angle-bracketed, as `<module>` and `<repository>` are, so it can't be read as a type.
+ */
+export const UNRESOLVED_TEXT = '<unresolved>'

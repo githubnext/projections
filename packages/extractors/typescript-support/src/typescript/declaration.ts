@@ -21,13 +21,19 @@ export interface ExportDescription {
 }
 
 /** `extends`/`implements` clauses as text, each clause's types sorted. */
+/** A heritage clause's type: as written, syntax first (see `syntaxWrittenOf`), else as the checker gives it. */
+function heritageType(checker: ts.TypeChecker, render: Renderer, type: ts.ExpressionWithTypeArguments): string {
+  const written = render.syntaxFirst ? render.written(type, new Set()) : undefined
+  return written ?? render.type(checker.getTypeAtLocation(type))
+}
+
 function heritageText(checker: ts.TypeChecker, render: Renderer, declaration: GenericDeclaration | undefined): string {
   return declaration && !ts.isTypeAliasDeclaration(declaration)
     ? (declaration.heritageClauses ?? [])
         .map(
           clause =>
             `${clause.token === ts.SyntaxKind.ExtendsKeyword ? 'extends' : 'implements'} ${clause.types
-              .map(type => render.type(checker.getTypeAtLocation(type)))
+              .map(type => heritageType(checker, render, type))
               .toSorted()
               .join(', ')}`,
         )
@@ -43,7 +49,7 @@ function supertypes(checker: ts.TypeChecker, render: Renderer, declaration: Gene
         .flatMap(clause =>
           clause.types.map(type => ({
             relation: clause.token === ts.SyntaxKind.ExtendsKeyword ? 'extends' : 'implements',
-            type: render.type(checker.getTypeAtLocation(type)),
+            type: heritageType(checker, render, type),
           })),
         )
         .toSorted((a, b) => {
@@ -126,11 +132,17 @@ function exportForm(structured: boolean, isClass: boolean, isType: boolean, call
 /**
  * The type an alias or variable export writes, when the checker's type for it is its error type: an alias's right-hand
  * side or a variable's annotation, which a reference the compiler accepts unresolved is written by (`accepted` in
- * `typeText`); nothing otherwise, so every other export is written from its type as before.
+ * `typeText`); nothing otherwise, so every other export is written from its type as before. Syntax first, whatever the
+ * checker's type: what the declaration writes is what it says.
  */
-function unresolvedWritten(symbol: ts.Symbol, declaration: ts.Declaration, declared: ts.Type): ts.TypeNode | undefined {
+function unresolvedWritten(
+  symbol: ts.Symbol,
+  declaration: ts.Declaration,
+  declared: ts.Type,
+  syntaxFirst: boolean,
+): ts.TypeNode | undefined {
   const alias = symbol.declarations?.find(ts.isTypeAliasDeclaration)
-  if (!unresolvedType(declared)) return undefined
+  if (!syntaxFirst && !unresolvedType(declared)) return undefined
   else if (alias) return alias.type
   else if (ts.isVariableDeclaration(declaration)) return declaration.type
   else return undefined
@@ -166,7 +178,7 @@ export function describeExport(
     (item): item is GenericDeclaration => ts.isClassDeclaration(item) || ts.isInterfaceDeclaration(item) || ts.isTypeAliasDeclaration(item),
   )
   const generics = render.typeParameters(genericDeclaration?.typeParameters, new Set())
-  const writes = unresolvedWritten(symbol, declaration, declared)
+  const writes = unresolvedWritten(symbol, declaration, declared, render.syntaxFirst)
   const typeText = (): string => render.written(writes, new Set()) ?? render.type(declared, new Set(), symbol)
   const structuredType = isClass || isInterface
   const heritage = heritageText(checker, render, genericDeclaration)
@@ -244,9 +256,12 @@ export function describeExport(
   }
   const contract = contracts[form]()
   const valueSide = !typeOnly && (isClass || ((isInterface || isAlias) && hasValue))
-  const staticSurface = valueSide ? render.type(checker.getTypeOfSymbolAtLocation(symbol, declaration), new Set(), symbol) : ''
+  // The surface is only compared, never shown, so what it meets isn't the declaration's own (its members have theirs).
+  const staticSurface = valueSide
+    ? render.quietly(() => render.type(checker.getTypeOfSymbolAtLocation(symbol, declaration), new Set(), symbol))
+    : ''
   const surface = structured
-    ? `${signature}\n${JSON.stringify(branding)}\n${render.type(declared, new Set(), symbol)}\n${staticSurface}`
+    ? `${signature}\n${JSON.stringify(branding)}\n${render.quietly(() => render.type(declared, new Set(), symbol))}\n${staticSurface}`
     : signature
   return {isType, structured, declared, signature, contract, surface}
 }

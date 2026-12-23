@@ -23,8 +23,8 @@ export type {
   Unresolved,
   Warned,
 } from '@githubnext/projections-typescript-support/api'
-export {analyze} from './analysis.ts'
-export type {Analysis} from './analysis.ts'
+export {analyze, ANALYSIS} from './analysis.ts'
+export type {Analysis, AnalysisMode} from './analysis.ts'
 export {options, withOptions} from './options.ts'
 export type {Definition, Options} from './options.ts'
 export {Api, ENTITY, NAMESPACE, RELATIONSHIP, RESERVED} from './api.ts'
@@ -50,5 +50,6 @@ export {
   run,
   SCHEMA,
   TYPESCRIPT_PUBLIC_API,
+  UNRESOLVED_FACT,
 } from './pipeline.ts'
-export type {ApiStage} from './pipeline.ts'
+export type {ApiStage, ExtractOptions} from './pipeline.ts'

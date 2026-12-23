@@ -11,6 +11,7 @@ import {
   extract,
   failureOf,
   type Api,
+  type ExtractOptions,
   type ExtractorContext,
   type Json,
   type Options,
@@ -81,9 +82,10 @@ function inRevision(request: Request, declaredPath: string, missing: Set<string>
  * and returns the stages; by default, the built-in's. It takes the built-in's inputs. A revision with none of the
  * declared tsconfigs, entry point sources and patterns (one before they were added) gives an empty extraction with absent
  * presence, without loading the project's compiler; the built-in also leaves out the ones a revision lacks of several,
- * and reads a group that runs out of memory one package at a time, which a composition doesn't.
+ * and reads a group that runs out of memory one package at a time, which a composition doesn't. `options.mode` says how
+ * the project is read: checked as a whole (the default), or syntax first (`ANALYSIS.syntaxFirst`).
  */
-export async function main(compose: (options: Options) => Pipeline<Api> = defaults): Promise<void> {
+export async function main(compose: (options: Options) => Pipeline<Api> = defaults, options: ExtractOptions = {}): Promise<void> {
   try {
     const request = readRequest()
     const {tsconfig, tsconfigs, entrypoints} = request.inputs
@@ -107,7 +109,7 @@ export async function main(compose: (options: Options) => Pipeline<Api> = defaul
       files: request.files(),
       toolchain: {checkout: realpathSync(request.checkout ?? request.root)},
     }
-    const {warnings = [], ...extraction} = await extract(context, compose)
+    const {warnings = [], ...extraction} = await extract(context, compose, options)
     for (const warning of warnings) warn(warning)
     const {protocolVersion: _version, ...fields} = extraction
     result({...fields, ...missingInputs, presence: 'present'})

@@ -38,3 +38,6 @@ export const STATIC_VALUE = 'static:variable'
 
 /** How unnamed members key apart from the type's own and named statics, which use `static <name>` instead. */
 export const UNNAMED_SIDE = {static: 'static:', instance: ''} as const
+
+/** The most places a syntax-first extraction's limitation lists of the types that didn't resolve. */
+export const MAX_UNRESOLVED_LISTED = 5

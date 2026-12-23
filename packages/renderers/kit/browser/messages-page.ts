@@ -1,4 +1,4 @@
-// A kit renderer that words two of the kit's fixed words its own way (`MountOptions.messages`), for messages.spec.ts,
+// A kit renderer that words three of the kit's fixed words its own way (`MountOptions.messages`), for messages.spec.ts,
 // whose page hosts it in a frame: a table of its entities with their changes, and each entity's status badge.
 import {createElement as h} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
@@ -26,5 +26,5 @@ function View({model, comparing, diff, emphasis}: RendererProps) {
 mountRenderer(View, {
   name: 'messages-page',
   capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']},
-  messages: {'status.added': 'Añadido', 'table.change-heading': 'Cambio'},
+  messages: {'status.added': 'Añadido', 'status.removed': 'Eliminado del catálogo', 'table.change-heading': 'Cambio'},
 })

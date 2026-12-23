@@ -76,12 +76,29 @@ export function mixedChange(change: Classifiable): boolean {
 }
 
 /**
+ * The kit's words a status helper was given, else its English: a helper passed straight to `Array.map` is given the
+ * index there, not words.
+ */
+function givenWords(messages: unknown): KitMessages {
+  return isWords(messages) ? messages : kitMessages
+}
+
+/** Whether a status helper's second argument is the kit's words (`KitMessages`), not an index. */
+function isWords(messages: unknown): messages is KitMessages {
+  return typeof messages === 'object' && messages !== null
+}
+
+/**
  * A change in words for titles and accessible names: its label, or both for a renamed and changed row (`Renamed and
  * modified`), in `messages` (the kit's English by default).
  */
-export function describeChange(change: Classifiable, messages: KitMessages = kitMessages): string {
-  if (change.renamed && change.status !== 'unchanged') return messages[renamedAndMessageIds[change.status]]
-  return messages[statusMessageIds[classifyChange(change)]]
+export function describeChange(change: Classifiable): string
+// eslint-disable-next-line @typescript-eslint/unified-signatures -- one optional parameter would refuse `rows.map(describeChange)`
+export function describeChange(change: Classifiable, messages: KitMessages): string
+export function describeChange(change: Classifiable, messages?: unknown): string {
+  const words = givenWords(messages)
+  if (change.renamed && change.status !== 'unchanged') return words[renamedAndMessageIds[change.status]]
+  return words[statusMessageIds[classifyChange(change)]]
 }
 
 /**
@@ -135,12 +152,16 @@ export type StatusFit = 'cut' | 'fit'
  * A change's status as glyph-and-word parts: one, or two for a renamed and otherwise changed item, worded in `messages`
  * (the kit's English by default).
  */
-export function statusParts(change: Classifiable, messages: KitMessages = kitMessages): StatusPart[] {
+export function statusParts(change: Classifiable): StatusPart[]
+// eslint-disable-next-line @typescript-eslint/unified-signatures -- one optional parameter would refuse `rows.map(statusParts)`
+export function statusParts(change: Classifiable, messages: KitMessages): StatusPart[]
+export function statusParts(change: Classifiable, messages?: unknown): StatusPart[] {
+  const words = givenWords(messages)
   const part = (status: Exclude<ChangeClassification, 'unchanged'>) => ({
     status,
     glyph: statusGlyphs[status],
     icon: statusIcons[status],
-    label: messages[statusMessageIds[status]],
+    label: words[statusMessageIds[status]],
   })
   if (!isChanged(change)) return []
   const status = classifyChange(change)

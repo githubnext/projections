@@ -26,6 +26,12 @@ test("a renderer's words replace the defaults it names, and every other ID keeps
   )
   assert.equal(describeChange({status: 'modified', renamed: true}), 'Renamed and modified')
   assert.equal(describeChange({status: 'added'}, messages), 'Añadido')
+  // Passed straight to `map`, they take the index there for no words: English.
+  assert.deepEqual([{status: 'added'}].map(describeChange), ['Added'])
+  assert.deepEqual(
+    [{status: 'removed'}].map(statusParts).map(parts => parts.map(part => part.label)),
+    [['Removed']],
+  )
 })
 
 test("the exported status words are the catalog's English", () => {

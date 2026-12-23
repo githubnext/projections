@@ -12,20 +12,21 @@ const channel = 'messages-page-channel-0001'
 
 const entity = (id: string, version: string) => ({id, kind: 'package', label: id, data: {version}})
 const extraction = (entities: ReturnType<typeof entity>[]) => ({protocolVersion: 0, schema: 'graph/v0', entities, relationships: []})
-/** The host's `init`: a comparison in the diff, where `router` was added and `core` modified. */
+/** The host's `init`: a comparison in the diff, where `router` was added, `core` modified and `legacy` removed. */
 const init = {
   type: 'init',
   mode: 'comparison',
   comparisonMode: 'diff',
-  before: extraction([entity('core', '1.0.0')]),
+  before: extraction([entity('core', '1.0.0'), entity('legacy', '0.9.0')]),
   after: extraction([entity('core', '1.1.0'), entity('router', '2.0.0')]),
   comparison: {
     protocolVersion: 0,
     changes: [
       {id: 'core', collection: 'entities', status: 'modified', before: ['core'], after: ['core'], correspondence: 'exact'},
       {id: 'router', collection: 'entities', status: 'added', before: [], after: ['router'], correspondence: 'none'},
+      {id: 'legacy', collection: 'entities', status: 'removed', before: ['legacy'], after: [], correspondence: 'none'},
     ],
-    steps: [{changes: ['core', 'router']}],
+    steps: [{changes: ['core', 'router', 'legacy']}],
   },
   projection: {id: 'packages', title: 'Packages', renderer: 'packages'},
   theme: {colorMode: 'light', tokens: defaultThemeTokens('light')},
@@ -80,6 +81,10 @@ test("a renderer's words for the kit's fixed words show in its table and badges,
   // The added row says its change in the renderer's word; the modified one, which it doesn't replace, in English.
   await expect(table.locator('[data-entity-id="router"] [data-change-status="added"]')).toHaveText('Añadido')
   await expect(table.locator('[data-entity-id="core"] [data-change-status="modified"]')).toHaveText('Modified')
+  // A status word longer than the English ones fits the column's reserved room, whole.
+  const removed = table.locator('[data-entity-id="legacy"] .pk-change-status .pk-status-text')
+  await expect(removed).toHaveText('Eliminado del catálogo')
+  expect(await removed.evaluate(text => text.scrollWidth <= text.clientWidth)).toBe(true)
   // So do the status badges.
   await expect(renderer.locator('[data-badge="router"] .badge')).toHaveText('Añadido')
   await expect(renderer.locator('[data-badge="core"] .badge')).toHaveText('Modified')

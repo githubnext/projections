@@ -6,7 +6,7 @@
 // Only messages without arguments are here so far. Those with arguments (a count, a name, a noun) still say their
 // English until the kit has a message format for them; the guide to the kit's words lists each as a whole sentence
 // with its arguments (docs/guides/renderer-kit-words.md). Don't compose new sentences from fragments meanwhile.
-import {generatedLabel, generatedTitle, variedBeyondLabel} from '@githubnext/projections-renderer-sdk/presentation'
+import {generatedLabel, generatedTitle, noChangesWords, variedBeyondLabel} from '@githubnext/projections-renderer-sdk/presentation'
 
 /** The kit's fixed words by stable ID, in English: what every renderer shows unless it replaces one (`MountOptions.messages`). */
 export const kitMessages = {
@@ -42,6 +42,8 @@ export const kitMessages = {
   'absent.explanation-adds': "What this projection describes doesn't exist at this revision. This change adds it.",
   /** What an absent revision says when it can't name its missing inputs, after a change that removes them. */
   'absent.explanation-removes': "What this projection describes doesn't exist at this revision. This change removes it.",
+  /** What a comparison without changes says below its heading (`NoChanges`), as the host and the CLI say it. */
+  'no-changes.explanation': noChangesWords({title: ''}).detail,
   /** A renderer's empty state's default title (`EmptyDomain`). */
   'empty.no-visible-entities': 'No visible entities',
   /** The default title of a legend of entity kinds (`KindLegend`). */

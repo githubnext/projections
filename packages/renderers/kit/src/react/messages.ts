@@ -31,3 +31,19 @@ export function inKitWords(parts: readonly StatusPart[], messages: KitMessages):
     !part.explainsChange && part.label === statusLabels[part.status] ? {...part, label: messages[statusMessageIds[part.status]]} : part,
   )
 }
+
+/** The changes whose word a status shows. */
+const wordedStatuses = ['added', 'removed', 'modified', 'renamed'] as const
+
+/** The most characters a status word takes in `messages`. */
+function longestStatusWord(messages: KitMessages): number {
+  return Math.max(...wordedStatuses.map(status => messages[statusMessageIds[status]].length))
+}
+
+/**
+ * How many characters longer the renderer's longest status word is than the kit's English one (0 when it isn't), which
+ * the status cells' reserved width (`--pk-status-width`) grows by, so a status column fits its words before any shows.
+ */
+export function statusWordsExtra(messages: KitMessages): number {
+  return Math.max(0, longestStatusWord(messages) - longestStatusWord(kitMessages))
+}

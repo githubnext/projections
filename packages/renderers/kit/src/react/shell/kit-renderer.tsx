@@ -1,5 +1,15 @@
 import {presentedEnvironment} from './environment.js'
-import {useCallback, useEffect, useMemo, useRef, type ComponentProps, type ComponentType, type KeyboardEvent, type ReactNode} from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  type ComponentProps,
+  type ComponentType,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import {interactionCapabilities} from '@githubnext/projections-renderer-sdk/interactions'
 import {useRenderer} from '@githubnext/projections-renderer-sdk/react'
 import {sideAbsent, subjectPresence, type SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
@@ -59,7 +69,7 @@ import {useDetailsReport} from './details.js'
 import {uncheckedSurfacesAttribute} from '../../surfaces.js'
 import {stateHeight} from '../../constants/react.js'
 import {resolveKitMessages} from '../../messages.js'
-import {KitMessagesContext, useKitMessage} from '../messages.js'
+import {KitMessagesContext, statusWordsExtra, useKitMessage} from '../messages.js'
 
 const ignoreSelect = () => undefined
 
@@ -220,6 +230,8 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
 
   // The kit's words, with the renderer's own replacements.
   const messages = useMemo(() => resolveKitMessages(options.messages), [options.messages])
+  // Status cells keep room for the renderer's longest status word (`--pk-status-width`).
+  const statusExtra = statusWordsExtra(messages)
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Escape' || selected === null) return
@@ -333,6 +345,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       data-reduced-motion={renderer.environment?.reducedMotion ? 'true' : undefined}
       data-selectable={selectable ? undefined : 'false'}
       {...(options.uncheckedSurfaces ? {[uncheckedSurfacesAttribute]: JSON.stringify(options.uncheckedSurfaces)} : {})}
+      {...(statusExtra > 0 ? {style: statusExtraStyle(statusExtra)} : {})}
       onKeyDown={onKeyDown}
     >
       <StageInsetTop value={stageInsetTop}>
@@ -362,6 +375,11 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       </StageInsetTop>
     </div>
   )
+}
+
+/** The room status cells keep beyond the English status words (`--pk-status-extra`), `extra` characters. */
+function statusExtraStyle(extra: number): CSSProperties & Record<'--pk-status-extra', string> {
+  return {'--pk-status-extra': `${extra}ch`}
 }
 
 /** A state drawn in place of the renderer, filling the frame so it sits centred in a pane as tall as the other. */

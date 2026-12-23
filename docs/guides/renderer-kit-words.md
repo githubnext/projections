@@ -35,7 +35,8 @@ each is listed as a whole sentence with its arguments:
 - Folds (`Fold`, `useFolds`): `{count} unchanged {noun}`,
   `Hide {count} unchanged {noun}`, `Show {label}` and `Hide {label}`, and a fold
   of mass changes such as `{count} {noun} removed`.
-- A comparison without changes (`NoChanges`): `No {noun} changes`.
+- A comparison without changes (`NoChanges`): `No {noun} changes` and
+  `No changes tracked by “{title}”`.
 - The graph canvas: `Graph, {count} entities`,
   `Inspect {count} shared dependencies`,
   `{count} edge labels had no room: hover an edge for its kinds.`,
@@ -51,6 +52,7 @@ each is listed as a whole sentence with its arguments:
 Words a renderer declares to the host and words the kit measures for layout
 can't be replaced yet either: the zoom and sort controls' labels (`Zoom in`,
 `Sort by`, `Changes first`), legend labels (`No extension`, `{count} more`), a
-card's `Inferred` note and an outside system's group (`Data`, `Cache`). A card's
-width is still estimated from the English status words, so a much longer word
-may end in an ellipsis on a graph card, with the whole word in its tooltip.
+card's `Inferred` note and an outside system's group (`Data`, `Cache`). The kit
+sizes its status cells and graph cards for the renderer's words, but a width a
+renderer measures itself from `statusParts(change)` is measured in English, so a
+much longer word may end in an ellipsis there, whole in its tooltip.

@@ -165,7 +165,8 @@
  */
 .pk {
   --pk-footer-height: calc(var(--projections-font-size-xs) * 1.5);
-  --pk-status-width: 11ch;
+  /* Room for `~ Modified`, and for a renderer's longer status words (`--pk-status-extra`, set by the shell). */
+  --pk-status-width: calc(11ch + var(--pk-status-extra, 0ch));
 }
 .pk-change-footer {
   display: flex;

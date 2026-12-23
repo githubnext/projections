@@ -499,7 +499,11 @@ export function KindLegend({kinds, label: named}: {kinds: readonly string[]; lab
   useEffect(() => {
     if (!report) return undefined
     const [title, items] = JSON.parse(key) as [string, string[]]
-    report({title, items: items.slice(0, rendererLimits.legendItems).map(kind => ({label: kind.slice(0, rendererLimits.legendLabel)}))})
+    // The protocol takes a title of 1 to `legendLabel` characters: a renderer's empty word for it leaves it out.
+    report({
+      ...(title ? {title: title.slice(0, rendererLimits.legendLabel)} : {}),
+      items: items.slice(0, rendererLimits.legendItems).map(kind => ({label: kind.slice(0, rendererLimits.legendLabel)})),
+    })
     return () => report({items: []})
   }, [report, key])
   if (report || !kinds.length) return null
@@ -554,6 +558,7 @@ interface BoundaryProps {
 export class RendererBoundary extends Component<BoundaryProps, {error: string | null; resetKey: unknown}> {
   /** The kit's words for its failure (`failure.presentation`). */
   static override contextType = KitMessagesContext
+  /** The kit's words, as the renderer says them (`KitMessagesContext`). */
   declare context: ContextType<typeof KitMessagesContext>
   /** The caught failure's message, or `null` while the children render; the `resetKey` it was caught under. */
   override state = {error: null as string | null, resetKey: this.props.resetKey}

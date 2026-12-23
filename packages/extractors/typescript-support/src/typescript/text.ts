@@ -1,6 +1,15 @@
 import ts from 'typescript'
 import {memberName, modifiers, privateMember, uniqueSymbolName} from './symbols.js'
-import {declarationName, implicitInference, unresolvedIn, unresolvedType, type Unresolved} from './unresolved.js'
+import {
+  acceptedReference,
+  declarationName,
+  implicitInference,
+  judgedNames,
+  recordUnresolved,
+  unresolvedIn,
+  unresolvedType,
+  type Unresolved,
+} from './unresolved.js'
 import {implicitDeclaration} from './implicit.js'
 import {annotation, writtenOf} from './written.js'
 import {canonicalTypeText, enumValue, parameterName, propertyKey, textOrder, withoutOptionality} from './printing.js'
@@ -82,12 +91,9 @@ export function typeText(
       // Only the innermost declaration's own names explain it: one around a declaration that names nothing doesn't.
       const innermost = frames.at(-1)
       if (!genuine.length && frame === innermost && untyped && implicitDeclaration(checker, frame, untyped)) return
-      const reported = genuine.filter(item => !item.ignored)
-      for (const {ignored: _, ...item} of genuine.filter(each => each.ignored)) ignored.set(`${item.file}:${item.line}:${item.name}`, item)
-      if (genuine.length && !reported.length) return
-      for (const {implicit: _, ...item} of reported.length ? reported : [whole(innermost)]) {
-        unresolved.set(`${item.file}:${item.line}:${item.name}`, item)
-      }
+      const {failing, accepted: allowed} = judgedNames(genuine, () => whole(innermost))
+      recordUnresolved(unresolved, failing)
+      recordUnresolved(ignored, allowed)
       return
     }
     // A type inferred from a value that writes no unresolved name may be an implicit `any` (an index the type lacks).
@@ -387,15 +393,8 @@ export function typeText(
    * writes with its type arguments, recorded as accepted: the checker's text for it would be `any`.
    */
   function accepted(node: ts.TypeNode, seen: Trail): string | undefined {
-    const isReference = ts.isTypeReferenceNode(node) || ts.isImportTypeNode(node) || ts.isTypeQueryNode(node)
-    if (!isReference || !unresolvedType(checker.getTypeFromTypeNode(node))) return undefined
-    const [item, ...more] = unresolvedIn(checker, node, untyped)
-    if (!item?.ignored || more.length > 0) return undefined
-    const {ignored: _, ...place} = item
-    ignored.set(`${place.file}:${place.line}:${place.name}`, place)
-    const {typeArguments} = node
-    if (typeArguments === undefined || typeArguments.length === 0) return item.name
-    return `${item.name}<${typeArguments.map(argument => asNamed(argument, () => checker.getTypeFromTypeNode(argument), seen)).join(', ')}>`
+    const write = (argument: ts.TypeNode): string => asNamed(argument, () => checker.getTypeFromTypeNode(argument), seen)
+    return acceptedReference(checker, node, untyped, write, place => recordUnresolved(ignored, [place]))
   }
   /** A type a declaration writes by reference (`ClientOptions['options']`), as it writes it (see `writtenOf`). */
   let writer: ReturnType<typeof writtenOf> | undefined

@@ -259,9 +259,9 @@ unresolved because its declarations tell it to ignore the error (`@ts-ignore` or
 installed, doesn't fail extraction either: signatures write it by the name the
 declaration gives it, and the extraction warns and lists it in its limitations.
 A type that is unresolved only because `skipLibCheck` skips its declaration file
-still fails. Errors elsewhere, like a test
-whose dependency isn't installed, don't affect the API's types. Extraction still
-succeeds, printing a warning and listing them in its limitations.
+still fails. Errors elsewhere, like a test whose dependency isn't installed,
+don't affect the API's types. Extraction still succeeds, printing a warning and
+listing them in its limitations.
 
 ### Export conditions
 

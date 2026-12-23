@@ -831,7 +831,7 @@ fn review_pull_request(root: &Path, before: &str, after: &str, arguments: &[&str
         .env("GH_TOKEN", "offline-native-pr-proof-not-a-credential")
         .output()
         .unwrap();
-    let args = fs::read(receipt).map(|bytes| String::from_utf8(bytes).unwrap()).unwrap_or_default();
+    let args = String::from_utf8(fs::read(receipt).unwrap()).unwrap();
     (output, args)
 }
 

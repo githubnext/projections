@@ -204,9 +204,30 @@ static SPECIFIERS: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLo
     regex::Regex::new(r#"(?m)(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s*)['"]([^'"\n]+)['"]"#).ok()
 });
 
+/// An `import(…)` or `require(…)` call in code.
+static CALLS: std::sync::LazyLock<Option<regex::Regex>> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r"\b(?:import|require)\s*\(\s*").ok());
+
+/// What an `import(…)` or `require(…)` argument may start with that never names a module by a bare specifier: a quoted
+/// specifier ([`specifiers`] reads it), or a file URL made from a path (`pathToFileURL(…)`, `new URL(…)`), which Node
+/// loads as it is, never through `node_modules`.
+const LITERAL_OR_URL: [&str; 5] = ["'", "\"", "pathToFileURL(", "url.pathToFileURL(", "new URL("];
+
+/// Whether `text` imports or requires a module it computes (`import(name)`, `require(\`${x}\`)`), whose specifier
+/// can't be read from it, its comments and strings aside.
+pub(crate) fn computed_imports(text: &str) -> bool {
+    let Some(calls) = CALLS.as_ref() else {
+        return true;
+    };
+    let code = masked(text);
+    calls
+        .find_iter(&code)
+        .any(|call| !LITERAL_OR_URL.iter().any(|start| code[call.end()..].starts_with(start)))
+}
+
 /// The module specifiers `text` imports, exports from or requires, its comments and other strings aside: found in its
 /// code alone ([`masked`]), and read from the strings where they stand.
-pub(super) fn specifiers(text: &str) -> Vec<String> {
+pub(crate) fn specifiers(text: &str) -> Vec<String> {
     let Some(specifiers) = SPECIFIERS.as_ref() else {
         return Vec::new();
     };

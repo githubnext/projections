@@ -284,8 +284,12 @@ test("a type the checker names by its file's host path is written by its module,
     'src/index.ts': 'import * as schemas from "./schemas.js"\nexport const registry = {schemas}\nexport const namespace = schemas\n',
   })
   const extraction = await extractAt(root, written)
-  // Every field, `contract.printed` included, as the engine checks it.
-  assert.ok(!JSON.stringify(extraction).includes(root), 'no text names the host path')
+  // Every field, `contract.printed` included, as the engine checks it: the root as TypeScript writes it (with `/`) and
+  // as written on Windows (with `\`, escaped in JSON).
+  const serialized = JSON.stringify(extraction)
+  for (const form of [root.replaceAll('\\', '/'), JSON.stringify(root).slice(1, -1)]) {
+    assert.ok(!serialized.includes(form), `no text names the host path ${form}`)
+  }
   const signatures = new Map(extraction.entities.map(entity => [entity.label, entity.data?.signature]))
   assert.equal(signatures.get('namespace'), 'namespace: typeof import("schemas")')
   assert.equal(signatures.get('registry'), 'registry: { schemas: typeof import("schemas") }')

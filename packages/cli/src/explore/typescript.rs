@@ -26,6 +26,7 @@ mod plan;
 pub(super) mod prepare;
 mod reader;
 mod runtime;
+mod types_entries;
 
 pub(super) use prepare::steps as prepare_steps;
 pub(super) mod tsconfig;
@@ -33,6 +34,7 @@ pub(super) mod tsconfig;
 use super::policies::{Outcome, Policy};
 use super::steps::Toolchain;
 pub(super) use builds::unbuilt_package;
+pub(crate) use builds::{Missing, unbuilt_output};
 use group::{Proposed, group};
 pub(super) use imports::Reader;
 use imports::{placeholder_module, unbuilt, workspace_packages};
@@ -189,6 +191,21 @@ fn packages(
                 .as_str()
                 .unwrap_or(if directory.is_empty() { "root" } else { directory });
             let id = unique(&mut seen, slug(name.rsplit('/').next().unwrap_or(name)), &slug(directory));
+            let adopted = super::named::adopted_among(authored, &id, EXTRACTOR, &plan.inputs);
+            if plan.non_modules_only && adopted.is_null() {
+                empty += 1;
+                return Some(Proposed {
+                    proposal: super::not_proposed::entry(
+                        &id,
+                        EXTRACTOR,
+                        directory,
+                        "its exported entry points are scripts with no module syntax or declarations for the extractor to read",
+                    ),
+                    name: name.to_owned(),
+                    entries: Vec::new(),
+                    sources: 0,
+                });
+            }
             let mut definition = descriptor["template"].clone();
             definition["id"] = json!(id);
             definition["title"] = json!(format!("{}: {name}", descriptor["title"].as_str().unwrap_or(EXTRACTOR)));
@@ -197,7 +214,6 @@ fn packages(
                 definition["execution"]["timeoutMs"] = json!(timeout);
             }
             // As `named::recount` counts it, before grouping, so an adopted package keeps its own proposal.
-            let adopted = super::named::adopted_among(authored, &id, EXTRACTOR, &definition["inputs"]);
             let adopted = adopted.as_str();
             // An adopted package's needs are its definition's: the extractor reads that definition's inputs.
             let own_definition = authored

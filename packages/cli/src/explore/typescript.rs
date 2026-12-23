@@ -179,16 +179,31 @@ fn packages(
                 builds: &builds,
             };
             let plan = plan(&project, &planned, &planned_listed, &package, &program)?;
+            let name = value["name"]
+                .as_str()
+                .unwrap_or(if directory.is_empty() { "root" } else { directory });
+            let id = unique(&mut seen, slug(name.rsplit('/').next().unwrap_or(name)), &slug(directory));
+            let adopted = super::named::adopted_among(authored, &id, EXTRACTOR, &plan.inputs);
+            if plan.non_modules_only && adopted.is_null() {
+                empty += 1;
+                return Some(Proposed {
+                    proposal: super::not_proposed::entry(
+                        &id,
+                        EXTRACTOR,
+                        directory,
+                        "its exported entry points are scripts with no module syntax or declarations for the extractor to read",
+                    ),
+                    name: name.to_owned(),
+                    entries: Vec::new(),
+                    sources: 0,
+                });
+            }
             // Entry points that only say they are modules (`export {}`, for a package imported by deep paths) give
             // the extractor nothing to read, however long it takes.
             if !plan.entries.is_empty() && plan.entries.iter().all(|file| placeholder_module(&project, file)) {
                 empty += 1;
                 return None;
             }
-            let name = value["name"]
-                .as_str()
-                .unwrap_or(if directory.is_empty() { "root" } else { directory });
-            let id = unique(&mut seen, slug(name.rsplit('/').next().unwrap_or(name)), &slug(directory));
             let mut definition = descriptor["template"].clone();
             definition["id"] = json!(id);
             definition["title"] = json!(format!("{}: {name}", descriptor["title"].as_str().unwrap_or(EXTRACTOR)));
@@ -197,7 +212,6 @@ fn packages(
                 definition["execution"]["timeoutMs"] = json!(timeout);
             }
             // As `named::recount` counts it, before grouping, so an adopted package keeps its own proposal.
-            let adopted = super::named::adopted_among(authored, &id, EXTRACTOR, &definition["inputs"]);
             let adopted = adopted.as_str();
             // An adopted package's needs are its definition's: the extractor reads that definition's inputs.
             let own_definition = authored

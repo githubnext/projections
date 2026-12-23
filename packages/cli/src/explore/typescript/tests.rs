@@ -228,7 +228,7 @@ fn unbuilt_entry_points_are_traced_to_their_sources_or_needed() {
         ),
         ("packages/bundled/tsconfig.json", r#"{"include": ["src"]}"#),
         ("packages/bundled/src/index.ts", ""),
-        ("packages/bundled/src/client.ts", ""),
+        ("packages/bundled/src/client.ts", "export const client = 1;"),
         // Nothing says where it comes from.
         ("packages/lost/package.json", r#"{"name": "lost", "types": "./dist/index.d.ts"}"#),
         ("packages/lost/tsconfig.json", r#"{"include": ["lib"]}"#),
@@ -267,16 +267,16 @@ fn entry_points_are_named_only_when_one_file_stands_for_each() {
         ),
         ("packages/both/tsconfig.json", r#"{"include": ["*.ts", "src"]}"#),
         ("packages/both/index.js", ""),
-        ("packages/both/index.ts", ""),
-        ("packages/both/src/extra.ts", ""),
+        ("packages/both/index.ts", "export const index = 1;"),
+        ("packages/both/src/extra.ts", "export const extra = 1;"),
         // Two conditions with their own sources can't be one entry point.
         (
             "packages/dual/package.json",
             r#"{"name": "dual", "exports": {".": {"import": "./dist/esm.mjs", "require": "./dist/cjs.cjs"}}}"#,
         ),
         ("packages/dual/tsconfig.json", r#"{"include": ["src"]}"#),
-        ("packages/dual/src/esm.mts", ""),
-        ("packages/dual/src/cjs.cts", ""),
+        ("packages/dual/src/esm.mts", "export const esm = 1;"),
+        ("packages/dual/src/cjs.cts", "export const cjs = 1;"),
         // A `typesVersions` table for other compilers maps nothing.
         (
             "packages/versioned/package.json",
@@ -927,6 +927,170 @@ fn a_package_whose_entry_point_only_says_it_is_a_module_is_not_proposed() {
     // Alone, it proposes nothing: not even the extractor's own proposal, which says no package declares an API.
     let deep: Vec<String> = files.iter().filter(|file| !file.contains("sdk")).cloned().collect();
     assert_eq!(proposals(root.path(), &deep), Vec::<Value>::new());
+}
+
+#[test]
+fn non_module_javascript_exports_are_left_out_but_modules_are_kept() {
+    let (root, files) = repository(&[
+        (
+            "package.json",
+            r#"{"name":"svelte","exports":{".":{"types":"./index.d.ts"},"./internal":"./internal.js","./javascript":"./public.js"}}"#,
+        ),
+        (
+            "tsconfig.json",
+            r#"{"compilerOptions":{"allowJs":true},"include":["*.js","*.d.ts"]}"#,
+        ),
+        ("index.d.ts", "export declare const value: string;"),
+        ("internal.js", "// private module\nthrow new Error(`imported module`);"),
+        ("public.js", "export const value = 1;"),
+    ]);
+    let found = candidates(
+        root.path(),
+        &descriptor(),
+        &files,
+        &files,
+        &Committed::working_tree(root.path()),
+        &[],
+        "**/tsconfig.json",
+        1,
+    );
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(
+        found[0]["definition"]["inputs"]["entrypoints"],
+        json!({".":"index.d.ts","./javascript":"public.js"})
+    );
+    assert_eq!(found[0]["needs"], json!([]));
+}
+
+#[test]
+fn a_package_of_only_non_module_exports_is_listed_as_not_proposed() {
+    let (root, files) = repository(&[
+        ("package.json", r#"{"name":"private-script","exports":{".":"./index.js"}}"#),
+        ("tsconfig.json", r#"{"compilerOptions":{"allowJs":true}}"#),
+        ("index.js", "throw new Error('not public');"),
+    ]);
+    let found = candidates(
+        root.path(),
+        &descriptor(),
+        &files,
+        &files,
+        &Committed::working_tree(root.path()),
+        &[],
+        "**/tsconfig.json",
+        1,
+    );
+    let (candidates, left) = super::super::not_proposed::split(found);
+    assert!(candidates.is_empty());
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0]["projection"], "typescript-public-api-private-script");
+    assert!(left[0]["reason"].as_str().unwrap().contains("no module syntax"));
+}
+
+#[test]
+fn non_module_typescript_and_pattern_exports_are_not_proposed() {
+    for (manifest, source, path) in [
+        (
+            r#"{"name":"sdk","exports":{".":"./index.ts"}}"#,
+            "throw new Error('private');",
+            "index.ts",
+        ),
+        (
+            r#"{"name":"sdk","exports":{"./*":"./src/*.js"}}"#,
+            "throw new Error('private');",
+            "src/internal.js",
+        ),
+    ] {
+        let (root, files) = repository(&[
+            ("package.json", manifest),
+            ("tsconfig.json", r#"{"compilerOptions":{"allowJs":true}}"#),
+            (path, source),
+        ]);
+        let found = candidates(
+            root.path(),
+            &descriptor(),
+            &files,
+            &files,
+            &Committed::working_tree(root.path()),
+            &[],
+            "**/tsconfig.json",
+            1,
+        );
+        let (candidates, left) = super::super::not_proposed::split(found);
+        assert!(candidates.is_empty(), "{candidates:?}");
+        assert_eq!(left.len(), 1, "{left:?}");
+    }
+}
+
+#[test]
+fn non_module_detection_preserves_declarations_and_compiler_forced_modules() {
+    for (manifest, config, declarations) in [
+        (
+            r#"{"name":"sdk","exports":{".":"./index.js"}}"#,
+            r#"{"compilerOptions":{"allowJs":true}}"#,
+            true,
+        ),
+        (
+            r#"{"name":"sdk","exports":{".":{"types":"./index.js","default":"./index.js"}}}"#,
+            r#"{"compilerOptions":{"allowJs":true}}"#,
+            false,
+        ),
+        (
+            r#"{"name":"sdk","exports":{".":"./index.js"}}"#,
+            r#"{"compilerOptions":{"allowJs":true,"moduleDetection":"force"}}"#,
+            false,
+        ),
+        (
+            r#"{"name":"sdk","exports":{".":"./index.js"}}"#,
+            r#"{"compilerOptions":{"allowJs":true,"module":"NodeNext"}}"#,
+            false,
+        ),
+        (
+            r#"{"name":"sdk","exports":{".":"./index.js"},"typesVersions":{"*":{"*":["types/*"]}}}"#,
+            r#"{"compilerOptions":{"allowJs":true}}"#,
+            false,
+        ),
+    ] {
+        let mut input = vec![
+            ("package.json", manifest),
+            ("tsconfig.json", config),
+            ("index.js", "throw new Error('not public');"),
+        ];
+        if declarations {
+            input.push(("index.d.ts", "export declare const value: string;"));
+        }
+        let (root, files) = repository(&input);
+        let found = proposals(root.path(), &files);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_ne!(found[0][super::super::not_proposed::MARK], true);
+    }
+}
+
+#[test]
+fn an_adopted_definition_with_explicit_entrypoints_is_not_suppressed() {
+    let (root, files) = repository(&[
+        ("package.json", r#"{"name":"sdk","exports":{".":"./index.js"}}"#),
+        ("tsconfig.json", r#"{"compilerOptions":{"allowJs":true}}"#),
+        ("index.js", "throw new Error('not public');"),
+        ("api.ts", "export const api = 1;"),
+    ]);
+    let authored = json!({
+        "id":"typescript-public-api-sdk",
+        "extractor":EXTRACTOR,
+        "inputs":{"tsconfig":"tsconfig.json","entrypoints":{".":"api.ts"}}
+    });
+    let found = candidates(
+        root.path(),
+        &descriptor(),
+        &files,
+        &files,
+        &Committed::working_tree(root.path()),
+        &[&authored],
+        "**/tsconfig.json",
+        1,
+    );
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0]["adopted"], "typescript-public-api-sdk");
+    assert_eq!(found[0]["needs"], json!([]));
 }
 
 #[test]

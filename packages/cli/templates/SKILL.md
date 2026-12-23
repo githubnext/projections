@@ -500,8 +500,10 @@ compared and what you couldn't verify.
    from history pairs (step 4), and a custom renderer's `scenarios.json`
    comparisons, which `check` also runs. `projections doctor` says what is missing (a toolchain, an
    unbuilt bundle) without running anything.
-6. **Commit** the definition and every part's sources (and a custom
-   renderer's built `dist/`).
+6. **Commit** the definition and every part's sources, a custom renderer's
+   `renderer.json` included, but never its built `dist/`: the scaffold's
+   `.gitignore` leaves it out, and with `--trust` the CLI runs
+   `renderer.json`'s `build` command when the sources change.
 
 ## Extractor
 

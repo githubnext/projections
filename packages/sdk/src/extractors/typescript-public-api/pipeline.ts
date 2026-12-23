@@ -39,7 +39,8 @@ import {inTurn} from '../turns.ts'
 import {analyzeNow, type Analysis} from './analysis.ts'
 import {options, type Options} from './options.ts'
 import {Api, ENTITY, NAMESPACE, RESERVED, type ApiContext, type Export} from './api.ts'
-import {strippedInternal, strippedMember, withoutInternal} from './internal.ts'
+import {strippedInternal, strippedMember} from './internal.ts'
+import {withoutInternal} from './internal-facts.ts'
 
 /** A named step of typescript-public-api's composition. */
 export type ApiStage = Stage<Api>

@@ -33,7 +33,8 @@ export {ELIDED_MODULE, GENERATED_MARKERS, PRINTED_FACT} from './constants.ts'
 export {printed} from './printed.ts'
 export type {PrintedOptions} from './printed.ts'
 export {declaredIn, generatedSource, hasTag, reexported, tagsOf} from './conventions.ts'
-export {internalDeclaration, strippedInternal, strippedMember, stripsInternal, withoutInternal} from './internal.ts'
+export {internalDeclaration, strippedInternal, strippedMember, stripsInternal} from './internal.ts'
+export {withoutInternal} from './internal-facts.ts'
 export type {Tag} from './conventions.ts'
 export {
   declarations,

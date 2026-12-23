@@ -236,6 +236,40 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:site:.:far",
+            "kind": "export",
+            "label": "far",
+            "data": {
+              "signature": "far: import(\"types\").Far",
+              "package": "site",
+              "subpath": ".",
+              "contract": {
+                "declaration": "variable",
+                "term": "variable",
+                "visibility": "public",
+                "type": {
+                  "text": "import(\"types\").Far",
+                  "union": [
+                    {
+                      "text": "import(\"types\").Far"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 10,
+                  "column": 22
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:site:.:made",
             "kind": "export",
             "label": "made",
@@ -330,12 +364,12 @@
           "limitations": [
             "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
             "Declaration merging and structural types use checker-visible public shape.",
-            "5 types the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed: `Theme` (index.ts:6), `Theme` (index.ts:7), `typeof makeTheme<string>` (index.ts:8), `DevToolsConfig` (node_modules/bundler/index.d.ts:4), `Inspector` (node_modules/bundler/index.d.ts:6). Each is written by the name its declaration gives it, so a change to what it stands for isn't seen; install the dependency that declares it to read it."
+            "6 types the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed: `Theme` (index.ts:6), `Theme` (index.ts:7), `typeof makeTheme<string>` (index.ts:8), `import(\"types\").Far` (index.ts:10), `DevToolsConfig` (node_modules/bundler/index.d.ts:4), `Inspector` (node_modules/bundler/index.d.ts:6). Each is written by the name its declaration gives it, so a change to what it stands for isn't seen; install the dependency that declares it to read it."
           ]
         },
         "warnings": [
           {
-            "message": "5 types the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed. The first is `Theme`",
+            "message": "6 types the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed. The first is `Theme`",
             "path": "index.ts",
             "line": 6
           }
@@ -367,12 +401,12 @@
           "first": {
             "message": "Cannot find name 'Unknown'.",
             "path": "index.ts",
-            "line": 9,
+            "line": 11,
             "code": "TS2304"
           }
         }
       },
-      "stderr": "TypeScript analysis failed. Fix the project or select `inputs.tsconfig` or `inputs.entrypoints`. Public API collection requires resolved dependencies and valid types. Types the public API uses didn't resolve: `Unknown` (index.ts:9). Install the dependencies that declare them, or fix the names; TypeScript reports no error for them in a declaration file it skips under `skipLibCheck`. If the errors are in files the public API doesn't import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{\".\": \"src/index.ts\"}`), so the program holds only what they import.\nindex.ts:9: TS2304: Cannot find name 'Unknown'.\n"
+      "stderr": "TypeScript analysis failed. Fix the project or select `inputs.tsconfig` or `inputs.entrypoints`. Public API collection requires resolved dependencies and valid types. Types the public API uses didn't resolve: `Unknown` (index.ts:11). Install the dependencies that declare them, or fix the names; TypeScript reports no error for them in a declaration file it skips under `skipLibCheck`. If the errors are in files the public API doesn't import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{\".\": \"src/index.ts\"}`), so the program holds only what they import.\nindex.ts:11: TS2304: Cannot find name 'Unknown'.\n"
     }
   ]
 }

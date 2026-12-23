@@ -2433,6 +2433,8 @@ test('an unresolved type a dependency tells TypeScript to ignore is extracted wi
     'export type SiteTheme = Theme;',
     'export declare const theme: Theme;',
     'export declare const made: typeof makeTheme<string>;',
+    '// @ts-ignore a generated file that may not exist',
+    'export declare const far: import("/nonexistent/private/types").Far;',
   ].join('\n')
   const extraction = await collectTypeScript(await fixture(t, library(source), 'typescript-public-api'))
   const signature = (label: string): string =>
@@ -2446,7 +2448,11 @@ test('an unresolved type a dependency tells TypeScript to ignore is extracted wi
   assert.equal(signature('SiteTheme'), 'type SiteTheme = Theme')
   assert.equal(signature('theme'), 'theme: Theme')
   assert.equal(signature('made'), 'made: typeof makeTheme<string>')
+  // One named by an absolute path is written by its file's name, never the host path, in its signature and limitation.
+  assert.equal(signature('far'), 'far: import("types").Far')
   const limitations = JSON.stringify(extraction.metadata?.limitations)
+  assert.ok(!limitations.includes('/nonexistent'), limitations)
+  assert.match(limitations, /\x60import\(\\"types\\"\)\.Far\x60 \(index\.ts:10\)/u)
   assert.match(
     limitations,
     /\x60DevToolsConfig\x60 \(node_modules\/bundler\/index\.d\.ts:4\), \x60Inspector\x60 \(node_modules\/bundler\/index\.d\.ts:6\)/u,
@@ -2462,7 +2468,7 @@ test('an unresolved type a dependency tells TypeScript to ignore is extracted wi
   const argument = library(`${source}\nexport declare const wrapped: Theme<Unknown>;`)
   await assert.rejects(
     collectTypeScript(await fixture(t, argument, 'typescript-public-api')),
-    /didn't resolve: \x60Unknown\x60 \(index\.ts:9\)/u,
+    /didn't resolve: \x60Unknown\x60 \(index\.ts:11\)/u,
   )
 })
 test('a failure says to generate an ungenerated client or a file imported by path, and to install only a missing package', async t => {

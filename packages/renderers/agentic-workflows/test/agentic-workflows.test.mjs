@@ -416,3 +416,89 @@ test('scalar settings, import details and resolved warnings stay visible, and lo
     marks.map(([mark]) => mark).join('\n'),
   )
 })
+
+test('a warning whose text only changed a version is the same warning, reworded, not resolved and new', async () => {
+  const compiled = version =>
+    `Compiled by gh-aw \`${version}\`, newer than \`v1.3.0\`, the release whose front matter this extractor knows: fields it doesn't know are listed as unrecognized.`
+  const unknown = field => `gh-aw \`v1.3.0\` doesn't know \`${field}\`: a newer gh-aw's field, or one it rejects.`
+  const extraction = (version, field) => ({
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    vocabularies: ['agentic-workflows/v0'],
+    entities: [
+      {
+        id: 'workflow:.github/workflows/review.md',
+        kind: 'workflow',
+        label: 'review',
+        data: {
+          path: '.github/workflows/review.md',
+          lock: {status: 'current', compiler: version},
+          findings: [
+            {kind: 'newer-compiler', message: compiled(version)},
+            {kind: 'unrecognized', message: unknown(field)},
+          ],
+        },
+      },
+    ],
+    relationships: [],
+  })
+  const [old, now] = [extraction('v1.4.0', 'telepathy'), extraction('v1.4.8', 'clairvoyance')]
+  const comparison = await interpreted(old, now)
+  const model = comparisonModel(old, now, comparison)
+  const init = {mode: 'comparison', comparisonMode: 'diff', comparison, before: old, after: now}
+  const notes = renderToStaticMarkup(createElement(AgenticWorkflowsView, props(model, init))).match(/<ul class="aw-notes".*?<\/ul>/u)[0]
+  // The compiler warning still applies: one note, its version a word diff, never "Resolved".
+  assert.equal(plain(notes).match(/Compiled by/gu)?.length, 1, plain(notes))
+  assert.match(notes, /pk-prose-diff/u)
+  const marked = tag => [...notes.matchAll(new RegExp(`<${tag} [^>]*>((?:(?!</${tag}>).)*)</${tag}>`, 'gu'))].map(([, text]) => plain(text))
+  assert.ok(/v1\.4\.$/u.test(plain(notes.split('<del')[0])), plain(notes))
+  assert.deepEqual([marked('del'), marked('ins')], [['Removed: 0'], ['Added: 8']])
+  // A field it no longer knows is another warning: the old one resolved, the new one listed.
+  assert.match(plain(notes), /Resolved: gh-aw v1\.3\.0 doesn\S+ know telepathy/u)
+  assert.match(plain(notes), /know clairvoyance/u)
+  assert.doesNotMatch(plain(notes), /Resolved: Compiled by/u)
+  // The matrix row reads the same: the compiler warning reworded, not gained and lost.
+  const matrix = renderToStaticMarkup(createElement(AgenticWorkflowsView, props(model, init, {controls: {view: 'matrix'}})))
+  const changes = matrix.match(/<td class="aw-matrix-status">.*?<\/td>/u)[0]
+  assert.equal(plain(changes).match(/Compiled by/gu)?.length, 1, plain(changes))
+  assert.match(changes, /pk-prose-diff/u)
+})
+
+test('a reworded description is a word diff in the body font, not two struck and added blocks of code', async () => {
+  const extraction = description => ({
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    vocabularies: ['agentic-workflows/v0'],
+    entities: [
+      {
+        id: 'workflow:.github/workflows/review.md',
+        kind: 'workflow',
+        label: 'review',
+        data: {path: '.github/workflows/review.md', description},
+      },
+    ],
+    relationships: [],
+  })
+  const old = extraction(
+    'Reviews each pull request against the quality scale, and runs after the daily AI-credit budget is used up, then comments with `/review` findings.',
+  )
+  const now = extraction('Reviews each pull request against the quality scale, then comments with `/review` findings.')
+  const comparison = await interpreted(old, now)
+  const model = comparisonModel(old, now, comparison)
+  const init = {mode: 'comparison', comparisonMode: 'diff', comparison, before: old, after: now}
+  const markup = renderToStaticMarkup(createElement(AgenticWorkflowsView, props(model, init)))
+  const section = markup.match(/<div class="aw-section" data-section="other">.*?<\/dd>/u)[0]
+  // A word diff: only the dropped clause is struck, the words both revisions share are drawn once.
+  assert.match(section, /pk-prose-diff/u)
+  assert.equal(plain(section).match(/Reviews each pull request/gu)?.length, 1, plain(section))
+  const struck = [...section.matchAll(/<del[^>]*data-change="removed"[^>]*>((?:(?!<\/del>).)*)<\/del>/gu)].map(([, text]) => plain(text))
+  assert.deepEqual(struck, ['Removed: and runs after the daily AI-credit budget is used up,'])
+  // Prose in the body font: the description's words aren't set as code, only its own inline code is.
+  const codes = [...section.matchAll(/<code[^>]*>(.*?)<\/code>/gu)].map(([, text]) => plain(text))
+  assert.deepEqual(codes, ['description', '/review'])
+  // The matrix row says the same.
+  const matrix = renderToStaticMarkup(createElement(AgenticWorkflowsView, props(model, init, {controls: {view: 'matrix'}})))
+  const changes = matrix.match(/<td class="aw-matrix-status">.*?<\/td>/u)[0]
+  assert.match(changes, /pk-prose-diff/u)
+  assert.equal(plain(changes).match(/Reviews each pull request/gu)?.length, 1, plain(changes))
+})

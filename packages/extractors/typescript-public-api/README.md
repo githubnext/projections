@@ -191,20 +191,20 @@ evidence can change without semantic equality changing.
 When the tsconfig a program is read with sets `stripInternal`, what the compiler
 leaves out of the declaration files it emits is left out of the API too, since
 the package never publishes it: an export (a destructured one too, or one
-exported only by an `@internal` `export { … }`, `export * as` or `export *`
-statement), or a class's or interface's member (a constructor's parameter
-property, a constructor, and a call, construct or index signature included),
-marked `@internal` in a source file where declaration emit looks for the marker
-(the comment just before it, `/** @internal */` or `// @internal`), or declared
-in a class, interface or namespace that is. A class is nominal only by the
-private members its declaration file keeps (a `#private` field always is), and a
-namespace of types is the exports it keeps. A declaration merged with others
-that aren't marked stays, as does a method with an overload that isn't marked;
-an `@internal` overload, or a call, construct or index signature, beside others
-that aren't is kept. A type literal's or object literal's members, and
-declaration files, aren't stripped by the compiler, so they aren't here either.
-Without `stripInternal`, `@internal` declarations are the API, as the compiler
-emits them.
+exported only by an `@internal` `export { … }`, `export * as`, `export *` or
+`export import` statement), or a class's or interface's member (a constructor's
+parameter property, a constructor, and a call, construct or index signature
+included), marked `@internal` in a source file where declaration emit looks for
+the marker (the comment just before it, `/** @internal */` or `// @internal`),
+or declared in a class, interface or namespace that is. A class is nominal only
+by the private members its declaration file keeps (a `#private` field always
+is), and a namespace of types is the exports it keeps, and an enum the members
+it keeps. A declaration merged with others that aren't marked stays, as does a
+method with an overload that isn't marked; an `@internal` overload, or a call,
+construct or index signature, beside others that aren't is kept. A type
+literal's or object literal's members, and declaration files, aren't stripped by
+the compiler, so they aren't here either. Without `stripInternal`, `@internal`
+declarations are the API, as the compiler emits them.
 
 Limitations: this is a static checker surface, not a declaration emitter or
 complete ABI compatibility checker. Overload order is conservatively preserved

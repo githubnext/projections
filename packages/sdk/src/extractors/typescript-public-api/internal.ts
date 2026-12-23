@@ -93,8 +93,8 @@ function overloadable(
 
 /**
  * The node declaration emit reads `declaration`'s `@internal` marker from, if it reads one: a variable's statement (a
- * destructured one's too), a statement of a module or namespace, a class's or an interface's member, or a parameter
- * property.
+ * destructured one's too), a statement of a module or namespace, a class's, an interface's or an enum's member, or a
+ * parameter property.
  */
 function emittedNode(ts: typeof TypeScript, declaration: TypeScript.Declaration): TypeScript.Node | undefined {
   let named: TypeScript.Node = declaration
@@ -107,7 +107,8 @@ function emittedNode(ts: typeof TypeScript, declaration: TypeScript.Declaration)
     return ts.isParameterPropertyDeclaration(named, named.parent) ? named : undefined
   }
   const parent = named.parent
-  if (ts.isClassDeclaration(parent) || ts.isInterfaceDeclaration(parent) || statementOfModule(ts, named)) return named
+  const member = ts.isClassDeclaration(parent) || ts.isInterfaceDeclaration(parent) || ts.isEnumDeclaration(parent)
+  if (member || statementOfModule(ts, named)) return named
   return undefined
 }
 

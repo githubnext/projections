@@ -172,6 +172,13 @@ const facts = `export class Branded {
   shown = 1
 }
 
+export enum Level {
+  Low = 0,
+  /** @internal */
+  Secret = 1,
+  High = 2,
+}
+
 export class Hashed {
   /** @internal */
   #secret = 1
@@ -203,9 +210,12 @@ test('under stripInternal, a kept declaration is described as its declaration fi
   assert.equal(native(stripped.get('Branded')), undefined)
   assert.deepEqual(native(stripped.get('Hashed')), {nominalBrand: true})
   assert.equal(stripped.get('Types')?.signature, 'namespace Types { interface Shown { a: string } }')
+  assert.equal(stripped.get('Level')?.signature, 'enum Level { Low = 0, High = 2 }')
+  assert.doesNotMatch(JSON.stringify(stripped.get('Level')?.contract), /Secret/u)
   const kept = await dataOf(t, false)
   assert.deepEqual(native(kept.get('Branded')), {nominalBrand: true, staticNominalBrand: true})
   assert.match(String(kept.get('Types')?.signature), /interface Hidden/u)
+  assert.equal(kept.get('Level')?.signature, 'enum Level { Low = 0, Secret = 1, High = 2 }')
 })
 
 const reexports = `import { local } from './reached.js'
@@ -221,6 +231,11 @@ export * from './both.js'
 /** @internal */
 export * from './both.js'
 export { kept } from './reached.js'
+export namespace Inner {
+  export const value = 6
+}
+/** @internal */
+export import aliased = Inner.value
 `
 
 test('under stripInternal, what only an @internal export statement exports is no part of the API', async t => {
@@ -232,7 +247,7 @@ test('under stripInternal, what only an @internal export statement exports is no
     'src/both.ts': 'export const both = 5\n',
   })
   const stripped = ids(await extract(t, files(true), {printed: false}))
-  assert.deepEqual([...stripped].toSorted(), ['both', 'kept'])
+  assert.deepEqual([...stripped].toSorted(), ['Inner', 'both', 'kept'])
   const kept = ids(await extract(t, files(false), {printed: false}))
-  assert.deepEqual([...kept].toSorted(), ['both', 'kept', 'local', 'named', 'space', 'starred'])
+  assert.deepEqual([...kept].toSorted(), ['Inner', 'aliased', 'both', 'kept', 'local', 'named', 'space', 'starred'])
 })

@@ -36,6 +36,7 @@ export {declaredIn, generatedSource, hasTag, reexported, tagsOf} from './convent
 export {internalDeclaration, strippedInternal, strippedMember, stripsInternal} from './internal.ts'
 export {withoutInternal} from './internal-facts.ts'
 export {strippedExport} from './internal-exports.ts'
+export {withoutInternalEnumMembers} from './internal-enums.ts'
 export type {Tag} from './conventions.ts'
 export {
   declarations,

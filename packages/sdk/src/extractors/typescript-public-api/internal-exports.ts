@@ -35,10 +35,12 @@ function immediate(checker: TypeScript.TypeChecker, alias: TypeScript.Symbol): T
   return checker.getImmediateAliasedSymbol(alias)
 }
 
-/** Whether an alias's declaration is a specifier of, or is, an export statement marked `@internal`. */
+/** Whether an alias's declaration is a specifier of, or is, an export or import-equals statement marked `@internal`. */
 function internalStatement(ts: typeof TypeScript, declaration: TypeScript.Declaration): boolean {
   if (ts.isExportSpecifier(declaration)) return internalDeclaration(ts, declaration.parent.parent)
   if (ts.isNamespaceExport(declaration)) return internalDeclaration(ts, declaration.parent)
+  // `export import Alias = Namespace.Value` is a statement of its own.
+  if (ts.isImportEqualsDeclaration(declaration)) return internalDeclaration(ts, declaration)
   return false
 }
 

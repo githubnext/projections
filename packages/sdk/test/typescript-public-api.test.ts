@@ -338,11 +338,11 @@ function nestedTypes(count: number): string {
 
 test('deeply nested unexported types are each expanded once past the budget, not every time they are named', t => {
   const root = scratch(t, 'nested-')
-  const files = writePackage(root, {'src/index.ts': nestedTypes(NESTED_TYPES)})
+  const nestedFiles = writePackage(root, {'src/index.ts': nestedTypes(NESTED_TYPES)})
   // In a process of its own: rendering is synchronous, so only a deadline outside it stops one that would never end.
   const helper = fileURLToPath(new URL('typescript-public-api/package.ts', import.meta.url))
   const script = `import {extractAt} from ${JSON.stringify(helper)}
-const extraction = await extractAt(${JSON.stringify(root)}, ${JSON.stringify(files)}, {printed: false})
+const extraction = await extractAt(${JSON.stringify(root)}, ${JSON.stringify(nestedFiles)}, {printed: false})
 process.stdout.write(JSON.stringify(Object.fromEntries(extraction.entities.map(entity => [entity.id, entity.data?.signature]))))`
   const ran = spawnSync(process.execPath, ['--input-type=module', '--eval', script], {encoding: 'utf8', timeout: NESTED_TIMEOUT_MS})
   assert.equal(ran.status, 0, ran.error ? ran.error.message : ran.stderr)

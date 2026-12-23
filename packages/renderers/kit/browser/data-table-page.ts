@@ -67,7 +67,7 @@ export interface TableMode {
   /** The first column centres its cells (`align: 'center'`). */
   centerFirst?: boolean
   /**
-   * Adds a centred column of short marks (`align: 'center'`), plain values with no `render`, under a heading no wider
+   * Adds a centered column of short marks (`align: 'center'`), plain values with no `render`, under a heading no wider
    * than its mark: one row's mark appears (from none to `yes`), a lone added pill.
    */
   marked?: boolean
@@ -301,7 +301,7 @@ const wideColumns: DataTableColumn<Package>[] = [
   })),
 ]
 
-// A centred column of short marks, its heading as narrow as its marks, so the column is as wide as a mark's pill.
+// A centered column of short marks, its heading as narrow as its marks, so the column is as wide as a mark's pill.
 const markedColumns: DataTableColumn<Package>[] = [...columns, {id: 'typed', label: 'TS', value: item => item.typed ?? '', align: 'center'}]
 const markedRows: TableRow<Package>[] = rows.map(row => {
   const marks: Record<string, [string, string]> = {engine: ['', 'yes'], export: ['yes', 'yes'], events: ['', 'yes']}

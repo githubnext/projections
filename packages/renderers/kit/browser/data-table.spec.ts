@@ -985,8 +985,8 @@ test("columns that share a width are as wide as each other, centred columns cent
   }
 })
 
-test("a centred column of short marks holds a mark's pill whole, its text centred in the cell, at any width", async ({page: target}) => {
-  // A centred cell's pill reaches into the cell's padding on both sides, so the cell's content is narrower than the pill
+test("a centered column of short marks holds a mark's pill whole, its text centered in the cell, at any width", async ({page: target}) => {
+  // A centered cell's pill reaches into the cell's padding on both sides, so the cell's content is narrower than the pill
   // by both reaches; a change held to one reach drew a mark that appeared (none to `yes`) 8px past its pill's edge.
   await target.setContent(await tablePage())
   await target.addScriptTag({path: probeScript})
@@ -1010,14 +1010,14 @@ test("a centred column of short marks holds a mark's pill whole, its text centre
           return {
             id: cell.parentElement?.getAttribute('data-entity-id'),
             overflow: pill ? pill.scrollWidth - pill.clientWidth : 0,
-            offCentre: text ? text.left + text.width / 2 - (box.left + box.width / 2) : 0,
+            offCenter: text ? text.left + text.width / 2 - (box.left + box.width / 2) : 0,
           }
         }),
       )
       expect(marks.length, label).toBeGreaterThan(0)
       for (const mark of marks) {
         expect(mark.overflow, `${mark.id} ${label}`).toBeLessThanOrEqual(0)
-        expect(Math.abs(mark.offCentre), `${mark.id} ${label}`).toBeLessThan(1)
+        expect(Math.abs(mark.offCenter), `${mark.id} ${label}`).toBeLessThan(1)
       }
     }
   }

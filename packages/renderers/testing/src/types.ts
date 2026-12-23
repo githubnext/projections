@@ -238,6 +238,17 @@ export type ProbeCall =
   | 'motionLanded'
   | 'motionQuiet'
   | 'offSystem'
+  | 'sdk'
+
+/**
+ * The renderer SDK a renderer document carries (the probe's `sdk`): the version its bundle records
+ * (`sdkVersionMeta`), else `null`; and whether its inline script holds the SDK's sender of the `drawn` message, for a
+ * bundle built before SDKs recorded their version.
+ */
+export interface RendererSdk {
+  version: string | null
+  sendsDrawn: boolean
+}
 
 export type {MotionFrame} from './motion-frame.js'
 

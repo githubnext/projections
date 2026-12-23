@@ -153,13 +153,17 @@ handshake by sending `ready`.
   `drawn` for that document breaks the contract. Hosts show that as a renderer
   diagnostic beside the picture (`paneDiagnostics`), the renderer checks fail it
   (`drawn-reported`), and tools fall back to the comparison's own counts, naming
-  the breach. Kit renderers send it automatically: the kit's cards, table rows,
-  groups that present an item, folds, grids and graph canvas each report what
-  they draw, and a renderer reports anything else it lays out with
-  `useDrawnPart` or `useDrawnItem`. A picture that draws nothing (an empty or
-  absent revision) sends `{items: 0, changes: 0}`. Hosts before it (Projections
-  0.3.6 and earlier) drop it as an unknown message, so a renderer can send it to
-  any host.
+  the breach. The SDK's build records its version in the bundle
+  (`<meta name="projections-renderer-sdk" content="0.12.1">`), so the check says
+  to rebuild only a bundle built with an SDK before 0.4.0, which didn't send
+  `drawn`; otherwise it says the renderer drew nothing it reports for the
+  document's entities, naming their kinds. Kit renderers send it automatically:
+  the kit's cards, table rows, groups that present an item, folds, grids and
+  graph canvas each report what they draw, and a renderer reports anything else
+  it lays out with `useDrawnPart` or `useDrawnItem`. A picture that draws
+  nothing (an empty or absent revision) sends `{items: 0, changes: 0}`. Hosts
+  before it (Projections 0.3.6 and earlier) drop it as an unknown message, so a
+  renderer can send it to any host.
 - `details` gives the renderer's own presentation of a selected item, for the
   host's details of it (its detail card and docked details) instead of the
   item's raw `data`: `id`, the selection ID it describes, and `sections`

@@ -27,7 +27,7 @@ pub fn descriptor() -> Descriptor {
         inputs: json!({
             "paths": "Array of globs selecting the Containerfiles to read; default every Dockerfile, Dockerfile.*, *.Dockerfile, *.dockerfile, Containerfile and Containerfile.*",
             "exclude": "Array of globs to skip",
-            "approvedRegistries": "Array of registry hosts base images may come from (docker.io for images that name none); default none, which marks nothing. With it, each base image's data.approvedRegistry says whether its registry is one of them"
+            "approvedRegistries": "Array of registry hosts base images may come from (docker.io for images that name none); default none, which marks nothing. With it, each image's data.approvedRegistry says whether its registry is one of them; one whose registry a variable without a default decides never is"
         }),
         template_inputs: None,
         template_execution: None,

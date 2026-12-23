@@ -226,16 +226,25 @@ pub fn pin(image: &ImageReference) -> &'static str {
 }
 
 /// The ID of the image a `FROM` names: `image:<registry>/<repository>` ([`ImageReference::canonical`]), so every stage
-/// built on it shares it, whatever tag or digest each pins.
+/// built on it shares it, whatever tag or digest each pins. One whose registry a variable without a default decides
+/// ([`ImageReference::registry_unresolved`]) is `image:<name as expanded>`, since no registry can be assumed.
 pub fn image_id(image: &ImageReference) -> String {
+    if image.registry_unresolved() {
+        return format!("image:{}", image.name);
+    }
     let (registry, repository) = image.canonical();
     format!("image:{registry}/{repository}")
 }
 
-/// The image a `FROM` names: its registry and repository. How each stage pins it is on its `builds-on`.
+/// The image a `FROM` names: its registry and repository, or only its name when its registry is unresolved. How each
+/// stage pins it is on its `builds-on`.
 fn image_entity(at: &At, image: &ImageReference) -> Value {
-    let (registry, repository) = image.canonical();
-    let data = json!({"registry": registry, "repository": repository});
+    let data = if image.registry_unresolved() {
+        json!({"repository": image.name, "unresolvedRegistry": true})
+    } else {
+        let (registry, repository) = image.canonical();
+        json!({"registry": registry, "repository": repository})
+    };
     entity(&image_id(image), "image", &image.name, data, &at.file, at.line)
 }
 

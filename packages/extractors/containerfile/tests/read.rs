@@ -307,3 +307,23 @@ fn a_variable_of_several_packages_installs_each() {
     let file = parse("Dockerfile", "FROM alpine:3.20\nARG DEPS=x\nARG LITERAL='$DEPS'\n").unwrap();
     assert_eq!(file.stages[0].instructions[1].variables[0].value.as_deref(), Some("$DEPS"));
 }
+
+#[test]
+fn an_image_whose_registry_a_variable_decides_is_never_approved() {
+    let text = "ARG REG\nARG BASE\nFROM ${REG}/team/base:1 AS a\nFROM ${BASE} AS b\nFROM node:22 AS c\n";
+    let file = parse("Dockerfile", text).unwrap();
+    let options = Options {
+        approved_registries: vec!["docker.io".into()],
+        ..Options::default()
+    };
+    let extraction = extract(vec![file], defaults(&options)).unwrap();
+    let image = entity(&extraction, "image:${REG}/team/base");
+    assert_eq!(image["data"]["approvedRegistry"], false);
+    assert_eq!(image["data"]["unresolvedRegistry"], true);
+    assert!(image["data"].get("registry").is_none());
+    assert_eq!(entity(&extraction, "image:${BASE}")["data"]["approvedRegistry"], false);
+    assert_eq!(
+        entity(&extraction, "image:docker.io/library/node")["data"]["approvedRegistry"],
+        true
+    );
+}

@@ -101,6 +101,12 @@ impl ImageReference {
         (host && !rest.is_empty()).then_some(first)
     }
 
+    /// Whether a variable the file declares no default for decides its registry: one in its first part (`${REG}/base`,
+    /// `${BASE}`), which could name any registry.
+    pub fn registry_unresolved(&self) -> bool {
+        self.name.split('/').next().is_some_and(|first| first.contains('$'))
+    }
+
     /// The registry and repository it names, as the builder resolves them: `docker.io` when it names no registry, and
     /// `library/` before a Docker Hub name of one part (`node` is `docker.io/library/node`).
     pub fn canonical(&self) -> (String, String) {

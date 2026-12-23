@@ -50,16 +50,17 @@ pub fn copies() -> Stage {
 }
 
 /// The registries stage ([`STAGE_REGISTRIES`]): with `approved` registries, each base image's
-/// `data.approvedRegistry` says whether its registry (`docker.io` when it names none) is one of them. With none, it
-/// marks nothing.
+/// `data.approvedRegistry` says whether its registry (`docker.io` when it names none) is one of them; one whose registry a
+/// variable without a default decides never is. With none, it marks nothing.
 pub fn registries(approved: Vec<String>) -> Stage {
     Stage::new(STAGE_REGISTRIES, move |image| {
         if approved.is_empty() {
             return Ok(());
         }
         for entity in image.of_kind("image") {
-            let registry = entity["data"]["registry"].as_str().unwrap_or("docker.io");
-            let ok = approved.iter().any(|approved| approved == registry);
+            // One whose registry a variable decides has none: it is never approved.
+            let registry = entity["data"]["registry"].as_str();
+            let ok = registry.is_some_and(|registry| approved.iter().any(|approved| approved == registry));
             entity["data"]["approvedRegistry"] = json!(ok);
         }
         Ok(())

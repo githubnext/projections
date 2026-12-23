@@ -10,7 +10,6 @@ import {
   defaults,
   type Extraction,
   type ExtractorContext,
-  printed,
   run,
   TYPESCRIPT_PUBLIC_API,
 } from '@githubnext/projections-sdk/extractors/typescript-public-api'
@@ -51,7 +50,7 @@ export function writePackage(root: string, files: Files): string[] {
 export interface Extract {
   /** The entry points, by subpath; `.` is `src/index.ts` by default. */
   readonly entrypoints?: Record<string, string>
-  /** Whether the `printed` stage runs after the built-in's; it does by default. */
+  /** Whether the built-in's `printed` stage runs; it does by default, as in `defaults()`. */
   readonly printed?: boolean
   /** A stage run after the built-in's `members`, before `printed`. */
   readonly stage?: ApiStage
@@ -72,9 +71,8 @@ export async function extractAt(root: string, files: readonly string[], options:
       capabilities: {trusted: false, network: false},
     },
   }
-  const stage = options.stage
-  const base = stage ? defaults().after(TYPESCRIPT_PUBLIC_API.MEMBERS, stage) : defaults()
-  const pipeline = options.printed === false ? base : base.after(stage?.name ?? TYPESCRIPT_PUBLIC_API.MEMBERS, printed())
+  const base = options.printed === false ? defaults().without(TYPESCRIPT_PUBLIC_API.PRINTED) : defaults()
+  const pipeline = options.stage ? base.after(TYPESCRIPT_PUBLIC_API.MEMBERS, options.stage) : base
   return run(await analyze(context), pipeline)
 }
 

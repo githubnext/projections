@@ -38,6 +38,7 @@ import {Context, Pipeline, type Stage, type StageName, stageNames} from '../../e
 import {inTurn} from '../turns.ts'
 import {analyzeNow, type Analysis} from './analysis.ts'
 import {options, type Options} from './options.ts'
+import {printed} from './printed.ts'
 import {Api, ENTITY, NAMESPACE, RESERVED, type ApiContext, type Export} from './api.ts'
 
 /** A named step of typescript-public-api's composition. */
@@ -55,7 +56,7 @@ export const TYPESCRIPT_PUBLIC_API = stageNames('typescript-public-api', {
   MEMBERS: 'members',
   /**
    * Records each drawn entity's declaration as TypeScript's declaration emit prints it (`contract.printed`), so a change
-   * the other facts miss still shows. Not in `defaults(options)` yet: `printed()` composes it.
+   * the other facts miss still shows, classified `unknown` (decision 0043). Last in `defaults(options)`.
    */
   PRINTED: 'printed',
 })
@@ -224,7 +225,7 @@ export function drawMembers(api: Api, parent: string): void {
  * (the configurations and entry points to read) are the analysis's, and `options` keeps the shape a composition takes.
  */
 export function defaults(_options: Options = {}): Pipeline<Api> {
-  return new Pipeline([entries(), exportsStage(), declarations(), members()])
+  return new Pipeline([entries(), exportsStage(), declarations(), members(), printed()])
 }
 
 /** A failure of an extension's stage, which names the stage and keeps what it threw as its cause. */

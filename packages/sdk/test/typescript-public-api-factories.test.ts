@@ -14,6 +14,7 @@ import {
   members,
   type Options,
   options,
+  printed,
   run,
   TYPESCRIPT_PUBLIC_API,
   withOptions,
@@ -62,9 +63,10 @@ test('each stage is made by its factory, and the default composition is made of 
     TYPESCRIPT_PUBLIC_API.EXPORTS,
     TYPESCRIPT_PUBLIC_API.DECLARATIONS,
     TYPESCRIPT_PUBLIC_API.MEMBERS,
+    TYPESCRIPT_PUBLIC_API.PRINTED,
   ]
   assert.deepEqual(
-    [entries(), exportsStage(), declarations(), members()].map(stage => stage.name),
+    [entries(), exportsStage(), declarations(), members(), printed()].map(stage => stage.name),
     names,
   )
   assert.deepEqual(

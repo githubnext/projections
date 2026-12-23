@@ -256,17 +256,18 @@ top in a custom extractor, without forking or patching the built-in.
   `typescript-public-api/members` (`TYPESCRIPT_PUBLIC_API.MEMBERS`, each class's
   and interface's public members, and the statics of a value merged into an
   interface, a type alias or a function, unless it is exported only as a type),
-  each made by its factory: `entries()`, `exportsStage()`, `declarations()` and
-  `members()`. Put a stage of your own before or after one of them, or replace
+  then `typescript-public-api/printed` (`TYPESCRIPT_PUBLIC_API.PRINTED`, each
+  entity's declaration as the compiler prints it, below), each made by its
+  factory: `entries()`, `exportsStage()`, `declarations()`, `members()` and
+  `printed()`. Put a stage of your own before or after one of them, or replace
   or remove one, with `before`, `after`, `replace` and `without`. A stage that
   sets `context.metadata.limitations` adds to the built-in's.
-- **The printed declaration.** `printed(options)`, after `members`
-  (`defaults(options).after(TYPESCRIPT_PUBLIC_API.MEMBERS, printed())`), records
-  each entity's declaration as TypeScript's declaration emit prints it, as
-  `contract.printed`: the re-export hops from its entry point (a hop to one of
-  the package's own modules written `"<module>"`), then every declaration merged
-  into it, without comments or the members drawn as entities of their own: a
-  class's or an interface's, and the statics of a `const`, `function` or
+- **The printed declaration.** `printed(options)`, last in `defaults(options)`,
+  records each entity's declaration as TypeScript's declaration emit prints it,
+  as `contract.printed`: the re-export hops from its entry point (a hop to one
+  of the package's own modules written `"<module>"`), then every declaration
+  merged into it, without comments or the members drawn as entities of their
+  own: a class's or an interface's, and the statics of a `const`, `function` or
   `namespace` merged into it, each printed from that value's emitted declaration
   (`make(): Shape;`, `const v = 1;`), as a class's statics are from the class.
   Exported only as a type, it also leaves out what that doesn't export: a
@@ -277,8 +278,12 @@ top in a custom extractor, without forking or patching the built-in.
   `api-compatibility` reports it as `unknown`
   ([decision 0043](../../../.decisions/0043-public-api-fidelity.md)). Its
   options `unions` and `members` (both on) order union members and members by
-  name, so a reordering doesn't change the text. `defaults(options)` doesn't
-  include it yet: a release that reads the fact comes first.
+  name, so a reordering doesn't change the text. To change them, `replace` the
+  stage
+  (`defaults(options).replace(TYPESCRIPT_PUBLIC_API.PRINTED, printed({unions: false}))`);
+  `without(TYPESCRIPT_PUBLIC_API.PRINTED)` leaves the fact out. A comparison
+  with an extraction that has no `printed`, such as one from before it was on by
+  default, ignores the fact rather than marking every declaration modified.
 - **Changing the API.** A stage after `exports` can filter `api.exports`: an
   export left out there is never read, so an unresolved type or an error in its
   file no longer fails the extraction (an error outside the API's declarations

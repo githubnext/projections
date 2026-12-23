@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import test from 'node:test'
-import type {ApiStage, Extraction, Json} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+import {
+  type ApiStage,
+  defaults,
+  type Extraction,
+  type Json,
+  TYPESCRIPT_PUBLIC_API,
+} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+import {verdict} from './typescript-public-api/oracle.ts'
 import {extract, PACKAGE} from './typescript-public-api/package.ts'
 
 /** Each entity's `contract.printed`, by the part of its ID after the package and subpath. */
@@ -168,9 +175,42 @@ test('a class with private members keeps the module declaring it, so moving it s
   assert.equal(after.get('Token'), 'export { Token } from "src/other.ts";\nexport declare class Token {\n    #private;\n}')
 })
 
-test('the built-in leaves the stage out until readers know the fact', async t => {
-  const extraction = await extract(t, {'src/impl.ts': impl, 'src/index.ts': 'export { Widget } from "./impl.js";\n'}, {printed: false})
-  assert.ok([...texts(extraction).values()].every(text => text === undefined))
+test("the built-in records every drawn entity's printed declaration", async t => {
+  const extraction = await extract(t, {'src/impl.ts': impl, 'src/index.ts': 'export { Widget } from "./impl.js";\n'})
+  assert.equal(defaults().stages.at(-1)?.name, TYPESCRIPT_PUBLIC_API.PRINTED)
+  assert.ok([...texts(extraction).values()].every(text => typeof text === 'string'))
+})
+
+const options = (basename: string) => `export interface ServerBuild {\n  basename?: ${basename};\n  mode: string;\n}\n`
+
+test('an optional property that gains `| undefined` is unknown, not only its presentation', async t => {
+  const before = await extract(t, {'src/index.ts': options('string')})
+  const after = await extract(t, {'src/index.ts': options('string | undefined')})
+  const {levels} = await verdict(before, after)
+  assert.deepEqual(Object.values(levels), ['unknown'])
+})
+
+const pairs: readonly (readonly [string, string, string])[] = [
+  ['unchanged', 'export function open(path: string): void {}\n', 'export function open(path: string): void {}\n'],
+  [
+    'an optional parameter added',
+    'export function open(path: string): void {}\n',
+    'export function open(path: string, mode?: string): void {}\n',
+  ],
+  ['a parameter removed', 'export function open(path: string, mode: string): void {}\n', 'export function open(path: string): void {}\n'],
+  ['a member added', 'export interface Box { a: string }\n', 'export interface Box { a: string; b?: number }\n'],
+  ['a signature reformatted', 'export function open(path: string): void {}\n', 'export function open(\n  path: string,\n): void {}\n'],
+]
+
+test('an extraction from before the stage compares with one from after it as the same API does without it', async t => {
+  for (const [name, old, changed] of pairs) {
+    const beforeWithout = await extract(t, {'src/index.ts': old}, {printed: false})
+    const afterWithout = await extract(t, {'src/index.ts': changed}, {printed: false})
+    const afterWith = await extract(t, {'src/index.ts': changed})
+    // A one-sided `printed` is no modification, and changes no level, in either direction.
+    assert.deepEqual(await verdict(beforeWithout, afterWith), await verdict(beforeWithout, afterWithout), name)
+    assert.deepEqual(await verdict(afterWith, afterWithout), {changed: 0, levels: {}}, name)
+  }
 })
 
 test('a merged interface or type alias exported only as a type leaves its value declarations out of printed text', async t => {

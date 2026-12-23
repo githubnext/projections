@@ -58,21 +58,6 @@ export function writtenOf(checker: ts.TypeChecker, render: Renderer) {
 }
 
 /**
- * A member's own annotation, when it states `symbol`'s type: the annotation of the declaration `symbol` is, or of one it
- * shares its type with (an inherited member, an instantiated generic's). Nothing for a member a mapped type derives from
- * the declaration (`{ [K in keyof Hooks]: ObjectHook<Hooks[K]> }`), whose type is the mapping's, not what it maps.
- */
-export function ownAnnotation(checker: ts.TypeChecker, symbol: ts.Symbol | undefined, at: ts.Node | undefined): ts.TypeNode | undefined {
-  const node = annotation(at)
-  const named = at && (ts.isParameter(at) || ts.isPropertySignature(at) || ts.isPropertyDeclaration(at) || ts.isMethodSignature(at))
-  const name = named ? at.name : undefined
-  const declared = name && checker.getSymbolAtLocation(name)
-  if (!node || !symbol || !declared || declared === symbol) return node
-  else if (checker.getTypeOfSymbol(declared) === checker.getTypeOfSymbol(symbol)) return node
-  else return undefined
-}
-
-/**
  * A declaration's own type annotation: a parameter's, a property's, or a signature's return type. A JSDoc signature's
  * (`@overload`) is its `@return` tag, not a type, so it is none: the checker gives it.
  */

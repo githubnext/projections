@@ -23,6 +23,7 @@ import {
   stepHolds,
   wrapAcross,
 } from '../dist/index.js'
+import {cardTextMetrics} from '../dist/card-text.js'
 import {wrapRows} from '../dist/layout/wraps.js'
 import {alignRowTops} from '../dist/layout/row-tops.js'
 import {layerGap} from '../dist/layout/placement.js'
@@ -2267,7 +2268,7 @@ test("a wider-gap try places its cards as the first did, though their straight r
   assert.equal(new Set(across(fitted).map(([, x]) => x)).size, 3)
 })
 
-test('a compact card is one line, as wide as its icon, label and expander need, and never wider than the widest card', () => {
+test('a compact card is one line, as wide as its icon, label and expander need, and never wider than the widest card, its long label wrapping before it is cut', () => {
   const {height, inset, gap} = compactCardMetrics
   const plain = compactCard({
     label: '2 unchanged packages',
@@ -2292,8 +2293,23 @@ test('a compact card is one line, as wide as its icon, label and expander need, 
   })
   const widest = 2 * Math.floor((cardWidthRange.max + cardIconRoom) / 2)
   assert.equal(long.width, widest, 'the widest graph card with an icon')
-  assert.match(long.label, /…$/u, 'a label too long for the widest card is cut short')
-  assert.ok(long.label.length * 6.6 <= widest - 2 * inset, 'the cut label fits between the insets')
+  assert.match(long.label, /…$/u, 'a word too long for the widest card is cut short')
+  assert.ok(
+    long.lines.every(line => line.trimEnd().length * 6.6 <= widest - 2 * inset),
+    'each line of the cut label fits between the insets',
+  )
+  // A long qualified name, dotted or hyphenated, wraps after its separators, whole, the card growing for each line.
+  for (const label of ['Storefront.Plugin.Recommendations.SearchAssistant', 'storefront-docker-compose-service-connections']) {
+    const named = compactCard({label, icon: true, expander: true})
+    assert.ok(named.lines.length > 1, `${label} wraps`)
+    assert.equal(named.lines.join(''), label, `${label} is whole`)
+    assert.ok(
+      named.lines.slice(0, -1).every(line => /[.-]$/u.test(line)),
+      `${label} breaks after its separators`,
+    )
+    assert.equal(named.height, height + (named.lines.length - 1) * cardTextMetrics.labelLine)
+    assert.ok(named.width <= widest)
+  }
   // A renderer's own widest card holds what the graph's would cut.
   const own = compactCard({label: '21 unchanged registrations', icon: true, expander: true, max: 264})
   assert.equal(own.label, '21 unchanged registrations')

@@ -346,6 +346,35 @@ test('component and module names are monospace identifiers; kinds stay sans', as
   expect(families.kind).not.toBe(families.name)
 })
 
+test("a boundary is as wide as its long heading, and its compact cards' long names wrap before they are cut", async ({page}) => {
+  // A dotted name longer than the one card its boundary holds, and modules collapsed into compact cards named for them.
+  const renderer = await openRenderer(page, {
+    renderer: 'architecture',
+    before: fixture('long-module-names-before'),
+    after: fixture('long-module-names-after'),
+    comparisonMode: 'diff',
+  })
+  const fit = await renderer.frame.locator('svg.graph').evaluate(svg =>
+    [...svg.querySelectorAll<SVGGElement>('.pk-group-label')].map(label => {
+      const outline = svg.querySelector(`.graph-group[data-entity-id="${CSS.escape(label.dataset.labelOf ?? '')}"] .node-surface`)
+      const heading = label.querySelector(':scope > text.node-label')
+      // A heading with no boundary or text to measure is as far out as can be.
+      if (!outline || !heading) return {id: label.dataset.labelOf, overrun: Number.POSITIVE_INFINITY}
+      const overrun = heading.getBoundingClientRect().right - outline.getBoundingClientRect().right
+      return {id: label.dataset.labelOf, overrun: Math.max(0, Math.round(overrun))}
+    }),
+  )
+  expect(fit.map(({id}) => id)).toContain('module:Storefront.Plugin.Recommendations.SearchAssistant')
+  expect(fit.filter(({overrun}) => overrun > 0)).toEqual([])
+  const compact = await renderer.frame
+    .locator('.graph-node.pk-compact .node-compact-label')
+    .evaluateAll(labels => labels.map(label => [...label.querySelectorAll('tspan')].map(line => line.textContent)))
+  // Dotted and hyphenated names alike break after a separator, whole, rather than being cut on one line.
+  expect(compact).toContainEqual(['Storefront.Plugin.Widgets.', 'CustomerReviewsCarousel'])
+  expect(compact).toContainEqual(['storefront-docker-compose-', 'service-connections'])
+  expect(await renderer.measure<unknown[]>('textCuts')).toEqual([])
+})
+
 test("a relationship crosses a boundary's outline but passes behind its heading", async ({page}) => {
   // go-request-flows's goldens: calls into the cache, store and weather packages enter through their headings.
   const renderer = await openRenderer(page, {

@@ -5,7 +5,8 @@
 //! `xcodebuild` or `swift-symbolgraph-extract`).
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory:
-//! [`graphs_stage`] ([`STAGE_GRAPHS`]) reads or dumps the symbol graphs and chooses the modules ([`Options`]), and [`declarations`]
+//! [`graphs_stage`] ([`STAGE_GRAPHS`]) reads or dumps the symbol graphs and chooses the modules ([`Options`]), [`reexports`]
+//! ([`STAGE_REEXPORTS`]) leaves out what they re-export from outside the package, and [`declarations`]
 //! ([`STAGE_DECLARATIONS`]) converts their public symbols into `api/v0` declarations. A team's conventions are stages of its own: one before [`STAGE_DECLARATIONS`] can leave symbols out of
 //! the API (its underscored or `@_spi` declarations, say) or mark them; one after it can annotate the declarations.
 //! [`main`] runs a composition as an extractor.
@@ -26,10 +27,14 @@
 mod model;
 mod options;
 mod pipeline;
+mod reexported;
 
 pub use model::{Sources, api};
 pub use options::{Graphs, Options, options};
-pub use pipeline::{Databases, Pipeline, STAGE_DECLARATIONS, STAGE_GRAPHS, Stage, declarations, defaults, graphs_stage};
+pub use pipeline::{
+    Databases, Pipeline, STAGE_DECLARATIONS, STAGE_GRAPHS, STAGE_REEXPORTS, Stage, declarations, defaults, graphs_stage, reexports,
+};
+pub use reexported::{leave_out_reexported, mangled_module};
 
 use anyhow::{Context as _, Result, anyhow, bail};
 use projections_extractor_sdk::{
@@ -128,6 +133,36 @@ impl<'c> Database<'c> {
             absolute,
             base: base.to_owned(),
         };
+        Ok(())
+    }
+
+    /// The re-exports stage: leaves out of the graphs the declarations the package's modules re-export from outside the
+    /// package ([`leave_out_reexported`]), keeping those the compiler located in the project's files, and declares each
+    /// module they re-export from outside it as a `re-export` of the module that re-exports it.
+    pub fn separate_reexports(&mut self) -> Result<()> {
+        if self.graphs.is_empty() {
+            return Ok(());
+        }
+        let files: BTreeSet<&str> = self.cx.files()?.iter().map(String::as_str).collect();
+        let sources = &self.sources;
+        let reexported = leave_out_reexported(&mut self.graphs, |uri| project_file(uri, sources, &files));
+        for (module, sources) in reexported.iter().filter(|(module, _)| self.modules.contains(*module)) {
+            for source in sources {
+                let id = format!("swift:{module}/import {source}");
+                self.entities.push(json!({
+                    "id": id,
+                    "kind": "re-export",
+                    "label": source,
+                    "data": {
+                        "signature": format!("@_exported import {source}"),
+                        "contract": {"declaration": "re-export", "term": "re-export", "visibility": "public", "source": source},
+                    },
+                    "confidence": "authoritative",
+                }));
+                self.relationships
+                    .push(projections_extractor_sdk::relationship("contains", &format!("swift:{module}"), &id));
+            }
+        }
         Ok(())
     }
 
@@ -330,6 +365,25 @@ fn dumped(
         wanted.iter().cloned().collect::<Vec<_>>().join(", ")
     ));
     Ok((graphs, libraries))
+}
+
+/// Whether a symbol graph location's `uri` is one of the project's `files`: the package's directory as the compiler saw
+/// it, when it was dumped here, else any directory, for graphs generated elsewhere.
+fn project_file(uri: &str, sources: &Sources, files: &BTreeSet<&str>) -> bool {
+    let Some(path) = uri.strip_prefix("file://") else {
+        return false;
+    };
+    let Some(absolute) = sources.absolute.as_deref() else {
+        return path.match_indices('/').any(|(at, _)| files.contains(&path[at + 1..]));
+    };
+    let Some(relative) = path.strip_prefix(absolute).and_then(|relative| relative.strip_prefix('/')) else {
+        return false;
+    };
+    if sources.base.is_empty() || sources.base == "." {
+        files.contains(relative)
+    } else {
+        files.contains(format!("{}/{relative}", sources.base.trim_end_matches('/')).as_str())
+    }
 }
 
 /// The `symbolgraph` folder under a build directory.

@@ -53,6 +53,25 @@ fallback name for types outside the selected modules. Extension block symbols
 (`swift.extension`) of types outside the graph are `extension` entities holding
 the conformances and members they add.
 
+Before that, the re-exports stage (`swift-api`'s `reexported.rs`) leaves out
+what a module re-exports from outside the package. A symbol is the package's
+when its precise identifier is mangled in one of the graphs' modules (the
+package's: `dump-symbol-graph` writes none for its dependencies), or when the
+compiler located it in one of the project's files (`files()`; under the
+package's directory when it was dumped here, else at any directory, for graphs
+generated elsewhere), as its extensions of other modules' types are. Everything
+else is left out: on Linux, `@_exported import FoundationNetworking` puts all of
+`FoundationNetworking` in the module's graph, without locations, and a
+source-built dependency's module comes with locations in its checkout. The
+package's members of a type left out move to a synthesized extension block of
+that type, as the compiler writes them for a module it doesn't re-export, with
+the conformances it adds to protocols of the package (one it adds to a protocol
+outside the package can't be told from the type's own, so it goes with the
+type). Each module left out, named by the identifiers of its top-level
+declarations, is a `re-export` entity
+(`swift:Facade/import FoundationNetworking`, `source` the module), as
+`rust-public-api` and `python-public-api` draw another package's re-exports.
+
 Declarations that share a path share an ID and form a single entity. This
 includes overloads, a static and an instance property with the same name, and
 members with the same name in differently constrained extensions
@@ -130,11 +149,18 @@ path: the same property, subscript, typealias and method in differently
 constrained extensions (`Sources/Repro/Repro.swift` is the package from #290),
 generic methods and subscripts with their own `where` clauses, static and
 instance properties, overloads, and members of constrained extensions of
-`Array`. `package.symbols` holds its graphs, made the same way. `tests/swift.rs`
-imports both fixtures' graphs, check that the Engine accepts every extraction,
-and compare `after` with `after.expected.json` and the package with
-`package.expected.json`. They also use a stand-in toolchain to check the
-commands the extractor runs. Regenerate the golden files with
+`Array`. `package.symbols` holds its graphs, made the same way.
+`tests/fixtures/reexports/package` re-exports a module of its own (`Core`), a
+path dependency's (`DepKit`, in `tests/fixtures/reexports-dependency`, outside
+the project) and, on Linux, `FoundationNetworking`, and extends their types.
+`package.symbols` holds the graphs Swift 6.4.1's
+`swift package dump-symbol-graph` wrote for it on Linux (Ubuntu 24.04), with the
+absolute directories replaced by `/fixtures/...` and `FoundationNetworking` cut
+to a few declarations. `tests/swift.rs` imports the fixtures' graphs, check that
+the Engine accepts every extraction, and compare `after` with
+`after.expected.json` and each package with its `package.expected.json`. They
+also use a stand-in toolchain to check the commands the extractor runs.
+Regenerate the golden files with
 `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-swift-public-api`.
 
 The native test builds both sides and the package with the real toolchain and

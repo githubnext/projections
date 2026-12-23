@@ -292,3 +292,113 @@ fn declarations_sharing_a_path_are_one_valid_entity_that_tells_them_apart() {
     // One declaration keeps its contract as it was.
     assert_eq!(data("swift:Repro.Validation.isValid")["contract"]["native"], Value::Null);
 }
+
+/// The IDs of an extraction's entities that start with `prefix`.
+fn ids<'a>(extraction: &'a Value, prefix: &str) -> Vec<&'a str> {
+    extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e["id"].as_str())
+        .filter(|id| id.starts_with(prefix))
+        .collect()
+}
+
+/// What a package that re-exports a module of its own, a dependency's module and FoundationNetworking draws.
+fn assert_reexports(extraction: &Value) {
+    // The modules from outside the package are a re-export each, not their declarations.
+    for (module, label) in [
+        ("swift:Facade/import DepKit", "DepKit"),
+        ("swift:Facade/import FoundationNetworking", "FoundationNetworking"),
+    ] {
+        let reexport = entity(extraction, module);
+        assert_eq!(reexport["kind"], "re-export");
+        assert_eq!(reexport["data"]["signature"], format!("@_exported import {label}"));
+        assert_eq!(reexport["data"]["contract"]["source"], label);
+    }
+    for foreign in [
+        "swift:Facade.URLSession",
+        "swift:Facade.URLCache",
+        "swift:Facade.URLRequest",
+        "swift:Facade.URLSessionDelegate",
+        "swift:Facade.NSURLSessionTransferSizeUnknown",
+        "swift:Facade.Widget",
+        "swift:Facade/extension Foundation.NSNotification.Name.NSURLCredentialStorageChanged",
+    ] {
+        assert!(ids(extraction, foreign).is_empty(), "{foreign}: {:?}", ids(extraction, foreign));
+    }
+    // What the package adds to their types is in extensions of them, as for a module it doesn't re-export.
+    entity(extraction, "swift:Facade/extension FoundationNetworking.URLSession.facadeName");
+    entity(extraction, "swift:Facade/extension FoundationNetworking.URLCache.name");
+    entity(extraction, "swift:Facade/extension DepKit.Widget.name");
+    entity(extraction, "swift:Facade/extension Foundation.NSNotification.Name.facadeDidStart");
+    let supertypes = |id: &str| entity(extraction, id)["data"]["contract"]["supertypes"].clone();
+    let named = json!([{"relation": "implements", "type": "Facade.Named"}]);
+    assert_eq!(supertypes("swift:Facade/extension FoundationNetworking.URLCache"), named);
+    assert_eq!(
+        supertypes("swift:Facade/extension DepKit.Widget"),
+        named,
+        "only the conformance the package adds"
+    );
+    // A module of the package stays folded in, and the compiler's implicit declarations are the package's.
+    entity(extraction, "swift:Facade.Amount.cents");
+    assert_eq!(supertypes("swift:Facade.Amount"), named);
+    entity(extraction, "swift:Facade.Kind.init(rawValue:)");
+    entity(extraction, "swift:Facade.Client.send(_:)");
+}
+
+#[test]
+fn modules_reexported_from_outside_the_package_are_a_reexport_not_its_api() {
+    let root = fixture("reexports");
+    let extraction = import(&root, "package", "Facade");
+    projections_extractor_sdk::testing::golden(&root.join("package.expected.json"), &extraction);
+    assert_reexports(&extraction);
+}
+
+#[test]
+fn dumped_graphs_tell_the_packages_extensions_by_its_files() {
+    // The graphs as dumped in a copy of the package, its dependency checked out in the package's build directory.
+    let scratch = tempfile::tempdir().unwrap();
+    let package = scratch.path().canonicalize().unwrap().join("package");
+    let graphs = package.join(".build/out/symbolgraph");
+    std::fs::create_dir_all(&graphs).unwrap();
+    let mut files = Vec::new();
+    for source in [
+        "Package.swift",
+        "Sources/Core/Core.swift",
+        "Sources/Facade/Facade.swift",
+        "Sources/Facade/Extensions.swift",
+    ] {
+        let to = package.join(source);
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(fixture("reexports").join("package").join(source), to).unwrap();
+        files.push(source.to_owned());
+    }
+    let dependency = package.join(".build/checkouts/reexports-dependency");
+    for entry in std::fs::read_dir(fixture("reexports").join("package.symbols")).unwrap() {
+        let entry = entry.unwrap();
+        let text = std::fs::read_to_string(entry.path()).unwrap();
+        let text = text
+            .replace("/fixtures/reexports/package", &package.to_string_lossy())
+            .replace("/fixtures/reexports-dependency", &dependency.to_string_lossy());
+        std::fs::write(graphs.join(entry.file_name()), text).unwrap();
+    }
+    let definition = json!({"id": "api", "extractor": ID, "inputs": {"swiftPath": "swift"}});
+    let written = graphs.clone();
+    let cx = testing::trusted(&package, definition)
+        .with_files(files)
+        .with_tools(move |call| {
+            let stdout = if call.argv.iter().any(|arg| arg == "dump-package") {
+                json!({"name": "Facade", "products": [{"name": "Facade", "type": {"library": ["automatic"]}, "targets": ["Facade"]}], "dependencies": [], "targets": []}).to_string()
+            } else {
+                format!("Build complete!\nFiles written to {}\n", written.display())
+            };
+            Ok(Output { stdout, stderr: String::new() })
+        });
+    let extraction = collect(&cx).unwrap();
+    assert_reexports(&extraction);
+    assert_eq!(
+        entity(&extraction, "swift:Facade/extension FoundationNetworking.URLSession.facadeName")["evidence"],
+        json!([{"kind": "source", "source": "Sources/Facade/Extensions.swift", "location": {"line": 4}}])
+    );
+}

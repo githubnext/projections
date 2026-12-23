@@ -7,6 +7,8 @@ use projections_extractor_sdk::pipeline;
 
 /// Reads or dumps the symbol graphs, and chooses the modules whose declarations are the API.
 pub const STAGE_GRAPHS: &str = "swift-public-api/graphs";
+/// Leaves out what the package's modules re-export from outside the package, a `re-export` declaration each.
+pub const STAGE_REEXPORTS: &str = "swift-public-api/re-exports";
 /// Converts the modules' public symbols into declarations with their contract facts.
 pub const STAGE_DECLARATIONS: &str = "swift-public-api/declarations";
 
@@ -31,6 +33,12 @@ pub fn graphs_stage(package: String, graphs: Graphs, modules: Option<Vec<String>
     })
 }
 
+/// The re-exports stage ([`STAGE_REEXPORTS`]): leaves out of the graphs the declarations of the modules the package
+/// re-exports from outside it, each such module a `re-export` declaration of the module that re-exports it.
+pub fn reexports() -> Stage {
+    Stage::new(STAGE_REEXPORTS, |database| database.separate_reexports())
+}
+
 /// The declarations stage ([`STAGE_DECLARATIONS`]): each module's public symbols as declarations.
 pub fn declarations() -> Stage {
     Stage::new(STAGE_DECLARATIONS, |database| database.declare())
@@ -40,6 +48,7 @@ pub fn declarations() -> Stage {
 pub fn defaults(options: &Options) -> Pipeline {
     Pipeline::from(vec![
         graphs_stage(options.package.clone(), options.graphs.clone(), options.modules.clone()),
+        reexports(),
         declarations(),
     ])
 }

@@ -1,0 +1,2453 @@
+{
+ "metadata": {
+  "formatVersion": {
+   "major": 0,
+   "minor": 6,
+   "patch": 0
+  },
+  "generator": "Swift version 6.4.1 (swift-6.4.1-RELEASE)"
+ },
+ "module": {
+  "name": "Facade",
+  "platform": {
+   "architecture": "x86_64",
+   "environment": "gnu",
+   "vendor": "unknown",
+   "operatingSystem": {
+    "name": "linux"
+   }
+  }
+ },
+ "symbols": [
+  {
+   "kind": {
+    "identifier": "swift.property",
+    "displayName": "Instance Property"
+   },
+   "identifier": {
+    "precise": "s:20FoundationNetworking10URLSessionC6FacadeE10facadeNameSSvp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "URLSession",
+    "facadeName"
+   ],
+   "names": {
+    "title": "facadeName",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "var"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "facadeName"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "String",
+      "preciseIdentifier": "s:SS"
+     }
+    ]
+   },
+   "swiftExtension": {
+    "extendedModule": "FoundationNetworking",
+    "typeKind": "swift.class"
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "var"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "facadeName"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "String",
+     "preciseIdentifier": "s:SS"
+    },
+    {
+     "kind": "text",
+     "spelling": " { "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "get"
+    },
+    {
+     "kind": "text",
+     "spelling": " }"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Facade/Extensions.swift",
+    "position": {
+     "line": 3,
+     "character": 15
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.property",
+    "displayName": "Instance Property"
+   },
+   "identifier": {
+    "precise": "s:20FoundationNetworking8URLCacheC6FacadeE4nameSSvp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "URLCache",
+    "name"
+   ],
+   "names": {
+    "title": "name",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "var"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "name"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "String",
+      "preciseIdentifier": "s:SS"
+     }
+    ]
+   },
+   "swiftExtension": {
+    "extendedModule": "FoundationNetworking",
+    "typeKind": "swift.class"
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "var"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "name"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "String",
+     "preciseIdentifier": "s:SS"
+    },
+    {
+     "kind": "text",
+     "spelling": " { "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "get"
+    },
+    {
+     "kind": "text",
+     "spelling": " }"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Facade/Extensions.swift",
+    "position": {
+     "line": 7,
+     "character": 15
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.property",
+    "displayName": "Instance Property"
+   },
+   "identifier": {
+    "precise": "s:6DepKit6WidgetV6FacadeE4nameSSvp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Widget",
+    "name"
+   ],
+   "names": {
+    "title": "name",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "var"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "name"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "String",
+      "preciseIdentifier": "s:SS"
+     }
+    ]
+   },
+   "swiftExtension": {
+    "extendedModule": "DepKit",
+    "typeKind": "swift.struct"
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "var"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "name"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "String",
+     "preciseIdentifier": "s:SS"
+    },
+    {
+     "kind": "text",
+     "spelling": " { "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "get"
+    },
+    {
+     "kind": "text",
+     "spelling": " }"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Facade/Extensions.swift",
+    "position": {
+     "line": 11,
+     "character": 15
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.protocol",
+    "displayName": "Protocol"
+   },
+   "identifier": {
+    "precise": "s:6Facade5NamedP",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Named"
+   ],
+   "names": {
+    "title": "Named",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "Named"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "protocol"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "Named"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "protocol"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "Named"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Facade/Facade.swift",
+    "position": {
+     "line": 8,
+     "character": 16
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.property",
+    "displayName": "Instance Property"
+   },
+   "identifier": {
+    "precise": "s:6Facade5NamedP4nameSSvp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Named",
+    "name"
+   ],
+   "names": {
+    "title": "name",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "var"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "name"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "String",
+      "preciseIdentifier": "s:SS"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "var"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "name"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "String",
+     "preciseIdentifier": "s:SS"
+    },
+    {
+     "kind": "text",
+     "spelling": " { "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "get"
+    },
+    {
+     "kind": "text",
+     "spelling": " }"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Facade/Facade.swift",
+    "position": {
+     "line": 9,
+     "character": 8
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.struct",
+    "displayName": "Structure"
+   },
+   "identifier": {
+    "precise": "s:6Facade6ClientV",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Client"
+   ],
+   "names": {
+    "title": "Client",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "Client"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "struct"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "Client"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "struct"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "Client"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Facade/Facade.swift",
+    "position": {
+     "line": 12,
+     "character": 14
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.init",
+    "displayName": "Initializer"
+   },
+   "identifier": {
+    "precise": "s:6Facade6ClientVACycfc",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Client",
+    "init()"
+   ],
+   "names": {
+    "title": "init()",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "init"
+     },
+     {
+      "kind": "text",
+      "spelling": "()"
+     }
+    ]
+   },
+   "functionSignature": {},
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "init"
+    },
+    {
+     "kind": "text",
+     "spelling": "()"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Facade/Facade.swift",
+    "position": {
+     "line": 13,
+     "character": 11
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.method",
+    "displayName": "Instance Method"
+   },
+   "identifier": {
+    "precise": "s:6Facade6ClientV4sendyy20FoundationNetworking10URLRequestVF",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Client",
+    "send(_:)"
+   ],
+   "names": {
+    "title": "send(_:)",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "func"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "send"
+     },
+     {
+      "kind": "text",
+      "spelling": "("
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "URLRequest",
+      "preciseIdentifier": "s:20FoundationNetworking10URLRequestV"
+     },
+     {
+      "kind": "text",
+      "spelling": ")"
+     }
+    ]
+   },
+   "functionSignature": {
+    "parameters": [
+     {
+      "name": "request",
+      "declarationFragments": [
+       {
+        "kind": "identifier",
+        "spelling": "request"
+       },
+       {
+        "kind": "text",
+        "spelling": ": "
+       },
+       {
+        "kind": "typeIdentifier",
+        "spelling": "URLRequest",
+        "preciseIdentifier": "s:20FoundationNetworking10URLRequestV"
+       }
+      ]
+     }
+    ],
+    "returns": [
+     {
+      "kind": "text",
+      "spelling": "()"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "func"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "send"
+    },
+    {
+     "kind": "text",
+     "spelling": "("
+    },
+    {
+     "kind": "externalParam",
+     "spelling": "_"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "internalParam",
+     "spelling": "request"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "URLRequest",
+     "preciseIdentifier": "s:20FoundationNetworking10URLRequestV"
+    },
+    {
+     "kind": "text",
+     "spelling": ")"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Facade/Facade.swift",
+    "position": {
+     "line": 14,
+     "character": 16
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.enum",
+    "displayName": "Enumeration"
+   },
+   "identifier": {
+    "precise": "s:6Facade4KindO",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Kind"
+   ],
+   "names": {
+    "title": "Kind",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "Kind"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "enum"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "Kind"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "enum"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "Kind"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Facade/Facade.swift",
+    "position": {
+     "line": 17,
+     "character": 12
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.enum.case",
+    "displayName": "Case"
+   },
+   "identifier": {
+    "precise": "s:6Facade4KindO5plainyA2CmF",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Kind",
+    "plain"
+   ],
+   "names": {
+    "title": "Kind.plain",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "case"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "plain"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "case"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "plain"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Facade/Facade.swift",
+    "position": {
+     "line": 18,
+     "character": 9
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.init",
+    "displayName": "Initializer"
+   },
+   "identifier": {
+    "precise": "s:6Facade4KindO8rawValueACSgSS_tcfc",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Kind",
+    "init(rawValue:)"
+   ],
+   "names": {
+    "title": "init(rawValue:)",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "init"
+     },
+     {
+      "kind": "text",
+      "spelling": "?("
+     },
+     {
+      "kind": "externalParam",
+      "spelling": "rawValue"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "String",
+      "preciseIdentifier": "s:SS"
+     },
+     {
+      "kind": "text",
+      "spelling": ")"
+     }
+    ]
+   },
+   "docComment": {
+    "module": "Swift",
+    "lines": [
+     {
+      "text": "Creates a new instance with the specified raw value."
+     },
+     {
+      "text": ""
+     },
+     {
+      "text": "If there is no value of the type that corresponds with the specified raw"
+     },
+     {
+      "text": "value, this initializer returns `nil`. For example:"
+     },
+     {
+      "text": ""
+     },
+     {
+      "text": "    enum PaperSize: String {"
+     },
+     {
+      "text": "        case A4, A5, Letter, Legal"
+     },
+     {
+      "text": "    }"
+     },
+     {
+      "text": ""
+     },
+     {
+      "text": "    print(PaperSize(rawValue: \"Legal\"))"
+     },
+     {
+      "text": "    // Prints \"Optional(PaperSize.Legal)\""
+     },
+     {
+      "text": ""
+     },
+     {
+      "text": "    print(PaperSize(rawValue: \"Tabloid\"))"
+     },
+     {
+      "text": "    // Prints \"nil\""
+     },
+     {
+      "text": ""
+     },
+     {
+      "text": "- Parameter rawValue: The raw value to use for the new instance."
+     }
+    ]
+   },
+   "functionSignature": {
+    "parameters": [
+     {
+      "name": "rawValue",
+      "declarationFragments": [
+       {
+        "kind": "identifier",
+        "spelling": "rawValue"
+       },
+       {
+        "kind": "text",
+        "spelling": ": "
+       },
+       {
+        "kind": "typeIdentifier",
+        "spelling": "String",
+        "preciseIdentifier": "s:SS"
+       }
+      ]
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "init"
+    },
+    {
+     "kind": "text",
+     "spelling": "?("
+    },
+    {
+     "kind": "externalParam",
+     "spelling": "rawValue"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "String",
+     "preciseIdentifier": "s:SS"
+    },
+    {
+     "kind": "text",
+     "spelling": ")"
+    }
+   ],
+   "accessLevel": "public"
+  },
+  {
+   "kind": {
+    "identifier": "swift.property",
+    "displayName": "Instance Property"
+   },
+   "identifier": {
+    "precise": "s:4Core6AmountV6FacadeE4nameSSvp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Amount",
+    "name"
+   ],
+   "names": {
+    "title": "name",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "var"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "name"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "String",
+      "preciseIdentifier": "s:SS"
+     }
+    ]
+   },
+   "swiftExtension": {
+    "extendedModule": "Core",
+    "typeKind": "swift.struct"
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "var"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "name"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "String",
+     "preciseIdentifier": "s:SS"
+    },
+    {
+     "kind": "text",
+     "spelling": " { "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "get"
+    },
+    {
+     "kind": "text",
+     "spelling": " }"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Facade/Facade.swift",
+    "position": {
+     "line": 22,
+     "character": 15
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.struct",
+    "displayName": "Structure"
+   },
+   "identifier": {
+    "precise": "s:4Core6AmountV",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Amount"
+   ],
+   "names": {
+    "title": "Amount",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "Amount"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "struct"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "Amount"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "struct"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "Amount"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Core/Core.swift",
+    "position": {
+     "line": 0,
+     "character": 14
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.property",
+    "displayName": "Instance Property"
+   },
+   "identifier": {
+    "precise": "s:4Core6AmountV5centsSivp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Amount",
+    "cents"
+   ],
+   "names": {
+    "title": "cents",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "let"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "cents"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Int",
+      "preciseIdentifier": "s:Si"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "let"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "cents"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Int",
+     "preciseIdentifier": "s:Si"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Core/Core.swift",
+    "position": {
+     "line": 1,
+     "character": 15
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.init",
+    "displayName": "Initializer"
+   },
+   "identifier": {
+    "precise": "s:4Core6AmountV5centsACSi_tcfc",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Amount",
+    "init(cents:)"
+   ],
+   "names": {
+    "title": "init(cents:)",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "init"
+     },
+     {
+      "kind": "text",
+      "spelling": "("
+     },
+     {
+      "kind": "externalParam",
+      "spelling": "cents"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Int",
+      "preciseIdentifier": "s:Si"
+     },
+     {
+      "kind": "text",
+      "spelling": ")"
+     }
+    ]
+   },
+   "functionSignature": {
+    "parameters": [
+     {
+      "name": "cents",
+      "declarationFragments": [
+       {
+        "kind": "identifier",
+        "spelling": "cents"
+       },
+       {
+        "kind": "text",
+        "spelling": ": "
+       },
+       {
+        "kind": "typeIdentifier",
+        "spelling": "Int",
+        "preciseIdentifier": "s:Si"
+       }
+      ]
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "init"
+    },
+    {
+     "kind": "text",
+     "spelling": "("
+    },
+    {
+     "kind": "externalParam",
+     "spelling": "cents"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Int",
+     "preciseIdentifier": "s:Si"
+    },
+    {
+     "kind": "text",
+     "spelling": ")"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Core/Core.swift",
+    "position": {
+     "line": 2,
+     "character": 11
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.struct",
+    "displayName": "Structure"
+   },
+   "identifier": {
+    "precise": "s:6DepKit6WidgetV",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Widget"
+   ],
+   "names": {
+    "title": "Widget",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "Widget"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "struct"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "Widget"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "struct"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "Widget"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports-dependency/Sources/DepKit/DepKit.swift",
+    "position": {
+     "line": 0,
+     "character": 14
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.init",
+    "displayName": "Initializer"
+   },
+   "identifier": {
+    "precise": "s:6DepKit6WidgetVACycfc",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Widget",
+    "init()"
+   ],
+   "names": {
+    "title": "init()",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "init"
+     },
+     {
+      "kind": "text",
+      "spelling": "()"
+     }
+    ]
+   },
+   "functionSignature": {},
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "init"
+    },
+    {
+     "kind": "text",
+     "spelling": "()"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports-dependency/Sources/DepKit/DepKit.swift",
+    "position": {
+     "line": 1,
+     "character": 11
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.property",
+    "displayName": "Instance Property"
+   },
+   "identifier": {
+    "precise": "s:6DepKit6WidgetV4sizeSivp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Widget",
+    "size"
+   ],
+   "names": {
+    "title": "size",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "var"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "size"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Int",
+      "preciseIdentifier": "s:Si"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "var"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "size"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Int",
+     "preciseIdentifier": "s:Si"
+    },
+    {
+     "kind": "text",
+     "spelling": " { "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "get"
+    },
+    {
+     "kind": "text",
+     "spelling": " }"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports-dependency/Sources/DepKit/DepKit.swift",
+    "position": {
+     "line": 2,
+     "character": 15
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.class",
+    "displayName": "Class"
+   },
+   "identifier": {
+    "precise": "s:20FoundationNetworking8URLCacheC",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "URLCache"
+   ],
+   "names": {
+    "title": "URLCache",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "URLCache"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "class"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "URLCache"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "class"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "URLCache"
+    }
+   ],
+   "accessLevel": "open"
+  },
+  {
+   "kind": {
+    "identifier": "swift.type.property",
+    "displayName": "Type Property"
+   },
+   "identifier": {
+    "precise": "s:20FoundationNetworking8URLCacheC6sharedACvpZ",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "URLCache",
+    "shared"
+   ],
+   "names": {
+    "title": "shared",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "class"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "keyword",
+      "spelling": "var"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "shared"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "URLCache",
+      "preciseIdentifier": "s:20FoundationNetworking8URLCacheC"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "class"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "var"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "shared"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "URLCache",
+     "preciseIdentifier": "s:20FoundationNetworking8URLCacheC"
+    },
+    {
+     "kind": "text",
+     "spelling": " { "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "get"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "set"
+    },
+    {
+     "kind": "text",
+     "spelling": " }"
+    }
+   ],
+   "accessLevel": "open"
+  },
+  {
+   "kind": {
+    "identifier": "swift.property",
+    "displayName": "Instance Property"
+   },
+   "identifier": {
+    "precise": "s:20FoundationNetworking8URLCacheC14memoryCapacitySivp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "URLCache",
+    "memoryCapacity"
+   ],
+   "names": {
+    "title": "memoryCapacity",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "var"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "memoryCapacity"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Int",
+      "preciseIdentifier": "s:Si"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "var"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "memoryCapacity"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Int",
+     "preciseIdentifier": "s:Si"
+    },
+    {
+     "kind": "text",
+     "spelling": " { "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "get"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "set"
+    },
+    {
+     "kind": "text",
+     "spelling": " }"
+    }
+   ],
+   "accessLevel": "open"
+  },
+  {
+   "kind": {
+    "identifier": "swift.struct",
+    "displayName": "Structure"
+   },
+   "identifier": {
+    "precise": "s:20FoundationNetworking10URLRequestV",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "URLRequest"
+   ],
+   "names": {
+    "title": "URLRequest",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "URLRequest"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "struct"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "URLRequest"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "struct"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "URLRequest"
+    }
+   ],
+   "accessLevel": "public"
+  },
+  {
+   "kind": {
+    "identifier": "swift.property",
+    "displayName": "Instance Property"
+   },
+   "identifier": {
+    "precise": "s:20FoundationNetworking10URLRequestV3url0A10Essentials3URLVSgvp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "URLRequest",
+    "url"
+   ],
+   "names": {
+    "title": "url",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "var"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "url"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "URL",
+      "preciseIdentifier": "s:20FoundationEssentials3URLV"
+     },
+     {
+      "kind": "text",
+      "spelling": "?"
+     }
+    ]
+   },
+   "docComment": {
+    "module": "FoundationNetworking",
+    "lines": [
+     {
+      "text": "The URL of the receiver."
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "var"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "url"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "URL",
+     "preciseIdentifier": "s:20FoundationEssentials3URLV"
+    },
+    {
+     "kind": "text",
+     "spelling": "? { "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "get"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "set"
+    },
+    {
+     "kind": "text",
+     "spelling": " }"
+    }
+   ],
+   "accessLevel": "public"
+  },
+  {
+   "kind": {
+    "identifier": "swift.var",
+    "displayName": "Global Variable"
+   },
+   "identifier": {
+    "precise": "s:20FoundationNetworking31NSURLSessionTransferSizeUnknowns5Int64Vvp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "NSURLSessionTransferSizeUnknown"
+   ],
+   "names": {
+    "title": "NSURLSessionTransferSizeUnknown",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "let"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "NSURLSessionTransferSizeUnknown"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Int64",
+      "preciseIdentifier": "s:s5Int64V"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "let"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "NSURLSessionTransferSizeUnknown"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Int64",
+     "preciseIdentifier": "s:s5Int64V"
+    }
+   ],
+   "accessLevel": "public"
+  },
+  {
+   "kind": {
+    "identifier": "swift.class",
+    "displayName": "Class"
+   },
+   "identifier": {
+    "precise": "s:20FoundationNetworking10URLSessionC",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "URLSession"
+   ],
+   "names": {
+    "title": "URLSession",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "URLSession"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "class"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "URLSession"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "class"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "URLSession"
+    }
+   ],
+   "accessLevel": "open"
+  },
+  {
+   "kind": {
+    "identifier": "swift.type.property",
+    "displayName": "Type Property"
+   },
+   "identifier": {
+    "precise": "s:20FoundationNetworking10URLSessionC6sharedACvpZ",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "URLSession",
+    "shared"
+   ],
+   "names": {
+    "title": "shared",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "class"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "keyword",
+      "spelling": "var"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "shared"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "URLSession",
+      "preciseIdentifier": "s:20FoundationNetworking10URLSessionC"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "class"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "var"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "shared"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "URLSession",
+     "preciseIdentifier": "s:20FoundationNetworking10URLSessionC"
+    },
+    {
+     "kind": "text",
+     "spelling": " { "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "get"
+    },
+    {
+     "kind": "text",
+     "spelling": " }"
+    }
+   ],
+   "accessLevel": "open"
+  },
+  {
+   "kind": {
+    "identifier": "swift.protocol",
+    "displayName": "Protocol"
+   },
+   "identifier": {
+    "precise": "s:20FoundationNetworking18URLSessionDelegateP",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "URLSessionDelegate"
+   ],
+   "names": {
+    "title": "URLSessionDelegate",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "URLSessionDelegate"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "protocol"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "URLSessionDelegate"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "protocol"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "URLSessionDelegate"
+    },
+    {
+     "kind": "text",
+     "spelling": " : "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "NSObjectProtocol",
+     "preciseIdentifier": "s:10Foundation16NSObjectProtocolP"
+    },
+    {
+     "kind": "text",
+     "spelling": ", "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Sendable",
+     "preciseIdentifier": "s:s8SendableP"
+    }
+   ],
+   "accessLevel": "public"
+  }
+ ],
+ "relationships": [
+  {
+   "kind": "memberOf",
+   "source": "s:20FoundationNetworking10URLSessionC6FacadeE10facadeNameSSvp",
+   "target": "s:20FoundationNetworking10URLSessionC",
+   "targetFallback": "FoundationNetworking.URLSession"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking8URLCacheC",
+   "target": "s:6Facade5NamedP"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking8URLCacheC",
+   "target": "s:s9EscapableP",
+   "targetFallback": "Swift.Escapable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking8URLCacheC",
+   "target": "s:s8CopyableP",
+   "targetFallback": "Swift.Copyable"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:20FoundationNetworking8URLCacheC6FacadeE4nameSSvp",
+   "target": "s:20FoundationNetworking8URLCacheC",
+   "targetFallback": "FoundationNetworking.URLCache",
+   "sourceOrigin": {
+    "identifier": "s:6Facade5NamedP4nameSSvp",
+    "displayName": "Named.name"
+   }
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:6DepKit6WidgetV",
+   "target": "s:6Facade5NamedP"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:6DepKit6WidgetV",
+   "target": "s:s9EscapableP",
+   "targetFallback": "Swift.Escapable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:6DepKit6WidgetV",
+   "target": "s:s8CopyableP",
+   "targetFallback": "Swift.Copyable"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:6DepKit6WidgetV6FacadeE4nameSSvp",
+   "target": "s:6DepKit6WidgetV",
+   "targetFallback": "DepKit.Widget",
+   "sourceOrigin": {
+    "identifier": "s:6Facade5NamedP4nameSSvp",
+    "displayName": "Named.name"
+   }
+  },
+  {
+   "kind": "requirementOf",
+   "source": "s:6Facade5NamedP4nameSSvp",
+   "target": "s:6Facade5NamedP"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:6Facade6ClientVACycfc",
+   "target": "s:6Facade6ClientV"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:6Facade6ClientV4sendyy20FoundationNetworking10URLRequestVF",
+   "target": "s:6Facade6ClientV"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:6Facade4KindO",
+   "target": "s:SQ",
+   "targetFallback": "Swift.Equatable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:6Facade4KindO",
+   "target": "s:SH",
+   "targetFallback": "Swift.Hashable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:6Facade4KindO",
+   "target": "s:SY",
+   "targetFallback": "Swift.RawRepresentable"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:6Facade4KindO5plainyA2CmF",
+   "target": "s:6Facade4KindO"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:6Facade4KindO8rawValueACSgSS_tcfc",
+   "target": "s:6Facade4KindO",
+   "sourceOrigin": {
+    "identifier": "s:SY8rawValuexSg03RawB0Qz_tcfc",
+    "displayName": "RawRepresentable.init(rawValue:)"
+   }
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:4Core6AmountV",
+   "target": "s:6Facade5NamedP"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:4Core6AmountV",
+   "target": "s:s9EscapableP",
+   "targetFallback": "Swift.Escapable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:4Core6AmountV",
+   "target": "s:s8CopyableP",
+   "targetFallback": "Swift.Copyable"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:4Core6AmountV6FacadeE4nameSSvp",
+   "target": "s:4Core6AmountV",
+   "targetFallback": "Core.Amount",
+   "sourceOrigin": {
+    "identifier": "s:6Facade5NamedP4nameSSvp",
+    "displayName": "Named.name"
+   }
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:4Core6AmountV5centsSivp",
+   "target": "s:4Core6AmountV",
+   "targetFallback": "Core.Amount"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:4Core6AmountV5centsACSi_tcfc",
+   "target": "s:4Core6AmountV",
+   "targetFallback": "Core.Amount"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:6DepKit6WidgetVACycfc",
+   "target": "s:6DepKit6WidgetV",
+   "targetFallback": "DepKit.Widget"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:6DepKit6WidgetV4sizeSivp",
+   "target": "s:6DepKit6WidgetV",
+   "targetFallback": "DepKit.Widget"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking8URLCacheC",
+   "target": "s:s8SendableP",
+   "targetFallback": "Swift.Sendable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking8URLCacheC",
+   "target": "s:s16SendableMetatypeP",
+   "targetFallback": "Swift.SendableMetatype"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking8URLCacheC",
+   "target": "s:10Foundation16NSObjectProtocolP",
+   "targetFallback": "Foundation.NSObjectProtocol"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking8URLCacheC",
+   "target": "s:SQ",
+   "targetFallback": "Swift.Equatable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking8URLCacheC",
+   "target": "s:SH",
+   "targetFallback": "Swift.Hashable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking8URLCacheC",
+   "target": "s:s28CustomDebugStringConvertibleP",
+   "targetFallback": "Swift.CustomDebugStringConvertible"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking8URLCacheC",
+   "target": "s:s23CustomStringConvertibleP",
+   "targetFallback": "Swift.CustomStringConvertible"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking8URLCacheC",
+   "target": "s:s7CVarArgP",
+   "targetFallback": "Swift.CVarArg"
+  },
+  {
+   "kind": "inheritsFrom",
+   "source": "s:20FoundationNetworking8URLCacheC",
+   "target": "s:10Foundation8NSObjectC",
+   "targetFallback": "Foundation.NSObject"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:20FoundationNetworking8URLCacheC6sharedACvpZ",
+   "target": "s:20FoundationNetworking8URLCacheC",
+   "targetFallback": "FoundationNetworking.URLCache"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:20FoundationNetworking8URLCacheC14memoryCapacitySivp",
+   "target": "s:20FoundationNetworking8URLCacheC",
+   "targetFallback": "FoundationNetworking.URLCache"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLRequestV",
+   "target": "s:10Foundation20ReferenceConvertibleP",
+   "targetFallback": "Foundation.ReferenceConvertible"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLRequestV",
+   "target": "s:SQ",
+   "targetFallback": "Swift.Equatable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLRequestV",
+   "target": "s:SH",
+   "targetFallback": "Swift.Hashable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLRequestV",
+   "target": "s:s8SendableP",
+   "targetFallback": "Swift.Sendable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLRequestV",
+   "target": "s:s16SendableMetatypeP",
+   "targetFallback": "Swift.SendableMetatype"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLRequestV",
+   "target": "s:s23CustomStringConvertibleP",
+   "targetFallback": "Swift.CustomStringConvertible"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLRequestV",
+   "target": "s:s28CustomDebugStringConvertibleP",
+   "targetFallback": "Swift.CustomDebugStringConvertible"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLRequestV",
+   "target": "s:s17CustomReflectableP",
+   "targetFallback": "Swift.CustomReflectable"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:20FoundationNetworking10URLRequestV3url0A10Essentials3URLVSgvp",
+   "target": "s:20FoundationNetworking10URLRequestV",
+   "targetFallback": "FoundationNetworking.URLRequest"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLRequestV",
+   "target": "s:s9EscapableP",
+   "targetFallback": "Swift.Escapable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLRequestV",
+   "target": "s:s8CopyableP",
+   "targetFallback": "Swift.Copyable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLRequestV",
+   "target": "s:s9EscapableP",
+   "targetFallback": "Swift.Escapable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLRequestV",
+   "target": "s:s8CopyableP",
+   "targetFallback": "Swift.Copyable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLSessionC",
+   "target": "s:s8SendableP",
+   "targetFallback": "Swift.Sendable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLSessionC",
+   "target": "s:s16SendableMetatypeP",
+   "targetFallback": "Swift.SendableMetatype"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLSessionC",
+   "target": "s:10Foundation16NSObjectProtocolP",
+   "targetFallback": "Foundation.NSObjectProtocol"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLSessionC",
+   "target": "s:SQ",
+   "targetFallback": "Swift.Equatable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLSessionC",
+   "target": "s:SH",
+   "targetFallback": "Swift.Hashable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLSessionC",
+   "target": "s:s28CustomDebugStringConvertibleP",
+   "targetFallback": "Swift.CustomDebugStringConvertible"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLSessionC",
+   "target": "s:s23CustomStringConvertibleP",
+   "targetFallback": "Swift.CustomStringConvertible"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking10URLSessionC",
+   "target": "s:s7CVarArgP",
+   "targetFallback": "Swift.CVarArg"
+  },
+  {
+   "kind": "inheritsFrom",
+   "source": "s:20FoundationNetworking10URLSessionC",
+   "target": "s:10Foundation8NSObjectC",
+   "targetFallback": "Foundation.NSObject"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:20FoundationNetworking10URLSessionC6sharedACvpZ",
+   "target": "s:20FoundationNetworking10URLSessionC",
+   "targetFallback": "FoundationNetworking.URLSession"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking18URLSessionDelegateP",
+   "target": "s:s8SendableP",
+   "targetFallback": "Swift.Sendable"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking18URLSessionDelegateP",
+   "target": "s:s16SendableMetatypeP",
+   "targetFallback": "Swift.SendableMetatype"
+  },
+  {
+   "kind": "conformsTo",
+   "source": "s:20FoundationNetworking18URLSessionDelegateP",
+   "target": "s:10Foundation16NSObjectProtocolP",
+   "targetFallback": "Foundation.NSObjectProtocol"
+  }
+ ]
+}

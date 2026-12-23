@@ -27,7 +27,7 @@ type Node = TypeScript.Node
  * `function` or `namespace` merged into an interface, type alias, class or function, each printed from that value's
  * emitted statement. An export exported only as a type (a hop is `export type`, `import type` or a `type` specifier)
  * leaves out what it doesn't export: a class's constructors and statics, and the `const`s, `function`s and namespaces'
- * values merged into a class, interface or type alias, but for those its types name (`typeof k`), whose type they
+ * values merged into a class, interface or type alias, but for those its types reach (`typeof k`), whose type they
  * depend on. Comments are left out, and a
  * hop to one of the package's
  * own modules is written `"<module>"`, unless it re-exports a class with private or protected members, which compares by
@@ -163,11 +163,14 @@ class Printer {
         emitted.push({declaration, node, file})
       }
     }
-    // Exported only as a type, the values its types name (`typeof k`) stay: a change to their type changes those types.
+    // Exported only as a type, the values its types reach (`typeof k`) stay: a change to their type changes those types.
+    const modules = new Set(declarations.map(declaration => declaration.getSourceFile().fileName))
+    const ownModule = (specifier: string, at: Node) => modules.has(this.#emitter.resolve(specifier, at.getSourceFile()) ?? '')
     const needed = typeSide
       ? typeDependencies(
           ts,
           emitted.map(each => each.node),
+          ownModule,
         )
       : new Set<Node>()
     // Exported as a type only, a class has no value: its constructors and statics aren't the export's API.

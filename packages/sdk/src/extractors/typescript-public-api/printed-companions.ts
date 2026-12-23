@@ -5,7 +5,8 @@ import type * as TypeScript from 'typescript'
 import type {Api, Member} from './api.ts'
 import type {Emitter} from './printed-emit.ts'
 import {COMPANION_CONSTRUCTOR, STATIC_CALL, STATIC_VALUE} from './constants.ts'
-import {elementKey, isStaticKey, memberKey, nameOf, resolvedName, type MemberKey} from './printed-syntax.ts'
+import {nameOf, resolvedName} from './printed-names.ts'
+import {elementKey, isStaticKey, memberKey, type MemberKey} from './printed-syntax.ts'
 
 type Node = TypeScript.Node
 type Statement = TypeScript.Statement

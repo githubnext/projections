@@ -3,7 +3,7 @@
 import type * as TypeScript from 'typescript'
 import type {Api} from './api.ts'
 import {DECLARATION_EMIT_OPTIONS} from './constants.ts'
-import {nameOf} from './printed-syntax.ts'
+import {nameOf} from './printed-names.ts'
 
 type Node = TypeScript.Node
 type Statement = TypeScript.Statement
@@ -21,6 +21,8 @@ export class Emitter {
   readonly #emitting = new Map<TypeScript.Program, TypeScript.Program>()
   /** Each source file's emitted declaration file, parsed once. */
   readonly #emitted = new Map<string, TypeScript.SourceFile | undefined>()
+  /** Each emitted declaration file's source file. */
+  readonly #sources = new Map<TypeScript.SourceFile, TypeScript.SourceFile>()
 
   constructor(api: Api) {
     this.#api = api
@@ -37,6 +39,20 @@ export class Emitter {
     const statements = this.#scope(emitted, ts.isVariableDeclaration(declaration) ? declaration.parent.parent : declaration)
     if (!statements) return {nodes: []}
     return {file: emitted, nodes: statements.flatMap(item => this.#matching(item, declaration, name, statements))}
+  }
+
+  /**
+   * The file a module specifier in an emitted declaration file names, resolved from that file's source as its program
+   * resolves it; none when it doesn't resolve.
+   */
+  resolve(specifier: string, emitted: TypeScript.SourceFile): string | undefined {
+    const source = this.#sources.get(emitted) ?? emitted
+    const program = this.#api.analysis.project.programs.find(candidate => candidate.getSourceFile(source.fileName) === source)
+    if (!program) return undefined
+    const options = program.getCompilerOptions()
+    const mode = source.impliedNodeFormat
+    return this.#ts.resolveModuleName(specifier, source.fileName, options, this.#ts.sys, undefined, undefined, mode).resolvedModule
+      ?.resolvedFileName
   }
 
   /** The statements of `emitted` in the namespaces around `statement`, or none when emit left one out. */
@@ -95,6 +111,7 @@ export class Emitter {
     }
     const parsed = text === undefined ? undefined : this.#ts.createSourceFile(`${key}.d.ts`, text, this.#ts.ScriptTarget.Latest, true)
     this.#emitted.set(key, parsed)
+    if (parsed) this.#sources.set(parsed, source)
     return parsed
   }
 

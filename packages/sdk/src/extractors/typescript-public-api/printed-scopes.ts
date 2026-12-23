@@ -1,8 +1,9 @@
-// How the `printed` stage finds a name a type-only export's types use: by scope, in the export's emitted statements,
-// through the namespaces around it and every declaration merged with them, past a signature's parameters.
+// How the `printed` stage finds a name a type-only export's types use, as the compiler binds it in a declaration file:
+// by scope, in the export's emitted statements, through the namespaces around it and every declaration merged with them,
+// past a signature's parameters, to the declarations a name binds, aliases (`import A = Inner`) among them.
 import type * as TypeScript from 'typescript'
 import {namespaceStatements} from './printed-companions.ts'
-import {nameOf} from './printed-syntax.ts'
+import {nameOf} from './printed-names.ts'
 
 type Node = TypeScript.Node
 
@@ -52,10 +53,15 @@ function mergedDeclarations(ts: typeof TypeScript, namespace: TypeScript.ModuleD
   )
 }
 
-/** A statement's value declarations named `name`: a variable's declarators, or a function, class, enum or namespace. */
+/**
+ * A statement's declarations named `name` that a value's name can bind to: a variable's declarators, a function, class,
+ * enum or namespace, or an alias (`import A = Inner`).
+ */
 export function declaring(ts: typeof TypeScript, statement: Node, name: string): Node[] {
   if (ts.isVariableStatement(statement)) {
     return statement.declarationList.declarations.filter(item => ts.isIdentifier(item.name) && item.name.text === name)
+  } else if (ts.isImportEqualsDeclaration(statement) && statement.name.text === name) {
+    return [statement]
   } else if (isValueDeclaration(ts, statement) && nameOf(ts, statement) === name) {
     return [statement]
   } else {

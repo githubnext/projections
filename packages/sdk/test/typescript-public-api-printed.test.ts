@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
-import test from 'node:test'
+import test, {type TestContext} from 'node:test'
+import ts from 'typescript'
 import type {ApiStage, Extraction, Json} from '@githubnext/projections-sdk/extractors/typescript-public-api'
-import {extract, PACKAGE} from './typescript-public-api/package.ts'
+import {extract, extractAt, PACKAGE, scratch, writeFiles, writePackage} from './typescript-public-api/package.ts'
 
 /** Each entity's `contract.printed`, by the part of its ID after the package and subpath. */
 function texts(extraction: Extraction): Map<string, Json | undefined> {
@@ -262,19 +263,39 @@ interface FactoryConstructor { make(): Factory }
   assert.equal(printed.get('Factory:static:make'), 'make(): Factory;')
 })
 
+/** `Option`'s printed text, and a consumer's errors, with `src/merged.ts` as `source` re-exported only as a type. */
+async function typeOnlyOption(t: TestContext, source: string): Promise<{text: Json | undefined; errors: string[]}> {
+  const root = scratch(t, 'widgets-')
+  const files = writePackage(root, {'src/merged.ts': source, 'src/index.ts': 'export type * from "./merged.js";\n'})
+  writeFiles(root, {'consumer/use.ts': 'import type { Option } from "../src/index.js";\nexport const x: Option.K = 1;\n'})
+  const options = {strict: true, module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext, noEmit: true}
+  const program = ts.createProgram([path.join(root, 'consumer/use.ts')], options)
+  const errors = ts.getPreEmitDiagnostics(program).map(diagnostic => `TS${diagnostic.code}`)
+  return {text: texts(await extractAt(root, files)).get('Option'), errors}
+}
+
 test('a type exported only as a type keeps the values its types name, so a change to their type shows', async t => {
-  const merged = (k: string) => `export interface Option {}
-export namespace Option { export const k = ${k}; export type K = typeof k; export const unused = 1 }
-`
-  const printed = async (k: string) =>
-    texts(await extract(t, {'src/merged.ts': merged(k), 'src/index.ts': 'export type * from "./merged.js";\n'})).get('Option')
-  const one = await printed('1')
+  const direct = (k: string) =>
+    `export interface Option {}\nexport namespace Option { export const k = ${k}; export type K = typeof k; export const unused = 1 }\n`
+  // The same value reached through an alias: the name is followed through the binding to the value.
+  const aliased = (k: string) =>
+    `export interface Option {}\nexport namespace Option {\n  export namespace Inner { export const k = ${k}; }\n  export import A = Inner;\n  export type K = typeof A.k;\n}\n`
+  for (const source of [direct, aliased]) {
+    const [one, two] = await Promise.all(['1', '2'].map(k => typeOnlyOption(t, source(k))))
+    if (!one || !two) assert.fail('expected two extractions')
+    // A consumer of `Option.K` breaks, so the text changes too.
+    assert.deepEqual([one.errors, two.errors], [[], ['TS2322']])
+    assert.notEqual(two.text, one.text)
+  }
   // `K` is `typeof k`, so `k`'s declaration stays, as emit prints it; `unused`, which no type names, is left out.
   assert.equal(
-    one,
+    (await typeOnlyOption(t, direct('1'))).text,
     'export type * from "<module>";\nexport interface Option {\n}\nexport declare namespace Option {\n    const k = 1;\n    type K = typeof k;\n}',
   )
-  assert.notEqual(await printed('2'), one)
+  assert.equal(
+    (await typeOnlyOption(t, aliased('1'))).text,
+    'export type * from "<module>";\nexport interface Option {\n}\nexport declare namespace Option {\n    namespace Inner {\n        const k = 1;\n    }\n    export import A = Inner;\n    type K = typeof A.k;\n}',
+  )
 })
 
 test('a type-only export finds the values its types name by scope, and keeps only those', async t => {
@@ -378,6 +399,31 @@ const dependents: readonly Dependent[] = [
     values: ["'a'", "'b'"],
   },
   {
+    name: 'an alias to a namespace, named whole',
+    source: v => inOption(`export namespace Inner { export const k = ${v} } export import A = Inner; export type K = (typeof A)['k'];`),
+    values: ['1', '2'],
+  },
+  {
+    name: 'typeof import() of its own module',
+    source: v => inOption(`export const k = ${v}; export type K = typeof import('./merged.js').Option.k;`),
+    values: ['1', '2'],
+  },
+  {
+    name: 'a named import of its own module',
+    source: v => `import type {Option as O} from './merged.js';\n${inOption(`export const k = ${v}; export type K = typeof O.k;`)}`,
+    values: ['1', '2'],
+  },
+  {
+    name: 'a namespace import of its own module',
+    source: v => `import type * as M from './merged.js';\n${inOption(`export const k = ${v}; export type K = typeof M.Option.k;`)}`,
+    values: ['1', '2'],
+  },
+  {
+    name: 'a static with a literal computed name',
+    source: v => inOption(`export class C { static readonly ['k'] = ${v} } export type K = typeof C.k;`),
+    values: ['1', '2'],
+  },
+  {
     name: 'a computed method name its own parameter shares',
     source: v => inOption(`export const key = ${v}; export interface Keyed { [key](key: string): void }`),
     values: ["'a'", "'b'"],
@@ -465,4 +511,18 @@ export declare const Companion: { (): Companion; new (): Companion; call: ${call
   )
   assert.equal(table.get('Table:index:string'), '[k: string]: unknown;')
   assert.equal(table.get('Table'), 'export * from "<module>";\nexport declare class Table {\n    static [k: string]: unknown;\n}')
+})
+
+test('a member with a literal computed name is drawn by that name, with its own text', async t => {
+  const printed = texts(
+    await extract(t, {
+      'src/impl.ts': 'export class C { static readonly ["k"] = 1; ["m"](): void {} [1] = 2; [Symbol.iterator](): void {} }\n',
+      'src/index.ts': 'export * from "./impl.js";\n',
+    }),
+  )
+  // `["k"]` names the member `k`, as the compiler does; `[Symbol.iterator]` isn't drawn and stays in its class's text.
+  assert.equal(printed.get('C:static:k'), 'static readonly ["k"] = 1;')
+  assert.equal(printed.get('C:instance:m'), '["m"](): void;')
+  assert.equal(printed.get('C:instance:1'), '[1]: number;')
+  assert.equal(printed.get('C'), 'export * from "<module>";\nexport declare class C {\n    [Symbol.iterator](): void;\n}')
 })

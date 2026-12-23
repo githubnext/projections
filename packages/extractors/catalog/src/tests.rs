@@ -40,7 +40,41 @@ fn files_only_extractors_leave_repository_urls_inert() {
         fs::write(root.join(path), contents).unwrap();
     }
 
-    // Checkout/tool-based extractors are excluded: they can run ecosystem tools and require trust.
+    // These require a checkout or may run ecosystem tools, rather than being files-only:
+    let excluded = [
+        "typescript-public-api",
+        "rust-public-api",
+        "go-public-api",
+        "go-request-flows",
+        "swift-public-api",
+        "cargo-dependencies",
+        "swift-package-dependencies",
+        "nuget-dependencies",
+        "terraform-infrastructure",
+        "azure-what-if",
+        "kubernetes-resources",
+        "tetragon-policies",
+        "dotnet-public-api",
+        "dotnet-di",
+        "effect-di",
+        "nestjs-di",
+        "spring-di",
+        "efcore-schema",
+        "django-schema",
+        "scip-file-references",
+        "command-output",
+        "mcp-server",
+    ];
+    let actual_excluded: Vec<_> = EXTRACTORS
+        .iter()
+        .filter(|extractor| {
+            let descriptor = (extractor.descriptor)();
+            descriptor.access != Access::Files || descriptor.trust != Trust::None
+        })
+        .map(|extractor| extractor.id)
+        .collect();
+    assert_eq!(actual_excluded, excluded, "update the excluded built-ins and their reason");
+
     for extractor in EXTRACTORS {
         let descriptor = (extractor.descriptor)();
         if descriptor.access != Access::Files || descriptor.trust != Trust::None {

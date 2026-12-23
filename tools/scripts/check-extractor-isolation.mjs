@@ -51,7 +51,8 @@ function rustFiles(directory) {
   return readdirSync(directory, {withFileTypes: true}).flatMap(entry => {
     const path = join(directory, entry.name)
     if (entry.isDirectory()) return rustFiles(path)
-    return entry.isFile() && entry.name.endsWith('.rs') && entry.name !== 'tests.rs' ? [path] : []
+    else if (entry.isFile() && entry.name.endsWith('.rs') && entry.name !== 'tests.rs') return [path]
+    else return []
   })
 }
 
@@ -81,7 +82,9 @@ export function check() {
         problems.push(`${name}: forbidden dependency ${crate} (${features})`)
       }
       const path = /\(([^)]+)\)/u.exec(pkg)?.[1]
-      if (path && path.startsWith(join(root, 'packages/extractors/')) && !path.endsWith('/sdk')) directories.add(path)
+      if (path && path.startsWith(join(root, 'packages/extractors/')) && path !== join(root, 'packages/extractors/sdk')) {
+        directories.add(path)
+      }
     }
     for (const directory of directories) {
       for (const file of rustFiles(join(directory, 'src'))) {

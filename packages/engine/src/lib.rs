@@ -54,6 +54,16 @@ pub const MAX_RESPONSE_BYTES: usize = 384 * 1024 * 1024;
 /// A raw saved artifact: room for a comparison of two extractions at their
 /// ceiling ([`MAX_EXTRACTION_BYTES`]) and 64 MiB more.
 pub const MAX_JSON_BYTES: usize = 2 * MAX_EXTRACTION_BYTES + 64 * 1024 * 1024;
+/// The memory the Engine module reserves per byte of a request (src/memory.rs).
+/// Handling a request held about 9 times it to parse JSON, 16 to normalize, 22
+/// to canonicalize and 11 to validate a comparison. A page's first request is
+/// its whole document, twice each side the later ones send, and a heap that has
+/// handled one needed up to 15 times that document to load it, so 16 times
+/// holds the load. Too little leaves a late grow, which can keep a dead copy of
+/// a large heap; too much only delays the page's next collection.
+pub const RESERVED_PER_REQUEST_BYTE: usize = 16;
+/// The most memory one request reserves: a step wasm2js can't allocate throws.
+pub const MAX_RESERVED_BYTES: usize = 1024 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diagnostic {

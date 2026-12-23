@@ -150,3 +150,46 @@ fn fails_on_unterminated_strings_and_brackets_with_the_line() {
     let error = parse("class M:\n    x = [1,\n", "a.py", "").unwrap_err().to_string();
     assert!(error.starts_with("a.py:"), "{error}");
 }
+
+#[test]
+fn reads_what_only_a_parameterless_single_return_function_returns() {
+    let source = "\
+def key() -> models.UUIDField:
+    \"\"\"The key.\"\"\"
+    return models.UUIDField(primary_key=True)
+
+def inline(): return models.TextField()
+
+def takes(size):
+    return models.CharField(max_length=size)
+
+@cache
+def decorated():
+    return models.TextField()
+
+def computed():
+    field = models.TextField()
+    return field
+
+def rebound():
+    return models.TextField()
+
+rebound = other
+
+class M:
+    x = 1
+";
+    let module = parse(source, "m.py", "app.migrations").unwrap();
+    let call = |name: &str| match module.returned(name, 100) {
+        Some(Expr::Call(call)) => render(&call.function),
+        other => format!("{other:?}"),
+    };
+    assert_eq!(call("key"), "models.UUIDField");
+    assert_eq!(call("inline"), "models.TextField");
+    for unread in ["takes", "decorated", "computed", "rebound", "missing"] {
+        assert_eq!(call(unread), "None", "{unread}");
+    }
+    // A call before the function is defined can't use it.
+    assert_eq!(module.returned("key", 1), None);
+    assert_eq!(module.classes[0].get("x"), Some(&Expr::Number("1".into())));
+}

@@ -111,13 +111,24 @@ function variableElements(
   declarator: TypeScript.VariableDeclaration,
 ): CompanionElement[] {
   const type = declarator.type
-  if (type && ts.isTypeLiteralNode(type)) {
-    return type.members.flatMap(member => {
-      const key = literalMemberKey(ts, member)
-      return key === undefined ? [] : [{key, node: member}]
-    })
+  const literals = type ? typeLiterals(ts, type) : []
+  if (literals.length) {
+    return literals
+      .flatMap(literal => literal.members)
+      .flatMap(member => {
+        const key = literalMemberKey(ts, member)
+        return key === undefined ? [] : [{key, node: member}]
+      })
   }
   return [{key: wholeKey(ts, type), node: bare(ts, withDeclarators(ts, statement, [declarator]))}]
+}
+
+/** Literal types written directly in a value's type, including compound intersections, but not nested property types. */
+export function typeLiterals(ts: typeof TypeScript, type: TypeScript.TypeNode): TypeScript.TypeLiteralNode[] {
+  if (ts.isTypeLiteralNode(type)) return [type]
+  if (ts.isIntersectionTypeNode(type)) return type.types.flatMap(part => typeLiterals(ts, part))
+  if (ts.isParenthesizedTypeNode(type)) return typeLiterals(ts, type.type)
+  return []
 }
 
 /** How a variable with no type literal is drawn: a function type as its call, a constructor type as its constructor. */

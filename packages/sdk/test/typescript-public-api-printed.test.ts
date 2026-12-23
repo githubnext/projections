@@ -25,6 +25,28 @@ const impl = `export class Widget {
 }
 `
 
+for (const annotated of [true, false]) {
+  test(`compound statics have their own printed text with ${annotated ? 'annotated' : 'inferred'} intersection types`, async t => {
+    const annotation = annotated ? ': (typeof Impl & {readonly Actions: typeof Action; Link?: typeof Action})' : ''
+    const extraction = await extract(t, {
+      'src/index.ts': `
+        function Impl(props: {title: string}): string {return props.title}
+        function Action(href: string): string {return href}
+        const Container${annotation} = Object.assign(Impl, {Actions: Action, Link: Action});
+        export {Container as Widget};
+      `,
+    })
+    const printed = texts(extraction)
+    assert.equal(printed.get('Widget:static:Actions'), `${annotated ? 'readonly ' : ''}Actions: typeof Action;`)
+    assert.equal(printed.get('Widget:static:Link'), `Link${annotated ? '?' : ''}: typeof Action;`)
+    const container = printed.get('Widget')
+    assert.ok(typeof container === 'string')
+    assert.doesNotMatch(container, /\b(?:Actions|Link)\??:/u)
+    assert.match(container, /typeof Impl/u)
+    assert.doesNotMatch(JSON.stringify(extraction.metadata?.limitations ?? []), /no \x60contract.printed\x60/u)
+  })
+}
+
 test('a type-only re-export changes the printed declaration, which the other facts miss', async t => {
   const before = texts(await extract(t, {'src/impl.ts': impl, 'src/index.ts': 'export { Widget } from "./impl.js";\n'}))
   const after = texts(await extract(t, {'src/impl.ts': impl, 'src/index.ts': 'export type { Widget } from "./impl.js";\n'}))

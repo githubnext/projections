@@ -279,12 +279,14 @@ top in a custom extractor, without forking or patching the built-in.
   class's or an interface's, and the statics of a `const`, `function` or
   `namespace` merged into it, each printed from that value's emitted declaration
   (`make(): Shape;`, `const v = 1;`), as a class's statics are from the class.
-  Exported only as a type, it also leaves out what that doesn't export: a
-  class's constructors and statics, and the `const`s, `function`s and namespace
-  values merged into a class, an interface or a type alias, so only a merged
-  namespace's types are left. A change no other fact shows, such as a re-export
-  made `export type` or a merged namespace's value side, changes it, and
-  `api-compatibility` reports it as `unknown`
+  Compound statics use the same path for literal members inside emitted
+  intersection types, including parenthesized annotations; their container
+  leaves those members out too. Exported only as a type, it also leaves out what
+  that doesn't export: a class's constructors and statics, and the `const`s,
+  `function`s and namespace values merged into a class, an interface or a type
+  alias, so only a merged namespace's types are left. A change no other fact
+  shows, such as a re-export made `export type` or a merged namespace's value
+  side, changes it, and `api-compatibility` reports it as `unknown`
   ([decision 0043](../../../.decisions/0043-public-api-fidelity.md)). Its
   options `unions` and `members` (both on) order union members and members by
   name, so a reordering doesn't change the text. `defaults(options)` doesn't

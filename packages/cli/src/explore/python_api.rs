@@ -18,7 +18,7 @@ use projections_extractor_catalog::candidacy::{
 use serde_json::{Value, json};
 use std::path::Path;
 
-use super::constants::LIBRARIES_PROPOSED_AT_MOST;
+use super::constants::{LIBRARIES_PROPOSED_AT_MOST, MAX_SETUP};
 use super::policies::{Outcome, Policy};
 use super::{candidate, rank, slug};
 
@@ -87,7 +87,7 @@ pub(super) fn candidates(
             Project::Application { setuptools } => {
                 let script = layout::setup_script(directory);
                 let listed = (setuptools && files.binary_search(&script).is_ok())
-                    .then(|| std::fs::read_to_string(project.join(&script)).ok())
+                    .then(|| super::files::whole(&project, &script, MAX_SETUP))
                     .flatten()
                     .and_then(|text| setup_py_packages(&text));
                 let reason = match listed {

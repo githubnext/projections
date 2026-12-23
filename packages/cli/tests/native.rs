@@ -776,6 +776,17 @@ fn pr_reads_only_the_pull_request_s_committed_definitions_and_says_so() {
     let item = &review["comparisons"]["results"][0];
     let message = item["diagnostics"][0]["message"].as_str().unwrap();
     assert!(item["status"] == "error" && !message.contains("is not defined"), "{item}");
+
+    // A head whose definitions can't be read doesn't stop a named projection the merge base defines.
+    let before = after;
+    fs::remove_dir_all(root.path().join(".projections")).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("elsewhere", root.path().join(".projections")).unwrap();
+    let after = commit(root.path());
+    let (output, _) = review_pull_request(root.path(), &before, &after, &["--json", "--id", "files"]);
+    let review = first_document(&String::from_utf8_lossy(&output.stdout));
+    let item = &review["comparisons"]["results"][0];
+    assert!(output.status.success() && item["status"] != "error", "{item}");
 }
 
 /// Runs `projections pr 11 -R example/tiny` with `arguments` in `root`, through `gh` and `git` stand-ins: `gh` answers

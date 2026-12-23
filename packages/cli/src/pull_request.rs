@@ -176,14 +176,24 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
         let merge_base = runner.git_text(temporary.path(), &["merge-base", base, head])?;
         ensure!(sha.is_match(&merge_base), "Invalid merge base");
         active.store(false, Ordering::SeqCst);
-        let definitions = definitions(&runner, &[&merge_base, head])?;
-        ensure!(
-            !ids.is_empty() || !definitions.valid.is_empty(),
-            "{}",
-            nothing_to_compare(&definitions, &merge_base, head)
-        );
+        // With projections named, a revision whose definitions can't be read is the comparison's to report: one that
+        // only the merge base defines can still be compared.
+        let definitions = match definitions(&runner, &[&merge_base, head]) {
+            Ok(definitions) => Some(definitions),
+            Err(_) if !ids.is_empty() => None,
+            Err(error) => return Err(error),
+        };
+        if let Some(definitions) = definitions.as_ref().filter(|_| ids.is_empty()) {
+            ensure!(
+                !definitions.valid.is_empty(),
+                "{}",
+                nothing_to_compare(definitions, &merge_base, head)
+            );
+        }
         let mut comparisons = runner.compare_all(&merge_base, head, ids, DefinitionSource::Base)?;
-        explain_undefined(&mut comparisons, &definitions, &merge_base, head);
+        if let Some(definitions) = &definitions {
+            explain_undefined(&mut comparisons, definitions, &merge_base, head);
+        }
         // Projections whose definition or component code the PR changes are
         // called out; the comparison still uses the reviewed base definition.
         let changed: Vec<Value> = comparisons["results"]

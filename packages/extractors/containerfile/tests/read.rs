@@ -298,3 +298,12 @@ fn stage_ids_survive_a_stage_added_above_and_names_ignore_case() {
         "{edges:?}"
     );
 }
+
+#[test]
+fn a_variable_of_several_packages_installs_each() {
+    let extraction = extraction("FROM alpine:3.20\nARG DEPS=\"curl git\"\nARG LITERAL='$DEPS'\nRUN apk add --no-cache $DEPS\n");
+    entity(&extraction, "package:Dockerfile#alpine/apk/curl");
+    entity(&extraction, "package:Dockerfile#alpine/apk/git");
+    let file = parse("Dockerfile", "FROM alpine:3.20\nARG DEPS=x\nARG LITERAL='$DEPS'\n").unwrap();
+    assert_eq!(file.stages[0].instructions[1].variables[0].value.as_deref(), Some("$DEPS"));
+}

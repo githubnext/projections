@@ -54,12 +54,12 @@ fn read_list(list: &CompoundList, expand: &dyn Fn(&str) -> String, into: &mut Ve
                         // not words, so it isn't read.
                         let mut words = vec![];
                         if let Some(name) = &simple.word_or_name {
-                            words.push(expand(&unquote(&name.value)));
+                            words.extend(fields(&name.value, expand));
                         }
                         for item in simple.suffix.iter().flat_map(|suffix| &suffix.0) {
                             // After the program, `name=value` (`apk add curl=8.9.1-r0`) is an argument like any other.
                             if let CommandPrefixOrSuffixItem::Word(word) | CommandPrefixOrSuffixItem::AssignmentWord(_, word) = item {
-                                words.push(expand(&unquote(&word.value)));
+                                words.extend(fields(&word.value, expand));
                             }
                         }
                         if !words.is_empty() {
@@ -77,6 +77,83 @@ fn read_list(list: &CompoundList, expand: &dyn Fn(&str) -> String, into: &mut Ve
             }
         }
     }
+}
+
+/// The fields `raw`, a shell word as written, gives the command, as the shell gives them: quotes and escapes removed,
+/// variables expanded by `expand` outside single quotes, and what an unquoted expansion gives split at whitespace
+/// (`apk add $DEPS` installs each of `DEPS`). An unquoted expansion that gives nothing gives no field.
+fn fields(raw: &str, expand: &dyn Fn(&str) -> String) -> Vec<String> {
+    split_fields(raw, expand, true)
+}
+
+/// The value `raw`, an `ARG` or `ENV` value as written, gives: quotes and escapes removed and variables expanded by
+/// `expand` outside single quotes, as the builder reads it, without splitting it.
+pub(crate) fn value(raw: &str, expand: &dyn Fn(&str) -> String) -> String {
+    split_fields(raw, expand, false).concat()
+}
+
+/// [`fields`], split at the whitespace unquoted expansions give when `split`.
+fn split_fields(raw: &str, expand: &dyn Fn(&str) -> String, split: bool) -> Vec<String> {
+    let mut fields = vec![];
+    let mut field = String::new();
+    // Whether `field` is a field even if empty: something quoted or literal is in it.
+    let mut kept = false;
+    let mut plain = String::new();
+    let mut chars = raw.chars().peekable();
+    // Expands the unquoted text so far into `field`, splitting it at whitespace.
+    let flush = |plain: &mut String, field: &mut String, kept: &mut bool, fields: &mut Vec<String>| {
+        if plain.is_empty() {
+            return;
+        }
+        let expanded = expand(plain);
+        plain.clear();
+        let separator = |c: char| split && c.is_whitespace();
+        let mut parts = expanded.split(separator).peekable();
+        while let Some(part) = parts.next() {
+            field.push_str(part);
+            *kept |= !part.is_empty();
+            if parts.peek().is_some() && *kept {
+                fields.push(std::mem::take(field));
+                *kept = false;
+            }
+        }
+    };
+    while let Some(c) = chars.next() {
+        match c {
+            '\'' => {
+                flush(&mut plain, &mut field, &mut kept, &mut fields);
+                field.extend(chars.by_ref().take_while(|&c| c != '\''));
+                kept = true;
+            }
+            '"' => {
+                flush(&mut plain, &mut field, &mut kept, &mut fields);
+                let mut quoted = String::new();
+                while let Some(c) = chars.next() {
+                    match c {
+                        '"' => break,
+                        '\\' if matches!(chars.peek(), Some('$' | '`' | '"' | '\\')) => {
+                            field.push_str(&expand(&std::mem::take(&mut quoted)));
+                            field.extend(chars.next());
+                        }
+                        c => quoted.push(c),
+                    }
+                }
+                field.push_str(&expand(&quoted));
+                kept = true;
+            }
+            '\\' => {
+                flush(&mut plain, &mut field, &mut kept, &mut fields);
+                field.extend(chars.next());
+                kept = true;
+            }
+            c => plain.push(c),
+        }
+    }
+    flush(&mut plain, &mut field, &mut kept, &mut fields);
+    if kept {
+        fields.push(field);
+    }
+    fields
 }
 
 /// `raw`, a shell word as written, without its quotes and backslash escapes. A `$` stays, so the caller expands it.
@@ -155,6 +232,25 @@ mod tests {
         );
         let shallow = format!("{}true{}", "( ".repeat(MAX_NESTING), " )".repeat(MAX_NESTING));
         assert_eq!(words(&shallow), [vec!["true"]]);
+    }
+
+    #[test]
+    fn unquoted_expansions_split_and_single_quotes_expand_nothing() {
+        let expand = |word: &str| word.replace("$DEPS", "curl  git").replace("$NONE", "");
+        let fields = |raw: &str| fields(raw, &expand);
+        assert_eq!(fields("$DEPS"), ["curl", "git"]);
+        assert_eq!(fields("\"$DEPS\""), ["curl  git"]);
+        assert_eq!(fields("'$DEPS'"), ["$DEPS"]);
+        assert_eq!(fields("a$DEPS"), ["acurl", "git"]);
+        assert_eq!(fields("\\$DEPS"), ["$DEPS"]);
+        assert!(fields("$NONE").is_empty());
+        assert_eq!(fields("\"\""), [""]);
+        assert_eq!(value("'$DEPS' $DEPS", &expand), "$DEPS curl  git");
+        assert_eq!(
+            words("apk add $DEPS 'x'"),
+            [vec!["apk", "add", "$DEPS", "x"]],
+            "words() expands nothing"
+        );
     }
 
     #[test]

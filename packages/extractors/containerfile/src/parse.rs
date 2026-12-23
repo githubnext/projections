@@ -227,7 +227,7 @@ fn instruction(node: Node<'_>, text: &str, escape: char, scope: &Scope) -> Instr
                 let value = child
                     .child_by_field_name("default")
                     .or_else(|| child.child_by_field_name("value"))
-                    .map(|value| expand(&shell::unquote(&joined(source(value, text), escape)), scope).0);
+                    .map(|value| shell::value(&joined(source(value, text), escape), &|text| expand(text, scope).0));
                 if let Some(name) = name {
                     instruction.variables.push(Variable { name, value });
                 }
@@ -305,7 +305,12 @@ pub(crate) fn expand(text: &str, scope: &Scope) -> (String, Vec<String>) {
         out.push_str(&rest[..at]);
         let after = &rest[at + 1..];
         let (written, name, fallback, length) = if let Some(braced) = after.strip_prefix('{') {
-            let Some(end) = braced.find('}') else { break };
+            let Some(end) = braced.find('}') else {
+                // An unclosed `${` is text, as written.
+                out.push_str(&rest[at..]);
+                rest = "";
+                break;
+            };
             let inner = &braced[..end];
             let (name, fallback) = match inner.split_once(":-").or_else(|| inner.split_once('-')) {
                 Some((name, fallback)) => (name, Some(fallback)),
@@ -347,6 +352,12 @@ mod tests {
             ("9/${MISSING}".to_owned(), vec!["${MISSING}".to_owned()])
         );
         assert_eq!(expand("$(uname -m) cost $5", &scope).0, "$(uname -m) cost $5");
+    }
+
+    #[test]
+    fn an_unclosed_brace_stays_as_written_once() {
+        let scope = Scope::from([("V".to_owned(), Some("1".to_owned()))]);
+        assert_eq!(expand("a-$V-${V", &scope), ("a-1-${V".to_owned(), vec![]));
     }
 
     #[test]

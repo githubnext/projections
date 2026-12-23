@@ -241,8 +241,29 @@ pub fn helm_template(cx: &Context, inputs: &Value) -> Result<Option<Rendered>> {
 }
 
 /// `helm template` of `chart`, with the values files the revision has; `None` when the revision has no such chart
-/// (before it was added).
+/// (before it was added). The dependencies its `charts/` directory lacks are fetched when the run allows the network,
+/// as [`helm_network`] declares it.
 pub fn render_chart(cx: &Context, chart: &Chart<'_>) -> Result<Option<Rendered>> {
+    render(cx, chart, Fetching::AsAllowed)
+}
+
+/// [`render_chart`] for an extractor whose network declaration isn't [`helm_network`]'s, such as one that also renders
+/// a kustomization, whose remote bases the run allows without `--remote`: the chart's dependencies are never fetched,
+/// and a chart that lacks one fails, saying so.
+pub fn render_chart_without_fetching(cx: &Context, chart: &Chart<'_>) -> Result<Option<Rendered>> {
+    render(cx, chart, Fetching::Never)
+}
+
+/// Whether rendering a chart may fetch its dependencies.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Fetching {
+    /// When the run allows the network ([`Context::network_allowed`]).
+    AsAllowed,
+    /// Never: the run's network permission isn't the chart's.
+    Never,
+}
+
+fn render(cx: &Context, chart: &Chart<'_>, fetching: Fetching) -> Result<Option<Rendered>> {
     Tool::Helm.trusted(cx)?;
     let present = cx
         .subject_exists(chart.chart)
@@ -276,7 +297,8 @@ pub fn render_chart(cx: &Context, chart: &Chart<'_>) -> Result<Option<Rendered>>
         argv.extend(["--namespace".into(), named(namespace, "namespace", 63, false)?]);
     }
     argv.extend(values);
-    let built = build::dependencies(cx, chart, &checked, &files)?;
+    let built = build::dependencies(cx, chart, &checked, &files, fetching)?;
+    argv[0] = build::program_for(cx, &argv[0], &built);
     let label = format!("helm template {}", chart.chart);
     Rendered::run(cx, label, argv, Tool::Helm, built).map(Some)
 }
@@ -456,5 +478,66 @@ mod tests {
         assert_eq!(seen.len(), 2);
         assert_ne!(seen[0], seen[1], "each run has its own");
         assert!(seen.iter().flatten().all(|home| !home.exists()));
+    }
+
+    /// A revision with an umbrella chart lacking a dependency from a registry, run in `mode` with the network, whose
+    /// tools' runs `with_tools` records.
+    fn umbrella(mode: &str, helm: Value) -> (Scratch, Context, Arc<Mutex<Vec<(Vec<String>, PathBuf)>>>) {
+        let root = Scratch::temporary("rendering-test").unwrap();
+        let chart = "apiVersion: v2\nname: stack\ndependencies:\n  - {name: metrics, version: 6.4.1, repository: \"oci://registry.example/charts\"}\n";
+        let lock = "dependencies:\n  - {name: metrics, version: 6.4.1, repository: \"oci://registry.example/charts\"}\n";
+        std::fs::create_dir_all(root.0.join("stack")).unwrap();
+        std::fs::write(root.0.join("stack/Chart.yaml"), chart).unwrap();
+        std::fs::write(root.0.join("stack/Chart.lock"), lock).unwrap();
+        let definition = json!({"id": "p", "extractor": "kubernetes-resources", "inputs": {"helm": helm}});
+        let mut request = testing::request(&root.0, definition, true);
+        request["repository"]["mode"] = json!(mode);
+        request["capabilities"]["network"] = json!(true);
+        let calls = Arc::new(Mutex::new(vec![]));
+        let recorded = calls.clone();
+        let cx = Context::new("kubernetes-resources", request)
+            .unwrap()
+            .with_environment(Default::default())
+            .with_files(vec!["stack/Chart.lock".into(), "stack/Chart.yaml".into()])
+            .with_tools(move |call| {
+                recorded.lock().unwrap().push((call.argv.to_vec(), call.cwd.to_path_buf()));
+                if call.argv[0] == "git" {
+                    anyhow::bail!("git check-ignore exited with exit code 1");
+                }
+                Ok(Output {
+                    stdout: String::new(),
+                    stderr: String::new(),
+                })
+            });
+        (root, cx, calls)
+    }
+
+    #[test]
+    fn a_helm_path_in_the_repository_runs_from_it_when_the_chart_renders_in_a_copy() {
+        let (root, cx, calls) = umbrella("in-place", json!({"chart": "stack", "helmPath": "tools/helm"}));
+        helm_template(&cx, &cx.definition()["inputs"].clone()).unwrap().unwrap();
+        let calls = calls.lock().unwrap();
+        let installed = projections_extractor_sdk::canonical(&root.0).unwrap().join("tools/helm");
+        assert_eq!(calls[0].0[0], "git");
+        for (argv, cwd) in &calls[1..] {
+            assert_eq!(PathBuf::from(&argv[0]), installed, "{argv:?}");
+            assert!(!cwd.starts_with(&installed.parent().unwrap().parent().unwrap().join("stack")));
+        }
+    }
+
+    #[test]
+    fn a_chart_beside_a_kustomization_never_fetches_its_dependencies() {
+        let (_root, cx, calls) = umbrella("materialized", json!({"chart": "stack"}));
+        let chart = Chart {
+            chart: "stack",
+            helm_path: None,
+            release_name: None,
+            namespace: None,
+            values: &[],
+        };
+        let failed = render_chart_without_fetching(&cx, &chart).err().unwrap();
+        let summary = projections_extractor_sdk::Failed::summarized(&failed, projections_extractor_sdk::Summaries::Sdk).summary;
+        assert!(summary.contains("not beside a kustomization"), "{summary}");
+        assert!(calls.lock().unwrap().is_empty());
     }
 }

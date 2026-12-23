@@ -115,4 +115,16 @@ mod tests {
         let read = config("ConfigMap", "v1", json!({"bomb": bomb, "deep": deep}));
         assert!(digest(&read["data.bomb"]) && digest(&read["data.deep"]), "{read:?}");
     }
+
+    #[test]
+    fn reordering_named_items_in_embedded_configuration_is_a_change() {
+        let config = |order: [&str; 2]| {
+            let routes: String = order.iter().map(|name| format!("  - name: {name}\n    match: /{name}\n")).collect();
+            read(
+                json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "c"}, "data": {"config": format!("routes:\n{routes}")}}),
+            )
+        };
+        assert_eq!(config(["api", "web"])["data.config.routes"], "[\"api\",\"web\"]");
+        assert_ne!(config(["api", "web"]), config(["web", "api"]));
+    }
 }

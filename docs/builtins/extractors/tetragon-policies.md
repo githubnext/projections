@@ -44,10 +44,13 @@ to automatically classify changes in security terms.
   documents). You can instead read pre-rendered manifests from
   `renderedManifestsPath`, or render charts on the fly with `helm`
   (`helm template`) or `kustomize` (`kustomize build`)—both run your local tool
-  without a shell and require `--trust`. `projections explore` proposes this
-  extractor when a YAML file has a top-level `kind: TracingPolicy` or
-  `kind: TracingPolicyNamespaced` with a `cilium.io` `apiVersion`, outside
-  tests, examples and vendored code.
+  without a shell and require `--trust`. A chart's missing dependencies are
+  fetched as for
+  [`kubernetes-resources`](kubernetes-resources.md#chart-dependencies), only
+  with `--remote`, and never when `kustomize` is set too, whose remote bases
+  need no `--remote`. `projections explore` proposes this extractor when a YAML
+  file has a top-level `kind: TracingPolicy` or `kind: TracingPolicyNamespaced`
+  with a `cilium.io` `apiVersion`, outside tests, examples and vendored code.
 - **Hooks.** Covers `kprobes`, `fentries`, `tracepoints`, `lsmhooks`, `uprobes`,
   `usdts`, and `loader`, creating one shared hook per function, tracepoint, LSM
   hook, or binary symbol across all policies that attach to it. `lists` expand

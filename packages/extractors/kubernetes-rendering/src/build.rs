@@ -3,7 +3,7 @@
 
 use crate::dependencies::{self, Dependency, needs};
 use crate::failure::{self, failing};
-use crate::{Built, Chart, HELM_HOMES, run_tool};
+use crate::{Built, Chart, Fetching, HELM_HOMES, run_tool};
 use anyhow::{Context as _, Result, anyhow};
 use projections_extractor_sdk::{Context, Diagnostic, Scratch};
 use std::path::Path;
@@ -26,7 +26,7 @@ fn described<'a>(dependencies: impl IntoIterator<Item = &'a Dependency>) -> Stri
 /// pins the dependencies and Git ignores every archive Helm writes or replaces in `charts/`, as a chart repository's
 /// CI leaves them (chart-testing builds them in place too); otherwise in a copy of the chart, its local dependencies
 /// and `values`, so the working tree is never changed.
-pub(crate) fn dependencies(cx: &Context, chart: &Chart<'_>, checked: &str, values: &[String]) -> Result<Built> {
+pub(crate) fn dependencies(cx: &Context, chart: &Chart<'_>, checked: &str, values: &[String], fetching: Fetching) -> Result<Built> {
     let relative = checked.trim_start_matches("./");
     let directory = cx.root().join(relative);
     if !directory.is_dir() {
@@ -48,12 +48,17 @@ pub(crate) fn dependencies(cx: &Context, chart: &Chart<'_>, checked: &str, value
         ));
     }
     let fetched: Vec<&Dependency> = needs.listed.iter().filter(|dependency| dependency.remote()).collect();
-    if !fetched.is_empty() && !(cx.network_allowed() && needs.locked) {
+    let allowed = fetching == Fetching::AsAllowed && cx.network_allowed();
+    if !fetched.is_empty() && !(allowed && needs.locked) {
         if needs.absent.is_empty() {
             return Ok(Built::in_place(cx));
         }
         let absent = described(&needs.absent);
-        let summary = if needs.locked {
+        let summary = if fetching == Fetching::Never {
+            format!(
+                "{name} lacks the dependencies {absent} in its charts/ directory, which are fetched only when the chart is rendered on its own, not beside a kustomization: commit them, or render the chart in a projection of its own"
+            )
+        } else if needs.locked {
             format!(
                 "{name} lacks the dependencies {absent} in its charts/ directory, which building needs the network for: pass --remote (without --offline) to let helm dependency build fetch them as its lock pins them, commit them, or render in CI with renderedManifestsPath"
             )
@@ -75,13 +80,11 @@ pub(crate) fn dependencies(cx: &Context, chart: &Chart<'_>, checked: &str, value
     };
     let fetched = described(fetched);
     if !fetched.is_empty() {
-        cx.diagnose(&format!(
-            "Fetching {name}'s dependencies {fetched} with helm dependency build, as its lock pins them"
-        ));
+        // Said at once, on the extractor's own stderr, rather than with its diagnostics once it ends.
+        eprintln!("Fetching {name}'s dependencies {fetched} with helm dependency build, as its lock pins them");
     }
-    let argv: Vec<String> = [chart.helm_path.unwrap_or("helm"), "dependency", "build", checked]
-        .map(str::to_owned)
-        .to_vec();
+    let program = program_for(cx, chart.helm_path.unwrap_or("helm"), &built);
+    let argv: Vec<String> = vec![program, "dependency".into(), "build".into(), checked.to_owned()];
     let repositories = [("HELM_REPOSITORY_CONFIG", repositories(&needs.listed))];
     run_tool(
         cx,
@@ -98,6 +101,16 @@ pub(crate) fn dependencies(cx: &Context, chart: &Chart<'_>, checked: &str, value
         )));
     }
     Ok(built)
+}
+
+/// `program` as a run in `built` starts it: a path relative to the revision's root (`tools/helm`) stays one in a copy
+/// of the chart, which doesn't hold it, so it is made absolute there; a name found on the `PATH` is left as it is.
+pub(crate) fn program_for(cx: &Context, program: &str, built: &Built) -> String {
+    let path = Path::new(program);
+    if built.copy.is_none() || path.is_absolute() || path.components().count() < 2 {
+        return program.to_owned();
+    }
+    cx.root().join(path).to_string_lossy().into_owned()
 }
 
 /// The prefix of the names [`repositories`] gives the chart repositories it lists.
@@ -197,22 +210,21 @@ fn joined(base: &str, path: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
-/// Copies `relative`, a file or a directory under `from` (`""` for `from` itself), to the same place under `to`. A
-/// symbolic link to a file inside `from` is copied as that file; any other link, to a directory or outside `from`, is
-/// left out, so a link can't lead the copy in a circle or out of the revision.
+/// Copies `relative`, a file or a directory under `from` (`""` for `from` itself), to the same place under `to`. What
+/// isn't really inside `from`, through a link on the way or a link itself, is left out, and a link to a directory too,
+/// so the copy can't go in a circle or out of the revision; a link to a file inside it is copied as that file.
 fn copy_tree(from: &Path, to: &Path, relative: &str) -> Result<()> {
     let source = from.join(relative);
     let target = to.join(relative);
     let Ok(metadata) = std::fs::symlink_metadata(&source) else {
         return Ok(());
     };
-    let within = || {
-        let (Ok(path), Ok(root)) = (source.canonicalize(), from.canonicalize()) else {
-            return false;
-        };
-        path.starts_with(root)
+    // Where it really is, through any link on the way (`file://../linked/common`), must be inside `from`.
+    let within = match (source.canonicalize(), from.canonicalize()) {
+        (Ok(path), Ok(root)) => path.starts_with(root),
+        _ => false,
     };
-    if metadata.is_symlink() && !(source.is_file() && within()) {
+    if !within || (metadata.is_symlink() && !source.is_file()) {
         return Ok(());
     }
     if metadata.is_dir() {

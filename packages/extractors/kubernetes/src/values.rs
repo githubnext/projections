@@ -75,8 +75,11 @@ pub fn values(object: &Object) -> Map<String, Value> {
             }
             "data" if config_map && value.as_object().is_some_and(|data| !data.is_empty()) => {
                 for (name, value) in value.as_object().into_iter().flatten() {
-                    let configuration = value.as_str().and_then(|text| embedded(name, text));
-                    field(&join(key, name), name, configuration.as_ref().unwrap_or(value), ordered, &mut out);
+                    match value.as_str().and_then(|text| embedded(name, text)) {
+                        // What order means in a program's configuration is the program's to say.
+                        Some(configuration) => field(&join(key, name), name, &configuration, Ordered(true), &mut out),
+                        None => field(&join(key, name), name, value, ordered, &mut out),
+                    }
                 }
             }
             _ => field(key, key, value, ordered, &mut out),

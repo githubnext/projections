@@ -16,6 +16,10 @@ pub(super) fn missing(project: &Path, definition: &Value) -> Option<String> {
     if !RENDER_CHARTS.contains(&definition["extractor"].as_str()?) {
         return None;
     }
+    // A file of rendered manifests is read instead of any chart.
+    if !definition["inputs"]["renderedManifestsPath"].is_null() {
+        return None;
+    }
     let chart = definition["inputs"]["helm"]["chart"].as_str()?;
     let directory = project.join(chart);
     if !directory.is_dir() {
@@ -58,5 +62,8 @@ mod tests {
             missing(root.path(), &json!({"extractor": "kubernetes-resources", "inputs": {}})),
             None
         );
+        fs::remove_file(chart.join("charts/common-1.0.0.tgz")).unwrap();
+        let rendered = json!({"extractor": "tetragon-policies", "inputs": {"helm": {"chart": "charts/stack"}, "renderedManifestsPath": "rendered.yaml"}});
+        assert_eq!(missing(root.path(), &rendered), None, "a rendered file is read instead");
     }
 }

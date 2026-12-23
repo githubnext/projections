@@ -247,14 +247,25 @@ fn conflict(project: &Path, files: &[String]) -> Option<String> {
             {
                 return Some(format!("{file} sets {path} differently from {by}"));
             }
-            let nested = |key: &String| key.starts_with(&format!("{path}.")) || path.starts_with(&format!("{key}."));
-            if let Some((key, (_, by))) = merged.iter().find(|(key, _)| nested(key)) {
+            if let Some((key, by)) = nested(&merged, &path) {
                 return Some(format!("{file} sets {path} where {by} sets {key}"));
             }
             merged.insert(path, (value, file));
         }
     }
     None
+}
+
+/// A value of `merged` set under `path` (`x.y` for `x`), or above it (`x` for `x.y`), and the file that set it: found
+/// by looking each up, not by reading every value.
+fn nested<'a>(merged: &'a std::collections::BTreeMap<String, (Value, &'a str)>, path: &str) -> Option<(&'a str, &'a str)> {
+    let under = format!("{path}.");
+    let below = merged
+        .range::<String, _>(under.clone()..)
+        .next()
+        .filter(|(key, _)| key.starts_with(&under));
+    let above = path.match_indices('.').find_map(|(at, _)| merged.get_key_value(&path[..at]));
+    below.or(above).map(|(key, (_, by))| (key.as_str(), *by))
 }
 
 /// Each value `value` sets, by its dotted path from `path`: an empty mapping sets none, as Helm merges nothing from it.

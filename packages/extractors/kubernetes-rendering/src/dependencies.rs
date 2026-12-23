@@ -170,17 +170,36 @@ fn vendored(directory: &Path, names: &[&str]) -> BTreeMap<String, Vec<String>> {
             continue;
         }
         let Some(stem) = file.strip_suffix(".tgz") else { continue };
-        // A name may have dashes, and a version starts with a digit: `kube-state-metrics-6.4.1`.
-        let named = names.iter().find(|name| {
-            stem.strip_prefix(**name)
-                .and_then(|rest| rest.strip_prefix('-'))
-                .is_some_and(|version| version.starts_with(|c: char| c.is_ascii_digit()))
-        });
+        // A name may have dashes, and a version starts with a digit: `kube-state-metrics-6.4.1`. Of names that both
+        // match (`foo` and `foo-2` for `foo-2-1.0.0.tgz`), the longer is the archive's.
+        let named = names
+            .iter()
+            .filter(|name| {
+                stem.strip_prefix(**name)
+                    .and_then(|rest| rest.strip_prefix('-'))
+                    .is_some_and(|version| version.starts_with(|c: char| c.is_ascii_digit()))
+            })
+            .max_by_key(|name| name.len());
         if let Some(name) = named {
             found.entry((*name).to_owned()).or_default().push(stem[name.len() + 1..].to_owned());
         }
     }
     found
+}
+
+/// The version the lock `locked` pins each of `listing` at. Helm writes a lock in the order the chart lists its
+/// dependencies, so they're paired in order where the names agree, which tells apart two aliases of one chart at
+/// different versions; otherwise by name.
+fn pins<'a>(listing: &[Dependency], locked: &'a [Dependency]) -> Vec<Option<&'a String>> {
+    let in_order = locked.len() == listing.len() && locked.iter().zip(listing).all(|(pin, dependency)| pin.name == dependency.name);
+    if in_order {
+        return locked.iter().map(|pin| Some(&pin.version)).collect();
+    }
+    let by_name: BTreeMap<&str, &String> = locked.iter().map(|pin| (pin.name.as_str(), &pin.version)).collect();
+    listing
+        .iter()
+        .map(|dependency| by_name.get(dependency.name.as_str()).copied())
+        .collect()
 }
 
 /// What the `charts/` directory of the chart at `directory` lacks of the dependencies the chart lists: nothing for a
@@ -194,19 +213,14 @@ pub fn needs(directory: &Path) -> Needs {
         },
     };
     let locked = listed(read(directory, lock));
-    let pinned: BTreeMap<String, String> = locked
-        .iter()
-        .flatten()
-        .map(|dependency| (dependency.name.clone(), dependency.version.clone()))
-        .collect();
+    let pins = pins(&listing, locked.as_deref().unwrap_or_default());
     let names: Vec<&str> = listing.iter().map(|dependency| dependency.name.as_str()).collect();
     let vendored = vendored(directory, &names);
     let mut needs = Needs {
         locked: locked.is_some(),
         ..Needs::default()
     };
-    for mut dependency in listing {
-        let pin = pinned.get(&dependency.name);
+    for (mut dependency, pin) in listing.clone().into_iter().zip(pins) {
         if let Some(pin) = pin {
             dependency.version.clone_from(pin);
         }
@@ -226,7 +240,7 @@ mod tests {
     use projections_extractor_sdk::Scratch;
     use std::fs;
 
-    fn chart(files: &[(&str, &str)]) -> Scratch {
+    fn chart_of(files: &[(&str, &str)]) -> Scratch {
         let root = Scratch::temporary("chart-test").unwrap();
         for (file, text) in files {
             let path = root.0.join(file);
@@ -241,7 +255,7 @@ mod tests {
 
     #[test]
     fn the_dependencies_charts_lacks_are_absent_at_the_version_the_lock_pins() {
-        let root = chart(&[("Chart.yaml", CHART), ("Chart.lock", LOCK)]);
+        let root = chart_of(&[("Chart.yaml", CHART), ("Chart.lock", LOCK)]);
         let needs = needs(&root.0);
         assert!(needs.locked && needs.outdated.is_empty());
         let absent: Vec<String> = needs.absent.iter().map(Dependency::archive).collect();
@@ -252,7 +266,7 @@ mod tests {
 
     #[test]
     fn an_archive_or_an_unpacked_chart_of_the_name_is_vendored_and_another_version_outdated() {
-        let root = chart(&[
+        let root = chart_of(&[
             ("Chart.yaml", CHART),
             ("Chart.lock", LOCK),
             ("charts/kube-state-metrics-6.3.0.tgz", ""),
@@ -267,7 +281,7 @@ mod tests {
             ["kube-state-metrics 6.4.1"]
         );
         // Without a lock, any version of the name is the one.
-        let unlocked = chart(&[("Chart.yaml", CHART), ("charts/kube-state-metrics-6.3.0.tgz", "")]);
+        let unlocked = chart_of(&[("Chart.yaml", CHART), ("charts/kube-state-metrics-6.3.0.tgz", "")]);
         let needs = super::needs(&unlocked.0);
         assert!(!needs.locked && needs.outdated.is_empty());
         assert_eq!(
@@ -278,7 +292,7 @@ mod tests {
 
     #[test]
     fn a_v1_charts_requirements_are_read_and_a_chart_without_dependencies_needs_none() {
-        let root = chart(&[
+        let root = chart_of(&[
             ("Chart.yaml", "apiVersion: v1\nname: old\nversion: 1.0.0\n"),
             (
                 "requirements.yaml",
@@ -286,7 +300,22 @@ mod tests {
             ),
         ]);
         assert_eq!(needs(&root.0).absent[0].archive(), "redis-1.2.3.tgz");
-        assert!(needs(&chart(&[("Chart.yaml", "apiVersion: v2\nname: plain\n")]).0).met());
-        assert!(needs(&chart(&[("Chart.yaml", ": not yaml: [")]).0).met());
+        assert!(needs(&chart_of(&[("Chart.yaml", "apiVersion: v2\nname: plain\n")]).0).met());
+        assert!(needs(&chart_of(&[("Chart.yaml", ": not yaml: [")]).0).met());
+    }
+
+    #[test]
+    fn archives_are_told_apart_by_the_longest_name_and_aliases_by_their_own_pins() {
+        let chart = "apiVersion: v2\nname: a\ndependencies:\n  - {name: foo, version: 1.0.0, repository: \"https://charts.example\"}\n  - {name: foo-2, version: 1.0.0, repository: \"https://charts.example\"}\n";
+        let root = chart_of(&[("Chart.yaml", chart), ("charts/foo-2-1.0.0.tgz", ""), ("charts/foo-1.0.0.tgz", "")]);
+        assert!(needs(&root.0).met(), "{:?}", needs(&root.0));
+        let aliased = "apiVersion: v2\nname: a\ndependencies:\n  - {name: redis, alias: cache, version: 1.0.0, repository: \"https://charts.example\"}\n  - {name: redis, alias: queue, version: 2.0.0, repository: \"https://charts.example\"}\n";
+        let lock = "dependencies:\n  - {name: redis, version: 1.0.0, repository: \"https://charts.example\"}\n  - {name: redis, version: 2.0.0, repository: \"https://charts.example\"}\n";
+        let root = chart_of(&[("Chart.yaml", aliased), ("Chart.lock", lock), ("charts/redis-2.0.0.tgz", "")]);
+        let needs = needs(&root.0);
+        assert_eq!(
+            needs.outdated.iter().map(Dependency::described).collect::<Vec<_>>(),
+            ["redis 1.0.0"]
+        );
     }
 }

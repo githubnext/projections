@@ -900,3 +900,45 @@ fn init_adds_parts_to_a_flat_definition_where_it_is_and_refuses_one_in_both_layo
         ".github/projections/environment/projection.json"
     );
 }
+
+#[test]
+fn init_writes_nothing_when_it_rejects_the_skill() {
+    let options = |root: &Path, directory: Option<&str>| Options {
+        root: root.to_path_buf(),
+        id: Some("demo".into()),
+        title: None,
+        extractor: Some(Extractor::Command(json!(["perl", "x.pl"]))),
+        renderer: None,
+        comparator: false,
+        definition_directory: ".github/projections".into(),
+        checkout: None,
+        skills: crate::skill::install::Options {
+            directory: directory.map(str::to_owned),
+            ..Default::default()
+        },
+    };
+    let unchanged = |root: &Path| {
+        fs::read_dir(root)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect::<Vec<_>>()
+    };
+    // An invalid --skills-dir.
+    for directory in ["/tmp/elsewhere", "../elsewhere", "."] {
+        let repository = tempfile::tempdir().unwrap();
+        let error = init(options(repository.path(), Some(directory))).err().unwrap().to_string();
+        assert!(error.contains("--skills-dir must be a directory inside the repository"), "{error}");
+        assert!(unchanged(repository.path()).is_empty(), "{directory}");
+    }
+    // A file where the skill's directory, or Claude Code's, would go.
+    for (file, directory) in [(".agents", None), (".github/skills", Some(".github/skills")), (".claude", None)] {
+        let repository = tempfile::tempdir().unwrap();
+        let path = repository.path().join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, "").unwrap();
+        let before = unchanged(repository.path());
+        assert!(init(options(repository.path(), directory)).is_err(), "{file}");
+        assert_eq!(unchanged(repository.path()), before, "{file}");
+        assert!(!repository.path().join(".github/projections").exists(), "{file}");
+    }
+}

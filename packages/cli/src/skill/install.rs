@@ -79,14 +79,61 @@ pub struct Installed {
     pub notes: Vec<String>,
 }
 
+/// Checks, writing nothing, that `install` can write the skill: `--skills-dir`
+/// is a directory inside the repository, and the skill's directory can be made
+/// or updated there. `init` calls it before writing anything else, so an
+/// invocation it rejects leaves the working tree as it was.
+pub fn check(root: &Path, options: &Options) -> Result<()> {
+    let directory = skills_directory(root, options, &mut Vec::new())?;
+    let skill = format!("{directory}/{NAME}");
+    match plan(root, &skill, &super::skill())? {
+        Plan::Create => creatable(root, &skill)?,
+        Plan::Update => ensure!(real_directory(root, &skill), "{skill} must be a directory, not a symlink"),
+        Plan::Leave(_) => (),
+    }
+    // With the skill elsewhere, install looks in Claude Code's directory for its copy, which fails where a file is in the way.
+    if directory != CLAUDE {
+        let mut path = root.to_path_buf();
+        for part in CLAUDE.split('/') {
+            path.push(part);
+            let file = fs::symlink_metadata(&path).is_ok_and(|metadata| !metadata.is_dir() && !metadata.is_symlink());
+            ensure!(!file, "{} must be a directory, not a file", path.display());
+        }
+    }
+    Ok(())
+}
+
+/// The skills directory: `--skills-dir`, else the one `choose` picks.
+fn skills_directory(root: &Path, options: &Options, notes: &mut Vec<String>) -> Result<String> {
+    match &options.directory {
+        Some(directory) => normalize(directory),
+        None => Ok(choose(root, notes)),
+    }
+}
+
+/// Whether `scaffold::create` can make `relative`: every part of it that exists
+/// is a directory, not a symlink or a file.
+fn creatable(root: &Path, relative: &str) -> Result<()> {
+    let mut path = root.to_path_buf();
+    for part in relative.split('/') {
+        path.push(part);
+        let Ok(metadata) = fs::symlink_metadata(&path) else {
+            return Ok(());
+        };
+        ensure!(
+            metadata.is_dir() && !metadata.is_symlink(),
+            "{} must be a directory, not a symlink",
+            path.display()
+        );
+    }
+    Ok(())
+}
+
 /// Writes or updates the skill, and Claude Code's link or copy.
 pub fn install(root: &Path, options: &Options) -> Result<Installed> {
     let contents = super::skill();
     let mut installed = Installed::default();
-    let directory = match &options.directory {
-        Some(directory) => normalize(directory)?,
-        None => choose(root, &mut installed.notes),
-    };
+    let directory = skills_directory(root, options, &mut installed.notes)?;
     let skill = format!("{directory}/{NAME}");
     let action = write_owned(root, &skill, &contents)?;
     let agents = readers(root, &directory);
@@ -189,27 +236,45 @@ fn same(existing: &str, contents: &str) -> bool {
     existing.replace("\r\n", "\n") == contents
 }
 
+/// What `write_owned` does with `<skill>/SKILL.md`.
+enum Plan {
+    Create,
+    Update,
+    /// Nothing to write: it is up to date, or someone else's.
+    Leave(Action),
+}
+
+/// What `write_owned` would do, writing nothing.
+fn plan(root: &Path, skill: &str, contents: &str) -> Result<Plan> {
+    if fs::symlink_metadata(root.join(skill)).is_ok_and(|metadata| metadata.is_symlink()) {
+        return Ok(Plan::Leave(Action::Kept(format!(
+            "{skill} is a symlink, which init doesn't write through"
+        ))));
+    }
+    match fs::read_to_string(root.join(skill).join(FILE)) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Plan::Create),
+        Err(error) => Err(error).with_context(|| format!("Cannot read {skill}/{FILE}")),
+        Ok(existing) if written_by(&existing).is_none() => Ok(Plan::Leave(Action::Kept(format!(
+            "it has no metadata.{VERSION_KEY}, so it isn't Projections' to update"
+        )))),
+        Ok(existing) if same(&existing, contents) => Ok(Plan::Leave(Action::Unchanged)),
+        Ok(_) => Ok(Plan::Update),
+    }
+}
+
 /// Writes `<skill>/SKILL.md` unless someone else's skill is there.
 pub(super) fn write_owned(root: &Path, skill: &str, contents: &str) -> Result<Action> {
-    if fs::symlink_metadata(root.join(skill)).is_ok_and(|metadata| metadata.is_symlink()) {
-        return Ok(Action::Kept(format!("{skill} is a symlink, which init doesn't write through")));
-    }
-    let path = root.join(skill).join(FILE);
-    match fs::read_to_string(&path) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+    match plan(root, skill, contents)? {
+        Plan::Create => {
             crate::scaffold::create(root, &format!("{skill}/{FILE}"), contents)?;
             Ok(Action::Created)
         }
-        Err(error) => Err(error).with_context(|| format!("Cannot read {skill}/{FILE}")),
-        Ok(existing) if written_by(&existing).is_none() => Ok(Action::Kept(format!(
-            "it has no metadata.{VERSION_KEY}, so it isn't Projections' to update"
-        ))),
-        Ok(existing) if same(&existing, contents) => Ok(Action::Unchanged),
-        Ok(_) => {
+        Plan::Update => {
             ensure!(real_directory(root, skill), "{skill} must be a directory, not a symlink");
-            fs::write(&path, contents).with_context(|| format!("Cannot write {skill}/{FILE}"))?;
+            fs::write(root.join(skill).join(FILE), contents).with_context(|| format!("Cannot write {skill}/{FILE}"))?;
             Ok(Action::Updated)
         }
+        Plan::Leave(action) => Ok(action),
     }
 }
 

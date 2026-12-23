@@ -318,8 +318,10 @@ fn read_definition(path: &Path) -> Result<Value> {
 
 /// Scaffolds what `options` asks for, creating a projection or adding parts to an
 /// existing one. Files are never overwritten: if any file a part needs exists,
-/// nothing is written. An existing definition only gets the fields of the parts
-/// added. The skill is updated if Projections wrote it, else kept.
+/// nothing is written. Every argument, `--skills-dir` included, is checked before
+/// anything is written, so an error leaves the working tree as it was. An
+/// existing definition only gets the fields of the parts added. The skill is
+/// updated if Projections wrote it, else kept.
 pub fn init(options: Options) -> Result<Report> {
     // A built-in renderer must be one this executable ships, when it embeds them.
     if let Some(Renderer::Builtin(builtin)) = &options.renderer {
@@ -335,6 +337,9 @@ pub fn init(options: Options) -> Result<Report> {
         crate::project::directories().contains(&options.definition_directory),
         "--definition-directory must be .github/projections or .projections"
     );
+    if !options.skills.skip {
+        crate::skill::install::check(root, &options.skills)?;
+    }
     let mut report = Report::default();
     let Some(id) = options.id.as_deref() else {
         skill(root, &options.skills, &mut report)?;
@@ -416,15 +421,14 @@ pub fn init(options: Options) -> Result<Report> {
             conflicts.join(", ")
         );
     }
-    for (path, contents) in &files {
-        create(root, path, contents)?;
-        report.created.push(path.clone());
-    }
-    for (path, source) in &copies {
-        let contents = fs::read(source).with_context(|| format!("Cannot read {}", source.display()))?;
-        create(root, path, &contents)?;
-        report.created.push(path.clone());
-    }
+    // Everything that can fail is read or rendered before the first write.
+    let copies = copies
+        .into_iter()
+        .map(|(path, source)| {
+            let contents = fs::read(&source).with_context(|| format!("Cannot read {}", source.display()))?;
+            Ok((path, contents))
+        })
+        .collect::<Result<Vec<_>>>()?;
     // An existing definition keeps its indentation and field order.
     let current = if existing {
         fs::read_to_string(root.join(&definition_path)).ok()
@@ -432,6 +436,14 @@ pub fn init(options: Options) -> Result<Report> {
         None
     };
     let serialized = crate::json_text::render(&definition, current.as_deref(), &crate::json_text::DEFINITION_ORDER)?;
+    for (path, contents) in &files {
+        create(root, path, contents)?;
+        report.created.push(path.clone());
+    }
+    for (path, contents) in &copies {
+        create(root, path, contents)?;
+        report.created.push(path.clone());
+    }
     if existing {
         fs::write(root.join(&definition_path), serialized)?;
         report.updated.push(definition_path);

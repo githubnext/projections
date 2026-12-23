@@ -1,8 +1,10 @@
 //! Requirements files: each `name==version` line is a pinned package and a
-//! direct dependency of the project. A requirements file records no graph,
-//! except where `pip-compile` or `uv pip compile` annotated each pin with what
-//! pulls it in (`# via httpx`); there, pins another pin pulls in are its
-//! dependencies, and only pins the input requires are direct.
+//! direct dependency of the project, and each line declaring a range
+//! (`name>=1.2`, or a name alone) a direct dependency with that specifier and no
+//! resolved version. A requirements file records no graph, except where
+//! `pip-compile` or `uv pip compile` annotated each pin with what pulls it in
+//! (`# via httpx`); there, pins another pin pulls in are its dependencies, and
+//! only what the input requires is direct.
 
 use crate::model::{DEPENDENCIES, Declaration, Dependency, Locked, Lockfile};
 use crate::requirement;
@@ -12,11 +14,14 @@ use projections_extractor_sdk::redaction::{url_without_credentials, without_cred
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-/// One pinned requirement line.
+/// One requirement line: a pin, or a range.
 struct Pin {
     name: String,
     label: String,
-    version: String,
+    /// The one version it pins; `None` for a range.
+    version: Option<String>,
+    /// The specifier as written (`>=1.2,<2`), for a range.
+    specifier: Option<String>,
     extras: Vec<String>,
     marker: Option<String>,
     line: usize,
@@ -54,11 +59,15 @@ pub fn parse(files: &[String], read: &dyn Fn(&str) -> Result<Option<String>>) ->
         let mut at = Vec::with_capacity(pins.len());
         let mut here: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
         for pin in &pins {
-            let package = *index.entry((pin.name.clone(), pin.version.clone())).or_insert_with(|| {
+            let Some(version) = &pin.version else {
+                at.push(None);
+                continue;
+            };
+            let package = *index.entry((pin.name.clone(), version.clone())).or_insert_with(|| {
                 lockfile.packages.push(Locked {
                     name: pin.name.clone(),
                     label: pin.label.clone(),
-                    version: pin.version.clone(),
+                    version: version.clone(),
                     ..Locked::default()
                 });
                 lockfile.packages.len() - 1
@@ -67,7 +76,7 @@ pub fn parse(files: &[String], read: &dyn Fn(&str) -> Result<Option<String>>) ->
             if !files.contains(&file) {
                 files.push(file.clone());
             }
-            at.push(package);
+            at.push(Some(package));
             let copies = here.entry(&pin.name).or_default();
             if !copies.contains(&package) {
                 copies.push(package);
@@ -77,8 +86,12 @@ pub fn parse(files: &[String], read: &dyn Fn(&str) -> Result<Option<String>>) ->
             let pulled_by: Vec<usize> = pin.via.iter().flat_map(|name| here.get(name.as_str())).flatten().copied().collect();
             let dependency = Dependency {
                 name: pin.name.clone(),
-                version: Some(pin.version.clone()),
-                specifier: Some(format!("=={}", pin.version)),
+                version: pin.version.clone(),
+                specifier: pin
+                    .version
+                    .as_ref()
+                    .map(|version| format!("=={version}"))
+                    .or_else(|| pin.specifier.clone()),
                 extras: pin.extras.clone(),
                 marker: pin.marker.clone(),
                 ..Dependency::default()
@@ -95,7 +108,7 @@ pub fn parse(files: &[String], read: &dyn Fn(&str) -> Result<Option<String>>) ->
                     group: None,
                     file: Some(file.clone()),
                     dependency,
-                    pinned: Some(package),
+                    pinned: package,
                     evidence: json!([{"kind":"requirements","source":file,"location":{"line":pin.line}}]),
                 });
             }
@@ -104,8 +117,9 @@ pub fn parse(files: &[String], read: &dyn Fn(&str) -> Result<Option<String>>) ->
     Ok(lockfile)
 }
 
-/// A file's pins, the files it includes (`-r`), and the requirement lines it
-/// has that aren't pins: ranges, URLs and editable installs.
+/// A file's pins and ranges, the files it includes (`-r`), and the requirement
+/// lines it has that name no package to install from an index: URLs and
+/// editable installs.
 fn lines(file: &str, text: &str) -> (Vec<Pin>, Vec<String>, Vec<String>) {
     let (mut pins, mut includes, mut skipped) = (Vec::<Pin>::new(), vec![], vec![]);
     // Whether comment lines continue the last pin's `# via` annotation.
@@ -163,18 +177,10 @@ fn lines(file: &str, text: &str) -> (Vec<Pin>, Vec<String>, Vec<String>) {
         }
         // Per-requirement options (`--hash=…`) follow the requirement.
         let requirement_text = line.split(" --").next().unwrap_or_default().trim();
-        let pinned = requirement::parse(requirement_text).and_then(|r| {
-            let specifier = r.specifier.as_deref()?;
-            let version = specifier
-                .strip_prefix("===")
-                .or_else(|| specifier.strip_prefix("=="))?
-                .trim()
-                .to_owned();
-            let exact = !version.is_empty() && !version.contains([',', '*', ' ']);
-            exact.then_some((version, r))
-        });
-        match pinned {
-            Some((version, r)) => {
+        let indexed = requirement::parse(requirement_text).filter(|r| r.url.is_none());
+        match indexed {
+            Some(r) => {
+                let version = r.specifier.as_deref().and_then(pinned);
                 let label = requirement_text
                     .split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')))
                     .next()
@@ -183,6 +189,7 @@ fn lines(file: &str, text: &str) -> (Vec<Pin>, Vec<String>, Vec<String>) {
                 let mut pin = Pin {
                     name: r.name,
                     label,
+                    specifier: r.specifier.filter(|_| version.is_none()),
                     version,
                     extras: r.extras,
                     marker: r.marker,
@@ -199,6 +206,13 @@ fn lines(file: &str, text: &str) -> (Vec<Pin>, Vec<String>, Vec<String>) {
         }
     }
     (pins, includes, skipped)
+}
+
+/// The one version `specifier` pins (`==1.2.3`, `===1.2.3`), else `None`: it declares a range.
+fn pinned(specifier: &str) -> Option<String> {
+    let version = specifier.strip_prefix("===").or_else(|| specifier.strip_prefix("=="))?.trim();
+    let exact = !version.is_empty() && !version.contains([',', '*', ' ']);
+    exact.then(|| version.to_owned())
 }
 
 /// What a `# via` comment names (`via httpx`, or `via` alone before one item per line), else `None`.
@@ -293,7 +307,7 @@ mod tests {
     }
 
     #[test]
-    fn pins_are_direct_and_everything_else_is_skipped() {
+    fn pins_and_ranges_are_direct_and_urls_and_editables_are_skipped() {
         let lockfile = parse(
             &["requirements.txt".into()],
             &read(&[
@@ -305,19 +319,60 @@ mod tests {
             ]),
         )
         .unwrap();
-        assert_eq!(direct(&lockfile), ["django 5.1.2", "uvicorn 0.30.6", "attrs 24.2.0"]);
+        assert_eq!(direct(&lockfile), ["django 5.1.2", "requests -", "uvicorn 0.30.6", "attrs 24.2.0"]);
         assert_eq!(lockfile.packages[0].label, "Django");
-        assert_eq!(lockfile.root[1].dependency.extras, ["standard"]);
-        assert_eq!(lockfile.root[1].dependency.marker.as_deref(), Some("python_version >= \"3.9\""));
-        assert_eq!(lockfile.root[1].evidence[0]["location"]["line"], 6);
+        assert_eq!(lockfile.root[2].dependency.extras, ["standard"]);
+        assert_eq!(lockfile.root[2].dependency.marker.as_deref(), Some("python_version >= \"3.9\""));
+        assert_eq!(lockfile.root[2].evidence[0]["location"]["line"], 6);
         assert_eq!(
             lockfile.skipped,
             [
-                json!(["requirements.txt", "requests>=2"]),
                 json!(["requirements.txt", "-e ."]),
                 json!(["requirements.txt", "tool @ git+https://example.com/tool.git"])
             ]
         );
+    }
+
+    #[test]
+    fn a_range_is_declared_with_its_specifier_and_no_pinned_package() {
+        let lockfile = parse(
+            &["requirements.txt".into()],
+            &read(&[(
+                "requirements.txt",
+                "billiard>=4.3.2,<5.0\nclick-repl~=0.2\nkombu!=5.7.1 ; python_version < \"3.13\"\nredis[hiredis]>=5\ntzlocal\nnumpy==1.*\nvine==5.1.0\n",
+            )]),
+        )
+        .unwrap();
+        let declared: Vec<String> = lockfile
+            .root
+            .iter()
+            .map(|d| {
+                let dependency = &d.dependency;
+                format!(
+                    "{} {} {} [{}] {} {}",
+                    dependency.name,
+                    dependency.specifier.as_deref().unwrap_or("-"),
+                    dependency.version.as_deref().unwrap_or("-"),
+                    dependency.extras.join(","),
+                    dependency.marker.as_deref().unwrap_or("-"),
+                    d.declares_range()
+                )
+            })
+            .collect();
+        assert_eq!(
+            declared,
+            [
+                "billiard >=4.3.2,<5.0 - [] - true",
+                "click-repl ~=0.2 - [] - true",
+                "kombu !=5.7.1 - [] python_version < \"3.13\" true",
+                "redis >=5 - [hiredis] - true",
+                "tzlocal - - [] - true",
+                "numpy ==1.* - [] - true",
+                "vine ==5.1.0 5.1.0 [] - false",
+            ]
+        );
+        assert_eq!(lockfile.packages.len(), 1, "only the pin is a package");
+        assert!(lockfile.skipped.is_empty(), "{:?}", lockfile.skipped);
     }
 
     #[test]

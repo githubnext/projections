@@ -254,7 +254,7 @@ pub fn graph(projects: &[Project], lockfile: Option<&Lockfile>) -> Result<Graph>
                 data["file"] = json!(file);
             }
             if targets.is_empty() {
-                if lockfile.is_some() {
+                if declaration.unresolved_in(lockfile) {
                     unresolved.push(json!(parts));
                 }
                 let id = format!("package:{}", dependency.name);

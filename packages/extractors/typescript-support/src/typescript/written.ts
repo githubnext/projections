@@ -65,26 +65,56 @@ export function annotation(node: ts.Node | undefined): ts.TypeNode | undefined {
   return ts.isFunctionLike(node) ? node.type : undefined
 }
 
-/** A type's constituents but the `undefined` an optional member's type gains: the same types for the same written type. */
-const defined = (value: ts.Type): readonly ts.Type[] =>
-  (value.isUnion() ? value.types : [value]).filter(item => !(item.flags & ts.TypeFlags.Undefined))
+/**
+ * A type's constituents, without `undefined` for an optional member, whose optionality already says it may be
+ * `undefined` (and adds or keeps it in its type): the same types for the same written type.
+ */
+const constituents = (value: ts.Type, optional: boolean): readonly ts.Type[] =>
+  (value.isUnion() ? value.types : [value]).filter(item => !optional || !(item.flags & ts.TypeFlags.Undefined))
 
-/** Whether two types are the same one; each unresolved reference has an error type of its own, so any two of those are. */
-const same = (left: ts.Type, right: ts.Type | undefined): boolean =>
-  left === right || (right !== undefined && unresolvedType(left) && unresolvedType(right))
+/** Whether a value is a syntax node. */
+const isNode = (value: unknown): value is ts.Node =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof Reflect.get(value, 'kind') === 'number' &&
+  typeof Reflect.get(value, 'pos') === 'number'
+
+/**
+ * Whether a member is made by a mapped type that gives each property its own type, an indexed access by the mapped key
+ * (`T[P]` in `Pick`, `Omit`, `Partial` and `Readonly`), rather than a type of its own (`{[K in keyof Base]: string}`).
+ * TypeScript keeps the mapped type on the member's symbol, where no public API reaches it.
+ */
+function keepsPropertyTypes(symbol: ts.Symbol): boolean {
+  const links: unknown = Reflect.get(symbol, 'links')
+  const mapped: unknown = typeof links === 'object' && links !== null ? Reflect.get(links, 'mappedType') : undefined
+  const declaration: unknown = typeof mapped === 'object' && mapped !== null ? Reflect.get(mapped, 'declaration') : undefined
+  if (!isNode(declaration) || !ts.isMappedTypeNode(declaration) || !declaration.type) return false
+  const template = unwrap(declaration.type)
+  if (!ts.isIndexedAccessTypeNode(template) || !ts.isTypeReferenceNode(template.indexType)) return false
+  const key = template.indexType.typeName
+  return ts.isIdentifier(key) && key.text === declaration.typeParameter.name.text
+}
 
 /**
  * The annotation that writes a member's type (`value`): its own declaration's. A member a mapped type makes has none of
  * its own, only the property it maps, whose annotation writes it only while the member's type is still the one that
  * annotation gives (`Pick`, `Omit`, `Partial`, `Readonly`), and not one the mapped type gives it instead
- * (`{[K in keyof Base]: string}`).
+ * (`{[K in keyof Base]: string}`). The checker gives every reference that didn't resolve an error type, which a union
+ * with `undefined` collapses into one, so error types count as the same only through a mapping that keeps each
+ * property's type, where the member's is the property's.
  */
 export function memberAnnotation(checker: ts.TypeChecker, symbol: ts.Symbol, value: ts.Type): ts.TypeNode | undefined {
   if (symbol.valueDeclaration) return annotation(symbol.valueDeclaration)
-  const mapped = annotation(symbol.declarations?.[0])
-  if (!mapped) return undefined
-  const own = defined(value)
-  const declared = defined(checker.getTypeFromTypeNode(mapped))
-  if (own.length !== declared.length || !own.every((item, index) => same(item, declared[index]))) return undefined
-  return mapped
+  const declared = annotation(symbol.declarations?.[0])
+  if (!declared) return undefined
+  const optional = (symbol.flags & ts.SymbolFlags.Optional) !== 0
+  const own = constituents(value, optional)
+  const written = constituents(checker.getTypeFromTypeNode(declared), optional)
+  const kept = keepsPropertyTypes(symbol)
+  const same = (item: ts.Type, index: number): boolean => {
+    const other = written[index]
+    return item === other || (kept && other !== undefined && unresolvedType(item) && unresolvedType(other))
+  }
+  if (own.length !== written.length || !own.every(same)) return undefined
+  return declared
 }

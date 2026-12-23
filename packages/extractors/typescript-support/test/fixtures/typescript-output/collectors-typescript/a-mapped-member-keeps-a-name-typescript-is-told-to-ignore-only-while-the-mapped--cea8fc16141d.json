@@ -1,0 +1,389 @@
+{
+  "test": "a mapped member keeps a name TypeScript is told to ignore only while the mapped type keeps its type",
+  "runs": [
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:Base",
+            "kind": "type",
+            "label": "Base",
+            "data": {
+              "signature": "interface Base",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Base:instance:maybe",
+            "kind": "member",
+            "label": "maybe",
+            "data": {
+              "signature": "maybe?: First",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "First",
+                  "union": [
+                    {
+                      "text": "First"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 38
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Base:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: First",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "First",
+                  "union": [
+                    {
+                      "text": "First"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 25
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ExtSwapped",
+            "kind": "type",
+            "label": "ExtSwapped",
+            "data": {
+              "signature": "interface ExtSwapped extends Swapped",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Swapped"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ExtSwapped:instance:maybe",
+            "kind": "member",
+            "label": "maybe",
+            "data": {
+              "signature": "maybe?: any",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "any",
+                  "union": [
+                    {
+                      "text": "any"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 38
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ExtSwapped:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: Second",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "Second",
+                  "union": [
+                    {
+                      "text": "Second"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 25
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Kept",
+            "kind": "type",
+            "label": "Kept",
+            "data": {
+              "signature": "interface Kept extends Partial<Base>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Partial<Base>"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Kept:instance:maybe",
+            "kind": "member",
+            "label": "maybe",
+            "data": {
+              "signature": "maybe?: First",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "First",
+                  "union": [
+                    {
+                      "text": "First"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 38
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Kept:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts?: First",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "First",
+                  "union": [
+                    {
+                      "text": "First"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 25
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Swapped",
+            "kind": "type",
+            "label": "Swapped",
+            "data": {
+              "signature": "type Swapped = { maybe?: any; opts: Second; }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "{ maybe?: any; opts: Second; }",
+                  "union": [
+                    {
+                      "text": "{ maybe?: any; opts: Second; }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Base:ts-api:%40example%2Fapp:.:Base:instance:maybe",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Base",
+            "to": "ts-api:%40example%2Fapp:.:Base:instance:maybe"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Base:ts-api:%40example%2Fapp:.:Base:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Base",
+            "to": "ts-api:%40example%2Fapp:.:Base:instance:opts"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ExtSwapped:ts-api:%40example%2Fapp:.:ExtSwapped:instance:maybe",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ExtSwapped",
+            "to": "ts-api:%40example%2Fapp:.:ExtSwapped:instance:maybe"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ExtSwapped:ts-api:%40example%2Fapp:.:ExtSwapped:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ExtSwapped",
+            "to": "ts-api:%40example%2Fapp:.:ExtSwapped:instance:opts"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Kept:ts-api:%40example%2Fapp:.:Kept:instance:maybe",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Kept",
+            "to": "ts-api:%40example%2Fapp:.:Kept:instance:maybe"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Kept:ts-api:%40example%2Fapp:.:Kept:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Kept",
+            "to": "ts-api:%40example%2Fapp:.:Kept:instance:opts"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape.",
+            "1 type the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed: `First` (index.ts:5). Each is written by the name its declaration gives it, so a change to what it stands for isn't seen; install the dependency that declares it to read it."
+          ]
+        },
+        "warnings": [
+          {
+            "message": "1 type the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed. The first is `First`",
+            "path": "index.ts",
+            "line": 5
+          }
+        ]
+      },
+      "stderr": ""
+    }
+  ]
+}

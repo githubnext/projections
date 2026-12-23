@@ -191,6 +191,103 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:ExtKept",
+            "kind": "type",
+            "label": "ExtKept",
+            "data": {
+              "signature": "interface ExtKept extends KeptMapped",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "KeptMapped"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ExtKept:instance:count",
+            "kind": "member",
+            "label": "count",
+            "data": {
+              "signature": "count: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 61
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ExtKept:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: ClientOptions[\"options\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "ClientOptions[\"options\"]",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 29
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:ExtMapped",
             "kind": "type",
             "label": "ExtMapped",
@@ -289,6 +386,40 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:KeptMapped",
+            "kind": "type",
+            "label": "KeptMapped",
+            "data": {
+              "signature": "type KeptMapped = { count: number; opts: { timeout: number; }; }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "{ count: number; opts: { timeout: number; }; }",
+                  "union": [
+                    {
+                      "text": "{ count: number; opts: { timeout: number; }; }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:Picked",
             "kind": "type",
             "label": "Picked",
@@ -371,6 +502,18 @@
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:ClientOptions",
             "to": "ts-api:%40example%2Fapp:.:ClientOptions:instance:options"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ExtKept:ts-api:%40example%2Fapp:.:ExtKept:instance:count",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ExtKept",
+            "to": "ts-api:%40example%2Fapp:.:ExtKept:instance:count"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ExtKept:ts-api:%40example%2Fapp:.:ExtKept:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ExtKept",
+            "to": "ts-api:%40example%2Fapp:.:ExtKept:instance:opts"
           },
           {
             "id": "contains:ts-api:%40example%2Fapp:.:ExtMapped:ts-api:%40example%2Fapp:.:ExtMapped:instance:count",
@@ -592,6 +735,111 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:ExtKept",
+            "kind": "type",
+            "label": "ExtKept",
+            "data": {
+              "signature": "interface ExtKept extends KeptMapped",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "KeptMapped"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ExtKept:instance:count",
+            "kind": "member",
+            "label": "count",
+            "data": {
+              "signature": "count: number | undefined",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "number | undefined",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 61
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ExtKept:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: undefined | { timeout: number }",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "undefined | { timeout: number }",
+                  "union": [
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    },
+                    {
+                      "text": "{ timeout: number }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 29
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:ExtMapped",
             "kind": "type",
             "label": "ExtMapped",
@@ -690,6 +938,40 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:KeptMapped",
+            "kind": "type",
+            "label": "KeptMapped",
+            "data": {
+              "signature": "type KeptMapped = { count: number | undefined; opts: undefined | { timeout: number; }; }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "{ count: number | undefined; opts: undefined | { timeout: number; }; }",
+                  "union": [
+                    {
+                      "text": "{ count: number | undefined; opts: undefined | { timeout: number; }; }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:Picked",
             "kind": "type",
             "label": "Picked",
@@ -772,6 +1054,18 @@
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:ClientOptions",
             "to": "ts-api:%40example%2Fapp:.:ClientOptions:instance:options"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ExtKept:ts-api:%40example%2Fapp:.:ExtKept:instance:count",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ExtKept",
+            "to": "ts-api:%40example%2Fapp:.:ExtKept:instance:count"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ExtKept:ts-api:%40example%2Fapp:.:ExtKept:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ExtKept",
+            "to": "ts-api:%40example%2Fapp:.:ExtKept:instance:opts"
           },
           {
             "id": "contains:ts-api:%40example%2Fapp:.:ExtMapped:ts-api:%40example%2Fapp:.:ExtMapped:instance:count",

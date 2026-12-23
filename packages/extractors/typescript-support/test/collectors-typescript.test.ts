@@ -571,12 +571,15 @@ test('an indexed access through a named type is written as it is, so a change at
 })
 test('a mapped member is written as its mapped type, not as the property it maps', async t => {
   // Reported by @joefeser on #1667: `opts` kept its original annotation whatever the mapped value was.
-  const source = (value: string) => `export interface ClientOptions { options: { timeout: number } }
+  const source = (value: string, kept: string) => `export interface ClientOptions { options: { timeout: number } }
     export interface Base { opts: ClientOptions["options"]; count: number }
     export type AllMapped = { [K in keyof Base]: ${value} };
     export interface ExtMapped extends AllMapped {}
-    export interface Picked extends Pick<Base, "opts"> {}`
-  const extract = async (value: string) => collectTypeScript(await fixture(t, {'index.ts': source(value)}, 'typescript-public-api'))
+    export interface Picked extends Pick<Base, "opts"> {}
+    export type KeptMapped = { [K in keyof Base]: ${kept} };
+    export interface ExtKept extends KeptMapped {}`
+  const extract = async (value: string, kept: string) =>
+    collectTypeScript(await fixture(t, {'index.ts': source(value, kept)}, 'typescript-public-api'))
   const member = (extraction: Extraction, id: string) => extraction.entities.find(node => node.id.endsWith(id))
   const typeText = (extraction: Extraction, id: string): Json | undefined => {
     const contract = member(extraction, id)?.data?.contract
@@ -585,16 +588,42 @@ test('a mapped member is written as its mapped type, not as the property it maps
     assert.ok(typeof type === 'object' && type !== null && !Array.isArray(type), `a contract type for ${id}`)
     return type.text
   }
-  const before = await extract('string')
-  const after = await extract('number')
+  const before = await extract('string', 'Base[K]')
+  const after = await extract('number', 'Base[K] | undefined')
   assert.equal(typeText(before, ':ExtMapped:instance:opts'), 'string')
   assert.equal(typeText(after, ':ExtMapped:instance:opts'), 'number')
   assert.equal(stringData(member(after, ':ExtMapped:instance:opts'), 'signature'), 'opts: number')
   assert.equal(typeText(after, ':ExtMapped:instance:count'), 'number')
   // A member a mapped type keeps as its property declares it (`Pick`, `Omit`, `Partial`) is still written as declared.
   assert.equal(typeText(after, ':Picked:instance:opts'), 'ClientOptions["options"]')
+  // An `undefined` the mapped type adds to a required member is its own, not the property's.
+  assert.equal(typeText(before, ':ExtKept:instance:opts'), 'ClientOptions["options"]')
+  assert.equal(stringData(member(after, ':ExtKept:instance:opts'), 'signature'), 'opts: undefined | { timeout: number }')
   const modified = [...modifiedLabels(await compareExtractions(before, after), after)]
   assert.ok(modified.includes('opts') && modified.includes('count'), modified.join(', '))
+})
+test('a mapped member keeps a name TypeScript is told to ignore only while the mapped type keeps its type', async t => {
+  const source = [
+    '// @ts-ignore `first-addon` may not be installed',
+    'import type {First} from "first-addon";',
+    '// @ts-ignore `second-addon` may not be installed',
+    'import type {Second} from "second-addon";',
+    'export interface Base { opts: First; maybe?: First }',
+    'export interface Kept extends Partial<Base> {}',
+    'export type Swapped = { [K in keyof Base]: Second };',
+    'export interface ExtSwapped extends Swapped {}',
+  ].join('\n')
+  const extraction = await collectTypeScript(await fixture(t, {'index.ts': source}, 'typescript-public-api'))
+  const signature = (id: string): string =>
+    stringData(
+      extraction.entities.find(node => node.id.endsWith(id)),
+      'signature',
+    )
+  assert.equal(signature(':Kept:instance:opts'), 'opts?: First')
+  assert.equal(signature(':Kept:instance:maybe'), 'maybe?: First')
+  // Every unresolved reference is the checker's error type: the mapped type's `Second` is not the property's `First`.
+  assert.doesNotMatch(signature(':ExtSwapped:instance:opts'), /First/u)
+  assert.doesNotMatch(signature(':ExtSwapped:instance:maybe'), /First/u)
 })
 test('meaningful signatures, overloads and reachable type shapes change API', async t => {
   const before = await fixture(t, {'index.ts': api}, 'typescript-public-api')

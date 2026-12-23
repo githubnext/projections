@@ -323,3 +323,44 @@ fn a_route_whose_constraint_is_a_constant_or_computed_is_listed_once() {
         json!(["where(expression: config('routes.code  pattern'), name: 'code')"])
     );
 }
+
+#[test]
+fn a_route_whose_modifiers_are_computed_is_listed_once() {
+    let root = tempfile::tempdir().unwrap();
+    let write = |path: &str, text: &str| {
+        let full = root.path().join(path);
+        std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+        std::fs::write(full, text).unwrap();
+    };
+    write("composer.json", r#"{"require": {"laravel/framework": "^11.0"}}"#);
+    // A loop over a literal list whose routes read their middleware from a variable it doesn't bind.
+    write(
+        "routes/web.php",
+        "<?php\n\
+         $endpoints = ['ping' => PingController::class, 'stream' => StreamController::class];\n\
+         foreach ($endpoints as $endpoint => $controller) {\n\
+         \x20   Route::get(\"rest/{$endpoint}\", $controller)->middleware(Arr::wrap($features[$endpoint] ?? []));\n\
+         }\n\
+         Route::get('/a', AController::class)->name(config('routes.a'))->withoutMiddleware($skipped);\n\
+         Route::get('/b', BController::class)->domain(env('DOMAIN'))->prefix($locale);\n\
+         Route::get('/c', CController::class)->can($ability)->defaults('page', now());\n",
+    );
+    let (extraction, diagnostics) = extract_diagnosed(root.path(), json!({}));
+    assert_eq!(
+        table(&extraction, "route"),
+        [
+            "GET|HEAD /a  AController middleware [web] computed name(config('routes.a')) computed withoutMiddleware($skipped)",
+            "GET|HEAD /b  BController middleware [web] computed domain(env('DOMAIN')) computed prefix($locale)",
+            "GET|HEAD /c  CController middleware [web] computed can($ability) computed defaults('page', now())",
+            "GET|HEAD /rest/ping  PingController middleware [web] computed middleware(Arr::wrap($features[$endpoint] ?? []))",
+            "GET|HEAD /rest/stream  StreamController middleware [web] computed middleware(Arr::wrap($features[$endpoint] ?? []))",
+        ]
+    );
+    // Nothing is listed apart from its route.
+    assert!(
+        table(&extraction, "unresolved").is_empty(),
+        "{:#?}",
+        table(&extraction, "unresolved")
+    );
+    assert!(!diagnostics.contains("weren't expanded"), "{diagnostics}");
+}

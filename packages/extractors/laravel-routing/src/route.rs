@@ -108,8 +108,8 @@ pub struct Route {
     pub middleware: Vec<String>,
     pub without_middleware: Vec<String>,
     pub wheres: BTreeMap<String, String>,
-    /// Its constraints that can't be read without running the application, each as written:
-    /// `where('song', config('routes.song'))`.
+    /// Its modifiers whose values can't be read without running the application, each as written:
+    /// `where('song', config('routes.song'))`, `middleware(Arr::wrap($features[$endpoint] ?? []))`.
     pub computed: Vec<String>,
     pub domain: Option<String>,
     /// Its other settings, as written: `defaults('status', 302)`, `withTrashed`, `scopeBindings`, `fallback`.

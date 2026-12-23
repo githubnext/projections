@@ -93,10 +93,11 @@ can't afford.
 
 - Packages' routes (`Auth::routes()`, Fortify, Folio, Volt, broadcasting) and a
   package's route macros are `unresolved` entities.
-- Routes whose path, action or middleware are computed (`config()`, a variable
-  no literal loop binds) are `unresolved`, with the reason. A route whose
-  constraint is computed is still a route, at its path, with the constraint as
-  written in its `computed` data and signature.
+- Routes whose path or action are computed (`config()`, a variable no literal
+  loop binds) are `unresolved`, with the reason. A route whose modifier is
+  computed (a constraint, middleware, name, domain, prefix, ability or default)
+  is still a route, at its path, with the modifier as written in its `computed`
+  data and signature.
 - Route files a package's service provider loads, `Route::resourceVerbs` and
   route model bindings.
 
@@ -109,8 +110,8 @@ can't afford.
   `... #2`. Its label is `GET|HEAD /tickets/{ticket}`. Data: `signature`,
   `verbs`, `path`, `uri` (as `route:list` prints it), `action`, `controller`,
   `method`, `name`, `middleware`, `withoutMiddleware`, `where`, `domain`,
-  `options` and `conditions`, and `computed` (each constraint it couldn't read,
-  as written: `where('song', config('routes.song'))`) when it has any.
+  `options` and `conditions`, and `computed` (each modifier it couldn't read, as
+  written: `where('song', config('routes.song'))`) when it has any.
 - `middleware`: `middleware:group:web`, `middleware:alias:auth`,
   `middleware:setting:validateCsrfTokens` or `middleware:global`, labeled with
   its name. Data: `signature` (its entries, joined), `role` and `entries`.

@@ -12,6 +12,7 @@ import {dirname, join, relative, resolve, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
 import {chromium} from '@playwright/test'
+import {densityArgs} from '@githubnext/projections-renderer-testing/density'
 import {openStage, scenarioKeys, startInspector} from '@githubnext/projections-renderer-testing/playwright'
 import {cli, inspectorArguments, stressScenarios} from './inspector.mjs'
 import {visualFrames, visualThemes, visualWidths} from './visual-frames.mjs'
@@ -25,15 +26,13 @@ const viewportSlack = 40
 const stableAttempts = 5
 /**
  * Chromium's switches for pictures that come out the same byte for byte, as the CLI's `--png` draws them
- * (`packages/cli/src/browser`): software raster drawn whole, grayscale text without hinting, and sRGB.
+ * (`packages/cli/src/browser`): software raster drawn whole, grayscale text without hinting, and sRGB, at the density
+ * its pages emulate (1), so renderer frames lay themselves out at their size (`densityArgs` in the testing package).
  */
-const deterministic = [
-  '--disable-gpu',
-  '--disable-partial-raster',
-  '--disable-lcd-text',
-  '--font-render-hinting=none',
-  '--force-color-profile=srgb',
-]
+const deterministic = densityArgs(
+  ['--disable-gpu', '--disable-partial-raster', '--disable-lcd-text', '--font-render-hinting=none', '--force-color-profile=srgb'],
+  1,
+)
 /**
  * The most a channel may differ, in levels of 255, and still count as the same picture: Chromium's software raster
  * varies a level or two from run to run where it composites nested frames (the gallery's examples), even with the

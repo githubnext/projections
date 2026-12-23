@@ -1,10 +1,11 @@
 import {expect, test, type Locator} from '@playwright/test'
+import {atDensity} from '@githubnext/projections-renderer-testing/density'
 import {openRenderer} from '@githubnext/projections-renderer-harness/playwright'
 import type {Extraction} from '@githubnext/projections-schemas'
 import {loadFixture} from '../test/fixtures.mjs'
 
 // Close-ups for review (SOURCE_DOT_SHOTS=<directory>) are taken at three times the size.
-if (process.env.SOURCE_DOT_SHOTS) test.use({deviceScaleFactor: 3})
+if (process.env.SOURCE_DOT_SHOTS) test.use(atDensity(3))
 
 const before = loadFixture('before') as Extraction
 const after = loadFixture('after') as Extraction

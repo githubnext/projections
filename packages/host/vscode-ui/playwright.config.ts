@@ -1,4 +1,5 @@
 import {defineConfig, devices} from '@playwright/test'
+import {chromiumAt} from '@githubnext/projections-renderer-testing/density'
 export default defineConfig({
   testDir: './browser',
   fullyParallel: true,
@@ -12,7 +13,7 @@ export default defineConfig({
   use: {screenshot: 'only-on-failure', trace: process.env.CI ? 'retain-on-failure' : 'off'},
   // VS Code's webviews are desktop Chromium; WebKit checks the UI stays portable. Narrow widths are the toolbar specs' own.
   projects: [
-    {name: 'chromium-desktop', use: {...devices['Desktop Chrome']}},
+    {name: 'chromium-desktop', use: chromiumAt(devices['Desktop Chrome'])},
     {name: 'webkit-desktop', use: {...devices['Desktop Safari']}},
   ],
 })

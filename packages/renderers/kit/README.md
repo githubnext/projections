@@ -72,7 +72,8 @@ renderer), `invariants/` (`measureFrame`, run inside the renderer document,
 stroke included, against its target's painted border, within half a CSS pixel)
 and `suite.ts` (`scrubSuite`: 1% steps there and back plus 0.25% steps through
 the first step, with arrowhead contact at every frame; `selectionSuite`). The
-harness's `arrowheads.spec.ts` checks contact for every graph, DI and database
+harness's `arrowheads.ts` (run by `arrowheads.spec.ts` and
+`arrowheads-2x.spec.ts`) checks contact for every graph, DI and database
 scenario, animated and in diff mode, at device pixel ratios 1 and 2. Each
 renderer's `browser/*.spec.ts` uses them.
 

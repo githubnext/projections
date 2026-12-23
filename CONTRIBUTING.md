@@ -73,6 +73,11 @@ Playwright upgrades—using `--with-deps` on Linux to pull in system libraries:
 npm exec -- playwright install --with-deps chromium webkit
 ```
 
+A spec or script that emulates a `deviceScaleFactor` launches Chromium at that
+density too (`./density` in `packages/renderers/testing`), or its sandboxed
+renderer frames lay out at the wrong width
+([microsoft/playwright#44446](https://github.com/microsoft/playwright/issues/44446)).
+
 After installing, npm 11 warns that esbuild's `postinstall` script (and on
 macOS, fsevents' install script) isn't covered by `allowScripts` (run
 `npm install-scripts ls` to inspect them). Nothing in this repo needs those

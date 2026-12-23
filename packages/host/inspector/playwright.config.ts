@@ -1,4 +1,5 @@
 import {defineConfig, devices} from '@playwright/test'
+import {chromiumAt} from '@githubnext/projections-renderer-testing/density'
 export default defineConfig({
   testDir: './browser',
   fullyParallel: true,
@@ -11,9 +12,9 @@ export default defineConfig({
   // Locally, pass `--trace on` to one Chromium run when you need a trace.
   use: {screenshot: 'only-on-failure', trace: process.env.CI ? 'retain-on-failure' : 'off'},
   projects: [
-    {name: 'chromium-desktop', use: {...devices['Desktop Chrome']}},
+    {name: 'chromium-desktop', use: chromiumAt(devices['Desktop Chrome'])},
     {name: 'webkit-desktop', use: {...devices['Desktop Safari']}},
-    {name: 'chromium-mobile', use: {...devices['Pixel 7']}},
+    {name: 'chromium-mobile', use: chromiumAt(devices['Pixel 7'])},
     {name: 'webkit-mobile', use: {...devices['iPhone 13']}},
   ],
 })

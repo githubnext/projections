@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {expect, test} from '@playwright/test'
+import {atDensity} from '@githubnext/projections-renderer-testing/density'
 import type {Extraction} from '@githubnext/projections-schemas'
 import {harnessInspector, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
 import {openStage} from '@githubnext/projections-renderer-testing/playwright'
@@ -8,7 +9,7 @@ import {scrubSuite, selectionSuite} from '../../kit/browser/suite.js'
 import {paneStatusSuite, statusSuite} from '../../kit/browser/status.js'
 
 // Close-ups for review (SOURCE_DOT_SHOTS=<directory>) are taken at three times the size.
-if (process.env.SOURCE_DOT_SHOTS) test.use({deviceScaleFactor: 3})
+if (process.env.SOURCE_DOT_SHOTS) test.use(atDensity(3))
 
 const isExtraction = (value: unknown): value is Extraction =>
   typeof value === 'object' && value !== null && 'entities' in value && 'relationships' in value

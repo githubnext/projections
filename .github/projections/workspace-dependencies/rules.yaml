@@ -94,11 +94,13 @@ tables:
       - {key: 'examples/renderers/*', production: [packages/sdk]}
       # Separately versioned extractors a project installs, built on the published SDK.
       - {key: packages/extractors/prisma-typescript, production: [packages/sdk]}
+      # The hosts' browser suites launch Chromium at the density they emulate with the testing package's `./density`.
       - key: packages/host/core
         production: [packages/schemas, packages/machine, packages/renderers/sdk]
-        development: [packages/engine/js]
+        development: [packages/engine/js, packages/renderers/testing]
       - key: packages/host/vscode-ui
         production: [packages/schemas, packages/machine, packages/renderers/sdk, packages/host/core]
+        development: [packages/renderers/testing]
       # The Inspector runs comparisons in the browser and hosts the renderer fixtures workbench; it bundles the
       # built-in renderers.
       - key: packages/host/inspector
@@ -149,6 +151,7 @@ tables:
           - packages/comparators/runtime/js
           - packages/renderers/sdk
           - packages/renderers/kit
+          - packages/renderers/testing
           - packages/host/core
           - packages/host/vscode-ui
           - packages/host/inspector

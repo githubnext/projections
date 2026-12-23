@@ -3,6 +3,7 @@
 import {mkdir, writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 import {chromium, devices, webkit} from '@playwright/test'
+import {densityArgs} from '@githubnext/projections-renderer-testing/density'
 import {startStorybookServer} from './serve.mjs'
 
 const output = resolve(process.argv[2] ?? 'screenshots')
@@ -25,7 +26,8 @@ const stories = {
 await mkdir(output, {recursive: true})
 const server = await startStorybookServer()
 // Mobile uses WebKit: Chromium's mobile emulation leaves cross-origin frames blank in full-page captures.
-const browsers = {desktop: await chromium.launch(), mobile: await webkit.launch()}
+// Chromium at the density its desktop pages emulate (1), so renderer frames lay themselves out at their size.
+const browsers = {desktop: await chromium.launch({args: densityArgs([], 1)}), mobile: await webkit.launch()}
 const viewports = {desktop: {viewport: {width: 1440, height: 1000}}, mobile: devices['iPhone 13']}
 try {
   for (const [device, options] of Object.entries(viewports)) {

@@ -1,4 +1,5 @@
 import {expect, test} from '@playwright/test'
+import {atDensity} from '@githubnext/projections-renderer-testing/density'
 import {openRenderer} from '@githubnext/projections-renderer-harness/playwright'
 import {before as invoicing} from '../test/fixtures.mjs'
 
@@ -10,7 +11,7 @@ import {before as invoicing} from '../test/fixtures.mjs'
  */
 // Close-ups for review: STATUS_TAB_SHOTS=<directory> saves each tag, and the row, at four times its size.
 const shots = process.env.STATUS_TAB_SHOTS
-if (shots) test.use({deviceScaleFactor: 4})
+if (shots) test.use(atDensity(4))
 
 const extension = (name: string) => ({id: `extension:${name}`, kind: 'extension', label: name, data: {version: '1.0'}})
 const long = 'a_long_extension_name_for_tags'

@@ -1,4 +1,5 @@
 import {test, expect, type Locator, type Page} from '@playwright/test'
+import {atDensity} from '@githubnext/projections-renderer-testing/density'
 import {story} from './harness.js'
 
 /**
@@ -151,7 +152,7 @@ async function open(page: Page, id: string) {
   await expect(page.locator('[data-renderer-status="ready"]').first()).toBeAttached({timeout: 30_000})
 }
 
-test.use({viewport: {width: 1280, height: 800}, deviceScaleFactor: 2})
+test.use({viewport: {width: 1280, height: 800}, ...atDensity(2)})
 
 for (const fallback of [false, true]) {
   test(`a capital E sits optically centred in the summary bar and in a hovered figure's pill${fallback ? ', without text-box' : ''}`, async ({

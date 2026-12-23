@@ -47,11 +47,12 @@ fn place_only(line: &str) -> bool {
     line.starts_with("at ") || line.starts_with("File \"") || line == "}" || PLACE.is_match(line)
 }
 
-/// The line of a server's `stderr` that says why it stopped, trimmed, its credentials removed, then cut to
-/// [`MOST_SAID`] characters (in that order: a cut could keep a URL's password without the `@host` that marks it as
-/// one): its first error line ([`ERROR_LINE`]; a Python traceback's last one, since its frames come first), else the
+/// The line of a server's `stderr` that says why it stopped, trimmed, its credentials removed and each of the host's
+/// `directories` replaced by its project-relative path ([`crate::relative_text`]), then cut to [`MOST_SAID`] characters
+/// (in that order: a cut could keep a URL's password without the `@host` that marks it as one, or part of a host
+/// directory): its first error line ([`ERROR_LINE`]; a Python traceback's last one, since its frames come first), else the
 /// last line it wrote that isn't only a place in code or Node's version. `None` when it wrote nothing else.
-pub(crate) fn server_said(stderr: &str) -> Option<String> {
+pub(crate) fn server_said(stderr: &str, directories: &[(String, String)]) -> Option<String> {
     let lines: Vec<&str> = stderr
         .lines()
         .map(str::trim)
@@ -62,9 +63,11 @@ pub(crate) fn server_said(stderr: &str) -> Option<String> {
     let traceback = stderr.contains("Traceback (most recent call last):");
     let error = if traceback { errors.next_back() } else { errors.next() };
     let line = projections_extractor_sdk::redaction::without_credentials(error.or(lines.last())?);
+    // Paths relative to the project before the cut, which could otherwise keep part of a host directory.
+    let line = crate::relative_text(&line, directories);
     Some(match line.char_indices().nth(MOST_SAID) {
         Some((at, _)) => format!("{}…", &line[..at]),
-        None => line.into_owned(),
+        None => line,
     })
 }
 
@@ -76,17 +79,30 @@ mod tests {
     fn the_server_s_stderr_says_why_in_its_error_line() {
         let node = "node:internal/modules/esm/resolve:241\n    throw new ERR_MODULE_NOT_FOUND(\n          ^\n\nError [ERR_MODULE_NOT_FOUND]: Cannot find module '/repo/dist/stdio.js' imported from /repo/bin/mcp.js\n    at finalizeResolution (node:internal/modules/esm/resolve:241:11) {\n  code: 'ERR_MODULE_NOT_FOUND'\n}\n\nNode.js v26.15.1\n";
         assert_eq!(
-            server_said(node).as_deref(),
+            server_said(node, &[]).as_deref(),
             Some("Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/repo/dist/stdio.js' imported from /repo/bin/mcp.js")
         );
         let python = "Traceback (most recent call last):\n  File \"server.py\", line 1, in <module>\n    import notes\nModuleNotFoundError: No module named 'notes'\n";
-        assert_eq!(server_said(python).as_deref(), Some("ModuleNotFoundError: No module named 'notes'"));
-        assert_eq!(server_said("starting\nlistening on stdio\n").as_deref(), Some("listening on stdio"));
-        assert_eq!(server_said("\n  \n"), None);
+        assert_eq!(
+            server_said(python, &[]).as_deref(),
+            Some("ModuleNotFoundError: No module named 'notes'")
+        );
+        assert_eq!(
+            server_said("starting\nlistening on stdio\n", &[]).as_deref(),
+            Some("listening on stdio")
+        );
+        assert_eq!(server_said("\n  \n", &[]), None);
         let long = format!("Error: {}", "x".repeat(600));
-        assert_eq!(server_said(&long).map(|said| said.chars().count()), Some(501));
+        assert_eq!(server_said(&long, &[]).map(|said| said.chars().count()), Some(501));
         // Credentials are removed before the cut, which could otherwise keep a password without its `@host`.
         let url = format!("Error: {} https://user:s3cr3tpassword@example.com/x", "x".repeat(470));
-        assert!(!server_said(&url).unwrap().contains("s3cr3t"));
+        assert!(!server_said(&url, &[]).unwrap().contains("s3cr3t"));
+        // A host directory is made relative before the cut, whatever its length.
+        let host = format!("/{}/checkout", "h".repeat(600));
+        let said = server_said(
+            &format!("Error: Cannot find module '{host}/dist/stdio.js'"),
+            &[(host.clone(), String::new())],
+        );
+        assert_eq!(said.as_deref(), Some("Error: Cannot find module 'dist/stdio.js'"));
     }
 }

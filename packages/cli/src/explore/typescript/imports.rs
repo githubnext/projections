@@ -74,9 +74,14 @@ pub(super) fn workspace_packages(project: &Path, manifests: &[&String]) -> BTree
         .collect()
 }
 
+/// The largest package manifest read, in bytes: discovery runs untrusted, so one past it, a link or anything but a
+/// regular file is never read ([`crate::explore::files::whole`]).
+const MOST_MANIFEST: u64 = 1024 * 1024;
+
 /// The package whose manifest is at `manifest`, and its name.
 fn workspace(project: &Path, manifest: &str) -> Option<(String, Workspace)> {
-    let text = super::json_text(&project.join(manifest))?;
+    let text = crate::explore::files::whole(project, manifest, MOST_MANIFEST)?;
+    let text = projections_extractor_sdk::without_bom(&text).to_owned();
     let value: Value = serde_json::from_str(&text).ok()?;
     let name = value["name"].as_str()?.to_owned();
     let directory = manifest
@@ -204,18 +209,44 @@ static SPECIFIERS: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLo
     regex::Regex::new(r#"(?m)(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s*)['"]([^'"\n]+)['"]"#).ok()
 });
 
+/// How a module specifier is loaded, which decides the `exports` condition Node resolves it with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Operation {
+    /// `import … from`, `export … from` or `import '…'`: the importing file's own module system.
+    Static,
+    /// `import(…)`: always as an ES module.
+    Dynamic,
+    /// `require(…)`: always as CommonJS.
+    Require,
+}
+
 /// The module specifiers `text` imports, exports from or requires, its comments and other strings aside: found in its
 /// code alone ([`masked`]), and read from the strings where they stand.
 pub(super) fn specifiers(text: &str) -> Vec<String> {
+    operations(text).into_iter().map(|(specifier, _)| specifier).collect()
+}
+
+/// [`specifiers`], each with how it is loaded.
+pub(super) fn operations(text: &str) -> Vec<(String, Operation)> {
     let Some(specifiers) = SPECIFIERS.as_ref() else {
         return Vec::new();
     };
     let code = masked(text);
     specifiers
         .captures_iter(&code)
-        .filter_map(|found| found.get(1))
-        .map(|found| text[found.range()].to_owned())
-        .filter(|specifier| !specifier.trim().is_empty())
+        .filter_map(|found| Some((found.get(0)?.as_str(), found.get(1)?)))
+        .map(|(statement, found)| {
+            let statement = statement.trim_start();
+            let operation = if statement.starts_with("require") {
+                Operation::Require
+            } else if statement.starts_with("import") && statement[..statement.len() - found.len()].contains('(') {
+                Operation::Dynamic
+            } else {
+                Operation::Static
+            };
+            (text[found.range()].to_owned(), operation)
+        })
+        .filter(|(specifier, _)| !specifier.trim().is_empty())
         .collect()
 }
 

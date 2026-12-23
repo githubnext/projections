@@ -2,7 +2,7 @@
 //! build need rule ([`super::imports::needed`]): the TypeScript compiler reads declarations, Node loads JavaScript.
 
 use super::entries;
-use super::imports::Workspace;
+use super::imports::{Operation, Workspace};
 use super::runtime::Mode;
 use super::tsconfig;
 
@@ -61,6 +61,26 @@ impl Reader {
             (Reader::Node(_), Some(types)) => super::imports::specifiers(&types.replace_all(text, "")),
             _ => super::imports::specifiers(text),
         }
+    }
+
+    /// The module specifiers Node loads in the source `text` of a file in its `Mode`, as [`Reader::imports`] reads
+    /// them, each with the module system it is resolved in: `require(…)` CommonJS's, `import(…)` an ES module's, and
+    /// a static import the file's own.
+    pub(in crate::explore) fn loads(mode: Mode, text: &str) -> Vec<(String, Mode)> {
+        let text = TYPE_ONLY
+            .as_ref()
+            .map_or(std::borrow::Cow::Borrowed(text), |types| types.replace_all(text, ""));
+        super::imports::operations(&text)
+            .into_iter()
+            .map(|(specifier, operation)| {
+                let mode = match operation {
+                    Operation::Require => Mode::Require,
+                    Operation::Dynamic => Mode::Import,
+                    Operation::Static => mode,
+                };
+                (specifier, mode)
+            })
+            .collect()
     }
 
     /// The files of `package` an import of its `subpath` names, in the order it tries them, and every file whose being

@@ -53,8 +53,8 @@ fn project_path(part: &str, directory: &str) -> String {
 }
 
 /// Node's options that take the next argument as their value unless written `--name=value` (`--require ./setup.cjs`,
-/// `-C development`), so it is no script.
-const NODE_VALUED: [&str; 17] = [
+/// `--diagnostic-dir logs`), so it is no script: those `node --help` lists with a value.
+const NODE_VALUED: [&str; 80] = [
     "-r",
     "--require",
     "--import",
@@ -62,26 +62,98 @@ const NODE_VALUED: [&str; 17] = [
     "--experimental-loader",
     "-C",
     "--conditions",
+    "--allow-fs-read",
+    "--allow-fs-write",
+    "--bench-isolation",
+    "--bench-name-pattern",
+    "--bench-reporter",
+    "--bench-reporter-destination",
+    "--bench-samples",
+    "--bench-warmup",
+    "--build-sea",
+    "--build-snapshot-config",
+    "--cpu-prof-dir",
+    "--cpu-prof-interval",
+    "--cpu-prof-name",
+    "--debug-port",
+    "--diagnostic-dir",
+    "--disable-proto",
+    "--disable-warning",
+    "--dns-result-order",
     "--env-file",
     "--env-file-if-exists",
+    "--experimental-package-map",
+    "--experimental-sea-config",
+    "--experimental-test-tag-filter",
+    "--heap-prof-dir",
+    "--heap-prof-interval",
+    "--heap-prof-name",
+    "--heapsnapshot-near-heap-limit",
+    "--heapsnapshot-signal",
+    "--icu-data-dir",
     "--input-type",
-    "--title",
-    "--watch-path",
     "--inspect-port",
-    "--disable-warning",
-    "--redirect-warnings",
+    "--inspect-publish-uid",
+    "--localstorage-file",
+    "--max-http-header-size",
+    "--max-old-space-size-percentage",
+    "--network-family-autoselection-attempt-timeout",
     "--openssl-config",
-    "--experimental-config-file",
+    "--process-timeout",
+    "--redirect-warnings",
+    "--report-dir",
+    "--report-directory",
+    "--report-filename",
+    "--report-signal",
+    "--secure-heap",
+    "--secure-heap-min",
+    "--snapshot-blob",
+    "--test-concurrency",
+    "--test-coverage-branches",
+    "--test-coverage-exclude",
+    "--test-coverage-functions",
+    "--test-coverage-include",
+    "--test-coverage-lines",
+    "--test-global-setup",
+    "--test-name-pattern",
+    "--test-random-seed",
+    "--test-reporter",
+    "--test-reporter-destination",
+    "--test-rerun-failures",
+    "--test-shard",
+    "--test-skip-pattern",
+    "--test-timeout",
+    "--title",
+    "--tls-cipher-list",
+    "--tls-keylog",
+    "--trace-event-categories",
+    "--trace-event-file-pattern",
+    "--trace-require-module",
+    "--unhandled-rejections",
+    "--use-largepages",
+    "--v8-pool-size",
+    "--vfs-load",
+    "--watch-kill-signal",
+    "--watch-path",
 ];
 
 /// Node's options whose value is a module it loads before the script (`--require ./setup.cjs`, `--import ./register.mjs`).
 const NODE_PRELOADS: [&str; 5] = ["-r", "--require", "--import", "--loader", "--experimental-loader"];
 
-/// Node's options that run code they are given instead of a script, after which every argument is the code's.
-const NODE_EVALUATES: [&str; 4] = ["-e", "--eval", "-p", "--print"];
+/// Node's options that run code they are given, or a package's script (`--run`), instead of a script file, after which
+/// every argument is theirs.
+const NODE_EVALUATES: [&str; 5] = ["-e", "--eval", "-p", "--print", "--run"];
 
-/// The project's scripts a `node` command runs, project-relative: each module it preloads (`--require`, `--import`) that
-/// is code of the project ([`runs_code`]), then its entry script, the first argument that isn't an option or an option's
+/// Node's options whose value is a module it preloads with `require`, which resolves it as CommonJS does.
+const NODE_REQUIRES: [&str; 2] = ["-r", "--require"];
+
+/// What CommonJS tries after a path that names no file exactly: its extensions, then a directory's index. A
+/// directory's `package.json` `main` isn't read here.
+const REQUIRE_PROBES: [&str; 6] = [".js", ".json", ".node", "/index.js", "/index.json", "/index.node"];
+
+/// The project's scripts a `node` command runs, project-relative: each module it preloads that is code of the project
+/// (`--import`'s exactly as [`runs_code`] reads it, `--require`'s as CommonJS resolves it: [`required`]), then its entry
+/// script, the first argument that isn't an option or an option's
 /// value, when that is code of the project. None for another program.
 pub(super) fn node_scripts(command: &str, arguments: &[&str], directory: &str, files: &[String]) -> Vec<String> {
     if name_of(command) != "node" {
@@ -99,7 +171,9 @@ pub(super) fn node_scripts(command: &str, arguments: &[&str], directory: &str, f
             break;
         } else if NODE_VALUED.contains(&option) {
             let value = inline.or_else(|| parts.next().copied());
-            if NODE_PRELOADS.contains(&option) {
+            if NODE_REQUIRES.contains(&option) {
+                scripts.extend(value.and_then(|value| required(value, directory, files)));
+            } else if NODE_PRELOADS.contains(&option) {
                 scripts.extend(value.and_then(code));
             }
         } else if !part.starts_with('-') {
@@ -142,4 +216,18 @@ pub(super) fn runs_a_project(command: &str, arguments: &[&str], directory: &str,
         "npm" | "pnpm" | "yarn" | "bun" => matches!(first, Some("run" | "start")) && has("package.json"),
         _ => false,
     }
+}
+
+/// The project's code a `--require` preload (`./setup`, from where the command runs) loads, as CommonJS resolves it:
+/// the path, then with each of [`REQUIRE_PROBES`]. `None` for a package's (`dotenv/config`), or one that is data.
+fn required(part: &str, directory: &str, files: &[String]) -> Option<String> {
+    if !(part.starts_with("./") || part.starts_with("../") || part.starts_with("${workspaceFolder}")) {
+        return None;
+    }
+    let path = project_path(part, directory);
+    std::iter::once(String::new())
+        .chain(REQUIRE_PROBES.iter().map(|probe| (*probe).to_owned()))
+        .map(|probe| format!("{path}{probe}"))
+        .find(|file| files.contains(file))
+        .filter(|file| runs_code("node", file, "", files))
 }

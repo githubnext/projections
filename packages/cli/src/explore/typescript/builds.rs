@@ -106,7 +106,7 @@ pub(in crate::explore) fn unbuilt_script(project: &Path, files: &[String], track
             .take(MOST_READ);
         for file in sources {
             if let Some(text) = read(project, file) {
-                add_imports(&mut imports, Reader::Node(mode.of_file(file)), &text);
+                add_imports(&mut imports, mode.of_file(file), &text);
             }
         }
         let name = manifest["name"].as_str().unwrap_or_default();
@@ -163,13 +163,12 @@ fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, mode: Mode, imp
         let Some(text) = read(project, &file) else {
             continue;
         };
-        let file_mode = mode.of_file(&file);
-        let reader = Reader::Node(file_mode);
-        for specifier in reader.imports(&text) {
+        for (specifier, loaded_as) in Reader::loads(mode.of_file(&file), &text) {
             if !(specifier.starts_with("./") || specifier.starts_with("../")) {
+                add_import(imports, specifier, loaded_as);
                 continue;
             }
-            let Some(specifier) = module_path(&specifier, file_mode) else {
+            let Some(specifier) = module_path(&specifier, loaded_as) else {
                 continue;
             };
             let Some(path) = tsconfig::join(tsconfig::parent(&file), specifier) else {
@@ -178,7 +177,7 @@ fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, mode: Mode, imp
             let candidates = loaded(project, listed, &file, &path);
             match candidates.iter().find(|candidate| listed.contains(candidate.as_str())) {
                 Some(found) => {
-                    if reader.reads(found) && seen.insert(found.clone()) {
+                    if Reader::Node(mode).reads(found) && seen.insert(found.clone()) {
                         queue.push(found.clone());
                     }
                 }
@@ -193,7 +192,6 @@ fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, mode: Mode, imp
                 None => {}
             }
         }
-        add_imports(imports, reader, &text);
     }
     missing
 }
@@ -211,7 +209,8 @@ fn module_path(specifier: &str, mode: Mode) -> Option<&str> {
 }
 
 /// The files Node may load for a relative import of `path` from `importer`: the path itself, with each extension
-/// Node probes, then, for a directory, the entry point its committed `package.json` names in `main`, then its index
+/// Node probes, then, for a directory, the entry point its committed `package.json` names in `main` (or that
+/// directory's index), then its index
 /// ([`PROBES`]). From TypeScript, which Node runs only through a loader that resolves an import of its output
 /// (`./x.js`) to its source (`x.ts`), the sources first.
 fn loaded(project: &Path, listed: &BTreeSet<&str>, importer: &str, path: &str) -> Vec<String> {
@@ -234,21 +233,30 @@ fn loaded(project: &Path, listed: &BTreeSet<&str>, importer: &str, path: &str) -
         Vec::new()
     };
     found.extend(probed(path));
+    // A `main` that names a directory loads its index.
     if let Some(main) = main {
         found.extend(probed(&main));
+        found.extend(indexes.iter().map(|index| format!("{main}{index}")));
     }
     found.extend(indexes.iter().map(|index| format!("{path}{index}")));
     found
 }
 
-/// Adds the bare specifiers `reader` follows in `text` (`@acme/core`, not `./x`, `/x` or `node:fs`) to its own.
-fn add_imports(imports: &mut [(Reader, Vec<String>)], reader: Reader, text: &str) {
-    let bare = reader
-        .imports(text)
-        .into_iter()
-        .filter(|specifier| !specifier.starts_with(['.', '/']) && !specifier.contains(':'));
-    if let Some((_, specifiers)) = imports.iter_mut().find(|(known, _)| *known == reader) {
-        specifiers.extend(bare);
+/// Adds what a source loads in `mode` (its own module system) of `text` to `imports`: each bare specifier
+/// ([`add_import`]), with the module system it is loaded in.
+fn add_imports(imports: &mut [(Reader, Vec<String>)], mode: Mode, text: &str) {
+    for (specifier, loaded_as) in Reader::loads(mode, text) {
+        add_import(imports, specifier, loaded_as);
+    }
+}
+
+/// Adds `specifier`, loaded in `mode`, to `imports` when it is bare (`@acme/core`, not `./x`, `/x` or `node:fs`).
+fn add_import(imports: &mut [(Reader, Vec<String>)], specifier: String, mode: Mode) {
+    if specifier.starts_with(['.', '/']) || specifier.contains(':') {
+        return;
+    }
+    if let Some((_, specifiers)) = imports.iter_mut().find(|(known, _)| *known == Reader::Node(mode)) {
+        specifiers.push(specifier);
     }
 }
 
@@ -383,12 +391,39 @@ mod tests {
             .map(str::to_owned),
         );
         assert_eq!(messages(&root, &tracked, "servers/notes/server.cjs"), Vec::<String>::new());
+        // A `main` that names a directory loads that directory's index.
+        write("servers/notes/impl/package.json", r#"{"main": "lib"}"#);
+        write("servers/notes/impl/lib/index.js", "module.exports = {}\n");
+        tracked.push("servers/notes/impl/lib/index.js".to_owned());
+        assert_eq!(messages(&root, &tracked, "servers/notes/server.cjs"), Vec::<String>::new());
+        // CommonJS's `import()` loads an ES module: its query names the same file, and a package resolves with `import`.
+        write(
+            "servers/notes/package.json",
+            r#"{"name": "notes", "dependencies": {"@acme/dual": "*"}}"#,
+        );
+        write("servers/notes/server.cjs", "import('./bridge.mjs?v=1')\nimport('@acme/dual')\n");
+        write(
+            "packages/dual/package.json",
+            r#"{"name": "@acme/dual", "exports": {"require": "./index.cjs", "import": "./dist/index.mjs"}}"#,
+        );
+        write("packages/dual/index.cjs", "module.exports = {}\n");
+        tracked.extend(["packages/dual/package.json", "packages/dual/index.cjs"].map(str::to_owned));
+        let found = messages(&root, &tracked, "servers/notes/server.cjs");
+        assert!(
+            found[0].starts_with("its entry point servers/notes/server.cjs imports servers/notes/bridge.mjs,"),
+            "{found:#?}"
+        );
+        assert!(found[1].starts_with("its sources import @acme/dual, a package of this repository whose entry point isn't committed (packages/dual/dist/index.mjs"), "{found:#?}");
     }
 
     #[cfg(unix)]
     #[test]
     fn a_link_or_device_is_never_read() {
         let (root, mut tracked) = workspace();
+        // Nor is a workspace package's manifest that is one.
+        std::fs::create_dir_all(root.path().join("packages/zero")).unwrap();
+        std::os::unix::fs::symlink("/dev/zero", root.path().join("packages/zero/package.json")).unwrap();
+        tracked.push("packages/zero/package.json".to_owned());
         // Discovery runs untrusted: a committed link to a device that never ends is refused, not read.
         std::os::unix::fs::symlink("/dev/zero", root.path().join("packages/mcp/src/zero.ts")).unwrap();
         std::os::unix::fs::symlink("/dev/zero", root.path().join("packages/mcp/bin/zero.js")).unwrap();

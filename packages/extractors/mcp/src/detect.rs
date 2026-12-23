@@ -275,6 +275,7 @@ mod tests {
             ("package.json", manifest),
             ("servers/notes/server.mjs", ""),
             ("servers/notes/setup.cjs", ""),
+            ("servers/notes/preload.js", ""),
             ("servers/notes/notes.txt", ""),
             ("servers/notes/other.mjs", ""),
             (
@@ -290,6 +291,12 @@ mod tests {
             ["servers/notes/setup.cjs", "servers/notes/server.mjs"]
         );
         assert!(scripts(&["-e", "1", "server.mjs"]).is_empty());
+        // `--require` resolves as CommonJS does; an option's value is skipped however it is spelled.
+        assert_eq!(
+            scripts(&["--require", "./preload", "--diagnostic-dir", "notes.txt", "server.mjs"]),
+            ["servers/notes/preload.js", "servers/notes/server.mjs"]
+        );
+        assert_eq!(scripts(&["-r", "dotenv/config", "server.mjs"]), ["servers/notes/server.mjs"]);
         assert!(scripts(&["notes.txt"]).is_empty());
         assert!(commands::node_scripts("deno", &["server.mjs"], "servers/notes/", &listed).is_empty());
         assert_eq!(configured("servers/notes"), 1);

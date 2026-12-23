@@ -389,14 +389,14 @@ fn a_large_graphql_schema_compares_well_within_the_sandboxs_memory_() {
 
 /// A TypeScript package's public API at the size of a large library's (about
 /// 25,500 declarations and 29 MB a side): the `typescript-public-api`
-/// fixture's declarations in 1,340 packages, each documented, 20 of which
-/// change as the fixture does.
-fn typescript_api(changed: bool) -> Value {
+/// fixture's declarations in `packages` packages, each documented, 20 of
+/// which change as the fixture does.
+fn typescript_api(packages: usize, changed: bool) -> Value {
     let fixtures = root().join("packages/renderers/api/fixtures");
     let revisions = ["typescript-before.json", "typescript-after.json"].map(|name| std::fs::read_to_string(fixtures.join(name)).unwrap());
     let mut api = read(&fixtures.join("typescript-before.json"));
     let (mut entities, mut relationships) = (Vec::new(), Vec::new());
-    for package in 0..1340 {
+    for package in 0..packages {
         let revision = &revisions[usize::from(changed && package < 20)];
         let copied: Value = serde_json::from_str(&revision.replace("acme", &format!("acme{package}"))).unwrap();
         for mut entity in copied["entities"].as_array().unwrap().clone() {
@@ -417,9 +417,11 @@ fn a_large_typescript_api_compares_well_within_the_sandboxs_memory() {
 }
 
 fn a_large_typescript_api_compares_well_within_the_sandboxs_memory_() {
-    let before = typescript_api(false);
-    assert!(before["entities"].as_array().unwrap().len() > 25_000);
-    let comparison = compare_large_api(before, typescript_api(true));
+    // A quick run compares a quarter of it (about 6,400 declarations), which took 25 bytes per byte too.
+    let packages = if common::quick() { 335 } else { 1340 };
+    let before = typescript_api(packages, false);
+    assert!(before["entities"].as_array().unwrap().len() > packages * 19 - 1);
+    let comparison = compare_large_api(before, typescript_api(packages, true));
     // Each of the 20 packages changes as the fixture does.
     assert_eq!(comparison["changes"].as_array().unwrap().len(), 20 * 22);
     assert_eq!(

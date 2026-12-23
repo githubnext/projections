@@ -150,6 +150,27 @@ pub enum Reads {
 impl Reads {
     /// The field name that stands for every field.
     pub const ANY: &str = "*";
+    /// The most fields one record of reads keeps before it reads everything
+    /// instead. A function's reads graft into its callers', so without a bound a
+    /// chain of functions that each pass two fields of their parameter to the
+    /// next would double them at every step.
+    pub const MAX_FIELDS: usize = 1024;
+
+    /// How many fields it records, at every depth.
+    pub fn fields(&self) -> usize {
+        match self {
+            Reads::All | Reads::None => 0,
+            Reads::Fields(fields) => fields.values().map(|reads| 1 + reads.fields()).sum(),
+        }
+    }
+
+    /// Reads all of it once it records more than [`Reads::MAX_FIELDS`]
+    /// fields, which only ever reads more than is read.
+    pub fn bound(&mut self) {
+        if self.fields() > Reads::MAX_FIELDS {
+            *self = Reads::All;
+        }
+    }
 
     /// Records that what is at `path` below this value is read as `reads` says.
     pub fn read(&mut self, path: &[&str], reads: &Reads) {

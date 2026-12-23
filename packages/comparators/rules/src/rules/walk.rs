@@ -34,7 +34,8 @@ pub type ParamReads = HashMap<String, Vec<Reads>>;
 ///
 /// Identifiers in `params` are the function's own parameters: their reads go
 /// to `locals`, and every other identifier's to `globals`. Comprehension
-/// variables are counted as the variables of the same names, which only ever
+/// variables are counted as the variables of the same names, and a record of
+/// more than [`Reads::MAX_FIELDS`] fields reads everything, which only ever
 /// reads more than is read.
 pub fn reads(expr: &IdedExpr, params: &[&str], functions: &ParamReads, globals: &mut Reads, locals: &mut Reads) {
     read_as(expr, &Reads::All, params, functions, globals, locals);
@@ -47,6 +48,7 @@ fn read_as(expr: &IdedExpr, how: &Reads, params: &[&str], functions: &ParamReads
         at.extend(fields.iter().rev());
         let out = if params.contains(&name) { &mut *locals } else { &mut *globals };
         out.read(&at, how);
+        out.bound();
         for key in keys {
             read_as(key, &Reads::All, params, functions, globals, locals);
         }

@@ -429,6 +429,20 @@ metadata:
     }
 
     #[test]
+    fn reads_through_branching_functions_stay_bounded() {
+        // Each function passes two fields of its parameter to the one before: 2^40 paths, unbounded.
+        let mut functions = String::from("  f0:\n    params: [x]\n    body: has(x.leaf)\n");
+        for level in 1..40 {
+            let previous = level - 1;
+            functions += &format!("  f{level}:\n    params: [x]\n    body: f{previous}(x.a) && f{previous}(x.b)\n");
+        }
+        let text =
+            format!("format: projections.comparator\nversion: 0\nfunctions:\n{functions}metadata:\n  values:\n    deep: f39(before)\n");
+        let rules = Rules::parse(&crate::yaml::parse(&text).unwrap(), &super::environment()).unwrap();
+        assert_eq!(rules.reads.field("before"), Reads::All);
+    }
+
+    #[test]
     fn only_a_match_or_a_template_is_sized_by_its_copies() {
         let expanded = |source: &str| super::expansion(&super::environment().parser().parse(source).unwrap());
         let size = |source: &str| expanded(source).peak;

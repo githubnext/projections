@@ -126,11 +126,9 @@ test('scroll anchoring is restored after a reversed glide stops', async ({page})
 
 test('ordinary content loading anchors the reader once a glide finishes', async ({page}) => {
   await switchToChanges(page)
-  await page.evaluate(async () => {
-    globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}})
-    await Promise.allSettled((document.querySelector('.page')?.getAnimations({subtree: true}) ?? []).map(animation => animation.finished))
-  })
-  await expect.poll(() => anchorStyle(page), 'the hold is gone').toEqual({value: '', priority: ''})
+  await page.evaluate(() => globalThis.scopeGlide.render({scoped: true, reducedMotion: false, pending: {a: false, b: false}}))
+  expect(await anchorStyle(page), 'held while the glide plays').toEqual({value: 'none', priority: 'important'})
+  await expect.poll(() => anchorStyle(page), 'the hold is gone once the glide finishes').toEqual({value: '', priority: ''})
   expect(await page.evaluate(() => getComputedStyle(document.querySelector('.page') ?? document.body).overflowAnchor)).toBe('auto')
   const moved = await page.evaluate(
     async ({count, height, scrolled, loaded}) => {

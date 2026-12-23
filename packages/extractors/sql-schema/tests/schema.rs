@@ -594,6 +594,47 @@ fn keeps_two_keys_from_the_same_columns_to_one_table() {
 }
 
 #[test]
+fn reads_the_table_lists_sql_server_accepts_without_a_comma_or_with_one_too_many() {
+    let files = [
+        // No comma between the last column and a table constraint.
+        (
+            "Sql/dbo/Tables/T3.sql",
+            "CREATE TABLE [dbo].[T3] (\n    [Id] INT NOT NULL\n    CONSTRAINT [PK_T3] PRIMARY KEY CLUSTERED ([Id] ASC)\n);\n",
+        ),
+        // A comma after the last table constraint.
+        (
+            "Sql/dbo/Tables/T4.sql",
+            "CREATE TABLE [dbo].[T4] (\n    [Id] INT NOT NULL,\n    [T3Id] INT NOT NULL,\n    CONSTRAINT [PK_T4] PRIMARY KEY CLUSTERED ([Id] ASC),\n    CONSTRAINT [FK_T4_T3] FOREIGN KEY ([T3Id]) REFERENCES [dbo].[T3] ([Id]) ON DELETE CASCADE,\n);\n",
+        ),
+        (
+            "Sql/dbo/Tables/T5.sql",
+            "CREATE TABLE [dbo].[T5] (\n    [Id] INT NOT NULL,\n    [Flag] BIT NOT NULL CONSTRAINT [DF_T5_Flag] DEFAULT (0),\n    CONSTRAINT [PK_T5] PRIMARY KEY CLUSTERED ([Id] ASC)\n);\n",
+        ),
+        ("Sql/Sql.sqlproj", "<Project />\n"),
+    ];
+    let (extraction, _) = extract(&files, json!({}));
+    assert_eq!(extraction["metadata"]["skippedCount"], 0, "{}", extraction["metadata"]["skipped"]);
+    for (table, key) in [("T3", "PK_T3"), ("T4", "PK_T4"), ("T5", "PK_T5")] {
+        assert_eq!(columns(&extraction, table)[0], "Id", "{table}");
+        let primary = constraint(&extraction, table, key).unwrap_or_else(|| panic!("{table} has no {key}"));
+        assert_eq!(primary["data"]["columns"], json!(["Id"]), "{table}");
+    }
+    assert_eq!(columns(&extraction, "T3"), ["Id"]);
+    assert!(constraint(&extraction, "T4", "FK_T4_T3").is_some());
+    // Only SQL Server accepts them: PostgreSQL, MySQL, SQLite and Oracle don't.
+    for dialect in ["postgresql", "mysql", "sqlite", "oracle"] {
+        let (other, _) = extract(
+            &[(
+                "schema.sql",
+                "CREATE TABLE t (id INT,);\nCREATE TABLE u (id INT NOT NULL PRIMARY KEY (id));\n",
+            )],
+            json!({"dialect": dialect}),
+        );
+        assert_eq!(other["metadata"]["skippedCount"], 2, "{dialect}: {}", other["metadata"]["skipped"]);
+    }
+}
+
+#[test]
 fn splits_batches_at_their_separators() {
     // A MySQL procedure's body is one statement, whatever it holds.
     let (mysql, _) = extract(

@@ -1,12 +1,5 @@
 import {use, useMemo, useState} from 'react'
-import {
-  architectureIcon,
-  boundaryNouns,
-  countText,
-  entityKindLine,
-  kindCountText,
-  type SummaryNouns,
-} from '@githubnext/projections-renderer-kit'
+import {architectureIcon, countText, entityKindLine, kindCountText} from '@githubnext/projections-renderer-kit'
 import {
   DefinedFieldPhrases,
   useKindLabel,
@@ -32,16 +25,6 @@ import {architectureStatus, comparisonOf} from './reasons.js'
 import {routeMethod} from './route-method.js'
 
 const isSource = (entity: Entity, subtitle: string) => sourceLine(entity) === subtitle
-
-/**
- * Containment is drawn as boundaries, so it is no figure of the summary bar, which counts the components by kind; nor
- * are the containers that are only boundaries round them (see `boundaryNouns`, `boundaryKindsOf`). This refines the
- * graph renderers' `declaredNouns`, which word every kind.
- */
-export const architectureNouns = (model: RendererProps['model']): SummaryNouns => ({
-  contains: false,
-  ...boundaryNouns(model, boundaryKindsOf(model)),
-})
 
 /**
  * The subject of each resource kind of an Aspire app model (`aspire-app-model`, whose kinds name what each `Add*` call

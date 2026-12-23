@@ -66,8 +66,8 @@ pub fn holds_anchor(scope: &[String], path: &str) -> bool {
 }
 
 /// Whether the glob `entry` holds everything inside the directory `path`: it ends in one of [`COVERING_ENDINGS`] and
-/// the rest of it names `path`, as the path it is or as a glob (`notes/**` and `notes/*` cover `notes`, `src/**/*.rs`
-/// doesn't cover `src`, and neither covers `notesx`).
+/// the rest of it, as a glob (a path without a wildcard matches only itself), matches `path` (`notes/**` and `notes/*`
+/// cover `notes`, `src/**/*.rs` doesn't cover `src`, and neither covers `notesx`).
 #[cfg(test)]
 fn covers(entry: &str, path: &str) -> bool {
     is_glob(entry)
@@ -75,7 +75,7 @@ fn covers(entry: &str, path: &str) -> bool {
         && COVERING_ENDINGS
             .iter()
             .filter_map(|ending| entry.strip_suffix(ending))
-            .any(|rest| path == rest || (is_glob(rest) && matcher(rest).is_some_and(|rest| rest.is_match(path))))
+            .any(|rest| matcher(rest).is_some_and(|rest| rest.is_match(path)))
 }
 
 /// Whether `path` is `entry` or inside it, both taken as the paths they name.

@@ -36,14 +36,11 @@ function inside(entry: string, path: string): boolean {
 
 /**
  * Whether the glob `entry` holds everything inside the directory `path`: it ends in one of `COVERING_ENDINGS` and the
- * rest of it names `path`, as the path it is or as a glob (`notes/**` covers `notes`, but not `notesx`).
+ * rest of it, as a glob (a path without a wildcard matches only itself), matches `path` (`notes/**` covers `notes`, but
+ * not `notesx`).
  */
 function covers(entry: string, path: string): boolean {
-  return COVERING_ENDINGS.some(ending => {
-    if (!entry.endsWith(ending)) return false
-    const rest = entry.slice(0, -ending.length)
-    return path === rest || (GLOB_CHARACTERS.test(rest) && matcher(rest)?.(path) === true)
-  })
+  return COVERING_ENDINGS.some(ending => entry.endsWith(ending) && matcher(entry.slice(0, -ending.length))?.(path) === true)
 }
 
 /**

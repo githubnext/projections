@@ -297,19 +297,15 @@ def _inside(entry, path):
     return entry == "" or path == entry or path.startswith(entry + "/")
 
 
-def _covers(entry, path, encoded):
-    """Whether the glob `entry` holds everything inside the directory `path` (`encoded`, its bytes): it ends in one of
-    `_COVERING_ENDINGS` and the rest of it names `path`, as the path it is or as a glob (`notes/**` covers `notes`, but
-    not `notesx`)."""
+def _covers(entry, encoded):
+    """Whether the glob `entry` holds everything inside the directory whose path's bytes are `encoded`: it ends in one
+    of `_COVERING_ENDINGS` and the rest of it, as a glob (a path without a wildcard matches only itself), matches the
+    path (`notes/**` covers `notes`, but not `notesx`)."""
     for ending in _COVERING_ENDINGS:
-        if not entry.endswith(ending):
-            continue
-        rest = entry[: -len(ending)]
-        if path == rest:
-            return True
-        matches = _matcher(rest) if _GLOB_CHARACTERS.intersection(rest) else None
-        if matches is not None and matches(encoded):
-            return True
+        if entry.endswith(ending):
+            matches = _matcher(entry[: -len(ending)])
+            if matches is not None and matches(encoded):
+                return True
     return False
 
 
@@ -324,6 +320,6 @@ def _within_declared(scope, path):
         if matches is None:
             continue
         encoded = path.encode("utf-8", "surrogateescape")
-        if matches(encoded) or _covers(entry, path, encoded) or any(matches(encoded[:at]) for at, byte in enumerate(encoded) if byte == _SEPARATOR):
+        if matches(encoded) or _covers(entry, encoded) or any(matches(encoded[:at]) for at, byte in enumerate(encoded) if byte == _SEPARATOR):
             return True
     return False

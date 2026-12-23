@@ -103,17 +103,11 @@ func scopeGlob(glob string) func(string) bool {
 }
 
 // covers is whether the glob entry holds everything inside the directory path: it ends in one of coveringEndings and
-// the rest of it names path, as the path it is or as a glob (notes/** covers notes, but not notesx).
+// the rest of it, as a glob (a path without a wildcard matches only itself), matches path (notes/** covers notes, but
+// not notesx).
 func covers(entry, path string) bool {
 	for _, ending := range coveringEndings {
-		rest, found := strings.CutSuffix(entry, ending)
-		if !found {
-			continue
-		}
-		if path == rest {
-			return true
-		}
-		if strings.ContainsAny(rest, globCharacters) {
+		if rest, found := strings.CutSuffix(entry, ending); found {
 			if matches := scopeGlob(rest); matches != nil && matches(path) {
 				return true
 			}

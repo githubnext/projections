@@ -388,14 +388,13 @@ revision's files there aren't listed. An anchor a scope glob holds
 (`repository.declaredScope`) is absent at a revision without it, and so is a
 directory whose every file a glob holds: one ending in `/**`, `/*` or `/**/*`
 holds the directory the rest of it names, so `app/serializers/rest/**` holds
-`app/serializers/rest` but not `app/serializers/restful`. An anchor
-exists when the revision's listing (`repository.files`, with
-`repository.buildOutputs`) holds it, never because a prepare step left it on
-disk. A glob with a wildcard is matched within the scope's listing. Check
-auxiliary inputs, whose absence leaves the subject in place, with Rust's
-`input_exists` instead; they never affect `presence`. An extractor that checks
-no anchor reports no `presence` unless it sets it itself, and hosts read an
-unreported presence as unknown.
+`app/serializers/rest` but not `app/serializers/restful`. An anchor exists when
+the revision's listing (`repository.files`, with `repository.buildOutputs`)
+holds it, never because a prepare step left it on disk. A glob with a wildcard
+is matched within the scope's listing. Check auxiliary inputs, whose absence
+leaves the subject in place, with Rust's `input_exists` instead; they never
+affect `presence`. An extractor that checks no anchor reports no `presence`
+unless it sets it itself, and hosts read an unreported presence as unknown.
 
 ## SDK consistency
 

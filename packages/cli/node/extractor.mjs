@@ -440,14 +440,11 @@ function inside(entry, path) {
 }
 /**
  * Whether the glob `entry` holds everything inside the directory `path`: it ends in one of `COVERING_ENDINGS` and the
- * rest of it names `path`, as the path it is or as a glob (`notes/**` covers `notes`, but not `notesx`).
+ * rest of it, as a glob (a path without a wildcard matches only itself), matches `path` (`notes/**` covers `notes`, but
+ * not `notesx`).
  */
 function covers(entry, path) {
-  return COVERING_ENDINGS.some(ending => {
-    if (!entry.endsWith(ending)) return false
-    const rest = entry.slice(0, -ending.length)
-    return path === rest || (GLOB_CHARACTERS.test(rest) && matcher(rest)?.(path) === true)
-  })
+  return COVERING_ENDINGS.some(ending => entry.endsWith(ending) && matcher(entry.slice(0, -ending.length))?.(path) === true)
 }
 /**
  * Whether `path` (repository-relative) is within `scope` as the runner reads a declared one: it is, or is inside, one

@@ -82,27 +82,12 @@ internal static class ScopeGlob
 
     /// <summary>
     /// Whether the glob <paramref name="entry"/> holds everything inside the directory <paramref name="path"/>: it
-    /// ends in one of <see cref="CoveringEndings"/> and the rest of it names the path, as the path it is or as a glob
-    /// (<c>notes/**</c> covers <c>notes</c>, but not <c>notesx</c>).
+    /// ends in one of <see cref="CoveringEndings"/> and the rest of it, as a glob (a path without a wildcard matches
+    /// only itself), matches the path (<c>notes/**</c> covers <c>notes</c>, but not <c>notesx</c>).
     /// </summary>
-    private static bool Covers(string entry, string path)
-    {
-        foreach (var ending in CoveringEndings)
-        {
-            if (!entry.EndsWith(ending, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            var rest = entry[..^ending.Length];
-            if (path == rest || (rest.IndexOfAny(GlobCharacters) >= 0 && Matcher(rest) is { } matches && matches(path)))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    private static bool Covers(string entry, string path) =>
+        CoveringEndings.Any(ending =>
+            entry.EndsWith(ending, StringComparison.Ordinal) && Matcher(entry[..^ending.Length]) is { } matches && matches(path));
 
     /// <summary><paramref name="glob"/> as a matcher of a path, or null when the runner's matcher doesn't compile it.</summary>
     private static Func<string, bool>? Matcher(string glob)

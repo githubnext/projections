@@ -10,22 +10,23 @@ const GLOB_CHARACTERS: &[char] = &['*', '?', '[', '{'];
 /// that directory: `notes/**`, `packages/*` and `src/**/*` each hold anything inside theirs.
 const COVERING_ENDINGS: &[&str] = &["/**/*", "/**", "/*"];
 
-/// A scope's path as a glob, or `None` when it isn't one or the runner's matcher doesn't compile it.
-fn matcher(entry: &str) -> Option<GlobMatcher> {
-    entry
-        .contains(GLOB_CHARACTERS)
-        .then(|| GlobBuilder::new(entry).literal_separator(true).build().ok())
-        .flatten()
+/// `glob` as a matcher, or `None` when the runner's matcher doesn't compile it.
+fn matcher(glob: &str) -> Option<GlobMatcher> {
+    GlobBuilder::new(glob)
+        .literal_separator(true)
+        .build()
+        .ok()
         .map(|glob| glob.compile_matcher())
 }
 
 /// Whether the glob `entry` holds everything inside the directory `path`: it ends in one of [`COVERING_ENDINGS`] and
-/// the rest of it names `path`, as the path it is or as a glob (`notes/**` covers `notes`, but not `notesx`).
+/// the rest of it, as a glob (a path without a wildcard matches only itself), matches `path` (`notes/**` covers
+/// `notes`, but not `notesx`).
 fn covers(entry: &str, path: &str) -> bool {
     COVERING_ENDINGS
         .iter()
         .filter_map(|ending| entry.strip_suffix(ending))
-        .any(|rest| path == rest || matcher(rest).is_some_and(|rest| rest.is_match(path)))
+        .any(|rest| matcher(rest).is_some_and(|rest| rest.is_match(path)))
 }
 
 /// Whether `path` (repository-relative) is within `scope` as the runner reads a declared one: it is, or is inside, one
@@ -36,11 +37,9 @@ pub(crate) fn within_declared(scope: &[String], path: &str) -> bool {
         if entry.is_empty() || path == entry || path.strip_prefix(entry.as_str()).is_some_and(|rest| rest.starts_with('/')) {
             return true;
         }
-        let Some(matcher) = matcher(entry) else {
+        let Some(matcher) = matcher(entry).filter(|_| entry.contains(GLOB_CHARACTERS)) else {
             return false;
         };
-        matcher.is_match(path)
-            || covers(entry, path)
-            || path.match_indices('/').any(|(at, _)| matcher.is_match(&path[..at]))
+        matcher.is_match(path) || covers(entry, path) || path.match_indices('/').any(|(at, _)| matcher.is_match(&path[..at]))
     })
 }

@@ -378,6 +378,11 @@ const dependents: readonly Dependent[] = [
     values: ["'a'", "'b'"],
   },
   {
+    name: 'a computed method name its own parameter shares',
+    source: v => inOption(`export const key = ${v}; export interface Keyed { [key](key: string): void }`),
+    values: ["'a'", "'b'"],
+  },
+  {
     name: "a kept value's type naming another",
     source: v => inOption(`export const b = ${v}; export const a: typeof b = b; export type A = typeof a;`),
     values: ['1', '2'],

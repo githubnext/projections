@@ -6,10 +6,17 @@ import {nameOf} from './printed-syntax.ts'
 
 type Node = TypeScript.Node
 
-/** Whether a name at `at` is a parameter of a signature around it (`f(x: string): typeof x`), not a namespace's value. */
+/**
+ * Whether a name at `at` is a parameter of a signature around it (`f(x: string): typeof x`), not a namespace's value.
+ * A signature's own computed name (`[key](key: string)`) is outside its parameters' scope.
+ */
 export function boundBySignature(ts: typeof TypeScript, at: Node, name: string): boolean {
+  let child = at
   for (let cursor = at.parent as Node | undefined; cursor && !ts.isModuleDeclaration(cursor) && !ts.isSourceFile(cursor);) {
-    if (ts.isFunctionLike(cursor) && cursor.parameters.some(parameter => binds(ts, parameter.name, name))) return true
+    if (ts.isFunctionLike(cursor) && child !== cursor.name && cursor.parameters.some(parameter => binds(ts, parameter.name, name))) {
+      return true
+    }
+    child = cursor
     cursor = cursor.parent
   }
   return false

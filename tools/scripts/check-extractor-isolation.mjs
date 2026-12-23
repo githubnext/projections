@@ -1,0 +1,99 @@
+// Files-only built-ins and their libraries must not acquire network or process capabilities.
+import {execFileSync} from 'node:child_process'
+import {readFileSync, readdirSync} from 'node:fs'
+import {join, relative} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {codeOnly, withoutTests} from './check-network.mjs'
+
+const root = fileURLToPath(new URL('../../', import.meta.url))
+const forbiddenCrates = new Set([
+  'reqwest',
+  'ureq',
+  'hyper',
+  'isahc',
+  'curl',
+  'attohttpc',
+  'surf',
+  'minreq',
+  'async-process',
+  'subprocess',
+  'duct',
+  'command-group',
+  'process-wrap',
+])
+
+// Exceptions are keyed by "extractor:crate" or "extractor:path" and must explain why they are safe.
+const exceptions = new Map()
+
+export function filesOnly(source) {
+  const code = codeOnly(source)
+  const trust = [...code.matchAll(/^\s*trust:\s*(?:\w+::)*Trust::(None|WhenExecutingTools)\s*,/gmu)]
+  const access = [...code.matchAll(/^\s*access:\s*(?:\w+::)*Access::(Files|Checkout)\s*,/gmu)]
+  if (trust.length !== 1 || access.length !== 1) throw new Error('Cannot determine extractor trust and access from its descriptor')
+  return trust[0][1] === 'None' && access[0][1] === 'Files'
+}
+
+export function forbiddenDependency(name, features) {
+  return forbiddenCrates.has(name) || (name === 'tokio' && features.split(',').some(feature => feature === 'net' || feature === 'process'))
+}
+
+export function forbiddenSource(source) {
+  const code = codeOnly(withoutTests(source))
+  return (
+    /\bstd\s*::\s*net\b/u.test(code) ||
+    /\bstd\s*::\s*process\s*::\s*(?:Command\b|\{[^}]*\bCommand\b)/su.test(code) ||
+    /\buse\s+std\s*::\s*process\s*(?:;|as\b)/u.test(code) ||
+    /\bstd\s*::\s*\{[^}]*(?:\bnet\b|\bprocess\s*(?:[,}]|as\b|::\s*(?:Command\b|\{[^}]*\bCommand\b)))/su.test(code)
+  )
+}
+
+function rustFiles(directory) {
+  return readdirSync(directory, {withFileTypes: true}).flatMap(entry => {
+    const path = join(directory, entry.name)
+    if (entry.isDirectory()) return rustFiles(path)
+    return entry.isFile() && entry.name.endsWith('.rs') && entry.name !== 'tests.rs' ? [path] : []
+  })
+}
+
+export function check() {
+  const catalog = readFileSync(join(root, 'packages/extractors/catalog/src/lib.rs'), 'utf8')
+  const registry = /registry!\s*\(([\s\S]*?)\n\);/u.exec(catalog)
+  if (!registry) throw new Error('Cannot find the built-in extractor registry')
+  const names = [...registry[1].matchAll(/\bprojections_extractor_([a-z0-9_]+)\s*=>/gu)].map(match => match[1].replaceAll('_', '-'))
+  if (names.length === 0) throw new Error('The built-in extractor registry is empty')
+  const problems = []
+  let checked = 0
+  for (const name of names) {
+    const source = readFileSync(join(root, `packages/extractors/${name}/src/lib.rs`), 'utf8')
+    if (!filesOnly(source)) continue
+    checked++
+    const tree = execFileSync(
+      'cargo',
+      ['tree', '--locked', '-p', `projections-extractor-${name}`, '-e', 'normal,build', '--prefix', 'none', '--format', '{p}\t{f}'],
+      {cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
+    )
+    const directories = new Set()
+    for (const line of tree.split('\n')) {
+      const [pkg, features = ''] = line.split('\t')
+      const crate = /^(\S+)\s+v\S+/u.exec(pkg)?.[1]
+      if (!crate) continue
+      if (forbiddenDependency(crate, features) && !exceptions.has(`${name}:${crate}`)) {
+        problems.push(`${name}: forbidden dependency ${crate} (${features})`)
+      }
+      const path = /\(([^)]+)\)/u.exec(pkg)?.[1]
+      if (path && path.startsWith(join(root, 'packages/extractors/')) && !path.endsWith('/sdk')) directories.add(path)
+    }
+    for (const directory of directories) {
+      for (const file of rustFiles(join(directory, 'src'))) {
+        const path = relative(root, file)
+        if (forbiddenSource(readFileSync(file, 'utf8')) && !exceptions.has(`${name}:${path}`)) {
+          problems.push(`${name}: forbidden std::net or std::process in ${path}`)
+        }
+      }
+    }
+  }
+  if (problems.length) throw new Error(`Files-only extractor isolation:\n${problems.join('\n')}`)
+  console.log(`Files-only extractor isolation: checked ${checked} built-ins and their dependencies`)
+}
+
+if (import.meta.main) check()

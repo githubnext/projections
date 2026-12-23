@@ -1,6 +1,68 @@
 use super::*;
 
 #[test]
+fn files_only_extractors_leave_repository_urls_inert() {
+    use projections_extractor_sdk::Access;
+    use projections_extractor_sdk::testing::context;
+    use std::fs;
+    use std::io::ErrorKind;
+    use std::net::TcpListener;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let url = format!("http://{}/a.tgz", listener.local_addr().unwrap());
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path();
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    fs::create_dir_all(root.join("rewrite")).unwrap();
+    for (path, contents) in [
+        ("Dockerfile", format!("FROM scratch\nRUN curl -fsSLo a.tgz {url}\n")),
+        (
+            "package.json",
+            format!(r#"{{"name":"fixture","version":"1.0.0","dependencies":{{"fixture":"{url}"}}}}"#),
+        ),
+        (
+            ".github/workflows/ci.yml",
+            format!(
+                "name: fixture\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    container: {url}\n    steps:\n      - run: echo hello\n"
+            ),
+        ),
+        ("README.md", format!("[fixture]({url})\n")),
+        (
+            "openapi.yaml",
+            format!("openapi: 3.0.0\ninfo:\n  title: fixture\n  version: 1.0.0\nservers:\n  - url: {url}\npaths: {{}}\n"),
+        ),
+        (
+            "rewrite/org.openrewrite.java.table.TypeUses.csv",
+            format!("Source file,Concrete type\nsrc/Example.java,{url}\n"),
+        ),
+    ] {
+        fs::write(root.join(path), contents).unwrap();
+    }
+
+    // Checkout/tool-based extractors are excluded: they can run ecosystem tools and require trust.
+    for extractor in EXTRACTORS {
+        let descriptor = (extractor.descriptor)();
+        if descriptor.access != Access::Files || descriptor.trust != Trust::None {
+            continue;
+        }
+        let inputs = match extractor.id {
+            "github-actions-jobs" => json!({"workflowPath": ".github/workflows/ci.yml"}),
+            "openapi-spec" => json!({"document": "openapi.yaml"}),
+            "openrewrite-data-tables" => json!({"tables": "rewrite"}),
+            _ => descriptor.template_inputs.unwrap_or_else(|| json!({})),
+        };
+        let cx = context(root, json!({"id": "subject", "extractor": extractor.id, "inputs": inputs}));
+        (extractor.collect)(&cx).unwrap_or_else(|error| panic!("{}: {error:#}", extractor.id));
+        match listener.accept() {
+            Err(error) if error.kind() == ErrorKind::WouldBlock => {}
+            Err(error) => panic!("{}: listener failed: {error}", extractor.id),
+            Ok(_) => panic!("{} connected to a repository URL", extractor.id),
+        }
+    }
+}
+
+#[test]
 fn descriptors_match_their_registered_ids_and_ids_are_unique() {
     let mut seen = std::collections::BTreeSet::new();
     for (id, extractor) in IDS.iter().zip(EXTRACTORS) {

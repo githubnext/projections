@@ -1,7 +1,7 @@
 ---
-id: '0052'
+id: '0056'
 title: Derived differences remain visible without counting as changes
-status: proposed
+status: accepted
 date: 2026-12-22
 kind: decision
 supersedes: []
@@ -32,9 +32,9 @@ links:
 
 ## Decision
 
-Propose an extraction-level `derived` class for values fully and
-deterministically computed from other facts: their differences remain visible,
-but do not by themselves make an item modified or count as changes.
+An extraction-level `derived` class marks values fully and deterministically
+computed from other facts: their differences remain visible, but do not by
+themselves make an item modified or count as changes.
 
 ## Why
 
@@ -49,19 +49,24 @@ as an independent change.
 
 - An extraction declares scoped paths, like `volatile`, with neither tolerance
   nor basis. Identity, endpoints, and anything used for matching cannot be
-  derived. The [design](../docs/design/derived-values.md) proposes validation,
-  comparison output, overlap rules, and canonical-byte treatment.
+  derived. Definitions whose matching or identity rules use a derived path are
+  invalid. The [design](../docs/design/derived-values.md) records validation,
+  comparison output, overlap warnings, and canonical-byte treatment.
 - The engine judges and validates the difference; renderers and hosts show it
   quietly and may fold repeated differences. A changed source is judged where it
   appears, without tracing dependencies between items.
 - A derived difference whose source is not extracted still does not count. This
   is an accepted limitation, including for a checksum of an unseen Secret.
-- The first proposed user is `kubernetes-resources` with Helm input:
-  `helm.sh/chart` labels and `checksum/*` pod annotations are derived.
+- The first user is `kubernetes-resources` with Helm input: `helm.sh/chart`
+  labels and pod-template `checksum/*` annotations are derived only on objects
+  from that Helm render, never on plain manifests read alongside them.
   `app.kubernetes.io/version` remains a real change.
-- Other built-ins, including lockfile integrity hashes and signatures that
-  restate a constant, are candidates for later investigation, not declarations
-  made by this proposal.
+- No other built-in declares derived paths. The design surveys possible future
+  candidates without committing to any.
+- Comparisons put derived paths in a separate additive `derived` field, not in
+  volatile `varied` entries. Changes-only views fold derived-only items into a
+  line; text and agent views list them under a separate heading. Exact visuals
+  return to the owner before anything ships.
 
 ## Rejected alternatives
 

@@ -3,7 +3,10 @@
 When the host switches between the Changes scope and All, a renderer moves its
 picture from the old view to the new one rather than jumping. The `scope-switch`
 check fails a renderer that declares the Changes scope (`changesScope`) when an
-item in view jumps to its new place in one frame.
+item in view jumps to its new place in one frame. It reads an item's place from
+its box: the item jumps when its box crosses to its new place in one frame, both
+its sides along the way it moves, so an arrow whose end sweeps past its start
+(which stops its box's near side there in a frame) still moves.
 
 ## The page glides by default
 
@@ -15,7 +18,9 @@ renderer has drawn it, moves each block from where it was to where it is:
   closed fold that presented it (`data-entity-aliases`).
 - A block only the old view drew fades out where it was, or closes into the fold
   that now presents it. The glide draws a copy of it, inert and hidden from
-  assistive technology, after React has removed it.
+  assistive technology, after React has removed it. The copies cannot widen the
+  document: a wide departing table row stays within the page's scrollable width
+  instead of zooming out a phone's viewport.
 
 A list folded with `useFolds` and `Fold`, a `DataTable`, a `Group`, or any other
 HTML a renderer lays out with CSS gets this with no code of its own. The glide

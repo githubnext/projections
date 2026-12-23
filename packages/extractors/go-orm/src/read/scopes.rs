@@ -7,8 +7,11 @@ use super::{Scope, closing};
 use crate::lex::{Kind, Token};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The keywords whose statements are implicit blocks around their bodies, and those whose bodies hold clauses.
-const STATEMENTS: [&str; 4] = ["if", "for", "switch", "select"];
+/// The keywords whose statements are implicit blocks around their bodies, and those whose bodies hold clauses. An `if`
+/// statement's holds its `else` branches too.
+const STATEMENTS: [&str; 3] = ["for", "switch", "select"];
+const IF: &str = "if";
+const ELSE: &str = "else";
 const SWITCHES: [&str; 2] = ["switch", "select"];
 
 /// The keywords that start a clause of a `switch` or `select`.
@@ -25,6 +28,8 @@ pub(super) struct Scopes {
     /// The blocks of `switch` and `select` bodies, and of their clauses.
     switches: BTreeSet<usize>,
     clauses: BTreeSet<usize>,
+    /// The implicit blocks of `if` statements, open until their last branch ends.
+    ifs: BTreeSet<usize>,
     pub(super) current: Scope,
 }
 
@@ -41,6 +46,19 @@ impl Scopes {
                     self.leave();
                 }
                 self.leave();
+                // A branch ends its `if` statement, and an `if` that is an `else` branch the one around it, unless an
+                // `else` follows.
+                let continues = tokens.get(at + 1).is_some_and(|token| token.is_ident(ELSE));
+                while !continues && self.open.last().is_some_and(|block| self.ifs.contains(block)) {
+                    self.leave();
+                }
+            }
+            Kind::Ident(keyword) if keyword == IF => {
+                if statement_body(tokens, at).is_some() {
+                    let block = self.block();
+                    self.ifs.insert(block);
+                    self.enter(block);
+                }
             }
             Kind::Ident(keyword) if keyword == "func" => self.opens(body(tokens, at)),
             Kind::Ident(keyword) if STATEMENTS.contains(&keyword.as_str()) => {
@@ -204,5 +222,28 @@ mod tests {
         assert_eq!(scopes.parents[scope("a").unwrap()], scope("x"));
         assert_eq!(scopes.parents[scope("b").unwrap()], scope("x"));
         assert_ne!(scope("a"), scope("b"));
+    }
+
+    #[test]
+    fn an_if_s_initializer_is_its_branches() {
+        let source = tokens(
+            "func f() {\n\tif d := 1; d > 0 {\n\t\tp := 1\n\t} else if e := 2; e > 0 {\n\t\tq := 1\n\t} else {\n\t\tr := 1\n\t}\n\tc := 3\n}\n",
+        );
+        let mut scopes = Scopes::default();
+        let mut found = Vec::new();
+        for at in 0..source.len() {
+            scopes.visit(&source, at);
+            if ["d", "e", "p", "q", "r", "c"].iter().any(|name| source[at].is_ident(name)) {
+                found.push((source[at].ident().unwrap().to_owned(), scopes.current));
+            }
+        }
+        let scope = |name: &str| found.iter().find(|(found, _)| found == name).unwrap().1;
+        let parent = |name: &str| scopes.parents[scope(name).unwrap()];
+        assert_eq!(scope("c"), Some(0));
+        assert_eq!(parent("d"), Some(0));
+        assert_eq!(parent("p"), scope("d"));
+        assert_eq!(parent("e"), scope("d"));
+        assert_eq!(parent("q"), scope("e"));
+        assert_eq!(parent("r"), scope("e"));
     }
 }

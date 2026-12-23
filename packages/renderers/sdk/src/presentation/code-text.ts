@@ -148,7 +148,7 @@ function listsNames(text: string): boolean {
  * start, so no camelCase, acronyms, numbers or symbols) with a word such as "the" or "of" among them, starting with a
  * capital or ending in a full stop; or at least six plain words. No code is among them, and no bracket, brace or `=`,
  * so a command (`bundle exec rails server`), a type (`timestamp with time zone`), a query (`SELECT id FROM users`) or
- * an expression (`name in (api, web)`) is not prose; nor is a list of names (`listsNames`: `region, group, status`).
+ * an expression (`name in (api, web)`) is not prose; nor is a list of names between commas (`region, group, status`).
  */
 export function readsAsProse(text: string): boolean {
   if (/[()[\]{}<>=]/u.test(text)) return false

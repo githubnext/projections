@@ -635,6 +635,35 @@ fn reads_the_table_lists_sql_server_accepts_without_a_comma_or_with_one_too_many
 }
 
 #[test]
+fn a_byte_order_mark_that_starts_a_line_is_passed_over() {
+    // Files concatenated into one leave each one's byte order mark before its first statement.
+    for (dialect, sql) in [
+        (
+            "sqlserver",
+            "CREATE TABLE [dbo].[A] ([Id] INT NOT NULL)\nGO\n\u{feff}CREATE TABLE [dbo].[B] ([Id] INT NOT NULL, [Note] NVARCHAR(20) DEFAULT N'x')\nGO\n",
+        ),
+        (
+            "mysql",
+            "CREATE TABLE A (Id INT NOT NULL);\n\u{feff}CREATE TABLE B (Id INT NOT NULL, Note VARCHAR(20) DEFAULT 'x');\n",
+        ),
+    ] {
+        let (extraction, _) = extract(&[("schema.sql", sql)], json!({"dialect": dialect}));
+        assert_eq!(
+            extraction["metadata"]["skippedCount"], 0,
+            "{dialect}: {}",
+            extraction["metadata"]["skipped"]
+        );
+        assert_eq!(columns(&extraction, "B"), ["Id", "Note"], "{dialect}");
+        let note = &entities(&extraction)["column:table%3AB/Note"];
+        assert_eq!(
+            note["evidence"][0]["location"]["line"],
+            3 - u64::from(dialect == "mysql"),
+            "{dialect}"
+        );
+    }
+}
+
+#[test]
 fn splits_batches_at_their_separators() {
     // A MySQL procedure's body is one statement, whatever it holds.
     let (mysql, _) = extract(

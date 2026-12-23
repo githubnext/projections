@@ -2,7 +2,7 @@
 //! parser doesn't know is a statement without a tree rather than the end of the file.
 
 use crate::batches::{Separators, block, fold, leading_words, masked, separators, tsql_start};
-use crate::constants::MAX_PREVIEW_CHARS;
+use crate::constants::{BYTE_ORDER_MARK, MAX_PREVIEW_CHARS};
 use crate::dialect::Dialect;
 use crate::normalize::normalize;
 use crate::text::{Source, Tokens};
@@ -110,6 +110,20 @@ pub fn kind(words: &[String]) -> String {
     }
 }
 
+/// `text` with a byte order mark that starts a line read as a space, as files concatenated into one leave one before a
+/// statement: one character for one, so every token keeps its line and column in the source.
+fn unmarked(text: String) -> String {
+    if !text.contains(BYTE_ORDER_MARK) {
+        return text;
+    }
+    text.split_inclusive('\n')
+        .map(|line| match line.strip_prefix(BYTE_ORDER_MARK) {
+            Some(rest) => format!(" {rest}"),
+            None => line.to_owned(),
+        })
+        .collect()
+}
+
 fn comment(token: &TokenWithSpan) -> Option<Comment> {
     let text = match &token.token {
         Token::Whitespace(Whitespace::SingleLineComment { comment, .. }) => comment.trim(),
@@ -162,7 +176,7 @@ impl<'a> Script<'a> {
             true => separators(source, dialect),
             false => Separators::default(),
         };
-        let text = masked(source, &separators.ranges);
+        let text = unmarked(masked(source, &separators.ranges));
         let tokens = Tokenizer::new(&*parser, &text)
             .tokenize_with_location()
             .map_err(|error| SyntaxError {

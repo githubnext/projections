@@ -67,6 +67,8 @@ test('repository URLs stay inert in the graph and architecture renderers', async
     await open(page, `schema=${schema}&single&after=v2&inertUrls=${encodeURIComponent(JSON.stringify(urls))}`)
     await expect(view(page)).toHaveAttribute('data-renderer-status', 'ready')
     for (const url of urls) await expect(frame(page).locator('body')).toContainText(url)
+    await frame(page).locator('[data-entity-id="checkout"][role="button"]').first().click()
+    await expect(page.locator('[data-detail-card] [data-property-path="/url"]')).toContainText(urls[0]!)
     for (const document of page.frames()) {
       const references = await document.locator('*').evaluateAll(elements =>
         elements.flatMap(element => {

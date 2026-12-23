@@ -415,6 +415,7 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("effect-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),
+    ("python-public-api", Packages::Of(&[])),
     ("rust-public-api", Packages::Of(&[Ecosystem::Rust])),
     // An indexer for any language, which may read that language's installed packages.
     ("scip-file-references", Packages::Any),

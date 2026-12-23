@@ -46,9 +46,32 @@ export function forbiddenDependency(name, features) {
   )
 }
 
+function importsSdkRoot(code) {
+  for (const match of code.matchAll(/\bprojections_extractor_sdk\s*::\s*\{/gu)) {
+    let depth = 0
+    let rootImports = ''
+    for (const character of code.slice(match.index + match[0].length)) {
+      if (character === '{') depth++
+      else if (character === '}') {
+        if (depth === 0) break
+        depth--
+      } else if (depth === 0) rootImports += character
+    }
+    if (/\bself\b|\*/u.test(rootImports)) return true
+  }
+  return false
+}
+
 export function forbiddenSource(source) {
   const code = codeOnly(withoutTests(source))
   return (
+    /(?:\.|::)\s*tool\s*\(/u.test(code) ||
+    /\b(?:execute|execute_reporting|spawn|spawn_bounded|ToolCommand)\b/u.test(code) ||
+    /\buse\s[^;]*\bprojections_extractor_sdk\s*::\s*(?:run\b|\{[^;]*\brun\b)/su.test(code) ||
+    /\bprojections_extractor_sdk\s*(?:as\b|::\s*\*)/u.test(code) ||
+    importsSdkRoot(code) ||
+    /\bextern\s+crate\s+projections_extractor_sdk\b/u.test(code) ||
+    /\bprojections_extractor_sdk\s*::\s*run\b/u.test(code) ||
     /\bstd\s*::\s*net\b/u.test(code) ||
     /\bstd\s*::\s*process\s*::\s*Command\b/u.test(code) ||
     /\bstd\s*::\s*process\s*::\s*(?:\*|\{[^;]*\b(?:Command|self)\b|\{[^;]*\*)/su.test(code) ||
@@ -125,7 +148,7 @@ export function check() {
       for (const file of files) {
         const path = relative(root, file)
         if (forbiddenSource(readFileSync(file, 'utf8')) && !exceptions.has(`${name}:${path}`)) {
-          problems.push(`${name}: forbidden std::net or std::process in ${path}`)
+          problems.push(`${name}: forbidden network or process API in ${path}`)
         }
       }
     }

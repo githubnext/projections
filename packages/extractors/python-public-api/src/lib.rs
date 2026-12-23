@@ -20,7 +20,7 @@ pub fn descriptor() -> Descriptor {
         schema: SCHEMA,
         renderer: "api",
         trust: Trust::None,
-        access: projections_extractor_sdk::Access::Files,
+        access: projections_extractor_sdk::Access::Checkout,
         // A function of the files: `ast.unparse` writes the same text on every Python from 3.9, and a Python too old
         // for the source's syntax fails rather than reading it differently.
         determinism: projections_extractor_sdk::Determinism::Pure,

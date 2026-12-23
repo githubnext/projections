@@ -28,10 +28,11 @@ property losing its setter or a name dropping out of `__all__` all stand out at
 a glance.
 
 It needs Python 3.9 or newer to parse with, and nothing else: no virtual
-environment, no installed dependencies and no `--trust`. Applications, such as a
-Django site or a service, usually publish no package to import, so
-`projections explore` doesn't propose it for them. For TypeScript use
-[`typescript-public-api`](typescript-public-api.md), for Go use
+environment, no installed dependencies and no `--trust`. Because it runs this
+host interpreter, it uses checkout access rather than reading directly from Git
+objects. Applications, such as a Django site or a service, usually publish no
+package to import, so `projections explore` doesn't propose it for them. For
+TypeScript use [`typescript-public-api`](typescript-public-api.md), for Go use
 [`go-public-api`](go-public-api.md), and for Rust use
 [`rust-public-api`](rust-public-api.md).
 

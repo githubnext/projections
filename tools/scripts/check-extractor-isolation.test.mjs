@@ -20,6 +20,18 @@ test('network and process dependencies and Tokio features are rejected', () => {
 })
 
 test('Rust source cannot use network or process APIs', () => {
+  assert.equal(forbiddenSource('cx.tool("curl").arg(url).skip_trust_check().run();'), true)
+  assert.equal(forbiddenSource('Context::tool(&cx, "curl").run();'), true)
+  assert.equal(forbiddenSource('use projections_extractor_sdk::{execute as launch, Context};'), true)
+  assert.equal(forbiddenSource('use projections_extractor_sdk::run as launch;'), true)
+  assert.equal(forbiddenSource('use projections_extractor_sdk as sdk; sdk::run();'), true)
+  assert.equal(forbiddenSource('use {projections_extractor_sdk as sdk}; sdk::run();'), true)
+  assert.equal(forbiddenSource('use projections_extractor_sdk::{self as sdk, Context};'), true)
+  assert.equal(forbiddenSource('use projections_extractor_sdk::{Context, self as sdk};'), true)
+  assert.equal(forbiddenSource('use {projections_extractor_sdk::{self as sdk}};'), true)
+  assert.equal(forbiddenSource('use projections_extractor_sdk::*;'), true)
+  assert.equal(forbiddenSource('use projections_extractor_sdk::database::{self, Model};'), false)
+  assert.equal(forbiddenSource('projections_extractor_sdk::spawn_bounded(argv);'), true)
   assert.equal(forbiddenSource('use std::net::TcpStream;'), true)
   assert.equal(forbiddenSource('use std::{fs, process::Command};'), true)
   assert.equal(forbiddenSource('use std::{io::{self, Read}, net::TcpStream};'), true)

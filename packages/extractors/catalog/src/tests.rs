@@ -1,5 +1,78 @@
 use super::*;
 
+// Copy the existing synthetic extractor fixtures, not a real repository.
+fn copy_canary_fixture(from: &std::path::Path, to: &std::path::Path) {
+    use std::fs;
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let kind = entry.file_type().unwrap();
+        let name = entry.file_name();
+        let name = name.to_str().unwrap();
+        let target = to.join(name.strip_suffix(".fixture").unwrap_or(name));
+        if kind.is_dir() {
+            copy_canary_fixture(&entry.path(), &target);
+        } else if kind.is_file() {
+            fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+fn canary_fixture(id: &str, root: &std::path::Path, url: &str) -> Option<&'static str> {
+    use std::fs;
+    // The subject is a file read by the extractor. A comment or a JSON field puts
+    // the listener URL in that file without changing the existing fixture's model.
+    let fixture = match id {
+        "php-public-api" => Some(("ledgerkit/v2", "src/Entry.php", "//")),
+        "xcode-modules" => Some(("harbor-app", "Harbor.xcodeproj/project.pbxproj", "//")),
+        "python-dependencies" => Some(("requirements", "requirements.txt", "#")),
+        "bundler-dependencies" => Some(("rails-app/v1", "Gemfile.lock", "#")),
+        "mix-dependencies" => Some(("phoenix-app/v1", "mix.exs", "#")),
+        "composer-dependencies" => Some(("storefront/v1", "composer.json", "json")),
+        "terraform-modules" => Some(("moves", "main.tf", "#")),
+        "aspire-app-model" => Some(("shop/before", "src/Shop.AppHost/AppHost.cs", "//")),
+        "github-agentic-workflows" => Some(("public", ".github/workflows/firewall.md", "markdown")),
+        "django-migrations" => Some(("bookshop", "bookshop/catalog/migrations/0001_initial.py", "#")),
+        "prisma-schema" => Some((".", "schema.prisma", "//")),
+        "drizzle-schema" => Some(("library/sqlite/0.x", "drizzle/meta/0001_snapshot.json", "json")),
+        "jpa-schema" => Some(("clinic", "src/main/kotlin/com/example/clinic/scheduling/Appointment.kt", "//")),
+        "rails-schema" => Some(("storefront", "db/schema.rb", "#")),
+        "rails-routes" => Some(("storefront", "config/routes.rb", "#")),
+        "ecto-schema" => Some(("storefront/v1", "priv/repo/migrations/20250101090000_create_catalog.exs", "#")),
+        "phoenix-routes" => Some(("storefront/v1", "lib/storefront_web/router.ex", "#")),
+        "laravel-schema" => Some(("helpdesk/v2", "database/migrations/0001_01_01_000000_create_users_table.php", "//")),
+        "laravel-routes" => Some(("helpdesk/v2", "routes/web.php", "//")),
+        "nestjs-routes" => Some(("orders/v1", "src/health/health.controller.ts", "//")),
+        "go-orm-schema" => Some(("shop", "models/models.go", "//")),
+        "sql-schema" => Some(("billing/v2", "db/migrations/000002_create_invoices.up.sql", "--")),
+        "graphql-schema" => Some(("storefront/before", "schema/schema.graphql", "#")),
+        _ => None,
+    };
+    if let Some((fixture, subject, style)) = fixture {
+        let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join(id)
+            .join("tests/fixtures")
+            .join(fixture);
+        copy_canary_fixture(&source, root);
+        let path = root.join(subject);
+        let contents = fs::read_to_string(&path).unwrap();
+        let contents = match style {
+            "json" => {
+                let mut value: Value = serde_json::from_str(&contents).unwrap();
+                value["x-canary-url"] = json!(url);
+                value.to_string()
+            }
+            "markdown" => format!("{contents}\n[canary]({url})\n"),
+            _ => format!("{contents}\n{style} {url}\n"),
+        };
+        fs::write(path, contents).unwrap();
+        Some(if id == "xcode-modules" { "Harbor.xcodeproj" } else { subject })
+    } else {
+        None
+    }
+}
+
 #[test]
 fn files_only_extractors_leave_repository_urls_inert() {
     use projections_extractor_sdk::Access;
@@ -41,11 +114,15 @@ fn files_only_extractors_leave_repository_urls_inert() {
         }
     });
     let scratch = tempfile::tempdir().unwrap();
-    let root = scratch.path();
+    let root = scratch.path().join("common");
     fs::create_dir_all(root.join(".github/workflows")).unwrap();
     fs::create_dir_all(root.join("rewrite")).unwrap();
     for (path, contents) in [
         ("Dockerfile", format!("FROM scratch\nRUN curl -fsSLo a.tgz {url}\n")),
+        (
+            "go.mod",
+            format!("module example.com/fixture\n\ngo 1.22\n\nrequire example.com/dependency v1.0.0 // {url}\n"),
+        ),
         (
             "package.json",
             format!(r#"{{"name":"fixture","version":"1.0.0","dependencies":{{"fixture":"{url}"}}}}"#),
@@ -59,7 +136,9 @@ fn files_only_extractors_leave_repository_urls_inert() {
         ("README.md", format!("[fixture]({url})\n")),
         (
             "openapi.yaml",
-            format!("openapi: 3.0.0\ninfo:\n  title: fixture\n  version: 1.0.0\nservers:\n  - url: {url}\npaths: {{}}\n"),
+            format!(
+                "openapi: 3.0.0\ninfo:\n  title: fixture\n  version: 1.0.0\nservers:\n  - url: {url}\npaths:\n  /example:\n    get:\n      responses:\n        '200':\n          description: OK\n          content:\n            application/json:\n              schema:\n                $ref: '{url}#/components/schemas/Example'\n        '404':\n          $ref: '{url}#/components/responses/NotFound'\n"
+            ),
         ),
         (
             "rewrite/org.openrewrite.java.table.TypeUses.csv",
@@ -76,6 +155,7 @@ fn files_only_extractors_leave_repository_urls_inert() {
         "go-public-api",
         "go-request-flows",
         "swift-public-api",
+        "python-public-api",
         "cargo-dependencies",
         "swift-package-dependencies",
         "nuget-dependencies",
@@ -109,14 +189,65 @@ fn files_only_extractors_leave_repository_urls_inert() {
         if descriptor.access != Access::Files || descriptor.trust != Trust::None {
             continue;
         }
+        let subject_root = scratch.path().join(extractor.id);
+        let subject = if let Some(subject) = canary_fixture(extractor.id, &subject_root, &url) {
+            subject
+        } else {
+            copy_canary_fixture(&root, &subject_root);
+            match extractor.id {
+                "workspace-dependencies" => "package.json",
+                "repository-map" => "README.md",
+                "go-dependencies" => "go.mod",
+                "github-actions-jobs" => ".github/workflows/ci.yml",
+                "openrewrite-data-tables" => "rewrite/org.openrewrite.java.table.TypeUses.csv",
+                "code-statistics" => "Dockerfile",
+                "openapi-spec" => "openapi.yaml",
+                "renderer-scenarios" => {
+                    fs::write(
+                        subject_root.join("scenarios.json"),
+                        json!({
+                            "format": "projections.scenarios", "version": 0, "title": url, "renderer": "graph",
+                            "scenarios": [{"id": "snapshot", "title": "Snapshot", "extraction": {
+                                "protocolVersion": 0, "schema": "graph/v0",
+                                "entities": [{"id": "url", "kind": "service", "label": url}], "relationships": []
+                            }}]
+                        })
+                        .to_string(),
+                    )
+                    .unwrap();
+                    "scenarios.json"
+                }
+                _ => panic!("{} needs a representative canary fixture", extractor.id),
+            }
+        };
         let inputs = match extractor.id {
             "github-actions-jobs" => json!({"workflowPath": ".github/workflows/ci.yml"}),
             "openapi-spec" => json!({"document": "openapi.yaml"}),
             "openrewrite-data-tables" => json!({"tables": "rewrite"}),
+            "prisma-schema" => json!({"schema": "schema.prisma"}),
             _ => descriptor.template_inputs.unwrap_or_else(|| json!({})),
         };
-        let cx = context(root, json!({"id": "subject", "extractor": extractor.id, "inputs": inputs}));
-        (extractor.collect)(&cx).unwrap_or_else(|error| panic!("{}: {error:#}", extractor.id));
+        let attempts = Arc::new(AtomicUsize::new(0));
+        let recorded_attempts = Arc::clone(&attempts);
+        let cx = context(&subject_root, json!({"id": "subject", "extractor": extractor.id, "inputs": inputs})).with_tools(move |_| {
+            recorded_attempts.fetch_add(1, Ordering::SeqCst);
+            Err(anyhow::anyhow!("files-only extractor attempted to run a tool"))
+        });
+        let extraction = (extractor.collect)(&cx).unwrap_or_else(|error| panic!("{}: {error:#}", extractor.id));
+        assert_eq!(attempts.load(Ordering::SeqCst), 0, "{} attempted to run a tool", extractor.id);
+        assert!(
+            !extraction["entities"].as_array().unwrap().is_empty(),
+            "{} subject was not read",
+            extractor.id
+        );
+        assert!(
+            extraction.to_string().contains(subject),
+            "{} output does not identify its URL-bearing subject {subject}",
+            extractor.id
+        );
+        if extractor.id == "openapi-spec" {
+            assert_eq!(extraction["entities"][0]["data"]["signature"], "() → 200: Example, 404: NotFound");
+        }
         assert_eq!(
             connections.load(Ordering::SeqCst),
             0,
@@ -127,6 +258,25 @@ fn files_only_extractors_leave_repository_urls_inert() {
     stop.store(true, Ordering::SeqCst);
     worker.join().unwrap();
     assert_eq!(connections.load(Ordering::SeqCst), 0, "an extractor connected to a repository URL");
+}
+
+#[test]
+fn files_only_canary_records_even_ignored_tool_errors() {
+    use projections_extractor_sdk::testing::context;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    let scratch = tempfile::tempdir().unwrap();
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let recorded_attempts = Arc::clone(&attempts);
+    let cx = context(scratch.path(), json!({"id": "subject", "extractor": "test"})).with_tools(move |_| {
+        recorded_attempts.fetch_add(1, Ordering::SeqCst);
+        Err(anyhow::anyhow!("tool attempted"))
+    });
+    assert!(cx.tool("curl").arg("https://example.invalid").skip_trust_check().run().is_err());
+    assert_eq!(attempts.load(Ordering::SeqCst), 1);
 }
 
 #[test]
@@ -158,6 +308,10 @@ fn every_built_in_that_may_run_a_tool_says_whose_packages_it_reads() {
         assert!(IDS.contains(id), "{id} is no built-in extractor");
     }
     assert_eq!(packages("dotnet-public-api"), Packages::Of(&[Ecosystem::DotNet]));
+    assert_eq!(packages("python-public-api"), Packages::Of(&[]));
+    let python = find("python-public-api").unwrap();
+    assert_eq!((python.descriptor)().access, projections_extractor_sdk::Access::Checkout);
+    assert_eq!((python.descriptor)().trust, Trust::None);
     assert_eq!(packages("github-actions-jobs"), Packages::Of(&[]));
     assert_eq!(packages("no-such-extractor"), Packages::Any);
 }

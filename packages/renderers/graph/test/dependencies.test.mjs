@@ -930,13 +930,35 @@ test('played backward, a package changes in the first step that undoes one of it
 })
 
 test('a declaration whose range varies only within tolerance leaves its package as it is', () => {
-  // The comparison counts `^1.2` and `^1.2.0` as the same range, so the declaration is unchanged and in no step.
+  // The comparison counts `^1.2` and `^1.2.0` as the same range: once on a declaration it leaves unchanged and in no
+  // step, once on one it changed otherwise (made optional), which it marks varied within tolerance.
   const before = declaration('app', 'ms', '^1.2'),
     after = declaration('app', 'ms', '^1.2.0')
-  const relationships = [{id: before.id, before, after, status: 'unchanged', correspondence: 'exact'}]
-  const model = rangeModel(['app', 'ms'], relationships, [])
+  const optional = {...declaration('app', 'debug', '^4.1.0'), data: {version: '^4.1.0', optional: true}}
+  const relationships = [
+    {id: before.id, before, after, status: 'unchanged', correspondence: 'exact'},
+    {
+      id: optional.id,
+      before: declaration('app', 'debug', '^4.1'),
+      after: optional,
+      status: 'modified',
+      correspondence: 'exact',
+      varied: [{path: '/data/version', within: true}],
+    },
+  ]
+  const model = rangeModel(['app', 'ms', 'debug'], relationships, [[optional.id]])
   const view = dependencyView(model, model.steps, new Set())
-  assert.equal(viewRow(view, 'package:ms').status, 'unchanged')
+  const shown = name => {
+    const row = viewRow(view, name)
+    return [row.status, shownVersionOf(row.before), shownVersionOf(row.after)]
+  }
+  // Each card shows the range as the comparison reads it, the same on both sides.
+  assert.deepEqual(shown('package:ms'), ['unchanged', '^1.2.0', '^1.2.0'])
+  assert.deepEqual(shown('package:debug'), ['unchanged', '^4.1.0', '^4.1.0'])
+  assert.deepEqual(
+    view.schedule.map(step => step.entities),
+    [[]],
+  )
   assert.deepEqual(dependencyFacts(model), [])
 })
 

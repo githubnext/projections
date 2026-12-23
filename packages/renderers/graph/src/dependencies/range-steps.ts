@@ -18,8 +18,8 @@ export type RangeCounts = Map<string, Map<string, number>>
 export interface RangeChanges {
   /** The packages modified because the ranges they are declared with change. */
   changed: ReadonlySet<string>
-  /** The ranges each package is declared with in each revision, as status and steps compare them. */
-  compared: Record<Side, RangeCounts>
+  /** The ranges each package is declared with in each revision, as its card shows them. */
+  counts: Record<Side, RangeCounts>
   /** Each changed declaration whose package or range changes, by its relationship's ID. */
   declarationChanges: ReadonlyMap<string, DeclarationChange>
 }
@@ -39,7 +39,7 @@ interface Travel {
  */
 export function withRangeSteps<S extends ModelStep>(
   steps: readonly S[],
-  {changed, compared, declarationChanges}: RangeChanges,
+  {changed, counts, declarationChanges}: RangeChanges,
   from: Side,
   order: readonly number[],
 ): S[] {
@@ -47,8 +47,8 @@ export function withRangeSteps<S extends ModelStep>(
   const travels = new Map<string, Travel>()
   for (const id of changed) {
     if (steps.some(step => step.entities.includes(id))) continue
-    const start = compared[from].get(id) ?? new Map<string, number>(),
-      end = compared[to].get(id) ?? new Map<string, number>()
+    const start = counts[from].get(id) ?? new Map<string, number>(),
+      end = counts[to].get(id) ?? new Map<string, number>()
     travels.set(id, {
       gains: new Set([...end.keys()].filter(range => !start.has(range))),
       losses: new Set([...start.keys()].filter(range => !end.has(range))),

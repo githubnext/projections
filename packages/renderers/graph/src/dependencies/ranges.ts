@@ -5,6 +5,9 @@ import {isRootEntity, membershipKinds, sideOf} from './kinds.js'
 import {declaredRangeKey, versionOf} from './versions.js'
 import {count, sameDeclaration, withRangeSteps, type DeclarationChange, type RangeCounts, type Side} from './range-steps.js'
 
+/** Where a declaration names its range (`rangeOf`), as a comparison's `varied` points at it. */
+const rangePath = '/data/version'
+
 /** A model whose version-less packages show their declared ranges, and how steps take the packages that changed. */
 export interface DeclaredRanges {
   model: ComparisonModel
@@ -30,30 +33,29 @@ export interface DeclaredRanges {
  *
  * A modified package changes in the first step that brings in a range it gains or takes away the last declaration of
  * a range it loses: when two dependents drop the same range in separate steps, it changes with the second, and a
- * declaration that only moves with a range it keeps never places it. Played backward, the same holds from After. An
- * unchanged declaration whose range varies within the comparison's tolerance changes neither its status nor its step.
+ * declaration that only moves with a range it keeps never places it. Played backward, the same holds from After. A
+ * declaration whose range varies only within the comparison's tolerance (unchanged, or changed in another field) names
+ * its After range in both revisions, on the card and for its status and step alike.
  *
  * The ranges come from `source`, the whole comparison, so a scope that leaves some dependents out (the Changes scope)
  * shows the same ranges as the whole graph; they are applied to `model`'s rows.
  */
 export function withDeclaredRanges(model: ComparisonModel, source: ComparisonModel = model): DeclaredRanges {
+  // The ranges each package is declared with, which its card shows and its status and steps compare. A declaration
+  // whose range varies only within the comparison's tolerance (`tolerated`) names its After range in both revisions.
   const counts: Record<Side, RangeCounts> = {before: new Map(), after: new Map()}
   // Each changed declaration whose package or range changes, by its relationship's ID.
   const declarationChanges = new Map<string, DeclarationChange>()
-  // The ranges status and steps compare: an unchanged declaration, whose range can vary within the comparison's
-  // tolerance, names its After range in both revisions, so only a changed declaration changes a package.
-  const compared: Record<Side, RangeCounts> = {before: new Map(), after: new Map()}
   for (const row of source.relationships) {
     if (membershipKinds.has(sideOf(row).kind)) continue
-    const settled = isChanged(row) ? undefined : (rangeOf(row.after) ?? rangeOf(row.before))
+    const settled = tolerated(row) ? (rangeOf(row.after) ?? rangeOf(row.before)) : undefined
     const change: DeclarationChange = {}
     for (const side of ['before', 'after'] as const) {
       const relationship = row[side],
-        range = rangeOf(relationship)
+        range = settled ?? rangeOf(relationship)
       const to = relationship && source.entityRow[side].get(relationship.to)
       if (to === undefined || range === undefined) continue
       count(counts[side], to, range, 1)
-      count(compared[side], to, settled ?? range, 1)
       change[side] = {to, range}
     }
     if (isChanged(row) && !sameDeclaration(change.before, change.after)) declarationChanges.set(row.id, change)
@@ -72,7 +74,7 @@ export function withDeclaredRanges(model: ComparisonModel, source: ComparisonMod
       after = shown('after', row.id)
     if (before === undefined && after === undefined) return row
     // Compared as sets of ranges, not as the text shown: one range `<2, >=1` reads like two, `<2` and `>=1`.
-    const updated = row.status === 'unchanged' && !sameRanges(compared.before.get(row.id), compared.after.get(row.id))
+    const updated = row.status === 'unchanged' && !sameRanges(counts.before.get(row.id), counts.after.get(row.id))
     if (updated) changed.add(row.id)
     return {
       ...row,
@@ -81,7 +83,7 @@ export function withDeclaredRanges(model: ComparisonModel, source: ComparisonMod
       ...(updated ? {status: 'modified' as const} : {}),
     }
   })
-  const ranges = {changed, compared, declarationChanges}
+  const ranges = {changed, counts, declarationChanges}
   const placed = <S extends ModelStep>(steps: readonly S[], from: Side, order: readonly number[]) =>
     withRangeSteps(steps, ranges, from, order)
   const forward = (length: number) => Array.from({length}, (_, index) => index)
@@ -100,6 +102,14 @@ export function withDeclaredRanges(model: ComparisonModel, source: ComparisonMod
       : {...model, entities},
     inSteps,
   }
+}
+
+/**
+ * Whether a declaration's range is the same in both revisions as the comparison reads it: unchanged, or varied only
+ * within its tolerance (`EntityChange.varied`), though the declaration changed otherwise.
+ */
+function tolerated(row: EntityChange<Relationship>): boolean {
+  return !isChanged(row) || (row.varied ?? []).some(varied => varied.path === rangePath && varied.within)
 }
 
 /** Whether a step is one of a schedule played backward (`ScheduledStep.travel`). */

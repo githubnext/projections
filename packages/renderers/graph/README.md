@@ -309,8 +309,9 @@ the structure that explains a change and summarizes the rest:
   A declaration added, removed, moved to another group (an extra becoming a
   dependency group, say) or updated to a range the package is already declared
   with doesn't modify the package, since its card would show the same ranges on
-  both sides: the change shows on the edge alone. Neither does an unchanged one
-  whose range varies only within the comparison's tolerance.
+  both sides: the change shows on the edge alone. A declaration whose range
+  varies only within the comparison's tolerance (unchanged, or changed in
+  another field) counts its After range in both revisions, on the card too.
 - **Aliases:** a package a dependency installs under another name (an npm alias,
   `"web-vitals-soft-navs": "npm:web-vitals@6.2.1"`, or a pnpm or Bun workspace
   alias), whose dependency records that name as `data.alias`, says it under its

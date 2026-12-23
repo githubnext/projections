@@ -81,6 +81,50 @@ test('a nested parameter reports its selection and its visible change', async ({
   await expect(button).toHaveAttribute('tabindex', '-1')
 })
 
+test('collapsed parameters have no hover targets and opened changes state their status', async ({page}) => {
+  const document = (signature: string, name: string) =>
+    extraction(
+      'api/v0',
+      [
+        {...declaration('operation:photo', signature, 'operation'), label: 'POST /pets/{petId}/photo'},
+        {...declaration(`parameter:${name}`, `header ${name}: string`, 'parameter'), label: name},
+      ],
+      [{id: `contains:${name}`, kind: 'contains', from: 'operation:photo', to: `parameter:${name}`}],
+    )
+  const beforePhoto = document('photo(X-Request-ID)', 'X-Request-ID')
+  const afterPhoto = document('photo(X-New-ID)', 'X-New-ID')
+  for (const [view, options, statuses] of [
+    [
+      'diff',
+      {comparisonMode: 'diff'},
+      [
+        ['X-Request-ID', 'Removed'],
+        ['X-New-ID', 'Added'],
+      ],
+    ],
+    ['before', {comparisonMode: 'side-by-side', progress: 0, pane: 'before', highlighting: 1}, [['X-Request-ID', 'Removed']]],
+    ['after', {comparisonMode: 'side-by-side', progress: 1, pane: 'after', highlighting: 1}, [['X-New-ID', 'Added']]],
+  ] as const) {
+    const renderer = await openRenderer(page, {renderer: 'api', before: beforePhoto, after: afterPhoto, ...options})
+    const details = renderer.frame.locator('.api-operation-parameters')
+    await expect(details, view).not.toHaveAttribute('open', '')
+    await expect(details.locator('.api-operation-parameter'), view).toHaveCount(0)
+    await details.locator('summary').click()
+    for (const [name, status] of statuses) {
+      const parameter = renderer.frame.locator(`[data-entity-id="parameter:${name}"]`)
+      await expect(parameter.locator('.pk-status-part'), view).toHaveText(status)
+      await renderer.hover(`parameter:${name}`)
+      await expect.poll(() => parameter.getAttribute('data-projections-hovered')).not.toBeNull()
+      expect(await renderer.measure('affordances'), `${view}: hover ${name}`).toEqual([])
+      await renderer.hover(null)
+    }
+    await details.locator('summary').click()
+    await renderer.select(`parameter:${statuses[0][0]}`)
+    await expect(details, view).toHaveAttribute('open', '')
+    await expect(renderer.frame.locator(`[data-entity-id="parameter:${statuses[0][0]}"]`), view).toBeVisible()
+  }
+})
+
 test('the diff lists every declaration once, with its status as text and inline signature changes', async ({page}) => {
   const renderer = await openRenderer(page, {renderer: 'api', before, after, comparisonMode: 'diff'})
   const state = await renderer.state()

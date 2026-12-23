@@ -2,7 +2,7 @@ import {useMemo, useState} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {isAnnounced, isChanged, isDrawn, type ChangesScope, type ComparisonModel} from '@githubnext/projections-renderer-kit'
-import {Prose, useDrawnItem, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {ChangeFooter, Prose, useDrawnItem, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {operationParameters, type SectionId} from './sections.js'
 import {Attributes} from './attributes-view.js'
 import {DataChanges} from './data-changes-view.js'
@@ -69,6 +69,7 @@ export function OperationParameters({
   rows,
   side,
   diff,
+  comparing,
   emphasis,
   ownerChanged,
   compatibility,
@@ -78,6 +79,7 @@ export function OperationParameters({
   rows: EntityChange<Entity>[]
   side: Side
   diff: boolean
+  comparing: boolean
   emphasis: (row: EntityChange<Entity>) => number
   ownerChanged: boolean
   compatibility: Compatibility | undefined
@@ -101,19 +103,20 @@ export function OperationParameters({
       onToggle={event => setState({selection: selectedId, open: event.currentTarget.open})}
     >
       <summary>Parameters{changed.length > 0 ? ` (${changed.length} changed)` : ''}</summary>
-      {rows.map(row => (
-        <OperationParameter
-          key={row.id}
-          row={row}
-          side={side}
-          diff={diff}
-          emphasis={emphasis(row)}
-          drawn={open}
-          selected={selectedId === row.id}
-          onSelect={onSelect}
-          compatibility={compatibility}
-        />
-      ))}
+      {open &&
+        rows.map(row => (
+          <OperationParameter
+            key={row.id}
+            row={row}
+            side={side}
+            diff={diff}
+            comparing={comparing}
+            emphasis={emphasis(row)}
+            selected={selectedId === row.id}
+            onSelect={onSelect}
+            compatibility={compatibility}
+          />
+        ))}
     </details>
   )
 }
@@ -122,8 +125,8 @@ function OperationParameter({
   row,
   side,
   diff,
+  comparing,
   emphasis,
-  drawn,
   selected,
   onSelect,
   compatibility,
@@ -131,14 +134,14 @@ function OperationParameter({
   row: EntityChange<Entity>
   side: Side
   diff: boolean
+  comparing: boolean
   emphasis: number
-  drawn: boolean
   selected: boolean
   onSelect: (id: string) => void
   compatibility: Compatibility | undefined
 }) {
   const select = useSelectControl()
-  useDrawnItem(isChanged(row), drawn)
+  useDrawnItem(isChanged(row))
   const classified = compatibility?.changes.get(row.id)
   return (
     <div className="api-operation-parameter" data-entity-id={row.id}>
@@ -158,7 +161,12 @@ function OperationParameter({
           <Prose>{reasonText(classified)}</Prose>
         </p>
       )}
-      {compatibility && <CompatibilityFooter row={row} emphasis={emphasis} classified={classified} diff={diff} />}
+      {comparing &&
+        (compatibility ? (
+          <CompatibilityFooter row={row} emphasis={emphasis} classified={classified} diff={diff} />
+        ) : (
+          <ChangeFooter className="api-declaration-footer" change={row} emphasis={emphasis} />
+        ))}
     </div>
   )
 }

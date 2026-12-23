@@ -416,6 +416,7 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
             rows={parameters.get(item.id) ?? []}
             side={side}
             diff
+            comparing={comparing}
             emphasis={emphasisOf}
             ownerChanged={isChanged(item)}
             compatibility={compatibility}
@@ -437,6 +438,7 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
           rows={parameters.get(item.id) ?? []}
           side={side}
           diff={false}
+          comparing={comparing}
           emphasis={emphasisOf}
           ownerChanged={isChanged(item)}
           compatibility={compatibility}

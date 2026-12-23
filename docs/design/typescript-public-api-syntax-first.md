@@ -353,11 +353,11 @@ there.
 **Cost**: on the SDK, the largest API measured, syntax first used 8% to 25% less
 peak memory on every run (577 MiB against 767 MiB bare at HEAD, 929 MiB against
 1,010 MiB lent) and was faster on every run (4.0 s against 5.8 s bare at HEAD).
-On the smaller machine library and renderer kit, memory was within 5% and time
-was mixed either way; these runs shared a busy machine, so differences of a few
-hundred milliseconds are noise. The gain is the whole-program check, so it grows
-with the code outside the API: tests, scripts and examples a broad tsconfig
-includes.
+On the smaller machine library and renderer kit, memory was at most 2% higher
+and up to 11% lower, and time was mixed either way; these runs shared a busy
+machine, so differences of a few hundred milliseconds are noise. The gain is the
+whole-program check, so it grows with the code outside the API: tests, scripts
+and examples a broad tsconfig includes.
 
 Runs on public repositories' histories, the corpora the bugs came from, are
 next; the script takes a targets file for them.

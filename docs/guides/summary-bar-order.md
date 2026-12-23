@@ -39,8 +39,10 @@ export const declaredNouns = {
 } as const satisfies DeclaredNouns
 ```
 
-Several subsets of one kind keep their own order among themselves (largest
-first), and a subset may have subsets of its own. A parent the summary shows no
-figure of places nothing. Nothing is ever placed by its words: `triggered jobs`
-doesn't follow `jobs` because it ends with "jobs", which would break once the
-words are translated and could match by coincidence.
+Kinds named alike are one figure in the bar (`summaryFigureKey`), so they stay
+together, and a subset of any of them follows that figure. Several subsets of
+one kind keep their own order among themselves (largest first), and a subset may
+have subsets of its own. A parent the summary shows no figure of places nothing.
+Nothing is ever placed by its words: `triggered jobs` doesn't follow `jobs`
+because it ends with "jobs", which would break once the words are translated and
+could match by coincidence.

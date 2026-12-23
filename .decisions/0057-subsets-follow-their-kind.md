@@ -30,6 +30,7 @@ keywords:
 paths:
   - packages/renderers/sdk/src/summary.ts
   - packages/renderers/sdk/src/summary-parents.ts
+  - packages/renderers/sdk/src/summary-derived.ts
   - packages/renderers/sdk/src/summary-distinct.ts
   - packages/renderers/sdk/src/protocol/summary/figure.ts
   - packages/renderers/kit/src/summary.ts

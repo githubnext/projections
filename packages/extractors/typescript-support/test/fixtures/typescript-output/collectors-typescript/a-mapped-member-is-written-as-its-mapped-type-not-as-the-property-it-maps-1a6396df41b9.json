@@ -8,6 +8,64 @@
         "schema": "api/v0",
         "entities": [
           {
+            "id": "ts-api:%40example%2Fapp:.:A",
+            "kind": "type",
+            "label": "A",
+            "data": {
+              "signature": "interface A",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 11,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:A:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: ClientOptions[\"options\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "ClientOptions[\"options\"]",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 11,
+                  "column": 26
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:AllMapped",
             "kind": "type",
             "label": "AllMapped",
@@ -36,6 +94,64 @@
                 "location": {
                   "line": 3,
                   "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:B",
+            "kind": "type",
+            "label": "B",
+            "data": {
+              "signature": "interface B",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 12,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:B:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: ClientOptions[\"options\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "ClientOptions[\"options\"]",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 12,
+                  "column": 26
                 }
               }
             ],
@@ -133,6 +249,40 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:Both",
+            "kind": "type",
+            "label": "Both",
+            "data": {
+              "signature": "type Both = A & B",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "A & B",
+                  "union": [
+                    {
+                      "text": "A & B"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 13,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:ClientOptions",
             "kind": "type",
             "label": "ClientOptions",
@@ -185,6 +335,70 @@
                 "location": {
                   "line": 1,
                   "column": 34
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Combined",
+            "kind": "type",
+            "label": "Combined",
+            "data": {
+              "signature": "interface Combined extends Both",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Both"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 14,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Combined:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: ClientOptions[\"options\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "ClientOptions[\"options\"]",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 11,
+                  "column": 26
                 }
               }
             ],
@@ -543,6 +757,76 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:Loose",
+            "kind": "type",
+            "label": "Loose",
+            "data": {
+              "signature": "interface Loose extends Pick<{ count?: string | undefined; opts?: string | undefined; }, \"opts\">",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<{ count?: string | undefined; opts?: string | undefined; }, \"opts\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 16,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Loose:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts?: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "string | undefined",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 29
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:Named",
             "kind": "type",
             "label": "Named",
@@ -596,6 +880,70 @@
                 "location": {
                   "line": 8,
                   "column": 30
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Paren",
+            "kind": "type",
+            "label": "Paren",
+            "data": {
+              "signature": "interface Paren extends Pick<{ count: number; opts: { timeout: number; }; }, \"opts\">",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<{ count: number; opts: { timeout: number; }; }, \"opts\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 15,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Paren:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: ClientOptions[\"options\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "ClientOptions[\"options\"]",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 29
                 }
               }
             ],
@@ -668,6 +1016,18 @@
         ],
         "relationships": [
           {
+            "id": "contains:ts-api:%40example%2Fapp:.:A:ts-api:%40example%2Fapp:.:A:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:A",
+            "to": "ts-api:%40example%2Fapp:.:A:instance:opts"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:B:ts-api:%40example%2Fapp:.:B:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:B",
+            "to": "ts-api:%40example%2Fapp:.:B:instance:opts"
+          },
+          {
             "id": "contains:ts-api:%40example%2Fapp:.:Base:ts-api:%40example%2Fapp:.:Base:instance:count",
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Base",
@@ -684,6 +1044,12 @@
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:ClientOptions",
             "to": "ts-api:%40example%2Fapp:.:ClientOptions:instance:options"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Combined:ts-api:%40example%2Fapp:.:Combined:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Combined",
+            "to": "ts-api:%40example%2Fapp:.:Combined:instance:opts"
           },
           {
             "id": "contains:ts-api:%40example%2Fapp:.:ExtKept:ts-api:%40example%2Fapp:.:ExtKept:instance:count",
@@ -722,10 +1088,22 @@
             "to": "ts-api:%40example%2Fapp:.:Labels:instance:label"
           },
           {
+            "id": "contains:ts-api:%40example%2Fapp:.:Loose:ts-api:%40example%2Fapp:.:Loose:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Loose",
+            "to": "ts-api:%40example%2Fapp:.:Loose:instance:opts"
+          },
+          {
             "id": "contains:ts-api:%40example%2Fapp:.:Named:ts-api:%40example%2Fapp:.:Named:instance:name",
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Named",
             "to": "ts-api:%40example%2Fapp:.:Named:instance:name"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Paren:ts-api:%40example%2Fapp:.:Paren:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Paren",
+            "to": "ts-api:%40example%2Fapp:.:Paren:instance:opts"
           },
           {
             "id": "contains:ts-api:%40example%2Fapp:.:Picked:ts-api:%40example%2Fapp:.:Picked:instance:opts",
@@ -751,6 +1129,64 @@
         "protocolVersion": 0,
         "schema": "api/v0",
         "entities": [
+          {
+            "id": "ts-api:%40example%2Fapp:.:A",
+            "kind": "type",
+            "label": "A",
+            "data": {
+              "signature": "interface A",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 11,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:A:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: ClientOptions[\"options\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "ClientOptions[\"options\"]",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 11,
+                  "column": 26
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
           {
             "id": "ts-api:%40example%2Fapp:.:AllMapped",
             "kind": "type",
@@ -780,6 +1216,64 @@
                 "location": {
                   "line": 3,
                   "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:B",
+            "kind": "type",
+            "label": "B",
+            "data": {
+              "signature": "interface B",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 12,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:B:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: ClientOptions[\"options\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "ClientOptions[\"options\"]",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 12,
+                  "column": 26
                 }
               }
             ],
@@ -877,6 +1371,40 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:Both",
+            "kind": "type",
+            "label": "Both",
+            "data": {
+              "signature": "type Both = A & B",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "A & B",
+                  "union": [
+                    {
+                      "text": "A & B"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 13,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:ClientOptions",
             "kind": "type",
             "label": "ClientOptions",
@@ -929,6 +1457,70 @@
                 "location": {
                   "line": 1,
                   "column": 34
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Combined",
+            "kind": "type",
+            "label": "Combined",
+            "data": {
+              "signature": "interface Combined extends Both",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Both"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 14,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Combined:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: ClientOptions[\"options\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "ClientOptions[\"options\"]",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 11,
+                  "column": 26
                 }
               }
             ],
@@ -1295,6 +1887,76 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:Loose",
+            "kind": "type",
+            "label": "Loose",
+            "data": {
+              "signature": "interface Loose extends Pick<{ count?: number | undefined; opts?: number | undefined; }, \"opts\">",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<{ count?: number | undefined; opts?: number | undefined; }, \"opts\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 16,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Loose:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts?: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "number | undefined",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 29
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:Named",
             "kind": "type",
             "label": "Named",
@@ -1348,6 +2010,70 @@
                 "location": {
                   "line": 8,
                   "column": 30
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Paren",
+            "kind": "type",
+            "label": "Paren",
+            "data": {
+              "signature": "interface Paren extends Pick<{ count: number; opts: { timeout: number; }; }, \"opts\">",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<{ count: number; opts: { timeout: number; }; }, \"opts\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 15,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Paren:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: ClientOptions[\"options\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "ClientOptions[\"options\"]",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 29
                 }
               }
             ],
@@ -1420,6 +2146,18 @@
         ],
         "relationships": [
           {
+            "id": "contains:ts-api:%40example%2Fapp:.:A:ts-api:%40example%2Fapp:.:A:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:A",
+            "to": "ts-api:%40example%2Fapp:.:A:instance:opts"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:B:ts-api:%40example%2Fapp:.:B:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:B",
+            "to": "ts-api:%40example%2Fapp:.:B:instance:opts"
+          },
+          {
             "id": "contains:ts-api:%40example%2Fapp:.:Base:ts-api:%40example%2Fapp:.:Base:instance:count",
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Base",
@@ -1436,6 +2174,12 @@
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:ClientOptions",
             "to": "ts-api:%40example%2Fapp:.:ClientOptions:instance:options"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Combined:ts-api:%40example%2Fapp:.:Combined:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Combined",
+            "to": "ts-api:%40example%2Fapp:.:Combined:instance:opts"
           },
           {
             "id": "contains:ts-api:%40example%2Fapp:.:ExtKept:ts-api:%40example%2Fapp:.:ExtKept:instance:count",
@@ -1474,10 +2218,22 @@
             "to": "ts-api:%40example%2Fapp:.:Labels:instance:label"
           },
           {
+            "id": "contains:ts-api:%40example%2Fapp:.:Loose:ts-api:%40example%2Fapp:.:Loose:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Loose",
+            "to": "ts-api:%40example%2Fapp:.:Loose:instance:opts"
+          },
+          {
             "id": "contains:ts-api:%40example%2Fapp:.:Named:ts-api:%40example%2Fapp:.:Named:instance:name",
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Named",
             "to": "ts-api:%40example%2Fapp:.:Named:instance:name"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Paren:ts-api:%40example%2Fapp:.:Paren:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Paren",
+            "to": "ts-api:%40example%2Fapp:.:Paren:instance:opts"
           },
           {
             "id": "contains:ts-api:%40example%2Fapp:.:Picked:ts-api:%40example%2Fapp:.:Picked:instance:opts",
@@ -1757,6 +2513,134 @@
               }
             ],
             "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:exact:.:Present",
+            "kind": "type",
+            "label": "Present",
+            "data": {
+              "signature": "interface Present",
+              "package": "exact",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:exact:.:Present:instance:req",
+            "kind": "member",
+            "label": "req",
+            "data": {
+              "signature": "req: ClientOptions[\"options\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "ClientOptions[\"options\"]",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 38
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:exact:.:Widened",
+            "kind": "type",
+            "label": "Widened",
+            "data": {
+              "signature": "interface Widened extends Pick<{ req?: string | undefined; }, \"req\">",
+              "package": "exact",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<{ req?: string | undefined; }, \"req\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:exact:.:Widened:instance:req",
+            "kind": "member",
+            "label": "req",
+            "data": {
+              "signature": "req?: string | undefined",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "string | undefined",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 5,
+                  "column": 38
+                }
+              }
+            ],
+            "confidence": "authoritative"
           }
         ],
         "relationships": [
@@ -1783,6 +2667,18 @@
             "kind": "contains",
             "from": "ts-api:exact:.:Kept",
             "to": "ts-api:exact:.:Kept:instance:opts"
+          },
+          {
+            "id": "contains:ts-api:exact:.:Present:ts-api:exact:.:Present:instance:req",
+            "kind": "contains",
+            "from": "ts-api:exact:.:Present",
+            "to": "ts-api:exact:.:Present:instance:req"
+          },
+          {
+            "id": "contains:ts-api:exact:.:Widened:ts-api:exact:.:Widened:instance:req",
+            "kind": "contains",
+            "from": "ts-api:exact:.:Widened",
+            "to": "ts-api:exact:.:Widened:instance:req"
           }
         ],
         "metadata": {

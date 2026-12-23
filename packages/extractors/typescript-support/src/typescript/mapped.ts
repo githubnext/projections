@@ -7,7 +7,8 @@ import {annotation, unwrap} from './written.js'
 /**
  * A type's constituents, without `undefined` for an optional member, whose optionality already says it may be
  * `undefined` (and adds or keeps it in its type): the same types for the same written type. Only a mapping that keeps
- * each property's type gets here, and none of those drops an `undefined` and keeps the member optional.
+ * each property's type, or an intersection or union, gets here, and none of those drops an `undefined` and keeps the
+ * member optional.
  */
 const constituents = (value: ts.Type, optional: boolean): readonly ts.Type[] =>
   (value.isUnion() ? value.types : [value]).filter(item => !optional || !(item.flags & ts.TypeFlags.Undefined))
@@ -46,45 +47,68 @@ function mappedFrom(symbol: ts.Symbol): {declaration: ts.MappedTypeNode; origin:
   return {declaration, origin}
 }
 
-/**
- * Whether a member's type is the type of the property it maps: one declared there, or one a mapped type gives each
- * property by indexing the type its keys come from (`T[P]` in `Pick`, `Omit`, `Partial` and `Readonly`), all the way
- * back to a declaration. `{[K in keyof Base]: string}` gives a type of its own, and `{[K in keyof Base]: Other[K]}`
- * another type's.
- */
-function keepsPropertyType(checker: ts.TypeChecker, symbol: ts.Symbol): boolean {
-  if (symbol.valueDeclaration) return true
-  const mapped = mappedFrom(symbol)
-  const template = mapped?.declaration.type && unwrap(mapped.declaration.type)
-  if (!mapped || !template || !ts.isIndexedAccessTypeNode(template) || !ts.isTypeReferenceNode(template.indexType)) return false
-  const key = template.indexType.typeName
-  const source = mapped.declaration.typeParameter.constraint && keysOf(checker, mapped.declaration.typeParameter.constraint)
-  const indexesItsSource =
-    ts.isIdentifier(key) &&
-    key.text === mapped.declaration.typeParameter.name.text &&
+/** Whether a mapped type gives each property its own type: it indexes the type its keys come from by its key (`T[P]`). */
+function indexesItsSource(checker: ts.TypeChecker, mapped: ts.MappedTypeNode): boolean {
+  const template = mapped.type && unwrap(mapped.type)
+  if (!template || !ts.isIndexedAccessTypeNode(template)) return false
+  const index = unwrap(template.indexType)
+  const source = mapped.typeParameter.constraint && keysOf(checker, mapped.typeParameter.constraint)
+  return (
+    ts.isTypeReferenceNode(index) &&
+    ts.isIdentifier(index.typeName) &&
+    index.typeName.text === mapped.typeParameter.name.text &&
     source !== undefined &&
     checker.getTypeFromTypeNode(source) === checker.getTypeFromTypeNode(template.objectType)
-  return indexesItsSource && keepsPropertyType(checker, mapped.origin)
+  )
 }
 
 /**
- * The annotation that writes a member's type (`value`): its own declaration's. A member a mapped type makes has none of
- * its own, only the property it maps, whose annotation writes it only when the mapped types make its type that
- * property's (`keepsPropertyType`: `Pick`, `Omit`, `Partial`, `Readonly`), never one the mapped type gives it instead
- * (`{[K in keyof Base]: string}`), even one that happens to be the same type. Even then a modifier can change it
- * (`Required` drops the `undefined` an annotation writes), so its type must still be the one the annotation gives. The
- * checker gives every reference that didn't resolve an error type, which can't be compared, so one of those is taken as
- * the property's.
+ * Where a member's type comes from: a declaration, its own or one mapped types give each property the type of
+ * (`Pick`, `Omit`, `Partial`, `Readonly`), all the way back (`declared`); a mapped type that gives it a type of its own
+ * (`mapped`: `{[K in keyof Base]: string}`, or `Other[K]`, another type's); or the declarations an intersection or union
+ * merges (`merged`).
  */
-export function memberAnnotation(checker: ts.TypeChecker, symbol: ts.Symbol, value: ts.Type): ts.TypeNode | undefined {
-  if (symbol.valueDeclaration) return annotation(symbol.valueDeclaration)
-  const declared = annotation(symbol.declarations?.[0])
-  if (!declared || !keepsPropertyType(checker, symbol)) return undefined
+type Source = {kind: 'declared'} | {kind: 'merged'} | {kind: 'mapped'; declaration: ts.MappedTypeNode}
+
+function sourceOf(checker: ts.TypeChecker, symbol: ts.Symbol): Source {
+  if (symbol.valueDeclaration) return {kind: 'declared'}
+  const mapped = mappedFrom(symbol)
+  if (!mapped) return {kind: 'merged'}
+  if (!indexesItsSource(checker, mapped.declaration)) return {kind: 'mapped', declaration: mapped.declaration}
+  return sourceOf(checker, mapped.origin)
+}
+
+/**
+ * How a member's type (`value`) is written: the annotation that writes it, if any, and the node whose type says
+ * whether an optional member writes the `undefined` its optionality adds (see `withoutOptionality`).
+ */
+export interface MemberWriting {
+  annotation: ts.TypeNode | undefined
+  optionality: ts.Node | undefined
+}
+
+/**
+ * How a member's type (`value`) is written. A member with a declaration of its own is written as it annotates it. One
+ * a mapped type makes has none of its own, only the property it maps, whose annotation writes it only when mapped types
+ * give it that property's type (`declared`), never a type of their own, even one that happens to be the same: its
+ * mapped type's template says whether it writes `undefined`. One an intersection or union merges keeps the first
+ * declaration's annotation when that is its type. Even through `Pick`, a modifier can change the type (`Required` drops
+ * the `undefined` an annotation writes), so it must still be the one the annotation gives. The checker gives every
+ * reference that didn't resolve an error type, which can't be compared, so one of those keeps the annotation only when
+ * mapped types give it the property's.
+ */
+export function memberWriting(checker: ts.TypeChecker, symbol: ts.Symbol, value: ts.Type): MemberWriting {
+  const at = symbol.valueDeclaration ?? symbol.declarations?.[0]
+  if (symbol.valueDeclaration) return {annotation: annotation(at), optionality: at}
+  const source = sourceOf(checker, symbol)
+  if (source.kind === 'mapped') return {annotation: undefined, optionality: source.declaration}
+  const declared = annotation(at)
+  if (!declared) return {annotation: undefined, optionality: at}
   const optional = (symbol.flags & ts.SymbolFlags.Optional) !== 0
   const own = constituents(value, optional)
   const written = constituents(checker.getTypeFromTypeNode(declared), optional)
-  if ([...own, ...written].some(unresolvedType)) return declared
-  const same = (item: ts.Type, index: number): boolean => item === written[index]
-  if (own.length !== written.length || !own.every(same)) return undefined
-  return declared
+  const unresolved = [...own, ...written].some(unresolvedType)
+  const same = own.length === written.length && own.every((item, index) => item === written[index])
+  const kept = unresolved ? source.kind === 'declared' : same
+  return {annotation: kept ? declared : undefined, optionality: at}
 }

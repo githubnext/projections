@@ -580,7 +580,13 @@ test('a mapped member is written as its mapped type, not as the property it maps
     export interface ExtKept extends KeptMapped {}
     export interface Named { name: ${value} }
     export interface Labels { label: Named["name"] }
-    export interface ExtLabels extends Pick<{ [K in keyof Labels]: string }, "label"> {}`
+    export interface ExtLabels extends Pick<{ [K in keyof Labels]: string }, "label"> {}
+    export interface A { opts: ClientOptions["options"] }
+    export interface B { opts: ClientOptions["options"] }
+    export type Both = A & B;
+    export interface Combined extends Both {}
+    export interface Paren extends Pick<{ [K in keyof Base]: Base[(K)] }, "opts"> {}
+    export interface Loose extends Pick<{ [K in keyof Base]?: ${value} }, "opts"> {}`
   const extract = async (value: string, kept: string) =>
     collectTypeScript(await fixture(t, {'index.ts': source(value, kept)}, 'typescript-public-api'))
   const member = (extraction: Extraction, id: string) => extraction.entities.find(node => node.id.endsWith(id))
@@ -602,6 +608,11 @@ test('a mapped member is written as its mapped type, not as the property it maps
   // An `undefined` the mapped type adds to a required member is its own, not the property's.
   assert.equal(typeText(before, ':ExtKept:instance:opts'), 'ClientOptions["options"]')
   assert.equal(stringData(member(after, ':ExtKept:instance:opts'), 'signature'), 'opts: undefined | { timeout: number }')
+  // An intersection's member whose declarations agree, and an index by the key in parentheses, are written as declared.
+  assert.equal(typeText(after, ':Combined:instance:opts'), 'ClientOptions["options"]')
+  assert.equal(typeText(after, ':Paren:instance:opts'), 'ClientOptions["options"]')
+  // A mapped type's own optional member leaves out the `undefined` its optionality adds, as its template doesn't write it.
+  assert.equal(stringData(member(after, ':Loose:instance:opts'), 'signature'), 'opts?: number')
   // A type the mapped type gives is its own, even one the property's type happens to be: `label` stays `string`.
   assert.equal(typeText(before, ':ExtLabels:instance:label'), 'string')
   assert.equal(typeText(after, ':ExtLabels:instance:label'), 'string')
@@ -620,13 +631,16 @@ test('a mapped member is written as its mapped type, not as the property it maps
         'index.ts': `export interface ClientOptions { options: { timeout: number } }
           export interface Base { opts?: ClientOptions["options"] | undefined }
           export interface Defined extends Pick<{ [K in keyof Base]: Exclude<Base[K], undefined> }, "opts"> {}
-          export interface Kept extends Partial<Base> {}`,
+          export interface Kept extends Partial<Base> {}
+          export interface Present { req: ClientOptions["options"] }
+          export interface Widened extends Pick<{ [K in keyof Present]?: string | undefined }, "req"> {}`,
       },
       'typescript-public-api',
     ),
   )
   assert.equal(stringData(member(exact, ':Defined:instance:opts'), 'signature'), 'opts?: { timeout: number }')
   assert.equal(stringData(member(exact, ':Kept:instance:opts'), 'signature'), 'opts?: ClientOptions["options"] | undefined')
+  assert.equal(stringData(member(exact, ':Widened:instance:req'), 'signature'), 'req?: string | undefined')
 })
 test('a mapped member keeps a name TypeScript is told to ignore only while the mapped type keeps its type', async t => {
   const source = [

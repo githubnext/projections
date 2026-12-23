@@ -12,7 +12,7 @@ import {
 } from './unresolved.js'
 import {implicitDeclaration} from './implicit.js'
 import {annotation, writtenOf} from './written.js'
-import {memberAnnotation} from './mapped.js'
+import {memberWriting} from './mapped.js'
 import {canonicalTypeText, enumValue, parameterName, propertyKey, textOrder, withoutOptionality} from './printing.js'
 import {enumsOf} from './enums.js'
 import {namedConstituents, parametersOf, withoutDefaults} from './aliases.js'
@@ -196,9 +196,10 @@ export function typeText(
       const prefix = `${modifiers(symbol)} ${propertyKey(symbol)}${optional ? '?' : ''}`.trim()
       const own = enumValue(symbol, value)
       if (own !== undefined) return `${prefix}: ${own}`
+      const writing = memberWriting(checker, symbol, value)
       return calls.length && symbol.flags & ts.SymbolFlags.Method
         ? calls.map(call => `${prefix}${signature(call, seen)}`).join('; ')
-        : `${prefix}: ${written(memberAnnotation(checker, symbol, value), seen) ?? (optional ? asWritten(value, at, seen) : type(value, seen))}`
+        : `${prefix}: ${written(writing.annotation, seen) ?? (optional ? asWritten(value, writing.optionality, seen) : type(value, seen))}`
     })
   }
   const tuple = (value: ts.Type, next: Trail): string => {

@@ -889,6 +889,57 @@ test('a range two dependents drop in separate steps leaves the package with the 
   )
 })
 
+test('a package changes in the step that brings a range it gains, not one that drops and restores a range it keeps', () => {
+  // ordering's only `>= 3` leaves in the first step and comes back in the second, with a new `>= 4`.
+  const removed = before => ({id: before.id, before, status: 'removed', correspondence: 'exact'})
+  const added = after => ({id: after.id, after, status: 'added', correspondence: 'exact'})
+  const dropped = declaration('dune', 'ordering', '>= 3'),
+    restored = declaration('dune', 'ordering', '>= 3', 'dependency:["dune","depends-test","ordering"]'),
+    brought = declaration('xdg', 'ordering', '>= 4')
+  const relationships = [removed(dropped), added(restored), added(brought)]
+  const model = rangeModel(['dune', 'xdg', 'ordering'], relationships, [[dropped.id], [restored.id, brought.id]])
+  const view = dependencyView(model, model.steps, new Set())
+  assert.equal(viewRow(view, 'package:ordering').status, 'modified')
+  assert.deepEqual(
+    view.schedule.map(step => step.entities),
+    [[], ['package:ordering']],
+  )
+})
+
+test('played backward, a package changes in the first step that undoes one of its range changes', () => {
+  // x loses `>=1` from p and gains `^3` from q. Backward, undoing p's removal comes first and brings `>=1` back.
+  const removed = before => ({id: before.id, before, status: 'removed', correspondence: 'exact'})
+  const added = after => ({id: after.id, after, status: 'added', correspondence: 'exact'})
+  const lost = declaration('p', 'x', '>=1'),
+    gained = declaration('q', 'x', '^3')
+  const relationships = [removed(lost), added(gained)]
+  const model = rangeModel(['p', 'q', 'x'], relationships, [[lost.id], [gained.id]], [[lost.id], [gained.id]])
+  // The live schedule lists the backward steps in progress order: the step undoing p's removal is the later one.
+  const view = dependencyView(model, scheduleSteps(model, -1), new Set())
+  assert.deepEqual(
+    view.schedule.map(step => [step.travel, step.relationships, step.entities]),
+    [
+      [-1, [gained.id], []],
+      [-1, [lost.id], ['package:x']],
+    ],
+  )
+  assert.deepEqual(
+    dependencyView(model, scheduleSteps(model), new Set()).schedule.map(step => step.entities),
+    [['package:x'], []],
+  )
+})
+
+test('a declaration whose range varies only within tolerance leaves its package as it is', () => {
+  // The comparison counts `^1.2` and `^1.2.0` as the same range, so the declaration is unchanged and in no step.
+  const before = declaration('app', 'ms', '^1.2'),
+    after = declaration('app', 'ms', '^1.2.0')
+  const relationships = [{id: before.id, before, after, status: 'unchanged', correspondence: 'exact'}]
+  const model = rangeModel(['app', 'ms'], relationships, [])
+  const view = dependencyView(model, model.steps, new Set())
+  assert.equal(viewRow(view, 'package:ms').status, 'unchanged')
+  assert.deepEqual(dependencyFacts(model), [])
+})
+
 test('a package installed under an npm alias says the name it is imported as under its own', async () => {
   // `"web-vitals": "^6.2.1"` beside `"web-vitals-soft-navs": "npm:web-vitals@6.2.1"`, as workspace-dependencies reads
   // it: two copies of web-vitals, the alias's key on its dependency.

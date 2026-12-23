@@ -41,8 +41,9 @@ pub fn requires_trust(inputs: &Value) -> bool {
 /// build) restores from, unless it reads a snapshot.
 pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
     requires_trust(inputs).then_some(
-        projections_extractor_sdk::Network::registry("NuGet feeds (dotnet build)")
-            .without_offline_mode(Some("read a saved snapshot with snapshot")),
+        projections_extractor_sdk::Network::registry("NuGet feeds (dotnet build)").without_offline_mode(Some(
+            "set inputs.snapshot to a previously exported extraction that each revision commits; reading it runs nothing",
+        )),
     )
 }
 

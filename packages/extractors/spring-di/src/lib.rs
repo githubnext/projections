@@ -52,7 +52,9 @@ pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
     inputs.get("snapshot").is_none().then_some(Network {
         reaches: "Maven or Gradle repositories, and the services the application's configuration names (it starts the application)",
         kind: NetworkKind::Application,
-        offline: Offline::Unavailable(Some("read a saved snapshot with snapshot")),
+        offline: Offline::Unavailable(Some(
+            "set inputs.snapshot to a previously exported extraction that each revision commits; reading it runs nothing",
+        )),
     })
 }
 

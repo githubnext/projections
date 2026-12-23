@@ -54,7 +54,9 @@ pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
     requires_trust(inputs).then_some(Network {
         reaches: "NuGet feeds, and the services the application's startup names (it creates the application's DbContext)",
         kind: NetworkKind::Application,
-        offline: Offline::Unavailable(Some("read a saved snapshot with snapshot")),
+        offline: Offline::Unavailable(Some(
+            "set inputs.snapshot to a previously exported extraction that each revision commits; reading it runs nothing",
+        )),
     })
 }
 

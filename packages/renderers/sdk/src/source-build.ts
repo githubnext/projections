@@ -42,8 +42,8 @@ type ManifestOptions = 'name' | 'title' | 'handles' | 'comparisonModes' | 'accep
 /**
  * A renderer build whose manifest comes from the package's source `renderer.json` (see `RendererSource`), and whose
  * view or entry, JSX settings, stylesheets and capabilities come from code, in the team's Vite config, where its dev
- * server reads them too. A manifest field given here as well joins the source's: one only either gives is taken from
- * it, and one both give must be the same, or the build fails naming it.
+ * server reads them too. A manifest field given here as well joins the source's: a field only one of them gives is
+ * taken from it, and one both give must be the same, or the build fails naming it.
  */
 export type RendererSourceBuildOptions = Omit<RendererBuildOptions, ManifestOptions | 'outDir'> &
   Partial<Pick<RendererBuildOptions, ManifestOptions>> & {

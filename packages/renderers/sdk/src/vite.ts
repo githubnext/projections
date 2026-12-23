@@ -409,9 +409,10 @@ export function rendererStyleLintPlugin(): Plugin {
  * `rendererConfig({view: 'src/view.tsx'})` reads them, and takes the rest of the
  * build from these options. Its default output directory is the source's
  * `build.output`. A manifest field given here as well joins the source's, field
- * by field: one only either gives is taken from it, and one both give must be the
- * same, or the build fails naming it. A package without one, as the built-in
- * renderers are, gives its whole manifest here, `name` and `title` included.
+ * by field: a field only one of them gives is taken from it, and one both give
+ * must be the same, or the build fails naming it. A package without one, as the
+ * built-in renderers are, gives its whole manifest here, `name` and `title`
+ * included.
  *
  * ```ts
  * // vite.config.ts, beside the package's renderer.json

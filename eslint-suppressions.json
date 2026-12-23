@@ -4266,11 +4266,6 @@
       "count": 1
     }
   },
-  "packages/renderers/sdk/src/protocol/declared-nouns.ts": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
   "packages/renderers/sdk/src/protocol/details.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1

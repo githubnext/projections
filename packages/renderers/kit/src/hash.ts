@@ -1,5 +1,6 @@
 // Opaque hashes (a digest, a commit) as one token, and a word too long for a line cut short.
 import {hashMinLength, hashShownLength} from './constants.js'
+import {graphemeBoundaries} from './graphemes.js'
 
 /**
  * A run of hexadecimal digits as long as a hash, with anything but a letter or digit either side of it: an opening
@@ -82,3 +83,17 @@ export function cutToken(text: string, breaks: readonly number[], start: number,
   const shown = isOpaqueHash(segment) ? Math.min(hashLead(segment) + hashShownLength, room - 1) : room - 1
   return `${text.slice(start, start + Math.max(1, shown))}…`
 }
+
+/**
+ * Where a line that a word longer than a whole line (`room` characters) starts at `start` ends inside that word, for a
+ * title (`wrapTitle`): at the last grapheme boundary that fits (at least one grapheme on), or nowhere (-1) for a hash,
+ * which `cutToken` cuts at its stable start instead (the hash rule).
+ */
+export function breakToken(text: string, breaks: readonly number[], start: number, room: number): number {
+  if (isOpaqueHash(text.slice(start, nextBreak(breaks, start) ?? text.length))) return -1
+  const boundaries = graphemeBoundaries(text)
+  return boundaries.findLast(at => at > start && at - start <= room) ?? boundaries.find(at => at > start) ?? -1
+}
+
+/** No break (-1) inside a word longer than a line, which `wrapText` cuts there (`cutToken`). */
+export const keepToken = (): number => -1

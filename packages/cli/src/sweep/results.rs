@@ -226,10 +226,8 @@ impl Results {
                 )
             })
             .collect();
-        let blocked_offline: BTreeMap<&String, &std::collections::BTreeSet<String>> =
-            self.blocked_offline.iter().filter(|(_, offline)| !offline.is_empty()).collect();
         json!({"format": FORMAT, "version": 0, "cliVersion": self.cli_version, "projections": projections, "blocked": self.blocked,
-            "blockedOffline": blocked_offline})
+            "blockedOffline": self.blocked_offline})
     }
 
     fn from_json(value: &Value) -> Option<Self> {

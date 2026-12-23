@@ -2962,7 +2962,11 @@ fn kept_results_remember_which_blocked_candidates_an_offline_sweep_found() {
     let path = directory.path().join("results.json");
     super::results::keep_at(&path, &offline).unwrap();
     let kept = super::results::latest_at(&path).unwrap();
+    assert_eq!(kept, offline, "read back as they were");
     assert!(kept.blocked_offline_here("dotnet-di") && kept.blocked_offline_here("dotnet-public-api"));
+    let online = super::Results::new(&[], &[failed("dotnet-di")], false);
+    super::results::keep_at(&path, &online).unwrap();
+    assert_eq!(super::results::latest_at(&path), Some(online), "an online sweep's too");
     // A later online sweep that finds one blocked again replaces its mode, and leaves the other's.
     let merged = kept.with(super::Results::new(&[], &[failed("dotnet-di")], false));
     assert!(!merged.blocked_offline_here("dotnet-di"));

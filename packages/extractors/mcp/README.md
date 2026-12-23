@@ -82,7 +82,9 @@ serde_json = "1"
   (`server.json`); `detect::entry_points(files, read)` the stdio servers that
   run the repository's own code, which `projections explore` proposes: those its
   client configurations start from the repository, else a Node package's
-  committed `bin` and a uv-managed Python package's script.
+  committed `bin` and a uv-managed Python package's script. Each names the
+  `script` it runs with `node`, when it runs one, whose imports explore follows
+  to report build output that isn't committed as a `build` need.
 
 ## Stages
 

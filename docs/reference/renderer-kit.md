@@ -5498,9 +5498,10 @@ rendererSummary(init: InitPayload, nouns?: SummaryNouns, facts?: ReadonlyArray<S
 ```
 
 The summary a kit renderer posts for a document: a figure per extraction kind with its counts, worded with the
-renderer's `nouns` (see `SummaryNouns`) and the host's words for the rest, then the renderer's domain `facts`
-(see `SummaryFacts`), together at most `rendererLimits.summaryItems`. The shell posts it whenever the document, the
-nouns or the facts change, so a renderer only names its kinds and states its facts.
+definition's nouns where it gives them and the renderer's `nouns` (see `SummaryNouns`) and the host's words for the
+rest, in the order `summaryItems` places them, then the renderer's domain `facts` (see `SummaryFacts`), together at
+most `rendererLimits.summaryItems`. The shell posts it whenever the document, the nouns or the facts change, so a
+renderer only names its kinds and states its facts.
 
 ### `RendererSummary`
 

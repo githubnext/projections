@@ -2,9 +2,10 @@ import type {Comparison, Entity, Extraction, Relationship} from '@githubnext/pro
 import {rendererLimits, type DeclaredNoun, type SummaryItem, type SummaryNoun} from './protocol.js'
 import {compareIds} from './order.js'
 import {isKindCount, keyedFact, keyedFactId, type SummaryKindCount} from './summary-distinct.js'
-import {subsetOrder, type PlacedFigure} from './summary-parents.js'
+import {summaryFigureKey, subsetOrder, type PlacedFigure} from './summary-parents.js'
 
 export type {SummaryKindCount} from './summary-distinct.js'
+export {summaryFigureKey} from './summary-parents.js'
 
 /** What a summary counts: one extraction, or a comparison of two (the shape of `InitPayload` and the host's subject). */
 export type SummarySubject =
@@ -101,7 +102,7 @@ const clip = (text: string) => (text.length <= rendererLimits.summaryNoun ? text
  * the kinds it maps to a `SummaryKindCount` as a fact in the kind's place (`keyedFact`). It leaves out the kinds
  * whose noun says `summary: false` too. In count order, except that a count of a subset of another kind's items comes
  * directly after that kind's count (`subsetOrder`): the parent a noun declares (`parent`), else the one the data shows.
- * At most `rendererLimits.summaryItems` figures.
+ * Counts named alike, which hosts draw as one figure, stay together. At most `rendererLimits.summaryItems` figures.
  */
 export function summaryItems(subject: SummarySubject, nouns?: SummaryNouns): SummaryItem[] {
   const counts = summaryCounts(subject)
@@ -116,8 +117,12 @@ export function summaryItems(subject: SummarySubject, nouns?: SummaryNouns): Sum
     const noun = words && {singular: clip(words.singular), plural: clip(words.plural)}
     const placed = {count, parent: entry?.parent}
     if (isKindCount(entry) && noun && keyedFactId(count).length <= rendererLimits.summaryKind) {
-      figures.push({...placed, item: keyedFact(subject, count, entry.distinct, noun), distinct: entry.distinct})
-    } else figures.push({...placed, item: {type: 'count', ...count, ...(noun ? {noun} : {})}})
+      const item = keyedFact(subject, count, entry.distinct, noun)
+      figures.push({...placed, item, group: summaryFigureKey(item), distinct: entry.distinct})
+    } else {
+      const item: SummaryItem = {type: 'count', ...count, ...(noun ? {noun} : {})}
+      figures.push({...placed, item, group: summaryFigureKey(item)})
+    }
   }
   return subsetOrder(subject, figures).slice(0, rendererLimits.summaryItems)
 }

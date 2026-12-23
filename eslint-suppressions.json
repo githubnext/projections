@@ -4075,7 +4075,7 @@
       "count": 5
     },
     "ternaries/no-returned-after-if": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/renderers/kit/src/svg-status.ts": {

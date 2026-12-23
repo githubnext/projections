@@ -320,3 +320,28 @@ test('subsets of one parent keep their default order, a subset may have its own,
     ['kind-00', last],
   )
 })
+
+test('counts the host draws as one figure stay together, and a subset of either follows them', () => {
+  const kinds = [
+    ...['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map(id => entity(id, 'public-job')),
+    ...['s1', 's2', 's3', 's4'].map(id => entity(id, 'stage')),
+    ...['j1', 'j2', 'j3'].map(id => entity(id, 'job')),
+  ]
+  const jobs = noun('job', 'jobs')
+  const nouns = {
+    'public-job': jobs,
+    job: jobs,
+    stage: noun('stage', 'stages'),
+    triggers: {...noun('triggered job', 'triggered jobs'), parent: 'job'},
+    trigger: {...noun('trigger', 'triggers'), summary: false},
+  }
+  const subject = {
+    mode: 'extraction',
+    extraction: extraction([...kinds, entity('on', 'trigger')], [relationship('t', 'triggers', 'on', 'j1')]),
+  }
+  // Public jobs and jobs are one figure, `9 jobs`: the stages don't come between them, and the triggered job follows both.
+  assert.deepEqual(
+    summaryItems(subject, nouns).map(item => item.kind),
+    ['public-job', 'job', 'triggers', 'stage'],
+  )
+})

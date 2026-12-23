@@ -2199,6 +2199,16 @@ summaryDeltaWords(delta: "added" | "modified" | "removed", count: number, locale
 
 A change count in words, for accessible names: `2 added`, `1 removed`, `3 modified`.
 
+### `summaryFigureKey`
+
+```ts
+summaryFigureKey(item: SummaryItem): string
+```
+
+The key of the figure a host draws a summary item in: `fact:<id>` for a fact; for a count, `noun:<plural>` (its
+plural noun, lowercased), so counts named alike are one figure, else `kind:<collection>:<kind>` (`*` for a count of a
+kind in both collections). Hosts merge items by it, and `summaryItems` keeps the items of one figure together.
+
 ### `summaryItems`
 
 ```ts
@@ -2210,7 +2220,7 @@ a noun and without one otherwise (the host writes the kind as written, `kindCoun
 the kinds it maps to a `SummaryKindCount` as a fact in the kind's place (`keyedFact`). It leaves out the kinds
 whose noun says `summary: false` too. In count order, except that a count of a subset of another kind's items comes
 directly after that kind's count (`subsetOrder`): the parent a noun declares (`parent`), else the one the data shows.
-At most `rendererLimits.summaryItems` figures.
+Counts named alike, which hosts draw as one figure, stay together. At most `rendererLimits.summaryItems` figures.
 
 ### `SummaryKindCount`
 

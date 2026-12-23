@@ -37,7 +37,9 @@ Everything reads the revision as gh-aw v1.3.0 reads it; nothing runs, and
 `reader(cx)` is how workflows, imports and lock files are read.
 
 - `workflow_files(cx, paths, exclude)` are the workflow files `paths` (default
-  `DEFAULT_PATHS`) and `exclude` select, `README.md` left out.
+  `DEFAULT_PATHS`) and `exclude` select, `README.md` left out; a glob that
+  selects no workflow (`is_workflow`) is a missing input, and with every one
+  missing the workflows are absent.
 - `split` splits a file into its front matter and body (a `Document`), and
   `classify` says whether it is a workflow (it has `on`), a shared component or
   one whose front matter can't be read (`Kind`); `selectable` says whether

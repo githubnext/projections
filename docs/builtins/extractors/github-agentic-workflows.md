@@ -44,7 +44,9 @@ telemetry rather than the workflow definition.
   with `paths` and `exclude`) whose front matter declares `on`. Shared
   components and `README.md` are skipped automatically, and `explore` proposes
   this extractor only for a repository with at least one such workflow, not for
-  a `README.md` or other markdown beside its Actions workflows.
+  a `README.md` or other markdown beside its Actions workflows. A revision
+  without one has no workflows (`presence: absent`), so a change that adds the
+  first workflow adds the subject.
 - **Front matter** covers triggers and activation (roles, bots, reactions, skip
   conditions), engine and model, tools and scope (GitHub toolsets,
   `allowed-repos`, `min-integrity`, bash commands, MCP servers), network

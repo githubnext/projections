@@ -116,4 +116,14 @@ fn definitions_that_cannot_start_the_server_fail() {
         )
         .unwrap_err(),
     );
+    failure(
+        "missing-build",
+        // Its entry imports build output that isn't there: why is only in its stderr, which the failure quotes.
+        run(
+            &root,
+            json!({"command": ["node", "--input-type=module", "-e", "import './dist/stdio.js'"]}),
+            true,
+        )
+        .unwrap_err(),
+    );
 }

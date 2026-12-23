@@ -720,10 +720,10 @@ fn a_projection_stops_once_it_fails_the_same_way_on_consecutive_revisions() {
     let memory = "Comparator api-compatibility failed (memory-limit)";
     let stops = super::stops::Stops::new(super::StopEarly::OnRepeatedFailures);
     failed(&stops, 0, "Comparator api-compatibility failed (memory-limit)");
-    stops.compare_failed("p", 1, memory);
-    stops.compare_failed("p", 2, memory);
+    stops.compare_failed("p", Some(1), memory);
+    stops.compare_failed("p", Some(2), memory);
     assert!(stops.skip("p", "next").is_none());
-    stops.compare_failed("p", 3, memory);
+    stops.compare_failed("p", Some(3), memory);
     assert!(
         stops.skip("p", "next").unwrap()["error"]
             .as_str()
@@ -732,7 +732,7 @@ fn a_projection_stops_once_it_fails_the_same_way_on_consecutive_revisions() {
     );
     let stops = super::stops::Stops::new(super::StopEarly::Never);
     for index in 0..5 {
-        stops.compare_failed("p", index, memory);
+        stops.compare_failed("p", Some(index), memory);
     }
     assert!(stops.skip("p", "next").is_none());
 }
@@ -772,15 +772,15 @@ fn failures_are_the_same_whatever_revision_or_limit_they_name() {
         )
     };
     assert_eq!(
-        super::run::comparison_reason(&limit(268_435_456)),
+        super::stops::comparison_reason(&limit(268_435_456)),
         "Comparator api-compatibility failed (memory-limit)"
     );
     assert_eq!(
-        super::run::comparison_reason(&limit(268_435_456)),
-        super::run::comparison_reason(&limit(301_989_888))
+        super::stops::comparison_reason(&limit(268_435_456)),
+        super::stops::comparison_reason(&limit(301_989_888))
     );
     assert_eq!(
-        super::run::comparison_reason(&failed("comparator-error", "no rule for kind")),
+        super::stops::comparison_reason(&failed("comparator-error", "no rule for kind")),
         "Comparator api-compatibility failed (comparator-error): no rule for kind"
     );
     assert_eq!(
@@ -2983,10 +2983,13 @@ fn an_aspire_proposal_reads_an_app_host_an_older_revision_holds_elsewhere() {
         .collect();
     let declared = crate::runtime::definition_scope(definition).expect("a scoped proposal");
     let scope = crate::runtime::scope::expand(&declared, &files);
+    // Git's own spelling of its directory: on Windows the canonical root is a verbatim path (`\\?\C:\…`), which Git
+    // doesn't take as a repository.
+    let directory = output(&["rev-parse", "--absolute-git-dir"]).trim().to_owned();
     let request = json!({
         "protocolVersion": 0,
         "projection": {"id": definition["id"], "definition": definition},
-        "repository": {"mode": "git-objects", "git": {"directory": root.join(".git"), "tree": tree}, "scope": scope, "declaredScope": declared},
+        "repository": {"mode": "git-objects", "git": {"directory": directory, "tree": tree}, "scope": scope, "declaredScope": declared},
     });
     let cx = projections_extractor_sdk::Context::new("aspire-app-model", request).unwrap();
     let extraction = projections_extractor_catalog::collect("aspire-app-model", &cx).unwrap();

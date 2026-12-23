@@ -174,11 +174,11 @@ impl Stops {
     /// Records that comparing `id`'s extractions of both revisions of the `index`th of its changes failed for `reason`
     /// (its comparator ran out of memory, say), stopping it once it failed for the same reason on
     /// [`CONSECUTIVE_FAILURES`] consecutive changes: its comparator would only fail again on the next, after the
-    /// extractions it needs, which can take minutes each.
-    pub(super) fn compare_failed(&self, id: &str, index: usize, reason: &str) {
-        if self.mode == StopEarly::Never {
+    /// extractions it needs, which can take minutes each. A change it doesn't sample (no `index`) counts for nothing.
+    pub(super) fn compare_failed(&self, id: &str, index: Option<usize>, reason: &str) {
+        let Some(index) = index.filter(|_| self.mode != StopEarly::Never) else {
             return;
-        }
+        };
         let mut projections = self.projections.lock().unwrap();
         projections
             .entry(id.to_owned())
@@ -196,8 +196,11 @@ impl Stops {
             .then(|| json!({"error": format!("Skipped: it {} before this one: {}", repeated.failed(), repeated.reason), "skipped": true}))
     }
 
-    /// Records that `id`'s cell on the change from `before` to `after` was skipped.
-    pub(super) fn skipped_change(&self, id: &str, before: &str, after: &str) {
+    /// Records `id`'s `cell` on the change from `before` to `after` when it was skipped.
+    pub(super) fn skipped_change(&self, id: &str, before: &str, after: &str, cell: &Value) {
+        if cell["skipped"] != true {
+            return;
+        }
         let mut projections = self.projections.lock().unwrap();
         if let Some(projection) = projections.get_mut(id) {
             projection.skipped_changes.insert((before.to_owned(), after.to_owned()));
@@ -270,6 +273,19 @@ pub(super) fn same_reason(failure: &Value) -> String {
         .or_else(|| failure["error"].as_str())
         .unwrap_or_default()
         .to_owned()
+}
+
+/// What makes two failed comparisons the same: a comparator that ran out of something the runtime bounds (its memory,
+/// say) failed the same way whatever limit its input's size gave it, which its message names; any other failure, by its
+/// whole message.
+pub(super) fn comparison_reason(error: &anyhow::Error) -> String {
+    match error
+        .chain()
+        .find_map(|cause| cause.downcast_ref::<crate::artifact::ComparatorFailed>())
+    {
+        Some(failed) if failed.out_of_bounds() => format!("{} failed ({})", failed.comparator, failed.code),
+        _ => format!("{error:#}"),
+    }
 }
 
 /// `text` with `commit`'s ID, whole or abbreviated to [`MIN_COMMIT_ABBREVIATION`] hex digits or more, replaced by

@@ -8,7 +8,7 @@ use super::{
     Cache, Cell, Change, Request,
     cache::Uses,
     reuse::{Plan, Swept, digest, pure},
-    stops::{Stops, either, without_revision},
+    stops::{Stops, comparison_reason, either, without_revision},
     versions::{attributes, version_only},
 };
 use crate::{
@@ -358,9 +358,7 @@ impl Sweep<'_> {
     /// ([`Stops::compare_failed`]), and returns the failed cell.
     fn compare_failed(&self, projection: usize, change: &Change, base: Value, failure: Value, reason: &str) -> Cell {
         let ordinal = self.change_ordinals[projection].get(&(change.before.clone(), change.after.clone()));
-        if let Some(&ordinal) = ordinal {
-            self.stops.compare_failed(&self.prepared[projection].0, ordinal, reason);
-        }
+        self.stops.compare_failed(&self.prepared[projection].0, ordinal.copied(), reason);
         failed(base, failure, BOTH)
     }
 
@@ -421,10 +419,8 @@ impl Sweep<'_> {
     /// One projection on one change: its comparison, or why it failed, recording a skipped one.
     fn cell(&self, projection: usize, change: &Change) -> Cell {
         let cell = self.outcome(projection, change);
-        if cell.value["skipped"] == true {
-            self.stops
-                .skipped_change(&self.prepared[projection].0, &change.before, &change.after);
-        }
+        self.stops
+            .skipped_change(&self.prepared[projection].0, &change.before, &change.after, &cell.value);
         cell
     }
 
@@ -473,16 +469,6 @@ impl Sweep<'_> {
                 self.compare_failed(projection, change, base, json!({"error": format!("{error:#}")}), &reason)
             }
         }
-    }
-}
-
-/// What makes two failed comparisons the same: a comparator that ran out of something the runtime bounds (its memory,
-/// say) failed the same way whatever limit its input's size gave it, which its message names; any other failure, by its
-/// whole message.
-pub(super) fn comparison_reason(error: &anyhow::Error) -> String {
-    match error.chain().find_map(|cause| cause.downcast_ref::<artifact::ComparatorFailed>()) {
-        Some(failed) if failed.out_of_bounds() => format!("{} failed ({})", failed.comparator, failed.code),
-        _ => format!("{error:#}"),
     }
 }
 

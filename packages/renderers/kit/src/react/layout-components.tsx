@@ -18,6 +18,7 @@ import {GroupCountLabel, groupCountAttributes, type GroupCount} from './group-co
 import {GroupMeta, metaDescription} from './group-meta.js'
 import {Icon} from './icons.js'
 import {cardMemberMark} from './changed-value.js'
+import {ChangedValueScope, marksChangedValue} from './changed-text.js'
 import {statusRoomFor, useComparing, useHeldPane, useSelectable} from './shell/frame.js'
 import {useSelectControl} from './select-control.js'
 import {mixedChange, type ChangeClassification} from '../emphasis.js'
@@ -365,54 +366,56 @@ export function EntityCard({
   const folded = fold !== undefined && !fold.open
   const reportWithin = useDrawnCard({change, mark, holdsChanges, joinsChanges, folded, presence})
   const card = (
-    <li
-      className={join(
-        'pk-entity-card',
-        // A card that shows status is a frame, so its edge is drawn over the band's corners.
-        change && 'pk-frame',
-        // Renamed and changed: no one hue is right, so the card is neutral and each status word takes its own.
-        change && mixedChange(change) && 'pk-mixed-change',
-        region !== undefined && 'pk-region',
-        selected && 'selected',
-        holdsChanges && 'pk-holds-changes',
-      )}
-      data-entity-id={id}
-      {...aliasesMark(aliases)}
-      data-projections-unit=""
-      {...surfaceMark('card')}
-      {...listedMark()}
-      {...place?.slot}
-      hidden={folded}
-      data-status={mark === undefined && change && region !== undefined ? statusOf(change) : undefined}
-      {...(region !== undefined ? changeMark(region) : {})}
-      {...cardMemberMark(mark, pane)}
-      style={style as CSSProperties}
-    >
-      <button type="button" className="pk-entity-card-select" {...selectControl(selected)} onClick={() => onSelect(id)}>
-        {/* The first line: the kind, or else the name, with the aside at its end. */}
-        <span className="pk-entity-card-top">
-          {has(kind) ? <KindLine kind={kind} icon={icon} /> : name}
-          {has(aside) && <span className="pk-entity-card-aside pk-type-meta">{aside}</span>}
-        </span>
-        {has(kind) && name}
-        {identifier !== undefined && <Identifier className="pk-entity-card-id">{identifier}</Identifier>}
-        {has(subtitle) && (
-          <span
-            className="pk-entity-card-subtitle pk-type-meta"
-            {...(shownSubtitleFont === 'code' ? identifierAttributes : {})}
-            {...declaredFont(subtitleFont)}
-          >
-            {inFont(subtitle, shownSubtitleFont)}
-          </span>
+    <ChangedValueScope marked={marksChangedValue(cardMemberMark(mark, pane))}>
+      <li
+        className={join(
+          'pk-entity-card',
+          // A card that shows status is a frame, so its edge is drawn over the band's corners.
+          change && 'pk-frame',
+          // Renamed and changed: no one hue is right, so the card is neutral and each status word takes its own.
+          change && mixedChange(change) && 'pk-mixed-change',
+          region !== undefined && 'pk-region',
+          selected && 'selected',
+          holdsChanges && 'pk-holds-changes',
         )}
-      </button>
-      <DrawnContext value={reportWithin}>{children}</DrawnContext>
-      {change && (
-        <div className="pk-entity-card-foot">
-          <ChangeFooter change={change} emphasis={footerEmphasis} />
-        </div>
-      )}
-    </li>
+        data-entity-id={id}
+        {...aliasesMark(aliases)}
+        data-projections-unit=""
+        {...surfaceMark('card')}
+        {...listedMark()}
+        {...place?.slot}
+        hidden={folded}
+        data-status={mark === undefined && change && region !== undefined ? statusOf(change) : undefined}
+        {...(region !== undefined ? changeMark(region) : {})}
+        {...cardMemberMark(mark, pane)}
+        style={style as CSSProperties}
+      >
+        <button type="button" className="pk-entity-card-select" {...selectControl(selected)} onClick={() => onSelect(id)}>
+          {/* The first line: the kind, or else the name, with the aside at its end. */}
+          <span className="pk-entity-card-top">
+            {has(kind) ? <KindLine kind={kind} icon={icon} /> : name}
+            {has(aside) && <span className="pk-entity-card-aside pk-type-meta">{aside}</span>}
+          </span>
+          {has(kind) && name}
+          {identifier !== undefined && <Identifier className="pk-entity-card-id">{identifier}</Identifier>}
+          {has(subtitle) && (
+            <span
+              className="pk-entity-card-subtitle pk-type-meta"
+              {...(shownSubtitleFont === 'code' ? identifierAttributes : {})}
+              {...declaredFont(subtitleFont)}
+            >
+              {inFont(subtitle, shownSubtitleFont)}
+            </span>
+          )}
+        </button>
+        <DrawnContext value={reportWithin}>{children}</DrawnContext>
+        {change && (
+          <div className="pk-entity-card-foot">
+            <ChangeFooter change={change} emphasis={footerEmphasis} />
+          </div>
+        )}
+      </li>
+    </ChangedValueScope>
   )
   if (!fold || !place.leads) return card
   // The fold keeps its place whether open or closed, so its button stays the same element.

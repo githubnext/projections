@@ -17,6 +17,7 @@ import {proseDiffPieces, type ProseDiffResult, type ProsePiece} from '../diff/pr
 import {DrawnProseDiff} from './prose-diff.js'
 import {useHeldPane} from './shell/frame.js'
 import {ValueMark} from './value-mark.js'
+import {ChangedValueScope} from './changed-text.js'
 
 /** Where unchanged sentences not drawn are: before the first change, between two, or after the last. */
 type Where = 'earlier' | 'between' | 'later'
@@ -98,14 +99,16 @@ function Rewrite({segment, marks}: {segment: Extract<Segment, {kind: 'rewrite'}>
   const sides = (pane ? [pane] : (['before', 'after'] as const)).filter(side => segment[side])
   return (
     <span className="pk-passage-rewrite" {...(pane ? {} : changedValue)}>
-      {sides.map((side, index) => (
-        <Fragment key={side}>
-          {index > 0 && ' '}
-          <ValueMark change={side === 'before' ? 'removed' : 'added'} sign={false} {...marks}>
-            <Prose>{segment[side]}</Prose>
-          </ValueMark>
-        </Fragment>
-      ))}
+      <ChangedValueScope marked={!pane}>
+        {sides.map((side, index) => (
+          <Fragment key={side}>
+            {index > 0 && ' '}
+            <ValueMark change={side === 'before' ? 'removed' : 'added'} sign={false} {...marks}>
+              <Prose>{segment[side]}</Prose>
+            </ValueMark>
+          </Fragment>
+        ))}
+      </ChangedValueScope>
     </span>
   )
 }

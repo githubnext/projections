@@ -75,12 +75,14 @@ item apart.
   a `NameLine` name or `<Identifier truncate>` cut where its row could take
   another line breaks the rule.
 
-A changed value is never cut where it could break. In `ValueChange` and
-`ValueText`, a word longer than its line, such as a run of a regular expression
-(`www|mobile)\.)?(?:`), breaks at its punctuation rather than being cut, so no
-change in it is hidden. Only a run of letters or digits longer than the whole
-line, which no line breaks inside, is still cut at its end, and a `limit` you
-pass cuts the values to it, for a dense row.
+A changed value is never cut where it could break. In every changed value the
+kit draws (`ValueChange`, `ValueText`, a changed `Chip` or `ValueList` item, a
+`ProseDiff` or `PassageDiff`, an added or removed card), and in your own
+`BreakableText` inside one, a word longer than its line, such as a run of a
+regular expression (`www|mobile)\.)?(?:`), breaks at its punctuation rather than
+being cut, so no change in it is hidden. Only a run of letters or digits longer
+than the whole line, which no line breaks inside, is still cut at its end, and a
+`limit` you pass cuts the values to it, for a dense row.
 
 The `wrap-before-cut` check reports text cut with an ellipsis where it could
 have wrapped: HTML text cut on one line, with CSS or in script, and SVG text cut

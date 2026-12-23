@@ -10,6 +10,7 @@ import {breakable} from './breakable.js'
 import {Replacement} from './replacement.js'
 import {paneValue, present} from './pane-value.js'
 import {ValueText} from './value-text.js'
+import {ChangedValueScope} from './changed-text.js'
 import {CodeValue} from './code-value.js'
 import {declaredFontOf} from './value-font.js'
 import {Chip} from './chip.js'
@@ -92,7 +93,11 @@ export function ValueChange({
   const lists = scalarList(before) && scalarList(after)
   const members = pane ? undefined : (given ?? (lists ? listMembers(before, after) : undefined))
   if (members) {
-    return <MemberChange members={members} variant={variant} code={isCode} declared={declared} limit={limit} className={className} />
+    return (
+      <ChangedValueScope>
+        <MemberChange members={members} variant={variant} code={isCode} declared={declared} limit={limit} className={className} />
+      </ChangedValueScope>
+    )
   }
   // Lists read as their members, comma-separated; where that would read the same for different members (`1`, `'1'`),
   // with every string quoted, so a member's type still shows however long the list is (`[1]`, `["1"]` as `valueLiteral`
@@ -107,23 +112,24 @@ export function ValueChange({
   }
   const [read, reread] = [asRead(before), asRead(after)]
   const [was, now] = limit === false ? wholeChange(read, reread) : cutBoth(read, reread, limit)
-  // What it shows is never cut further: a long word breaks at its punctuation where its line is too narrow (`BreakableText`).
-  const cut = false
   const has = present
   const label = {...(isCode ? identifierAttributes : {}), ...declaredFont(declared)}
   if (pane && variant === 'pills') {
     const shown = paneValue(was.shown, now.shown, pane)
     if (!shown) return null
     const whole = pane === 'before' ? was.whole : now.whole
+    // A held pane's side is still the change's: shown as whole as the change is.
     return (
-      <span className={`pk-value-change${className ? ` ${className}` : ''}`} data-layout={layout}>
-        <span className="pk-change-pill" data-change={shown.change} title={whole} {...excerptMark(pane === 'before' ? was : now)}>
-          <span className="sr-only">{statusLabels[shown.change]}: </span>
-          <span className="pk-label" {...label}>
-            {breakable(shown.value, {title: whole, cut})}
+      <ChangedValueScope>
+        <span className={`pk-value-change${className ? ` ${className}` : ''}`} data-layout={layout}>
+          <span className="pk-change-pill" data-change={shown.change} title={whole} {...excerptMark(pane === 'before' ? was : now)}>
+            <span className="sr-only">{statusLabels[shown.change]}: </span>
+            <span className="pk-label" {...label}>
+              {breakable(shown.value, {title: whole})}
+            </span>
           </span>
         </span>
-      </span>
+      </ChangedValueScope>
     )
   }
   if (variant === 'text') {
@@ -136,14 +142,14 @@ export function ValueChange({
       if (isCode) {
         const value = (
           <CodeValue title={whole} declared={declared !== undefined}>
-            {breakable(shown, {title: whole, cut})}
+            {breakable(shown, {title: whole})}
           </CodeValue>
         )
         return excerpt ? <span {...mark}>{value}</span> : value
       }
       return (
         <span title={whole} {...mark} {...declaredFont(declared)}>
-          {breakable(shown, {title: whole, cut})}
+          {breakable(shown, {title: whole})}
         </span>
       )
     }
@@ -153,7 +159,7 @@ export function ValueChange({
     <del className="pk-change-pill" data-change="removed" title={was.whole} {...excerptMark(was)}>
       <span className="sr-only">was </span>
       <span className="pk-label" {...label}>
-        {breakable(was.shown, {title: was.whole, cut})}
+        {breakable(was.shown, {title: was.whole})}
       </span>
     </del>
   )
@@ -161,20 +167,26 @@ export function ValueChange({
     <ins className="pk-change-pill" data-change="added" title={now.whole} {...excerptMark(now)}>
       <span className="sr-only">{has(was.shown) ? ', now ' : 'now '}</span>
       <span className="pk-label" {...label}>
-        {breakable(now.shown, {title: now.whole, cut})}
+        {breakable(now.shown, {title: now.whole})}
       </span>
     </ins>
   )
   const classes = `pk-value-change${className ? ` ${className}` : ''}`
   // Both values on a line: a replacement, `old → new` where they fit and the new one set in under the old where not.
   if (removed !== false && added !== false && layout === 'inline') {
-    return <Replacement className={classes} attributes={{'data-layout': layout, ...changedValue}} was={removed} now={added} />
+    return (
+      <ChangedValueScope>
+        <Replacement className={classes} attributes={{'data-layout': layout, ...changedValue}} was={removed} now={added} />
+      </ChangedValueScope>
+    )
   }
   return (
-    <span className={classes} data-layout={layout} {...changedValue}>
-      {removed}
-      {added}
-    </span>
+    <ChangedValueScope>
+      <span className={classes} data-layout={layout} {...changedValue}>
+        {removed}
+        {added}
+      </span>
+    </ChangedValueScope>
   )
 }
 

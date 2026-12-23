@@ -7642,7 +7642,7 @@ endpoints carry no change decoration and release the badge's footprint.
 ### `BreakableText`
 
 ```ts
-BreakableText({ text, next, suffix, suffixLength, title, cut }: { cut?: boolean | undefined; next?: string | undefined; suffix?: ReactNode; suffixLength?: number | undefined; text: string; title?: string | undefined }): Element | string
+BreakableText({ text, next, suffix, suffixLength, title }: { next?: string | undefined; suffix?: ReactNode; suffixLength?: number | undefined; text: string; title?: string | undefined }): Element | string
 ```
 
 Data text (an identifier, a path, a value) that wraps in HTML only where the kit's `wrapText` breaks it: a break
@@ -7658,11 +7658,11 @@ a hash set whole keeps room for beside it (`pk-hash`). A line
 break is its own break opportunity, with none drawn after it (`endsInLineBreak`), so it reads as a space where text
 collapses white space and still ends the line where text keeps it.
 A `title` names what the text stands for when it shows less (a name without the prefix its list shows once): a long
-segment's title has it rather than the text, so hovering it says what hovering what holds it says. With `cut`
-false, as a changed value is drawn (`ValueChange`, `ValueText`), a long segment with punctuation in it (a regular
-expression's `www|mobile)\.)?(?:`) breaks there where its line is too narrow for it, rather than being cut
-(`pk-run`, `runBreaks`), so none of it is hidden; only a run of letters or digits longer than the line, which no line
-breaks inside, is still cut, and a hash keeps the hash rule.
+segment's title has it rather than the text, so hovering it says what hovering what holds it says. Inside a changed
+value the kit draws (`ValueChange`, `ValueText`, a changed `Chip`, a prose diff, an added or removed card), a long
+segment with punctuation in it (a regular expression's `www|mobile)\.)?(?:`) breaks there where its line is too
+narrow for it, rather than being cut, so no change in it is hidden; only a run of letters or
+digits longer than the line, which no line breaks inside, is still cut, and a hash keeps the hash rule.
 
 ### `CameraOffset`
 
@@ -10115,7 +10115,7 @@ in the added hue, with no pills: a `Replacement` in text, on one line where both
 of its own under the old, after the arrow turned down (↳). `ValueChange variant="text"` is this. A held pane shows
 only its side's value, in its change's hue (modified when both sides have one), struck through nowhere. A text value
 wraps only between its words (`BreakableText`), and a word longer than its line breaks at its punctuation rather
-than being cut, so no change in it is hidden.
+than being cut, so no change in it is hidden, even in values given as elements.
 
 ### `VariedMarker`
 

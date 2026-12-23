@@ -7,6 +7,7 @@ import {excerptAttribute} from '../cut.js'
 import {breakable} from './breakable.js'
 import {memberCuts} from './member-cuts.js'
 import {cut, type Cut} from './value-cuts.js'
+import {ChangedValueScope} from './changed-text.js'
 
 /**
  * The mark of a side that is an excerpt (`cutBoth`): its ellipsis stands for the start both sides share, left out to
@@ -58,7 +59,7 @@ export function MemberChange({
         {!pill && <ChangeSign change={change} className="pk-value-sign" />}
         <span className={pill ? 'pk-label' : undefined} {...label}>
           {/* Broken only between its words, as every value is (paperless-ngx trial F-ada7b9547114). */}
-          {breakable(shown, {title: whole, cut: false})}
+          {breakable(shown, {title: whole})}
         </span>
       </Tag>
     )
@@ -86,7 +87,7 @@ export function ListChangeMark({change, sign = true, children}: {change: 'added'
           <ChangeSign change={change} className="pk-value-sign" />
         </>
       )}
-      {children}
+      <ChangedValueScope>{children}</ChangedValueScope>
     </Tag>
   )
 }

@@ -8,6 +8,7 @@ import {emphasisStyle, markTags, ValueMark} from './value-mark.js'
 import type {TextFont} from './type.js'
 import {codeValue, DeclaredValueFontContext, LabelFontContext, labelIn, ValueFontContext} from './value-font.js'
 import {declaredFont} from '@githubnext/projections-renderer-sdk/presentation'
+import {ChangedValueScope, marksChangedValue} from './changed-text.js'
 
 export {ValueList, type ValueItem} from './value-list.js'
 
@@ -89,7 +90,7 @@ export function Fact({
         {changed ? (
           <Label className="pk-value-mark" data-change={shown} {...memberMark(shown, pane)}>
             <span className="sr-only">{statusLabels[shown]}: </span>
-            {name}
+            <ChangedValueScope marked={marksChangedValue(memberMark(shown, pane))}>{name}</ChangedValueScope>
           </Label>
         ) : (
           name

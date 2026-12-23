@@ -417,7 +417,7 @@ test('a value change shows its values whole by default, and cuts them only to a 
 })
 
 // forem trial F-4aa6cb580260: a run with no break opportunity (`www|mobile)\.)?(?:`) was set whole and cut.
-test('a value change sets a long run whole to break at its punctuation, never to cut it', () => {
+test('a value change sets a long run whole to break at its punctuation, never to cut it', async () => {
   const before = String.raw`https://(?:twitter\.com|x\.com)/\w{1,15}/status/(?<id>\d{10,20})`
   const after = String.raw`\Ahttps://(?:(?:www|mobile)\.)?(?:twitter\.com|x\.com)/(?:i/web|\w{1,15})/status/(?<id>\d{10,20})`
   const whole = html(createElement(ValueChange, {variant: 'text', font: 'code', before, after}))
@@ -432,12 +432,14 @@ test('a value change sets a long run whole to break at its punctuation, never to
   assert.match(html(createElement(ValueChange, {before: 'documentation', after: 'internationalization'})), /pk-unbreakable/u)
   // Unchanged text set whole is still cut at a line too narrow for it.
   assert.match(html(createElement(BreakableText, {text: after})), /pk-unbreakable/u)
-  // A suffix stays inside the run's last part, long or short, which keeps room for it (Copilot review of #1741).
+  // In a changed value, a suffix stays inside the run's last part, long or short, which keeps room for it (Copilot
+  // review of #1741).
+  const {ChangedValueScope} = await import('../dist/react/changed-text.js')
   for (const [text, last] of [
     ['a|internationalization', 'internationalization'],
     ['internationalization|ab', 'ab'],
   ]) {
-    const suffixed = html(createElement(BreakableText, {text, cut: false, suffix: ',', suffixLength: 1}))
+    const suffixed = html(createElement(ChangedValueScope, null, createElement(BreakableText, {text, suffix: ',', suffixLength: 1})))
     assert.ok(suffixed.includes(`<span class="pk-unbreakable-text">${last}</span>,</span></span>`), suffixed)
   }
 })

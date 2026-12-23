@@ -13,12 +13,14 @@ import {useGrowSlack} from './grow-slack.js'
 import {signGrowth} from './step-sign.js'
 import {surfaceMark} from '../surfaces.js'
 import {breakable} from './breakable.js'
+import {ChangedValueScope, marksChangedValue} from './changed-text.js'
 import {ChangeSign, signIcons} from './change-sign.js'
 
 /**
  * A chip's label as drawn: a plain string is data text (an identifier, a name, a version) that wraps only between its
  * words and identifier separators (`breakable`), never inside a word, whatever the chip allows around it
- * (`overflow-wrap: anywhere`); a long word is set whole and cut with an ellipsis where the chip is narrower. Anything
+ * (`overflow-wrap: anywhere`); a long word is set whole and cut with an ellipsis where the chip is narrower, except in a
+ * chip that arrived or left, a changed value, where one with punctuation breaks there instead (`ChangedValueScope`). Anything
  * else (an element, a `ValueChange`) is drawn as given, breaking as it says.
  */
 function chipLabel(label: ReactNode): ReactNode {
@@ -176,7 +178,7 @@ export function Chip({
           {...declaredFont(declared)}
           {...toneAttributes(tone)}
         >
-          {chipLabel(label)}
+          <ChangedValueScope marked={marksChangedValue(attributes)}>{chipLabel(label)}</ChangedValueScope>
         </span>
         {Children.toArray(children).some(child => child !== '') && <span className="pk-chip-trailing pk-label">{children}</span>}
         {description && <span className="sr-only">, {description}</span>}

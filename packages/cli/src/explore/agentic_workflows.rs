@@ -9,6 +9,9 @@ use std::path::Path;
 /// The extractor this filters for.
 const EXTRACTOR: &str = "github-agentic-workflows";
 
+/// The largest file read, as the extractor reads at most.
+const MAX_SOURCE: u64 = 32 * 1024 * 1024;
+
 /// Proposed only where a file is an agentic workflow.
 pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR).detect(|scan, matched| workflows(scan.id, scan.root, matched))];
 
@@ -21,8 +24,10 @@ fn workflows<'a>(extractor: &str, root: &Path, matched: Vec<(&'a str, &'a String
     let project = crate::project::directory(root);
     matched
         .into_iter()
+        // The whole file, as the extractor reads it: front matter closed past a prefix would read as unclosed.
         .filter(|(_, file)| {
-            super::files::read(&project.join(file)).is_some_and(|text| projections_extractor_catalog::reads_agentic_workflow(file, &text))
+            super::files::whole(&project, file, MAX_SOURCE)
+                .is_some_and(|text| projections_extractor_catalog::reads_agentic_workflow(file, &text))
         })
         .collect()
 }
@@ -65,6 +70,12 @@ mod tests {
         write(".github/workflows/ci.yml", "on: push\njobs: {}\n");
         write(".github/workflows/notes.md", "Release notes are drafted by hand.\n");
         write(".github/workflows/shared.md", "---\ntools:\n  github:\n---\nShared instructions.\n");
+        // A shared component whose front matter closes past the start explore reads of most files.
+        let padding = "# padding\n".repeat(32 * 1024);
+        write(
+            ".github/workflows/large.md",
+            &format!("---\n{padding}tools:\n  github:\n---\nShared.\n"),
+        );
         assert_eq!(proposal(&root), None);
 
         write(

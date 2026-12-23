@@ -92,7 +92,8 @@ drift in a pull request that changes one without the other.
   them (a `configure(app)` helper needn't import NestJS). Only a call on the
   application counts: on the name `NestFactory.create`'s result is assigned to,
   or on a parameter of a function it is passed to, matched by the function's
-  name in any file and through any number of helpers. NestJS's own
+  name in any file and through any number of helpers, and a call chained after
+  another on it (`app.enableVersioning().setGlobalPrefix('api')`). NestJS's own
   `this.config.setGlobalPrefix(prefix)`, or a call on an application a test
   module creates, configures none. `NestFactory` and `RouterModule` are resolved
   through each file's imports, so `import {NestFactory as Factory}` and

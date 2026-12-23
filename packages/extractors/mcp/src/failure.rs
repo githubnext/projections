@@ -56,9 +56,10 @@ pub(crate) fn server_said(stderr: &str) -> Option<String> {
         .map(str::trim)
         .filter(|line| !line.is_empty() && !place_only(line) && !line.starts_with("Node.js v"))
         .collect();
-    let errors = lines.iter().filter(|line| ERROR_LINE.is_match(line));
+    let mut errors = lines.iter().filter(|line| ERROR_LINE.is_match(line));
+    // A Python traceback's frames come first, its exception last.
     let traceback = stderr.contains("Traceback (most recent call last):");
-    let error = if traceback { errors.last() } else { errors.into_iter().next() };
+    let error = if traceback { errors.next_back() } else { errors.next() };
     let line = error.or(lines.last())?;
     Some(match line.char_indices().nth(MOST_SAID) {
         Some((at, _)) => format!("{}…", &line[..at]),

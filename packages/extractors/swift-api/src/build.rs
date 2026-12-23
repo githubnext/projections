@@ -161,7 +161,15 @@ mod tests {
 
     #[test]
     fn reads_located_compiler_errors_after_swiftpm_progress_and_not_its_own() {
-        let said = "[9 / 13] Alamofire/w/Source/Retrier.swift:26:8: error: no such module 'Network'\n    |        `- error: no such module 'Network'\n/elsewhere/A.swift:3: \u{1b}[1;31merror: \u{1b}[1;39mexpected '}'\u{1b}[0;0m\n[10 / 13] Dep/elsewhere/A.swift:3: error: expected '}'\nerror: Build failed\n/w/Source/Retrier.swift:26:8: error: no such module 'Network'\nwarning: 'w': /w/Package.swift:32:45: warning: deprecated\n";
+        let said = concat!(
+            "[9 / 13] Alamofire/w/Source/Retrier.swift:26:8: error: no such module 'Network'\n",
+            "    |        `- error: no such module 'Network'\n",
+            "/elsewhere/A.swift:3: \u{1b}[1;31merror: \u{1b}[1;39mexpected '}'\u{1b}[0;0m\n",
+            "[10 / 13] Dep/elsewhere/A.swift:3: error: expected '}'\n",
+            "error: Build failed\n",
+            "/w/Source/Retrier.swift:26:8: error: no such module 'Network'\n",
+            "warning: 'w': /w/Package.swift:32:45: warning: deprecated\n",
+        );
         let errors = errors(said, "/w");
         let parsed: Vec<(&str, bool, u64, Option<u64>, &str)> = errors
             .iter()

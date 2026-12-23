@@ -362,6 +362,9 @@ it does for the Copilot app.
   applied).
 - Precedence is: a seed in the URL overrides the Copilot app's theme, which
   overrides the default theme.
+- The self-contained page `projections show|compare --html FILE` writes takes a
+  seed too, with `--theme SEED`, written into the file, and from its own
+  `?theme=` (see [HTML pages](html-pages.md#theme)).
 
 Because a theme seed describes the host app rather than the repository or
 machine (which may run several apps, including the Copilot app), Projections

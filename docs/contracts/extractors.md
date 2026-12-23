@@ -385,7 +385,10 @@ that finds none of its subject but still returns items fails with a message
 naming the anchors. A path, or a glob without a wildcard, outside the
 definition's declared scope is an error, not a missing anchor, since the
 revision's files there aren't listed. An anchor a scope glob holds
-(`repository.declaredScope`) is absent at a revision without it. An anchor
+(`repository.declaredScope`) is absent at a revision without it, and so is a
+directory whose every file a glob holds: one ending in `/**`, `/*` or `/**/*`
+holds the directory the rest of it names, so `app/serializers/rest/**` holds
+`app/serializers/rest` but not `app/serializers/restful`. An anchor
 exists when the revision's listing (`repository.files`, with
 `repository.buildOutputs`) holds it, never because a prepare step left it on
 disk. A glob with a wildcard is matched within the scope's listing. Check

@@ -20,6 +20,10 @@ const (
 	separator      = `\x2f`
 )
 
+// coveringEndings are the endings of a glob that hold every path inside the directory the rest of it names, so a
+// subject anchor may name that directory: notes/**, packages/* and src/**/* each hold anything inside theirs.
+var coveringEndings = []string{"/**/*", "/**", "/*"}
+
 // globBytes is character's UTF-8 bytes, each as a \xNN escape.
 func globBytes(character rune) string {
 	var escaped strings.Builder
@@ -98,8 +102,29 @@ func scopeGlob(glob string) func(string) bool {
 	}
 }
 
+// covers is whether the glob entry holds everything inside the directory path: it ends in one of coveringEndings and
+// the rest of it names path, as the path it is or as a glob (notes/** covers notes, but not notesx).
+func covers(entry, path string) bool {
+	for _, ending := range coveringEndings {
+		rest, found := strings.CutSuffix(entry, ending)
+		if !found {
+			continue
+		}
+		if path == rest {
+			return true
+		}
+		if strings.ContainsAny(rest, globCharacters) {
+			if matches := scopeGlob(rest); matches != nil && matches(path) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // withinDeclared is whether path (repository-relative) is within scope as the runner reads a declared one: it is, or
-// is inside, one of its files or directories, or it or a directory holding it matches one of its globs.
+// is inside, one of its files or directories, or it or a directory holding it matches one of its globs, or it is a
+// directory one of its globs covers, whose files the revision's listing then holds every one of.
 func withinDeclared(scope []string, path string) bool {
 	for _, entry := range scope {
 		if entry == "" || path == entry || strings.HasPrefix(path, entry+"/") {
@@ -112,7 +137,7 @@ func withinDeclared(scope []string, path string) bool {
 		if matches == nil {
 			continue
 		}
-		if matches(path) {
+		if matches(path) || covers(entry, path) {
 			return true
 		}
 		for at := strings.IndexByte(path, '/'); at >= 0; {

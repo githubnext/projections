@@ -269,22 +269,12 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     if crate::signals::received_code().is_some() {
         return Err(crate::signals::Interrupted::new("Interrupted, so nothing was adopted or bookmarked").into());
     }
-    // A network need explore reported may be why a candidate's extractions failed only if they ran offline
-    // ([`sweep::needs::applying`]): in the kept sweep that found it blocked, or in this adopt's own. So each blocked
-    // one's candidate is told with only the needs that apply.
-    let offline_now = runner.configured_network(crate::network::Remote::Off, false).offline || crate::network::offline();
-    let told: Vec<Value> = blocked
-        .iter()
-        .filter_map(|(id, _, swept)| {
-            let offline = match swept {
-                sweep::blocked::Swept::Kept => latest.as_ref().is_some_and(|results| results.blocked_offline_here(id)),
-                sweep::blocked::Swept::Now => offline_now,
-            };
-            let candidate = candidates.iter().find(|candidate| candidate["id"] == id.as_str())?;
-            let needs = candidate["needs"].as_array().map(Vec::as_slice).unwrap_or_default();
-            Some(json!({"id": id, "needs": sweep::needs::applying(needs, offline)}))
-        })
-        .collect();
+    // A network need explore reported may be why a candidate's extractions failed only when they ran offline
+    // ([`sweep::needs::applying`]): in the kept sweep that found it blocked, or in this adopt's own
+    // ([`sweep::needs::told`]).
+    let offline_now = crate::network::declared::configured_offline(&runner);
+    let kept_offline = |id: &str| latest.as_ref().is_some_and(|results| results.blocked_offline_here(id));
+    let told = sweep::needs::told(&candidates, &blocked, kept_offline, offline_now);
     // Each candidate left out, in the order it was named: for an unmet need, or because every extraction of it failed.
     let not_adopted = onboard::not_adopted(&args.projections, &unmet, &blocked, &told);
     let adopted: Vec<String> = projections

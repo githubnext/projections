@@ -87,6 +87,28 @@ pub fn applying(needs: &[Value], offline: bool) -> Vec<Value> {
         .collect()
 }
 
+/// The candidates `blocked` names, each with only the needs explore reported for it that apply to the sweep that found
+/// it blocked ([`applying`]): a kept sweep, offline when `kept_offline` says so for its ID, or adopt's own, `offline`.
+pub fn told(
+    candidates: &[Value],
+    blocked: &[(String, String, super::blocked::Swept)],
+    kept_offline: impl Fn(&str) -> bool,
+    offline: bool,
+) -> Vec<Value> {
+    blocked
+        .iter()
+        .filter_map(|(id, _, swept)| {
+            let candidate = candidates.iter().find(|candidate| candidate["id"] == id.as_str())?;
+            let found_offline = match swept {
+                super::blocked::Swept::Kept => kept_offline(id),
+                super::blocked::Swept::Now => offline,
+            };
+            let needs = candidate["needs"].as_array().map(Vec::as_slice).unwrap_or_default();
+            Some(json!({"id": id, "needs": applying(needs, found_offline)}))
+        })
+        .collect()
+}
+
 /// `row`, a swept candidate's (not adopted), with the needs explore reported for it that apply to a sweep `offline` or
 /// not ([`applying`]) as `needs`, when it has any.
 pub fn annotate(candidates: &[Value], mut row: Value, offline: bool) -> Value {
@@ -115,6 +137,27 @@ pub fn failed_text(row: &Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn adopt_tells_a_blocked_candidates_needs_in_the_mode_it_failed_in() {
+        use super::super::blocked::Swept;
+        let network = json!({"kind": "network", "message": "downloads modules"});
+        let candidates = [json!({"id": "kept", "needs": [network]}), json!({"id": "now", "needs": [network]})];
+        let blocked = [
+            ("kept".to_owned(), "failed".to_owned(), Swept::Kept),
+            ("now".to_owned(), "failed".to_owned(), Swept::Now),
+        ];
+        let needs = |told: &[Value], id: &str| {
+            let candidate = told.iter().find(|candidate| candidate["id"] == id).unwrap();
+            candidate["needs"].as_array().unwrap().len()
+        };
+        // The kept sweep found it offline, while adopt runs online: its network need may still be why.
+        let told = told(&candidates, &blocked, |id| id == "kept", false);
+        assert_eq!((needs(&told, "kept"), needs(&told, "now")), (1, 0));
+        // And the other way round.
+        let told = super::told(&candidates, &blocked, |_| false, true);
+        assert_eq!((needs(&told, "kept"), needs(&told, "now")), (0, 1));
+    }
 
     #[test]
     fn an_online_sweep_never_blames_a_failure_on_a_network_need() {

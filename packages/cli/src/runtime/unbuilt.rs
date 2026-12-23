@@ -144,13 +144,16 @@ mod tests {
             "src/a.ts:1:1 - error TS2307: Cannot find module '@acme/core' or its corresponding type declarations.\nError: Cannot find module '/working/node_modules/@acme/core/dist/index.js' imported from '/revision/packages/app/dist/main.js'".to_owned(),
             "Error: Cannot find module 'vitest' imported from '/revision/packages/core/dist/index.js'".to_owned(),
         ];
+        let found = missing(&said, &prefixes);
         assert_eq!(
-            missing(&said, &prefixes),
+            found[..2],
             [
                 Named::TypesEntry("@acme/types/globals".to_owned()),
                 Named::Module("@acme/core".to_owned()),
-                Named::File("node_modules/@acme/core/dist/index.js".to_owned()),
             ]
         );
+        // These paths are absolute only where `/` starts one.
+        #[cfg(unix)]
+        assert_eq!(found[2..], [Named::File("node_modules/@acme/core/dist/index.js".to_owned())]);
     }
 }

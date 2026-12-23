@@ -1358,16 +1358,19 @@ fn what_a_failed_extraction_couldnt_find_is_build_output_by_the_same_rule() {
         core("packages/core/dist/index.js")
     );
     // A manifest reached through a linked directory is never read: it may lead outside the checkout.
-    let outside = tempfile::tempdir().unwrap();
-    std::fs::write(
-        outside.path().join("package.json"),
-        r#"{"name": "@acme/outside", "types": "./dist/index.d.ts"}"#,
-    )
-    .unwrap();
-    std::os::unix::fs::symlink(outside.path(), root.path().join("linked")).unwrap();
-    let mut linked = files.clone();
-    linked.push("linked/package.json".to_owned());
-    assert_eq!(note(&linked, &[Missing::Module("@acme/outside")]), None);
+    #[cfg(unix)]
+    {
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(
+            outside.path().join("package.json"),
+            r#"{"name": "@acme/outside", "types": "./dist/index.d.ts"}"#,
+        )
+        .unwrap();
+        std::os::unix::fs::symlink(outside.path(), root.path().join("linked")).unwrap();
+        let mut linked = files.clone();
+        linked.push("linked/package.json".to_owned());
+        assert_eq!(note(&linked, &[Missing::Module("@acme/outside")]), None);
+    }
 }
 
 #[test]

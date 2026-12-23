@@ -150,10 +150,7 @@ impl<'c> Results<'c> {
             .with_context(|| format!("Could not list the MCP server's surface ({})", argv[0]))
             .map_err(|error| {
                 // Why it stopped, as its stderr says, without credentials or the host's directories.
-                let said = failure::server_said(&finished.stderr).map(|said| {
-                    let said = projections_extractor_sdk::redaction::without_credentials(&said);
-                    relative_text(&said, &self.host_directories())
-                });
+                let said = failure::server_said(&finished.stderr).map(|said| relative_text(&said, &self.host_directories()));
                 failure::failing_said(
                     "The MCP server didn't list its tools, prompts and resources: fix the server, or the command that starts it",
                     error,

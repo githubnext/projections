@@ -47,9 +47,10 @@ fn place_only(line: &str) -> bool {
     line.starts_with("at ") || line.starts_with("File \"") || line == "}" || PLACE.is_match(line)
 }
 
-/// The line of a server's `stderr` that says why it stopped, trimmed and cut to [`MOST_SAID`] characters: its first
-/// error line ([`ERROR_LINE`]; a Python traceback's last one, since its frames come first), else the last line it
-/// wrote that isn't only a place in code or Node's version. `None` when it wrote nothing else.
+/// The line of a server's `stderr` that says why it stopped, trimmed, its credentials removed, then cut to
+/// [`MOST_SAID`] characters (in that order: a cut could keep a URL's password without the `@host` that marks it as
+/// one): its first error line ([`ERROR_LINE`]; a Python traceback's last one, since its frames come first), else the
+/// last line it wrote that isn't only a place in code or Node's version. `None` when it wrote nothing else.
 pub(crate) fn server_said(stderr: &str) -> Option<String> {
     let lines: Vec<&str> = stderr
         .lines()
@@ -60,10 +61,10 @@ pub(crate) fn server_said(stderr: &str) -> Option<String> {
     // A Python traceback's frames come first, its exception last.
     let traceback = stderr.contains("Traceback (most recent call last):");
     let error = if traceback { errors.next_back() } else { errors.next() };
-    let line = error.or(lines.last())?;
+    let line = projections_extractor_sdk::redaction::without_credentials(error.or(lines.last())?);
     Some(match line.char_indices().nth(MOST_SAID) {
         Some((at, _)) => format!("{}…", &line[..at]),
-        None => (*line).to_owned(),
+        None => line.into_owned(),
     })
 }
 
@@ -84,5 +85,8 @@ mod tests {
         assert_eq!(server_said("\n  \n"), None);
         let long = format!("Error: {}", "x".repeat(600));
         assert_eq!(server_said(&long).map(|said| said.chars().count()), Some(501));
+        // Credentials are removed before the cut, which could otherwise keep a password without its `@host`.
+        let url = format!("Error: {} https://user:s3cr3tpassword@example.com/x", "x".repeat(470));
+        assert!(!server_said(&url).unwrap().contains("s3cr3t"));
     }
 }

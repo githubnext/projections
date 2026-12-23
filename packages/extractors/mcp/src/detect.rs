@@ -8,7 +8,7 @@ mod commands;
 mod packages;
 
 use crate::launch::{CONFIGURATION_FILES, parse_jsonc, servers, stdio_entry};
-use commands::{names_a_path, node_script, runs_a_project, runs_code, working_directory};
+use commands::{names_a_path, node_scripts, runs_a_project, runs_code, working_directory};
 use packages::{node_bin, python_script};
 use regex::Regex;
 use serde_json::{Value, json};
@@ -32,9 +32,10 @@ pub struct EntryPoint {
     pub inputs: Value,
     /// The file it was identified from, project-relative.
     pub file: String,
-    /// The project-relative script it runs with `node`, when it runs one: a Node package's `bin`, or the script a
-    /// configuration's `node` command names. What that script imports must be there at every revision.
-    pub script: Option<String>,
+    /// The project-relative scripts it runs with `node`, when it runs any: a Node package's `bin`, or the modules a
+    /// configuration's `node` command preloads, then its entry script. What they import must be there at every
+    /// revision.
+    pub scripts: Vec<String>,
 }
 
 /// The TypeScript packages that make a Node package an MCP server.
@@ -191,7 +192,7 @@ fn configured(files: &[String], read: &dyn Fn(&str) -> Option<String>) -> Vec<En
                     name: name.clone(),
                     inputs: json!({"configuration": {"file": file, "server": name}}),
                     file: file.to_owned(),
-                    script: node_script(entry.command, &entry.arguments, &directory, files),
+                    scripts: node_scripts(entry.command, &entry.arguments, &directory, files),
                 });
             }
         }
@@ -250,7 +251,7 @@ mod tests {
             name: name.into(),
             inputs: json!({"configuration": {"file": ".vscode/mcp.json", "server": name}}),
             file: ".vscode/mcp.json".into(),
-            script: None,
+            scripts: vec![],
         };
         assert_eq!(found, [entry("built"), entry("notes")]);
     }
@@ -268,17 +269,29 @@ mod tests {
             .len()
         };
         assert_eq!(configured("${workspaceFolder}/servers/notes"), 1);
-        // The script `node` runs, which explore follows for what it imports.
+        // The scripts `node` runs, which explore follows for what they import: a preload, then the entry script, never
+        // an option's value or the arguments after it.
         let (listed, texts) = project(&[
             ("package.json", manifest),
             ("servers/notes/server.mjs", ""),
+            ("servers/notes/setup.cjs", ""),
+            ("servers/notes/notes.txt", ""),
+            ("servers/notes/other.mjs", ""),
             (
                 ".vscode/mcp.json",
-                r#"{"servers": {"notes": {"command": "node", "args": ["--enable-source-maps", "server.mjs"], "cwd": "servers/notes"}}}"#,
+                r#"{"servers": {"notes": {"command": "node", "args": ["--require", "./setup.cjs", "--conditions", "other.mjs", "--enable-source-maps", "server.mjs", "other.mjs"], "cwd": "servers/notes"}}}"#,
             ),
         ]);
         let scripted = entry_points(&listed, &|file| texts.get(file).cloned());
-        assert_eq!(scripted[0].script.as_deref(), Some("servers/notes/server.mjs"));
+        assert_eq!(scripted[0].scripts, ["servers/notes/setup.cjs", "servers/notes/server.mjs"]);
+        let scripts = |arguments: &[&str]| commands::node_scripts("node", arguments, "servers/notes/", &listed);
+        assert_eq!(
+            scripts(&["--import=./setup.cjs", "--", "server.mjs"]),
+            ["servers/notes/setup.cjs", "servers/notes/server.mjs"]
+        );
+        assert!(scripts(&["-e", "1", "server.mjs"]).is_empty());
+        assert!(scripts(&["notes.txt"]).is_empty());
+        assert!(commands::node_scripts("deno", &["server.mjs"], "servers/notes/", &listed).is_empty());
         assert_eq!(configured("servers/notes"), 1);
         assert_eq!(configured("servers"), 0);
         assert_eq!(configured("${userHome}/notes"), 0);
@@ -305,7 +318,7 @@ mod tests {
             node[0].inputs,
             json!({"command": ["node", "server.js"], "directory": "servers/notes"})
         );
-        assert_eq!(node[0].script.as_deref(), Some("servers/notes/server.js"));
+        assert_eq!(node[0].scripts, ["servers/notes/server.js"]);
         let python = found(&[
             (
                 "pyproject.toml",

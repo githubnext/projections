@@ -54,6 +54,15 @@ const TEST_SUFFIXES: [&str; 2] = [".spec.", ".test."];
 /// The directory installed packages are in, whose sources are none of the package's own.
 const INSTALLED: &str = "node_modules";
 
+/// The largest source or manifest read for what it imports, in bytes: discovery runs untrusted, so a file past it, a
+/// link or anything but a regular file is never read ([`crate::explore::files::whole`]).
+const MOST_SOURCE: u64 = 4 * 1024 * 1024;
+
+/// `file` of `project` whole, unless it is past [`MOST_SOURCE`], a link or not a regular file.
+fn read(project: &Path, file: &str) -> Option<String> {
+    crate::explore::files::whole(project, file, MOST_SOURCE)
+}
+
 /// Whether `file` is a test ([`TESTS`], [`TEST_SUFFIXES`]), which an application never loads.
 pub(in crate::explore) fn test_source(file: &str) -> bool {
     let name = file.rsplit('/').next().unwrap_or(file);
@@ -81,8 +90,8 @@ pub(in crate::explore) fn unbuilt_script(project: &Path, files: &[String], track
     let listed: BTreeSet<&str> = tracked.iter().map(String::as_str).collect();
     let directory = package_directory(&listed, script);
     let path = tsconfig::join(&directory, "package.json").unwrap_or_else(|| "package.json".to_owned());
-    let manifest = super::json_text(&project.join(&path))
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+    let manifest = read(project, &path)
+        .and_then(|text| serde_json::from_str::<Value>(projections_extractor_sdk::without_bom(&text)).ok())
         .unwrap_or(Value::Null);
     let mode = Mode::of(&manifest);
     let mut imports: Vec<(Reader, Vec<String>)> = [Mode::Require, Mode::Import].map(|mode| (Reader::Node(mode), Vec::new())).into();
@@ -96,7 +105,7 @@ pub(in crate::explore) fn unbuilt_script(project: &Path, files: &[String], track
             .filter(|file| Reader::Node(mode).reads(file))
             .take(MOST_READ);
         for file in sources {
-            if let Ok(text) = std::fs::read_to_string(project.join(file)) {
+            if let Some(text) = read(project, file) {
                 add_imports(&mut imports, Reader::Node(mode.of_file(file)), &text);
             }
         }
@@ -145,28 +154,28 @@ fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, mode: Mode, imp
     let mut queue = vec![script.to_owned()];
     let mut seen: BTreeSet<String> = queue.iter().cloned().collect();
     let mut missing = None;
-    let mut read = 0;
+    let mut count = 0;
     while let Some(file) = queue.pop() {
-        read += 1;
-        if read > MOST_READ {
+        count += 1;
+        if count > MOST_READ {
             break;
         }
-        let Ok(text) = std::fs::read_to_string(project.join(&file)) else {
+        let Some(text) = read(project, &file) else {
             continue;
         };
-        let reader = Reader::Node(mode.of_file(&file));
+        let file_mode = mode.of_file(&file);
+        let reader = Reader::Node(file_mode);
         for specifier in reader.imports(&text) {
             if !(specifier.starts_with("./") || specifier.starts_with("../")) {
                 continue;
             }
-            // A query or fragment (`./x.js?raw`) is a loader's or bundler's, which Node alone doesn't resolve.
-            if specifier.contains(['?', '#']) {
-                continue;
-            }
-            let Some(path) = tsconfig::join(tsconfig::parent(&file), &specifier) else {
+            let Some(specifier) = module_path(&specifier, file_mode) else {
                 continue;
             };
-            let candidates = loaded(&file, &path);
+            let Some(path) = tsconfig::join(tsconfig::parent(&file), specifier) else {
+                continue;
+            };
+            let candidates = loaded(project, listed, &file, &path);
             match candidates.iter().find(|candidate| listed.contains(candidate.as_str())) {
                 Some(found) => {
                     if reader.reads(found) && seen.insert(found.clone()) {
@@ -189,16 +198,47 @@ fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, mode: Mode, imp
     missing
 }
 
-/// The files Node may load for a relative import of `path` from `importer`: the path itself, then what it probes
-/// ([`PROBES`]). From TypeScript, which Node runs only through a loader that resolves an import of its output
-/// (`./x.js`) to its source (`x.ts`), the sources too.
-fn loaded(importer: &str, path: &str) -> Vec<String> {
-    let probed = std::iter::once(path.to_owned()).chain(PROBES.iter().map(|probe| format!("{path}{probe}")));
-    if tsconfig::source(importer) {
-        tsconfig::with_source_extensions(path).into_iter().chain(probed).collect()
-    } else {
-        probed.collect()
+/// The path a relative `specifier` names, as Node resolves it in `mode`: an ES module's import is a URL, whose query
+/// and fragment (`./x.js?v=1`) name the same file; CommonJS reads them as part of the file's name, which nothing
+/// committed has, so `None`.
+fn module_path(specifier: &str, mode: Mode) -> Option<&str> {
+    let end = specifier.find(['?', '#']);
+    match (end, mode) {
+        (None, _) => Some(specifier),
+        (Some(end), Mode::Import) => Some(&specifier[..end]),
+        (Some(_), Mode::Require) => None,
     }
+}
+
+/// The files Node may load for a relative import of `path` from `importer`: the path itself, with each extension
+/// Node probes, then, for a directory, the entry point its committed `package.json` names in `main`, then its index
+/// ([`PROBES`]). From TypeScript, which Node runs only through a loader that resolves an import of its output
+/// (`./x.js`) to its source (`x.ts`), the sources first.
+fn loaded(project: &Path, listed: &BTreeSet<&str>, importer: &str, path: &str) -> Vec<String> {
+    let (extensions, indexes): (Vec<&str>, Vec<&str>) = PROBES.iter().partition(|probe| !probe.starts_with('/'));
+    let probed = |path: &str| -> Vec<String> {
+        std::iter::once(path.to_owned())
+            .chain(extensions.iter().map(|probe| format!("{path}{probe}")))
+            .collect()
+    };
+    let manifest = format!("{path}/package.json");
+    let main = listed
+        .contains(manifest.as_str())
+        .then(|| read(project, &manifest))
+        .flatten()
+        .and_then(|text| serde_json::from_str::<Value>(projections_extractor_sdk::without_bom(&text)).ok())
+        .and_then(|manifest| tsconfig::join(path, manifest["main"].as_str()?));
+    let mut found: Vec<String> = if tsconfig::source(importer) {
+        tsconfig::with_source_extensions(path)
+    } else {
+        Vec::new()
+    };
+    found.extend(probed(path));
+    if let Some(main) = main {
+        found.extend(probed(&main));
+    }
+    found.extend(indexes.iter().map(|index| format!("{path}{index}")));
+    found
 }
 
 /// Adds the bare specifiers `reader` follows in `text` (`@acme/core`, not `./x`, `/x` or `node:fs`) to its own.
@@ -311,6 +351,50 @@ mod tests {
         let found = messages(&root, &tracked, "packages/mcp/bin/mcp.js");
         assert_eq!(found.len(), 2, "{found:#?}");
         assert!(found.iter().all(|message| message.starts_with("its sources import @acme/")));
+    }
+
+    #[test]
+    fn node_resolves_an_es_module_s_query_and_a_directory_s_main() {
+        let (root, mut tracked) = workspace();
+        // An ES module's query names the same file, which isn't committed.
+        std::fs::write(root.path().join("packages/mcp/bin/mcp.js"), "import '../dist/stdio.js?v=1'\n").unwrap();
+        let found = messages(&root, &tracked, "packages/mcp/bin/mcp.js");
+        assert!(
+            found[0].starts_with("its entry point packages/mcp/bin/mcp.js imports packages/mcp/dist/stdio.js,"),
+            "{found:#?}"
+        );
+        // A CommonJS directory import loads the entry point its committed manifest names.
+        let write = |file: &str, text: &str| {
+            let path = root.path().join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write("servers/notes/package.json", r#"{"name": "notes"}"#);
+        write("servers/notes/server.cjs", "require('./impl')\n");
+        write("servers/notes/impl/package.json", r#"{"main": "server.cjs"}"#);
+        write("servers/notes/impl/server.cjs", "module.exports = {}\n");
+        tracked.extend(
+            [
+                "servers/notes/package.json",
+                "servers/notes/server.cjs",
+                "servers/notes/impl/package.json",
+                "servers/notes/impl/server.cjs",
+            ]
+            .map(str::to_owned),
+        );
+        assert_eq!(messages(&root, &tracked, "servers/notes/server.cjs"), Vec::<String>::new());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_or_device_is_never_read() {
+        let (root, mut tracked) = workspace();
+        // Discovery runs untrusted: a committed link to a device that never ends is refused, not read.
+        std::os::unix::fs::symlink("/dev/zero", root.path().join("packages/mcp/src/zero.ts")).unwrap();
+        std::os::unix::fs::symlink("/dev/zero", root.path().join("packages/mcp/bin/zero.js")).unwrap();
+        tracked.extend(["packages/mcp/src/zero.ts", "packages/mcp/bin/zero.js"].map(str::to_owned));
+        assert_eq!(messages(&root, &tracked, "packages/mcp/bin/mcp.js").len(), 3);
+        assert_eq!(messages(&root, &tracked, "packages/mcp/bin/zero.js"), Vec::<String>::new());
     }
 
     #[test]

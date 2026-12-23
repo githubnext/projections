@@ -1,8 +1,8 @@
 //! `mcp-server` proposals need a server that runs the repository's own code: its detection patterns match every
 //! dependency manifest and MCP client configuration, so a candidate is the extractor's own detection
 //! (`candidacy::mcp_server`): a project that depends on an MCP SDK or publishes a server manifest, and one proposal
-//! per stdio entry point it identifies, named for its server when there are several. A server whose script, run with
-//! `node`, imports build output that isn't committed (its package's `dist/`, a workspace package's) needs that built at
+//! per stdio entry point it identifies, named for its server when there are several. A server whose scripts, run with
+//! `node`, import build output that isn't committed (its package's `dist/`, a workspace package's) needs that built at
 //! every revision first: a `build` need, by the build need rule TypeScript proposals share
 //! ([`super::typescript::unbuilt_script`]).
 
@@ -45,11 +45,15 @@ fn proposals(scan: &Scan) -> Vec<Value> {
                 basis["signal"] = json!({"file": signal.file, "what": signal.what});
             }
             let mut candidate = super::candidate(scan.descriptor, &id, basis, adopted, definition);
-            let needs = entry
-                .script
-                .as_deref()
-                .map(|script| super::typescript::unbuilt_script(&project, files, scan.listing.every, script))
-                .unwrap_or_default();
+            // What each script imports; a workspace package two of them load is one need.
+            let mut needs: Vec<Value> = Vec::new();
+            for script in &entry.scripts {
+                for need in super::typescript::unbuilt_script(&project, files, scan.listing.every, script) {
+                    if !needs.contains(&need) {
+                        needs.push(need);
+                    }
+                }
+            }
             if !needs.is_empty() {
                 candidate["needs"] = json!(needs);
             }
@@ -139,7 +143,7 @@ mod tests {
             name: name.to_owned(),
             inputs: serde_json::Value::Null,
             file: file.to_owned(),
-            script: None,
+            scripts: vec![],
         };
         let mut taken = std::collections::BTreeSet::new();
         let ids: Vec<String> = [

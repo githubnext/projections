@@ -52,16 +52,62 @@ fn project_path(part: &str, directory: &str) -> String {
     format!("{base}{}", path.trim_start_matches("./"))
 }
 
-/// The project's script a `node` command runs: the first of its arguments that is code of the project
-/// ([`runs_code`]), project-relative. `None` for another program.
-pub(super) fn node_script(command: &str, arguments: &[&str], directory: &str, files: &[String]) -> Option<String> {
+/// Node's options that take the next argument as their value unless written `--name=value` (`--require ./setup.cjs`,
+/// `-C development`), so it is no script.
+const NODE_VALUED: [&str; 17] = [
+    "-r",
+    "--require",
+    "--import",
+    "--loader",
+    "--experimental-loader",
+    "-C",
+    "--conditions",
+    "--env-file",
+    "--env-file-if-exists",
+    "--input-type",
+    "--title",
+    "--watch-path",
+    "--inspect-port",
+    "--disable-warning",
+    "--redirect-warnings",
+    "--openssl-config",
+    "--experimental-config-file",
+];
+
+/// Node's options whose value is a module it loads before the script (`--require ./setup.cjs`, `--import ./register.mjs`).
+const NODE_PRELOADS: [&str; 5] = ["-r", "--require", "--import", "--loader", "--experimental-loader"];
+
+/// Node's options that run code they are given instead of a script, after which every argument is the code's.
+const NODE_EVALUATES: [&str; 4] = ["-e", "--eval", "-p", "--print"];
+
+/// The project's scripts a `node` command runs, project-relative: each module it preloads (`--require`, `--import`) that
+/// is code of the project ([`runs_code`]), then its entry script, the first argument that isn't an option or an option's
+/// value, when that is code of the project. None for another program.
+pub(super) fn node_scripts(command: &str, arguments: &[&str], directory: &str, files: &[String]) -> Vec<String> {
     if name_of(command) != "node" {
-        return None;
+        return vec![];
     }
-    arguments
-        .iter()
-        .find(|part| runs_code(command, part, directory, files))
-        .map(|part| project_path(part, directory))
+    let code = |part: &str| runs_code(command, part, directory, files).then(|| project_path(part, directory));
+    let mut scripts = Vec::new();
+    let mut parts = arguments.iter();
+    while let Some(part) = parts.next() {
+        let (option, inline) = part.split_once('=').map_or((*part, None), |(option, value)| (option, Some(value)));
+        if *part == "--" {
+            scripts.extend(parts.next().and_then(|script| code(script)));
+            break;
+        } else if NODE_EVALUATES.contains(&option) {
+            break;
+        } else if NODE_VALUED.contains(&option) {
+            let value = inline.or_else(|| parts.next().copied());
+            if NODE_PRELOADS.contains(&option) {
+                scripts.extend(value.and_then(code));
+            }
+        } else if !part.starts_with('-') {
+            scripts.extend(code(part));
+            break;
+        }
+    }
+    scripts
 }
 
 /// Whether a command's part names a file or directory of the project: `${workspaceFolder}/server.mjs`, or, from where it

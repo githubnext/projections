@@ -803,7 +803,10 @@ fn pr_reads_only_the_pull_request_s_committed_definitions_and_says_so() {
     let review = first_document(&String::from_utf8_lossy(&output.stdout));
     let item = &review["comparisons"]["results"][0];
     let message = item["diagnostics"][0]["message"].as_str().unwrap_or_default();
-    assert!(message.contains("Definition path must be a regular directory"), "{item}");
+    assert!(
+        message.contains("Definition path must be a regular directory") && !message.contains("projections pr reads only"),
+        "{item}"
+    );
     // And so does a built-in that one of them would supply.
     let (output, _) = review_pull_request(root.path(), &before, &after, &["--json", "--id", "workspace-dependencies"]);
     let review = first_document(&String::from_utf8_lossy(&output.stdout));

@@ -267,9 +267,10 @@ impl Runner {
             DefinitionSource::Head => (after, before),
         };
         let sides = source.sides();
-        let definition = self
-            .definition(program, id)
-            .map_err(|error| error.context(self.undefined_advice(id, other, sides)))?;
+        let definition = self.definition(program, id).map_err(|error| {
+            let missing = error.is::<super::fallback::Undefined>();
+            error.context(self.undefined_advice(id, other, sides, missing))
+        })?;
         self.require_trust(&definition, super::TrustRequired::Both)?;
         let digest = self.definition_digest(&definition, program)?;
         let mut notices: Vec<String> = self.definition_notice(id, &definition, &digest, other, sides).into_iter().collect();
@@ -291,7 +292,8 @@ impl Runner {
     /// and an option that would work: the other revision's definition when it
     /// has one, else the working tree's or `HEAD`'s. It names only the places it
     /// read: a bare repository has no working tree, and an empty one no `HEAD`.
-    fn undefined_advice(&self, id: &str, other: &Revision, sides: Sides<'_>) -> String {
+    /// `missing` is whether the revision's definition is [`super::fallback::Undefined`].
+    fn undefined_advice(&self, id: &str, other: &Revision, sides: Sides<'_>, missing: bool) -> String {
         let Sides {
             definition: side,
             other: other_side,
@@ -312,7 +314,7 @@ impl Runner {
                 definition_name(reference)
             );
         }
-        self.undefined_message(id, &read)
+        self.undefined_message(id, &read, missing)
     }
 
     /// Explains how `other` defines the projection differently, if it does.

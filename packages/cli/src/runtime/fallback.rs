@@ -5,6 +5,19 @@ use anyhow::Result;
 
 use super::{Runner, compare::WORKING_TREE};
 
+/// That a revision doesn't define a projection and no built-in stands in for it: the failure that is a projection
+/// being defined nowhere, not one whose definition couldn't be read or isn't valid.
+#[derive(Debug)]
+pub(super) struct Undefined(pub(super) String);
+
+impl std::fmt::Display for Undefined {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Undefined {}
+
 impl Runner {
     /// Whether this repository has a working tree: a bare one doesn't.
     pub(super) fn has_working_tree(&self) -> Result<bool> {
@@ -25,17 +38,18 @@ impl Runner {
     }
 
     /// That projection `id` is defined at neither compared revision, nor at any of the `read` places
-    /// ([`Runner::fallback_references`]): every place it read, then [`Runner::undefined_note`], when there is one.
-    pub(super) fn undefined_message(&self, id: &str, read: &[(&str, &str)]) -> String {
+    /// ([`Runner::fallback_references`]): every place it read, then, when the revision's definition is `missing`
+    /// ([`Undefined`]) rather than unreadable or not valid, [`Runner::undefined_note`], if there is one.
+    pub(super) fn undefined_message(&self, id: &str, read: &[(&str, &str)], missing: bool) -> String {
         let revisions = "the base or the head revision";
         let message = match read {
             [] => format!("Projection {id} is not defined at {revisions}"),
             [(_, place)] => format!("Projection {id} is not defined at {revisions}, or {place}"),
             [(_, first), (_, second), ..] => format!("Projection {id} is not defined at {revisions}, {first} or {second}"),
         };
-        match &self.undefined_note {
-            Some(note) => format!("{message}. {note}"),
-            None => message,
+        match (&self.undefined_note, missing) {
+            (Some(note), true) => format!("{message}. {note}"),
+            _ => message,
         }
     }
 }

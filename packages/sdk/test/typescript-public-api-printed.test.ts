@@ -355,6 +355,8 @@ export class Table { static s = 1; static t = 1; x: typeof Table.s = 1 }
 /** A type-only export's case: a kept type depending on a value the export drops, in two revisions differing only in it. */
 interface Dependent {
   readonly name: string
+  /** The export whose text depends on the value; `Option` by default. */
+  readonly entity?: string
   readonly source: (value: string) => string
   readonly values: readonly [string, string]
 }
@@ -409,6 +411,18 @@ const dependents: readonly Dependent[] = [
     values: ['1', '2'],
   },
   {
+    name: 'typeof import() of its own module, by a renamed export',
+    entity: 'PublicOption',
+    source: v =>
+      `interface Option {}\nnamespace Option { export const k = ${v}; export type K = typeof import('./merged.js').PublicOption.k; }\nexport { Option as PublicOption };\n`,
+    values: ['1', '2'],
+  },
+  {
+    name: 'typeof import() of its own module, by its default export',
+    source: v => `${inOption(`export const k = ${v}; export type K = typeof import('./merged.js').default.k;`)}export default Option;\n`,
+    values: ['1', '2'],
+  },
+  {
     name: 'a named import of its own module',
     source: v => `import type {Option as O} from './merged.js';\n${inOption(`export const k = ${v}; export type K = typeof O.k;`)}`,
     values: ['1', '2'],
@@ -457,26 +471,27 @@ const dependents: readonly Dependent[] = [
   },
 ]
 
-/** Whether an extraction draws a runtime value of `Option`'s: a static, its call, constructor or `value`. */
-function drawsOptionValue(extraction: Extraction): boolean {
-  return [...texts(extraction).keys()].some(id => /^Option:(?:static[:-]|constructor$|value$)/u.test(id))
+/** Whether an extraction draws a runtime value of an export's: a static, its call, constructor or `value`. */
+function drawsValue(extraction: Extraction, entity: string): boolean {
+  const value = /^[^:]+:(?:static[:-]|constructor$|value$)/u
+  return [...texts(extraction).keys()].some(id => id.startsWith(`${entity}:`) && value.test(id))
 }
 
 test('a kept type depending on a value a type-only export drops changes with the value, which stays unexported', async t => {
   const barrel = (index: string) => async (source: string) => extract(t, {'src/merged.ts': source, 'src/index.ts': index})
   const typeOnly = barrel('export type * from "./merged.js";\n')
-  for (const {name, source, values} of dependents) {
+  for (const {name, entity = 'Option', source, values} of dependents) {
     await t.test(name, async () => {
       const [before, after] = await Promise.all(values.map(value => typeOnly(source(value))))
       if (!before || !after) assert.fail('expected two extractions')
-      assert.notEqual(texts(after).get('Option'), texts(before).get('Option'))
-      assert.ok(!drawsOptionValue(before) && !drawsOptionValue(after), 'the type-only barrel exports no value of Option')
+      assert.notEqual(texts(after).get(entity), texts(before).get(entity))
+      assert.ok(!drawsValue(before, entity) && !drawsValue(after, entity), `the type-only barrel exports no value of ${entity}`)
     })
   }
   // Exported as a value, the same namespace is drawn as statics, which is what the check above would see.
   const [first] = dependents
   if (!first) assert.fail('expected a case')
-  assert.ok(drawsOptionValue(await barrel('export * from "./merged.js";\n')(first.source(first.values[0]))))
+  assert.ok(drawsValue(await barrel('export * from "./merged.js";\n')(first.source(first.values[0])), 'Option'))
   // A name a signature's parameter binds isn't the namespace's value, which no type names and stays out.
   const shadowed = (v: string) => inOption(`export const x = ${v}; export interface Fn { f(x: string): typeof x }`)
   const [one, two] = await Promise.all(['1', '2'].map(value => typeOnly(shadowed(value))))

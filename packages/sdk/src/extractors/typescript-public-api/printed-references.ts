@@ -70,6 +70,30 @@ function importedPaths(ts: typeof TypeScript, clause: TypeScript.ImportClause | 
   } else return []
 }
 
+/**
+ * The local names a module's export `name` binds: its own, any `export {Option as name}` renames, and, for `default`,
+ * `export default Option` and a declaration exported as default under a name of its own.
+ */
+export function exportedLocals(ts: typeof TypeScript, file: TypeScript.SourceFile, name: string): string[] {
+  return [name, ...file.statements.flatMap(statement => renamedLocals(ts, statement, name))]
+}
+
+function renamedLocals(ts: typeof TypeScript, statement: TypeScript.Statement, name: string): string[] {
+  const clause = ts.isExportDeclaration(statement) && !statement.moduleSpecifier ? statement.exportClause : undefined
+  if (clause && ts.isNamedExports(clause)) {
+    return clause.elements.filter(item => item.name.text === name).map(item => (item.propertyName ?? item.name).text)
+  } else if (name !== 'default') return []
+  else if (ts.isExportAssignment(statement) && !statement.isExportEquals && ts.isIdentifier(statement.expression)) {
+    return [statement.expression.text]
+  } else return defaultDeclarationName(ts, statement)
+}
+
+function defaultDeclarationName(ts: typeof TypeScript, statement: TypeScript.Statement): string[] {
+  const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined
+  const named = ts.isClassDeclaration(statement) || ts.isFunctionDeclaration(statement) ? statement.name : undefined
+  return named && modifiers?.some(item => item.kind === ts.SyntaxKind.DefaultKeyword) ? [named.text] : []
+}
+
 /** A name's dotted path (`Inner.k`, `A.B.c`), or none for anything else. */
 export function dottedPath(ts: typeof TypeScript, node: Node): string[] | undefined {
   if (ts.isIdentifier(node)) return [node.text]

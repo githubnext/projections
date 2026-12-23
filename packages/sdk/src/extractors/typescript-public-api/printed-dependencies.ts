@@ -2,7 +2,7 @@
 // name (`type K = typeof k`, a computed member name `[key]`), whose types they're made of. A change to such a value's
 // type changes the types that name it, so its declaration stays, as declaration emit prints it, and the change shows.
 import type * as TypeScript from 'typescript'
-import {baseOf, dottedPath, importsOf, referenceOf} from './printed-references.ts'
+import {baseOf, dottedPath, exportedLocals, importsOf, referenceOf} from './printed-references.ts'
 import {boundBySignature, declaring, enclosingNamespace, merged} from './printed-scopes.ts'
 import {resolvedName} from './printed-names.ts'
 import {valueSide} from './printed-syntax.ts'
@@ -85,14 +85,19 @@ class Dependencies {
     }
   }
 
-  /** A dotted name in a module declaring the export, among the export's statements; the whole module for none. */
+  /**
+   * A dotted name in a module declaring the export, among the export's statements, its first part an export's name
+   * bound to the local declarations it exports; the whole module for none.
+   */
   #fromModule(path: readonly string[], followed: ReadonlySet<Node>): void {
     const [first] = path
     if (first === undefined) {
       for (const statement of this.#statements) this.#need(statement)
       return
     }
-    const found = this.#statements.flatMap(item => declaring(this.#ts, item, first))
+    const files = new Set(this.#statements.map(statement => statement.getSourceFile()))
+    const locals = [...files].flatMap(file => exportedLocals(this.#ts, file, first))
+    const found = this.#statements.flatMap(item => locals.flatMap(local => declaring(this.#ts, item, local)))
     for (const declaration of found) this.#select(declaration, path.slice(1), followed)
   }
 

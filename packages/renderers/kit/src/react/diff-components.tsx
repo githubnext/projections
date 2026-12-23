@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react'
 import {changedValue, identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
-import {statusLabels} from '../emphasis.js'
+import {statusMessageIds} from '../emphasis.js'
+import {useKitMessages} from './messages.js'
 import {formatValue, listMembers, valueLiteral, type ListMembers} from '../diff/lines.js'
 import {sameValue} from '../diff/fields.js'
 import {cutChange} from '../cut.js'
@@ -80,6 +81,7 @@ export function ValueChange({
   className?: string
 }) {
   const pane = useHeldPane()
+  const messages = useKitMessages()
   const isCode = (font ?? (code ? 'code' : 'text')) === 'code'
   const lists = scalarList(before) && scalarList(after)
   const members = pane ? undefined : (given ?? (lists ? listMembers(before, after) : undefined))
@@ -106,7 +108,7 @@ export function ValueChange({
     return (
       <span className={`pk-value-change${className ? ` ${className}` : ''}`} data-layout={layout}>
         <span className="pk-change-pill" data-change={shown.change} title={whole} {...excerptMark(pane === 'before' ? was : now)}>
-          <span className="sr-only">{statusLabels[shown.change]}: </span>
+          <span className="sr-only">{messages[statusMessageIds[shown.change]]}: </span>
           <span className="pk-label" {...label}>
             {breakable(shown.value, {title: whole})}
           </span>

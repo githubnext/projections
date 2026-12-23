@@ -9,6 +9,7 @@ import {cardWidthRange, entityKindLine} from '../../card-text.js'
 import {graphCardWidth} from '../../card-width.js'
 import {hasIcon} from '../../card-icons.js'
 import {usePaintGate} from '../shell/frame.js'
+import {useKitMessages} from '../messages.js'
 import {diffCardText} from '../../diff-card/text.js'
 import type {DiffCardText} from '../../diff-card/metrics.js'
 import type {FieldLine} from '../../diff/lines.js'
@@ -105,6 +106,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
  */
 function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasProps}) {
   const {model, schedule, comparing, visibleIds} = props
+  const messages = useKitMessages()
   // Under the Changes scope the model is a view of the whole one, which a renderer's own `source` (its input model) is
   // in All: Changes and All are views of one document, so the drawing stays while the other is laid out, and moves to it.
   const source = props.scope?.all ?? props.source
@@ -204,7 +206,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
         method,
         labelLines: text.props.labelLines,
         fields: fields?.get(row.id),
-        status: describeStatus?.(statusNode(row)) ?? statusParts(row),
+        status: describeStatus?.(statusNode(row)) ?? statusParts(row, messages),
         statusFit: text.props.statusFit,
         change: row,
         textScale,
@@ -215,7 +217,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     // The graph's cards share the width the widest needs, and their text wraps to it.
     const width = Math.max(cardWidthRange.min, badgeWidth, ...sized.map(row => card(row).width))
     return new Map(sized.map(row => [row.id, card(row, width)]))
-  }, [diff, sized, fields, textScale, badgeWidth, icon, text])
+  }, [diff, sized, fields, textScale, badgeWidth, icon, text, messages])
   // Hubs grow so the relationships into them keep apart (see `fanInWidths`); otherwise the cards keep one width and
   // line up in columns.
   const {subtitle} = props
@@ -392,7 +394,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   ) : (
     <div className="graph-container">
       <div className="graph-loading" role="status" aria-busy="true">
-        <span>Laying out the graph…</span>
+        <span>{messages['graph.laying-out']}</span>
       </div>
     </div>
   )

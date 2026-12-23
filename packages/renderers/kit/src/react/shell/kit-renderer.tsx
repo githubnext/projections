@@ -58,6 +58,8 @@ import {useSummaryReport} from './summary.js'
 import {useDetailsReport} from './details.js'
 import {uncheckedSurfacesAttribute} from '../../surfaces.js'
 import {stateHeight} from '../../constants/react.js'
+import {resolveKitMessages} from '../../messages.js'
+import {KitMessagesContext, useKitMessage} from '../messages.js'
 
 const ignoreSelect = () => undefined
 
@@ -216,15 +218,18 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   // The Changes scope of a comparison without changes says so (`showsNoChanges`) rather than drawing nothing.
   const unchanged = showsNoChanges(resolved, filter)
 
+  // The kit's words, with the renderer's own replacements.
+  const messages = useMemo(() => resolveKitMessages(options.messages), [options.messages])
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Escape' || selected === null) return
     if (event.target instanceof Element && event.target.closest('input, select, textarea')) return
     setSelection(null)
   }
   const content = () => {
-    if (renderer.failure) return <Failure title="Renderer not connected" message={renderer.failure} />
+    if (renderer.failure) return <Failure title="failure.not-connected" message={renderer.failure} />
     if (!init || !model || !presence) return <div className="pk-waiting" aria-busy="true" />
-    if (model.model instanceof Error) return <Failure title="This comparison could not be presented" message={model.model.message} />
+    if (model.model instanceof Error) return <Failure title="failure.comparison" message={model.model.message} />
     if (absent) {
       return (
         <FrameFill value={fill}>
@@ -341,7 +346,9 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                       <ScopeKeptContext value={reportKept}>
                         <ScopeLandingContext value={reportLanding}>
                           <ScopeSwitchContext value={subscribeSwitch}>
-                            <SentenceSplitterProvider splitter={options.sentenceSplitter}>{content()}</SentenceSplitterProvider>
+                            <KitMessagesContext value={messages}>
+                              <SentenceSplitterProvider splitter={options.sentenceSplitter}>{content()}</SentenceSplitterProvider>
+                            </KitMessagesContext>
                           </ScopeSwitchContext>
                         </ScopeLandingContext>
                       </ScopeKeptContext>
@@ -372,10 +379,11 @@ function AbsentPane(props: ComponentProps<typeof AbsentDomain>) {
   )
 }
 
-function Failure({title, message}: {title: string; message: string}) {
+function Failure({title, message}: {title: 'failure.not-connected' | 'failure.comparison'; message: string}) {
+  const words = useKitMessage(title)
   return (
     <div role="alert" className="error-state">
-      <h3>{title}</h3>
+      <h3>{words}</h3>
       <p>{message}</p>
     </div>
   )

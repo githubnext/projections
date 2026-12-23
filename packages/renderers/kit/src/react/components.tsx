@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ContextType,
   type ErrorInfo,
   type HTMLAttributes,
   type ReactNode,
@@ -13,18 +14,12 @@ import {
 import {BreakableText} from './breakable.js'
 import {type ChangeStatus, proseSpans} from '@githubnext/projections-schemas'
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
-import {
-  changedValue,
-  identifier,
-  keyed,
-  variedBeyond,
-  variedBeyondLabel,
-  type EntityChange,
-} from '@githubnext/projections-renderer-sdk/presentation'
+import {changedValue, identifier, keyed, variedBeyond, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {arrowHead, arrowHeadLength, arrowHeadStyle} from '../arrowhead.js'
 import {LegendContext} from './legend-context.js'
 import {surfaceMark} from '../surfaces.js'
-import {shownStatusParts, statusLabels, statusParts, type StatusPart} from '../emphasis.js'
+import {shownStatusParts, statusMessageIds, statusParts, type StatusPart} from '../emphasis.js'
+import {inKitWords, KitMessagesContext, useKitMessage, useKitMessages} from './messages.js'
 import {Icon, SvgIcon} from './icons.js'
 import {statusIconTop, svgIcon, svgIconGap, svgPartGap, svgWordAdvance, type StatusChange} from '../svg-status.js'
 import {FittedStatus} from './fitted-status.js'
@@ -49,17 +44,18 @@ export function Badge({
   varied?: EntityChange<unknown>['varied'] | undefined
   emphasis?: number
 }) {
+  const messages = useKitMessages()
   if (emphasis <= 0) return null
   return (
     <>
       {renamed && (
         <span className="badge renamed" style={{opacity: emphasis}} aria-hidden={!isAnnounced(emphasis)}>
-          <span className="pk-label">{statusLabels.renamed}</span>
+          <span className="pk-label">{messages[statusMessageIds.renamed]}</span>
         </span>
       )}
       {(!renamed || status !== 'unchanged') && (
         <span className={`badge ${status}`} style={{opacity: emphasis}} aria-hidden={!isAnnounced(emphasis)}>
-          <span className="pk-label">{statusLabels[status]}</span>
+          <span className="pk-label">{messages[statusMessageIds[status]]}</span>
         </span>
       )}
       {variedBeyond({status, varied}) && <VariedMarker emphasis={emphasis} />}
@@ -76,14 +72,15 @@ export function Badge({
  * other change, so an item that varied only within tolerance stays unchanged.
  */
 export function VariedMarker({emphasis = 1, change}: {emphasis?: number; change?: StatusChange}) {
+  const label = useKitMessage('status.varied-beyond-tolerance')
   if (!isDrawn(emphasis) || (change && !variedBeyond(change))) return null
   return (
     <span
       className="pk-varied"
       data-varied="beyond"
       role="img"
-      aria-label={variedBeyondLabel}
-      title={variedBeyondLabel}
+      aria-label={label}
+      title={label}
       style={{opacity: Math.min(1, emphasis)}}
       aria-hidden={!isAnnounced(emphasis) || undefined}
     >
@@ -110,7 +107,7 @@ function StatusText({
   boxed?: boolean
   reserve?: boolean
 }) {
-  const {parts, drawn} = shownStatusParts(change, emphasis, reserve)
+  const {parts, drawn} = shownStatusParts(change, emphasis, reserve, useKitMessages())
   if (!parts.length) return null
   return (
     <span
@@ -189,7 +186,8 @@ export function ChangeGlyph({
   description?: string | undefined
   className?: string
 }) {
-  const parts = isDrawn(emphasis) ? statusParts(change) : []
+  const messages = useKitMessages()
+  const parts = isDrawn(emphasis) ? statusParts(change, messages) : []
   const words = parts.length ? (description ?? parts.map(part => part.label).join(', ')) : undefined
   return (
     <span className={`pk-change-glyph${className ? ` ${className}` : ''}`} data-change-footer="" title={words} {...surfaceMark('status')}>
@@ -288,7 +286,11 @@ export function SvgChangeStatus({
    */
   lines?: number | undefined
 }) {
-  const parts = isDrawn(emphasis) ? (worded ?? statusParts(change)) : []
+  const messages = useKitMessages()
+  const varied = useKitMessage('status.varied-beyond-tolerance')
+  // The domain's own wording, with the words the kit gave it in the renderer's.
+  const domain = worded && inKitWords(worded, messages)
+  const parts = isDrawn(emphasis) ? (domain ?? statusParts(change, messages)) : []
   const word = useRef<SVGTextElement | null>(null)
   // The font the words are drawn in, read once painted (and kept for the next status); until then words are
   // estimated at the label metrics' average advance.
@@ -369,8 +371,8 @@ export function SvgChangeStatus({
         )
       })}
       {marker && (
-        <g className="pk-varied" data-varied="beyond" role="img" aria-label={variedBeyondLabel}>
-          <title>{variedBeyondLabel}</title>
+        <g className="pk-varied" data-varied="beyond" role="img" aria-label={varied}>
+          <title>{varied}</title>
           <SvgIcon name="varied" x={start + total - svgIcon} y={statusIconTop(y)} size={svgIcon} />
         </g>
       )}
@@ -446,12 +448,13 @@ export function NameLine({children, badges, className}: {children: ReactNode; ba
  * A domain renderer's empty state, announced as a status: `title` as its heading (`No visible entities` by default)
  * and `children` explaining why, for example that a search matched nothing.
  */
-export function EmptyDomain({title = 'No visible entities', children}: {title?: string; children: ReactNode}) {
+export function EmptyDomain({title, children}: {title?: string; children: ReactNode}) {
   // It says so in place of a picture: it draws nothing.
   useDrawnPart(nothingDrawn)
+  const untitled = useKitMessage('empty.no-visible-entities')
   return (
     <div className="empty-state" role="status">
-      <h3>{title}</h3>
+      <h3>{title ?? untitled}</h3>
       <p>{children}</p>
     </div>
   )
@@ -488,8 +491,10 @@ export function StatusNotice({children, className}: {children: ReactNode; classN
  * Distinct entity kinds, as a legend the host draws once beside every pane.
  * Outside a kit renderer it draws them as compact chips.
  */
-export function KindLegend({kinds, label = 'Entity kinds'}: {kinds: readonly string[]; label?: string}) {
+export function KindLegend({kinds, label: named}: {kinds: readonly string[]; label?: string}) {
   const report = use(LegendContext)
+  const unnamed = useKitMessage('legend.entity-kinds')
+  const label = named ?? unnamed
   const key = JSON.stringify([label, kinds])
   useEffect(() => {
     if (!report) return undefined
@@ -547,6 +552,9 @@ interface BoundaryProps {
 
 /** Contains a presentation failure and reports it; the host's table and text views stay available. */
 export class RendererBoundary extends Component<BoundaryProps, {error: string | null; resetKey: unknown}> {
+  /** The kit's words for its failure (`failure.presentation`). */
+  static override contextType = KitMessagesContext
+  declare context: ContextType<typeof KitMessagesContext>
   /** The caught failure's message, or `null` while the children render; the `resetKey` it was caught under. */
   override state = {error: null as string | null, resetKey: this.props.resetKey}
   /** Keeps a thrown error's message (or its string form, for a non-`Error`) to show in place of the children. */
@@ -565,9 +573,9 @@ export class RendererBoundary extends Component<BoundaryProps, {error: string | 
   override render() {
     return this.state.error ? (
       <div className="error-state" role="alert">
-        <h3>This presentation could not be rendered</h3>
+        <h3>{this.context['failure.presentation']}</h3>
         <p>{this.state.error}</p>
-        <p>The host's table and text views remain available.</p>
+        <p>{this.context['failure.presentation-fallback']}</p>
       </div>
     ) : (
       this.props.children

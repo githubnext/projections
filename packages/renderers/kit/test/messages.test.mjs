@@ -1,0 +1,39 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {describeChange, kitMessages, statusLabels, statusParts} from '../dist/index.js'
+import {kitMessageIds, resolveKitMessages} from '../dist/messages.js'
+
+test("every one of the kit's words has a stable ID and an English default", () => {
+  assert.ok(kitMessageIds.length > 0)
+  for (const id of kitMessageIds) {
+    assert.match(id, /^[a-z]+(?:-[a-z]+)*\.[a-z]+(?:-[a-z]+)*$/u, `${id} is a group and a name, in kebab case`)
+    assert.equal(typeof kitMessages[id], 'string', `${id} has an English default`)
+    assert.notEqual(kitMessages[id].trim(), '', `${id} has an English default`)
+  }
+})
+
+test("a renderer's words replace the defaults it names, and every other ID keeps its English", () => {
+  const messages = resolveKitMessages({'status.added': 'Añadido', 'table.change-heading': 'Cambio', 'status.removed': undefined})
+  assert.equal(messages['status.added'], 'Añadido')
+  assert.equal(messages['table.change-heading'], 'Cambio')
+  assert.equal(messages['status.removed'], 'Removed')
+  assert.equal(messages['absent.not-in-revision'], 'Not in this revision')
+  assert.equal(resolveKitMessages(undefined), kitMessages)
+  // The status helpers word a change in the messages given, and in English without them.
+  assert.deepEqual(
+    statusParts({status: 'added'}, messages).map(part => part.label),
+    ['Añadido'],
+  )
+  assert.equal(describeChange({status: 'modified', renamed: true}), 'Renamed and modified')
+  assert.equal(describeChange({status: 'added'}, messages), 'Añadido')
+})
+
+test("the exported status words are the catalog's English", () => {
+  assert.deepEqual(statusLabels, {
+    added: kitMessages['status.added'],
+    removed: kitMessages['status.removed'],
+    modified: kitMessages['status.modified'],
+    renamed: kitMessages['status.renamed'],
+    unchanged: kitMessages['status.unchanged'],
+  })
+})

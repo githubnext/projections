@@ -4,6 +4,9 @@ import type ts from 'typescript'
 import {unresolvedDeclaration, type Unresolved} from './unresolved.js'
 import {UNRESOLVED_TEXT} from '../constants.js'
 
+/** How an inferred implicit `any` is written, as TypeScript's declaration emit writes it. */
+const IMPLICIT_ANY = 'any'
+
 export class Met {
   /** Each type met, once by name and place. */
   readonly all = new Map<string, Unresolved>()
@@ -28,14 +31,17 @@ export class Met {
    * Record what the innermost of the declarations being rendered (`frames`, outermost first) that writes a name that
    * didn't resolve writes (`namesIn`), as an inherited member's type is the base its class names; else, when none does,
    * the innermost's own type, which the checker couldn't infer. Returns what a type that didn't resolve is written as
-   * where no declaration writes it: {@link UNRESOLVED_TEXT}.
+   * where no declaration writes it: {@link UNRESOLVED_TEXT}. An inferred type the compiler gives `any` (`implicit`, an
+   * index the type has no signature for) resolved to `any`: it is written so, and nothing is recorded.
    */
-  declared(frames: readonly ts.Node[], namesIn: (node: ts.Node) => readonly Unresolved[]): string {
+  declared(frames: readonly ts.Node[], namesIn: (node: ts.Node) => readonly Unresolved[], implicit: (node: ts.Node) => boolean): string {
     const names = frames
       .toReversed()
       .map(namesIn)
       .find(found => found.length > 0)
-    for (const item of names ?? [unresolvedDeclaration(frames.at(-1))]) this.record(item)
+    const innermost = frames.at(-1)
+    if (!names && innermost && implicit(innermost)) return IMPLICIT_ANY
+    for (const item of names ?? [unresolvedDeclaration(innermost)]) this.record(item)
     return UNRESOLVED_TEXT
   }
 

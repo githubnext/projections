@@ -9,13 +9,17 @@ import {unwrap} from './written.js'
 import {
   aliasOf,
   computedFromValue,
+  entityText,
   importTypeText,
   keyedByValue,
   keywordText,
   literalText,
   loose,
+  looserThanPostfix,
+  NAMED,
+  shadowed,
+  targetOf,
   parameterList,
-  postfix,
   tupleElement,
   typeLiteral,
   type Write,
@@ -29,6 +33,8 @@ export interface SyntaxRenderer {
   spelled: (symbol: ts.Symbol) => boolean
   /** The name a symbol `spelled` is spelled by: its own, or by its namespace's (`API.Left`). */
   nameOf: (symbol: ts.Symbol) => string
+  /** A type's text as a union or intersection operand: a function or conditional type the checker wrote, grouped. */
+  operand: (text: string) => string
   /** Record a name an annotation writes that didn't resolve, where it is written. */
   unresolved: (node: ts.Node, name: string) => void
 }
@@ -50,41 +56,84 @@ export function syntaxWrittenOf(checker: ts.TypeChecker, render: SyntaxRenderer)
   const generic = (node: ts.Node): boolean =>
     (ts.isTypeNode(node) && (ts.isThisTypeNode(node) || Boolean(typeOf(node).flags & ts.TypeFlags.Instantiable))) ||
     (ts.forEachChild(node, child => generic(child) || undefined) ?? false)
-  /** The checker's text, an alias's own right-hand side written out rather than by the alias's name. */
-  const resolved = (node: ts.TypeNode, seen: Trail): string => {
+  /**
+   * `value`'s text as the checker gives it for `node`. A type alias's own right-hand side is written out, never by the
+   * alias's name, which the checker gives the instantiation of a generic alias it names (`type Option = Thenable<…>`).
+   */
+  const checkerText = (node: ts.TypeNode, value: ts.Type, seen: Trail): string => {
     const alias = aliasOf(node)
-    return render.type(typeOf(node), seen, alias && checker.getSymbolAtLocation(alias.name))
+    return render.type(value, seen, alias && checker.getSymbolAtLocation(alias.name))
+  }
+  const resolved = (node: ts.TypeNode, seen: Trail): string => checkerText(node, typeOf(node), seen)
+  /** How many names that didn't resolve this printer has recorded, so a reference can tell whether its arguments did. */
+  let recorded = 0
+  const mark = (node: ts.Node, text: string): void => {
+    recorded += 1
+    render.unresolved(node, text)
   }
   const typeArguments = (nodes: readonly ts.TypeNode[] | undefined, seen: Trail): string =>
     nodes !== undefined && nodes.length > 0 ? `<${nodes.map(item => write(item, seen)).join(', ')}>` : ''
-  /** A name written by reference (`Options`, `api.Options<T>`, `extends Base`), as the rule above writes it. */
-  const reference = (node: ts.TypeNode, name: ts.Node, args: readonly ts.TypeNode[] | undefined, seen: Trail): string => {
+  /**
+   * The name a symbol is spelled by here: its canonical name, unless that names something else where it's written (an
+   * import renamed `AppShape` beside a type parameter `Shape`), when it's the name as written.
+   */
+  const spelledHere = (node: ts.Node, name: ts.EntityName | ts.Expression, symbol: ts.Symbol): string => {
+    const canonical = render.nameOf(symbol)
+    const written = entityText(name)
+    const [first = canonical] = canonical.split('.')
+    if (written !== canonical && shadowed(checker, node, first, symbol)) return written
+    else return canonical
+  }
+
+  /**
+   * A name written by reference (`Options`, `api.Options<T>`, `extends Base`), as the rule above writes it. Where the
+   * type doesn't resolve, the name is recorded if it's the name that didn't (`Hono`), else what its arguments name
+   * (`Partial<Hono>` records `Hono`), else, when they name nothing that didn't, the reference as a whole.
+   */
+  const reference = (
+    node: ts.TypeNode,
+    name: ts.EntityName | ts.Expression,
+    args: readonly ts.TypeNode[] | undefined,
+    seen: Trail,
+  ): string => {
     const value = typeOf(node)
+    const symbol = targetOf(checker, name)
     if (unresolvedType(value)) {
-      const text = name.getText(node.getSourceFile())
-      render.unresolved(node, text)
-      return `${text}${typeArguments(args, seen)}`
+      const before = recorded
+      const text = `${symbol ? spelledHere(node, name, symbol) : entityText(name)}${typeArguments(args, seen)}`
+      if (!symbol || recorded === before) mark(node, entityText(name))
+      return text
     }
-    const found = checker.getSymbolAtLocation(name)
-    const symbol = found && found.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(found) : found
-    if (symbol === undefined || !render.spelled(symbol)) return render.type(value, seen)
-    else return `${render.nameOf(symbol)}${typeArguments(args, seen)}`
+    if (symbol === undefined || !render.spelled(symbol)) return checkerText(node, value, seen)
+    else return `${spelledHere(node, name, symbol)}${typeArguments(args, seen)}`
   }
   /** A `typeof` or import type: the checker's text, or as written where it doesn't resolve. */
   const query = (node: ts.ImportTypeNode | ts.TypeQueryNode, seen: Trail): string => {
     if (!unresolvedType(typeOf(node))) return resolved(node, seen)
-    const text = ts.isImportTypeNode(node)
-      ? importTypeText(node, typeArguments(node.typeArguments, seen))
-      : node.getText(node.getSourceFile())
-    render.unresolved(node, text)
+    const args = typeArguments(node.typeArguments, seen)
+    const text = ts.isImportTypeNode(node) ? importTypeText(node, args) : `typeof ${entityText(node.exprName)}${args}`
+    mark(node, text)
     return text
+  }
+  /** Whether the checker's text for a type is a union or intersection to group: not one spelled by a name. */
+  const compound = (node: ts.TypeNode, text: string): boolean => {
+    const value = typeOf(node)
+    return (value.isUnion() || value.isIntersection()) && !NAMED.test(text)
   }
   /** A union's or intersection's operand, grouped where it binds looser: an intersection's unions too. */
   const operand = (node: ts.TypeNode, seen: Trail, intersecting: boolean): string => {
     const inner = unwrap(node)
     const text = write(inner, seen)
-    const union = intersecting && (ts.isUnionTypeNode(inner) || (computedFromValue(inner) && typeOf(inner).isUnion()))
-    return loose(inner) || union ? `(${text})` : text
+    const union = intersecting && (ts.isUnionTypeNode(inner) || (!ts.isIntersectionTypeNode(inner) && compound(inner, text)))
+    if (loose(inner) || union) return `(${text})`
+    else return render.operand(text)
+  }
+  /** A type written before a postfix `[]` or `[K]`, grouped where it binds looser, checker text included. */
+  const postfix = (node: ts.TypeNode, seen: Trail): string => {
+    const inner = unwrap(node)
+    const text = write(inner, seen)
+    if (looserThanPostfix(inner) || compound(inner, text) || render.operand(text) !== text) return `(${text})`
+    else return text
   }
   /** An array, as the checker writes one: `Array<T>`, `ReadonlyArray<T>`, whichever way the source spells it. */
   const array = (node: ts.TypeNode, seen: Trail): string | undefined => {
@@ -96,11 +145,12 @@ export function syntaxWrittenOf(checker: ts.TypeChecker, render: SyntaxRenderer)
   /** Each kind of type node this printer writes from its syntax; any other is the checker's (`resolved`). */
   const syntactic = (node: ts.TypeNode, seen: Trail): string | undefined => {
     const next: Write = item => write(item, seen)
+    const postfixed: Write = item => postfix(item, seen)
     if (ts.isLiteralTypeNode(node)) return literalText(node)
     if (ts.isTypeReferenceNode(node)) return reference(node, node.typeName, node.typeArguments, seen)
     if (ts.isExpressionWithTypeArguments(node)) return reference(node, node.expression, node.typeArguments, seen)
     if (ts.isImportTypeNode(node) || ts.isTypeQueryNode(node)) return query(node, seen)
-    if (ts.isTupleTypeNode(node)) return `[${node.elements.map(item => tupleElement(item, next)).join(', ')}]`
+    if (ts.isTupleTypeNode(node)) return `[${node.elements.map(item => tupleElement(item, next, postfixed)).join(', ')}]`
     if (ts.isUnionTypeNode(node)) {
       return node.types
         .map(item => operand(item, seen, false))
@@ -108,8 +158,8 @@ export function syntaxWrittenOf(checker: ts.TypeChecker, render: SyntaxRenderer)
         .join(' | ')
     }
     if (ts.isIntersectionTypeNode(node)) return node.types.map(item => operand(item, seen, true)).join(' & ')
-    if (ts.isTypeOperatorNode(node)) return `${ts.tokenToString(node.operator) ?? ''} ${postfix(node.type, next)}`
-    if (ts.isIndexedAccessTypeNode(node)) return `${postfix(node.objectType, next)}[${write(node.indexType, seen)}]`
+    if (ts.isTypeOperatorNode(node)) return `${ts.tokenToString(node.operator) ?? ''} ${postfix(node.type, seen)}`
+    if (ts.isIndexedAccessTypeNode(node)) return `${postfix(node.objectType, seen)}[${write(node.indexType, seen)}]`
     if (ts.isFunctionTypeNode(node)) return `${parameterList(node.parameters, next)} => ${write(node.type, seen)}`
     if (ts.isConstructorTypeNode(node)) return `new ${parameterList(node.parameters, next)} => ${write(node.type, seen)}`
     if (ts.isTypeLiteralNode(node)) return typeLiteral(node, next)

@@ -33,9 +33,8 @@ import {builtInLimitations, written} from './outcome.ts'
 export function declareUnresolved(api: Api, item: Export, site: TypeScript.Declaration, surfaces: Map<string, string>): void {
   const {entry} = item
   const source = site.getSourceFile()
-  const module = moduleSpecifier(api.analysis.compiler, site)
-  const name = module === undefined ? item.name : `import(${JSON.stringify(module)}).${item.name}`
-  const signature = `${item.name}: ${UNRESOLVED_TEXT}`
+  const module = item.star ?? moduleSpecifier(api.analysis.compiler, site)
+  const {name, signature} = unresolvedExport(item, module)
   const surface = surfaces.get(item.id)
   if (surface !== undefined && surface !== signature) {
     throw new Error(
@@ -59,6 +58,14 @@ export function declareUnresolved(api: Api, item: Export, site: TypeScript.Decla
   }
   const line = source.getLineAndCharacterOfPosition(site.getStart(source)).line + 1
   api.drawUnresolved(entity, [{name, file: source.fileName, line}])
+}
+
+/** What an export that didn't resolve is marked with (`import("./generated").Client`) and how it's written. */
+function unresolvedExport(item: Export, module: string | undefined): {name: string; signature: string} {
+  const star = item.star === undefined ? undefined : JSON.stringify(item.star)
+  if (star !== undefined) return {name: `import(${star})`, signature: `export * from ${star}`}
+  else if (module === undefined) return {name: item.name, signature: `${item.name}: ${UNRESOLVED_TEXT}`}
+  else return {name: `import(${JSON.stringify(module)}).${item.name}`, signature: `${item.name}: ${UNRESOLVED_TEXT}`}
 }
 
 /** The module an export or import declaration around `site` names (`'./generated'`), if any. */

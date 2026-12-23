@@ -39,6 +39,7 @@ import {options, type Options} from './options.ts'
 import {Api, ENTITY, NAMESPACE, RESERVED, type ApiContext, type Export} from './api.ts'
 import {builtInLimitations, CHECKED_ANALYSIS, ECOSYSTEM, SCHEMA, written} from './outcome.ts'
 import {declareUnresolved, localized} from './syntax-first.ts'
+import {distantBases, unresolvedStars} from './syntax-first-exports.ts'
 
 export {ECOSYSTEM, SCHEMA} from './outcome.ts'
 export {UNRESOLVED_FACT} from './syntax-first.ts'
@@ -120,22 +121,26 @@ export function exportsOf(api: Api): Export[] {
     const {checker} = entrySource(project, entry)
     const module = entryModule(project, entry)
     const aliases = checker.getExportsOfModule(module)
-    if (aliases.length) api.listed.add(entry)
-    return aliases.map((alias): Omit<Export, 'reported'> => {
-      const symbol = resolve(checker, alias)
-      const typeOnly = hasRuntimeSurface(symbol) && isTypeOnlyExport(checker, module, alias.name)
-      const site = alias.declarations?.[0]
-      return {
-        entry,
-        name: alias.name,
-        id: exportId(entry.pkg.name, entry.subpath, alias.name),
-        checker,
-        symbol,
-        declaration: symbol?.valueDeclaration ?? symbol?.declarations?.[0],
-        ...(typeOnly ? {typeOnly: true} : {}),
-        ...(site ? {site} : {}),
-      }
-    })
+    const stars = unresolvedStars(api, entry, checker, module)
+    if (aliases.length || stars.length) api.listed.add(entry)
+    return [
+      ...stars,
+      ...aliases.map((alias): Omit<Export, 'reported'> => {
+        const symbol = resolve(checker, alias)
+        const typeOnly = hasRuntimeSurface(symbol) && isTypeOnlyExport(checker, module, alias.name)
+        const site = alias.declarations?.[0]
+        return {
+          entry,
+          name: alias.name,
+          id: exportId(entry.pkg.name, entry.subpath, alias.name),
+          checker,
+          symbol,
+          declaration: symbol?.valueDeclaration ?? symbol?.declarations?.[0],
+          ...(typeOnly ? {typeOnly: true} : {}),
+          ...(site ? {site} : {}),
+        }
+      }),
+    ]
   })
   return reporting(found)
 }
@@ -202,7 +207,7 @@ export function declare(api: Api, item: Export, surfaces: Map<string, string>): 
     confidence: 'authoritative',
   }
   api.draw({exported: {...item, symbol, declaration}, description: described, entity})
-  api.mark(item.id, unresolved)
+  api.mark(item.id, [...unresolved, ...distantBases(api, item.checker, symbol)])
 }
 
 /** The members stage (`TYPESCRIPT_PUBLIC_API.MEMBERS`): the public members of each drawn class and interface. */
@@ -269,11 +274,12 @@ async function runStages(context: ApiContext, pipeline: Pipeline<Api>): Promise<
 /**
  * What the compiler reported explains most failures of the built-in's stages to find the API: such a failure is
  * reported as the analysis failure it is, with why the API couldn't be found ahead of its explanation. An extension's
- * stage fails as it threw.
+ * stage fails as it threw. Syntax first, the compiler's errors fail nothing, so a stage's failure is its own.
  */
 function failed(analysis: Analysis, error: unknown): unknown {
   const {project, scoped} = analysis
-  if (!project.errors.length || !(error instanceof Error) || error instanceof StageFailure) return error
+  const asThrown = analysis.mode === ANALYSIS.syntaxFirst || error instanceof StageFailure
+  if (!project.errors.length || !(error instanceof Error) || asThrown) return error
   const failure = analysisFailure(project, project.errors, scoped)
   return new ExtractorFailure(failure.summary, failure.first, `${error.message}\n${failure.message}`, {cause: error})
 }

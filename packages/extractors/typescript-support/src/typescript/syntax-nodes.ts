@@ -1,8 +1,7 @@
 // Syntax first: what the annotation printer (`syntaxWrittenOf`, ./syntax.ts) reads from type nodes alone, and how it
 // writes the parts of a type built from members (type literals, parameter lists, tuples) given how to write a type.
 import ts from 'typescript'
-import {importedModule, textOrder} from './printing.js'
-import {unwrap} from './written.js'
+import {importedModule, parameterName, textOrder} from './printing.js'
 
 /** How the printer writes one type node: from its syntax, or as the checker gives it. */
 export type Write = (node: ts.TypeNode) => string
@@ -56,6 +55,33 @@ export function keywordText(node: ts.TypeNode): string | undefined {
   else return undefined
 }
 
+/** What a name refers to, through import aliases; nothing when it doesn't resolve to a declaration. */
+export function targetOf(checker: ts.TypeChecker, name: ts.Node): ts.Symbol | undefined {
+  const found = checker.getSymbolAtLocation(name)
+  const symbol = found && found.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(found) : found
+  if (symbol?.declarations === undefined || symbol.declarations.length === 0) return undefined
+  else return symbol
+}
+
+/** Whether `name` names something other than `symbol` where `node` is (a type parameter beside an import renamed from it). */
+export function shadowed(checker: ts.TypeChecker, node: ts.Node, name: string, symbol: ts.Symbol): boolean {
+  const resolved = (item: ts.Symbol): ts.Symbol => (item.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item)
+  return checker
+    .getSymbolsInScope(node, ts.SymbolFlags.Type | ts.SymbolFlags.Namespace)
+    .some(item => item.name === name && resolved(item) !== symbol)
+}
+
+/** Text the checker writes for a type by its name alone (`Options`, `API.Left`, `Box<string | number>`). */
+export const NAMED = /^[\w$.]+(?:<.*>)?$/u
+
+/** An entity name (`Options`, `api.Options`, `api.v1.Options`) as code writes it, whatever its spacing in the source. */
+export function entityText(name: ts.Node): string {
+  if (ts.isIdentifier(name) || ts.isPrivateIdentifier(name)) return name.text
+  if (ts.isQualifiedName(name)) return `${entityText(name.left)}.${name.right.text}`
+  if (ts.isPropertyAccessExpression(name)) return `${entityText(name.expression)}.${name.name.text}`
+  return name.getText(name.getSourceFile())
+}
+
 /** A member's name as written, a quoted one in double quotes, as the checker writes it. */
 function propertyName(name: ts.PropertyName): string {
   return ts.isStringLiteral(name) ? JSON.stringify(name.text) : name.getText(name.getSourceFile())
@@ -64,7 +90,7 @@ function propertyName(name: ts.PropertyName): string {
 /** A module an import type names, as written, a host path by its module (`importedModule`'s rule). */
 export function importTypeText(node: ts.ImportTypeNode, args: string): string {
   const argument = ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal) ? node.argument.literal.text : ''
-  const qualifier = node.qualifier ? `.${node.qualifier.getText(node.getSourceFile())}` : ''
+  const qualifier = node.qualifier ? `.${entityText(node.qualifier)}` : ''
   return `${node.isTypeOf ? 'typeof ' : ''}import(${JSON.stringify(importedModule(argument))})${qualifier}${args}`
 }
 
@@ -73,7 +99,8 @@ export function parameterList(items: readonly ts.ParameterDeclaration[], write: 
   const parameter = (item: ts.ParameterDeclaration): string => {
     const optional = item.questionToken !== undefined || item.initializer !== undefined
     const type = item.type ? write(item.type) : 'any'
-    return `${item.dotDotDotToken ? '...' : ''}${item.name.getText(item.getSourceFile())}${optional ? '?' : ''}: ${type}`
+    // A destructured parameter by its pattern as the printer writes it, whatever the source's spacing.
+    return `${item.dotDotDotToken ? '...' : ''}${parameterName(item.name)}${optional ? '?' : ''}: ${type}`
   }
   return `(${items.map(parameter).join(', ')})`
 }
@@ -108,19 +135,12 @@ export function typeLiteral(node: ts.TypeLiteralNode, write: Write): string {
   return members.length ? `{ ${members.join('; ')} }` : '{}'
 }
 
-/** A type written where a postfix `[]` or `[K]` follows it, grouped when it binds looser. */
-export function postfix(node: ts.TypeNode, write: Write): string {
-  const inner = unwrap(node)
-  const text = write(inner)
-  return looserThanPostfix(inner) ? `(${text})` : text
-}
-
-/** A tuple's element as written: named, optional or rest. */
-export function tupleElement(node: ts.TypeNode, write: Write): string {
+/** A tuple's element as written: named, optional or rest; `postfix` writes a type a `?` follows. */
+export function tupleElement(node: ts.TypeNode, write: Write, postfix: Write): string {
   if (ts.isNamedTupleMember(node)) {
     return `${node.dotDotDotToken ? '...' : ''}${node.name.text}${node.questionToken ? '?' : ''}: ${write(node.type)}`
   }
-  if (ts.isOptionalTypeNode(node)) return `${postfix(node.type, write)}?`
+  if (ts.isOptionalTypeNode(node)) return `${postfix(node.type)}?`
   if (ts.isRestTypeNode(node)) return `...${write(node.type)}`
   return write(node)
 }

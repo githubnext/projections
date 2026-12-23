@@ -2,6 +2,7 @@ import ts from 'typescript'
 import {displayName, modifiers, privateMember, uniqueSymbolName} from './symbols.js'
 import {
   acceptedReference,
+  implicitAnyOf,
   unresolvedDeclaration,
   implicitInference,
   judgedNames,
@@ -15,6 +16,7 @@ import {annotation, writtenOf} from './written.js'
 import {memberWriting} from './mapped.js'
 import {syntaxWrittenOf} from './syntax.js'
 import {Met} from './met.js'
+import {Budgets} from './budgets.js'
 import {canonicalTypeText, enumValue, parameterName, propertyKey, textOrder, withoutOptionality} from './printing.js'
 import {enumsOf} from './enums.js'
 import {namedConstituents, parametersOf, withoutDefaults} from './aliases.js'
@@ -22,7 +24,6 @@ import {ARRAY_NAMES, arrayKind} from './arrays.js'
 import {typeParameterScopes} from './type-parameters.js'
 import type {UntypedModule} from './untyped.js'
 import {MAX_TYPE_DEPTH} from '../constants.js'
-import {Budgets} from './budgets.js'
 
 /** What a type's text is being rendered inside: the types and the declared symbols around it, outermost first. */
 export type Trail = ReadonlySet<ts.Type | ts.Symbol>
@@ -66,12 +67,14 @@ export function typeText(
   const ignored = new Map<string, Unresolved>()
   /** The declarations being rendered, outermost first: where an unresolved type met while rendering them is written. */
   const frames: ts.Node[] = []
-  /** Expansions known to run past the budget, so they're written by name without expanding again (see `Budgets`). */
-  const budgets = new Budgets()
   const scopes = typeParameterScopes(checker)
   const scanned = new Map<ts.Node, Unresolved[]>()
   /** Syntax first, every unresolved type met, and what each declaration being rendered met (see `Met`). */
   const met = new Met()
+  /** Whether an inferred type the checker couldn't give is an implicit `any` (syntax first). */
+  const implicitAny = implicitAnyOf(checker, untyped)
+  /** Expansions known to run past the budget, so they're written by name without expanding again (see `Budgets`). */
+  const budgets = new Budgets(met)
   const within = <T>(node: ts.Node | undefined, render: () => T): T => {
     if (!node) return render()
     frames.push(node)
@@ -119,7 +122,7 @@ export function typeText(
    * Record an unresolved type met while rendering, and the text that stands for it, if not the checker's. Syntax first,
    * one rule: what the innermost declaration that names one writes, else its own type (see `Met.declared`).
    */
-  const unresolvedHere = syntaxFirst ? () => met.declared(frames, namesIn) : checkedUnresolvedHere
+  const unresolvedHere = syntaxFirst ? () => met.declared(frames, namesIn, implicitAny) : checkedUnresolvedHere
   const namedFiles = new Set<string>()
   const DECLARED = ts.SymbolFlags.Interface | ts.SymbolFlags.Class | ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Enum
   /** A type a declaration writes (`node`), by reference where the checker would resolve it away, else as `value` is. */
@@ -434,6 +437,7 @@ export function typeText(
       type,
       spelled,
       nameOf: spelledAs,
+      operand,
       unresolved: (node: ts.Node, name: string) => met.recordAt(node, name),
     })
   function written(node: ts.TypeNode | undefined, seen: Trail): string | undefined {

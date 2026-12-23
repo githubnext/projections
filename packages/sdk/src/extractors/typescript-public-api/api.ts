@@ -44,6 +44,11 @@ export interface Export {
   /** Where the entry point's module exports it (its export specifier or declaration), whether or not it resolved. */
   readonly site?: ts.Declaration
   /**
+   * Syntax first, an `export * from` a module that didn't resolve, which exports names no one can list: the module it
+   * names. Drawn as one marked entity, so the names it stands for aren't lost silently.
+   */
+  readonly star?: string
+  /**
    * Whether this entry reports it: a declaration a wildcard subpath (`./*`) reaches is reported once, under a subpath
    * of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first
    * that re-exports it. `declarations` decides it again among the exports the stages kept, so leaving one out never

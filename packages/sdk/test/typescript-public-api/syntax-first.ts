@@ -29,6 +29,10 @@ export interface Fixture {
    * (`Options:instance:app` for a member), each with the names it marks.
    */
   readonly marked?: Readonly<Record<string, readonly string[]>>
+  /** Entities, by their ID after the package and subpath, whose syntax-first signature is exactly checked's. */
+  readonly sameAsChecked?: readonly string[]
+  /** Syntax-first signatures, by the entity's ID after the package and subpath. */
+  readonly signatures?: Readonly<Record<string, string>>
 }
 
 const manifest = (name: string): string => JSON.stringify({name, type: 'module'})
@@ -40,6 +44,36 @@ const installed = (name: string, declarations: string): Files => ({
   [`node_modules/${name}/package.json`]: JSON.stringify({name, version: '1.0.0', types: 'index.d.ts'}),
   [`node_modules/${name}/index.d.ts`]: declarations,
 })
+
+/** How many unexported types the nested-types fixture declares, each naming several of the next few. */
+export const NESTED_TYPES = 40
+
+/**
+ * Unexported types that nest deeply and name each other many times, as a large application's do: expanding each
+ * whenever it's named grows exponentially with their depth.
+ */
+function nestedTypes(count: number): string {
+  const lines: string[] = []
+  for (let index = 0; index < count; index++) {
+    const next = (step: number): number => Math.min(index + step, count - 1)
+    lines.push(
+      `interface T${index} {`,
+      `  p0: T${next(1)}`,
+      `  p1: T${next(2)}[]`,
+      `  p2: T${next(3)}`,
+      `  p3: T${next(1)}[]`,
+      `  q0: { a: string; b: number | null; c?: (x: T${next(1)}) => void }`,
+      `  q1: { a: string; b: number | null; c?: (x: T${next(2)}) => void }`,
+      '}',
+      `type U${index} = { kind: 'u${index}'; value: T${index} } | { kind: 'v${index}'; other: U${next(1)} }`,
+    )
+  }
+  for (let index = 0; index < count; index += 4) {
+    lines.push(`export interface E${index} { a: T${index}; b: U${index}; c(x: T${index}): U${index} }`)
+    lines.push(`export function f${index}(x: T${index}, y: U${index}): T${index} { return x }`)
+  }
+  return `${lines.join('\n')}\n`
+}
 
 /** How many test files the whole-program fixture's tsconfig includes beside its small API. */
 export const TEST_FILES = 400
@@ -276,5 +310,158 @@ export function mount(selector: string): void {}
     },
     checked: 'fails',
     syntaxFirst: 'fails',
+  },
+  {
+    id: 'mapped-members-and-own-aliases',
+    title: "Written as declared: a mapped type's members, an alias of a generic alias, a function in a union, a pattern",
+    files: {
+      'package.json': manifest('@fixture/plugins'),
+      'tsconfig.json': tsconfig(),
+      'src/hooks.ts': `export interface FunctionHooks {
+  renderError: (this: Context, error: Error) => void
+  load: (id: string) => string | null
+}
+export interface Context { id: string }
+type MakeAsync<F> = F extends (this: infer This, ...parameters: infer Arguments) => infer Return
+  ? (this: This, ...parameters: Arguments) => Return | Promise<Return>
+  : never
+type ObjectHook<T, O = {}> = T | ({ handler: T; order?: 'pre' | 'post' } & O)
+export type PluginHooks = { [K in keyof FunctionHooks]: ObjectHook<MakeAsync<FunctionHooks[K]>, { sequential?: boolean }> }
+`,
+      'src/index.ts': `import type {PluginHooks} from './hooks.js'
+export type {Context} from './hooks.js'
+export interface Plugin extends Partial<PluginHooks> { name: string }
+type Thenable<T> = T | Promise<T>
+export type PluginOption = Thenable<Plugin | { name: string } | false | PluginOption[]>
+type Debugger = (formatter: unknown, ...args: unknown[]) => void
+export interface RunnerOptions { debug?: Debugger | undefined; list?: (Debugger | null)[] }
+export function onPosition(handler: ({position}: {position: number}) => void, {a,   b}: {a: string; b: number}): void {}
+`,
+    },
+    checked: 'extracts',
+    syntaxFirst: 'extracts',
+    sameAsChecked: [
+      'Plugin:instance:renderError',
+      'Plugin:instance:load',
+      'PluginOption',
+      'RunnerOptions:instance:debug',
+      'RunnerOptions:instance:list',
+      'onPosition',
+    ],
+  },
+  {
+    id: 'import-alias-beside-a-type-parameter',
+    title: 'An import renamed beside a type parameter with its original name',
+    files: {
+      'package.json': manifest('@fixture/routes'),
+      'tsconfig.json': tsconfig(),
+      'src/shape.ts': "export type RouteId = 'home' | 'about'\n",
+      'src/index.ts': `import type {RouteId as AppRouteId} from './shape.js'
+export type {RouteId} from './shape.js'
+export interface Load<RouteId extends AppRouteId | null = AppRouteId | null> { route: RouteId }
+export function go(route: AppRouteId): void {}
+`,
+    },
+    checked: 'extracts',
+    syntaxFirst: 'extracts',
+    signatures: {
+      Load: 'interface Load<RouteId extends AppRouteId | null = AppRouteId | null>',
+      go: 'go(route: RouteId): void',
+    },
+  },
+  {
+    id: 'inferred-implicit-any-and-jsdoc-overloads',
+    title: 'An inferred implicit `any`, and JSDoc `@overload`s in checked JavaScript, resolve',
+    files: {
+      'package.json': manifest('@fixture/pipes'),
+      'tsconfig.json': tsconfig({noImplicitAny: false, allowJs: true, checkJs: true}),
+      'src/index.ts': `export class ParseUUIDPipe {
+  protected static patterns = {3: /a/, 4: /b/, all: /c/}
+  protected isUUID(value: string, version: string = 'all') {
+    const pattern = ParseUUIDPipe.patterns[version]
+    return pattern?.test(value)
+  }
+}
+export {fail} from './helpers.js'
+export type {ActionFailure} from './public.js'
+`,
+      'src/public.ts': 'export interface ActionFailure<T = undefined> { status: number; data: T }\n',
+      'src/helpers.js': `/**
+ * @overload
+ * @param {number} status
+ * @returns {import('./public.js').ActionFailure<undefined>}
+ */
+/**
+ * @overload
+ * @param {number} status
+ * @param {string} reason
+ * @returns {never}
+ */
+/**
+ * @param {number} status
+ * @param {string} [reason]
+ */
+export function fail(status, reason) {
+  if (reason) throw new Error(reason)
+  return {status, data: undefined}
+}
+`,
+    },
+    checked: 'extracts',
+    syntaxFirst: 'extracts',
+    sameAsChecked: ['ParseUUIDPipe:instance:isUUID', 'fail'],
+  },
+  {
+    id: 'unresolved-star-export',
+    title: "`export *` from a module that isn't installed, directly and through a module of its own",
+    files: {
+      'package.json': manifest('@fixture/reexports'),
+      'tsconfig.json': tsconfig(),
+      'src/index.ts': "export * from '@fixture/missing-schemas/v4'\nexport * from './runtime.js'\nexport function ok(): void {}\n",
+      'src/runtime.ts': "export * from '@fixture/missing-runtime'\nexport const local = 1\n",
+    },
+    checked: 'fails',
+    syntaxFirst: 'extracts',
+    marked: {
+      '* from "@fixture/missing-runtime"': ['import("@fixture/missing-runtime")'],
+      '* from "@fixture/missing-schemas/v4"': ['import("@fixture/missing-schemas/v4")'],
+    },
+  },
+  {
+    id: 'unresolved-base-at-a-distance',
+    title: "A base that resolves, built from one that doesn't",
+    files: {
+      'package.json': manifest('@fixture/inputs'),
+      'tsconfig.json': tsconfig(),
+      'src/index.ts': `import type {InputAttributes} from '@fixture/missing-dom'
+export interface TextInputProps extends InputAttributes { block?: boolean }
+export interface FilteredInputProps extends Partial<Omit<TextInputProps, 'onChange'>> { filter: string }
+type Merged = TextInputProps & { extra: number }
+export interface ViaAlias extends Merged { own: string }
+export type TextInputAlias = InputAttributes & { block?: boolean }
+export interface FilteredAlias extends Partial<Omit<TextInputAlias, 'onChange'>> { filter: string }
+`,
+    },
+    checked: 'fails',
+    syntaxFirst: 'extracts',
+    // No index signatures: a base that didn't resolve gives every key one, which no source declares.
+    marked: {
+      FilteredAlias: ['InputAttributes', 'TextInputAlias'],
+      FilteredInputProps: ['InputAttributes'],
+      TextInputAlias: ['InputAttributes'],
+      TextInputProps: ['InputAttributes'],
+      ViaAlias: ['InputAttributes'],
+    },
+  },
+  {
+    id: 'nested-unexported-types',
+    title: 'Deeply nested unexported types named many times over',
+    files: {
+      'package.json': manifest('@fixture/scene'),
+      'tsconfig.json': tsconfig(),
+      'src/index.ts': nestedTypes(NESTED_TYPES),
+    },
+    checked: 'extracts',
+    syntaxFirst: 'extracts',
   },
 ]

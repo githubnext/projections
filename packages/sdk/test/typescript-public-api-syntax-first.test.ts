@@ -41,9 +41,19 @@ async function outcome(root: string, fixture: Fixture, mode: AnalysisMode): Prom
   }
 }
 
+/** The most a fixture's two extractions may take: far more than any does, far less than an exponential one. */
+const FIXTURE_TIMEOUT_MS = 120_000
+
 const outcomeOf = (result: Extraction | Error): Outcome => (result instanceof Error ? 'fails' : 'extracts')
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** An entity's ID after the package and subpath, each part decoded (`* from "zod"`, `Options:instance:app`). */
+const localId = (id: string): string => id.split(':').slice(3).map(decodeURIComponent).join(':')
+
+/** Each entity's signature, by its ID after the package and subpath. */
+const signatures = (extraction: Extraction): Map<string, unknown> =>
+  new Map(extraction.entities.map(entity => [localId(entity.id), entity.data?.signature]))
 
 /** The marks of an extraction's entities, by their ID after the package and subpath. */
 function marks(extraction: Extraction): Record<string, unknown> {
@@ -52,13 +62,14 @@ function marks(extraction: Extraction): Record<string, unknown> {
       const contract = entity.data?.contract
       const native = isRecord(contract) ? contract.native : undefined
       const marked = isRecord(native) ? native[UNRESOLVED_FACT] : undefined
-      return marked === undefined ? [] : [[entity.id.split(':').slice(3).join(':'), marked]]
+      return marked === undefined ? [] : [[localId(entity.id), marked]]
     }),
   )
 }
 
 for (const fixture of FIXTURES) {
-  test(`syntax first: ${fixture.title} (${fixture.id})`, async t => {
+  // A bounded run: the nested-types fixture took minutes when every expansion was rendered again (seconds now).
+  test(`syntax first: ${fixture.title} (${fixture.id})`, {timeout: FIXTURE_TIMEOUT_MS}, async t => {
     const root = scratch(t, `syntax-first-${fixture.id}-`)
     writeFiles(root, fixture.files)
     const checked = await outcome(root, fixture, ANALYSIS.checked)
@@ -77,12 +88,16 @@ for (const fixture of FIXTURES) {
       Array.isArray(limitations) &&
       limitations.some(item => typeof item === 'string' && item.includes(`contract.native.${UNRESOLVED_FACT}`))
     assert.equal(said, Object.keys(fixture.marked ?? {}).length > 0)
-    // Where both extract, they draw the same declarations under the same IDs.
+    const written = signatures(syntaxFirst)
+    for (const [id, signature] of Object.entries(fixture.signatures ?? {})) assert.equal(written.get(id), signature, id)
+    // Where both extract, they draw the same declarations under the same IDs, and some write them the same.
     if (!(checked instanceof Error)) {
       assert.deepEqual(
         syntaxFirst.entities.map(entity => entity.id),
         checked.entities.map(entity => entity.id),
       )
+      const reference = signatures(checked)
+      for (const id of fixture.sameAsChecked ?? []) assert.equal(written.get(id), reference.get(id), id)
     }
   })
 }

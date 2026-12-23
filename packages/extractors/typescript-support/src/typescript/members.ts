@@ -4,6 +4,7 @@ import {child, evidence, id, native, type Project} from './model.js'
 import {apiKind, facts, literalValue, type Renderer} from './contracts.js'
 import {authoredValueMember, constVariable, declares, getterOnly, hasModifier, memberName, privateMember} from './symbols.js'
 import {signatureDeclaration} from './text.js'
+import {unresolvedType} from './errors.js'
 import {annotation} from './written.js'
 import {memberWriting} from './mapped.js'
 
@@ -93,7 +94,9 @@ export class MemberNodes {
     }
     if (isAlias) return
     for (const index of this.checker.getIndexInfosOfType(declared)) {
-      if (!callableValue || this.authored(index.declaration)) this.index(exportId, declaration, index)
+      // Syntax first, a base that didn't resolve gives every key an index of no type, which no source declares.
+      const invented = this.render.syntaxFirst && index.declaration === undefined && unresolvedType(index.type)
+      if (!invented && (!callableValue || this.authored(index.declaration))) this.index(exportId, declaration, index)
     }
     const constructors = declared.getConstructSignatures().filter(call => !callableValue || this.authored(signatureDeclaration(call)))
     const signatureGroups = structuredType

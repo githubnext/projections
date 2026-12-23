@@ -125,3 +125,14 @@ export function implicitInference(checker: ts.TypeChecker, frame: ts.Node, untyp
     frame.type !== undefined
   return !annotated && implicitDeclaration(checker, frame, untyped)
 }
+
+/** No module is untyped: an implicit `any` is then only one from an index a type has no signature for. */
+const NOTHING_UNTYPED: UntypedModule = () => false
+
+/**
+ * Whether an inferred type the checker couldn't give is an implicit `any` (see `implicitInference`), whether or not
+ * `noImplicitAny` is set: syntax first, an index a type has no signature for gives `any`, as the compiler types it.
+ */
+export function implicitAnyOf(checker: ts.TypeChecker, untyped: UntypedModule | undefined): (frame: ts.Node) => boolean {
+  return frame => implicitInference(checker, frame, untyped ?? NOTHING_UNTYPED)
+}

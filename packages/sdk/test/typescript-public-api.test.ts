@@ -294,3 +294,55 @@ test("a type the checker names by its file's host path is written by its module,
   assert.equal(signatures.get('namespace'), 'namespace: typeof import("schemas")')
   assert.equal(signatures.get('registry'), 'registry: { schemas: typeof import("schemas") }')
 })
+
+/** `U0` expanded until a type it names runs past the budget: the nested-types test's longest that fits. */
+const UNION_0 =
+  '{ kind: "u0"; value: T0 } | { kind: "v0"; other: { kind: "u1"; value: T1 } | { kind: "v1"; other: { kind: "u2"; value: T2 } | { kind: "v2"; other: { kind: "u3"; value: T3 } | { kind: "v3"; other: U4 } } } }'
+
+/** How many unexported types the nested-types test declares, each naming several of the next few. */
+const NESTED_TYPES = 40
+/** Far longer than the nested-types test takes, far shorter than it took when every expansion was rendered again. */
+const NESTED_TIMEOUT_MS = 60_000
+
+/**
+ * Unexported types that nest deeply and name each other many times, as a large application's do: expanding each
+ * whenever it's named grew exponentially with their depth.
+ */
+function nestedTypes(count: number): string {
+  const lines: string[] = []
+  for (let index = 0; index < count; index++) {
+    const next = (step: number): number => Math.min(index + step, count - 1)
+    lines.push(
+      `interface T${index} {`,
+      `  p0: T${next(1)}`,
+      `  p1: T${next(2)}[]`,
+      `  p2: T${next(3)}`,
+      `  p3: T${next(1)}[]`,
+      `  q0: { a: string; b: number | null; c?: (x: T${next(1)}) => void }`,
+      `  q1: { a: string; b: number | null; c?: (x: T${next(2)}) => void }`,
+      '}',
+      `type U${index} = { kind: 'u${index}'; value: T${index} } | { kind: 'v${index}'; other: U${next(1)} }`,
+    )
+  }
+  for (let index = 0; index < count; index += 4) {
+    lines.push(`export interface E${index} { a: T${index}; b: U${index}; c(x: T${index}): U${index} }`)
+    lines.push(`export function f${index}(x: T${index}, y: U${index}): T${index} { return x }`)
+  }
+  return `${lines.join('\n')}\n`
+}
+
+test(
+  'deeply nested unexported types are each expanded once past the budget, not every time they are named',
+  {timeout: NESTED_TIMEOUT_MS},
+  async t => {
+    const root = scratch(t, 'nested-')
+    const extraction = await extractAt(root, writePackage(root, {'src/index.ts': nestedTypes(NESTED_TYPES)}), {printed: false})
+    /** An export's signature, or its member's (`:instance:a`). */
+    const signature = (name: string, member = ''): unknown =>
+      extraction.entities.find(entity => entity.id === `${exportId('@fixture/widgets', '.', name)}${member}`)?.data?.signature
+    // A type whose expansion runs past the budget is written by name, wherever it's named; one that fits is expanded.
+    assert.equal(signature('E0', ':instance:a'), 'a: T0')
+    assert.equal(signature('f0'), `f0(x: T0, y: ${UNION_0}): T0`)
+    assert.equal(signature('E36', ':instance:b'), 'b: { kind: "u36"; value: T36 } | { kind: "v36"; other: U37 }')
+  },
+)

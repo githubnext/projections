@@ -577,7 +577,7 @@ fn a_charts_missing_dependencies_are_fetched_only_when_the_run_allows_the_networ
     extraction.unwrap();
     assert_eq!(commands(&calls), ["helm dependency", "helm template", "helm template"]);
     assert_eq!(calls[0].0, ["helm", "dependency", "build", "./charts/stack"]);
-    let revision = root.path().canonicalize().unwrap();
+    let revision = projections_extractor_sdk::canonical(root.path()).unwrap();
     assert!(calls.iter().all(|(_, cwd, _)| *cwd == revision), "{calls:?}");
     assert!(root.path().join("charts/stack/charts/metrics-6.4.1.tgz").is_file());
     assert_eq!(warnings.len(), 1);
@@ -604,7 +604,7 @@ fn the_working_tree_gets_a_charts_dependencies_in_place_only_where_git_ignores_t
         commands(&calls),
         ["git check-ignore", "helm dependency", "helm template", "helm template"]
     );
-    let revision = root.path().canonicalize().unwrap();
+    let revision = projections_extractor_sdk::canonical(root.path()).unwrap();
     let copy = &calls[1].1;
     assert_ne!(*copy, revision);
     assert!(calls[2..].iter().all(|(_, cwd, _)| cwd == copy), "{calls:?}");
@@ -677,5 +677,5 @@ fn a_working_tree_without_a_lock_builds_its_local_dependencies_in_a_copy() {
     let (extraction, calls, _) = umbrella_extraction(root.path(), "in-place", false, true);
     extraction.unwrap();
     assert_eq!(commands(&calls), ["helm dependency", "helm template", "helm template"]);
-    assert_ne!(calls[0].1, root.path().canonicalize().unwrap());
+    assert_ne!(calls[0].1, projections_extractor_sdk::canonical(root.path()).unwrap());
 }

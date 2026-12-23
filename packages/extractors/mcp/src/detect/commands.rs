@@ -40,12 +40,28 @@ pub(super) fn runs_code(command: &str, part: &str, directory: &str, files: &[Str
 
 /// Whether a command's part names a file of the project (not a directory), as [`names_a_path`] reads it.
 fn names_a_file(part: &str, directory: &str, files: &[String]) -> bool {
+    files.contains(&project_path(part, directory))
+}
+
+/// The project-relative path a command's part names, from where it runs (`directory`) or `${workspaceFolder}`.
+fn project_path(part: &str, directory: &str) -> String {
     let (base, path) = match part.strip_prefix("${workspaceFolder}") {
         Some(rest) => ("", rest.trim_start_matches(['/', '\\'])),
         None => (directory, part),
     };
-    let path = format!("{base}{}", path.trim_start_matches("./"));
-    files.contains(&path)
+    format!("{base}{}", path.trim_start_matches("./"))
+}
+
+/// The project's script a `node` command runs: the first of its arguments that is code of the project
+/// ([`runs_code`]), project-relative. `None` for another program.
+pub(super) fn node_script(command: &str, arguments: &[&str], directory: &str, files: &[String]) -> Option<String> {
+    if name_of(command) != "node" {
+        return None;
+    }
+    arguments
+        .iter()
+        .find(|part| runs_code(command, part, directory, files))
+        .map(|part| project_path(part, directory))
 }
 
 /// Whether a command's part names a file or directory of the project: `${workspaceFolder}/server.mjs`, or, from where it

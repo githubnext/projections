@@ -54,7 +54,7 @@ const ALWAYS: [&str; 4] = ["node", "node-addons", "module-sync", "default"];
 
 /// What Node tries for a path that names no file exactly, after the path itself: CommonJS's extensions and a
 /// directory's index.
-const PROBES: [&str; 6] = [".js", ".json", ".node", "/index.js", "/index.json", "/index.node"];
+pub(super) const PROBES: [&str; 6] = [".js", ".json", ".node", "/index.js", "/index.json", "/index.node"];
 
 /// The files Node falls back to at a package's root when `main` names none, or there is no `main`.
 const ROOT_INDEXES: [&str; 3] = ["index.js", "index.json", "index.node"];

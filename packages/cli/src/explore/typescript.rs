@@ -32,7 +32,7 @@ pub(super) mod tsconfig;
 
 use super::policies::{Outcome, Policy};
 use super::steps::Toolchain;
-pub(super) use builds::unbuilt_package;
+pub(super) use builds::{test_source, unbuilt_package, unbuilt_script};
 use group::{Proposed, group};
 pub(super) use imports::Reader;
 use imports::{placeholder_module, unbuilt, workspace_packages};

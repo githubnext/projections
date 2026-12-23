@@ -301,6 +301,17 @@ fn split(specifier: &str) -> (&str, String) {
 
 /// Each of the packages a package read with `tsconfig` [`needed`] built first, as a need.
 pub(super) fn unbuilt(needed: Vec<Need>, tsconfig: Option<&str>) -> Vec<Value> {
+    build_needs(needed, Some(tsconfig.unwrap_or("its tsconfig")))
+}
+
+/// Each of the packages code Node runs as it is, without a compiler's `paths`, [`needed`] built first, as a need.
+pub(super) fn unbuilt_for_node(needed: Vec<Need>) -> Vec<Value> {
+    build_needs(needed, None)
+}
+
+/// Each of the packages [`needed`] built first, as a need, which offers mapping it to its sources with
+/// `compilerOptions.paths` in `tsconfig` when what reads them follows one.
+fn build_needs(needed: Vec<Need>, tsconfig: Option<&str>) -> Vec<Value> {
     needed
         .into_iter()
         .map(|need| {
@@ -310,11 +321,13 @@ pub(super) fn unbuilt(needed: Vec<Need>, tsconfig: Option<&str>) -> Vec<Value> {
                 .map(|toolchain| format!("; its build compiles native code, which needs {toolchain}"))
                 .unwrap_or_default();
             let Need { name, directory, target, .. } = need;
+            let mapped = tsconfig
+                .map(|tsconfig| format!(", or map {name} to its sources with compilerOptions.paths in {tsconfig}"))
+                .unwrap_or_default();
             json!({"kind": "build", "message": format!(
-                "its sources import {name}, a package of this repository whose entry point isn't committed ({target} is build output{built}{native}): every revision a sweep or comparison reads needs {} built first, so declare a prepare step that builds it in {}, which runs in each revision's workspace (with --trust), or map {name} to its sources with compilerOptions.paths in {}",
+                "its sources import {name}, a package of this repository whose entry point isn't committed ({target} is build output{built}{native}): every revision a sweep or comparison reads needs {} built first, so declare a prepare step that builds it in {}, which runs in each revision's workspace (with --trust){mapped}",
                 if directory.is_empty() { "it" } else { directory.as_str() },
-                environment_file(),
-                tsconfig.unwrap_or("its tsconfig"))})
+                environment_file())})
         })
         .collect()
 }

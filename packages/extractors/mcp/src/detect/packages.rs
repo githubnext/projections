@@ -30,7 +30,8 @@ pub(super) fn node_bin(file: &str, files: &[String], read: &dyn Fn(&str) -> Opti
         let target = target.trim_start_matches("./");
         files.iter().any(|listed| listed == &format!("{directory}{target}"))
     })?;
-    let mut inputs = json!({"command": ["node", target.trim_start_matches("./")]});
+    let target = target.trim_start_matches("./");
+    let mut inputs = json!({"command": ["node", target]});
     if !directory.is_empty() {
         inputs["directory"] = json!(directory.trim_end_matches('/'));
     }
@@ -38,6 +39,7 @@ pub(super) fn node_bin(file: &str, files: &[String], read: &dyn Fn(&str) -> Opti
         name: if name.is_empty() { "server".to_owned() } else { name },
         inputs,
         file: file.to_owned(),
+        script: Some(format!("{directory}{target}")),
     })
 }
 
@@ -61,6 +63,7 @@ pub(super) fn python_script(file: &str, files: &[String], read: &dyn Fn(&str) ->
         name: script.to_owned(),
         inputs,
         file: file.to_owned(),
+        script: None,
     })
 }
 

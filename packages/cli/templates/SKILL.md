@@ -500,8 +500,10 @@ compared and what you couldn't verify.
    from history pairs (step 4), and a custom renderer's `scenarios.json`
    comparisons, which `check` also runs. `projections doctor` says what is missing (a toolchain, an
    unbuilt bundle) without running anything.
-6. **Commit** the definition and every part's sources (and a custom
-   renderer's built `dist/`).
+6. **Commit** the definition and every part's sources, a custom renderer's
+   `renderer.json` included, but never its built `dist/`: the scaffold's
+   `.gitignore` leaves it out, and with `--trust` the CLI runs
+   `renderer.json`'s `build` command when the sources change.
 
 ## Extractor
 
@@ -777,8 +779,10 @@ no stylesheet: compose views from the kit's components (`ContentView`, `Group`,
 `CardGrid`, `EntityCard`, `Facts`, `ValueList`, `Fields`, `Stack`, `Inline`,
 `Text`, `Chip`, `Chips`) and their props (`Facts` for properties and settings,
 `ValueList` for value lists with inline change marks instead of pills, and
-`Text variant` for type roles like `title`, `label` or `meta` instead of sizes;
-`font="code"` on a value that is code),
+`Text variant` for type roles like `title`, `label`, `meta` or `code` instead
+of sizes; `Text` takes no `font`, so set a value that is code with
+`font="code"` on `Fact`, `Field`, `ValueList` or `ValueChange`, and code inside
+words with `Code`),
 and for an inline style they don't cover use `token` (`token.space(2)`). For
 items with comparable properties (a row per item, a column per property), use
 the kit's `DataTable` rather than hand-built table markup: sortable headings
@@ -810,16 +814,16 @@ package's `renderer.json` is its manifest: `name`, `title`, `handles` and
 `build`, the command that builds it. `vite.config.ts` calls
 `rendererConfig({view: 'src/view.tsx'})`, which reads those fields from
 `renderer.json`; `capabilities`, which the manifest doesn't hold, go in that
-call. Don't pass `name`, `title` or `comparisonModes` to `rendererConfig` as
-well: given a `name`, it ignores `renderer.json`. The build writes the manifest
-to `dist/renderer.json` and the capabilities into the entry it generates, and
-the host and the checks read them from there. `comparisonModes` lists the
-modes it draws, `'diff'` first. In `capabilities`, declare
-`drawsRelationships: false` when it deliberately draws no relationships, or
-shows them only as nesting or order; otherwise the `relationships` check
-expects every relationship drawn and marked. The other capabilities (`hover`,
-`filter`, `annotations`, …) are off unless declared, and the kit declares the
-ones it implements.
+call. A manifest field you give `rendererConfig` as well joins the file's, and
+one set in both must be the same, or the build fails naming it. The build
+writes the manifest to `dist/renderer.json` and the capabilities into the
+entry it generates, and the host and the checks read them from there.
+`comparisonModes` lists the modes it draws, `'diff'` first. In `capabilities`,
+declare `drawsRelationships: false` when it deliberately draws no
+relationships, or shows them only as nesting or order; otherwise the
+`relationships` check expects every relationship drawn and marked. The other
+capabilities (`hover`, `filter`, `annotations`, …) are off unless declared,
+and the kit declares the ones it implements.
 
 ```sh
 cd .github/projections/<id>/renderer
@@ -858,9 +862,9 @@ it, and it is the view people review changes in: one static picture of the
 union of both revisions, in the renderer's own form, with everything added,
 removed or changed marked where it is. Get it right, then add side by side and
 animated from the same view if time allows. The starter does this:
-`src/diff.tsx` is its diff, `src/view.tsx` its other modes, and
-`vite.config.ts` declares `comparisonModes: ['diff', 'side-by-side',
-'animated', 'swipe']` (diff first). In diff mode (`props.diff`):
+`src/diff.tsx` is its diff, `src/view.tsx` its other modes, and its
+`renderer.json` declares `comparisonModes: ["diff", "side-by-side",
+"animated", "swipe"]` (diff first). In diff mode (`props.diff`):
 
 - `diffModel(model)` lists every entity of either revision once (`entity`
   is After's version, or Before's for a removed one; `fields` says what
@@ -993,8 +997,9 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
   band across the bottom. Pass `change` and `emphasis` to `EntityCard` to draw
   it, rather than placing status text at the bottom of the card yourself.
 - Put `data-entity-id` on every selectable element; wrap identifiers (IDs,
-  paths, kinds) in `Identifier`, or pass a component `font="code"`, so they use
-  the monospace font.
+  paths, kinds) in `Identifier`, or set `font="code"` on `Fact`, `Field`,
+  `ValueList`, `ValueChange`, `RelationshipItem` or `Tag`, so they use the
+  monospace font.
 - Draw relationships and put the relationship's ID in `data-entity-id` on
   what draws each one, as for entities (the starter does, in each card), so
   they can be selected and the checks see them (the `relationships` check
@@ -1150,7 +1155,7 @@ width and in dark mode, and check:
 
 Fix what fails, redraw and check again before showing the person.
 `projections check` catches some of these: `touching`, `repeated-headers`,
-`status-bands`, `unchecked-surfaces`, `changes-shown`, `change-values` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings (`code-font` only for a renderer of the definition's own, and never inside a font it declared with `font` or `valueFont`). Fix each note, or tell the person why you kept it.
+`status-bands`, `unchecked-surfaces`, `changes-shown`, `change-values` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version standing alone in the sans font, or several words of prose in monospace; a product named for its domain such as `fonio.ai`, a version mentioned among words and a list of names between commas are not reported) report craft notes as warnings (`code-font` only for a renderer of the definition's own, and never inside a font it declared with `font` or `valueFont`, a `DataTable` column's `font` included). Fix each note, or tell the person why you kept it.
 
 ## Comparator
 

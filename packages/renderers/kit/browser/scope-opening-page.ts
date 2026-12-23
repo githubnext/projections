@@ -111,6 +111,7 @@ export type ScopeOpeningPage =
   | 'rewrapBeside'
   | 'rewrapScaled'
   | 'grouped'
+  | 'groupedPair'
   | 'cards'
 
 /** The items the page opens on, by what it draws. */
@@ -123,6 +124,7 @@ const focusOf: Record<ScopeOpeningPage, string> = {
   rewrapBeside: focused,
   rewrapScaled: focused,
   grouped: focused,
+  groupedPair: focused,
   cards: focusedCard,
 }
 /** The scope of Changes, by what the page draws. */
@@ -135,6 +137,7 @@ const scopeOf: Record<ScopeOpeningPage, typeof scope> = {
   rewrapBeside: scope,
   rewrapScaled: scope,
   grouped: scope,
+  groupedPair: scope,
   cards: cardScope,
 }
 /**
@@ -150,8 +153,11 @@ const besideBlockHeight = 50
 /** How large the scaled page draws its table. */
 const tableScale = 0.5
 
-/** Draws the page's table as `page` places it: beside a column of blocks, at half its size, or alone. */
-function placed(page: ScopeOpeningPage, table: ReturnType<typeof h>) {
+/**
+ * Draws the page's table as `page` places it: beside a column of blocks, at half its size, in a padded group (with a
+ * second table, in the scope given), or alone.
+ */
+function placed(page: ScopeOpeningPage, table: ReturnType<typeof h>, scoped: boolean) {
   if (page === 'rewrapBeside') {
     return h(
       'div',
@@ -169,6 +175,21 @@ function placed(page: ScopeOpeningPage, table: ReturnType<typeof h>) {
   if (page === 'rewrapScaled') return h('div', {style: {scale: String(tableScale), transformOrigin: '0 0'}}, table)
   // A padded group holds the table in its body, so, unlike a group whose body is the table, it clips it.
   if (page === 'grouped') return h(Group, {title: 'Options', padded: true, children: table})
+  // Two tables side by side in one padded group, shrinking from one height to different ones: the second (its Changes
+  // scope one row) ends far shorter than the first.
+  if (page === 'groupedPair') {
+    const second = h(Table, {scoped, wide: false, tableScope: trailingScope, tableRows: rows})
+    return h(Group, {
+      title: 'Options',
+      padded: true,
+      children: h(
+        'div',
+        {style: {display: 'flex', alignItems: 'flex-start', gap: '8px'}},
+        h('div', {style: {flex: '1 1 0', minWidth: 0}}, table),
+        h('div', {style: {flex: '1 1 0', minWidth: 0}}, second),
+      ),
+    })
+  }
   return table
 }
 
@@ -312,7 +333,7 @@ function Shell({scoped, page, withTail}: {scoped: boolean; page: ScopeOpeningPag
     tableScope: scopeOf[page],
     tableRows: rewrapPages.has(page) ? rewrapRows : rows,
   })
-  const content = page === 'cards' ? h(Cards, {scoped}) : placed(page, table)
+  const content = page === 'cards' ? h(Cards, {scoped}) : placed(page, table, scoped)
   return h(
     ScopeLandingContext,
     {value: reportLanding},

@@ -186,10 +186,14 @@ function following(frame: HTMLElement, bottom: number, items: readonly GlideItem
  * keeps its own overflow (WebKit lays it out once without its scrollbar's room if that changes).
  */
 export function tableClipAnimations(clips: readonly TableClip[], items: readonly GlideItem<Element>[], duration: number): Animation[] {
-  return clips.flatMap(({scroll, frame, was, now, height, scale, frameHeight, heights, grown, holders}) => {
-    const timing = {duration, id: viewChangeAnimationId}
+  const timing = {duration, id: viewChangeAnimationId}
+  const animations: Animation[] = []
+  // What several tables reach, one animation each: the most any of them needs at each frame, so none cuts another's.
+  const holders = new Map<HTMLElement, ClipHolder>()
+  const pushes = new Map<Element, number[]>()
+  for (const {scroll, frame, was, now, height, scale, frameHeight, heights, grown, holders: around} of clips) {
     const overflow = now.height > was.height ? {overflowY: 'hidden'} : {}
-    const animations = [
+    animations.push(
       frame.animate([{height: frameHeight}, {height: frameHeight}], timing),
       scroll.animate(
         heights.map((drawn, index) => ({
@@ -199,24 +203,34 @@ export function tableClipAnimations(clips: readonly TableClip[], items: readonly
         })),
         timing,
       ),
-    ]
-    // A kit frame around the table clips no further up than the box reaches, by a clip of its own rather than its
-    // height, so what follows it keeps its place.
-    for (const {element, past, margin, radius} of holders) {
-      const keyframes = past.map((by, index) => ({
-        offset: index / glideKeyframes,
-        overflow: 'visible',
-        clipPath: `inset(${-margin}px ${-margin}px ${-margin - by}px ${-margin}px round ${radius + margin}px)`,
-      }))
-      animations.push(element.animate(keyframes, timing))
+    )
+    for (const holder of around) {
+      const known = holders.get(holder.element)
+      holders.set(holder.element, known ? {...known, past: most(known.past, holder.past)} : holder)
     }
-    if (Math.max(...grown) < glideLeastMovePx) return animations
-    for (const block of following(frame, now.y + now.height, items)) {
-      // The push is on screen; a translate is drawn at the scale of what the block sits in, as the glide's own are.
-      const {y: sy} = drawnScale(block.parentElement)
-      const pushed = grown.map((by, index) => ({offset: index / glideKeyframes, translate: `0px ${by / sy}px`}))
-      animations.push(block.animate(pushed, {...timing, composite: 'add'}))
-    }
-    return animations
-  })
+    if (Math.max(...grown) < glideLeastMovePx) continue
+    for (const block of following(frame, now.y + now.height, items)) pushes.set(block, most(pushes.get(block) ?? [], grown))
+  }
+  // A kit frame around a table clips no further up than its box reaches, by a clip of its own rather than its height,
+  // so what follows it keeps its place.
+  for (const {element, past, margin, radius} of holders.values()) {
+    const keyframes = past.map((by, index) => ({
+      offset: index / glideKeyframes,
+      overflow: 'visible',
+      clipPath: `inset(${-margin}px ${-margin}px ${-margin - by}px ${-margin}px round ${radius + margin}px)`,
+    }))
+    animations.push(element.animate(keyframes, timing))
+  }
+  for (const [block, grown] of pushes) {
+    // The push is on screen; a translate is drawn at the scale of what the block sits in, as the glide's own are.
+    const {y: sy} = drawnScale(block.parentElement)
+    const pushed = grown.map((by, index) => ({offset: index / glideKeyframes, translate: `0px ${by / sy}px`}))
+    animations.push(block.animate(pushed, {...timing, composite: 'add'}))
+  }
+  return animations
+}
+
+/** The larger of `a` and `b` at each frame. */
+function most(a: readonly number[], b: readonly number[]): number[] {
+  return Array.from({length: Math.max(a.length, b.length)}, (_, index) => Math.max(a[index] ?? 0, b[index] ?? 0))
 }

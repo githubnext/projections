@@ -389,6 +389,22 @@ test('a shrinking table in a padded group keeps its gliding rows in view', async
   expect(result.failures, 'no gliding row is clipped by the box or the group around it').toEqual([])
 })
 
+test('tables side by side in one padded group, shrinking to different heights, keep their gliding rows in view', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "a phone's frame has no room for two tables side by side")
+  const viewport = page.viewportSize()
+  if (viewport) await page.setViewportSize({...viewport, height: wholeTable})
+  await page.setContent(await openingPage())
+  await page.evaluate(() => globalThis.scopeOpening.show(false, true, 'groupedPair', true))
+  await settled(page)
+  // The first table's rows: it ends taller than the second, whose clip of the group must not cut them.
+  const result = await switchAndReadRows(page, {wide: false, scoped: false, rewrap: false})
+  expect(result.samples, 'rows were inspected during the switch').toBeGreaterThan(0)
+  expect(result.failures, 'no gliding row is clipped by the box or the group around it').toEqual([])
+})
+
 test('a table box of fractional height shrinks from exactly where it was, with the content after it', async ({page}) => {
   await page.setContent(await openingPage())
   await page.addStyleTag({content: fractionalTable})

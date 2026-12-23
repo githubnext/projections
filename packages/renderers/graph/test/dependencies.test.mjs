@@ -929,6 +929,35 @@ test('played backward, a package changes in the first step that undoes one of it
   )
 })
 
+test('a declaration that names no range in After, varied within tolerance, names none in Before either', () => {
+  // A volatility rule without a bound tolerates p dropping its `^1.2` for x: x keeps only q's `^2`, on both sides.
+  const before = declaration('p', 'x', '^1.2'),
+    after = {...before, data: {}}
+  const relationships = [
+    {id: before.id, before, after, status: 'unchanged', correspondence: 'exact', varied: [{path: '/data/version', within: true}]},
+    {
+      id: 'q>x',
+      before: declaration('q', 'x', '^2', 'q>x'),
+      after: declaration('q', 'x', '^2', 'q>x'),
+      status: 'unchanged',
+      correspondence: 'exact',
+    },
+  ]
+  const model = rangeModel(['p', 'q', 'x'], relationships, [])
+  const row = viewRow(dependencyView(model, model.steps, new Set()), 'package:x')
+  assert.deepEqual([row.status, shownVersionOf(row.before), shownVersionOf(row.after)], ['unchanged', '^2', '^2'])
+})
+
+test('a compound range replaced by its parts reads apart from them on the card', () => {
+  // p's one Python specifier `<2, >=1` becomes q's `<2` and r's `>=1`: the same text joined, but other ranges.
+  const removed = item => ({id: item.id, before: item, status: 'removed', correspondence: 'exact'})
+  const added = item => ({id: item.id, after: item, status: 'added', correspondence: 'exact'})
+  const relationships = [removed(declaration('p', 'x', '<2, >=1')), added(declaration('q', 'x', '<2')), added(declaration('r', 'x', '>=1'))]
+  const model = rangeModel(['p', 'q', 'r', 'x'], relationships, [relationships.map(row => row.id)])
+  const row = viewRow(dependencyView(model, model.steps, new Set()), 'package:x')
+  assert.deepEqual([row.status, shownVersionOf(row.before), shownVersionOf(row.after)], ['modified', '(<2, >=1)', '<2, >=1'])
+})
+
 test('a declaration whose range varies only within tolerance leaves its package as it is', () => {
   // The comparison counts `^1.2` and `^1.2.0` as the same range: once on a declaration it leaves unchanged and in no
   // step, once on one it changed otherwise (made optional), which it marks varied within tolerance.

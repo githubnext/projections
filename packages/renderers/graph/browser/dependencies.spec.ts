@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {expect, test, type FrameLocator} from '@playwright/test'
-import {harnessInspector, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
+import {compare, harnessInspector, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
 import {openStage} from '@githubnext/projections-renderer-testing/playwright'
 import type {Extraction} from '@githubnext/projections-schemas'
 import {paneStatusSuite} from '../../kit/browser/status.js'
@@ -870,4 +870,54 @@ test('a rolled version holds its still digits where the plain text draws them in
       }
     }
   })
+})
+
+test('a version-less package keeps a range two dependents drop in turn until the second drops it, scrubbed either way', async ({page}) => {
+  // Without a lockfile, x shows the ranges its dependents declare: p and q both declare `>=1` and drop it one step
+  // apart, while r keeps `^2`. The card reads `>=1, ^2` until q's step and `^2` after it; played backward, undoing p's
+  // step first brings `>=1` back.
+  const member = (name: string) => ({id: `workspace:${name}`, kind: 'package', label: name, data: {workspaceMember: true}})
+  const declare = (from: string, version: string) => ({
+    id: `dependency:["${from}","dependencies","x"]`,
+    kind: 'dependencies',
+    from: `workspace:${from}`,
+    to: 'package:x',
+    data: {type: 'dependencies', version},
+  })
+  const graph = (relationships: Extraction['relationships']): Extraction => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [member('p'), member('q'), member('r'), {id: 'package:x', kind: 'external-package', label: 'x'}],
+    relationships,
+  })
+  const declared = graph([declare('p', '>=1'), declare('q', '>=1'), declare('r', '^2')])
+  const dropped = graph([declare('r', '^2')])
+  const comparison = await compare(declared, dropped)
+  const stepOf = (from: string) => {
+    const change = comparison.changes.find(item => item.before.includes(declare(from, '').id))
+    if (!change) throw new Error(`no change removes ${from}'s declaration`)
+    return {changes: [change.id]}
+  }
+  const order = [stepOf('p'), stepOf('q')]
+  const renderer = await openRenderer(page, {
+    renderer: 'dependencies',
+    before: declared,
+    after: dropped,
+    comparison: {...comparison, steps: order, reverseSteps: order},
+    progress: 0,
+  })
+  const shown = async () => (await glyphs(renderer.frame, 'package:x')).map(glyph => glyph.text).join('')
+  expect(await shown()).toBe('>=1, ^2')
+  // The hold between the two removals, as the renderer reports it for each direction.
+  const between = async (direction: 1 | -1) => {
+    const [hold] = (await renderer.state()).steps
+    if (hold === undefined) throw new Error(`no hold between the steps travelling ${direction}`)
+    await renderer.seek(hold, {direction})
+    return shown()
+  }
+  expect(await between(1), "after p's removal, q still declares `>=1`").toBe('>=1, ^2')
+  await renderer.seek(1)
+  expect(await shown()).toBe('^2')
+  await renderer.seek(1, {direction: -1})
+  expect(await between(-1), "undoing p's removal first brings `>=1` back").toBe('>=1, ^2')
 })

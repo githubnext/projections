@@ -48,11 +48,12 @@ export function withDeclaredRanges(model: ComparisonModel, source: ComparisonMod
   const declarationChanges = new Map<string, DeclarationChange>()
   for (const row of source.relationships) {
     if (membershipKinds.has(sideOf(row).kind)) continue
-    const settled = tolerated(row) ? (rangeOf(row.after) ?? rangeOf(row.before)) : undefined
+    // Tolerated, a declaration names After's range in both revisions, or none when After names none.
+    const settled = tolerated(row) ? {range: rangeOf(row.after ?? row.before)} : undefined
     const change: DeclarationChange = {}
     for (const side of ['before', 'after'] as const) {
       const relationship = row[side],
-        range = settled ?? rangeOf(relationship)
+        range = settled ? settled.range : rangeOf(relationship)
       const to = relationship && source.entityRow[side].get(relationship.to)
       if (to === undefined || range === undefined) continue
       count(counts[side], to, range, 1)
@@ -60,9 +61,13 @@ export function withDeclaredRanges(model: ComparisonModel, source: ComparisonMod
     }
     if (isChanged(row) && !sameDeclaration(change.before, change.after)) declarationChanges.set(row.id, change)
   }
+  // A range holding a comma (`<2, >=1`, one compound constraint) is drawn in parentheses when either revision declares
+  // the package with more than one range, so it never reads like two separate ones.
   const shown = (side: Side, id: string) => {
     const declared = rangesOf(counts[side].get(id))
-    return declared.length === 0 ? undefined : declared.join(', ')
+    if (declared.length === 0) return undefined
+    const several = (counts.before.get(id)?.size ?? 0) > 1 || (counts.after.get(id)?.size ?? 0) > 1
+    return declared.map(range => (several && range.includes(',') ? `(${range})` : range)).join(', ')
   }
   const withRange = (entity: Entity, range: string | undefined): Entity =>
     range === undefined ? entity : {...entity, data: {...entity.data, [declaredRangeKey]: range}}
@@ -73,7 +78,7 @@ export function withDeclaredRanges(model: ComparisonModel, source: ComparisonMod
     const before = shown('before', row.id),
       after = shown('after', row.id)
     if (before === undefined && after === undefined) return row
-    // Compared as sets of ranges, not as the text shown: one range `<2, >=1` reads like two, `<2` and `>=1`.
+    // Compared as sets of ranges, not as the text shown.
     const updated = row.status === 'unchanged' && !sameRanges(counts.before.get(row.id), counts.after.get(row.id))
     if (updated) changed.add(row.id)
     return {

@@ -18,8 +18,12 @@ use crate::{
 };
 
 mod pages;
+mod theme;
 
-#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub use theme::ThemeOption;
+use theme::theme_option;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 pub enum Theme {
     Light,
     Dark,
@@ -106,7 +110,7 @@ impl Png {
         let Some(path) = path else {
             return Vec::new();
         };
-        match self.theme.as_slice() {
+        match self.image_themes().as_slice() {
             [theme] => vec![(*theme, path.to_owned())],
             themes => themes.iter().map(|theme| (*theme, themed_path(path, *theme))).collect(),
         }
@@ -168,19 +172,18 @@ pub struct Png {
     /// Frames a second that --apng and --frames sample playback at
     #[arg(long, value_name = "FPS", default_value_t = 12.0, requires = "playback")]
     pub fps: f64,
-    /// The theme to draw in, or both, comma-separated (light,dark): both lays the image out once, in the first, and
-    /// redraws it in the second at the same size rather than drawing it again from scratch; --png FILE then writes one
-    /// image for each, the theme before FILE's extension (--png files.png writes files.light.png and files.dark.png), and
-    /// --apng FILE and --frames DIR likewise record the playback in each, on the same page
-    #[arg(
-        long,
-        value_enum,
-        value_name = "THEME",
-        value_delimiter = ',',
-        default_value = "light",
-        requires = "image"
-    )]
-    pub theme: Vec<Theme>,
+    /// The theme to draw in, light or dark, or both, comma-separated (light,dark): both lays the image out once, in the
+    /// first, and redraws it in the second at the same size rather than drawing it again from scratch; --png FILE then
+    /// writes one image for each, the theme before FILE's extension (--png files.png writes files.light.png and
+    /// files.dark.png), and --apng FILE and --frames DIR likewise record the playback in each, on the same page. With
+    /// --html instead, a theme seed that colors the page as the site that shows it, as `view --theme` takes one: a
+    /// built-in one's name (`claude`, `chatgpt`, `t3code`), inline JSON or a JSON file (`./light` for a file named
+    /// light), `{"light": {"background": …, "border": …}, "dark": {…}}`. The page takes it in the color modes it names
+    /// (the reader's light or dark preference still chooses the mode), a seed in its URL's `?theme=` overrides it mode by
+    /// mode, and a framing page's `theme` message overrides both. A seed's fonts are family names the reader already
+    /// has: the page loads none. The --pr-artifact page keeps GitHub's look [default: light; the page's own theme]
+    #[arg(long, value_name = "THEME", value_parser = theme_option)]
+    pub theme: Vec<ThemeOption>,
     /// How the image frames the renderer's content
     #[arg(long, value_enum, default_value = "card", requires = "image")]
     pub frame: ImageFrame,
@@ -314,7 +317,7 @@ pub(super) async fn draw_with(
     let exported = document.clone();
     let export = {
         let (document, revision, bundle) = (document.clone(), override_revision.clone(), renderer_bundle.clone());
-        let (repo, trust) = (runner.repo.clone(), runner.trust);
+        let (repo, trust, seed) = (runner.repo.clone(), runner.trust, png.seed().map(str::to_owned));
         move |target: html_export::Target| html_export::Request {
             document: document.clone(),
             repo: repo.clone(),
@@ -323,6 +326,7 @@ pub(super) async fn draw_with(
             definition_revision: revision.clone(),
             renderer_bundle: bundle.clone(),
             withhold: None,
+            seed: seed.clone(),
             target,
         }
     };
@@ -377,7 +381,7 @@ pub(super) async fn draw_with(
         }),
         progress: png.progress,
         focus: png.focus(),
-        theme: png.theme[0].snapshot(),
+        theme: png.image_themes()[0].snapshot(),
         look: snapshot::Look::Projections,
         fitted: true,
         frame: match png.frame {
@@ -394,7 +398,7 @@ pub(super) async fn draw_with(
         cancel,
     };
     if png.plays() {
-        let also: Vec<snapshot::Theme> = png.theme[1..].iter().map(|theme| theme.snapshot()).collect();
+        let also: Vec<snapshot::Theme> = png.image_themes()[1..].iter().map(|theme| theme.snapshot()).collect();
         let recording = snapshot::record(request, 1000.0 / png.fps, &also).await?;
         for notice in &recording.notices {
             eprintln!("projections: note: {notice}");
@@ -516,8 +520,9 @@ fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
         png.fps.is_finite() && (1.0..=60.0).contains(&png.fps),
         "--fps must be between 1 and 60"
     );
+    let themes = png.image_themes();
     ensure!(
-        png.theme.len() == 1 || (png.theme.len() == 2 && png.theme[0] != png.theme[1]),
+        themes.len() == 1 || (themes.len() == 2 && themes[0] != themes[1]),
         "--theme names light or dark, or both once each"
     );
     ensure!(
@@ -534,6 +539,7 @@ fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
 /// Fails before any extraction when `--png` can't be written or drawn.
 /// `comparison` is unknown for a saved document until it is read.
 pub(super) fn ready_to_draw(png: &Png, comparison: Option<bool>) -> Result<()> {
+    png.check_theme()?;
     pages::ready(png)?;
     let images: Vec<PathBuf> = [png.png.as_deref(), png.frames.as_deref(), png.apng.as_deref()]
         .into_iter()

@@ -51,6 +51,9 @@ pub struct Request {
     /// Why the page leaves its custom renderer out, when the caller decided it does (a pull request artifact page too
     /// large with it): the page draws with the built-in renderer for its schema and says this.
     pub withhold: Option<String>,
+    /// A theme seed's compact JSON (`--theme SEED`, checked by `view::theme::read`): the colors and font families the
+    /// page takes in the color modes it names. A pull request artifact page keeps GitHub's look and takes none.
+    pub seed: Option<String>,
     /// Where the page is shown.
     pub target: Target,
 }
@@ -339,6 +342,9 @@ pub fn export(request: &Request) -> Result<Exported> {
     {
         // The page says why its renderer is the built-in one, in its own words rather than a generic notice.
         data["withheld"] = json!(reason);
+    }
+    if let (Some(seed), None) = (&request.seed, artifact) {
+        data["seed"] = serde_json::from_str(seed).context("The theme seed isn't JSON")?;
     }
     if artifact.is_some() {
         data["theme"] = json!("github");

@@ -3,6 +3,7 @@
 // The document, the engine's Worker and Wasm modules and the renderer documents are gzipped, in base64 (`Packed`), which
 // `unpackExport` inflates in the browser.
 import type {ComparisonDocument, ExtractionDocument} from '@githubnext/projections-schemas'
+import {parseThemeSeed, type ThemeSeed} from '@githubnext/projections-host'
 
 /** Bytes gzipped, in base64. */
 type Packed = string
@@ -38,6 +39,11 @@ export interface ExportFile {
    * request artifact on GitHub).
    */
   theme?: ExportTheme
+  /**
+   * A theme seed (`--theme SEED`): the colors and font families the page takes in each color mode it names, as the
+   * viewer takes one from its link. Never beside `theme`.
+   */
+  seed?: ThemeSeed
   /** `srcdoc`: renderer frames load their documents as `srcdoc`, for a page whose policy admits no `blob:` frames. */
   frames?: 'srcdoc'
   /** `panel`: the selection's details dock beside the view (`InspectorAppProps.detailsPanel`), not over it. */
@@ -57,6 +63,7 @@ export interface ExportData {
   withheld?: string
   origin?: string
   theme?: ExportTheme
+  seed?: ThemeSeed
   frames?: 'srcdoc'
   details?: 'panel'
 }
@@ -87,6 +94,7 @@ function isExport(value: unknown): value is ExportFile {
     (value.withheld === undefined || typeof value.withheld === 'string') &&
     (value.origin === undefined || typeof value.origin === 'string') &&
     (value.theme === undefined || (exportThemes as readonly unknown[]).includes(value.theme)) &&
+    (value.seed === undefined || (value.theme === undefined && parseThemeSeed(value.seed).seed !== undefined)) &&
     (value.frames === undefined || value.frames === 'srcdoc') &&
     (value.details === undefined || value.details === 'panel')
   )
@@ -151,6 +159,7 @@ export async function unpackExport(file: ExportFile): Promise<ExportData> {
     ...(file.withheld === undefined ? {} : {withheld: file.withheld}),
     ...(file.origin === undefined ? {} : {origin: file.origin}),
     ...(file.theme === undefined ? {} : {theme: file.theme}),
+    ...(file.seed === undefined ? {} : {seed: file.seed}),
     ...(file.frames === undefined ? {} : {frames: file.frames}),
     ...(file.details === undefined ? {} : {details: file.details}),
   }

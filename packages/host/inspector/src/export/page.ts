@@ -23,6 +23,7 @@ import {watchLoading} from './loading.js'
 import {holdLoad} from './load-hold.js'
 import {exportEmbedding, type ExportEmbedding} from './embedding.js'
 import {withBundledFonts} from './fonts.js'
+import {exportThemeSeed} from './theme.js'
 
 /** The origin the page's transport names. It is never fetched: `.invalid` never resolves, and nothing here fetches. */
 const origin = 'https://projections.invalid'
@@ -147,11 +148,13 @@ export function mountExport(element: HTMLElement, held: ExportData, nonce: strin
     relayRendererFrames(customRenderers, () => Promise.resolve(url))
   }
   if (data.frames === 'srcdoc') srcdocFrames(data, nonce)
-  // GitHub's look is a pull request artifact's, on a page that names the pull request's base and head. A page that frames
-  // the file may give it its own color mode and colors over the embedding bridge.
+  // GitHub's look is a pull request artifact's, on a page that names the pull request's base and head. Another page
+  // takes the theme seed it was written with, or the one in its URL (`exportThemeSeed`). A page that frames the file may
+  // give it its own color mode and colors over the embedding bridge, over either.
   const github = data.theme === 'github'
   const bridge = embedding?.bridge
-  const theme = github || bridge ? bundledTheme(document, github ? githubThemeTokens : undefined, bridge?.theme) : undefined
+  const seed = github ? undefined : exportThemeSeed(data.seed, location.search).seed
+  const theme = github || bridge || seed ? bundledTheme(document, github ? githubThemeTokens : undefined, bridge?.theme, seed) : undefined
   const annotations = bridge && {
     get: bridge.annotations.get,
     subscribe: bridge.annotations.subscribe,

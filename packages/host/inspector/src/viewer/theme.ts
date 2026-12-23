@@ -7,6 +7,7 @@ import {
   type EmbeddingStore,
   type EmbeddingTheme,
   type ThemeSeed,
+  type ThemeSeedColors,
   type ThemeSeedResult,
 } from '@githubnext/projections-host'
 import type {InspectorHost, InspectorHostTheme} from '../host.js'
@@ -116,11 +117,7 @@ export function viewerTheme(hostTheme: InspectorHost['theme']): {
 export function pageTheme(doc: Document = document, seed?: ThemeSeed): NonNullable<InspectorHost['theme']> {
   const root = doc.documentElement
   const dark = matchMedia('(prefers-color-scheme: dark)')
-  const seeded: Partial<Record<ColorMode, Tokens>> = {}
-  for (const mode of ['light', 'dark'] as const) {
-    const tokens = seed && themeSeedTokens(seed, mode)
-    if (tokens) seeded[mode] = tokens
-  }
+  const seeded = seedModes(seed)
   const read = (): InspectorHostTheme => {
     const app = readCopilotCanvasTheme(doc, dark.matches)
     const marked = root.getAttribute('data-color-mode') ?? (doc.body as HTMLElement | null)?.getAttribute('data-color-mode')
@@ -182,25 +179,46 @@ export function markStatusBar() {
   if (root.style.getPropertyValue('--status-bar-color') !== color) root.style.setProperty('--status-bar-color', color)
 }
 
+/** A theme seed's renderer token overrides for each color mode it names. */
+function seedModes(seed: ThemeSeed | undefined): Partial<Record<ColorMode, Tokens>> {
+  const modes: Partial<Record<ColorMode, Tokens>> = {}
+  for (const mode of ['light', 'dark'] as const) {
+    const tokens = seed && themeSeedTokens(seed, mode)
+    if (tokens) modes[mode] = tokens
+  }
+  return modes
+}
+
+/** A seed mode's font families alone: what a framing page's colors, which carry none, leave in place. */
+function seedFamilies(colors: ThemeSeedColors | undefined): Pick<ThemeSeedColors, 'sans' | 'mono'> {
+  return {
+    ...(colors?.sans === undefined ? {} : {sans: colors.sans}),
+    ...(colors?.mono === undefined ? {} : {mono: colors.mono}),
+  }
+}
+
 /**
  * The theme of a page another site frames, such as an HTML export: the page's own for both color modes, if it brings one
- * (`tokensFor`, renderer token overrides for a mode, as GitHub's in a pull request artifact), applied as an app's theme
- * (`applyAppTheme`), with the system's color mode. A page that another site frames hears nothing of that site's theme
- * but `prefers-color-scheme`, and its own root's `data-color-mode` may be the framing document's rather than the
- * person's, so it is not read. Unless the framing page says otherwise over the embedding bridge (`embedder`): then its
- * color mode, and its colors where it sent them, are the page's, for that mode.
+ * (`tokensFor`, renderer token overrides for a mode, as GitHub's in a pull request artifact), or a theme seed's in the
+ * modes it names (`seed`, an exported page's), applied as an app's theme (`applyAppTheme`), with the system's color
+ * mode. A page that another site frames hears nothing of that site's theme but `prefers-color-scheme`, and its own
+ * root's `data-color-mode` may be the framing document's rather than the person's, so it is not read. Unless the framing
+ * page says otherwise over the embedding bridge (`embedder`): then its color mode, and its colors where it sent them,
+ * are the page's, for that mode, over the seed's colors but not its font families, which the bridge doesn't carry.
  */
 export function bundledTheme(
   doc: Document,
   tokensFor?: (colorMode: ColorMode) => Tokens,
   embedder?: EmbeddingStore<EmbeddingTheme | undefined>,
+  seed?: ThemeSeed,
 ): NonNullable<InspectorHost['theme']> {
-  const own: Partial<Record<ColorMode, Tokens>> = tokensFor ? {light: tokensFor('light'), dark: tokensFor('dark')} : {}
+  const own: Partial<Record<ColorMode, Tokens>> = tokensFor ? {light: tokensFor('light'), dark: tokensFor('dark')} : seedModes(seed)
   const dark = matchMedia('(prefers-color-scheme: dark)')
   const read = (): InspectorHostTheme => {
     const asked = embedder?.get()
     const colorMode: ColorMode = asked?.colorMode ?? (dark.matches ? 'dark' : 'light')
-    const seeded = asked?.colors && themeSeedTokens({[colorMode]: asked.colors}, colorMode)
+    const colors: ThemeSeedColors | undefined = asked?.colors && {...seedFamilies(seed?.[colorMode]), ...asked.colors}
+    const seeded = colors && themeSeedTokens({[colorMode]: colors}, colorMode)
     const modes: Partial<Record<ColorMode, Tokens>> = seeded ? {...own, [colorMode]: seeded} : own
     const tokens = modes[colorMode]
     const theme = applyAppTheme(doc, {colorMode, tokens, modes}) ?? {colorMode}

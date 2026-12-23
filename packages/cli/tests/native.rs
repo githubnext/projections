@@ -787,6 +787,27 @@ fn pr_reads_only_the_pull_request_s_committed_definitions_and_says_so() {
     let review = first_document(&String::from_utf8_lossy(&output.stdout));
     let item = &review["comparisons"]["results"][0];
     assert!(output.status.success() && item["status"] != "error", "{item}");
+
+    // A projection both revisions define keeps its own failure, even when the comparison can't read its definition.
+    fs::remove_file(root.path().join(".projections")).unwrap();
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/files.json"),
+        serde_json::to_vec(&json!({"id":"files","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
+    )
+    .unwrap();
+    fs::write(root.path().join(".github"), "a file where a definition directory goes").unwrap();
+    let before = commit(root.path());
+    fs::write(root.path().join("new.txt"), "a last PR change").unwrap();
+    let after = commit(root.path());
+    let (output, _) = review_pull_request(root.path(), &before, &after, &["--json", "--id", "files"]);
+    let review = first_document(&String::from_utf8_lossy(&output.stdout));
+    let item = &review["comparisons"]["results"][0];
+    let message = item["diagnostics"][0]["message"].as_str().unwrap_or_default();
+    assert!(
+        message.contains("Definition path must be a regular directory") && !message.contains("the merge base ("),
+        "{item}"
+    );
 }
 
 /// Runs `projections pr 11 -R example/tiny` with `arguments` in `root`, through `gh` and `git` stand-ins: `gh` answers

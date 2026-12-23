@@ -72,7 +72,7 @@ fn nothing_to_compare(definitions: &Definitions, merge_base: &str, head: &str) -
 /// Says, for each projection the batch names that neither the merge base nor the head defines, where `pr` looked: the
 /// shared diagnostic would name places, such as the working tree, that a pull request's isolated cache doesn't have.
 /// An item the batch resolved a definition for (a built-in it found by ID, say) failed for another reason, as did one
-/// whose definition file isn't valid, so their diagnostics stay as they are.
+/// that either revision has a definition file for, valid or not, so their diagnostics stay as they are.
 pub(super) fn explain_undefined(comparisons: &mut Value, definitions: Option<&Definitions>, merge_base: &str, head: &str) {
     let Some(definitions) = definitions else {
         return;
@@ -81,7 +81,8 @@ pub(super) fn explain_undefined(comparisons: &mut Value, definitions: Option<&De
         let Some(id) = item["id"].as_str().map(str::to_owned) else {
             continue;
         };
-        if item["status"] != "error" || item.get("definition").is_some() || definitions.invalid.contains(&id) {
+        let known = definitions.valid.contains(&id) || definitions.invalid.contains(&id);
+        if item["status"] != "error" || item.get("definition").is_some() || known {
             continue;
         }
         let message = format!(

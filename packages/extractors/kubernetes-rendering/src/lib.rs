@@ -482,7 +482,10 @@ mod tests {
 
     /// A revision with an umbrella chart lacking a dependency from a registry, run in `mode` with the network, whose
     /// tools' runs `with_tools` records.
-    fn umbrella(mode: &str, helm: Value) -> (Scratch, Context, Arc<Mutex<Vec<(Vec<String>, PathBuf)>>>) {
+    /// Each tool's run: its arguments and where it ran.
+    type Calls = Arc<Mutex<Vec<(Vec<String>, PathBuf)>>>;
+
+    fn umbrella(mode: &str, helm: Value) -> (Scratch, Context, Calls) {
         let root = Scratch::temporary("rendering-test").unwrap();
         let chart = "apiVersion: v2\nname: stack\ndependencies:\n  - {name: metrics, version: 6.4.1, repository: \"oci://registry.example/charts\"}\n";
         let lock = "dependencies:\n  - {name: metrics, version: 6.4.1, repository: \"oci://registry.example/charts\"}\n";
@@ -520,8 +523,8 @@ mod tests {
         let installed = projections_extractor_sdk::canonical(&root.0).unwrap().join("tools/helm");
         assert_eq!(calls[0].0[0], "git");
         for (argv, cwd) in &calls[1..] {
+            assert_ne!(*cwd, projections_extractor_sdk::canonical(&root.0).unwrap(), "it runs in a copy");
             assert_eq!(PathBuf::from(&argv[0]), installed, "{argv:?}");
-            assert!(!cwd.starts_with(&installed.parent().unwrap().parent().unwrap().join("stack")));
         }
     }
 

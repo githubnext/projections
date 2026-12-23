@@ -2186,9 +2186,21 @@ fn explore_sweep_counts_only_the_changes_its_projections_sampled_not_those_of_on
     assert_eq!(changes.len(), 2, "{swept}");
     assert_eq!(changes, cells, "{swept}");
     assert_eq!(swept["botChanges"], 0, "{swept}");
-    let text = succeed(cli(root, &["explore", "--sweep", "-p", "tool", "-p", "prisma-schema"]));
+    let text = succeed(cli(
+        root,
+        &["explore", "--sweep", "--last", "4", "-p", "tool", "-p", "prisma-schema"],
+    ));
     assert!(text.contains("Swept 2 recent changes:\n"), "{text}");
     assert!(!text.contains("bot updates"), "{text}");
+
+    // A sweep that ran no projection records no range, so adopt still reads the one before it.
+    succeed(cli(root, &["explore", "--sweep", "--json", "--last", "1", "-p", "tool"]));
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(
+        notes.contains("Bookmarks are from the 2 changes the latest sweep swept (--last 4)"),
+        "{notes}"
+    );
 }
 
 /// Two merges into a prisma schema's repository: #7 changes the schema, #8 only the docs.

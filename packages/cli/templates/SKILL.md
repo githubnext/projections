@@ -810,16 +810,16 @@ package's `renderer.json` is its manifest: `name`, `title`, `handles` and
 `build`, the command that builds it. `vite.config.ts` calls
 `rendererConfig({view: 'src/view.tsx'})`, which reads those fields from
 `renderer.json`; `capabilities`, which the manifest doesn't hold, go in that
-call. Don't pass `name`, `title` or `comparisonModes` to `rendererConfig` as
-well: given a `name`, it ignores `renderer.json`. The build writes the manifest
-to `dist/renderer.json` and the capabilities into the entry it generates, and
-the host and the checks read them from there. `comparisonModes` lists the
-modes it draws, `'diff'` first. In `capabilities`, declare
-`drawsRelationships: false` when it deliberately draws no relationships, or
-shows them only as nesting or order; otherwise the `relationships` check
-expects every relationship drawn and marked. The other capabilities (`hover`,
-`filter`, `annotations`, …) are off unless declared, and the kit declares the
-ones it implements.
+call. A manifest field you give `rendererConfig` as well joins the file's, and
+one set in both must be the same, or the build fails naming it. The build
+writes the manifest to `dist/renderer.json` and the capabilities into the
+entry it generates, and the host and the checks read them from there.
+`comparisonModes` lists the modes it draws, `'diff'` first. In `capabilities`,
+declare `drawsRelationships: false` when it deliberately draws no
+relationships, or shows them only as nesting or order; otherwise the
+`relationships` check expects every relationship drawn and marked. The other
+capabilities (`hover`, `filter`, `annotations`, …) are off unless declared,
+and the kit declares the ones it implements.
 
 ```sh
 cd .github/projections/<id>/renderer

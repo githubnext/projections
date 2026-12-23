@@ -1,6 +1,6 @@
 // Building a renderer with Vite from its package's source `renderer.json`: reading it, and the build options it gives.
 import type {UserConfig} from 'vite'
-import {packagePath, readSourceFile} from '../build/source.mjs'
+import {packagePath, readSourceFile, sourceFileExists} from '../build/source.mjs'
 import type {RendererBuildOptions, RendererJsx} from './vite.js'
 import {parseRendererSource, type RendererSource} from './source.js'
 
@@ -36,19 +36,48 @@ export function readRendererSource(file: string): RendererSource {
   }
 }
 
-/** The manifest's fields, which a source build reads from the package's `renderer.json` rather than from code. */
+/** The manifest's fields, which the package's source `renderer.json` holds and `rendererConfig` may give too. */
 type ManifestOptions = 'name' | 'title' | 'handles' | 'comparisonModes' | 'accepts' | 'nouns' | 'nests'
 
 /**
  * A renderer build whose manifest comes from the package's source `renderer.json` (see `RendererSource`), and whose
  * view or entry, JSX settings, stylesheets and capabilities come from code, in the team's Vite config, where its dev
- * server reads them too.
+ * server reads them too. A manifest field given here as well joins the source's: one only either gives is taken from
+ * it, and one both give must be the same, or the build fails naming it.
  */
-export type RendererSourceBuildOptions = Omit<RendererBuildOptions, ManifestOptions | 'outDir'> & {
-  /** The source `renderer.json`, relative to the current directory (default `renderer.json`). */
-  source?: string
-  /** Output directory; default the source's `build.output`, else its `output` when that's a directory, else `dist`. */
-  outDir?: string
+export type RendererSourceBuildOptions = Omit<RendererBuildOptions, ManifestOptions | 'outDir'> &
+  Partial<Pick<RendererBuildOptions, ManifestOptions>> & {
+    /** The source `renderer.json`, relative to the current directory (default `renderer.json`). */
+    source?: string
+    /** Output directory; default the source's `build.output`, else its `output` when that's a directory, else `dist`. */
+    outDir?: string
+  }
+
+/** `value` with its objects' keys sorted and undefined fields left out, so equal JSON compares equal. */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical)
+  if (value === null || typeof value !== 'object') return value
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, field]) => field !== undefined)
+      .toSorted(([a], [b]) => a.localeCompare(b, 'en'))
+      .map(([key, field]) => [key, canonical(field)]),
+  )
+}
+
+/**
+ * The manifest field `name` of a build: the source's or the code's, whichever gives it.
+ *
+ * @throws `Error` when both give it, differently: a field set in two places would drop one silently.
+ */
+function joinedField<T>(name: ManifestOptions, code: T | undefined, source: T, file: string): T {
+  if (code === undefined) return source
+  if (source === undefined) return code
+  if (JSON.stringify(canonical(code)) === JSON.stringify(canonical(source))) return source
+  throw new Error(
+    `${file}: ${name} differs: rendererConfig gives ${JSON.stringify(code)}, ${file} gives ${JSON.stringify(source)}. ` +
+      `Set it in one place, ${file}, which holds the manifest`,
+  )
 }
 
 /**
@@ -62,8 +91,10 @@ function sourceOutDir(source: RendererSource, directory: string): string | undef
 }
 
 /**
- * The build options for the renderer source read from `file`: its manifest's fields, with `options` (the view or
- * entry, and the rest of the build) from code.
+ * The build options for the renderer source read from `file`: its manifest's fields, joined with any `options` gives
+ * (see `RendererSourceBuildOptions`), and the rest of the build (the view or entry) from code.
+ *
+ * @throws `Error` naming a manifest field `options` and the source both give, differently.
  */
 export function rendererSourceOptions(
   source: RendererSource,
@@ -72,17 +103,39 @@ export function rendererSourceOptions(
 ): RendererBuildOptions {
   const {outDir, ...build} = options
   const output = outDir ?? sourceOutDir(source, sourceDirectory(file))
+  const comparisonModes = joinedField('comparisonModes', build.comparisonModes, source.comparisonModes, file)
+  const accepts = joinedField('accepts', build.accepts, source.accepts, file)
+  const nouns = joinedField('nouns', build.nouns, source.nouns, file)
+  const nests = joinedField('nests', build.nests, source.nests, file)
   return {
     ...build,
-    name: source.name,
-    title: source.title,
-    handles: source.handles,
-    ...(source.comparisonModes ? {comparisonModes: source.comparisonModes} : {}),
-    ...(source.accepts ? {accepts: source.accepts} : {}),
-    ...(source.nouns ? {nouns: source.nouns} : {}),
-    ...(source.nests ? {nests: source.nests} : {}),
+    name: joinedField('name', build.name, source.name, file),
+    title: joinedField('title', build.title, source.title, file),
+    handles: joinedField('handles', build.handles, source.handles, file),
+    ...(comparisonModes ? {comparisonModes} : {}),
+    ...(accepts ? {accepts} : {}),
+    ...(nouns ? {nouns} : {}),
+    ...(nests ? {nests} : {}),
     ...(output === undefined ? {} : {outDir: output}),
   }
+}
+
+/**
+ * The build options `rendererConfig` builds from: `options` joined with the package's source `renderer.json` (its
+ * `source`, default `renderer.json`) when there is one. A package without one, as the built-in renderers are, gives
+ * its whole manifest, with a `name`, in `options`.
+ *
+ * @throws `Error` when the source can't be read or is invalid, or a manifest field differs between the two.
+ */
+export function rendererBuildOptions(options: RendererBuildOptions | RendererSourceBuildOptions): RendererBuildOptions {
+  const {source, ...build} = 'source' in options ? options : {...options, source: undefined}
+  const file = source ?? defaultRendererSource
+  const {name, title} = build
+  if (source === undefined && name !== undefined && !sourceFileExists(file)) {
+    if (title === undefined) throw new Error(`rendererConfig needs a title beside its name, or a ${file} that holds the manifest`)
+    return {...build, name, title}
+  }
+  return rendererSourceOptions(readRendererSource(file), file, build)
 }
 
 /** Vite's esbuild options for `jsx`: the automatic runtime of a package, or a classic factory. */

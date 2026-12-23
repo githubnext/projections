@@ -45,6 +45,8 @@ test('the development server accepts sandboxed frames and loopback pages only, a
 test('a renderer config takes a view or an entry, and capabilities only for a view', () => {
   const base = {name: 'flags', title: 'Flags'}
   assert.throws(() => rendererConfig(base), /needs a view/u)
+  // Without a renderer.json, the config gives the whole manifest.
+  assert.throws(() => rendererConfig({name: 'flags', view: 'src/view.tsx'}), /needs a title beside its name/u)
   assert.throws(() => rendererConfig({...base, view: 'src/view.tsx', entry: 'src/main.tsx'}), /not both/u)
   assert.throws(
     () => rendererConfig({...base, entry: 'src/main.tsx', changeHighlighting: 'none'}),
@@ -360,6 +362,45 @@ test("a renderer's source renderer.json gives the manifest and where the output 
     })
   } finally {
     delete globalThis.drawn
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test("manifest fields given to rendererConfig join the package's renderer.json; one set differently in both fails", async () => {
+  const source = {
+    format: 'projections.renderer',
+    version: 0,
+    name: 'messages',
+    title: 'Messages',
+    handles: [],
+    comparisonModes: ['diff', 'side-by-side'],
+    build: {command: ['npm', 'run', 'build'], output: 'dist'},
+  }
+  const root = stubRenderer({'renderer.json': JSON.stringify(source), 'src/main.js': 'globalThis.drawn = true\n'})
+  const directory = process.cwd()
+  try {
+    // As `vite build` runs it, from the package: the default `renderer.json` is read even when code gives a name.
+    process.chdir(root)
+    const config = rendererConfig({entry: 'src/main.js', name: 'messages', title: 'Messages'})
+    await build({...config, root, configFile: false, logLevel: 'silent'})
+    assert.deepEqual(JSON.parse(readFileSync(join(root, 'dist/renderer.json'), 'utf8')), {
+      format: 'projections.renderer',
+      version: 0,
+      name: 'messages',
+      title: 'Messages',
+      handles: [],
+      comparisonModes: ['diff', 'side-by-side'],
+    })
+    // A field only code gives joins the source's; one set in both must agree.
+    const nests = rendererSourceOptions(source, 'renderer.json', {entry: 'src/main.js', nests: ['graph']})
+    assert.deepEqual([nests.title, nests.comparisonModes, nests.nests], ['Messages', ['diff', 'side-by-side'], ['graph']])
+    assert.throws(
+      () => rendererConfig({entry: 'src/main.js', name: 'messages', title: 'Kit messages'}),
+      /title differs: rendererConfig gives "Kit messages", renderer\.json gives "Messages"/u,
+    )
+    assert.throws(() => rendererConfig({entry: 'src/main.js', comparisonModes: ['side-by-side', 'diff']}), /comparisonModes differs/u)
+  } finally {
+    process.chdir(directory)
     rmSync(root, {recursive: true, force: true})
   }
 })

@@ -3,7 +3,8 @@
 import {Children, use, type ReactNode} from 'react'
 import {declaredFont, identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {memberMark} from './changed-value.js'
-import {classifyChange, describeChange, paneChange, paneShows, statusLabels, type ChangeClassification} from '../emphasis.js'
+import {classifyChange, describeChange, paneChange, paneShows, statusMessageIds, type ChangeClassification} from '../emphasis.js'
+import {useKitMessages} from './messages.js'
 import type {StatusChange} from '../svg-status.js'
 import {toneAttributes, type Tone} from '../tone.js'
 import {StatusTab} from './status-tab.js'
@@ -129,8 +130,9 @@ export function Chip({
   const slack = useGrowSlack(growth !== undefined)
   // What assistive technology hears: the status tab's words when there is one (it is hidden from it), else the change.
   // A shown status says its change; else a changed chip says its own.
-  const statusSays = shownStatus && classifyChange(shownStatus) !== 'unchanged' ? describeChange(shownStatus) : undefined
-  const said = statusSays ?? (changed ? statusLabels[change] : undefined)
+  const messages = useKitMessages()
+  const statusSays = shownStatus && classifyChange(shownStatus) !== 'unchanged' ? describeChange(shownStatus, messages) : undefined
+  const said = statusSays ?? (changed ? messages[statusMessageIds[change]] : undefined)
   const painted = changed && paint
   const classes = ['pk-chip', id !== undefined && !unit && 'pk-part', selected && 'selected', className].filter(Boolean).join(' ')
   // The chip's own emphasis, else the item's around it.

@@ -2,6 +2,7 @@
 import {useLayoutEffect, useRef} from 'react'
 import {variedBeyond} from '@githubnext/projections-renderer-sdk/presentation'
 import {classifyChange, statusParts} from '../emphasis.js'
+import {useKitMessages} from './messages.js'
 import type {StatusChange} from '../svg-status.js'
 import {Icon} from './icons.js'
 import {VariedMarker} from './components.js'
@@ -32,7 +33,8 @@ import {pixelTolerance} from '../constants.js'
  */
 export function StatusTab({change, emphasis, measure = false}: {change: StatusChange; emphasis: number; measure?: boolean}) {
   const shown = measure ? 1 : emphasis
-  const parts = isDrawn(shown) ? statusParts(change) : []
+  const messages = useKitMessages()
+  const parts = isDrawn(shown) ? statusParts(change, messages) : []
   const varied = variedBeyond(change)
   const room = useRef<HTMLSpanElement>(null)
   const drawn = `${parts.map(part => part.status).join(' ')}${varied ? ' varied' : ''}`

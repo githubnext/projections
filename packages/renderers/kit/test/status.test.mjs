@@ -156,3 +156,13 @@ test('a single extraction reserves no room for change status: no card footer ban
   assert.doesNotMatch(card(false), /pk-frame/u)
   assert.doesNotMatch(group(false), /pk-group-status/u)
 })
+
+test('a status cut short keeps each character whole, a letter with its accent', async () => {
+  const {fitWords} = await import('../dist/react/fit-words.js')
+  // Three accented letters, each a letter and a combining accent: measured in code units, 4 fits one with the ellipsis.
+  const accented = 'e\u0301'.repeat(3)
+  assert.deepEqual(
+    fitWords([accented], 4, parts => parts.join('').length),
+    ['e\u0301…'],
+  )
+})

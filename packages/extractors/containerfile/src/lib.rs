@@ -180,17 +180,12 @@ pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
     let pipeline = compose(&options);
     pipeline.check()?;
     let (files, unread) = read(cx, &options)?;
-    for note in &unread {
-        cx.diagnose(&format!("Skipped {note}"));
-    }
-    for file in &files {
-        for note in &file.skipped {
-            cx.diagnose(&format!("Skipped {note} in {}", file.path));
-        }
-    }
     let mut image = Image::new(files);
     image.skipped.splice(0..0, unread);
     pipeline.run(&mut image)?;
+    for note in &image.skipped {
+        cx.diagnose(&format!("Skipped {note}"));
+    }
     Ok(image.into_extraction())
 }
 

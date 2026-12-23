@@ -327,3 +327,19 @@ fn an_image_whose_registry_a_variable_decides_is_never_approved() {
         true
     );
 }
+
+#[test]
+fn a_second_download_with_the_same_id_is_noted_not_dropped_unsaid() {
+    let text = "FROM alpine:3.20\nRUN curl -fsSLO https://a.example.com/tool/1.0.0/tool.tgz\nRUN curl -fsSLO https://b.example.com/tool/2.0.0/tool.tgz\nRUN apk add jq\nRUN apk add jq\n";
+    let extraction = extraction(text);
+    let limitations = extraction["metadata"]["limitations"].as_array().unwrap();
+    let notes: Vec<&str> = limitations
+        .iter()
+        .filter_map(Value::as_str)
+        .filter(|note| note.starts_with("Skipped"))
+        .collect();
+    assert_eq!(
+        notes,
+        ["Skipped the download on line 3, which another with its ID (download:Dockerfile#alpine/tool) was found before, in Dockerfile."]
+    );
+}

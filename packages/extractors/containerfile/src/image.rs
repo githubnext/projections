@@ -141,7 +141,8 @@ impl Image {
     }
 
     /// Adds `facts` as entities and relationships from their stage. One whose entity's ID is already there adds only
-    /// its relationship, so two recognizers finding one download show it once.
+    /// its relationship, so two recognizers finding one download show it once; when what it says differs, a skipped
+    /// note names it.
     pub fn add(&mut self, facts: impl IntoIterator<Item = Fact>) {
         for fact in facts {
             let (entity, kind, from) = match fact {
@@ -171,8 +172,11 @@ impl Image {
             };
             let Some(entity) = entity else { continue };
             let id = entity["id"].as_str().unwrap_or_default().to_owned();
-            if !self.entities.iter().any(|known| known["id"] == id.as_str()) {
-                self.entities.push(entity);
+            match self.entities.iter().find(|known| known["id"] == id.as_str()) {
+                None => self.entities.push(entity),
+                // The same one found twice is shown once; another with its ID is a limitation, not dropped unsaid.
+                Some(known) if known["data"] != entity["data"] => self.skipped.push(collision(&entity)),
+                Some(_) => {}
             }
             self.relationships.push(relationship(kind, &from, &id));
         }
@@ -202,6 +206,19 @@ impl Image {
         relationships.sort_by_key(id);
         extraction("architecture/v0", entities, relationships, Some(Value::Object(metadata)))
     }
+}
+
+/// The skipped note of `entity`, which another with its ID and other data was found before: a second download of a
+/// file named alike in one stage, or a package installed twice at two versions.
+fn collision(entity: &Value) -> String {
+    let evidence = &entity["evidence"][0];
+    format!(
+        "the {} on line {}, which another with its ID ({}) was found before, in {}",
+        entity["kind"].as_str().unwrap_or_default(),
+        evidence["location"]["line"],
+        entity["id"].as_str().unwrap_or_default(),
+        evidence["source"].as_str().unwrap_or_default(),
+    )
 }
 
 /// An entity read from line `line` of `file`.

@@ -122,11 +122,14 @@ Unsupported/unresolvable export targets need explicit entrypoints.
 
 Export IDs comprise package name, public subpath and exported name, not
 declaration filenames. Reexports and import aliases resolve through the checker.
-Callable values expose the properties of their public type as static members
-(`Widget:static:Actions`), including compound components exported as
+Callable values expose source-authored compound properties as static members
+(`Widget:static:Actions`), including components exported as
 `const Widget: typeof Impl & {Actions: typeof Action}` or inferred from
 `Object.assign(Impl, {Actions: Action})`. An annotation controls which
-properties consumers see; implementation-only properties are not exported.
+properties consumers see; implementation-only properties are not exported. Only
+properties written in the project's source as type-literal members,
+object-literal properties or static assignments are added, not properties
+inherited from callable interfaces or installed libraries' declarations.
 Type-only re-exports omit these runtime members.
 
 Callable overloads, generic constraints/defaults, type predicates, type aliases,

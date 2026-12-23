@@ -1,8 +1,8 @@
 import ts from 'typescript'
 import type {Entity, Json} from '../types.js'
-import {child, evidence, id, type Project} from './model.js'
+import {child, evidence, id, native, type Project} from './model.js'
 import {apiKind, facts, literalValue, type Renderer} from './contracts.js'
-import {constVariable, declares, getterOnly, hasModifier, memberName, privateMember} from './symbols.js'
+import {constVariable, declares, getterOnly, hasModifier, memberName, privateMember, writtenValueMember} from './symbols.js'
 import {signatureDeclaration} from './text.js'
 import {annotation} from './written.js'
 
@@ -46,12 +46,14 @@ export class MemberNodes {
   private readonly checker: ts.TypeChecker
   private readonly render: Renderer
   private readonly sink: MemberSink
+  private readonly sources: ReadonlySet<string>
 
   constructor(project: Project, checker: ts.TypeChecker, render: Renderer, sink: MemberSink) {
     this.project = project
     this.checker = checker
     this.render = render
     this.sink = sink
+    this.sources = new Set(project.sources.map(({source}) => native(source.fileName)))
   }
 
   /** Adds every public member of `symbol`'s declared type (and, unless it is exported type-only, any merged value or constructor side). */
@@ -61,7 +63,12 @@ export class MemberNodes {
     const isAlias = Boolean(symbol.flags & ts.SymbolFlags.TypeAlias)
     const structuredType = isClass || isInterface
     if (!structuredType && typeOnly) return
-    const members = initialMembers(declared, structuredType, isAlias)
+    const callableValue = !structuredType && !isAlias && !(symbol.flags & ts.SymbolFlags.ValueModule)
+    const members = initialMembers(declared, structuredType, isAlias).filter(
+      member =>
+        !callableValue ||
+        member.symbol.declarations?.some(at => writtenValueMember(at) && this.sources.has(native(at.getSourceFile().fileName))),
+    )
     if (!typeOnly && (isClass || ((isInterface || isAlias) && Boolean(symbol.flags & ts.SymbolFlags.Value)))) {
       this.valueSide(exportId, symbol, declaration, isClass, members)
     }

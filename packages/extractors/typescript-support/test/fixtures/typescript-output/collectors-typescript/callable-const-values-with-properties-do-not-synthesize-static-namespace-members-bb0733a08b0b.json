@@ -1,5 +1,5 @@
 {
-  "test": "callable const values expose specialized properties of their declared interface as statics",
+  "test": "callable const values with properties do not synthesize static namespace members",
   "runs": [
     {
       "status": 0,
@@ -282,146 +282,6 @@
               }
             ],
             "confidence": "authoritative"
-          },
-          {
-            "id": "ts-api:%40example%2Fapp:.:ThemeContext:static:%24%24typeof",
-            "kind": "member",
-            "label": "$$typeof",
-            "data": {
-              "signature": "static readonly $$typeof: symbol",
-              "contract": {
-                "declaration": "property",
-                "term": "property",
-                "visibility": "public",
-                "static": true,
-                "readonly": true,
-                "type": {
-                  "text": "symbol",
-                  "union": [
-                    {
-                      "text": "symbol",
-                      "primitive": "symbol"
-                    }
-                  ]
-                }
-              }
-            },
-            "evidence": [
-              {
-                "kind": "typescript",
-                "source": "index.ts",
-                "location": {
-                  "line": 3,
-                  "column": 3
-                }
-              }
-            ],
-            "confidence": "authoritative"
-          },
-          {
-            "id": "ts-api:%40example%2Fapp:.:ThemeContext:static:Consumer",
-            "kind": "member",
-            "label": "Consumer",
-            "data": {
-              "signature": "static Consumer: (props: { children: (value: \"dark\" | \"light\") => string }) => string",
-              "contract": {
-                "declaration": "property",
-                "term": "property",
-                "visibility": "public",
-                "static": true,
-                "type": {
-                  "text": "(props: { children: (value: \"dark\" | \"light\") => string }) => string",
-                  "union": [
-                    {
-                      "text": "(props: { children: (value: \"dark\" | \"light\") => string }) => string"
-                    }
-                  ]
-                }
-              }
-            },
-            "evidence": [
-              {
-                "kind": "typescript",
-                "source": "index.ts",
-                "location": {
-                  "line": 5,
-                  "column": 3
-                }
-              }
-            ],
-            "confidence": "authoritative"
-          },
-          {
-            "id": "ts-api:%40example%2Fapp:.:ThemeContext:static:Provider",
-            "kind": "member",
-            "label": "Provider",
-            "data": {
-              "signature": "static Provider: (props: { value: \"dark\" | \"light\" }) => string",
-              "contract": {
-                "declaration": "property",
-                "term": "property",
-                "visibility": "public",
-                "static": true,
-                "type": {
-                  "text": "(props: { value: \"dark\" | \"light\" }) => string",
-                  "union": [
-                    {
-                      "text": "(props: { value: \"dark\" | \"light\" }) => string"
-                    }
-                  ]
-                }
-              }
-            },
-            "evidence": [
-              {
-                "kind": "typescript",
-                "source": "index.ts",
-                "location": {
-                  "line": 4,
-                  "column": 3
-                }
-              }
-            ],
-            "confidence": "authoritative"
-          },
-          {
-            "id": "ts-api:%40example%2Fapp:.:ThemeContext:static:displayName",
-            "kind": "member",
-            "label": "displayName",
-            "data": {
-              "signature": "static displayName?: string",
-              "contract": {
-                "declaration": "property",
-                "term": "property",
-                "visibility": "public",
-                "optional": true,
-                "static": true,
-                "type": {
-                  "text": "string | undefined",
-                  "union": [
-                    {
-                      "text": "string",
-                      "primitive": "string"
-                    },
-                    {
-                      "text": "undefined",
-                      "primitive": "undefined"
-                    }
-                  ]
-                }
-              }
-            },
-            "evidence": [
-              {
-                "kind": "typescript",
-                "source": "index.ts",
-                "location": {
-                  "line": 6,
-                  "column": 3
-                }
-              }
-            ],
-            "confidence": "authoritative"
           }
         ],
         "relationships": [
@@ -454,30 +314,6 @@
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Context",
             "to": "ts-api:%40example%2Fapp:.:Context:instance:displayName"
-          },
-          {
-            "id": "contains:ts-api:%40example%2Fapp:.:ThemeContext:ts-api:%40example%2Fapp:.:ThemeContext:static:%24%24typeof",
-            "kind": "contains",
-            "from": "ts-api:%40example%2Fapp:.:ThemeContext",
-            "to": "ts-api:%40example%2Fapp:.:ThemeContext:static:%24%24typeof"
-          },
-          {
-            "id": "contains:ts-api:%40example%2Fapp:.:ThemeContext:ts-api:%40example%2Fapp:.:ThemeContext:static:Consumer",
-            "kind": "contains",
-            "from": "ts-api:%40example%2Fapp:.:ThemeContext",
-            "to": "ts-api:%40example%2Fapp:.:ThemeContext:static:Consumer"
-          },
-          {
-            "id": "contains:ts-api:%40example%2Fapp:.:ThemeContext:ts-api:%40example%2Fapp:.:ThemeContext:static:Provider",
-            "kind": "contains",
-            "from": "ts-api:%40example%2Fapp:.:ThemeContext",
-            "to": "ts-api:%40example%2Fapp:.:ThemeContext:static:Provider"
-          },
-          {
-            "id": "contains:ts-api:%40example%2Fapp:.:ThemeContext:ts-api:%40example%2Fapp:.:ThemeContext:static:displayName",
-            "kind": "contains",
-            "from": "ts-api:%40example%2Fapp:.:ThemeContext",
-            "to": "ts-api:%40example%2Fapp:.:ThemeContext:static:displayName"
           }
         ],
         "metadata": {

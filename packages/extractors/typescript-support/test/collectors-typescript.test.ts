@@ -174,6 +174,54 @@ for (const annotated of [true, false]) {
     assert.ok(!typeOnly.entities.some(entity => entity.kind === 'member'))
   })
 }
+test('callable exports omit library members while retaining source-authored compound properties and assigned statics', async t => {
+  const extract = async (libraryProperty: string) =>
+    collectTypeScript(
+      await fixture(
+        t,
+        {
+          'node_modules/component-library/package.json': JSON.stringify({name: 'component-library', types: './index.d.ts'}),
+          'node_modules/component-library/index.d.ts': `
+            export interface Context<T> {
+              (props: { value: T }): string;
+              readonly $$typeof: symbol;
+              Consumer: ${libraryProperty};
+              Provider: ${libraryProperty};
+              displayName?: string;
+            }
+            export declare function createContext<T>(value: T): Context<T>;
+            export interface Styled {
+              (props: { id: string }): string;
+              attrs: ${libraryProperty};
+              withConfig: ${libraryProperty};
+              styledComponentId: string;
+            }
+            export type Literal = ((props: { id: string }) => string) & { attrs: ${libraryProperty} };
+          `,
+          'index.ts': `
+            import {createContext, type Styled, type Literal} from "component-library";
+            export const ThemeContext = createContext("light");
+            export declare const StyledComponent: Styled;
+            export declare const LiteralComponent: Literal;
+            export const Compound = Object.assign(LiteralComponent, {Actions(href: string): string {return href}});
+            function Assigned(): string {return ""}
+            Assigned.Item = (value: string): string => value;
+            export {Assigned};
+          `,
+        },
+        'typescript-public-api',
+      ),
+    )
+  const before = await extract('string')
+  assert.deepEqual(
+    before.entities
+      .filter(entity => entity.kind === 'member')
+      .map(entity => entity.id)
+      .toSorted(),
+    ['ts-api:%40example%2Fapp:.:Assigned:static:Item', 'ts-api:%40example%2Fapp:.:Compound:static:Actions'],
+  )
+  assert.equal((await compareExtractions(before, await extract('number'))).changed, false)
+})
 test('moves, formatting, member/export reordering and implementation-only edits do not change API', async t => {
   const before = await fixture(t, {'index.ts': `export * from './old.js';`, 'old.ts': api}, 'typescript-public-api')
   const after = await fixture(
@@ -2862,7 +2910,7 @@ test('merged function and namespace exports preserve both callable signatures an
   assert.ok(removed.some(entityId => entityId.endsWith(':run:static:version')))
   assert.ok(after.entities.some(node => node.id.endsWith(':run:static:reset')))
 })
-test('callable const values expose specialized properties of their declared interface as statics', async t => {
+test('callable const values with properties do not synthesize static namespace members', async t => {
   const state = await collectTypeScript(
     await fixture(
       t,
@@ -2885,15 +2933,8 @@ test('callable const values expose specialized properties of their declared inte
   assert.equal(contextExport?.kind, 'export')
   assert.equal(stringData(contextExport, 'signature'), 'ThemeContext(props: { value: "dark" | "light" }): string')
   assert.deepEqual(
-    state.entities.filter(node => node.kind === 'member' && node.id.includes(':ThemeContext:')).map(node => node.label),
-    ['$$typeof', 'Consumer', 'Provider', 'displayName'],
-  )
-  assert.equal(
-    stringData(
-      state.entities.find(node => node.id.endsWith(':ThemeContext:static:Provider')),
-      'signature',
-    ),
-    'static Provider: (props: { value: "dark" | "light" }) => string',
+    state.entities.filter(node => node.kind === 'member' && node.id.includes(':ThemeContext:')),
+    [],
   )
 })
 test('callable companion objects with a call property do not collide on member IDs', async t => {

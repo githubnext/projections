@@ -1,7 +1,7 @@
 import ts from 'typescript'
 import type {Json} from '../types.js'
 import {apiKind, facts, literalValue, type Renderer} from './contracts.js'
-import {declares, privateMember} from './symbols.js'
+import {declares, privateMember, writtenValueMember} from './symbols.js'
 import {enumDeclaration} from './enums.js'
 import {textOrder} from './printing.js'
 
@@ -141,7 +141,11 @@ export function describeExport(
   const structuredType = isClass || isInterface
   const heritage = heritageText(checker, render, genericDeclaration)
   const calls = declared.getCallSignatures()
-  const callableValue = !typeOnly && !structuredType && !isAlias && calls.length > 0 && declared.getProperties().length > 0
+  const properties = declared.getProperties()
+  const mergedFunctionNamespace =
+    Boolean(symbol.flags & ts.SymbolFlags.Function) && Boolean(symbol.flags & ts.SymbolFlags.ValueModule) && properties.length > 0
+  const writtenProperties = properties.some(member => member.declarations?.some(writtenValueMember))
+  const callableValue = !typeOnly && !structuredType && !isAlias && calls.length > 0 && (mergedFunctionNamespace || writtenProperties)
   const mergedAliasValue = isAlias && hasValue
   const structured = structuredType || callableValue || mergedAliasValue
   const abstract = genericDeclaration && declares(genericDeclaration, ts.SyntaxKind.AbstractKeyword)

@@ -27,6 +27,16 @@ export function hasModifier(symbol: ts.Symbol, kind: ts.SyntaxKind): boolean {
   return (symbol.declarations ?? []).some(declaration => declares(declaration, kind))
 }
 
+/** A member written on a value or its literal type, not inherited from a callable interface. */
+export function writtenValueMember(declaration: ts.Declaration): boolean {
+  return (
+    ts.isTypeLiteralNode(declaration.parent) ||
+    ts.isObjectLiteralExpression(declaration.parent) ||
+    ts.isPropertyAccessExpression(declaration) ||
+    ts.isElementAccessExpression(declaration)
+  )
+}
+
 /** A member with a getter and no setter is read-only. */
 export function getterOnly(symbol: ts.Symbol): boolean | undefined {
   return symbol.declarations?.some(ts.isGetAccessorDeclaration) && !symbol.declarations.some(ts.isSetAccessorDeclaration)

@@ -29,10 +29,12 @@ Contract (`typescript`):
 | `native.members` | namespaces of types | Its exported members' declaration text, so changing one is a contract change no rule explains (`unknown`) |
 | `printed` | all, with the `printed` stage | The declaration as declaration emit prints it: an export's re-export hops, then every declaration merged into it, without the members drawn as entities of their own (a merged value's statics too) or, exported only as a type, its values. The built-in doesn't write it yet |
 
-Callable exports keep their call signatures on the export and expose their
-public type's properties as static member entities, including compound
-components built with `Object.assign`. Both declared and inferred properties are
-compared; properties hidden by an explicit annotation are not public API.
+Callable exports keep their call signatures on the export and expose
+source-authored compound properties as static member entities, including
+components built with `Object.assign`. Type-literal members, object-literal
+properties and static assignments in the project's source are compared; members
+inherited from callable interfaces or installed library declarations and
+properties hidden by an explicit annotation are not added.
 
 Every type is shaped as `{text, union: [{text, primitive?, array?}]}` — the
 checker's canonical text plus its union constituents (a single entry for

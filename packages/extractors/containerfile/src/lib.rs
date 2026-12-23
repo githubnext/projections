@@ -80,11 +80,12 @@ pub const DEFAULT_PATHS: [&str; 6] = [
 ];
 
 /// What the reader always leaves out, listed in `metadata.limitations`.
-pub const LIMITATIONS: [&str; 4] = [
+pub const LIMITATIONS: [&str; 5] = [
     "This is what the Containerfiles declare, not a built image: build arguments passed at build time, what a base image already contains and the image's layers and sizes aren't shown.",
     "Variables are expanded only from the defaults ARG and ENV declare in the file; one without a default reads as written.",
     "RUN commands inside if, for, while and case aren't read, and only the downloads and package installs the recognizers know are shown.",
     "A download's name is its file's name without version or extension, so renaming the file shows as a download removed and another added.",
+    "A RUN in exec form (RUN [\"curl\", …]) isn't read, and one after SHELL is read as sh reads it, so what PowerShell or cmd runs (Invoke-WebRequest, curl.exe) isn't shown.",
 ];
 
 /// The `architecture/v0` extraction `pipeline` makes of `files`, read.

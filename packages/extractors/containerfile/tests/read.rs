@@ -343,3 +343,18 @@ fn a_second_download_with_the_same_id_is_noted_not_dropped_unsaid() {
         ["Skipped the download on line 3, which another with its ID (download:Dockerfile#alpine/tool) was found before, in Dockerfile."]
     );
 }
+
+#[test]
+fn exec_form_and_powershell_runs_are_a_limitation_not_a_download() {
+    let text = "FROM mcr.microsoft.com/windows/servercore:ltsc2022\nSHELL [\"powershell\", \"-Command\"]\nRUN Invoke-WebRequest -Uri https://example.com/tool/1.0.0/tool.zip -OutFile tool.zip\nRUN [\"curl\", \"-fsSLO\", \"https://example.com/cli/2.0.0/cli.tgz\"]\n";
+    let extraction = extraction(text);
+    let kinds: Vec<&str> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|entity| entity["kind"].as_str())
+        .collect();
+    assert!(!kinds.contains(&"download"), "{kinds:?}");
+    let limitations = extraction["metadata"]["limitations"].to_string();
+    assert!(limitations.contains("exec form"), "{limitations}");
+}

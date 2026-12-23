@@ -110,6 +110,9 @@ tag or a dropped digest is a change to that relationship.
   `sha256sum -c` (or `sha512sum`, `shasum`), `ADD` of a URL, `apt-get install`
   and `apk add`. A team's own install script needs a recognizer of its own (see
   [Build your own](#build-your-own)).
+- A `RUN` in exec form (`RUN ["curl", …]`) isn't read. A `RUN` after `SHELL` is
+  read as `sh` reads it, so what PowerShell or `cmd` runs (`Invoke-WebRequest`,
+  `curl.exe`) isn't shown.
 - A checksum check is matched to a download by the file it names, or to the only
   download in the same `RUN`.
 - A download is named by its file's name without version and extension, so

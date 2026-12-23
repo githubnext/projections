@@ -577,7 +577,10 @@ test('a mapped member is written as its mapped type, not as the property it maps
     export interface ExtMapped extends AllMapped {}
     export interface Picked extends Pick<Base, "opts"> {}
     export type KeptMapped = { [K in keyof Base]: ${kept} };
-    export interface ExtKept extends KeptMapped {}`
+    export interface ExtKept extends KeptMapped {}
+    export interface Named { name: ${value} }
+    export interface Labels { label: Named["name"] }
+    export interface ExtLabels extends Pick<{ [K in keyof Labels]: string }, "label"> {}`
   const extract = async (value: string, kept: string) =>
     collectTypeScript(await fixture(t, {'index.ts': source(value, kept)}, 'typescript-public-api'))
   const member = (extraction: Extraction, id: string) => extraction.entities.find(node => node.id.endsWith(id))
@@ -599,8 +602,31 @@ test('a mapped member is written as its mapped type, not as the property it maps
   // An `undefined` the mapped type adds to a required member is its own, not the property's.
   assert.equal(typeText(before, ':ExtKept:instance:opts'), 'ClientOptions["options"]')
   assert.equal(stringData(member(after, ':ExtKept:instance:opts'), 'signature'), 'opts: undefined | { timeout: number }')
+  // A type the mapped type gives is its own, even one the property's type happens to be: `label` stays `string`.
+  assert.equal(typeText(before, ':ExtLabels:instance:label'), 'string')
+  assert.equal(typeText(after, ':ExtLabels:instance:label'), 'string')
   const modified = [...modifiedLabels(await compareExtractions(before, after), after)]
-  assert.ok(modified.includes('opts') && modified.includes('count'), modified.join(', '))
+  assert.ok(modified.includes('opts') && modified.includes('count') && !modified.includes('label'), modified.join(', '))
+  // With exact optional property types, an `undefined` a mapped type removes is the member's to lose, not optionality's.
+  const exact = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'package.json': JSON.stringify({name: 'exact', types: './index.ts'}),
+        'tsconfig.json': JSON.stringify({
+          compilerOptions: {strict: true, exactOptionalPropertyTypes: true, types: []},
+          include: ['index.ts'],
+        }),
+        'index.ts': `export interface ClientOptions { options: { timeout: number } }
+          export interface Base { opts?: ClientOptions["options"] | undefined }
+          export interface Defined extends Pick<{ [K in keyof Base]: Exclude<Base[K], undefined> }, "opts"> {}
+          export interface Kept extends Partial<Base> {}`,
+      },
+      'typescript-public-api',
+    ),
+  )
+  assert.equal(stringData(member(exact, ':Defined:instance:opts'), 'signature'), 'opts?: { timeout: number }')
+  assert.equal(stringData(member(exact, ':Kept:instance:opts'), 'signature'), 'opts?: ClientOptions["options"] | undefined')
 })
 test('a mapped member keeps a name TypeScript is told to ignore only while the mapped type keeps its type', async t => {
   const source = [

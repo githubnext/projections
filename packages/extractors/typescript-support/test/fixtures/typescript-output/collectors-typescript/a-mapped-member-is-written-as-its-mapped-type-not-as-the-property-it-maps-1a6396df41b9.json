@@ -288,6 +288,71 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:ExtLabels",
+            "kind": "type",
+            "label": "ExtLabels",
+            "data": {
+              "signature": "interface ExtLabels extends Pick<{ label: string; }, \"label\">",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<{ label: string; }, \"label\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 10,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ExtLabels:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 9,
+                  "column": 31
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:ExtMapped",
             "kind": "type",
             "label": "ExtMapped",
@@ -420,6 +485,123 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:Labels",
+            "kind": "type",
+            "label": "Labels",
+            "data": {
+              "signature": "interface Labels",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 9,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Labels:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: Named[\"name\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "Named[\"name\"]",
+                  "union": [
+                    {
+                      "text": "Named[\"name\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 9,
+                  "column": 31
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Named",
+            "kind": "type",
+            "label": "Named",
+            "data": {
+              "signature": "interface Named",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Named:instance:name",
+            "kind": "member",
+            "label": "name",
+            "data": {
+              "signature": "name: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 30
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:Picked",
             "kind": "type",
             "label": "Picked",
@@ -516,6 +698,12 @@
             "to": "ts-api:%40example%2Fapp:.:ExtKept:instance:opts"
           },
           {
+            "id": "contains:ts-api:%40example%2Fapp:.:ExtLabels:ts-api:%40example%2Fapp:.:ExtLabels:instance:label",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ExtLabels",
+            "to": "ts-api:%40example%2Fapp:.:ExtLabels:instance:label"
+          },
+          {
             "id": "contains:ts-api:%40example%2Fapp:.:ExtMapped:ts-api:%40example%2Fapp:.:ExtMapped:instance:count",
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:ExtMapped",
@@ -526,6 +714,18 @@
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:ExtMapped",
             "to": "ts-api:%40example%2Fapp:.:ExtMapped:instance:opts"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Labels:ts-api:%40example%2Fapp:.:Labels:instance:label",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Labels",
+            "to": "ts-api:%40example%2Fapp:.:Labels:instance:label"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Named:ts-api:%40example%2Fapp:.:Named:instance:name",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Named",
+            "to": "ts-api:%40example%2Fapp:.:Named:instance:name"
           },
           {
             "id": "contains:ts-api:%40example%2Fapp:.:Picked:ts-api:%40example%2Fapp:.:Picked:instance:opts",
@@ -840,6 +1040,71 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:ExtLabels",
+            "kind": "type",
+            "label": "ExtLabels",
+            "data": {
+              "signature": "interface ExtLabels extends Pick<{ label: string; }, \"label\">",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<{ label: string; }, \"label\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 10,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ExtLabels:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 9,
+                  "column": 31
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:ExtMapped",
             "kind": "type",
             "label": "ExtMapped",
@@ -972,6 +1237,123 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:Labels",
+            "kind": "type",
+            "label": "Labels",
+            "data": {
+              "signature": "interface Labels",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 9,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Labels:instance:label",
+            "kind": "member",
+            "label": "label",
+            "data": {
+              "signature": "label: Named[\"name\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "Named[\"name\"]",
+                  "union": [
+                    {
+                      "text": "Named[\"name\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 9,
+                  "column": 31
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Named",
+            "kind": "type",
+            "label": "Named",
+            "data": {
+              "signature": "interface Named",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Named:instance:name",
+            "kind": "member",
+            "label": "name",
+            "data": {
+              "signature": "name: number",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "number",
+                  "union": [
+                    {
+                      "text": "number",
+                      "primitive": "number"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 8,
+                  "column": 30
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:Picked",
             "kind": "type",
             "label": "Picked",
@@ -1068,6 +1450,12 @@
             "to": "ts-api:%40example%2Fapp:.:ExtKept:instance:opts"
           },
           {
+            "id": "contains:ts-api:%40example%2Fapp:.:ExtLabels:ts-api:%40example%2Fapp:.:ExtLabels:instance:label",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ExtLabels",
+            "to": "ts-api:%40example%2Fapp:.:ExtLabels:instance:label"
+          },
+          {
             "id": "contains:ts-api:%40example%2Fapp:.:ExtMapped:ts-api:%40example%2Fapp:.:ExtMapped:instance:count",
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:ExtMapped",
@@ -1080,10 +1468,321 @@
             "to": "ts-api:%40example%2Fapp:.:ExtMapped:instance:opts"
           },
           {
+            "id": "contains:ts-api:%40example%2Fapp:.:Labels:ts-api:%40example%2Fapp:.:Labels:instance:label",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Labels",
+            "to": "ts-api:%40example%2Fapp:.:Labels:instance:label"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Named:ts-api:%40example%2Fapp:.:Named:instance:name",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Named",
+            "to": "ts-api:%40example%2Fapp:.:Named:instance:name"
+          },
+          {
             "id": "contains:ts-api:%40example%2Fapp:.:Picked:ts-api:%40example%2Fapp:.:Picked:instance:opts",
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Picked",
             "to": "ts-api:%40example%2Fapp:.:Picked:instance:opts"
+          }
+        ],
+        "metadata": {
+          "ecosystem": "typescript",
+          "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "limitations": [
+            "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
+            "Declaration merging and structural types use checker-visible public shape."
+          ]
+        }
+      },
+      "stderr": ""
+    },
+    {
+      "status": 0,
+      "stdout": {
+        "protocolVersion": 0,
+        "schema": "api/v0",
+        "entities": [
+          {
+            "id": "ts-api:exact:.:Base",
+            "kind": "type",
+            "label": "Base",
+            "data": {
+              "signature": "interface Base",
+              "package": "exact",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:exact:.:Base:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts?: ClientOptions[\"options\"] | undefined",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "ClientOptions[\"options\"] | undefined",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 35
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:exact:.:ClientOptions",
+            "kind": "type",
+            "label": "ClientOptions",
+            "data": {
+              "signature": "interface ClientOptions",
+              "package": "exact",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:exact:.:ClientOptions:instance:options",
+            "kind": "member",
+            "label": "options",
+            "data": {
+              "signature": "options: { timeout: number }",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "{ timeout: number }",
+                  "union": [
+                    {
+                      "text": "{ timeout: number }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 1,
+                  "column": 34
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:exact:.:Defined",
+            "kind": "type",
+            "label": "Defined",
+            "data": {
+              "signature": "interface Defined extends Pick<{ opts?: { timeout: number; }; }, \"opts\">",
+              "package": "exact",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<{ opts?: { timeout: number; }; }, \"opts\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 3,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:exact:.:Defined:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts?: { timeout: number }",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "{ timeout: number }",
+                  "union": [
+                    {
+                      "text": "{ timeout: number }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 35
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:exact:.:Kept",
+            "kind": "type",
+            "label": "Kept",
+            "data": {
+              "signature": "interface Kept extends Partial<Base>",
+              "package": "exact",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Partial<Base>"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 4,
+                  "column": 11
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:exact:.:Kept:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts?: ClientOptions[\"options\"] | undefined",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "ClientOptions[\"options\"] | undefined",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 35
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          }
+        ],
+        "relationships": [
+          {
+            "id": "contains:ts-api:exact:.:Base:ts-api:exact:.:Base:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:exact:.:Base",
+            "to": "ts-api:exact:.:Base:instance:opts"
+          },
+          {
+            "id": "contains:ts-api:exact:.:ClientOptions:ts-api:exact:.:ClientOptions:instance:options",
+            "kind": "contains",
+            "from": "ts-api:exact:.:ClientOptions",
+            "to": "ts-api:exact:.:ClientOptions:instance:options"
+          },
+          {
+            "id": "contains:ts-api:exact:.:Defined:ts-api:exact:.:Defined:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:exact:.:Defined",
+            "to": "ts-api:exact:.:Defined:instance:opts"
+          },
+          {
+            "id": "contains:ts-api:exact:.:Kept:ts-api:exact:.:Kept:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:exact:.:Kept",
+            "to": "ts-api:exact:.:Kept:instance:opts"
           }
         ],
         "metadata": {

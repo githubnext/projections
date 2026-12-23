@@ -6,7 +6,8 @@ import {annotation, unwrap} from './written.js'
 
 /**
  * A type's constituents, without `undefined` for an optional member, whose optionality already says it may be
- * `undefined` (and adds or keeps it in its type): the same types for the same written type.
+ * `undefined` (and adds or keeps it in its type): the same types for the same written type. Only a mapping that keeps
+ * each property's type gets here, and none of those drops an `undefined` and keeps the member optional.
  */
 const constituents = (value: ts.Type, optional: boolean): readonly ts.Type[] =>
   (value.isUnion() ? value.types : [value]).filter(item => !optional || !(item.flags & ts.TypeFlags.Undefined))
@@ -68,20 +69,21 @@ function keepsPropertyType(checker: ts.TypeChecker, symbol: ts.Symbol): boolean 
 
 /**
  * The annotation that writes a member's type (`value`): its own declaration's. A member a mapped type makes has none of
- * its own, only the property it maps, whose annotation writes it only while the member's type is still the one that
- * annotation gives (`Pick`, `Omit`, `Partial`, `Readonly`), and not one the mapped type gives it instead
- * (`{[K in keyof Base]: string}`). The checker gives every reference that didn't resolve an error type, one of its own
- * that a union with `undefined` collapses into a shared one, so types that didn't resolve can't be compared: such a
- * member keeps the annotation only when the mapped types make its type the property's (`keepsPropertyType`).
+ * its own, only the property it maps, whose annotation writes it only when the mapped types make its type that
+ * property's (`keepsPropertyType`: `Pick`, `Omit`, `Partial`, `Readonly`), never one the mapped type gives it instead
+ * (`{[K in keyof Base]: string}`), even one that happens to be the same type. Even then a modifier can change it
+ * (`Required` drops the `undefined` an annotation writes), so its type must still be the one the annotation gives. The
+ * checker gives every reference that didn't resolve an error type, which can't be compared, so one of those is taken as
+ * the property's.
  */
 export function memberAnnotation(checker: ts.TypeChecker, symbol: ts.Symbol, value: ts.Type): ts.TypeNode | undefined {
   if (symbol.valueDeclaration) return annotation(symbol.valueDeclaration)
   const declared = annotation(symbol.declarations?.[0])
-  if (!declared) return undefined
+  if (!declared || !keepsPropertyType(checker, symbol)) return undefined
   const optional = (symbol.flags & ts.SymbolFlags.Optional) !== 0
   const own = constituents(value, optional)
   const written = constituents(checker.getTypeFromTypeNode(declared), optional)
-  if ([...own, ...written].some(unresolvedType)) return keepsPropertyType(checker, symbol) ? declared : undefined
+  if ([...own, ...written].some(unresolvedType)) return declared
   const same = (item: ts.Type, index: number): boolean => item === written[index]
   if (own.length !== written.length || !own.every(same)) return undefined
   return declared

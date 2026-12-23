@@ -266,6 +266,11 @@ fn exists(root: &Path, relative: &str) -> bool {
     fs::symlink_metadata(root.join(relative)).is_ok()
 }
 
+/// Whether one of two relative paths is inside the other, so both can't be files.
+fn nested(one: &str, other: &str) -> bool {
+    one.starts_with(&format!("{other}/")) || other.starts_with(&format!("{one}/"))
+}
+
 /// Writes or updates the agent skill. Agents load it by its description.
 fn skill(root: &Path, options: &crate::skill::install::Options, report: &mut Report) -> Result<()> {
     if options.skip {
@@ -337,9 +342,11 @@ pub fn init(options: Options) -> Result<Report> {
         crate::project::directories().contains(&options.definition_directory),
         "--definition-directory must be .github/projections or .projections"
     );
-    if !options.skills.skip {
-        crate::skill::install::check(root, &options.skills)?;
-    }
+    let skill_file = if options.skills.skip {
+        None
+    } else {
+        Some(crate::skill::install::check(root, &options.skills)?)
+    };
     let mut report = Report::default();
     let Some(id) = options.id.as_deref() else {
         skill(root, &options.skills, &mut report)?;
@@ -420,6 +427,18 @@ pub fn init(options: Options) -> Result<Report> {
             "Projection {id} already has files, so nothing was written: {}. Choose another ID, or edit them",
             conflicts.join(", ")
         );
+    }
+    if let Some(skill_file) = &skill_file {
+        let mut planned = files
+            .iter()
+            .map(|(path, _)| path)
+            .chain(copies.iter().map(|(path, _)| path))
+            .chain((!existing).then_some(&definition_path));
+        if let Some(path) = planned.find(|path| nested(skill_file, path)) {
+            bail!(
+                "The skill would go at {skill_file}, in the way of {path}, which init writes, so nothing was written. Choose another --skills-dir"
+            );
+        }
     }
     // Everything that can fail is read or rendered before the first write.
     let copies = copies

@@ -79,69 +79,12 @@ pub struct Installed {
     pub notes: Vec<String>,
 }
 
-/// Checks, writing nothing, that `install` can write the skill: `--skills-dir`
-/// is a directory inside the repository, and the skill, and Claude Code's copy
-/// where `install` keeps one, can be made or updated. `init` calls it before
-/// writing anything else, so an invocation it rejects leaves the working tree
-/// as it was.
-pub fn check(root: &Path, options: &Options) -> Result<()> {
-    let contents = super::skill();
-    let directory = skills_directory(root, options, &mut Vec::new())?;
-    let skill = format!("{directory}/{NAME}");
-    check_owned(root, &skill, &contents)?;
-    // Until the skill exists, a symlink in Claude Code's directory may or may not turn out to lead to it.
-    let unresolved = !root.join(&directory).exists() && symlinked(root, CLAUDE);
-    if !unresolved && !readers(root, &directory).contains(&"Claude Code") {
-        claude::check(root, &skill, options.claude, &contents)?;
-    }
-    Ok(())
-}
-
-/// Whether a part of `relative` is a symlink.
-fn symlinked(root: &Path, relative: &str) -> bool {
-    let mut path = root.to_path_buf();
-    relative.split('/').any(|part| {
-        path.push(part);
-        fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_symlink())
-    })
-}
-
-/// Checks, writing nothing, that `write_owned` can write `<skill>/SKILL.md`.
-pub(super) fn check_owned(root: &Path, skill: &str, contents: &str) -> Result<()> {
-    match plan(root, skill, contents)? {
-        Plan::Create => creatable(root, skill),
-        Plan::Update => {
-            ensure!(real_directory(root, skill), "{skill} must be a directory, not a symlink");
-            Ok(())
-        }
-        Plan::Leave(_) => Ok(()),
-    }
-}
-
 /// The skills directory: `--skills-dir`, else the one `choose` picks.
 fn skills_directory(root: &Path, options: &Options, notes: &mut Vec<String>) -> Result<String> {
     match &options.directory {
         Some(directory) => normalize(directory),
         None => Ok(choose(root, notes)),
     }
-}
-
-/// Whether `scaffold::create` can make `relative`: every part of it that exists
-/// is a directory, not a symlink or a file.
-pub(super) fn creatable(root: &Path, relative: &str) -> Result<()> {
-    let mut path = root.to_path_buf();
-    for part in relative.split('/') {
-        path.push(part);
-        let Ok(metadata) = fs::symlink_metadata(&path) else {
-            return Ok(());
-        };
-        ensure!(
-            metadata.is_dir() && !metadata.is_symlink(),
-            "{} must be a directory, not a symlink",
-            path.display()
-        );
-    }
-    Ok(())
 }
 
 /// Writes or updates the skill, and Claude Code's link or copy.
@@ -298,10 +241,12 @@ pub(super) fn write_owned(root: &Path, skill: &str, contents: &str) -> Result<Ac
     }
 }
 
-/// Removes copies init wrote in the other known directories (not Claude Code's
-/// mirror), and notes others' copies, so agents that read several see one skill.
-fn remove_duplicates(root: &Path, skill: &str, installed: &mut Installed) -> Result<()> {
+/// The copies of the skill in the other known directories (not Claude Code's
+/// mirror), each with whether it is one init wrote alone in its directory,
+/// which `remove_duplicates` removes, rather than only reports.
+fn duplicates(root: &Path, skill: &str) -> Vec<(String, bool)> {
     let chosen = root.join(skill).canonicalize().ok();
+    let mut duplicates = Vec::new();
     for (directory, _) in DIRECTORIES {
         let other = format!("{directory}/{NAME}");
         if *directory == CLAUDE || other == skill || !real_directory(root, &other) {
@@ -310,10 +255,22 @@ fn remove_duplicates(root: &Path, skill: &str, installed: &mut Installed) -> Res
         if chosen.is_some() && root.join(&other).canonicalize().ok() == chosen {
             continue;
         }
-        let file = root.join(&other).join(FILE);
-        let owned = fs::read_to_string(&file).ok().and_then(|text| written_by(&text)).is_some();
-        if owned && only_the_skill_file(&root.join(&other)) {
-            fs::remove_file(&file).with_context(|| format!("Cannot remove {other}/{FILE}"))?;
+        let owned = fs::read_to_string(root.join(&other).join(FILE))
+            .ok()
+            .and_then(|text| written_by(&text))
+            .is_some();
+        let removable = owned && only_the_skill_file(&root.join(&other));
+        duplicates.push((other, removable));
+    }
+    duplicates
+}
+
+/// Removes copies init wrote in the other known directories (not Claude Code's
+/// mirror), and notes others' copies, so agents that read several see one skill.
+fn remove_duplicates(root: &Path, skill: &str, installed: &mut Installed) -> Result<()> {
+    for (other, removable) in duplicates(root, skill) {
+        if removable {
+            fs::remove_file(root.join(&other).join(FILE)).with_context(|| format!("Cannot remove {other}/{FILE}"))?;
             fs::remove_dir(root.join(&other)).with_context(|| format!("Cannot remove {other}"))?;
             installed.placements.push(Placement {
                 path: format!("{other}/{FILE}"),
@@ -333,10 +290,12 @@ pub(super) fn only_the_skill_file(directory: &Path) -> bool {
     fs::read_dir(directory).is_ok_and(|mut entries| entries.all(|entry| entry.is_ok_and(|entry| entry.file_name() == FILE)))
 }
 
+mod check;
 mod choose;
 mod claude;
 mod text;
 
+pub use check::check;
 use choose::choose;
 pub use text::text;
 #[cfg(test)]

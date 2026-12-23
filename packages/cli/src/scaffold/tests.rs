@@ -957,5 +957,33 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
         let error = init(options(repository.path(), None)).err().unwrap().to_string();
         assert!(error.contains("is a symlink to nothing"), "{error}");
         assert!(!repository.path().join(".github").exists());
+        // Claude Code's directory a symlink that leads elsewhere, with --claude.
+        let repository = tempfile::tempdir().unwrap();
+        fs::create_dir(repository.path().join(".claude")).unwrap();
+        std::os::unix::fs::symlink("../elsewhere", repository.path().join(".claude/skills")).unwrap();
+        let mut claude = options(repository.path(), Some(".agents/skills"));
+        claude.skills.claude = Some(crate::skill::install::Claude::Copy);
+        assert!(init(claude).is_err());
+        assert!(!repository.path().join(".github").exists());
+        assert!(!repository.path().join(".agents").exists());
+        // But one that leads to a copy install moves away from is no obstacle.
+        let repository = tempfile::tempdir().unwrap();
+        let root = repository.path();
+        fs::create_dir_all(root.join(".github/skills/projections")).unwrap();
+        fs::write(root.join(".github/skills/projections/SKILL.md"), crate::skill::skill()).unwrap();
+        fs::create_dir_all(root.join(".agents/skills")).unwrap();
+        fs::create_dir(root.join(".claude")).unwrap();
+        std::os::unix::fs::symlink("../.github/skills", root.join(".claude/skills")).unwrap();
+        init(options(root, Some(".agents/skills"))).unwrap();
+        assert!(root.join(".agents/skills/projections/SKILL.md").is_file());
+        assert!(!root.join(".github/skills/projections").exists());
     }
+    // A skills directory inside a file init writes.
+    let repository = tempfile::tempdir().unwrap();
+    let error = init(options(repository.path(), Some(".github/projections/demo/projection.json")))
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(error.contains("nothing was written"), "{error}");
+    assert!(unchanged(repository.path()).is_empty());
 }

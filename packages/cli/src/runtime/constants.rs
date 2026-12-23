@@ -1,4 +1,4 @@
-//! Sizes and names the runtime's failure reporting uses.
+//! Sizes and names the runtime uses: its failure reporting, and the command lines it gives Git.
 
 /// The most characters a failed process's reason keeps in the run's log line that names it: a reason is one line
 /// someone reads.
@@ -73,3 +73,22 @@ pub(super) const MOST_SCANNED_OWN_FILES: usize = 5_000;
 /// The most installed packages' manifests check reads to follow what the packages the extractor's code imports depend
 /// on ([`super::own_files`]): beyond it, every workspace package lent to the copy counts as one it may load.
 pub(super) const MOST_READ_MANIFESTS: usize = 10_000;
+
+/// The most bytes of paths one Git command line carries after its `--` ([`super::Runner::git_paths`]); a longer list is
+/// split across several runs. Linux caps a command line and its environment together at a quarter of the stack limit
+/// (often 2 MiB, never less than 128 KiB), macOS at 1 MiB, and Windows at 32,767 characters, so a scope that matches
+/// tens of thousands of files would otherwise fail to start with "Argument list too long".
+#[cfg(not(windows))]
+pub(super) const PATH_ARGUMENT_BYTES: usize = 128 * 1024;
+
+/// [`PATH_ARGUMENT_BYTES`] on Windows, half its whole command-line limit, leaving room for Git's path and options.
+#[cfg(windows)]
+pub(super) const PATH_ARGUMENT_BYTES: usize = 16 * 1024;
+
+/// What each path costs a command line besides its bytes: its pointer and terminating NUL on Unix, its separator and
+/// quotes on Windows, with room to spare.
+pub(super) const PATH_ARGUMENT_OVERHEAD: usize = 16;
+
+/// How many of its paths the note on a copy of only a projection's scope names before saying how many more: a scope can
+/// match tens of thousands of files, and the note is one line of the extraction's limitations.
+pub(super) const NOTED_PATHS: usize = 20;

@@ -3,6 +3,9 @@
 //! its crate, so a caller calls them rather than restating them and can't drift from the extractor.
 
 pub use projections_extractor_drizzle_schema::{is_config as is_drizzle_config, migration_root as drizzle_migrations};
+/// Which Go a module needs, and what to do when the `go` the Go built-ins run is older: they run it with
+/// `GOTOOLCHAIN=local`, so it never switches toolchains by itself.
+pub use projections_extractor_go_support::toolchain as go_toolchain;
 /// Whether a GraphQL file defines or extends part of a schema, rather than holding only operations and fragments, which
 /// `graphql-schema` reads.
 pub use projections_extractor_graphql_schema::declares_schema as declares_graphql_schema;
@@ -15,6 +18,8 @@ pub use projections_extractor_mcp::detect as mcp_server;
 pub mod nestjs_routes {
     pub use projections_extractor_nestjs_routes::{computed_global_prefix, discovered_source, source_file};
 }
+/// The application a `mix.exs` names, as `mix-dependencies` reads it: `None` for an umbrella's.
+pub use projections_extractor_mix_dependencies::application as mix_application;
 /// How `php-public-api` reads a Composer package's sources from `composer.json`, and tells a library from an
 /// application.
 pub use projections_extractor_php_public_api::composer as php_public_api;
@@ -34,6 +39,9 @@ pub use projections_extractor_python_public_api::layout as python_public_api;
 pub use projections_extractor_python_public_api::modules::modules as python_public_api_modules;
 /// The Python a project requires, which `python-public-api`'s interpreter must be at least to parse it.
 pub use projections_extractor_python_public_api::requires as python_requires;
+/// Whether a file's text is a `projections.scenarios` document, which `renderer-scenarios` reads: another file named
+/// `scenarios.json` (a test suite's own) it leaves out, extracting nothing from it.
+pub use projections_extractor_renderer_scenarios::declares_document as declares_renderer_scenarios;
 /// The one `schema.sql` `sql-schema` reads when inputs name no schema or migrations and it finds nothing else to read.
 pub use projections_extractor_sql_schema::discovered_schema;
 /// The one sqlc configuration `sql-schema` reads its schema and its dialect (`engine`) from, when inputs name none.

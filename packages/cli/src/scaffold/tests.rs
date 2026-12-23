@@ -930,14 +930,22 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
         assert!(error.contains("--skills-dir must be a directory inside the repository"), "{error}");
         assert!(unchanged(repository.path()).is_empty(), "{directory}");
     }
-    // A file where the skill's directory, or Claude Code's, would go.
-    for (file, directory) in [(".agents", None), (".github/skills", Some(".github/skills")), (".claude", None)] {
+    // A file where the skill's directory, or Claude Code's (with --claude: Windows reads a path through a file as
+    // missing, so without it no copy is wanted there), would go.
+    let copy = Some(crate::skill::install::Claude::Copy);
+    for (file, directory, claude) in [
+        (".agents", None, None),
+        (".github/skills", Some(".github/skills"), None),
+        (".claude", None, copy),
+    ] {
         let repository = tempfile::tempdir().unwrap();
         let path = repository.path().join(file);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, "").unwrap();
         let before = unchanged(repository.path());
-        assert!(init(options(repository.path(), directory)).is_err(), "{file}");
+        let mut options = options(repository.path(), directory);
+        options.skills.claude = claude;
+        assert!(init(options).is_err(), "{file}");
         assert_eq!(unchanged(repository.path()), before, "{file}");
         assert!(!repository.path().join(".github/projections").exists(), "{file}");
     }

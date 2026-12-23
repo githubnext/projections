@@ -159,8 +159,9 @@ export function Chip({
   }
   // Where nothing can be selected, a chip is text, not a button.
   const selectable = useSelectable()
+  // A chip that arrived or left is a changed value: its label and what follows it break long runs rather than cut them.
   const content = (
-    <>
+    <ChangedValueScope marked={marksChangedValue(attributes)}>
       {status && (
         <span className="pk-chip-reserve" aria-hidden="true">
           <StatusTab change={status} emphasis={0} measure />
@@ -178,13 +179,13 @@ export function Chip({
           {...declaredFont(declared)}
           {...toneAttributes(tone)}
         >
-          <ChangedValueScope marked={marksChangedValue(attributes)}>{chipLabel(label)}</ChangedValueScope>
+          {chipLabel(label)}
         </span>
         {Children.toArray(children).some(child => child !== '') && <span className="pk-chip-trailing pk-label">{children}</span>}
         {description && <span className="sr-only">, {description}</span>}
       </span>
       {status && <StatusTab change={shownStatus ?? {status: 'unchanged'}} emphasis={emphasis ?? 1} />}
-    </>
+    </ChangedValueScope>
   )
   if (id !== undefined && onSelect && selectable) {
     return (

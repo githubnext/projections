@@ -18,7 +18,9 @@ export function useInChangedValue(): boolean {
  * it, which the `wrap-before-cut` check holds a changed value to. Unmarked, it changes nothing.
  */
 export function ChangedValueScope({marked = true, children}: {marked?: boolean; children: ReactNode}) {
-  return marked ? <InChangedValue value>{children}</InChangedValue> : children
+  // Always the provider, so a mark that comes or goes keeps what it holds mounted (its focus and state).
+  const inherited = use(InChangedValue)
+  return <InChangedValue value={marked || inherited}>{children}</InChangedValue>
 }
 
 /** Whether attributes mark their element as a changed value (`changedValue`, `memberMark`, `cardMemberMark`). */

@@ -432,6 +432,10 @@ test('a value change sets a long run whole to break at its punctuation, never to
   assert.match(html(createElement(ValueChange, {before: 'documentation', after: 'internationalization'})), /pk-unbreakable/u)
   // Unchanged text set whole is still cut at a line too narrow for it.
   assert.match(html(createElement(BreakableText, {text: after})), /pk-unbreakable/u)
+  // A changed chip's own content after its label is part of the changed value too (Copilot review of #1741).
+  const trailing = html(createElement(Chip, {label: 'host', change: 'added', children: createElement(BreakableText, {text: after})}))
+  assert.match(trailing, /pk-chip-trailing.*pk-run/su)
+  assert.match(html(createElement(Chip, {label: 'host', children: createElement(BreakableText, {text: after})})), /pk-unbreakable/u)
   // In a changed value, a suffix stays inside the run's last part, long or short, which keeps room for it (Copilot
   // review of #1741).
   const {ChangedValueScope} = await import('../dist/react/changed-text.js')

@@ -836,7 +836,13 @@ fn a_pull_request_too_large_for_its_cache_is_reported_as_such() {
         "{message}"
     );
     assert!(error.get("stderr").is_none(), "{error}");
-    assert!(!error["hint"].as_str().unwrap().contains("extractor"), "{error}");
+    let hint = error["hint"].as_str().unwrap();
+    assert!(!hint.contains("extractor"), "{error}");
+    // The comparison it suggests instead is of the projections the pull request's was.
+    assert!(
+        hint.contains(&format!("projections compare {base}...origin/pr/11 -p files")),
+        "{hint}"
+    );
     assert!(!stderr.contains("extractor"), "{stderr}");
     assert_eq!(
         fs::read_dir(cache.path()).unwrap().count(),

@@ -60,6 +60,8 @@ enum Bound {
 pub struct AcquisitionStopped {
     number: u64,
     base: String,
+    /// The projections `projections pr` compares, as `projections compare` selects them: `-p <id>`, or `--all`.
+    selection: String,
     bound: Bound,
 }
 
@@ -79,9 +81,10 @@ impl AcquisitionStopped {
             }
         };
         format!(
-            "{why} Compare it in a clone of the repository instead: git fetch origin {base} pull/{number}/head:refs/remotes/origin/pr/{number}, then projections compare {base}...origin/pr/{number} (without --trust, as projections pr runs).",
+            "{why} Compare it in a clone of the repository instead: git fetch origin {base} pull/{number}/head:refs/remotes/origin/pr/{number}, then projections compare {base}...origin/pr/{number} {selection} (without --trust, as projections pr runs).",
             number = self.number,
-            base = self.base
+            base = self.base,
+            selection = self.selection
         )
     }
 }
@@ -185,9 +188,14 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
             temporary.path().to_str().context("NonUTF8 cache")?,
         ],
     )?;
+    let selection = match ids {
+        [id] => format!("-p {id}"),
+        _ => "--all".to_owned(),
+    };
     let stopped = |bound: Bound| AcquisitionStopped {
         number,
         base: base.to_owned(),
+        selection: selection.clone(),
         bound,
     };
     if let Some(bound) = over_bounds(temporary.path())? {

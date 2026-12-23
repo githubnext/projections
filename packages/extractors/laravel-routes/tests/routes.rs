@@ -243,12 +243,31 @@ fn a_route_whose_constraint_is_a_constant_or_computed_is_listed_once() {
     };
     write(
         "composer.json",
-        r#"{"require": {"laravel/framework": "^11.0"}, "autoload": {"psr-4": {"App\\": "app/"}}}"#,
+        r#"{"require": {"laravel/framework": "^11.0"}, "autoload": {"psr-4": {"App\\": ["app/", "legacy/"]}}}"#,
     );
     // A typed constant, as PHP 8.3 writes it, in the file PSR-4 maps the class to.
     write(
         "app/Helpers/Uuid.php",
         "<?php\n\nnamespace App\\Helpers;\n\nclass Uuid\n{\n    public const string REGEX = '[0-9a-f]{8}-[0-9a-f]{4}';\n}\n",
+    );
+    // Composer loads the first mapped file that exists: a later one is never read, even when the first's constant
+    // isn't a literal.
+    write(
+        "legacy/Helpers/Uuid.php",
+        "<?php\nnamespace App\\Helpers;\nclass Uuid { const REGEX = 'legacy'; }\n",
+    );
+    write(
+        "app/Helpers/Ids.php",
+        "<?php\nnamespace App\\Helpers;\nclass Ids { const PATTERN = self::BASE . '+'; }\n",
+    );
+    write(
+        "legacy/Helpers/Ids.php",
+        "<?php\nnamespace App\\Helpers;\nclass Ids { const PATTERN = 'legacy'; }\n",
+    );
+    // The class is the one its namespace declares, not another of the same short name in the file.
+    write(
+        "app/Helpers/Slug.php",
+        "<?php\nnamespace Legacy { class Slug { const REGEX = 'legacy'; } }\nnamespace App\\Helpers { class Slug { const REGEX = '[a-z-]+'; } }\n",
     );
     write(
         "routes/web.php",
@@ -257,7 +276,10 @@ fn a_route_whose_constraint_is_a_constant_or_computed_is_listed_once() {
          Route::get('songs/{song}/play-url', PlayUrlController::class)->where(['song' => Uuid::REGEX]);\n\
          Route::put('songs/{song}/rating', RateSongController::class)->where('song', Uuid::REGEX);\n\
          Route::get('albums/{album}', AlbumController::class)->where('album', config('routes.album'));\n\
-         Route::get('artists/{artist}', ArtistController::class)->whereIn('artist', Artists::NAMES);\n",
+         Route::get('artists/{artist}', ArtistController::class)->whereIn('artist', Artists::NAMES);\n\
+         Route::get('ids/{id}', IdController::class)->where('id', \\App\\Helpers\\Ids::PATTERN);\n\
+         Route::get('slugs/{slug}', SlugController::class)->where('slug', \\App\\Helpers\\Slug::REGEX);\n\
+         Route::get('codes/{code}', CodeController::class)->where(expression: config('routes.code  pattern'),\n    name: 'code');\n",
     );
     let (extraction, diagnostics) = extract_diagnosed(root.path(), json!({}));
     let routes = table(&extraction, "route");
@@ -267,6 +289,10 @@ fn a_route_whose_constraint_is_a_constant_or_computed_is_listed_once() {
         [
             "GET|HEAD /albums/{album}  AlbumController middleware [web] computed where('album', config('routes.album'))".to_owned(),
             "GET|HEAD /artists/{artist}  ArtistController middleware [web] computed whereIn('artist', Artists::NAMES)".to_owned(),
+            "GET|HEAD /codes/{code}  CodeController middleware [web] computed where(expression: config('routes.code pattern'), name: 'code')"
+                .to_owned(),
+            "GET|HEAD /ids/{id}  IdController middleware [web] computed where('id', \\App\\Helpers\\Ids::PATTERN)".to_owned(),
+            "GET|HEAD /slugs/{slug}  SlugController middleware [web] where {slug: [a-z-]+}".to_owned(),
             format!("GET|HEAD /songs/{{song}}/play-url  PlayUrlController middleware [web] where {{song: {pattern}}}"),
             format!("PUT /songs/{{song}}/rating  RateSongController middleware [web] where {{song: {pattern}}}"),
         ]
@@ -285,4 +311,15 @@ fn a_route_whose_constraint_is_a_constant_or_computed_is_listed_once() {
         .find(|e| e["label"] == "GET|HEAD /albums/{album}")
         .unwrap();
     assert_eq!(album["data"]["computed"], json!(["where('album', config('routes.album'))"]));
+    // The data keeps each argument in full, a string's spaces included; only the signature shortens it.
+    let code = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["label"] == "GET|HEAD /codes/{code}")
+        .unwrap();
+    assert_eq!(
+        code["data"]["computed"],
+        json!(["where(expression: config('routes.code  pattern'), name: 'code')"])
+    );
 }

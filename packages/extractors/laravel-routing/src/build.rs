@@ -38,7 +38,7 @@ pub fn signature(route: &Route) -> String {
         signature.push_str(&format!(" where {{{}}}", wheres.join(", ")));
     }
     for computed in &route.computed {
-        signature.push_str(&format!(" computed {computed}"));
+        signature.push_str(&format!(" computed {}", crate::router::quote(computed)));
     }
     if let Some(domain) = &route.domain {
         signature.push_str(&format!(" domain {domain}"));

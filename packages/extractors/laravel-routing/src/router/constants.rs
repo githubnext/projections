@@ -3,6 +3,7 @@
 //! run, and a constant that isn't a literal there has no value.
 
 use super::*;
+use projections_extractor_php_support::Class;
 
 impl Router<'_> {
     /// The literal value of the constant `name` of the class written `class` in `env`, when the class's file declares
@@ -16,10 +17,12 @@ impl Router<'_> {
         if let Some(found) = self.constants.borrow().get(&key) {
             return found.clone();
         }
+        // Composer loads the first mapped file that exists; a constant it doesn't declare as a literal stays computed.
         let found = self
             .class_files(&class)
             .iter()
-            .find_map(|path| self.declared_constant(path, &class, name));
+            .find_map(|path| Some((path, self.source(path)?)))
+            .and_then(|(path, source)| declared_constant(path, &source, &class, name));
         self.constants.borrow_mut().insert(key, found.clone());
         found
     }
@@ -65,31 +68,52 @@ impl Router<'_> {
         autoload.sort_by_key(|(prefix, _)| std::cmp::Reverse(prefix.len()));
         autoload
     }
+}
 
-    /// The literal value the file at `path` declares for `class`'s constant `name`.
-    fn declared_constant(&self, path: &str, class: &str, name: &str) -> Option<Literal> {
-        let source = self.source(path)?;
-        let statements = parse(&source, path).ok()?;
-        let names = Names::of(&statements);
-        let short = projections_extractor_php_support::last_segment(class);
-        let declared = statements.iter().flat_map(|statement| match &statement.kind {
-            StmtKind::Namespace { body: Some(body), .. } => body.iter().collect(),
-            _ => vec![statement],
-        });
-        let class = declared.into_iter().find_map(|statement| match &statement.kind {
-            StmtKind::Class(declared) if declared.name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(short)) => Some(declared),
-            _ => None,
-        })?;
-        let value = class.members.iter().find_map(|member| match member {
-            Member::Constant { name: declared, value, .. } if declared == name => Some(value),
-            _ => None,
-        })?;
-        let variables = BTreeMap::new();
-        let scope = Scope {
-            names: &names,
-            variables: &variables,
-            directory: path.rsplit_once('/').map_or("", |(directory, _)| directory),
-        };
-        scope.literal(value)
+/// The literal value the file at `path`, holding `source`, declares for the constant `name` of `class`, fully
+/// qualified: read in the namespace that declares the class, with that namespace's imports.
+fn declared_constant(path: &str, source: &str, class: &str, name: &str) -> Option<Literal> {
+    let statements = parse(source, path).ok()?;
+    let (names, declared) = find_class(&statements, Names::of(&statements), class)?;
+    let value = declared.members.iter().find_map(|member| match member {
+        Member::Constant { name: declared, value, .. } if declared == name => Some(value),
+        _ => None,
+    })?;
+    let variables = BTreeMap::new();
+    let scope = Scope {
+        names: &names,
+        variables: &variables,
+        directory: path.rsplit_once('/').map_or("", |(directory, _)| directory),
+    };
+    scope.literal(value)
+}
+
+/// The declaration of `class` (fully qualified) among `statements`, and the names it's read with: a
+/// `namespace X { ... }` block's own, or, after `namespace X;`, `names` in `X`.
+fn find_class<'s>(statements: &'s [Stmt], mut names: Names, class: &str) -> Option<(Names, &'s Class)> {
+    for statement in statements {
+        match &statement.kind {
+            StmtKind::Namespace { name, body: Some(body) } => {
+                let mut inner = Names::of(body);
+                inner.namespace = name.trim_start_matches('\\').to_owned();
+                if let Some(found) = find_class(body, inner, class) {
+                    return Some(found);
+                }
+            }
+            StmtKind::Namespace { name, body: None } => names.namespace = name.trim_start_matches('\\').to_owned(),
+            StmtKind::Class(declared) => {
+                let short = declared.name.as_deref().unwrap_or_default();
+                let qualified = if names.namespace.is_empty() {
+                    short.to_owned()
+                } else {
+                    format!("{}\\{short}", names.namespace)
+                };
+                if !short.is_empty() && qualified.eq_ignore_ascii_case(class) {
+                    return Some((names, declared));
+                }
+            }
+            _ => {}
+        }
     }
+    None
 }

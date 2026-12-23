@@ -3,14 +3,56 @@
 
 use super::*;
 
-/// A modifier as written: `where('song', config('routes.song'))`.
+/// A modifier as written, every argument in full with its name or spread: `where('song', config('routes.song'))`.
 fn written(env: &Env, link: &Link) -> String {
     let args: Vec<String> = link
         .args
         .iter()
-        .map(|arg| format!("{}{}", if arg.spread { "..." } else { "" }, env.text(&arg.value)))
+        .map(|arg| {
+            let value = collapsed(env.source.get(arg.value.span.clone()).unwrap_or_default());
+            match (&arg.name, arg.spread) {
+                (Some(name), _) => format!("{name}: {value}"),
+                (None, true) => format!("...{value}"),
+                (None, false) => value,
+            }
+        })
         .collect();
     format!("{}({})", link.name, args.join(", "))
+}
+
+/// PHP source with each run of whitespace outside a quoted string made one space, so reformatting doesn't change it
+/// and two strings that differ only in their spaces stay apart.
+fn collapsed(source: &str) -> String {
+    let mut out = String::with_capacity(source.len());
+    let mut quote: Option<char> = None;
+    let mut escaped = false;
+    let mut space = false;
+    for character in source.trim().chars() {
+        if let Some(open) = quote {
+            out.push(character);
+            if escaped {
+                escaped = false;
+            } else if character == '\\' {
+                escaped = true;
+            } else if character == open {
+                quote = None;
+            }
+            continue;
+        }
+        if character.is_whitespace() {
+            space = true;
+            continue;
+        }
+        if space {
+            out.push(' ');
+            space = false;
+        }
+        if matches!(character, '\'' | '"') {
+            quote = Some(character);
+        }
+        out.push(character);
+    }
+    out
 }
 
 impl Router<'_> {

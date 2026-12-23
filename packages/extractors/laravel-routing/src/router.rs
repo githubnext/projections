@@ -53,7 +53,8 @@ impl Env<'_> {
     }
 }
 
-fn quote(text: &str) -> String {
+/// `text` with its whitespace collapsed, cut short when long, for display.
+pub(crate) fn quote(text: &str) -> String {
     let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
     if collapsed.chars().count() > QUOTE_LENGTH {
         collapsed.chars().take(QUOTE_LENGTH - 1).chain(['…']).collect()

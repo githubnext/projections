@@ -7,6 +7,7 @@
 //! describes it.
 
 use anyhow::Result;
+use projections_extractor_nestjs_routing::application::Receiver;
 use projections_extractor_nestjs_routing::{NEST_CORE, Nest, Scanned, application, defaults, extract, nest_packages, scan};
 use projections_extractor_sdk::{Context, Descriptor, Trust};
 use serde_json::{Value, json};
@@ -16,10 +17,10 @@ pub use projections_extractor_nestjs_routing::sources::{discovered as discovered
 pub const ID: &str = "nestjs-routes";
 
 /// The path of the first of `sources` (each a TypeScript file's path and text) that sets a global prefix whose value
-/// the route reader can't infer: a computed `setGlobalPrefix` argument on an application `NestFactory` created, or on
-/// a parameter of a function among `sources` that the application is passed to, as the reader counts them. A call on
-/// anything else, such as NestJS's own `this.config.setGlobalPrefix(prefix)`, sets no application's prefix; a file
-/// that can't be tokenized is skipped. Each source is scanned as it is read, and only what it declares is kept.
+/// the route reader can't infer: a computed `setGlobalPrefix` argument on anything but what the reader proves is no
+/// application `NestFactory` created (NestJS's own `this.config.setGlobalPrefix(prefix)` inside its `setGlobalPrefix`,
+/// an application a testing module creates). A file that can't be tokenized is skipped. Each source is scanned as it is
+/// read, and only what it declares is kept.
 pub fn computed_global_prefix<P: AsRef<str>, S: AsRef<str>>(sources: impl IntoIterator<Item = (P, S)>) -> Option<String> {
     let mut packages = nest_packages();
     packages.push(NEST_CORE.to_owned());
@@ -29,14 +30,13 @@ pub fn computed_global_prefix<P: AsRef<str>, S: AsRef<str>>(sources: impl IntoIt
         .unzip();
     let scanned: Vec<&Scanned> = files.iter().collect();
     let core: Vec<Nest> = files.iter().map(|file| Nest::of(&file.imports, &packages)).collect();
-    let on = application::on_applications(&scanned, &core);
-    let computed = |(file, on): (&Scanned, &Vec<bool>)| {
-        file.calls
-            .iter()
-            .zip(on)
-            .any(|(call, on)| *on && call.method() == "setGlobalPrefix" && application::global_prefix(call).is_err())
+    let receivers = application::receivers(&scanned, &core);
+    let computed = |(file, receivers): (&Scanned, &Vec<Receiver>)| {
+        file.calls.iter().zip(receivers).any(|(call, receiver)| {
+            *receiver != Receiver::Other && call.method() == "setGlobalPrefix" && application::global_prefix(call).is_err()
+        })
     };
-    let first = files.iter().zip(&on).position(computed)?;
+    let first = files.iter().zip(&receivers).position(computed)?;
     paths.into_iter().nth(first)
 }
 
@@ -125,8 +125,9 @@ mod tests {
         let setup = "export function configure(app) {\n  app.setGlobalPrefix(process.env.PREFIX);\n}\n";
         let sources = [("packages/core/nest-application.ts", framework), ("integration/e2e.ts", test)];
         assert_eq!(computed_global_prefix(sources), None);
-        // A helper the application is passed to, in another file, sets it.
-        assert_eq!(computed_global_prefix([("src/setup.ts", setup)]), None);
+        // A helper no application is passed to by name may still set one's prefix; one it is passed to, in another
+        // file, sets it.
+        assert_eq!(computed_global_prefix([("src/setup.ts", setup)]).as_deref(), Some("src/setup.ts"));
         let sources = [sources[0], ("src/setup.ts", setup), ("src/main.ts", main)];
         assert_eq!(computed_global_prefix(sources).as_deref(), Some("src/setup.ts"));
         // Through a helper that only forwards it, and a generic one called with a type argument.

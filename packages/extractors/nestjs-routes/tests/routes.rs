@@ -236,9 +236,9 @@ fn only_calls_on_an_application_nest_factory_created_configure_it() {
     let main = "import { NestFactory } from '@nestjs/core';\nimport { configure } from './setup';\nasync function bootstrap() {\n  const app: INestApplication = await NestFactory.create(AppModule);\n  configure(app);\n}\n";
     // NestJS's own implementation of the method, outside every application's directory, configures none of them.
     let framework = "export class NestApplication {\n  private readonly config: ApplicationConfig;\n  public setGlobalPrefix(prefix: string, options?: GlobalPrefixOptions): this {\n    this.config.setGlobalPrefix(prefix);\n    return this;\n  }\n  public enableVersioning(options: VersioningOptions): this {\n    this.config.enableVersioning(options);\n    return this;\n  }\n}\n";
-    // A helper an application is passed to, through another helper, configures it; one no application is passed to
-    // doesn't, nor does an application a test module creates.
-    let setup = "export function configure(app: INestApplication): void {\n  [1].forEach(() => versions(app));\n}\nexport const versions = async (application) =>\n  application.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });\nexport function unused(app) {\n  app.setGlobalPrefix(prefix);\n}\n";
+    // A helper an application is passed to, through another helper, configures it; an application a testing module
+    // creates configures none.
+    let setup = "export function configure(app: INestApplication): void {\n  [1].forEach(() => versions(app));\n}\nexport const versions = async (application) =>\n  application.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });\n";
     let test = "const app = moduleRef.createNestApplication();\napp.setGlobalPrefix(prefix);\n";
     let files = [
         ("sample/cats/src/main.ts", main),
@@ -280,21 +280,37 @@ fn helpers_in_every_form_and_fluent_calls_configure_the_application() {
 }
 
 #[test]
-fn an_arrow_helper_without_a_semicolon_holds_only_its_own_line() {
-    let main = "import { NestFactory } from '@nestjs/core';\nimport { cors } from './setup';\nconst app = await NestFactory.create(AppModule);\ncors(app);\n";
-    let setup = "export const cors = app => app.enableCors()\nexport function unused(app) {\n  app.setGlobalPrefix(prefix)\n}\n";
-    let files = [
-        ("src/main.ts", main),
-        ("src/setup.ts", setup),
-        ("src/orders.controller.ts", CONTROLLER),
+fn configuration_on_what_may_be_the_application_is_unknown() {
+    let core = "import { NestFactory } from '@nestjs/core';\n";
+    let factory = format!("{core}export function createApp() {{\n  return NestFactory.create(AppModule);\n}}\n");
+    let main = "import { createApp } from './app.factory';\nconst app = await createApp();\napp.setGlobalPrefix('api');\n";
+    let then = format!("{core}NestFactory.create(AppModule).then((app) => app.setGlobalPrefix('api'));\n");
+    let awaited = format!("{core}(await NestFactory.create(AppModule)).setGlobalPrefix('api');\n");
+    let unused = "export function unused(app) {\n  app.setGlobalPrefix('api');\n}\n";
+    let main_with = format!("{core}const app = await NestFactory.create(AppModule);\n");
+    let cases: [&[(&str, &str)]; 4] = [
+        &[("src/app.factory.ts", &factory), ("src/main.ts", main)],
+        &[("src/main.ts", &then)],
+        &[("src/main.ts", &awaited)],
+        // A helper no application is passed to by name may still be given one through an import or a callback.
+        &[("src/main.ts", &main_with), ("src/setup.ts", unused)],
     ];
-    let extraction = extract_files(&files, json!({}));
-    assert_eq!(
-        table(&extraction),
-        ["GET /orders OrdersController.list"],
-        "{:?}",
-        unresolved(&extraction)
-    );
+    for files in cases {
+        let mut files = files.to_vec();
+        files.push(("src/orders.controller.ts", CONTROLLER));
+        let extraction = extract_files(&files, json!({}));
+        assert!(table(&extraction).is_empty(), "{files:?}: {:?}", table(&extraction));
+        let reasons: Vec<String> = unresolved(&extraction).into_iter().map(|(_, reason)| reason).collect();
+        assert!(
+            reasons.contains(&"a call to setGlobalPrefix on what may be the application may set it".to_owned()),
+            "{reasons:?}"
+        );
+        // The input says the prefix, as for any prefix the source doesn't show.
+        assert_eq!(
+            table(&extract_files(&files, json!({"globalPrefix": "api"}))),
+            ["GET /api/orders OrdersController.list"]
+        );
+    }
 }
 
 #[test]

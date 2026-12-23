@@ -4,9 +4,9 @@ use super::{Call, Import, Problem, call_arguments};
 use crate::lexer::{Kind, Token};
 use crate::syntax::{closing, skip_angles, written};
 
-/// The methods whose calls [`calls`] records: `NestFactory.create`, `app.setGlobalPrefix`, `app.enableVersioning` and
-/// `RouterModule.register`.
-pub const CALLS: [&str; 4] = ["create", "setGlobalPrefix", "enableVersioning", "register"];
+/// The methods whose calls [`calls`] records: `NestFactory.create`, `app.setGlobalPrefix`, `app.enableVersioning`,
+/// `RouterModule.register` and a testing module's `createNestApplication`.
+pub const CALLS: [&str; 5] = ["create", "setGlobalPrefix", "enableVersioning", "register", "createNestApplication"];
 
 /// The names each `import … from '…'` declaration binds, and a problem for each declaration that isn't one TypeScript
 /// accepts; side-effect imports, dynamic imports, `import.meta` and `import x = require()` bind none.

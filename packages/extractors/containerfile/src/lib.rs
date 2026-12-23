@@ -174,7 +174,7 @@ fn unreadable(path: &str, error: anyhow::Error) -> anyhow::Error {
 
 /// The extraction `compose(options)` makes of the Containerfiles the definition selects, at the revision `cx`
 /// examines: absent, without entities, when the revision has none of them. What was skipped, a file the grammar
-/// rejects included, is a limitation and a diagnostic too.
+/// rejects included, is a warning ([`Context::warn`]); [`extract`], without a run, lists it in the limitations.
 pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
     let options = options(cx.definition())?;
     // The composition is checked before anything is read, so a file that can't be read doesn't hide its failure.
@@ -184,8 +184,9 @@ pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
     let mut image = Image::new(files);
     image.skipped.splice(0..0, unread);
     pipeline.run(&mut image)?;
-    for note in &image.skipped {
-        cx.diagnose(&format!("Skipped {note}"));
+    // Each is a warning, which the runner records among the saved extraction's limitations.
+    for note in std::mem::take(&mut image.skipped) {
+        cx.warn(Diagnostic::new(format!("Skipped {note}.")));
     }
     Ok(image.into_extraction())
 }

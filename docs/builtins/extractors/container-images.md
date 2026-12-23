@@ -121,8 +121,9 @@ tag or a dropped digest is a change to that relationship.
 - A `RUN` the shell parser can't read, or whose brackets nest more than 64 deep,
   is skipped. Skipped `RUN`s and files are named by their line, never quoted,
   since a script may hold a secret.
-- A file the grammar rejects is left out, and the rest are still read: a
-  limitation and a diagnostic name the file and the first line rejected.
+- A file the grammar rejects is left out, and the rest are still read: a warning
+  names the file and the first line rejected. Each thing skipped is a warning,
+  which the saved extraction lists among its limitations.
 
 ## Related
 

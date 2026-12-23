@@ -1,1 +1,1 @@
-Skipped Dockerfile, whose line 3 isn't valid Containerfile syntax
+warning: Skipped Dockerfile, whose line 3 isn't valid Containerfile syntax.

@@ -164,7 +164,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   const {steps, duration} = planGlide(items)
   // The tables whose box changes height, measured before anything is drawn moving; a row that arrives in a growing one
   // waits until its box has grown over it.
-  const tables = tableClips(items)
+  const tables = tableClips(items, duration)
   const reveals = tableReveals(tables, items, steps, duration)
   // Each block the new view drops, drawn leaving: into the fold that now presents it, where one does.
   const folds = new Map<string, GlideBox>()

@@ -66,6 +66,18 @@ const rows: TableRow<Option>[] = Array.from({length: count}, (_, index) =>
     : {id: `option:${index}`, before: option(index, 'boolean'), after: option(index, 'boolean'), status: 'unchanged' as const},
 )
 
+/**
+ * The same rows, but one Changes folds has a long name: restored in All, it widens the name column, which, in a frame
+ * too narrow for every column to fit, narrows the descriptions beside it, so they wrap onto more lines and the rows both
+ * scopes draw grow taller as they glide.
+ */
+const longName = 'option5 is the one option whose name runs on long enough to need a wider column'
+const rewrapRows: TableRow<Option>[] = rows.map(row =>
+  row.id === 'option:5' && row.before && row.after
+    ? {...row, before: {...row.before, name: longName}, after: {...row.after, name: longName}}
+    : row,
+)
+
 const shown = new Set([...changed].map(index => `option:${index}`))
 const scope = {changes: shown, context: new Set<string>(), shown}
 /** A short table instead: Changes shows only the row near the top, and folds every row after it into one trailing fold. */
@@ -85,15 +97,31 @@ const focusedCard = 'grammar:haskell'
 const cardScope = {changes: new Set([focusedCard]), context: new Set(languages), shown: new Set([...languages, focusedCard])}
 
 /**
- * What the page draws: a table, a table wider than its frame, a table whose Changes scope ends in a long fold, or
- * groups of cards for the scope's items.
+ * What the page draws: a table, a table wider than its frame, a table whose Changes scope ends in a long fold (as wide
+ * as its frame, or wider), a table whose rows rewrap when All restores a row, or groups of cards for the scope's items.
  */
-export type ScopeOpeningPage = 'table' | 'wide' | 'trailing' | 'cards'
+export type ScopeOpeningPage = 'table' | 'wide' | 'trailing' | 'wideTrailing' | 'rewrap' | 'cards'
 
 /** The items the page opens on, by what it draws. */
-const focusOf: Record<ScopeOpeningPage, string> = {table: focused, wide: focusedWide, trailing: 'option:1', cards: focusedCard}
+const focusOf: Record<ScopeOpeningPage, string> = {
+  table: focused,
+  wide: focusedWide,
+  trailing: 'option:1',
+  wideTrailing: 'option:1',
+  rewrap: focused,
+  cards: focusedCard,
+}
 /** The scope of Changes, by what the page draws. */
-const scopeOf: Record<ScopeOpeningPage, typeof scope> = {table: scope, wide: scope, trailing: trailingScope, cards: cardScope}
+const scopeOf: Record<ScopeOpeningPage, typeof scope> = {
+  table: scope,
+  wide: scope,
+  trailing: trailingScope,
+  wideTrailing: trailingScope,
+  rewrap: scope,
+  cards: cardScope,
+}
+/** The tables drawn wider than their frame. */
+const widePages = new Set<ScopeOpeningPage>(['wide', 'wideTrailing'])
 
 declare global {
   var scopeOpening: {
@@ -183,12 +211,22 @@ function Cards({scoped}: {scoped: boolean}) {
 }
 
 /** The page's table, as wide as its frame or, `wide`, wider. */
-function Table({scoped, wide, tableScope}: {scoped: boolean; wide: boolean; tableScope: typeof scope}) {
+function Table({
+  scoped,
+  wide,
+  tableScope,
+  tableRows,
+}: {
+  scoped: boolean
+  wide: boolean
+  tableScope: typeof scope
+  tableRows: TableRow<Option>[]
+}) {
   return h(DataTable<Option>, {
     label: 'Options',
     noun: 'options',
     columns: wide ? wideColumns : columns,
-    rows,
+    rows: tableRows,
     comparing: true,
     diff: true,
     progress: 1,
@@ -206,7 +244,15 @@ function Shell({scoped, page, withTail}: {scoped: boolean; page: ScopeOpeningPag
   const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scoped ? scopeOf[page] : undefined, environment)
   const ids = useMemo(() => new Set([focusOf[page]]), [page])
   useOpeningReveal(root, ids, page, [], client, subscribeSwitch)
-  const content = page === 'cards' ? h(Cards, {scoped}) : h(Table, {scoped, wide: page === 'wide', tableScope: scopeOf[page]})
+  const content =
+    page === 'cards'
+      ? h(Cards, {scoped})
+      : h(Table, {
+          scoped,
+          wide: widePages.has(page),
+          tableScope: scopeOf[page],
+          tableRows: page === 'rewrap' ? rewrapRows : rows,
+        })
   return h(
     ScopeLandingContext,
     {value: reportLanding},

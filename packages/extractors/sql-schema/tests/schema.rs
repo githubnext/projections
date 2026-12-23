@@ -140,8 +140,8 @@ fn a_table_it_cannot_read_is_listed_before_any_number_of_procedures() {
     let procedures: String = (0..600)
         .map(|n| format!("CREATE PROCEDURE [dbo].[P{n}] AS BEGIN SELECT {n} END\nGO\n"))
         .collect();
-    // A byte order mark inside a file, as concatenated files leave one, comes before the statement's first word.
-    let tables = "CREATE TABLE [dbo].[Read] ([Id] INT NOT NULL)\nGO\n\u{feff}CREATE TABLE [dbo].[Unread] ([Id] INT NOT NULL)\nGO\n";
+    // A zero-width space pasted before a statement, which no database reads, comes before its first word.
+    let tables = "CREATE TABLE [dbo].[Read] ([Id] INT NOT NULL)\nGO\n\u{200b}CREATE TABLE [dbo].[Unread] ([Id] INT NOT NULL)\nGO\n";
     let (extraction, diagnostics) = extract(
         &[("db/1_procedures.sql", procedures.as_str()), ("db/2_tables.sql", tables)],
         json!({"schema": ["db/1_procedures.sql", "db/2_tables.sql"], "dialect": "sqlserver"}),
@@ -151,7 +151,7 @@ fn a_table_it_cannot_read_is_listed_before_any_number_of_procedures() {
     assert_eq!(metadata["skippedCount"], 601);
     let listed = metadata["skipped"].as_array().unwrap();
     assert_eq!(listed.len(), 500);
-    let table = json!({"source": "db/2_tables.sql", "line": 3, "kind": "CREATE TABLE", "text": "\u{feff}CREATE TABLE [dbo].[Unread] ([Id] INT NOT NULL)"});
+    let table = json!({"source": "db/2_tables.sql", "line": 3, "kind": "CREATE TABLE", "text": "\u{200b}CREATE TABLE [dbo].[Unread] ([Id] INT NOT NULL)"});
     assert_eq!(listed.last(), Some(&table), "{}", metadata["skipped"]);
     let first = diagnostics.lines().find(|line| line.contains("not a schema statement")).unwrap();
     assert!(

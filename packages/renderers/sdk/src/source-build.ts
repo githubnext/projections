@@ -53,14 +53,17 @@ export type RendererSourceBuildOptions = Omit<RendererBuildOptions, ManifestOpti
     outDir?: string
   }
 
-/** `value` with its objects' keys sorted and undefined fields left out, so equal JSON compares equal. */
+/**
+ * `value` with its objects' keys sorted by code unit (an object's keys are distinct, so no two compare equal, as
+ * `"\u00e9"` and `"e\u0301"` would by locale) and undefined fields left out, so equal JSON compares equal.
+ */
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical)
   if (value === null || typeof value !== 'object') return value
   return Object.fromEntries(
     Object.entries(value)
       .filter(([, field]) => field !== undefined)
-      .toSorted(([a], [b]) => a.localeCompare(b, 'en'))
+      .toSorted(([a], [b]) => (a < b ? -1 : 1))
       .map(([key, field]) => [key, canonical(field)]),
   )
 }

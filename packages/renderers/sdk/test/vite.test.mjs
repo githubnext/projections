@@ -394,6 +394,12 @@ test("manifest fields given to rendererConfig join the package's renderer.json; 
     // A field only code gives joins the source's; one set in both must agree.
     const nests = rendererSourceOptions(source, 'renderer.json', {entry: 'src/main.js', nests: ['graph']})
     assert.deepEqual([nests.title, nests.comparisonModes, nests.nests], ['Messages', ['diff', 'side-by-side'], ['graph']])
+    // The same nouns in another order agree, even for keys a locale compares equal.
+    const accent = {singular: 'accent', plural: 'accents'}
+    const mark = {singular: 'mark', plural: 'marks'}
+    const nouns = {'\u00e9': accent, 'e\u0301': mark}
+    const reordered = {'e\u0301': mark, '\u00e9': accent}
+    assert.deepEqual(rendererSourceOptions({...source, nouns}, 'renderer.json', {entry: 'src/main.js', nouns: reordered}).nouns, nouns)
     assert.throws(
       () => rendererConfig({entry: 'src/main.js', name: 'messages', title: 'Kit messages'}),
       /title differs: rendererConfig gives "Kit messages", renderer\.json gives "Messages"/u,

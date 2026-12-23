@@ -232,11 +232,11 @@ fn configuration_is_read_from_helpers_and_through_aliases() {
 }
 
 #[test]
-fn nest_s_own_forwarding_calls_and_testing_applications_configure_nothing() {
+fn nest_s_own_forwarding_calls_configure_nothing() {
     let main = "import { NestFactory } from '@nestjs/core';\nimport { configure } from './setup';\nasync function bootstrap() {\n  const app: INestApplication = await NestFactory.create(AppModule);\n  configure(app);\n}\n";
     // NestJS's own implementation of the method, outside every application's directory, configures none of them.
     let framework = "export class NestApplication {\n  private readonly config: ApplicationConfig;\n  public setGlobalPrefix(prefix: string, options?: GlobalPrefixOptions): this {\n    this.config.setGlobalPrefix(prefix);\n    return this;\n  }\n  public enableVersioning(options: VersioningOptions): this {\n    this.config.enableVersioning(options);\n    return this;\n  }\n}\n";
-    // A helper in the application's directory configures it; an application a testing module creates configures none.
+    // A helper in the application's directory configures it; tests, which discovery skips, configure none.
     let setup = "export function configure(app: INestApplication): void {\n  [1].forEach(() => versions(app));\n}\nexport const versions = async (application) =>\n  application.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });\n";
     let test = "const app = moduleRef.createNestApplication();\napp.setGlobalPrefix(prefix);\n";
     let files = [
@@ -244,7 +244,7 @@ fn nest_s_own_forwarding_calls_and_testing_applications_configure_nothing() {
         ("sample/cats/src/setup.ts", setup),
         ("sample/cats/src/cats.controller.ts", CONTROLLER),
         ("packages/core/nest-application.ts", framework),
-        ("tools/e2e.ts", test),
+        ("integration/versioning/e2e/uri-versioning.spec.ts", test),
     ];
     let extraction = extract_files(&files, json!({}));
     assert_eq!(
@@ -264,13 +264,16 @@ fn calls_on_what_may_be_the_application_configure_it() {
     let then = format!("{core}NestFactory.create(AppModule).then((app) => app.setGlobalPrefix('api'));\n");
     let awaited = format!("{core}(await NestFactory.create(AppModule)).setGlobalPrefix('api');\n");
     let unused = "export function configure(app) {\n  app.setGlobalPrefix('api');\n}\n";
+    // A helper named as the method, called on its parameter, is a use of it, not an implementation forwarding it.
+    let same_named = "export function setGlobalPrefix(app) {\n  app.setGlobalPrefix('api');\n}\n";
     let created = format!("{core}const app = await NestFactory.create(AppModule);\n");
-    let cases: [&[(&str, &str)]; 4] = [
+    let cases: [&[(&str, &str)]; 5] = [
         &[("src/app.factory.ts", &factory), ("src/main.ts", main)],
         &[("src/main.ts", &then)],
         &[("src/main.ts", &awaited)],
         // A helper that no application is passed to by name may still be given one, through an import or a callback.
         &[("src/main.ts", &created), ("src/setup.ts", unused)],
+        &[("src/main.ts", &created), ("src/setup.ts", same_named)],
     ];
     for files in cases {
         let mut files = files.to_vec();

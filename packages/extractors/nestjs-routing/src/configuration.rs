@@ -149,7 +149,7 @@ impl Routing<'_> {
             .iter()
             .zip(&core)
             .flat_map(|(file, core)| {
-                // NestJS's own `this.config.setGlobalPrefix(prefix)`, and a testing module's application, configure none.
+                // NestJS's own `this.config.setGlobalPrefix(prefix)`, inside its `setGlobalPrefix`, configures no application.
                 let configuring = |call: &&Call| !application::not_on_an_application(&file.scanned, call);
                 file.scanned.calls.iter().filter(configuring).map(move |call| ((file, call), core))
             })

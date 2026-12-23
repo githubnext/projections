@@ -17,7 +17,7 @@ pub const ID: &str = "nestjs-routes";
 
 /// Whether a TypeScript source contains a global prefix whose value the route reader cannot infer: a computed
 /// `setGlobalPrefix` argument, unless the call is proven to configure no application (NestJS's own
-/// `this.config.setGlobalPrefix(prefix)` inside its `setGlobalPrefix`, an application a testing module creates).
+/// `this.config.setGlobalPrefix(prefix)` inside its `setGlobalPrefix`).
 pub fn computed_global_prefix(source: &str) -> Result<bool> {
     let scanned = projections_extractor_nestjs_routing::scan(source)?;
     Ok(scanned.calls.iter().any(|call| {
@@ -98,14 +98,15 @@ mod tests {
 
     #[test]
     fn a_computed_prefix_proven_on_no_application_is_not_one_to_configure() {
-        // NestJS's own implementation of the method, and an application a testing module creates.
+        // NestJS's own implementation of the method forwards it to its configuration.
+        let framework = "export class NestApplication {\n  setGlobalPrefix(prefix: string): this {\n    this.config.setGlobalPrefix(prefix);\n    return this;\n  }\n}\n";
+        assert!(!computed_global_prefix(framework).unwrap());
+        // An application a factory returns, or a helper named as the method, may be the deployed one.
         for source in [
-            "export class NestApplication {\n  setGlobalPrefix(prefix: string): this {\n    this.config.setGlobalPrefix(prefix);\n    return this;\n  }\n}\n",
-            "const app = moduleRef.createNestApplication();\napp.setGlobalPrefix(prefix);\n",
+            "const app = await createApp();\napp.setGlobalPrefix(prefix);\n",
+            "export function setGlobalPrefix(app) {\n  app.setGlobalPrefix(prefix);\n}\n",
         ] {
-            assert!(!computed_global_prefix(source).unwrap(), "{source}");
+            assert!(computed_global_prefix(source).unwrap(), "{source}");
         }
-        // An application a factory returns may be the deployed one.
-        assert!(computed_global_prefix("const app = await createApp();\napp.setGlobalPrefix(prefix);\n").unwrap());
     }
 }

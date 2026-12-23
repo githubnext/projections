@@ -1,9 +1,9 @@
-//! The name a call's result is assigned to, which tells what holds the application `NestFactory.create` returns.
+//! The name an expression is assigned to, which names a function expression or arrow function bound to it.
 
 use crate::lexer::{Kind, Token};
 
-/// The name the expression starting at `start` is assigned to, an `await` before it allowed: `app` in
-/// `const app: INestApplication = await …` and `app = …`, `this.app` in `this.app = …`.
+/// The name the expression starting at `start` is assigned to, an `await` before it allowed: `configure` in
+/// `const configure: Configure = …` and `configure = …`, `this.configure` in `this.configure = …`.
 pub(super) fn assigned(tokens: &[Token], start: usize) -> Option<String> {
     let mut at = start.checked_sub(1)?;
     if tokens[at].is_word("await") {

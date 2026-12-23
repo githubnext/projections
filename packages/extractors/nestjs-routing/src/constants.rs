@@ -13,9 +13,6 @@ pub const MAX_NESTING: usize = 256;
 /// comparison: a `<` that nothing closes is then never searched past this many tokens.
 pub const MAX_TYPE_ARGUMENT_TOKENS: usize = 256;
 
-/// The `@nestjs/testing` method that creates an application from a testing module, which no deployment runs.
-pub const TESTING_APPLICATION: &str = "createNestApplication";
-
 /// The methods of an application that configure its routes: a call to one counts unless it is proven to be on none.
 pub const CONFIGURES: [&str; 2] = ["setGlobalPrefix", "enableVersioning"];
 

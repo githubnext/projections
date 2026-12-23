@@ -1,11 +1,10 @@
 //! What a source file declares that routes come from: its imports, its decorated classes and their methods, the
 //! calls that configure an application (`NestFactory.create`, `setGlobalPrefix`, `enableVersioning`,
-//! `RouterModule.register`, a testing module's `createNestApplication`), and the functions it declares, which tell an
-//! implementation of a method from a use of it. The facts are as written; deciding what they mean to NestJS is
+//! `RouterModule.register`), and the functions it declares, which tell an implementation of a method from a use of
+//! it. The facts are as written; deciding what they mean to NestJS is
 //! [`crate::controllers`]' and [`crate::application`]'s.
 
 mod assigned;
-mod chains;
 mod ends;
 mod functions;
 mod headers;
@@ -109,9 +108,6 @@ pub struct Call {
     pub line: usize,
     /// The index of its method's name among the file's tokens.
     pub at: usize,
-    /// The name its result is assigned to, as written: `app` for `const app = await NestFactory.create(AppModule)`,
-    /// `this.app` for `this.app = …`.
-    pub assigned: Option<String>,
 }
 
 /// A function a file declares by name: `function setGlobalPrefix(prefix) {…}`, a method, or a function expression or

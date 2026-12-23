@@ -224,14 +224,6 @@ fn const_in_and_out_type_parameters_are_a_class_s_header() {
 }
 
 #[test]
-fn the_names_a_call_s_result_is_assigned_to() {
-    let source = "const app: INestApplication<Server> = await NestFactory.create(A);\nthis.app = NestFactory.create(B);\napp = await NestFactory.create(C);\nreturn NestFactory.create(D);\nlet x = y.app = NestFactory.create(E);\ncase X: app = NestFactory.create(F);\n";
-    let scanned = scan(source).unwrap();
-    let assigned: Vec<Option<&str>> = scanned.calls.iter().map(|call| call.assigned.as_deref()).collect();
-    assert_eq!(assigned, [Some("app"), Some("this.app"), Some("app"), None, Some("y.app"), None]);
-}
-
-#[test]
 fn functions_declared_by_name_and_their_bodies() {
     let source = "export function configure(app: INestApplication): void {\n  app.use(x);\n}\nconst versions = async (application) => application.enableVersioning();\nexport const swagger = app => SwaggerModule.setup('docs', app, document);\nclass NestApplication {\n  constructor(private readonly config: ApplicationConfig) {}\n  public setGlobalPrefix(prefix: string, options?: GlobalPrefixOptions): this {\n    this.config.setGlobalPrefix(prefix);\n    return this;\n  }\n}\nconst plain = function (app) {};\nif (ready(app)) {\n  run(app);\n}\n[1].map((x) => x);\n";
     let scanned = scan(source).unwrap();
@@ -266,26 +258,12 @@ fn generic_functions_and_arrows_without_semicolons() {
 }
 
 #[test]
-fn bindings_name_function_expressions_and_fluent_calls_are_on_their_chain_s_names() {
-    let source = "const configure = function apply(app) {};\nconst typed: Configure = async (app) => {};\nfunction ready(app): { ready: boolean } { app.setGlobalPrefix('api'); }\nthis.app.use(pipe).enableVersioning().setGlobalPrefix('api');\nfactory().setGlobalPrefix('x');\n";
+fn bindings_name_function_expressions_and_object_return_types_are_not_bodies() {
+    let source = "const configure = function apply(app) {};\nconst typed: Configure = async (app) => {};\nfunction ready(app): { ready: boolean } { app.setGlobalPrefix('api'); }\nclass Wrapper {\n  setGlobalPrefix = (prefix: string) => this.app.setGlobalPrefix(prefix);\n}\n";
     let scanned = scan(source).unwrap();
     let names: Vec<&str> = scanned.functions.iter().map(|function| function.name.as_str()).collect();
-    assert_eq!(names, ["configure", "typed", "ready"]);
+    assert_eq!(names, ["configure", "typed", "ready", "setGlobalPrefix"]);
     // An object return type isn't the function's body.
-    let prefix = &scanned.calls[0];
-    assert!(scanned.functions[2].body.contains(&prefix.at));
-    let callees: Vec<&str> = scanned.calls.iter().map(|call| call.callee.as_str()).collect();
-    assert_eq!(
-        callees,
-        [
-            "app.setGlobalPrefix",
-            "this.app.enableVersioning",
-            "this.app.setGlobalPrefix",
-            "setGlobalPrefix"
-        ]
-    );
-    assert_eq!(
-        scanned.calls[2].text,
-        "this.app.use(pipe).enableVersioning().setGlobalPrefix('api')"
-    );
+    assert!(scanned.functions[2].body.contains(&scanned.calls[0].at));
+    assert!(scanned.functions[3].body.contains(&scanned.calls[1].at));
 }

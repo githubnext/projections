@@ -1,6 +1,5 @@
 import {fileURLToPath} from 'node:url'
 import {defineConfig, devices} from '@playwright/test'
-import {chromiumAt} from '@githubnext/projections-renderer-testing/density'
 import {webkitWasmAffected, webkitWasmRetries} from '@githubnext/projections-renderer-testing/webkit-wasm'
 
 /**
@@ -41,7 +40,7 @@ export default defineConfig({
   ],
   outputDir: './test-results',
   projects: [
-    {name: 'chromium-desktop', testIgnore: [ignored, performance], use: chromiumAt(devices['Desktop Chrome'])},
+    {name: 'chromium-desktop', testIgnore: [ignored, performance], use: {...devices['Desktop Chrome']}},
     // WebKit on Apple silicon retries a failed test once, for its Wasm tier-up bug (webkit-wasm in the testing package).
     {
       name: 'webkit-desktop',
@@ -49,10 +48,10 @@ export default defineConfig({
       retries: webkitWasmRetries,
       use: {...devices['Desktop Safari'], ...webkitTrace},
     },
-    {name: 'chromium-mobile', testIgnore: [ignored, performance], use: chromiumAt(devices['Pixel 7'])},
+    {name: 'chromium-mobile', testIgnore: [ignored, performance], use: {...devices['Pixel 7']}},
     {name: 'webkit-mobile', testIgnore: [ignored, performance], retries: webkitWasmRetries, use: {...devices['iPhone 13'], ...webkitTrace}},
     // The timed checks, alone: CI gives them a job of their own, so no other test competes for the runner's cores while
     // they're timed. Run them alone locally too: npm run test:browser -- --project=performance.
-    {name: 'performance', testMatch: performance, use: chromiumAt(devices['Desktop Chrome'])},
+    {name: 'performance', testMatch: performance, use: {...devices['Desktop Chrome']}},
   ],
 })

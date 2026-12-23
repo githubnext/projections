@@ -1,5 +1,4 @@
 import {expect, test} from '@playwright/test'
-import {atDensity} from '@githubnext/projections-renderer-testing/density'
 import {type CornerReport, cornerReport, openStage} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
 
@@ -8,7 +7,7 @@ import {harnessInspector} from '@githubnext/projections-renderer-harness/playwri
  * curve, and nothing it holds paints over its border or outside its curve. Nested radii are concentric: a header band,
  * a last changed row or a card's change edge takes its container's radius less the inset.
  */
-test.use(atDensity(2))
+test.use({deviceScaleFactor: 2})
 
 async function attachPictures(report: CornerReport, label: string) {
   for (const [name, url] of Object.entries(report.pictures ?? {})) {

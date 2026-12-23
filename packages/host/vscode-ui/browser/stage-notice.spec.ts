@@ -1,5 +1,4 @@
 import {test, expect, type Locator, type Page} from '@playwright/test'
-import {atDensity} from '@githubnext/projections-renderer-testing/density'
 import {capGaps, expectCentred} from './cap.js'
 import {contrast, ready, story, type ThemeId} from './harness.js'
 
@@ -91,7 +90,7 @@ const pillColors = (page: Page) =>
     }
   })
 
-test.use({viewport: {width: 1280, height: 800}, ...atDensity(2)})
+test.use({viewport: {width: 1280, height: 800}, deviceScaleFactor: 2})
 
 for (const theme of ['dark-modern', 'light-modern', 'dark-high-contrast', 'light-high-contrast', 'solarized-dark'] as ThemeId[]) {
   test(`${theme}: the notice floats over the stage's top centre, its edge and icon at least 3:1 against its fill`, async ({page}) => {

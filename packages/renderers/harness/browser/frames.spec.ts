@@ -1,5 +1,4 @@
 import {expect, test} from '@playwright/test'
-import {atDensity} from '@githubnext/projections-renderer-testing/density'
 import {type CornerReport, type CoveredFrame, cornerReport, openStage} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
 import {scenarios} from './scenarios.js'
@@ -13,7 +12,7 @@ import {scenarios} from './scenarios.js'
  * painted over its contents, outside any clip, avoids. And nothing between a frame and a change run inside it forms a
  * stacking context, or the run's edge (above the frame's, so the change's hue wins its line) sinks under it.
  */
-test.use(atDensity(2))
+test.use({deviceScaleFactor: 2})
 
 const frames = [
   {selector: '.pk-group:not(:has(> .pk-table-frame))', options: {}},

@@ -1,5 +1,4 @@
 import {expect, test} from '@playwright/test'
-import {atDensity} from '@githubnext/projections-renderer-testing/density'
 import {openRenderer} from '@githubnext/projections-renderer-harness/playwright'
 import {opticalInsets} from '@githubnext/projections-renderer-testing/playwright'
 import type {Extraction} from '@githubnext/projections-schemas'
@@ -9,7 +8,7 @@ const before = loadFixture('before') as Extraction
 const after = loadFixture('after') as Extraction
 
 // Room to draw the composition unscaled, at a device scale that measures half pixels.
-test.use({viewport: {width: 2400, height: 1600}, ...atDensity(2)})
+test.use({viewport: {width: 2400, height: 1600}, deviceScaleFactor: 2})
 
 test('the lifetime is a pill, aligned optically, and its hover stays in its shape', async ({page}, info) => {
   test.skip(info.project.name.includes('mobile'), 'Measured on a wide desktop viewport.')

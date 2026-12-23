@@ -73,10 +73,13 @@ Playwright upgrades—using `--with-deps` on Linux to pull in system libraries:
 npm exec -- playwright install --with-deps chromium webkit
 ```
 
-A spec or script that emulates a `deviceScaleFactor` launches Chromium at that
-density too (`./density` in `packages/renderers/testing`), or its sandboxed
-renderer frames lay out at the wrong width
-([microsoft/playwright#44446](https://github.com/microsoft/playwright/issues/44446)).
+From Chromium 159, a frame in its own process lays itself out at the wrong width
+when a page emulates a `deviceScaleFactor` the browser doesn't draw at
+([microsoft/playwright#44446](https://github.com/microsoft/playwright/issues/44446)):
+headless runs keep the harness's and hosts' renderer frames in-process, but an
+`--html` page's frames and every frame in a headed run (`--headed`, `--debug`,
+`--ui`) are out of process, so check those at 1× (`frame-density.spec.ts` and
+`stage-frame-density.spec.ts` guard this).
 
 After installing, npm 11 warns that esbuild's `postinstall` script (and on
 macOS, fsevents' install script) isn't covered by `allowScripts` (run

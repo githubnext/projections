@@ -22,10 +22,6 @@
       "types": "./dist/playwright/workbench.d.ts",
       "import": "./dist/playwright/workbench.js"
     },
-    "./density": {
-      "types": "./dist/playwright/density.d.ts",
-      "import": "./dist/playwright/density.js"
-    },
     "./webkit-wasm": {
       "types": "./dist/playwright/webkit-wasm.d.ts",
       "import": "./dist/playwright/webkit-wasm.js"

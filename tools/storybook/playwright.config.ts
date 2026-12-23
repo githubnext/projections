@@ -1,5 +1,4 @@
 import {defineConfig, devices} from '@playwright/test'
-import {chromiumAt} from '@githubnext/projections-renderer-testing/density'
 import type {Theme} from './browser/smoke.spec.js'
 
 export default defineConfig<{theme: Theme}>({
@@ -15,9 +14,9 @@ export default defineConfig<{theme: Theme}>({
   // Locally, pass `--trace on` to one Chromium run when you need a trace.
   use: {screenshot: 'only-on-failure', trace: process.env.CI ? 'retain-on-failure' : 'off'},
   projects: [
-    {name: 'chromium-light', use: {...chromiumAt(devices['Desktop Chrome']), theme: 'light'}},
-    {name: 'chromium-dark', use: {...chromiumAt(devices['Desktop Chrome']), colorScheme: 'dark', theme: 'dark'}},
-    {name: 'chromium-mobile', use: {...chromiumAt(devices['Pixel 7']), theme: 'light'}},
+    {name: 'chromium-light', use: {...devices['Desktop Chrome'], theme: 'light'}},
+    {name: 'chromium-dark', use: {...devices['Desktop Chrome'], colorScheme: 'dark', theme: 'dark'}},
+    {name: 'chromium-mobile', use: {...devices['Pixel 7'], theme: 'light'}},
     {name: 'webkit-desktop', use: {...devices['Desktop Safari'], theme: 'light'}},
   ],
 })

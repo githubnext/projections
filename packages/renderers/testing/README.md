@@ -488,16 +488,6 @@ and in the GitHub Actions job summary. It fails the run for a test that timed
 out before passing, and for a retry anywhere else; `retryVerdict` is its rule.
 Remove both once Playwright's WebKit includes the fix.
 
-`./density` works around a Chromium bug: from Chromium 159, a frame in a process
-of its own lays itself out at its size times the browser's density divided by
-the page's emulated `deviceScaleFactor`, so a sandboxed renderer frame at 2× in
-a browser that draws at 1× lays itself out at half its width
-([microsoft/playwright#44446](https://github.com/microsoft/playwright/issues/44446)).
-`chromiumAt(device)` is a Chromium project's `use`, launching the browser at the
-device's density; `atDensity(scale)` is a spec file's top-level `test.use` at
-another density (Chromium only gets the switch); `densityArgs(args, scale)` adds
-the switch to a script's own launch.
-
 Inside this repository, the internal workspace's browser-safe entry
 (`@githubnext/projections-renderer-testing`, which the Inspector uses) exports
 the checks (`runChecks` over a `CheckDriver`), their titles and the in-document

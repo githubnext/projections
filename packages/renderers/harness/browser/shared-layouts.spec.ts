@@ -1,5 +1,4 @@
 import {devices, expect, test} from '@playwright/test'
-import {atDensity} from '@githubnext/projections-renderer-testing/density'
 import {checkScenario, type CheckResult} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
 
@@ -8,7 +7,7 @@ import {harnessInspector} from '@githubnext/projections-renderer-harness/playwri
  * (`StageApi.runChecks`). The frames are the same either way, so the checks find exactly what they find when every
  * frame lays out its own: one revision, and a comparison, whose steps are laid out from the union's layout.
  */
-test.use({...devices['Desktop Chrome'], ...atDensity(1)})
+test.use({...devices['Desktop Chrome']})
 
 /**
  * What the checks find, but for what they read in the frames of a switch between the Changes scope and All (`Switching

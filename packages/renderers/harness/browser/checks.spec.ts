@@ -1,5 +1,4 @@
 import {devices, expect, test} from '@playwright/test'
-import {atDensity} from '@githubnext/projections-renderer-testing/density'
 import {allChecks} from '@githubnext/projections-renderer-testing'
 import {checkScenario, type CheckId} from '@githubnext/projections-renderer-testing/playwright'
 import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
@@ -253,7 +252,7 @@ const routeShapeIssues: Readonly<Partial<Record<string, string>>> = {
  * on CI's Linux runners. A `stress` scenario, whose every layout takes seconds, is split
  * into twice as many parts.
  */
-test.use({...devices['Desktop Chrome'], ...atDensity(1)})
+test.use({...devices['Desktop Chrome']})
 // Chromium, even in the WebKit project: no retry for WebKit's Wasm tier-up bug (webkit-wasm in the testing package).
 test.describe.configure({retries: 0})
 const projects = ['chromium-desktop', 'webkit-desktop', 'chromium-mobile']

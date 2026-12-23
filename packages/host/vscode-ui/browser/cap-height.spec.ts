@@ -1,5 +1,4 @@
 import {test, expect, type Page} from '@playwright/test'
-import {atDensity} from '@githubnext/projections-renderer-testing/density'
 import {capGaps, expectCentred, withoutTextBox} from './cap.js'
 import {ready, story} from './harness.js'
 
@@ -11,7 +10,7 @@ import {ready, story} from './harness.js'
  */
 const bar = (page: Page) => page.getByRole('group', {name: 'Summary'})
 
-test.use({viewport: {width: 1280, height: 800}, ...atDensity(2)})
+test.use({viewport: {width: 1280, height: 800}, deviceScaleFactor: 2})
 
 for (const [theme, fallback] of [
   ['dark-modern', false],

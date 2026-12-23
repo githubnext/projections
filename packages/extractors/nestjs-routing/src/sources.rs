@@ -57,14 +57,15 @@ pub fn not_typescript(bytes: &[u8]) -> &'static str {
     if video_segment(bytes) { VIDEO_SEGMENT } else { NOT_UTF8 }
 }
 
-/// Whether `bytes` are an MPEG transport stream, which shares TypeScript's `.ts` extension: each of its first
-/// [`MPEG_TS_PACKETS_CHECKED`] packets (or all of them, when there are fewer) starts with the sync byte.
+/// Whether `bytes` are an MPEG transport stream, which shares TypeScript's `.ts` extension: it holds at least one whole
+/// packet, and each of its first [`MPEG_TS_PACKETS_CHECKED`] whole packets (or all of them, when there are fewer)
+/// starts with the sync byte. A shorter file starting with `G` (`0x47`) is text, not a video.
 fn video_segment(bytes: &[u8]) -> bool {
     use crate::constants::{MPEG_TS_PACKET_BYTES, MPEG_TS_PACKETS_CHECKED, MPEG_TS_SYNC_BYTE};
 
-    !bytes.is_empty()
+    bytes.len() >= MPEG_TS_PACKET_BYTES
         && bytes
-            .chunks(MPEG_TS_PACKET_BYTES)
+            .chunks_exact(MPEG_TS_PACKET_BYTES)
             .take(MPEG_TS_PACKETS_CHECKED)
             .all(|packet| packet[0] == MPEG_TS_SYNC_BYTE)
 }
@@ -195,5 +196,7 @@ mod tests {
         assert_eq!(not_typescript(&shifted), NOT_UTF8);
         assert_eq!(not_typescript(b"export const caf\xe9 = 1;"), NOT_UTF8);
         assert_eq!(not_typescript(&[]), NOT_UTF8);
+        // Text shorter than a packet that starts with the sync byte's `G` isn't a video.
+        assert_eq!(not_typescript(b"Get('/caf\xe9');"), NOT_UTF8);
     }
 }

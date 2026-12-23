@@ -1,11 +1,13 @@
 //! What a source file declares that routes come from: its imports, its decorated classes and their methods, the
 //! calls that configure an application (`NestFactory.create`, `setGlobalPrefix`, `enableVersioning`,
-//! `RouterModule.register`), and the functions it declares, which tell an implementation of a method from a use of
-//! it. The facts are as written; deciding what they mean to NestJS is
+//! `RouterModule.register`), the functions it declares, which tell an implementation of a method from a use of it, and
+//! the `const` declarations, enums and exports at its top level that a path may be built from. The facts are as written; deciding what they mean to NestJS is
 //! [`crate::controllers`]' and [`crate::application`]'s.
 
 mod assigned;
+mod declarations;
 mod ends;
+mod exports;
 mod functions;
 mod headers;
 mod imports;
@@ -131,6 +133,38 @@ impl Call {
     }
 }
 
+/// A `const` declared at a module's top level: `export const PREFIX = 'api'`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Constant {
+    pub name: String,
+    /// Its value as written, when it is a string, a template literal or a name or member (`ApiPath.Rest`), an `as`
+    /// assertion after it left out; `None` for any other value, or none.
+    pub value: Option<String>,
+    pub line: usize,
+}
+
+/// An enum declared at a module's top level, `enum ApiPath { Rest = 'rest' }`, `const` or not.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Enum {
+    pub name: String,
+    /// Each member and its initializer as written; `None` for a member without one.
+    pub members: Vec<(String, Option<String>)>,
+    pub line: usize,
+}
+
+/// One name an `export` list or re-export exports: `export { a as b }`, `export { a } from './a'`,
+/// `export * from './a'`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Export {
+    /// The name it exports: `*` for every export of `source` (`export * from`).
+    pub exported: String,
+    /// The name it stands for: the module's own (or one it imports), or, with `source`, that module's export; `*` for
+    /// the whole module (`export * as a from`).
+    pub local: String,
+    /// The module it re-exports from.
+    pub source: Option<String>,
+}
+
 /// Something in a file the scanner couldn't read, at its line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Problem {
@@ -146,6 +180,10 @@ pub struct Scanned {
     pub calls: Vec<Call>,
     /// The functions it declares by name, which tell an implementation of a method from a use of it.
     pub functions: Vec<Function>,
+    /// The `const` declarations, enums and exports at its top level, which a path may be built from.
+    pub constants: Vec<Constant>,
+    pub enums: Vec<Enum>,
+    pub exports: Vec<Export>,
     pub problems: Vec<Problem>,
 }
 
@@ -153,11 +191,15 @@ pub struct Scanned {
 pub fn scan(source: &str) -> Result<Scanned> {
     let tokens = tokenize(source)?;
     let (imports, problems) = imports(&tokens);
+    let declared = declarations::declarations(&tokens);
     Ok(Scanned {
         imports,
         classes: classes(&tokens),
         calls: calls(&tokens),
         functions: functions(&tokens),
+        constants: declared.constants,
+        enums: declared.enums,
+        exports: declared.exports,
         problems,
     })
 }

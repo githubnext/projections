@@ -20,3 +20,22 @@ pub const CONFIGURES: [&str; 2] = ["setGlobalPrefix", "enableVersioning"];
 pub const HEADS: [&str; 15] = [
     "if", "for", "while", "switch", "catch", "with", "function", "return", "await", "typeof", "new", "yield", "void", "in", "of",
 ];
+
+/// How many references a path is followed through to the strings it is built from: each import, re-export and
+/// substitution, and each `const` or enum member whose value names another. A path deeper than this stays computed.
+pub const MAX_REFERENCES: usize = 16;
+
+/// How many `extends` a tsconfig's `compilerOptions.paths` and `baseUrl` are inherited through.
+pub const MAX_TSCONFIG_EXTENDS: usize = 8;
+
+/// What a module specifier without an extension may name, after its path, in the order tried: TypeScript source, then
+/// a folder's index.
+pub const MODULE_FILES: [&str; 6] = [".ts", ".mts", ".cts", "/index.ts", "/index.mts", "/index.cts"];
+
+/// The JavaScript extensions an ECMAScript module's specifier names its TypeScript source by (`./paths.js`), and that
+/// source's.
+pub const SCRIPT_EXTENSIONS: [(&str, &str); 3] = [(".js", ".ts"), (".mjs", ".mts"), (".cjs", ".cts")];
+
+/// The tsconfig whose `compilerOptions.paths` and `baseUrl` resolve a file's module specifiers: the nearest one in its
+/// directory or a directory above it.
+pub const TSCONFIG: &str = "tsconfig.json";

@@ -108,6 +108,9 @@ fn edge_cases_are_read_as_nest_reads_them_or_listed_as_unresolved() {
         "GET /store/products/docs CatalogController.docs",
         "GET /store/products/by-slug/:slug CatalogController.show",
         "GET /store/catalog/plain-template CatalogController.plain",
+        // A template literal of a `const` string is read as the path it is.
+        "GET /store/catalog/promotions/new CatalogController.promotions",
+        "GET /store/products/promotions/new CatalogController.promotions",
         // RouterModule children and URI versioning with VERSION_NEUTRAL, under the global prefix.
         "GET /admin/console/users/accounts/:id UsersController.show",
         "GET /admin/v1/console/users/accounts/:id UsersController.show",
@@ -156,7 +159,7 @@ fn edge_cases_are_read_as_nest_reads_them_or_listed_as_unresolved() {
     assert!(entity(&extraction, "route:apps/admin:/admin/tenants/:id GET")["data"]["inheritedFrom"].is_null());
     let docs = &entity(&extraction, "route:apps/storefront:/store/products/docs GET version 1")["data"];
     assert_eq!(docs["redirect"], json!({"url": "https://docs.example.com/catalog", "status": 301}));
-    assert_eq!(extraction["metadata"]["unresolved"], 7);
+    assert_eq!(extraction["metadata"]["unresolved"], 6);
 }
 
 /// The extraction of a repository holding `files`, with `inputs`.
@@ -475,4 +478,122 @@ fn a_division_after_a_property_named_return_keeps_the_later_handlers() {
         let extraction = extract_files(&[("src/c.controller.ts", source.as_str())], json!({}));
         assert_eq!(table(&extraction), ["GET /c/first C.first", "GET /c/later C.later"], "{source}");
     }
+}
+
+/// Each unresolved entity's ID and data.
+fn unresolved_data(extraction: &Value) -> Vec<(String, Value)> {
+    extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "unresolved")
+        .map(|entity| (entity["id"].as_str().unwrap().to_owned(), entity["data"].clone()))
+        .collect()
+}
+
+#[test]
+fn paths_built_from_static_values_are_read_through_the_repository_s_modules() {
+    // A string enum, a sibling member in a template literal, a `const` with an assertion, a namespace and an ESM `.js`
+    // specifier, reached through a barrel, a tsconfig path (its JSON with comments and a trailing comma) and `baseUrl`.
+    let tsconfig = "{\n  // The workspace's libraries.\n  \"compilerOptions\": {\n    \"baseUrl\": \".\",\n    \"paths\": { \"@app/*\": [\"libs/*/src\"], },\n  },\n}\n";
+    let enumeration =
+        "export enum ApiPath {\n  Rest = 'rest',\n  Metadata = `${Rest}/metadata`,\n}\nexport const enum Numbered { First, Second }\n";
+    let barrel =
+        "export * from './api-path.enum';\nexport { ORDERS as ORDERS_PATH } from './segments.js';\nexport * as admin from './admin';\n";
+    let segments = "export const ORDERS = 'orders' as const\nexport const ORDER = `${ORDERS}/:id`;\n";
+    let admin = "export const Users = 'admin/users';\n";
+    let controller = "import { Controller, Get, Post } from '@nestjs/common';\nimport { ApiPath, ORDERS_PATH, admin } from '@app/common';\nimport { ORDER } from 'libs/common/src/segments';\n\n@Controller(ApiPath.Rest)\nexport class OrdersController {\n  @Get(ORDERS_PATH)\n  list() {}\n\n  @Get(ORDER)\n  one() {}\n\n  @Post([`${ORDERS_PATH}/bulk`, ApiPath.Metadata])\n  bulk() {}\n}\n\n@Controller(admin.Users)\nexport class UsersController {\n  @Get()\n  list() {}\n}\n";
+    let extraction = extract_files(
+        &[
+            ("tsconfig.json", tsconfig),
+            ("libs/common/src/index.ts", barrel),
+            ("libs/common/src/api-path.enum.ts", enumeration),
+            ("libs/common/src/segments.ts", segments),
+            ("libs/common/src/admin.ts", admin),
+            ("apps/api/src/orders.controller.ts", controller),
+        ],
+        json!({"sources": ["apps"]}),
+    );
+    assert_eq!(
+        table(&extraction),
+        [
+            "GET /admin/users UsersController.list",
+            "GET /rest/orders OrdersController.list",
+            "GET /rest/orders/:id OrdersController.one",
+            "POST /rest/orders/bulk OrdersController.bulk",
+            "POST /rest/rest/metadata OrdersController.bulk",
+        ]
+    );
+    assert_eq!(unresolved(&extraction), []);
+}
+
+#[test]
+fn only_static_strings_are_read_and_a_cycle_of_references_ends() {
+    let controller = |path: &str| {
+        format!(
+            "import {{ Controller, Get }} from '@nestjs/common';\nimport {{ Loop, Missing }} from './a';\nimport {{ Package }} from 'some-package';\n\nlet Mutable = 'mutable';\nconst Ping = Pong;\nconst Pong = Ping;\nenum Numbered {{ First }}\nconst Routes = {{ list: 'list' }};\nconst Called = route('orders');\nconst Joined = 'a' + 'b';\n\n@Controller({path})\nexport class OrdersController {{\n  @Get()\n  list() {{}}\n}}\n"
+        )
+    };
+    // Two modules that re-export everything from each other, neither declaring the name.
+    let a = "export * from './b';\nexport const Loop = Missing;\nimport { Missing } from './b';\n";
+    let b = "export * from './a';\n";
+    for path in [
+        "Mutable",
+        "Ping",
+        "Numbered.First",
+        "Routes.list",
+        "Called",
+        "Joined",
+        "Loop",
+        "Missing",
+        "Package",
+        "`${Ping}/x`",
+        "Undeclared",
+    ] {
+        let source = controller(path);
+        let extraction = extract_files(
+            &[("src/a.ts", a), ("src/b.ts", b), ("src/orders.controller.ts", &source)],
+            json!({}),
+        );
+        assert!(table(&extraction).is_empty(), "{path}: {:?}", table(&extraction));
+        assert_eq!(
+            unresolved(&extraction),
+            [(
+                "unresolved:src/orders.controller.ts:OrdersController.list".to_owned(),
+                "the controller's path is computed".to_owned()
+            )],
+            "{path}"
+        );
+    }
+    // Through the same cycle, a name one of the modules declares is found.
+    let a = "export * from './b';\nexport const Found: string = 'found';\n";
+    let controller = "import { Controller, Get } from '@nestjs/common';\nimport { Found } from './b';\n@Controller(Found)\nexport class OrdersController {\n  @Get()\n  list() {}\n}\n";
+    let extraction = extract_files(
+        &[("src/a.ts", a), ("src/b.ts", b), ("src/orders.controller.ts", controller)],
+        json!({}),
+    );
+    assert_eq!(table(&extraction), ["GET /found OrdersController.list"]);
+}
+
+#[test]
+fn a_computed_path_keeps_its_method_the_rest_of_its_path_and_its_guards() {
+    let source = "import { Controller, Get, Post, UseGuards, UseInterceptors } from '@nestjs/common';\n\n@UseGuards(JwtAuthGuard)\n@Controller(process.env.BASE)\nexport class OrdersController {\n  @UseGuards(RolesGuard)\n  @UseInterceptors(CacheInterceptor)\n  @Get([':id', ':id/items'])\n  one() {}\n}\n\n@Controller('carts')\nexport class CartsController {\n  @Post(route('checkout'))\n  checkout() {}\n}\n";
+    let extraction = extract_files(&[("src/orders.controller.ts", source)], json!({}));
+    assert!(table(&extraction).is_empty());
+    let unresolved = unresolved_data(&extraction);
+    let (id, one) = &unresolved[1];
+    assert_eq!(id, "unresolved:src/orders.controller.ts:OrdersController.one");
+    assert_eq!(one["verbs"], json!(["GET"]));
+    assert_eq!(one["paths"], json!(["/${process.env.BASE}/:id", "/${process.env.BASE}/:id/items"]));
+    assert_eq!(one["guards"], json!(["JwtAuthGuard", "RolesGuard"]));
+    assert_eq!(one["interceptors"], json!(["CacheInterceptor"]));
+    assert_eq!(
+        one["signature"],
+        "the controller's path is computed: process.env.BASE; GET /${process.env.BASE}/:id, /${process.env.BASE}/:id/items guards [JwtAuthGuard, RolesGuard] interceptors [CacheInterceptor]"
+    );
+    let (id, checkout) = &unresolved[0];
+    assert_eq!(id, "unresolved:src/orders.controller.ts:CartsController.checkout");
+    assert_eq!(checkout["verbs"], json!(["POST"]));
+    assert_eq!(checkout["paths"], json!(["/carts/${route('checkout')}"]));
+    assert_eq!(checkout["guards"], json!([]));
 }

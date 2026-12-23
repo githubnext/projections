@@ -6,7 +6,6 @@ import {
   parseComparisonModes,
   parseDeclaredNouns,
   rendererMetaContentSecurityPolicy,
-  sdkVersionMeta,
   type ComparisonMode,
   type DeclaredNouns,
   type RendererAccepts,
@@ -108,6 +107,12 @@ const preInitStyle =
 const preInitScript =
   "try{var m=new URLSearchParams(location.hash.slice(1)).get('color');" +
   "if(m==='light'||m==='dark')document.documentElement.dataset.colorMode=m}catch(e){}"
+
+/**
+ * The `<meta>` name under which a renderer document records the renderer SDK it was built or served with, its version
+ * as `content` (docs/contracts/renderer-frames.md): the `drawn-reported` check reads it.
+ */
+const sdkVersionMeta = 'projections-renderer-sdk'
 
 /** The `<meta>` that records the SDK a renderer document was built or served with (`sdkVersionMeta`), if known. */
 function sdkMeta(): string {

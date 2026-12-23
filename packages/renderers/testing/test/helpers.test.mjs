@@ -1938,6 +1938,14 @@ test('drawn-reported blames an old SDK only when the bundle was built with one, 
     await failure({version: '0.3.2', sendsDrawn: false}),
     /built with renderer SDK 0\.3\.2, before 0\.4\.0, which didn't send it: rebuild the bundle against the current SDK/u,
   )
+  // A version that isn't semver is no version: whether the bundle sends `drawn` decides, and it is never printed.
+  const unreadable = await failure({version: 'v0.3.2', sendsDrawn: false})
+  assert.match(unreadable, /Most likely its bundle was built with a renderer SDK before 0\.4\.0/u)
+  assert.doesNotMatch(unreadable, /v0\.3\.2/u)
+  const junk = `0.12.1-${'x'.repeat(200)}`
+  const long = await failure({version: junk, sendsDrawn: true})
+  assert.match(long, /drew nothing for these entities/u)
+  assert.doesNotMatch(long, /x{65}/u)
 })
 
 test("the probe reads a bundle's SDK from its meta and its own scripts, never from the probe's", async () => {
@@ -1953,6 +1961,10 @@ test("the probe reads a bundle's SDK from its meta and its own scripts, never fr
   const newer = {textContent: 'post({type:"drawn",...k(e)})'}
   assert.deepEqual(rendererSdk(page(undefined, probe, newer), probe), {version: null, sendsDrawn: true})
   assert.deepEqual(rendererSdk(page(' 0.12.1 ', probe, newer), probe), {version: '0.12.1', sendsDrawn: true})
+  // Content that isn't a semver version of at most 64 characters is no version.
+  for (const content of ['v0.3.2', 'latest', '0.12', `0.12.1-${'a'.repeat(64)}`]) {
+    assert.equal(rendererSdk(page(content, newer), probe).version, null, content)
+  }
 })
 
 test('extraction-status presents the After alone and names status room it reserves', async () => {

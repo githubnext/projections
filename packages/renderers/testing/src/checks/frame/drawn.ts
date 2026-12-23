@@ -1,8 +1,9 @@
 // The drawn-reported check: a renderer says what it draws (the renderer message `drawn`) before it acknowledges painting.
-import {drawnRemedy, drawnSinceSdk, sdkBeforeDrawn} from '@githubnext/projections-renderer-sdk/protocol'
+import {drawnRemedy, drawnSinceSdk} from '@githubnext/projections-renderer-sdk/protocol'
 import {primaryMode, type Checks} from '../support.js'
 import type {CheckDriver} from '../driver.js'
-import type {RendererSdk, StageSubject} from '../../types.js'
+import type {StageSubject} from '../../types.js'
+import {readableSdkVersion, sdkBeforeDrawn, type RendererSdk} from '../../measure/sdk.js'
 import {undrawnKindsNamed} from '../../constants.js'
 
 const breach = 'The renderer acknowledged painting without saying what it draws first (the renderer message `drawn`).'
@@ -15,7 +16,7 @@ async function presentedSdk(driver: CheckDriver): Promise<RendererSdk> {
     const sdk: unknown = await driver.measure('sdk')
     if (typeof sdk !== 'object' || sdk === null) return unknownSdk
     const {version, sendsDrawn} = sdk as Partial<RendererSdk>
-    return {version: typeof version === 'string' && version ? version : null, sendsDrawn: sendsDrawn === true}
+    return {version: readableSdkVersion(version), sendsDrawn: sendsDrawn === true}
   } catch {
     return unknownSdk
   }

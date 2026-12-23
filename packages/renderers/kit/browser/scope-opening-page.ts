@@ -224,9 +224,10 @@ declare global {
   var scopeOpening: {
     /**
      * Mounts the page anew in the scope given, drawing `page` (default `table`); the host's scope sent before the first
-     * paint, as a host replays it, if `replay`.
+     * paint, as a host replays it, if `replay`; under the host's reduced motion, so a switch draws the new scope at once,
+     * if `still`.
      */
-    show: (scoped: boolean, replay: boolean, page?: ScopeOpeningPage, withTail?: boolean) => void
+    show: (scoped: boolean, replay: boolean, page?: ScopeOpeningPage, withTail?: boolean, still?: boolean) => void
     /** The host switches to the scope given: its filter, then the renderer drawing it. */
     switchTo: (scoped: boolean) => void
     /** A departing block visible outside its narrow, positioned root. */
@@ -336,10 +337,13 @@ function Table({
   })
 }
 
+/** Whether the page is drawn under the host's reduced motion (`show`'s `still`). */
+let stillMotion = false
+
 /** The shell around the page: its glide across a switch of scope, and its opening on the focused item. */
 function Shell({scoped, page, withTail}: {scoped: boolean; page: ScopeOpeningPage; withTail: boolean}) {
   const root = useRef<HTMLDivElement>(null)
-  const environment = useMemo(() => ({reducedMotion: false}), [])
+  const environment = useMemo(() => ({reducedMotion: stillMotion}), [])
   const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scoped ? scopeOf[page] : undefined, environment)
   const ids = useMemo(() => new Set([focusOf[page]]), [page])
   useOpeningReveal(root, ids, page, [], client, subscribeSwitch)
@@ -369,8 +373,9 @@ let root: Root | undefined
 let drawn: ScopeOpeningPage = 'table'
 let tail = false
 globalThis.scopeOpening = {
-  show(scoped, replay, page = 'table', withTail = false) {
+  show(scoped, replay, page = 'table', withTail = false, still = false) {
     root?.unmount()
+    stillMotion = still
     root = createRoot(container)
     drawn = page
     tail = withTail

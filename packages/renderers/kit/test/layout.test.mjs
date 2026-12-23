@@ -212,6 +212,21 @@ test('in a boundary too, cards side by side in a layer share their top, however 
   }
 })
 
+test('a boundary is laid out at least as wide as its heading needs, and a wider heading lays it out again', async () => {
+  const edges = [{id: 'contains:module->card', from: 'module', to: 'card', kind: 'contains'}]
+  const nodes = headingWidth => [
+    {id: 'module', kind: 'module', headingWidth},
+    {id: 'card', kind: 'component'},
+  ]
+  const narrow = await layoutGraph(nodes(100), edges, {compound: true})
+  assert.ok(narrow.sizes.get('module').width < 400, 'a short heading leaves the boundary as wide as its card needs')
+  const wide = await layoutGraph(nodes(400), edges, {compound: true})
+  assert.deepEqual(wide.groups.get('module'), ['card'])
+  assert.ok(wide.sizes.get('module').width >= 400, `as wide as its heading: ${wide.sizes.get('module').width}`)
+  // Its card stays centred under the heading.
+  assert.ok(Math.abs(wide.points.get('card').x - wide.points.get('module').x) < 1)
+})
+
 test('a card spanning two rows of its container keeps them where ELK placed them, rather than bringing both onto it', () => {
   for (const direction of ['DOWN', 'RIGHT']) {
     // Along the flow, then across it, turned for left to right.

@@ -7911,7 +7911,7 @@ CompactCardFace(props: CompactCardFaceProps): Element
 ```
 
 A compact card's surface and its label, centred on the origin and sized by `compactCard`: the icon at its left inset,
-the label after it in the text font (on the lines `compactCard` wraps it onto, marked one wrapped text by its label,
+the label after it in the text font (on the lines `compactCard` wraps it onto, marked one wrapped text of its own,
 `wrapAttribute`), the icon level with its first line, and the expander, when it has one, at its right inset. It has
 no kind line and no status footer: what it stands for has no change. Drawn inside a `.graph-node.pk-compact` (as
 `CompactCard` and the graph canvas draw it), it is quieter than the cards around it.

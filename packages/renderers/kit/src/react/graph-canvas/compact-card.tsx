@@ -1,6 +1,6 @@
 // A compact card's face (`GraphCanvasProps.compact`): a quiet label, an icon and an expander. The graph canvas draws it
 // for its compact cards, and a renderer that draws its own SVG cards can draw it too (`CompactCard`).
-import type {KeyboardEvent, MouseEvent} from 'react'
+import {useId, type KeyboardEvent, type MouseEvent} from 'react'
 import {keyed, wrapAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import {cardIconRoom, type CardIconName} from '../../card-icons.js'
 import {cardTextMetrics} from '../../card-text.js'
@@ -25,7 +25,7 @@ export interface CompactCardFaceProps {
 
 /**
  * A compact card's surface and its label, centred on the origin and sized by `compactCard`: the icon at its left inset,
- * the label after it in the text font (on the lines `compactCard` wraps it onto, marked one wrapped text by its label,
+ * the label after it in the text font (on the lines `compactCard` wraps it onto, marked one wrapped text of its own,
  * `wrapAttribute`), the icon level with its first line, and the expander, when it has one, at its right inset. It has
  * no kind line and no status footer: what it stands for has no change. Drawn inside a `.graph-node.pk-compact` (as
  * `CompactCard` and the graph canvas draw it), it is quieter than the cards around it.
@@ -47,9 +47,9 @@ export function SizedCompactFace({size, ...face}: CompactCardFaceProps & {size?:
   // The label's lines stand centred on the card, its first line's baseline above the middle by half the others.
   const first = capMiddle - ((card.lines.length - 1) * cardTextMetrics.labelLine) / 2
   const x = left + (icon === undefined ? 0 : cardIconRoom)
-  // Keyed by its label, as a compact card may stand for no entity of its own (`data-graph-synthetic`): each card's
-  // lines are read as one text, not with another's.
-  const wrap = `compact:${label}:lines`
+  // Keyed by the card itself, as a compact card may stand for no entity of its own (`data-graph-synthetic`) and two may
+  // share a label: each card's lines are read as one text, not with another's.
+  const wrap = `compact${useId()}lines`
   return (
     <>
       <rect

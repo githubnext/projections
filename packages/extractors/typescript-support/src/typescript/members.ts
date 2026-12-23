@@ -4,7 +4,8 @@ import {child, evidence, id, native, type Project} from './model.js'
 import {apiKind, facts, literalValue, type Renderer} from './contracts.js'
 import {authoredValueMember, constVariable, declares, getterOnly, hasModifier, memberName, privateMember} from './symbols.js'
 import {signatureDeclaration} from './text.js'
-import {annotation, memberAnnotation} from './written.js'
+import {annotation} from './written.js'
+import {memberAnnotation} from './mapped.js'
 
 interface Member {
   symbol: ts.Symbol

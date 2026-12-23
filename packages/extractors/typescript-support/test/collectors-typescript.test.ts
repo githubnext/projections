@@ -608,22 +608,38 @@ test('a mapped member keeps a name TypeScript is told to ignore only while the m
     'import type {First} from "first-addon";',
     '// @ts-ignore `second-addon` may not be installed',
     'import type {Second} from "second-addon";',
-    'export interface Base { opts: First; maybe?: First }',
+    'export interface Base {',
+    '  opts: First;',
+    '  maybe?: First;',
+    '  either: First | undefined;',
+    '  // @ts-ignore `Gone` is declared by an add-on',
+    '  gone: Gone | undefined;',
+    '}',
+    'export interface Other { opts: Second; maybe?: Second; either: Second | undefined; gone: Second | undefined }',
     'export interface Kept extends Partial<Base> {}',
-    'export type Swapped = { [K in keyof Base]: Second };',
-    'export interface ExtSwapped extends Swapped {}',
+    'export interface Chained extends Pick<Partial<Base>, "opts" | "gone"> {}',
+    'export interface Swapped extends Pick<{ [K in keyof Base]: Second }, "opts" | "maybe"> {}',
+    'export interface Widened extends Pick<{ [K in keyof Base]: Second | undefined }, "either" | "gone"> {}',
+    'export interface Indexed extends Pick<{ [K in keyof Base]: Other[K] }, "opts" | "either"> {}',
   ].join('\n')
   const extraction = await collectTypeScript(await fixture(t, {'index.ts': source}, 'typescript-public-api'))
-  const signature = (id: string): string =>
-    stringData(
-      extraction.entities.find(node => node.id.endsWith(id)),
-      'signature',
-    )
-  assert.equal(signature(':Kept:instance:opts'), 'opts?: First')
-  assert.equal(signature(':Kept:instance:maybe'), 'maybe?: First')
-  // Every unresolved reference is the checker's error type: the mapped type's `Second` is not the property's `First`.
-  assert.doesNotMatch(signature(':ExtSwapped:instance:opts'), /First/u)
-  assert.doesNotMatch(signature(':ExtSwapped:instance:maybe'), /First/u)
+  const signatures = (name: string): string[] =>
+    extraction.entities.filter(node => node.id.includes(`:${name}:instance:`)).map(node => stringData(node, 'signature'))
+  // Through `Partial` and `Pick`, alone or chained, each member's type is its property's, written by its name.
+  assert.deepEqual(signatures('Kept').toSorted(), [
+    'either?: First | undefined',
+    'gone?: Gone | undefined',
+    'maybe?: First',
+    'opts?: First',
+  ])
+  assert.deepEqual(signatures('Chained').toSorted(), ['gone?: Gone | undefined', 'opts?: First'])
+  // The checker's error type stands for every reference that didn't resolve: a mapped type's `Second`, or another type's
+  // property it indexes, is not the property's `First` or `Gone`, alone, with `undefined` or through a `Pick`.
+  for (const name of ['Swapped', 'Widened', 'Indexed']) {
+    const written = signatures(name)
+    assert.equal(written.length, 2, name)
+    for (const signature of written) assert.doesNotMatch(signature, /First|Gone/u, `${name}: ${signature}`)
+  }
 })
 test('meaningful signatures, overloads and reachable type shapes change API', async t => {
   const before = await fixture(t, {'index.ts': api}, 'typescript-public-api')

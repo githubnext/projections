@@ -300,23 +300,73 @@ pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
 /// `None` when the lockfile is read, or the workspace fails for another reason
 /// (extracting says why).
 pub fn unsupported_lockfile(definition: &Value, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
-    let (requested, package_manager) = options::before_extracting(definition);
-    let prefix = repository_path(requested).ok()?;
-    let base = if prefix.is_empty() { String::new() } else { format!("{prefix}/") };
-    let manifest = projections_extractor_sdk::parse_json(without_bom(&read(&format!("{base}package.json"))?)).ok()?;
-    let texts: BTreeMap<&str, String> = manager::LOCKFILES
-        .into_iter()
-        .filter_map(|name| Some((name, read(&format!("{base}{name}"))?)))
-        .collect();
-    let lockfiles: Vec<&str> = texts.keys().copied().collect();
-    let read_text = |name: &str| -> Result<Option<String>> {
-        Ok(match texts.get(name) {
-            Some(text) => Some(text.clone()),
-            None => read(&format!("{base}{name}")),
+    let root = Root::read(definition, read)?;
+    let manager = root.manager().ok()?;
+    let name = manager.lockfile(&root.lockfiles())?;
+    let problem = Lockfile::unsupported_version(manager, without_bom(root.text(name)?))?;
+    Some(format!("Cannot read {}{name}: {problem}", root.base))
+}
+
+/// Why `definition` can't tell which package manager's rules apply, as extracting
+/// would fail with it (lockfiles for several package managers and no
+/// `packageManager` in package.json or the inputs, say), for `projections explore`
+/// to say before it runs; `read` as [`unsupported_lockfile`] reads. `None` when
+/// the package manager is found, or the workspace fails for another reason.
+pub fn undetected_package_manager(definition: &Value, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    Root::read(definition, read)?.manager().err().map(|error| format!("{error:#}"))
+}
+
+/// A workspace root as the workspace stage reads it before extracting: its directory (`""` or ending in `/`), its
+/// manifest, the package manager its inputs name, and the text of each lockfile present, in [`manager::LOCKFILES`]'
+/// order.
+struct Root<'r> {
+    base: String,
+    manifest: Value,
+    package_manager: Option<String>,
+    texts: Vec<(&'static str, String)>,
+    read: &'r dyn Fn(&str) -> Option<String>,
+}
+
+impl<'r> Root<'r> {
+    /// The root `definition`'s inputs name, `None` when its inputs, or its manifest, don't read.
+    fn read(definition: &Value, read: &'r dyn Fn(&str) -> Option<String>) -> Option<Self> {
+        let (requested, package_manager) = options::before_extracting(definition);
+        let package_manager = package_manager.ok()?.map(str::to_owned);
+        let prefix = repository_path(requested).ok()?;
+        let base = if prefix.is_empty() { String::new() } else { format!("{prefix}/") };
+        let manifest = projections_extractor_sdk::parse_json(without_bom(&read(&format!("{base}package.json"))?)).ok()?;
+        let texts = manager::LOCKFILES
+            .into_iter()
+            .filter_map(|name| Some((name, read(&format!("{base}{name}"))?)))
+            .collect();
+        Some(Root {
+            base,
+            manifest,
+            package_manager,
+            texts,
+            read,
         })
-    };
-    let manager = manager::detect(package_manager.ok()?, &manifest, &lockfiles, &read_text).ok()?;
-    let name = manager.lockfile(&lockfiles)?;
-    let problem = Lockfile::unsupported_version(manager, without_bom(&texts[name]))?;
-    Some(format!("Cannot read {base}{name}: {problem}"))
+    }
+
+    fn lockfiles(&self) -> Vec<&'static str> {
+        self.texts.iter().map(|(name, _)| *name).collect()
+    }
+
+    fn text(&self, name: &str) -> Option<&str> {
+        self.texts
+            .iter()
+            .find(|(present, _)| *present == name)
+            .map(|(_, text)| text.as_str())
+    }
+
+    /// The package manager whose rules apply, as [`manager::detect`] finds it for the workspace stage.
+    fn manager(&self) -> Result<Manager> {
+        let read_text = |name: &str| -> Result<Option<String>> {
+            Ok(match self.text(name) {
+                Some(text) => Some(text.to_owned()),
+                None => (self.read)(&format!("{}{name}", self.base)),
+            })
+        };
+        manager::detect(self.package_manager.as_deref(), &self.manifest, &self.lockfiles(), &read_text)
+    }
 }

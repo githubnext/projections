@@ -5,7 +5,7 @@
 
 use projections_extractor_sdk::testing::{self, golden};
 use projections_extractor_sdk::{Diagnostic, Failed, Summaries, repository_files};
-use projections_extractor_workspace_dependencies::{collect, unsupported_lockfile};
+use projections_extractor_workspace_dependencies::{collect, undetected_package_manager, unsupported_lockfile};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -405,11 +405,15 @@ fn ambiguous_managers_and_unknown_workspace_links_fail_and_unnamed_packages_have
             ("yarn.lock", "# yarn lockfile v1\n"),
         ],
     );
-    assert!(
-        extract(&both.0, json!({}))
-            .unwrap_err()
-            .to_string()
-            .contains("several package managers")
+    let error = extract(&both.0, json!({})).unwrap_err().to_string();
+    assert!(error.contains("several package managers"), "{error}");
+    // Explore says it before it runs, in the same words, from the same files; an input that chooses one needs nothing.
+    let read = |path: &str| fs::read_to_string(both.0.join(path)).ok();
+    let definition = json!({"extractor": "workspace-dependencies"});
+    assert_eq!(undetected_package_manager(&definition, &read), Some(error));
+    assert_eq!(
+        undetected_package_manager(&json!({"inputs": {"packageManager": "npm"}}), &read),
+        None
     );
     assert_eq!(
         extract(&both.0, json!({"packageManager":"npm"})).unwrap()["metadata"]["packageManager"],

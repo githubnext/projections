@@ -512,6 +512,16 @@ pub fn unsupported_lockfile(definition: &Value, read: &dyn Fn(&str) -> Option<St
     projections_extractor_workspace_dependencies::unsupported_lockfile(definition, read)
 }
 
+/// Why `definition` can't tell which package manager's rules apply (lockfiles for several package managers and no
+/// `packageManager` to choose between them, say), as extracting would fail with it; `read` reads a file relative to the
+/// project. `projections explore` says it before the extractor runs. `None` for other extractors.
+pub fn undetected_package_manager(definition: &Value, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
+    if definition["extractor"] != projections_extractor_workspace_dependencies::ID {
+        return None;
+    }
+    projections_extractor_workspace_dependencies::undetected_package_manager(definition, read)
+}
+
 /// Whether a Terraform file configures a root module a plan runs in (a backend,
 /// HCP Terraform or a provider), read as `terraform-modules` reads it: explore
 /// proposes `terraform-infrastructure` where one exists and `terraform-modules`

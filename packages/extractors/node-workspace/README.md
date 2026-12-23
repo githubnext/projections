@@ -50,6 +50,9 @@ sources and the model. What a stage works with is public:
   from; `None` for an installed package.
 - `unsupported_lockfile(definition, read)` says why a lockfile's version can't
   be read, as `projections doctor` and `explore` use it.
+- `undetected_package_manager(definition, read)` says why the package manager
+  can't be told (lockfiles for several package managers and no
+  `packageManager`), in the words extracting fails with, as `explore` uses it.
 
 ## Stages
 

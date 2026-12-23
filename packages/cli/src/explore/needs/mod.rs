@@ -4,7 +4,8 @@
 //!
 //! - [`toolchains`]: a toolchain or program this machine lacks (`install`).
 //! - [`network`]: a download the extraction makes, which fails offline (`network`).
-//! - [`lockfiles`]: a lockfile newer than its extractor reads, which a newer Projections may read (`install`).
+//! - [`lockfiles`]: a lockfile newer than its extractor reads, which a newer Projections may read (`install`), or
+//!   lockfiles for several package managers with nothing to choose between them (`configuration`, blocking).
 
 use serde_json::{Value, json};
 use std::path::Path;
@@ -20,6 +21,8 @@ pub(super) enum Kind {
     Install,
     /// Network access while it extracts: offline, it fails.
     Network,
+    /// An input or a repository setting to choose what the extractor can't.
+    Configuration,
 }
 
 impl Kind {
@@ -27,6 +30,7 @@ impl Kind {
         match self {
             Kind::Install => "install",
             Kind::Network => "network",
+            Kind::Configuration => "configuration",
         }
     }
 }
@@ -36,6 +40,8 @@ impl Kind {
 pub(super) struct Need {
     pub kind: Kind,
     pub message: String,
+    /// Whether every extraction fails until it is met, rather than on some machines or revisions.
+    pub blocking: bool,
 }
 
 impl Need {
@@ -43,11 +49,24 @@ impl Need {
         Self {
             kind,
             message: message.into(),
+            blocking: false,
+        }
+    }
+
+    /// A need every extraction fails without.
+    pub fn blocking(kind: Kind, message: impl Into<String>) -> Self {
+        Self {
+            blocking: true,
+            ..Self::new(kind, message)
         }
     }
 
     fn json(&self) -> Value {
-        json!({"kind": self.kind.name(), "message": self.message})
+        let mut need = json!({"kind": self.kind.name(), "message": self.message});
+        if self.blocking {
+            need["blocking"] = json!(true);
+        }
+        need
     }
 }
 

@@ -4,8 +4,9 @@
 //! of the output a failure keeps, after the compiler's errors, so that end is only `error: Build failed`.
 
 use projections_extractor_sdk::redaction::without_credentials;
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, fail};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, fail, slashed};
 use std::collections::BTreeSet;
+use std::path::Path;
 
 /// What precedes a compiler error's message on its line, after the location.
 const ERROR: &str = ": error: ";
@@ -105,9 +106,9 @@ fn plain(line: &str) -> String {
     text
 }
 
-/// A located compiler error line, `path:line[:column]: error: message`, its path relative to the project when it starts
-/// with `prefix`, the project's directory, which also leaves out any progress SwiftPM wrote on the same line
-/// (`[9 / 13] Compiling`); `None` for any other line, SwiftPM's own unlocated `error: Build failed` included.
+/// A located compiler error line, `path:line[:column]: error: message`, without any progress SwiftPM wrote before it
+/// on the same line ([`without_progress`]), its path relative to the project when it starts with `prefix`, the
+/// project's directory; `None` for any other line, SwiftPM's own unlocated `error: Build failed` included.
 fn parse(line: &str, prefix: &str) -> Option<CompilerError> {
     let (location, message) = line.split_once(ERROR)?;
     let message = message.trim();
@@ -118,20 +119,40 @@ fn parse(line: &str, prefix: &str) -> Option<CompilerError> {
         (Ok(line), Err(_)) => (location.strip_suffix(last)?.strip_suffix(':')?, line, None),
         _ => return None,
     };
-    let (path, in_project) = match path.find(prefix) {
-        Some(at) => (&path[at + prefix.len()..], true),
-        None => (path.trim(), false),
-    };
+    let path = slashed(Path::new(without_progress(path)));
     if message.is_empty() || path.is_empty() {
         return None;
     }
+    let (path, in_project) = match path.strip_prefix(prefix) {
+        Some(relative) => (relative.to_owned(), true),
+        None => (path, false),
+    };
     Some(CompilerError {
-        path: path.to_owned(),
+        path,
         in_project,
         line,
         column,
         message: without_credentials(message).into_owned(),
     })
+}
+
+/// `path` without the progress SwiftPM can write before a compiler error on the same line (`[9 / 13] Alamofire` in
+/// `[9 / 13] Alamofire/w/Source/Retrier.swift`): from where its absolute path starts after the progress.
+fn without_progress(path: &str) -> &str {
+    let Some((_, rest)) = path.strip_prefix('[').and_then(|progress| progress.split_once("] ")) else {
+        return path.trim();
+    };
+    let start = (0..rest.len()).find(|at| absolute(&rest.as_bytes()[*at..])).unwrap_or(0);
+    rest[start..].trim()
+}
+
+/// Whether `text` starts an absolute path: `/…`, or a Windows drive's `C:\…` or `C:/…`.
+fn absolute(text: &[u8]) -> bool {
+    match text {
+        [b'/', ..] => true,
+        [drive, b':', b'\\' | b'/', ..] => drive.is_ascii_alphabetic(),
+        _ => false,
+    }
 }
 
 #[cfg(test)]
@@ -140,7 +161,7 @@ mod tests {
 
     #[test]
     fn reads_located_compiler_errors_after_swiftpm_progress_and_not_its_own() {
-        let said = "[9 / 13] Alamofire/w/Source/Retrier.swift:26:8: error: no such module 'Network'\n    |        `- error: no such module 'Network'\n/elsewhere/A.swift:3: \u{1b}[1;31merror: \u{1b}[1;39mexpected '}'\u{1b}[0;0m\nerror: Build failed\n/w/Source/Retrier.swift:26:8: error: no such module 'Network'\nwarning: 'w': /w/Package.swift:32:45: warning: deprecated\n";
+        let said = "[9 / 13] Alamofire/w/Source/Retrier.swift:26:8: error: no such module 'Network'\n    |        `- error: no such module 'Network'\n/elsewhere/A.swift:3: \u{1b}[1;31merror: \u{1b}[1;39mexpected '}'\u{1b}[0;0m\n[10 / 13] Dep/elsewhere/A.swift:3: error: expected '}'\nerror: Build failed\n/w/Source/Retrier.swift:26:8: error: no such module 'Network'\nwarning: 'w': /w/Package.swift:32:45: warning: deprecated\n";
         let errors = errors(said, "/w");
         let parsed: Vec<(&str, bool, u64, Option<u64>, &str)> = errors
             .iter()
@@ -161,5 +182,6 @@ mod tests {
                 ("/elsewhere/A.swift", false, 3, None, "expected '}'"),
             ]
         );
+        assert_eq!(without_progress("[1 / 2] App C:\\w\\A.swift"), "C:\\w\\A.swift");
     }
 }

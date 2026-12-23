@@ -660,3 +660,83 @@ fn static_values_follow_typescript_s_scoping_and_stay_bounded() {
         )]
     );
 }
+
+#[test]
+fn static_values_are_read_only_inside_the_checkout_and_never_through_a_symlink() {
+    let parent = tempfile::tempdir().unwrap();
+    let (root, outside) = (parent.path().join("repo"), parent.path().join("outside"));
+    let write = |path: &Path, text: &str| {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    };
+    write(&outside.join("secret.ts"), "export const SECRET = 'leaked';\n");
+    write(
+        &outside.join("tsconfig.base.json"),
+        "{ \"compilerOptions\": { \"baseUrl\": \".\", \"paths\": { \"@leak\": [\"secret.ts\"] } } }\n",
+    );
+    // A package's tsconfig isn't followed, even one a checkout holds.
+    write(
+        &root.join("node_modules/@tsconfig/node20/tsconfig.json"),
+        "{ \"compilerOptions\": { \"baseUrl\": \"../../..\", \"paths\": { \"@pkg\": [\"src/inside.ts\"] } } }\n",
+    );
+    write(
+        &root.join("tsconfig.json"),
+        "{ \"extends\": [\"../outside/tsconfig.base.json\", \"@tsconfig/node20/tsconfig.json\"] }\n",
+    );
+    write(
+        &root.join("apps/tsconfig.json"),
+        "{ \"compilerOptions\": { \"baseUrl\": \"../..\", \"paths\": { \"@up/*\": [\"../../outside/*\"] } } }\n",
+    );
+    write(&root.join("src/inside.ts"), "export const INSIDE = 'inside';\n");
+    let controller = |name: &str, import: &str| {
+        format!(
+            "import {{ Controller, Get }} from '@nestjs/common';\n{import}\n@Controller(VALUE)\nexport class {name} {{\n  @Get()\n  list() {{}}\n}}\n"
+        )
+    };
+    let mut leaks = vec![
+        (
+            "src/relative.controller.ts",
+            "Relative",
+            "import { SECRET as VALUE } from '../../outside/secret';",
+        ),
+        ("src/extended.controller.ts", "Extended", "import { SECRET as VALUE } from '@leak';"),
+        ("src/package.controller.ts", "Package", "import { INSIDE as VALUE } from '@pkg';"),
+        ("apps/up.controller.ts", "Up", "import { SECRET as VALUE } from '@up/secret';"),
+        (
+            "apps/base.controller.ts",
+            "Base",
+            "import { SECRET as VALUE } from 'outside/secret';",
+        ),
+    ];
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(outside.join("secret.ts"), root.join("src/link.ts")).unwrap();
+        std::os::unix::fs::symlink(&outside, root.join("src/linked")).unwrap();
+        leaks.push(("src/link.controller.ts", "Link", "import { SECRET as VALUE } from './link';"));
+        leaks.push((
+            "src/linked.controller.ts",
+            "Linked",
+            "import { SECRET as VALUE } from './linked/secret';",
+        ));
+    }
+    for (path, name, import) in &leaks {
+        write(&root.join(path), &controller(name, import));
+    }
+    // The same read, inside the checkout, is read.
+    write(
+        &root.join("src/inside.controller.ts"),
+        &controller("Inside", "import { INSIDE as VALUE } from './inside';"),
+    );
+    // Selected, the links are reached only through imports: the files stage itself refuses to read a symlink.
+    let extraction = extract(&root, json!({"sources": ["src/*.controller.ts", "apps/*.controller.ts"]}));
+    assert_eq!(table(&extraction), ["GET /inside Inside.list"]);
+    let reasons = unresolved(&extraction);
+    assert_eq!(reasons.len(), leaks.len(), "{reasons:?}");
+    for (path, name, _) in &leaks {
+        let id = format!("unresolved:{path}:{name}.list");
+        assert!(
+            reasons.contains(&(id.clone(), "the controller's path is computed".to_owned())),
+            "{id}: {reasons:?}"
+        );
+    }
+}

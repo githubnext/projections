@@ -98,6 +98,81 @@ test('public API resolves barrel aliases, overloads, classes, methods, generics 
   assert.ok(state.entities.every(node => !!node.evidence?.[0]?.source && !path.isAbsolute(node.evidence[0].source)))
   assert.ok(!(await canonicalize(state)).includes(context.input.repository.root))
 })
+for (const annotated of [true, false]) {
+  test(`compound callable exports expose ${annotated ? 'annotated' : 'inferred'} static members through aliases`, async t => {
+    const source = (members: boolean, parameter = 'string') => {
+      const annotation = annotated ? `: typeof Impl${members ? ' & { readonly Actions: typeof Action; Link?: typeof Action }' : ''}` : ''
+      const properties = [...(members ? ['Actions: Action', 'Link: Action'] : []), ...(annotated ? ['Hidden: Action'] : [])]
+      return `
+        function Impl(props: { title: string }): string { return props.title }
+        function Action(href: ${parameter}): string { return String(href) }
+        const Container${annotation} = Object.assign(Impl, {${properties.join(', ')}});
+        export { Container as Widget };
+      `
+    }
+    const extract = async (members: boolean, parameter = 'string') =>
+      collectTypeScript(
+        await fixture(
+          t,
+          {'index.ts': 'export { Widget } from "./component.js";', 'component.ts': source(members, parameter)},
+          'typescript-public-api',
+        ),
+      )
+    const before = await extract(false)
+    const after = await extract(true)
+    const widget = after.entities.find(entity => entity.label === 'Widget')
+    assert.ok(widget)
+    assert.equal(stringData(widget, 'signature'), 'Widget(props: { title: string }): string')
+    assert.deepEqual(
+      after.entities
+        .filter(entity => entity.kind === 'member')
+        .map(entity => entity.id)
+        .toSorted(),
+      [`${widget.id}:static:Actions`, `${widget.id}:static:Link`],
+    )
+    for (const name of ['Actions', 'Link']) {
+      assert.ok(
+        after.relationships.some(edge => edge.kind === 'contains' && edge.from === widget.id && edge.to === `${widget.id}:static:${name}`),
+      )
+    }
+    const actions = after.entities.find(entity => entity.label === 'Actions')
+    const link = after.entities.find(entity => entity.label === 'Link')
+    assert.ok(actions && link)
+    assert.match(stringData(actions, 'signature'), /Actions: \(href: string\) => string/u)
+    if (annotated) {
+      assert.match(stringData(actions, 'signature'), /readonly Actions/u)
+      assert.match(stringData(link, 'signature'), /Link\?/u)
+    }
+    const added = await compareExtractions(before, after)
+    assert.equal(added.changed, true)
+    assert.deepEqual(
+      added.changes
+        .filter(change => change.collection === 'entities' && change.status === 'added')
+        .map(change => change.id)
+        .toSorted(),
+      [`${widget.id}:static:Actions`, `${widget.id}:static:Link`],
+    )
+    const changed = await extract(true, 'number')
+    assert.deepEqual(modifiedLabels(await compareExtractions(after, changed), changed), new Set(['Actions', 'Link']))
+    const removed = await compareExtractions(after, before)
+    assert.deepEqual(
+      removed.changes
+        .filter(change => change.collection === 'entities' && change.status === 'removed')
+        .map(change => change.id)
+        .toSorted(),
+      [`${widget.id}:static:Actions`, `${widget.id}:static:Link`],
+    )
+    const typeOnly = await collectTypeScript(
+      await fixture(
+        t,
+        {'index.ts': 'export type { Widget } from "./component.js";', 'component.ts': source(true)},
+        'typescript-public-api',
+      ),
+    )
+    assert.equal(typeOnly.entities.find(entity => entity.label === 'Widget')?.kind, 'type')
+    assert.ok(!typeOnly.entities.some(entity => entity.kind === 'member'))
+  })
+}
 test('moves, formatting, member/export reordering and implementation-only edits do not change API', async t => {
   const before = await fixture(t, {'index.ts': `export * from './old.js';`, 'old.ts': api}, 'typescript-public-api')
   const after = await fixture(
@@ -2786,7 +2861,7 @@ test('merged function and namespace exports preserve both callable signatures an
   assert.ok(removed.some(entityId => entityId.endsWith(':run:static:version')))
   assert.ok(after.entities.some(node => node.id.endsWith(':run:static:reset')))
 })
-test('callable const values with properties do not synthesize static namespace members', async t => {
+test('callable const values expose specialized properties of their declared interface as statics', async t => {
   const state = await collectTypeScript(
     await fixture(
       t,
@@ -2809,8 +2884,15 @@ test('callable const values with properties do not synthesize static namespace m
   assert.equal(contextExport?.kind, 'export')
   assert.equal(stringData(contextExport, 'signature'), 'ThemeContext(props: { value: "dark" | "light" }): string')
   assert.deepEqual(
-    state.entities.filter(node => node.kind === 'member' && node.id.includes(':ThemeContext:')),
-    [],
+    state.entities.filter(node => node.kind === 'member' && node.id.includes(':ThemeContext:')).map(node => node.label),
+    ['$$typeof', 'Consumer', 'Provider', 'displayName'],
+  )
+  assert.equal(
+    stringData(
+      state.entities.find(node => node.id.endsWith(':ThemeContext:static:Provider')),
+      'signature',
+    ),
+    'static Provider: (props: { value: "dark" | "light" }) => string',
   )
 })
 test('callable companion objects with a call property do not collide on member IDs', async t => {

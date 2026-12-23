@@ -141,16 +141,9 @@ export function describeExport(
   const structuredType = isClass || isInterface
   const heritage = heritageText(checker, render, genericDeclaration)
   const calls = declared.getCallSignatures()
-  const mergedFunctionNamespace =
-    !typeOnly &&
-    !structuredType &&
-    !isAlias &&
-    Boolean(symbol.flags & ts.SymbolFlags.Function) &&
-    Boolean(symbol.flags & ts.SymbolFlags.ValueModule) &&
-    calls.length > 0 &&
-    declared.getProperties().length > 0
+  const callableValue = !typeOnly && !structuredType && !isAlias && calls.length > 0 && declared.getProperties().length > 0
   const mergedAliasValue = isAlias && hasValue
-  const structured = structuredType || mergedFunctionNamespace || mergedAliasValue
+  const structured = structuredType || callableValue || mergedAliasValue
   const abstract = genericDeclaration && declares(genericDeclaration, ts.SyntaxKind.AbstractKeyword)
   const form = exportForm(structuredType, isClass, isInterface || isAlias, calls.length)
   const structuredSignature = () => {

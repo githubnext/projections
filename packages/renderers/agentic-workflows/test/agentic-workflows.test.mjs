@@ -9,6 +9,7 @@ import {createRulesRuntime} from '@githubnext/projections-comparator-runtime'
 import {buildModel, entries, findingsOf} from '../node_modules/.cache/test/model.js'
 import {agenticWorkflowsFacts} from '../node_modules/.cache/test/summary.js'
 import {AgenticWorkflowsView} from '../node_modules/.cache/test/view.js'
+import {warningChanges} from '../node_modules/.cache/test/warnings.js'
 import {plain} from '../../kit/test/markup.mjs'
 
 const noop = () => undefined
@@ -475,6 +476,12 @@ test('a warning whose text only changed a version is the same warning, reworded,
   assert.ok(
     ['shared/v1.0.md', 'shared/v2.0.md'].every(path => plain(single).includes(`In ${path}.`)),
     plain(single),
+  )
+  // A release with a pre-release tag or build metadata is a release too.
+  const compiler = version => ({data: {findings: [{kind: 'newer-compiler', message: compiled(version)}]}})
+  assert.deepEqual(
+    warningChanges(compiler('v1.5.0-rc.1+build.1'), compiler('v1.5.0+build.2')).map(warning => warning.change),
+    ['modified'],
   )
   // The matrix row reads the same: the compiler warning reworded, not gained and lost.
   const matrix = renderToStaticMarkup(createElement(AgenticWorkflowsView, props(model, init, {controls: {view: 'matrix'}})))

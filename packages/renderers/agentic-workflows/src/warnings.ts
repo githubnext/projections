@@ -18,10 +18,10 @@ export interface Warning {
 
 /**
  * A release a warning's message names, as the extractor writes one: inline code that is a version and nothing else
- * (`` `v1.4.8` ``, `` `1.3.0` ``). A version inside other code, such as an import's path (`` `shared/v1.0.md` ``),
+ * (`` `v1.4.8` ``, `` `1.3.0` ``, `` `v1.5.0-rc.1+build.7` ``). A version inside other code, such as an import's path (`` `shared/v1.0.md` ``),
  * is part of what the warning is about, so it stays.
  */
-const releasePattern = /\x60v?\d+(?:\.\d+)+(?:-[0-9A-Za-z.-]+)?\x60/gu
+const releasePattern = /\x60v?\d+(?:\.\d+)+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?\x60/gu
 
 /** An entity's warnings (its findings with a message), each with its identity; one that repeats another's is numbered. */
 export function warningsOf(entity: WorkflowItem['entity'] | undefined): Warning[] {

@@ -257,9 +257,14 @@ impl Runner {
                 .filter(|line| !line.is_empty())
                 .map(str::to_owned)
                 .collect();
-            // A long list of paths is listed in several runs, which list a file inside two of them twice.
-            let mut seen = std::collections::HashSet::new();
-            lines.retain(|line| seen.insert(line.clone()));
+            // A long list of paths is listed in several runs, each in path order and a file inside two of them in both:
+            // sorted by path, as one run lists them and the working tree's entries are, then each once.
+            lines.sort_by(|a, b| {
+                a.split_once('\t')
+                    .map(|(_, path)| path)
+                    .cmp(&b.split_once('\t').map(|(_, path)| path))
+            });
+            lines.dedup();
             lines
         };
         let mut digest = Sha256::new();
@@ -384,3 +389,6 @@ fn read_bounded(root: &std::path::Path, path: &str, maximum: usize) -> Result<Op
     ensure!(canonical.starts_with(root.canonicalize()?), "{path} leaves the repository");
     Ok(Some(std::fs::read(canonical)?))
 }
+
+#[cfg(test)]
+mod tests;

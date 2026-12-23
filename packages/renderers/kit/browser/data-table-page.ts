@@ -13,6 +13,7 @@ import {Fold} from '../src/react/fold.js'
 import {CardGrid, ContentView, EntityCard, Group, Stack} from '../src/react/layout-components.js'
 import {Tag} from '../src/react/type.js'
 import {ValueList} from '../src/react/facts.js'
+import {BreakableText} from '../src/react/breakable.js'
 import '../react.css'
 
 interface Package {
@@ -77,6 +78,11 @@ export interface TableMode {
    * out its routes beside a note on each.
    */
   routed?: boolean
+  /**
+   * Adds a column of each package's homepage, a URL in the code font longer than `--pk-table-fit-max`, drawn by `render`
+   * with the kit's `BreakableText`, as a custom renderer draws a long default so it wraps between its segments.
+   */
+  breakable?: boolean
   /** The width of the box the table is drawn in, CSS px, narrower than the table wants. */
   frameWidth?: number
   /** The first column is tinted (`tint`). */
@@ -319,6 +325,13 @@ const markedRows: TableRow<Package>[] = rows.map(row => {
   }
 })
 
+// A homepage as long as a project's documentation URL, past the widest a fitted column grows, so it wraps there.
+const homepageOf = (item: Package) =>
+  `https://packages.example.com/${item.name.toLowerCase()}/releases/${item.version}/documentation/getting-started/installation`
+const breakableColumns: DataTableColumn<Package>[] = [
+  ...columns,
+  {id: 'homepage', label: 'Homepage', value: homepageOf, font: 'code', render: item => h(BreakableText, {text: homepageOf(item)})},
+]
 // A route as long as an HTTP API's longest, many path segments and parameters, wider than a fitted column grows.
 const routeOf = (item: Package) =>
   `GET /packages/${item.name}/versions/{version}/files/{path}/history/{since}/{until}/contributors/{contributor}/commits/{commit}/comments/{comment}/reactions`
@@ -342,9 +355,11 @@ function columnsOf({
   rendered,
   columnLines,
   marked = false,
+  breakable = false,
   routed = false,
 }: TableMode): DataTableColumn<Package>[] {
   if (marked) return markedColumns
+  if (breakable) return breakableColumns
   if (routed) return routedColumns
   if (columnar) {
     const layout: Record<string, Partial<DataTableColumn<Package>>> = {

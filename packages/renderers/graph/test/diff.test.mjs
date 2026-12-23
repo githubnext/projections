@@ -307,7 +307,7 @@ test('only the DAG counts precedes relationships as dependencies, not as a verb:
   }
 })
 
-test("only an Aspire app model's architecture counts waits-for as start-up dependencies", () => {
+test("only an Aspire app model's architecture counts waits-for as start-up dependencies", async () => {
   const entities = [named('api', 'project'), named('cache', 'cache')]
   const relationships = [relate('waits-for', 'api', 'cache')]
   const aspire = {protocolVersion: 0, schema: 'architecture/v0', entities: [named('apphost', 'app-host'), ...entities], relationships}
@@ -315,6 +315,17 @@ test("only an Aspire app model's architecture counts waits-for as start-up depen
   // Without an AppHost, it is another extraction's kind; on another graph, it is no app model's.
   assert.equal(counted('architecture', {...aspire, entities}).at(-1), 'waits-for (1)')
   for (const renderer of ['graph', 'dag']) assert.equal(counted(renderer, aspire).at(-1), 'waits-for (1)', renderer)
+  // An AppHost in either revision makes the comparison an app model, whichever way round it is compared.
+  const host = {...aspire, entities: [named('apphost', 'project'), ...entities]}
+  for (const [before, after] of [
+    [aspire, host],
+    [host, aspire],
+  ]) {
+    const model = await compare(before, after)
+    const nouns = refinedNouns(declaredNouns, graphNounsOf({model, rendererName: 'architecture'}))
+    const items = summaryItems({mode: 'comparison', before, after, comparison: await engine.compare(before, after)}, nouns)
+    assert.equal(items.find(found => found.kind === 'waits-for')?.noun?.plural, 'start-up dependencies')
+  }
 })
 
 test("resolved is counted as written outside the dependency graph, which leaves NuGet's target memberships out", () => {

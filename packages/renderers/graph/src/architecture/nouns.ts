@@ -7,7 +7,7 @@ import {boundaryKindsOf} from './boundary-kinds.js'
  * Another extraction's `project` may be code, not a service, and its `waits-for` isn't a start-up wait.
  */
 export const isAspireAppModel = (model: Pick<ComparisonModel, 'entities'>) =>
-  model.entities.some(row => (row.after ?? row.before)?.kind === 'app-host')
+  model.entities.some(row => row.before?.kind === 'app-host' || row.after?.kind === 'app-host')
 
 /**
  * Containment is drawn as boundaries, so it is no figure of the summary bar, which counts the components by kind; nor

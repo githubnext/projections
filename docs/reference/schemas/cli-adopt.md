@@ -17,7 +17,7 @@ definitions into [`packages/schemas/schemas/cli/adopt/v0.json`](../../../package
 | `adopted` | array of [`identifier`](definition.md#identifier) | Yes | The candidates adopted: those named, less `notAdopted`. |
 | `bookmarked` | array of object | Yes |  |
 | `skipped` | array of [`skipped`](#skipped) | Yes | Changes too large to read, which adopt did not bookmark. |
-| `notAdopted` | array of [`notAdopted`](#notadopted) | Yes | The candidates named that adopt left out, in the order they were named: empty when it adopted them all. |
+| `notAdopted` | array of [`notAdopted`](#notadopted) |  | The candidates named that adopt left out, in the order they were named: empty when it adopted them all. Absent from documents older CLIs printed. |
 | `notes` | array of [`note`](#note) | Yes |  |
 
 No other properties are allowed.

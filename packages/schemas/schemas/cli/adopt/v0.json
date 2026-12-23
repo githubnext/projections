@@ -5,7 +5,7 @@
   "description": "The definitions and bookmarks adopting projections writes (`projections adopt --json`).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "version", "files", "digest", "written", "adopted", "bookmarked", "skipped", "notAdopted", "notes"],
+  "required": ["format", "version", "files", "digest", "written", "adopted", "bookmarked", "skipped", "notes"],
   "properties": {
     "format": {"type": "string", "const": "projections.adopt"},
     "version": {"type": "number", "const": 0},
@@ -59,7 +59,7 @@
       "items": {"$ref": "#/$defs/skipped"}
     },
     "notAdopted": {
-      "description": "The candidates named that adopt left out, in the order they were named: empty when it adopted them all.",
+      "description": "The candidates named that adopt left out, in the order they were named: empty when it adopted them all. Absent from documents older CLIs printed.",
       "type": "array",
       "items": {"$ref": "#/$defs/notAdopted"}
     },

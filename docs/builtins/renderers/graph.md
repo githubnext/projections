@@ -244,6 +244,13 @@ what explains a change and summarizes the rest:
 - **Focus highlighting.** Selecting a package highlights both its dependents and
   its dependencies—whether or not every arrow is drawn—and shows the counts in
   the footer (`3 packages depend on debug; it depends on 1 package`).
+- **Changed dependencies in words.** In **Diff**, a modified dependency shows
+  what changed in it on the card it points to, by the package it comes from. A
+  Cargo dependency's kinds read as words, so a crate moved from
+  `[dev-dependencies]` to `[dependencies]` reads `← app kinds dev → normal` (a
+  target condition as `build for cfg(unix)`), and a long list of strings with
+  one item swapped shows the item lost and the one gained, never the index of
+  the item that changed.
 
 NuGet's `resolved` relationships indicate target-framework membership rather
 than dependencies and aren't drawn. When every project targets one framework,

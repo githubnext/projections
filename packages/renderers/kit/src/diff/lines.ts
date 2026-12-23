@@ -72,7 +72,8 @@ export interface FieldLine {
  * numbers or booleans it gained or lost whole lists every member as added or removed (`listMembers`); a field both have
  * is modified, its two values written apart (`formatChange`) with the members its list gained and lost. Two values too
  * deep or long to write (`valueLiteral`) are a summary line naming the paths that changed in them (`changedDetails`:
- * `payload details changed: [5].type`), so no change is ever drawn as JSON.
+ * `payload details changed: [5].type`), so no change is ever drawn as JSON; but a list of strings, numbers or booleans
+ * whose members say what changed shows them, however long the list, never the index of an item that changed (`[0]`).
  */
 export function fieldLine(key: string, before: unknown, after: unknown): FieldLine {
   const status = fieldStatus(before, after)
@@ -84,9 +85,9 @@ export function fieldLine(key: string, before: unknown, after: unknown): FieldLi
     const members = listMembers(before, [])
     return {key, before: formatValue(before), ...(members ? {members} : {})}
   }
-  const details = changedDetails(before, after)
-  if (details) return {key, before: '', after: '', summary: true, details}
   const members = listMembers(before, after)
+  const details = members ? undefined : changedDetails(before, after)
+  if (details) return {key, before: '', after: '', summary: true, details}
   return {key, ...formatChange(before, after), ...(members ? {members} : {})}
 }
 

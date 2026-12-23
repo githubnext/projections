@@ -261,15 +261,16 @@ fn nothing_to_compare(definitions: &Definitions, merge_base: &str, head: &str) -
     format!("{message} {COMMITTED_ONLY}")
 }
 
-/// Says, for each projection the batch names that neither the merge base nor the head has a definition file for,
-/// where `pr` looked: the shared diagnostic would name places, such as the working tree, that a pull request's
-/// isolated cache doesn't have.
+/// Says, for each projection the batch names that neither the merge base nor the head defines, where `pr` looked: the
+/// shared diagnostic would name places, such as the working tree, that a pull request's isolated cache doesn't have.
+/// An item the batch resolved a definition for (a built-in it found by ID, say) failed for another reason, as did one
+/// whose definition file isn't valid, so their diagnostics stay as they are.
 fn explain_undefined(comparisons: &mut Value, definitions: &Definitions, merge_base: &str, head: &str) {
     for item in comparisons["results"].as_array_mut().into_iter().flatten() {
         let Some(id) = item["id"].as_str().map(str::to_owned) else {
             continue;
         };
-        if item["status"] != "error" || definitions.valid.contains(&id) || definitions.invalid.contains(&id) {
+        if item["status"] != "error" || item.get("definition").is_some() || definitions.invalid.contains(&id) {
             continue;
         }
         let message = format!(

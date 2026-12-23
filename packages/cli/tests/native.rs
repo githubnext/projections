@@ -764,6 +764,18 @@ fn pr_reads_only_the_pull_request_s_committed_definitions_and_says_so() {
             && !message.contains("the working tree or HEAD"),
         "{message}"
     );
+
+    // A built-in the comparison finds by ID keeps its own failure, though the revisions define only other projections.
+    fs::write(root.path().join("package.json"), "{ not json").unwrap();
+    let before = commit(root.path());
+    fs::write(root.path().join("new.txt"), "another PR change").unwrap();
+    let after = commit(root.path());
+    let (output, _) = review_pull_request(root.path(), &before, &after, &["--json", "--id", "workspace-dependencies"]);
+    assert!(!output.status.success());
+    let review = first_document(&String::from_utf8_lossy(&output.stdout));
+    let item = &review["comparisons"]["results"][0];
+    let message = item["diagnostics"][0]["message"].as_str().unwrap();
+    assert!(item["status"] == "error" && !message.contains("is not defined"), "{item}");
 }
 
 /// Runs `projections pr 11 -R example/tiny` with `arguments` in `root`, through `gh` and `git` stand-ins: `gh` answers

@@ -103,7 +103,20 @@ fn compiled<S: AsRef<str>>(patterns: &[S]) -> Result<Vec<Regex>> {
 /// The Containerfiles `options` select at the revision `cx` examines, read, and a note for each the grammar rejects,
 /// left out rather than failing the rest: it names the file and the line, never the text.
 fn read(cx: &Context, options: &Options) -> Result<(Vec<Containerfile>, Vec<String>)> {
-    let files = cx.files()?;
+    let exclude = compiled(&options.exclude).map_err(|error| {
+        options::invalid(
+            "inputs.exclude isn't a list of globs: set it to the globs of the files to leave out",
+            &error,
+        )
+    })?;
+    // What is left out is never the subject: excluding every Containerfile makes the extraction absent, not empty.
+    let files: Vec<String> = cx
+        .files()?
+        .iter()
+        .filter(|file| !is_ignore_file(file) && !exclude.iter().any(|glob| glob.is_match(file)))
+        .cloned()
+        .collect();
+    let files = &files;
     let include = match &options.paths {
         Some(patterns) => {
             for pattern in patterns {
@@ -121,16 +134,10 @@ fn read(cx: &Context, options: &Options) -> Result<(Vec<Containerfile>, Vec<Stri
             compiled(&DEFAULT_PATHS)?
         }
     };
-    let exclude = compiled(&options.exclude).map_err(|error| {
-        options::invalid(
-            "inputs.exclude isn't a list of globs: set it to the globs of the files to leave out",
-            &error,
-        )
-    })?;
     let mut read = vec![];
     let mut unread = vec![];
     for file in files {
-        if !include.iter().any(|glob| glob.is_match(file)) || exclude.iter().any(|glob| glob.is_match(file)) {
+        if !include.iter().any(|glob| glob.is_match(file)) {
             continue;
         }
         let source = cx.read_source(file).map_err(|error| unreadable(file, error))?;
@@ -144,6 +151,12 @@ fn read(cx: &Context, options: &Options) -> Result<(Vec<Containerfile>, Vec<Stri
     }
     read.sort_by(|a, b| a.path.cmp(&b.path));
     Ok((read, unread))
+}
+
+/// Whether `path` is the ignore file a builder reads beside a Containerfile (`Dockerfile.dockerignore`,
+/// `Containerfile.containerignore`), which `Dockerfile.*` matches but which isn't one.
+fn is_ignore_file(path: &str) -> bool {
+    path.ends_with(".dockerignore") || path.ends_with(".containerignore")
 }
 
 /// The failure of a Containerfile at `path` that can't be read at all (not UTF-8, too large): one the grammar rejects

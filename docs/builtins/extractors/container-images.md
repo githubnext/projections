@@ -42,7 +42,9 @@ once built.
 Every file the default globs (or `paths`) select, parsed with the
 [`tree-sitter-containerfile`](https://crates.io/crates/tree-sitter-containerfile)
 grammar, with each `RUN` read by a shell parser. Variables expand from the
-defaults `ARG` and `ENV` declare in the file.
+defaults `ARG` and `ENV` declare in the file. An ignore file beside one
+(`Dockerfile.dockerignore`) is never read, and when `exclude` leaves out every
+Containerfile the extraction is absent, as it is for a revision without any.
 
 <!-- prettier-ignore -->
 | Entity | ID | What it says |

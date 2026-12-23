@@ -107,6 +107,8 @@ fn inputs_select_files_and_approve_registries() {
 fn errors_and_an_absent_subject() {
     check("broken", &fixtures().join("broken"), json!({}));
     check("none", &fixtures().join("none"), json!({}));
+    check("exclude-all", &fixtures().join("storefront/v1"), json!({"exclude": ["**"]}));
+    check("ignore-file", &fixtures().join("ignore-file"), json!({}));
     check("invalid-paths", &fixtures().join("storefront/v1"), json!({"paths": []}));
 }
 

@@ -114,6 +114,10 @@ pub struct Param {
     pub values: Option<Vec<Value>>,
 }
 
+fn variables(list: &[Variable]) -> impl Iterator<Item = &Expression> {
+    list.iter().map(|variable| &variable.expression)
+}
+
 pub struct Function {
     pub name: String,
     pub params: Vec<Param>,
@@ -121,6 +125,82 @@ pub struct Function {
     pub variables: Vec<Variable>,
     pub body: Expression,
     pub location: Location,
+}
+
+impl Function {
+    /// Its body and its variables' expressions, which see its parameters.
+    pub(super) fn expressions(&self) -> impl Iterator<Item = &Expression> {
+        std::iter::once(&self.body).chain(variables(&self.variables))
+    }
+}
+
+/// What expressions read of a value: all of it, or some of its fields, each
+/// read in its own way. [`Reads::ANY`] stands for every field, as an index
+/// computed at run time reads. Reading a field of a value that is read whole
+/// reads it whole.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Reads {
+    All,
+    /// Nothing: the value isn't read.
+    #[default]
+    None,
+    Fields(BTreeMap<String, Reads>),
+}
+
+impl Reads {
+    /// The field name that stands for every field.
+    pub const ANY: &str = "*";
+
+    /// Records that what is at `path` below this value is read as `reads` says.
+    pub fn read(&mut self, path: &[&str], reads: &Reads) {
+        if !reads.any() {
+            return;
+        }
+        let Some((first, rest)) = path.split_first() else {
+            self.merge(reads);
+            return;
+        };
+        if *self == Reads::None {
+            *self = Reads::Fields(BTreeMap::new());
+        }
+        if let Reads::Fields(fields) = self {
+            fields.entry((*first).to_owned()).or_default().read(rest, reads);
+        }
+    }
+
+    /// Adds what `other` reads.
+    pub fn merge(&mut self, other: &Reads) {
+        match (&mut *self, other) {
+            (Reads::All, _) | (_, Reads::None) => {}
+            (_, Reads::All) | (Reads::None, _) => *self = other.clone(),
+            (Reads::Fields(fields), Reads::Fields(others)) => {
+                for (name, reads) in others {
+                    fields.entry(name.clone()).or_default().merge(reads);
+                }
+            }
+        }
+    }
+
+    /// What is read of the field `name`: what is read of it by name and as
+    /// any field, all of it when this value is read whole.
+    pub fn field(&self, name: &str) -> Reads {
+        match self {
+            Reads::All => Reads::All,
+            Reads::None => Reads::None,
+            Reads::Fields(fields) => {
+                let mut reads = fields.get(name).cloned().unwrap_or_default();
+                if let Some(any) = fields.get(Reads::ANY) {
+                    reads.merge(any);
+                }
+                reads
+            }
+        }
+    }
+
+    /// Whether any of it is read.
+    pub fn any(&self) -> bool {
+        *self != Reads::None
+    }
 }
 
 pub struct Check {
@@ -235,6 +315,10 @@ pub struct Rules {
     /// Every identifier and function name an expression mentions, so a
     /// comparison only builds the values its rules read.
     pub uses: BTreeSet<String>,
+    /// What the expressions read of each variable, by field: so a comparison
+    /// builds only the fields of a large input (`lookup`, `before`) its rules
+    /// can read.
+    pub reads: Reads,
     /// Lint findings: the file loads, but should change.
     pub warnings: Vec<Diagnostic>,
     /// How many chains of two or more conditionals the file has, as written.
@@ -245,14 +329,14 @@ pub struct Rules {
 
 impl Rules {
     pub(super) fn expressions(&self) -> Vec<&Expression> {
+        let mut all: Vec<&Expression> = self.functions.iter().flat_map(Function::expressions).collect();
+        all.extend(self.section_expressions());
+        all
+    }
+
+    /// Every expression outside the functions.
+    pub(super) fn section_expressions(&self) -> Vec<&Expression> {
         let mut all: Vec<&Expression> = Vec::new();
-        fn variables(list: &[Variable]) -> impl Iterator<Item = &Expression> {
-            list.iter().map(|variable| &variable.expression)
-        }
-        for function in &self.functions {
-            all.push(&function.body);
-            all.extend(variables(&function.variables));
-        }
         for check in &self.checks {
             all.extend([&check.assert, &check.message]);
             all.extend(check.path.as_ref());

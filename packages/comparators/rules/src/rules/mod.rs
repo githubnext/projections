@@ -11,8 +11,8 @@ mod sections;
 mod walk;
 
 pub use model::{
-    Check, Classify, ContextRule, Expression, Function, Groups, Location, Match, Metadata, NewStep, Param, Pass, Place, Rules, Source,
-    Steps, Variable, diagnostic,
+    Check, Classify, ContextRule, Expression, Function, Groups, Location, Match, Metadata, NewStep, Param, Pass, Place, Reads, Rules,
+    Source, Steps, Variable, diagnostic,
 };
 pub use walk::{calls, names};
 
@@ -356,6 +356,23 @@ impl Rules {
             names(&expression.parsed, &mut uses);
         }
         rules.uses = uses;
+        // A function's parameters are its own, not the inputs of the same
+        // names. Each function follows those it calls, so what they read of
+        // their parameters is known when it calls them.
+        let mut reads = Reads::None;
+        let mut functions = walk::ParamReads::new();
+        for function in &rules.functions {
+            let params: Vec<&str> = function.params.iter().map(|param| param.name.as_str()).collect();
+            let mut locals = Reads::None;
+            for expression in function.expressions() {
+                walk::reads(&expression.parsed, &params, &functions, &mut reads, &mut locals);
+            }
+            functions.insert(function.name.clone(), params.iter().map(|param| locals.field(param)).collect());
+        }
+        for expression in rules.section_expressions() {
+            walk::reads(&expression.parsed, &[], &functions, &mut reads, &mut Reads::None);
+        }
+        rules.reads = reads;
         rules.warnings = std::mem::take(&mut reader.warnings);
         rules.chains = reader.chains;
         rules.coverage = reader.coverage.take().map(crate::coverage::Builder::finish);
@@ -365,7 +382,43 @@ impl Rules {
 
 #[cfg(test)]
 mod tests {
-    use super::{MAX_EXPANDED_DEPTH, MAX_EXPANDED_NODES, too_deep, too_large};
+    use super::{MAX_EXPANDED_DEPTH, MAX_EXPANDED_NODES, Reads, Rules, too_deep, too_large};
+
+    #[test]
+    fn rules_read_only_the_fields_of_an_input_their_expressions_reach() {
+        let document = crate::yaml::parse(
+            r#"
+format: projections.comparator
+version: 0
+functions:
+  ecosystem:
+    params: [extraction]
+    body: "extraction.?metadata.?ecosystem.orValue('')"
+  known:
+    params: [side, id]
+    body: "id in lookup[side].entities"
+  first:
+    params: [before]
+    body: "before[0]"
+metadata:
+  values:
+    ecosystem: "ecosystem(before)"
+    known: "known('after', 'x')"
+    first: "first([1])"
+    items: "has(after.schema) ? size(after.entities) : 0"
+"#,
+        )
+        .unwrap();
+        let rules = Rules::parse(&document, &super::environment()).unwrap();
+        let read = |name: &str| format!("{:?}", rules.reads.field(name));
+        // Through a function, as its parameter's fields; a parameter named `before` is its own.
+        assert_eq!(read("before"), r#"Fields({"metadata": Fields({"ecosystem": All})})"#);
+        // `has` reads a field, a library function all of what it is given.
+        assert_eq!(read("after"), r#"Fields({"entities": All, "schema": All})"#);
+        // A computed index reads any field.
+        assert_eq!(read("lookup"), r#"Fields({"*": Fields({"entities": All})})"#);
+        assert_eq!(rules.reads.field("lookup").field("before").field("relationships"), Reads::None);
+    }
 
     #[test]
     fn only_a_match_or_a_template_is_sized_by_its_copies() {

@@ -176,7 +176,7 @@ fn instruction(node: Node<'_>, text: &str, escape: char, scope: &Scope) -> Instr
     for child in node.named_children(&mut cursor) {
         match child.kind() {
             "param" | "mount_param" => instruction.flags.push(flag(source(child, text))),
-            "path" => instruction.arguments.push(expand(source(child, text), scope).0),
+            "path" => instruction.arguments.push(expand(&joined(source(child, text), escape), scope).0),
             "json_string_array" => {
                 let mut strings = child.walk();
                 instruction.arguments.extend(
@@ -190,7 +190,7 @@ fn instruction(node: Node<'_>, text: &str, escape: char, scope: &Scope) -> Instr
                 let value = child
                     .child_by_field_name("default")
                     .or_else(|| child.child_by_field_name("value"))
-                    .map(|value| expand(&shell::unquote(source(value, text)), scope).0);
+                    .map(|value| expand(&shell::unquote(&joined(source(value, text), escape)), scope).0);
                 if let Some(name) = name {
                     instruction.variables.push(Variable { name, value });
                 }
@@ -227,23 +227,24 @@ fn run_script(node: Node<'_>, text: &str, escape: char) -> String {
         .unwrap_or_default()
 }
 
-/// `written` with its line continuations joined and the comment lines inside them dropped, as the builder reads it.
+/// `written` with its line continuations joined as the builder joins them: the escape character and the line break
+/// after it removed, nothing put in their place, and the empty and comment lines inside a continuation dropped.
 fn joined(written: &str, escape: char) -> String {
     let mut out = String::new();
+    let mut continuing = false;
     for line in written.lines() {
-        if !out.is_empty() && line.trim_start().starts_with('#') {
+        let trimmed = line.trim_start();
+        if continuing && (trimmed.is_empty() || trimmed.starts_with('#')) {
             continue;
         }
         match line.trim_end().strip_suffix(escape) {
-            Some(continued) => {
-                out.push_str(continued);
-                out.push(' ');
-            }
+            Some(continued) => out.push_str(continued),
             None => {
                 out.push_str(line);
                 out.push('\n');
             }
         }
+        continuing = line.trim_end().ends_with(escape);
     }
     out.trim_end().to_owned()
 }
@@ -313,8 +314,17 @@ mod tests {
 
     #[test]
     fn continuations_join_and_drop_comment_lines() {
-        assert_eq!(joined("RUN a \\\n  # note\n  && b", '\\'), "RUN a    && b");
-        assert_eq!(joined("RUN a `\n && b", '`'), "RUN a   && b");
+        assert_eq!(joined("RUN a \\\n  # note\n  && b", '\\'), "RUN a   && b");
+        assert_eq!(joined("RUN a `\n && b", '`'), "RUN a  && b");
+    }
+
+    #[test]
+    fn a_continuation_inserts_nothing_and_skips_empty_lines() {
+        assert_eq!(
+            joined("RUN curl https://example.com/a\\\nb.tgz", '\\'),
+            "RUN curl https://example.com/ab.tgz"
+        );
+        assert_eq!(joined("RUN a \\\n\n   \n  && b", '\\'), "RUN a   && b");
     }
 
     #[test]

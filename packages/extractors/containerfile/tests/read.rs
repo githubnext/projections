@@ -249,3 +249,16 @@ fn a_skipped_run_is_named_by_its_line_never_its_text() {
     let extraction = extract(vec![file], defaults(&Options::default())).unwrap();
     assert!(!extraction.to_string().contains("ghp_secret"));
 }
+
+#[test]
+fn continuations_join_as_the_builder_joins_them() {
+    let text = "FROM alpine:3.20\nENV TOOL_URL=https://downloads.example.com/tool/\\\n1.0.0/tool.tgz\nRUN apk add \\\n\n    jq \\\n    # a comment\n    git\nRUN curl -fsSLO ${TOOL_URL}\n";
+    let file = parse("Dockerfile", text).unwrap();
+    let env = &file.stages[0].instructions[0].variables[0];
+    assert_eq!(env.value.as_deref(), Some("https://downloads.example.com/tool/1.0.0/tool.tgz"));
+    let extraction = extract(vec![file], defaults(&Options::default())).unwrap();
+    let download = entity(&extraction, "download:Dockerfile#0/tool");
+    assert_eq!(download["data"]["url"], "https://downloads.example.com/tool/1.0.0/tool.tgz");
+    entity(&extraction, "package:Dockerfile#0/apk/jq");
+    entity(&extraction, "package:Dockerfile#0/apk/git");
+}

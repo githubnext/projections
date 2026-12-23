@@ -930,6 +930,36 @@ fn a_package_whose_entry_point_only_says_it_is_a_module_is_not_proposed() {
 }
 
 #[test]
+fn a_placeholder_package_does_not_reserve_another_packages_id() {
+    let (root, files) = repository(&[
+        ("a/package.json", r#"{"name":"@a/foo","types":"./index.ts"}"#),
+        ("a/tsconfig.json", "{}"),
+        ("a/index.ts", "export {};"),
+        ("b/package.json", r#"{"name":"@b/foo","types":"./index.ts"}"#),
+        ("b/tsconfig.json", "{}"),
+        ("b/index.ts", "export const foo = 1;"),
+    ]);
+    let authored = json!({
+        "id":"typescript-public-api-foo",
+        "extractor":EXTRACTOR,
+        "inputs":{"tsconfig":"b/tsconfig.json","entrypoints":{".":"b/index.ts"}}
+    });
+    let found = candidates(
+        root.path(),
+        &descriptor(),
+        &files,
+        &files,
+        &Committed::working_tree(root.path()),
+        &[&authored],
+        "**/tsconfig.json",
+        2,
+    );
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["id"], "typescript-public-api-foo");
+    assert_eq!(found[0]["adopted"], "typescript-public-api-foo");
+}
+
+#[test]
 fn non_module_javascript_exports_are_left_out_but_modules_are_kept() {
     let (root, files) = repository(&[
         (
@@ -1018,6 +1048,30 @@ fn non_module_typescript_and_pattern_exports_are_not_proposed() {
         let (candidates, left) = super::super::not_proposed::split(found);
         assert!(candidates.is_empty(), "{candidates:?}");
         assert_eq!(left.len(), 1, "{left:?}");
+    }
+}
+
+#[test]
+fn patterns_find_script_only_sources_through_rewrites_and_output_layouts() {
+    for (target, options) in [
+        ("./src/*.js", r#""include":["src","index.d.ts"]"#),
+        (
+            "./dist/*.js",
+            r#""compilerOptions":{"rootDir":"src","outDir":"dist"},"include":["src","index.d.ts"]"#,
+        ),
+    ] {
+        let manifest = format!(r#"{{"name":"sdk","exports":{{".":{{"types":"./index.d.ts"}},"./internal/*":"{target}"}}}}"#);
+        let config = format!("{{{options}}}");
+        let (root, files) = repository(&[
+            ("package.json", &manifest),
+            ("tsconfig.json", &config),
+            ("index.d.ts", "export declare const value: string;"),
+            ("src/one.ts", "throw new Error('private');"),
+        ]);
+        let found = proposals(root.path(), &files);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0]["needs"], json!([]));
+        assert_eq!(found[0]["definition"]["inputs"]["entrypoints"], json!({".":"index.d.ts"}));
     }
 }
 

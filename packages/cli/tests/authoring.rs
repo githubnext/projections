@@ -71,6 +71,44 @@ fn fail_printing(output: Output) -> String {
 }
 
 #[test]
+fn explore_reports_ambiguous_workspace_package_manager_as_configuration() {
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    fs::write(root.join("package-lock.json"), "{}").unwrap();
+    fs::write(root.join("bun.lock"), "{}").unwrap();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    let needs = || {
+        let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+        listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|candidate| candidate["extractor"] == "workspace-dependencies")
+            .unwrap_or_else(|| panic!("{listed}"))["needs"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+    };
+    let found = needs();
+    assert!(
+        found.iter().any(|need| {
+            let message = need["message"].as_str().unwrap();
+            need["kind"] == "configuration"
+                && need["blocking"] == true
+                && message.contains("inputs.packageManager")
+                && message.contains("package-lock.json")
+                && message.contains("bun.lock")
+        }),
+        "{found:?}"
+    );
+    fs::write(root.join("package.json"), r#"{"packageManager":"npm@10.0.0"}"#).unwrap();
+    assert!(needs().is_empty());
+    fs::write(root.join("package.json"), "{}").unwrap();
+    fs::remove_file(root.join("bun.lock")).unwrap();
+    assert!(needs().is_empty());
+}
+
+#[test]
 fn init_scaffolds_an_extractor_with_a_built_in_renderer_that_runs_from_a_subdirectory() {
     let repo = repository(Some("package.json"));
     let root = repo.path();
@@ -1126,6 +1164,15 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     fs::create_dir_all(root.join("services/billing")).unwrap();
     fs::write(root.join("services/billing/api.yaml"), "openapi: 3.1.0\npaths: {}\n").unwrap();
     fs::write(root.join("tests/fixtures/swagger.json"), "{\"swagger\": \"2.0\"}").unwrap();
+    // Fixture and test data directories in any case: Kotlin's golden `testData`, a capitalized `Fixtures`.
+    fs::create_dir_all(root.join("compiler-plugin/testData/openapi")).unwrap();
+    fs::write(
+        root.join("compiler-plugin/testData/openapi/basic.expected.json"),
+        "{\"openapi\": \"3.1.0\", \"paths\": {}}",
+    )
+    .unwrap();
+    fs::create_dir_all(root.join("Fixtures")).unwrap();
+    fs::write(root.join("Fixtures/swagger.json"), "{\"swagger\": \"2.0\"}").unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let before = fs::read_dir(root).unwrap().count();

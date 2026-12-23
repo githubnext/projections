@@ -31,9 +31,11 @@ pub(super) fn omitted(
 }
 
 /// Pattern subpaths whose matched program files are all certainly scripts, with no possible module match.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn omitted_patterns(
     project: &Path,
     config: &Tsconfig,
+    typed: &[&String],
     covered: &[&String],
     listed: &BTreeSet<&str>,
     package: &Package,
@@ -47,8 +49,9 @@ pub(super) fn omitted_patterns(
             .targets
             .iter()
             .map(|target| {
-                entries::expand(&export.subpath, target, covered.iter().map(|file| file.as_str()))
-                    .into_iter()
+                std::iter::once(target.clone())
+                    .chain(super::expansion::source_patterns(config, typed, target))
+                    .flat_map(|pattern| entries::expand(&export.subpath, &pattern, covered.iter().map(|file| file.as_str())))
                     .filter(|(subpath, _)| entries::owns(&keys, export, subpath))
                     .map(|(_, file)| file)
                     .collect()

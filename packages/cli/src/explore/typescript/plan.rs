@@ -265,6 +265,7 @@ fn planned(
     omitted.extend(non_module::omitted_patterns(
         project,
         &config,
+        &covered,
         &program_sources,
         listed,
         package,

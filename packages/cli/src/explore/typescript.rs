@@ -179,6 +179,12 @@ fn packages(
                 builds: &builds,
             };
             let plan = plan(&project, &planned, &planned_listed, &package, &program)?;
+            // Entry points that only say they are modules (`export {}`, for a package imported by deep paths) give
+            // the extractor nothing to read, however long it takes.
+            if !plan.entries.is_empty() && plan.entries.iter().all(|file| placeholder_module(&project, file)) {
+                empty += 1;
+                return None;
+            }
             let name = value["name"]
                 .as_str()
                 .unwrap_or(if directory.is_empty() { "root" } else { directory });
@@ -197,12 +203,6 @@ fn packages(
                     entries: Vec::new(),
                     sources: 0,
                 });
-            }
-            // Entry points that only say they are modules (`export {}`, for a package imported by deep paths) give
-            // the extractor nothing to read, however long it takes.
-            if !plan.entries.is_empty() && plan.entries.iter().all(|file| placeholder_module(&project, file)) {
-                empty += 1;
-                return None;
             }
             let mut definition = descriptor["template"].clone();
             definition["id"] = json!(id);

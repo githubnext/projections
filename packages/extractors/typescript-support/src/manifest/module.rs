@@ -21,8 +21,15 @@ pub fn certainly_not_module(source: &str) -> bool {
         match bytes[at] {
             b'/' if bytes.get(at + 1) == Some(&b'/') => {
                 at += 2;
-                while at < bytes.len() && bytes[at] != b'\n' {
+                while at < bytes.len()
+                    && !matches!(bytes[at], b'\n' | b'\r')
+                    && !bytes[at..].starts_with(b"\xe2\x80\xa8")
+                    && !bytes[at..].starts_with(b"\xe2\x80\xa9")
+                {
                     at += 1;
+                }
+                if bytes[at..].starts_with(b"\xe2\x80\xa8") || bytes[at..].starts_with(b"\xe2\x80\xa9") {
+                    at += 3;
                 }
             }
             b'/' if bytes.get(at + 1) == Some(&b'*') => {
@@ -84,5 +91,8 @@ mod tests {
         assert!(!certainly_not_module("throw new Error(`${value}`)"));
         assert!(!certainly_not_module("const value = /export/"));
         assert!(!certainly_not_module("/* unterminated"));
+        for line in ["\r", "\u{2028}", "\u{2029}"] {
+            assert!(!certainly_not_module(&format!("// license{line}export const value = 1;")));
+        }
     }
 }
